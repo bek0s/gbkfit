@@ -1,6 +1,7 @@
 // The maps of a kind, e.g. the velocities: the data, the models and their
 // residuals, side by side. The wheel rolls the page: the field is that of the
 // tools.
+import { pixelsOf } from '@/entities/evaluation/items';
 import { CutEnds } from '@/shared/map/Handles';
 import { MapFigure } from '@/shared/map/MapFigure';
 import { Crosshair, LineMark, Marks } from '@/shared/map/Marks';
@@ -13,7 +14,7 @@ import { layoutIn, type Room } from '../layout';
 import { rangeOf, type MapKind } from '../mapKinds';
 import { placeText } from '../models';
 import { Readout } from '../Readout';
-import { modeOf } from '../residuals';
+import { hasResidual, modeOf } from '../residuals';
 import { slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { FieldSky } from './FieldSky';
@@ -47,11 +48,11 @@ export function MapBlock({
   onCut?: (cut: Line) => void;
 }) {
   const { item, maps, isVelocity, unit } = kind;
-  const [nx, ny] = item.model.shape;
+  const [nx, ny] = pixelsOf(item);
   const title = kind.title.toLowerCase();
   const colours = useBoardColours(`map/${kind.key}`);
   const mode = modeOf(item, state.mode);
-  const hasData = item.data !== undefined;
+  const hasData = item.kinds.includes('data');
   const slots = slotsOf(models, { data: hasData, residual: () => hasData });
   const layout = layoutIn(room, slots, several, true);
   return (
@@ -66,7 +67,10 @@ export function MapBlock({
         diverging={isVelocity}
         unit={unit}
         colours={colours}
-        residuals={{ mode, onMode: item.residual ? (next) => onState({ mode: next }) : null }}
+        residuals={{
+          mode,
+          onMode: hasResidual(item, 'sigma') ? (next) => onState({ mode: next }) : null,
+        }}
       >
         {(figure, _, { isFirst }) => (
           <MapFigure
@@ -80,7 +84,7 @@ export function MapBlock({
               {cut && <LineMark line={cut} />}
               <Crosshair at={hover?.at ?? null} />
             </Marks>
-            {hasSky && isFirst && <FieldSky observed={models[0].observed} frame={field.frame} />}
+            {hasSky && isFirst && <FieldSky psf={models[0].evaluated.psf} frame={field.frame} />}
             {cut && <CutEnds line={cut} onChange={onCut} />}
           </MapFigure>
         )}

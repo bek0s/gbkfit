@@ -7,6 +7,7 @@
 // and of the files that it read: so the pictures of a model stay as long as it
 // is the same, and are never of another.
 import {
+  hashKey,
   keepPreviousData,
   queryOptions,
   skipToken,
@@ -45,10 +46,15 @@ export type Evaluated = Evaluation & { of: Subject };
 const KEPT_MS = 10_000;
 
 /** What a model is of, whatever its options and values are now. */
-const nameOf = (of: Source) =>
-  JSON.stringify(Object.entries(of).filter(([key, value]) => key !== 'title' && !isInside(value)));
+const nameOf = (of: Source) => {
+  const named = Object.entries(of).filter(([key, value]) => key !== 'title' && !isInside(value));
+  return hashKey([Object.fromEntries(named)]);
+};
 
 const isInside = (value: unknown) => typeof value === 'object' && value !== null;
+
+/** Whether two are of the same model, e.g. of a setup before an edit of it and after. */
+export const isSameSubject = (a: Subject, b: Subject) => nameOf(a) === nameOf(b);
 
 const evaluationKey = (of: Subject | null) => ['evaluation', of] as const;
 const viewKey = (viewed: Viewed | null, view: ViewRequest) =>
@@ -167,6 +173,15 @@ export function renewEvaluations(client: QueryClient, project: string, folder: s
   };
   client.removeQueries({ ...renewed, type: 'inactive' });
   void client.invalidateQueries(renewed);
+}
+
+/**
+ * Whether a key is that of a run evaluated. Those of its views are not: they are
+ * by its source, which is another once its files are.
+ */
+export function isOfRun(queryKey: readonly unknown[], run: string): boolean {
+  const [kind, of] = queryKey as ReturnType<typeof evaluationKey>;
+  return kind === 'evaluation' && of?.kind === 'run' && of.run === run;
 }
 
 // (a run has all that it is of, and a galaxy of the page its own options)

@@ -22,6 +22,7 @@ import {
   withValuesOf,
   type Options,
 } from '@/entities/fit/recipe';
+import { useEvaluation } from '@/entities/evaluation/queries';
 import { useFitRun } from '@/entities/fit/run';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
@@ -35,9 +36,10 @@ import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
-import type { AnyRun } from '@/shared/api/contract';
-import { useSetupDescription, useSetupObserved } from '@/shared/api/queries';
+import type { AnyRun, SetupModel } from '@/shared/api/contract';
+import { useSetupDescription } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
+import { isSame } from '@/shared/lib/same';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
@@ -103,23 +105,28 @@ export function FitScreen({ name }: { name: string }) {
   // without galaxies has no parameters: that it needs them says nothing
   // more)
   const isBare = settled !== undefined && itemsOf(settled, 'galaxies').length === 0;
-  const isDrawn = settled !== undefined && params.length > 0;
-  // (and what it notes as it evaluates the observation shown, warnings)
+  // Also a recipe with an error is evaluated: the model may not need what is
+  // wrong, e.g. a limit for the fitter; else it keeps its last picture
   const look = useFitLook();
   const seen = Math.min(
     look.observation,
     Math.max(0, itemsOf(settled ?? {}, 'observations').length - 1),
   );
-  const notes = useSetupObserved(path, isDrawn && run === null ? settled : undefined, seen).data
-    ?.notes;
+  const of: SetupModel | null =
+    settled !== undefined && params.length > 0
+      ? { kind: 'setup', project, name, content: settled, observation: seen, part: null }
+      : null;
+  const evaluation = useEvaluation(run === null ? of : null);
+  // What is wrong as it evaluates the observation shown, warnings
+  const notes = evaluation.data?.problems;
+  const startChi2 =
+    !evaluation.isPlaceholderData && isSame(settled, draft.options)
+      ? (evaluation.data?.statistics?.reduced_chi2 ?? null)
+      : null;
   const shownProblems = useMemo<FieldProblem[]>(
     () => [
       ...problems.filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params')),
-      ...(notes ?? []).map((note) => ({
-        severity: 'warning' as const,
-        path: ['observations', seen],
-        message: note,
-      })),
+      ...(notes ?? []).map((note) => ({ ...note, path: ['observations', seen] })),
     ],
     [problems, isBare, notes, seen],
   );
@@ -158,15 +165,13 @@ export function FitScreen({ name }: { name: string }) {
   const drafted: DraftShown = {
     path,
     setup: settled,
+    of,
     observations: itemsOf(settled ?? {}, 'observations').map((item, i) => {
       const type = observations[i]?.type;
       return { name: item.name ?? item.piece, type: typeof type === 'string' ? type : null };
     }),
     galaxies: galaxies.map((galaxy) => galaxy ?? {}),
     name,
-    // (also of a recipe with an error: the model may not need what is
-    // wrong, e.g. a limit for the fitter; else it keeps its last picture)
-    isDrawn,
     isReading: description.isPending,
     texts:
       settled && !isBare
@@ -215,6 +220,7 @@ export function FitScreen({ name }: { name: string }) {
                     draft={draft}
                     params={params}
                     description={description.data}
+                    startChi2={startChi2}
                     isDescribed={isDescribed && !description.isFetching}
                     shared={shared}
                     running={{

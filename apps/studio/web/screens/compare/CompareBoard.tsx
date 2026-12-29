@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Board, type OwnView } from '@/features/board/Board';
 import { changes, CurvesView, type CurvePlotted } from '@/features/board/views/CurvesView';
 import { withBands, type FitCurves } from '@/features/board/fitCurves';
-import { itemArrays, kindOfType, type BoardModel } from '@/features/board/models';
+import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState } from '@/features/board/state';
 import { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/curves';
@@ -41,25 +41,20 @@ export function CompareBoard({
   const every = known.filter((k) => observationOf(k.result, dataset) !== undefined);
   const shown = every.filter((k) => !k.result.isHidden);
   const ready = shown.filter(
-    (k) =>
-      k.observed.data &&
-      k.observed.data.observation === observationOf(k.result, dataset) &&
-      k.observed.data.path === k.result.run.run,
+    ({ evaluation: { data, isPlaceholderData } }) => data && !isPlaceholderData,
   );
   // (all on the grid of the first: the same dataset)
-  const gridOf = (k: Known) =>
-    k.observed.data!.arrays.find((array) => array.kind === 'model')?.shape.join();
+  const gridOf = (k: Known) => k.evaluation.data!.items[0]?.shape.join();
   const drawn = ready.filter((k) => gridOf(k) === gridOf(ready[0]));
   const models = drawn.map((k): BoardModel => ({
     key: k.result.run.run,
     name: k.result.short,
     colour: k.result.colour,
     chi2: chi2On(k, dataset),
-    observed: k.observed.data!,
-    items: itemArrays(k.observed.data!),
+    evaluated: k.evaluation.data!,
   }));
   const kind = kindOfType(typeOfDataset(every, dataset));
-  const isBusy = shown.some((k) => k.observed.isFetching);
+  const isBusy = shown.some((k) => k.evaluation.isFetching);
   const own: OwnView[] = [
     {
       value: 'curves',
@@ -108,8 +103,8 @@ export function CompareBoard({
       own={kind === null && known.some((k) => !k.isRead) ? [] : own}
       alerts={[
         ...shown.flatMap((k) =>
-          k.observed.error
-            ? [`${k.result.short}: ${k.observed.error.message}`]
+          k.evaluation.error
+            ? [`${k.result.short}: ${k.evaluation.error.message}`]
             : k.fit !== null && k.detail?.best_fit_recipe === null
               ? [`${k.result.short}: its run has no best fit`]
               : [],
@@ -117,7 +112,9 @@ export function CompareBoard({
         ...ready
           .filter((k) => !drawn.includes(k))
           .map((k) => `${k.result.short}: its grid is not that of the others`),
-        ...drawn.flatMap((k) => k.observed.data!.notes.map((note) => `${k.result.short}: ${note}`)),
+        ...drawn.flatMap((k) =>
+          k.evaluation.data!.problems.map(({ message }) => `${k.result.short}: ${message}`),
+        ),
       ]}
       isBusy={isBusy}
       empty={

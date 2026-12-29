@@ -15,7 +15,7 @@ export function MomentsView(props: ViewProps) {
   const { models, several, marks, onMarks, field } = props;
   const { kinds, lines, line, failed } = useMomentMaps(models, marks.line);
   const [hover, setHover] = useState<MapHover>(null);
-  const hasData = kinds[0].item.data !== undefined;
+  const hasData = kinds[0].item.kinds.includes('data');
   return (
     <>
       <BoardBar field={field}>

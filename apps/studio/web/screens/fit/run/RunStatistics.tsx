@@ -11,8 +11,7 @@ import { isObject, titleOf } from '@/entities/library/schema';
 import { meritOf, progressText } from '@/entities/run/progress';
 import { useRunLight } from '@/entities/run/queries';
 import { errorsOf, EVIDENCE_NOTE, evidenceText } from '@/entities/run/result';
-import type { AnyRun, FitResult } from '@/shared/api/contract';
-import type { SetupObserved } from '@/shared/api/queries';
+import type { AnyRun, EvaluationStatistics, FitResult } from '@/shared/api/contract';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { LightTable } from './Light';
@@ -20,10 +19,12 @@ import styles from './RunStatistics.module.css';
 
 export function RunStatistics({
   run,
-  merits,
+  evaluated,
 }: {
   run: FitRun;
-  merits: SetupObserved['merits'] | null;
+  // The statistics of its evaluation, also of each observation (null: not
+  // known yet)
+  evaluated: EvaluationStatistics | null;
 }) {
   const defs = useDefs();
   const { recipe, result } = run;
@@ -48,10 +49,10 @@ export function RunStatistics({
     run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
   const facts: [string, ReactNode, string?][] = [
     ['χ²ᵣ', statistics?.reduced_chi2 == null ? null : significant(statistics.reduced_chi2, 4)],
-    ...((merits?.observations.length ?? 0) > 1
-      ? merits!.observations.map((o, i): [string, ReactNode] => [
+    ...((evaluated?.observations.length ?? 0) > 1
+      ? evaluated!.observations.map((o, i): [string, ReactNode] => [
           `χ²ᵣ of ${run.observations[i]?.name ?? o.label}`,
-          o.reduced_chi2 === null ? null : significant(o.reduced_chi2, 4),
+          o.chi2_per_point === null ? null : significant(o.chi2_per_point, 4),
         ])
       : []),
     ['χ²', number(statistics?.chi2)],
@@ -107,7 +108,7 @@ export function RunStatistics({
         <Light
           run={run.entry}
           observations={run.observations.map(({ name }) => name)}
-          isReady={merits !== null}
+          isReady={evaluated !== null}
         />
       )}
     </div>

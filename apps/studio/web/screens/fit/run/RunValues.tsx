@@ -9,8 +9,7 @@ import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
 import { errorsOf, errorsText, valueText } from '@/entities/run/result';
 import { endsOf, valueTitle } from '@/entities/run/values';
 import { Finder } from '@/features/parameters/Finder';
-import type { FitResult, ResultValue } from '@/shared/api/contract';
-import type { SetupObserved } from '@/shared/api/queries';
+import type { FitResult, Placement, ResultValue } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
@@ -35,7 +34,7 @@ export function RunValues({
 }: {
   run: FitRun;
   result: RunResult;
-  placement: SetupObserved['placement'] | null;
+  placement: Placement | null;
   query: string;
   onQuery: (query: string) => void;
 }) {
@@ -69,9 +68,10 @@ export function RunValues({
     .filter((mass) => mass.scales.length > 0);
   const isSampled = values.some(({ estimate }) => estimate === 'median');
   // How far its velocity is, on the axis of the data, from that of the model
+  const vsys = placement?.systemic_velocity ?? null;
   const shiftOf = ({ name, best_fit: best, error }: ResultValue) => {
-    if (name !== placement?.vsys || placement.velocity === null || best === null) return null;
-    const shift = placement.velocity - best;
+    if (name !== placement?.velocity_parameter || vsys === null || best === null) return null;
+    const shift = vsys - best;
     return Math.abs(shift) > (error?.below ?? 1) / 10 ? shift : null;
   };
   if (values.length === 0)

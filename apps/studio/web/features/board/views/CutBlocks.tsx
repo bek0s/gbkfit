@@ -3,7 +3,8 @@
 // lets them all be seen; over the data of a cut along the major axis, the
 // rotation of the models; and under the last, one bar of the colours for all.
 import { useState } from 'react';
-import type { PVDiagram } from '@/shared/api/queries';
+import type { PVDiagram } from '@/entities/evaluation/views';
+import type { EvaluatedItem } from '@/shared/api/contract';
 import { short } from '@/shared/lib/format';
 import { edgesOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
@@ -18,9 +19,9 @@ import { Comparison } from '../Comparison';
 import { contoursOf } from '../contours';
 import { rangeOf, shapeOf } from '../diagrams';
 import { BAR, GAP, layoutIn, OVER, type Room } from '../layout';
-import { subjectOf, type ItemArrays } from '../models';
+import { subjectOf } from '../models';
 import { Readout } from '../Readout';
-import { residualOf, type ResidualMode } from '../residuals';
+import { hasResidual, type ResidualMode } from '../residuals';
 import { slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { RotationDots, RotationKey } from './Rotation';
@@ -53,7 +54,7 @@ export function CutBlocks({
   isUnderMaps = false,
 }: Pick<ViewProps, 'models' | 'several' | 'state' | 'onState'> & {
   // What the cuts are of, of each model
-  items: ItemArrays[];
+  items: EvaluatedItem[];
   cuts: ShownCut[];
   // Of each cut
   diagrams: Compared<PVDiagram>[];
@@ -62,13 +63,14 @@ export function CutBlocks({
   isUnderMaps?: boolean;
 }) {
   const [first] = items;
-  const unit = unitText(first.model.unit);
+  const hasData = first.kinds.includes('data');
+  const unit = unitText(first.unit);
   const colours = useBoardColours('cuts');
   const [hover, setHover] = useState<{ cut: number; at: Pixel } | null>(null);
 
   const slots = slotsOf(models, {
-    data: first.data !== undefined,
-    residual: (m) => residualOf(items[m], mode) !== undefined,
+    data: hasData,
+    residual: (m) => hasResidual(items[m], mode),
   });
   const layout = layoutIn(room, slots, several, true);
   const { side, places } = layout;
@@ -82,13 +84,13 @@ export function CutBlocks({
     BAR;
   const height = Math.floor(Math.min(side, Math.max(LEAST, left / rows)));
 
-  const base = first.data ? diagrams[0]?.data : diagrams[0]?.models[0]?.model;
+  const base = hasData ? diagrams[0]?.data : diagrams[0]?.models[0]?.model;
   const range = base ? rangeOf(base) : null;
   // The peak of a model over all of the cuts
   const peakOf = (_: PVDiagram, m: number) =>
     Math.max(0, ...diagrams.map((one) => peakIn(one.models[m]?.model)));
   const subject = subjectOf(models);
-  const turning = (subject.part ? [subject] : models).filter(({ observed }) => observed.rotation);
+  const turning = (subject.part ? [subject] : models).filter(({ evaluated }) => evaluated.rotation);
   return (
     <>
       {cuts.map((cut, c) => {
@@ -114,7 +116,7 @@ export function CutBlocks({
               colours={colours}
               residuals={{
                 mode,
-                onMode: first.residual ? (next) => onState({ mode: next }) : null,
+                onMode: hasResidual(first, 'sigma') ? (next) => onState({ mode: next }) : null,
               }}
               hasBars={c === cuts.length - 1}
             >
@@ -142,11 +144,11 @@ export function CutBlocks({
                     ))}
                     {isFirst &&
                       pv &&
-                      rotating.map(({ key, colour, observed }) => (
+                      rotating.map(({ key, colour, evaluated }) => (
                         <RotationDots
                           key={key}
                           pv={pv}
-                          rotation={observed.rotation!}
+                          rotation={evaluated.rotation!}
                           step={cut.step!}
                           colour={colour}
                         />

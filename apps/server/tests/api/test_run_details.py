@@ -1,4 +1,7 @@
-"""What the routes say of a run: its result, its log, its samples."""
+"""
+What the routes say of a run: its result, its light, its log, its
+samples.
+"""
 
 import json
 import pathlib
@@ -14,7 +17,7 @@ from gbkfit_server.api import create_app
 from gbkfit_server.server import Server
 
 from answers import read_arrays
-from builders import write_run_of
+from builders import write_pair, write_run_of
 from fit_results import fit_result
 from stand_ins import HeldExecutor, RendersHere
 
@@ -168,6 +171,16 @@ def test_the_pieces_of_a_recipe_are_told_by_name(client, root):
     assert seen['sources'] == dict(
         galaxies=['far/one'], lenses=[], observations=[None])
     assert seen['observations'][0]['name'] is None
+
+
+def test_the_light_of_a_run_is_that_of_each_of_its_galaxies(client, root):
+    run = write_pair(root)
+    light = get(client, run, '/light').json()
+    assert [part['galaxy'] for part in light['parts']] == ['east', 'west']
+    east, west = (part['flux'] for part in light['parts'])
+    assert west == pytest.approx(3 * east, rel=1e-3)
+    assert light['total'] == pytest.approx(east + west)
+    assert get(client, run, '/light', observation=1).status_code == 422
 
 
 def test_a_log_is_read_as_it_grows(client, root):

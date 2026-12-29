@@ -10,7 +10,7 @@ import pytest
 from astropy.io import fits
 
 import pieces
-from answers import read_arrays
+from answers import viewed
 from builders import SKY_REFERENCES
 
 
@@ -89,6 +89,18 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     (array,) = arrays_of(client, 'vopt.fits', dict(medium='air'))
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'medium']]
+
+
+def test_a_cube_without_a_spectral_type_needs_one_given(client, root):
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600, CRVAL3=0, CRPIX3=1, CDELT3=10))
+    fits.writeto(
+        pathlib.Path(root, 'study/data/cube.fits'),
+        np.zeros((5, 3, 4), np.float32), header)
+    [array] = arrays_of(client, 'cube.fits')
+    assert array['problems'][0] == dict(
+        severity='error', path=['spectral', 'kind'], message='CTYPE3 missing')
 
 
 def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
@@ -278,10 +290,10 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
     assert array['shape'] == [3, 4] and array['problems'] == []
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
     for plane in (1, 2):
-        _, arrays = read_arrays(client.get(
-            f'/api/v1/views/channel/{path}',
-            params=dict(hdu=0, channel=0, plane=plane)))
-        np.testing.assert_array_equal(arrays['plane'], values[plane])
+        _, arrays = viewed(
+            client, dict(kind='data-file', file=path, reading=dict(
+                plane=plane)), dict(view='planes'))
+        np.testing.assert_array_equal(arrays['0/data'], values[plane])
     # A dataset of it
     assert client.post('/api/v1/datasets/check', json=dict(
         project='study', dataset=dict(

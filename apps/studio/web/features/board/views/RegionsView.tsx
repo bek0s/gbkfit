@@ -19,8 +19,8 @@ const LEAST = 340;
 const HEIGHT = 250;
 
 export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
-  const [item] = models[0].items;
-  const [nregions, nchannels] = item.model.shape;
+  const [item] = models[0].evaluated.items;
+  const [nchannels, nregions] = item.shape;
   const spectra = useRegionSpectra(models);
   // The spectrum of a region in the array of those of all
   const spectrumOf = (region: number) => (values: Float32Array) =>
@@ -66,7 +66,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
                 item={item}
                 spectra={mapped(spectra, spectrumOf(region))}
                 title={`Region ${region + 1}`}
-                about={unitText(item.model.unit)}
+                about={unitText(item.unit)}
                 height={HEIGHT}
                 label={`The spectrum of region ${region + 1}`}
                 place={[`Region ${region + 1}`]}

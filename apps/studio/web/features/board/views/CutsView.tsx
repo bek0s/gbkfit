@@ -2,6 +2,7 @@
 // of the model, or one drawn over the maps of the light, by its ends or its
 // angle.
 import { useState } from 'react';
+import { pixelsOf } from '@/entities/evaluation/items';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { angleOf, cutThrough, middleOf, turned, type Line } from '@/shared/map/cut';
 import { Button } from '@/shared/ui/button/Button';
@@ -27,16 +28,16 @@ const REACH = 1 / 3;
 export function CutsView(props: ViewProps) {
   const { models, several, state, onState, marks, onMarks, field } = props;
   const { frame } = field;
-  const cubes = models.map(({ items }) => cubeOf(items));
+  const cubes = models.map(cubeOf);
   const [first] = cubes;
-  const { shape } = first.model;
-  const hasErrors = first.error !== undefined;
+  const shape = pixelsOf(first);
+  const hasErrors = first.kinds.includes('error');
 
   const subject = subjectOf(models);
-  const { placement } = subject.observed;
+  const { placement } = subject.evaluated;
   const centre = centreOf(subject, frame);
-  const pa = placement?.posa ?? null;
-  const isOff = placement?.in_field === false;
+  const pa = placement?.position_angle ?? null;
+  const isOff = placement?.is_in_field === false;
   const axes = centre !== null && pa !== null && !isOff ? { centre, pa } : null;
   // Without its axes on the field, the cut is drawn
   const how = axes ? marks.cut : 'drawn';
@@ -51,7 +52,7 @@ export function CutsView(props: ViewProps) {
         ].map(({ angle, ...cut }) => ({
           ...cut,
           about: `at ${angleText(angle)}`,
-          hint: ringsText(placement?.posa_range, several ? subject.name : 'the model'),
+          hint: ringsText(placement?.position_angle_range, several ? subject.name : 'the model'),
           ...slitAlong([[0, 0], directionOf(angle, frame)], frame),
           centre: axes.centre,
           reach: null,

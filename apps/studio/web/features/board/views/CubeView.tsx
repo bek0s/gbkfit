@@ -4,7 +4,7 @@
 // or of the pixel that a click on a map picks. A click on it again, Esc or its
 // button take it off.
 import { useState } from 'react';
-import { short } from '@/shared/lib/format';
+import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { MapFigure } from '@/shared/map/MapFigure';
@@ -19,10 +19,10 @@ import { Comparison } from '../Comparison';
 import { contoursOf } from '../contours';
 import { ContoursTool } from '../ContoursTool';
 import { layoutIn, spectrumHeight } from '../layout';
-import { cubeOf, placeText, subjectOf, type BoardModel } from '../models';
+import { channelTextOf, cubeOf, placeText, subjectOf, type BoardModel } from '../models';
 import { useCubeChannel, useCubeSpectra } from '../reads';
 import { Readout } from '../Readout';
-import { modeOf, residualOf } from '../residuals';
+import { hasResidual, modeOf } from '../residuals';
 import { captionOf, slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { CubeSpectrum } from './CubeSpectrum';
@@ -31,30 +31,28 @@ import { FieldSky } from './FieldSky';
 // The channel shown at first: the middle of the light of the data; without
 // data, where the lines of the galaxy land, or the middle of the cube
 function firstChannel(models: BoardModel[], nchannels: number): number {
-  const { middle, velocities } = models[0].observed;
-  const landed = subjectOf(models).observed.placement?.velocity ?? null;
+  const { central_channel: middle, spectral_axis: axis } = models[0].evaluated;
+  const landed = subjectOf(models).evaluated.placement?.systemic_velocity ?? null;
   return (
     middle ??
-    (velocities && landed !== null ? nearestIndex(velocities, landed) : null) ??
+    (axis && landed !== null ? nearestIndex(axis.values, landed) : null) ??
     Math.floor(nchannels / 2)
   );
 }
 
 export function CubeView({ models, several, state, onState, marks, onMarks, field }: ViewProps) {
-  const cubes = models.map(({ items }) => cubeOf(items));
-  const [first] = cubes;
-  const hasErrors = first.error !== undefined;
-  const { observed } = models[0];
-  const [nx, ny, nchannels] = first.model.shape;
-  const unit = unitText(first.model.unit);
+  const first = cubeOf(models[0]);
+  const hasData = first.kinds.includes('data');
+  const hasErrors = first.kinds.includes('error');
+  const [nx, ny] = pixelsOf(first);
+  const nchannels = channelsOf(first);
+  const unit = unitText(first.unit);
 
   const channel = Math.min(nchannels - 1, marks.channel ?? firstChannel(models, nchannels));
   const setChannel = (next: number) =>
     onMarks({ channel: Math.min(nchannels - 1, Math.max(0, next)) });
   useStepKeys((by) => setChannel(channel + by));
-  const channelText = observed.velocities
-    ? `${short(observed.velocities[channel])} km/s`
-    : `Channel ${channel}`;
+  const channelText = channelTextOf(models[0], channel);
 
   // One off the grid, e.g. of data since cropped, is not picked
   const pixel = marks.pixel && marks.pixel[0] < nx && marks.pixel[1] < ny ? marks.pixel : null;
@@ -63,21 +61,21 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
 
   const mode = modeOf(first, state.mode);
   const planes = useCubeChannel(models, channel, mode);
-  const range = (first.data ? planes.data : planes.models[0].model)?.range ?? null;
+  const range = (hasData ? planes.data : planes.models[0].model)?.display_range ?? null;
   const contours = state.contours
     ? contoursOf(
         models,
         planes,
         () => [ny, nx],
-        (plane) => plane.range[1],
+        (plane) => plane.display_range?.[1] ?? 0,
       )
     : [];
   const spectra = useCubeSpectra(models, pixel);
   const colours = useBoardColours('cube');
   const [cursor, setCursor] = useState<Pixel | null>(null);
   const slots = slotsOf(models, {
-    data: first.data !== undefined,
-    residual: (m) => residualOf(cubes[m], mode) !== undefined,
+    data: hasData,
+    residual: (m) => hasResidual(cubeOf(models[m]), mode),
   });
   return (
     <>
@@ -106,7 +104,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
               colours={colours}
               residuals={{
                 mode,
-                onMode: first.residual ? (next) => onState({ mode: next }) : null,
+                onMode: hasResidual(first, 'sigma') ? (next) => onState({ mode: next }) : null,
               }}
               spectrum={
                 <CubeSpectrum
@@ -137,7 +135,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                     {pixel && <PixelMark at={pixel} />}
                     <Crosshair at={cursor} />
                   </Marks>
-                  {isFirst && <FieldSky observed={observed} frame={field.frame} />}
+                  {isFirst && <FieldSky psf={models[0].evaluated.psf} frame={field.frame} />}
                 </MapFigure>
               )}
             </Comparison>

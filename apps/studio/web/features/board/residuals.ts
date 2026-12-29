@@ -1,6 +1,6 @@
 // The residuals of a board: the data minus a model.
 import { significant } from '@/shared/lib/format';
-import type { ItemArrays, ObservedArray } from './models';
+import type { EvaluatedItem } from '@/shared/api/contract';
 
 // Over the noise (in σ), or in the unit of the data
 export type ResidualMode = 'sigma' | 'difference';
@@ -9,14 +9,15 @@ export type ResidualMode = 'sigma' | 'difference';
 const SIGMAS = 5;
 
 // How the residuals of an item are shown: over the noise only if they can be
-export function modeOf(item: ItemArrays, mode: ResidualMode): ResidualMode {
-  return item.residual ? mode : 'difference';
+export function modeOf(item: EvaluatedItem, mode: ResidualMode): ResidualMode {
+  return item.kinds.includes('wresidual') ? mode : 'difference';
 }
 
-// The residuals of an item shown so (none without data)
-export function residualOf(item: ItemArrays, mode: ResidualMode): ObservedArray | undefined {
-  return mode === 'sigma' ? item.residual : item.difference;
-}
+// The arrays that they are, and whether an item has them (none without data)
+export const RESIDUAL = { sigma: 'wresidual', difference: 'residual' } as const;
+
+export const hasResidual = ({ kinds }: EvaluatedItem, mode: ResidualMode): boolean =>
+  kinds.includes(RESIDUAL[mode]);
 
 // The range of their colours: over the noise, one for all; in the unit of the
 // data, half the range of the colours of the data, about 0 (null: not known)

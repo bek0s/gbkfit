@@ -5,6 +5,7 @@
 // run (at its best values, if it has any). Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
+import { useEvaluation } from '@/entities/evaluation/queries';
 import { inPlace, valueGroups, type Group } from '@/entities/fit/groups';
 import type { Options } from '@/entities/fit/recipe';
 import type { FitRun } from '@/entities/fit/run';
@@ -12,7 +13,7 @@ import { useDefs } from '@/entities/library/queries';
 import { progressText } from '@/entities/run/progress';
 import { massValuesOf, valuesSoFar, type TabledValue } from '@/entities/run/values';
 import type { ResultValue } from '@/shared/api/contract';
-import { useCurvesOfGalaxies, useSetupObserved } from '@/shared/api/queries';
+import { useCurvesOfGalaxies } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
@@ -69,10 +70,13 @@ type OnUse = (recipe: Options) => void;
 export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
   const [tab, setTab] = useRemembered<'values' | 'statistics'>('fit-run-tab', 'values');
   const [query, setQuery] = useState('');
-  const path = run.entry.run;
-  const { data } = useSetupObserved(path, run.result && run.bestFit ? null : undefined, 0);
-  // (not of the run shown before, while this one is evaluated)
-  const seen = data?.path === path ? data : undefined;
+  const evaluated = useEvaluation(
+    run.result && run.bestFit
+      ? { kind: 'run', run: run.entry.run, observation: 0, part: null }
+      : null,
+  );
+  // Not of the run shown before, while this one is evaluated
+  const seen = evaluated.isPlaceholderData ? undefined : evaluated.data;
   return (
     <Sheet
       label="The run"
@@ -98,7 +102,7 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
           onQuery={setQuery}
         />
       ) : (
-        <RunStatistics run={run} merits={seen?.merits ?? null} />
+        <RunStatistics run={run} evaluated={seen?.statistics ?? null} />
       )}
     </Sheet>
   );

@@ -24,6 +24,7 @@ export function DraftSheet({
   params,
   description,
   isDescribed,
+  startChi2,
   shared,
   running,
   onNewFit,
@@ -38,6 +39,7 @@ export function DraftSheet({
   // recipe as it is)
   description: ReturnType<typeof useSetupDescription>['data'];
   isDescribed: boolean;
+  startChi2: number | null;
   shared: SharedChanges | null;
   running: Running;
   onNewFit: () => void;
@@ -66,9 +68,9 @@ export function DraftSheet({
         <DraftFoot
           project={project}
           name={name}
-          path={draft.path}
           setup={setup}
           params={params}
+          startChi2={startChi2}
           shared={shared}
           onDriver={(driver) => draft.edit((s) => ({ ...s, driver }))}
           {...running}

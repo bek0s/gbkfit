@@ -12,7 +12,6 @@ import { StrictMode, useMemo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startPlace } from '@/entities/project/place';
 import { takeToken } from '@/shared/api/client';
-import { renewCubes } from '@/shared/api/madeCubes';
 import { App } from './App';
 import { loadPreferences } from '@/shared/api/preferences';
 import { loadWorkspace } from '@/shared/api/workspace';
@@ -30,7 +29,6 @@ const client = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 });
-renewCubes(client);
 
 // (Mantine, in the theme chosen, drawn again as another is)
 function Themed({ children }: { children: ReactNode }) {

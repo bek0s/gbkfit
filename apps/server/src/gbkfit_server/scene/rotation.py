@@ -3,7 +3,6 @@
 from typing import Any
 
 import numpy as np
-from pydantic import BaseModel
 
 from gbkfit.model import Galaxy
 from gbkfit.params import ParamValues
@@ -17,25 +16,12 @@ from .radius import largest_radius
 
 __all__ = [
     'Rotation',
-    'RotationInfo',
     'major_rotation'
 ]
 
 
 # The radii the rotation along the major axis is given at, on each side
 _NROTATION = 16
-
-
-class RotationInfo(BaseModel):
-    """
-    The rotation of a galaxy along its major axis, as an observation
-    sees it (see Rotation): at positions along the axis (arcsec from its
-    centre, positive towards its position angle), its systemic velocity
-    and its rotation on the line of sight, where its lines land on the
-    channels (km/s).
-    """
-    positions: list[float]
-    velocities: list[float]
 
 
 class Rotation(Model):

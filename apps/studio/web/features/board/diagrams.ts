@@ -1,6 +1,6 @@
 // The position-velocity diagrams of a cut: the part of them that is shown,
 // and the range of their colours.
-import type { PVDiagram } from '@/shared/api/queries';
+import type { PVDiagram } from '@/entities/evaluation/views';
 
 // The first and the last of the positions shown
 type Span = [number, number];

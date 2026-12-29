@@ -39,7 +39,6 @@ _STATUSES: dict[ErrorType, HTTPStatus] = {
     'invalid': HTTPStatus.UNPROCESSABLE_ENTITY,
     'unauthorized': HTTPStatus.UNAUTHORIZED,
     'not-found': HTTPStatus.NOT_FOUND,
-    'gone': HTTPStatus.GONE,
     'exists': HTTPStatus.CONFLICT,
     'in-use': HTTPStatus.CONFLICT,
     'other-format': HTTPStatus.CONFLICT,

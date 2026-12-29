@@ -1,5 +1,5 @@
 // What a picture or a plot of a board compares.
-import type { ItemArrays } from './models';
+import type { EvaluatedItem } from '@/shared/api/contract';
 
 // The data and their errors, and of each model its values and its residuals
 // as shown, each as far as it is read. One of them is e.g. a channel, a cut
@@ -24,10 +24,10 @@ export function mapped<T, U>(
 }
 
 // Whether the data, their errors and the models of an item are all read
-export function isRead({ data, error, models }: Compared<unknown>, item: ItemArrays): boolean {
+export function isRead({ data, error, models }: Compared<unknown>, item: EvaluatedItem): boolean {
   return (
     models.every(({ model }) => model !== undefined) &&
-    (data !== undefined || !item.data) &&
-    (error !== undefined || !item.error)
+    (data !== undefined || !item.kinds.includes('data')) &&
+    (error !== undefined || !item.kinds.includes('error'))
   );
 }

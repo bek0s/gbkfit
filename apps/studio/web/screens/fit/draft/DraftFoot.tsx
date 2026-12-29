@@ -7,7 +7,6 @@ import { countsText, type SetupParam } from '@/entities/fit/groups';
 import { datasetOf, itemsOf, type Options } from '@/entities/fit/recipe';
 import { useRunsOf } from '@/entities/run/queries';
 import { hasResult, nameOf } from '@/entities/run/states';
-import { useSetupStartChi2 } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
@@ -30,9 +29,9 @@ export interface Running {
 export function DraftFoot({
   project,
   name,
-  path,
   setup,
   params,
+  startChi2,
   shared,
   onDriver,
   isPending,
@@ -43,9 +42,10 @@ export function DraftFoot({
 }: {
   project: string;
   name: string;
-  path: string;
   setup: Options;
   params: SetupParam[];
+  // The reduced χ² where it starts (null: not known)
+  startChi2: number | null;
   shared: SharedChanges | null;
   onDriver: (driver: Options) => void;
 } & Running) {
@@ -55,12 +55,11 @@ export function DraftFoot({
   const change =
     shared !== null && shared.changed.length > 0 ? `Changed since ${shared.since}` : null;
   const reason = failed ?? errors[0]?.problem.message ?? lacks ?? change ?? refusal;
-  const chi2 = useSetupStartChi2(path, setup);
   const last = useLastResult(project, name);
   const starts =
-    chi2 === null
+    startChi2 === null
       ? ''
-      : `Starts at χ²ᵣ ${significant(chi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
+      : `Starts at χ²ᵣ ${significant(startChi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
   return (
     <FitFoot
       lines={

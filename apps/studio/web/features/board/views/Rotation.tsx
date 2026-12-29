@@ -1,6 +1,6 @@
 // The rotation of the models along their major axis, projected on the line of
 // sight (see the server's Rotation), over a cut along that axis.
-import type { PVDiagram } from '@/shared/api/queries';
+import type { PVDiagram } from '@/entities/evaluation/views';
 import { Dot } from '@/shared/ui/text/Dot';
 import styles from './Rotation.module.css';
 import type { BoardModel } from '../models';

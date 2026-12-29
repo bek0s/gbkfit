@@ -8,7 +8,6 @@ the renders and the events in the event loop.
 from fastapi import APIRouter
 
 from . import (
-    cubes,
     data,
     datasets,
     descriptions,
@@ -33,5 +32,5 @@ __all__ = [
 router = APIRouter()
 for module in (
         server, library, projects, pieces, data, datasets, descriptions,
-        cubes, drawings, evaluations, renders, runs, preparations, events):
+        drawings, evaluations, renders, runs, preparations, events):
     router.include_router(module.router)

@@ -69,12 +69,12 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
   if (gone.some(({ folder }) => folder === 'setups')) ask(runsKey(project));
 }
 
-// The setups described and evaluated anew, as a piece that they may name
+// The setups described anew, and their curves, as a piece that they may name
 // changed: their keys have their options alone, not those of their pieces.
 // Those on the screen are asked again, the others forgotten, so that none
 // shows the old values first
 function renewSetups(client: QueryClient): void {
-  for (const view of ['setup', 'setup-observed', 'setup-curves']) {
+  for (const view of ['setup', 'setup-curves']) {
     const queryKey = keys.view(view);
     client.removeQueries({ queryKey, type: 'inactive' });
     void client.invalidateQueries({ queryKey });

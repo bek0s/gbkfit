@@ -1,6 +1,7 @@
 // The maps of moment maps or of an image, which are what is fitted: a block of
 // each, and under them the values along a cut across them all.
 import { useState } from 'react';
+import { pixelsOf } from '@/entities/evaluation/items';
 import { cutThrough } from '@/shared/map/cut';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
@@ -19,7 +20,7 @@ export function MapsView(props: ViewProps) {
   const { frame } = field;
   const kinds = useItemMaps(models, state.mode);
   const [hover, setHover] = useState<MapHover>(null);
-  const [nx, ny] = kinds[0].item.model.shape;
+  const [nx, ny] = pixelsOf(kinds[0].item);
   // At first along the major axis of the model that the maps are about,
   // through its centre
   const subject = subjectOf(models);
@@ -29,7 +30,7 @@ export function MapsView(props: ViewProps) {
       [nx, ny],
       frame,
       centreOf(subject, frame),
-      subject.observed.placement?.posa ?? null,
+      subject.evaluated.placement?.position_angle ?? null,
       REACH,
     );
   return (

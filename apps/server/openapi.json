@@ -2777,223 +2777,6 @@
         }
       }
     },
-    "/views/channel/{path}": {
-      "get": {
-        "summary": "View Channel",
-        "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading).",
-        "operationId": "view_channel",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "hdu",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Hdu"
-            }
-          },
-          {
-            "name": "channel",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Channel"
-            }
-          },
-          {
-            "name": "spectral_rest",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Rest"
-            }
-          },
-          {
-            "name": "spectral_convention",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/DopplerConvention"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Convention"
-            }
-          },
-          {
-            "name": "spectral_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SpectralKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Kind"
-            }
-          },
-          {
-            "name": "spectral_unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Unit"
-            }
-          },
-          {
-            "name": "spectral_medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Medium"
-            }
-          },
-          {
-            "name": "unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChannelView"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/fits/{path}": {
-      "get": {
-        "summary": "View Fits",
-        "description": "Return a cube kept of an array of an observation (e.g. the model of\n/views/setup-observed) as a FITS file, as the observation records\nit, with its world coordinates, and the provenance of a product of\nthe kind (see Views.fits).",
-        "operationId": "view_fits",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "model",
-              "title": "Kind"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/fits": {}
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
@@ -3189,347 +2972,6 @@
         }
       }
     },
-    "/views/moments/{path}": {
-      "get": {
-        "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined), of the voxels of the mask of its signal grown from seeds\nof signal-to-noise ratio snr (0: of all of them), or, of the model\nof the data of the cube at the path data, if given, where the data\nor the model has signal\n(see model_moments_of): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. The noise is that of the\ncube at the path error, if given, else measured. Its spectral axis\nis read so (see _reading): its channels must be velocities; all of\nthem, or from c0 to c1 (inclusive), if given. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
-        "operationId": "view_moments",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "hdu",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Hdu"
-            }
-          },
-          {
-            "name": "snr",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "default": 5,
-              "title": "Snr"
-            }
-          },
-          {
-            "name": "method",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "moments",
-                "gauss_hermite"
-              ],
-              "type": "string",
-              "default": "moments",
-              "title": "Method"
-            }
-          },
-          {
-            "name": "data",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Data"
-            }
-          },
-          {
-            "name": "line",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Line"
-            }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Error"
-            }
-          },
-          {
-            "name": "c0",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "C0"
-            }
-          },
-          {
-            "name": "c1",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "C1"
-            }
-          },
-          {
-            "name": "spectral_rest",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Rest"
-            }
-          },
-          {
-            "name": "spectral_convention",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/DopplerConvention"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Convention"
-            }
-          },
-          {
-            "name": "spectral_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SpectralKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Kind"
-            }
-          },
-          {
-            "name": "spectral_unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Unit"
-            }
-          },
-          {
-            "name": "spectral_medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Medium"
-            }
-          },
-          {
-            "name": "unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/gbkfit_server__views__measures__MomentsView"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/profiles": {
-      "get": {
-        "summary": "View Profiles",
-        "description": "Return the global profiles of the data of an observation and its\nmodel, and the error of that of the data, if given: cubes of one\nshape, each at its path (its array 0, e.g. of\n/views/setup-observed), summed over the pixels of the footprint of\nthe signal of the data (its mask grown from seeds of signal-to-noise\nratio snr, in any channel; see Views.profiles), with the coordinates\nof the channels.",
-        "operationId": "view_profiles",
-        "parameters": [
-          {
-            "name": "data",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Data"
-            }
-          },
-          {
-            "name": "model",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Model"
-            }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Error"
-            }
-          },
-          {
-            "name": "snr",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "default": 5,
-              "title": "Snr"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/gbkfit_server__views__measures__ProfilesView"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/views/psf": {
       "post": {
         "summary": "View Psf",
@@ -3552,219 +2994,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PSFViewInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/pv/{path}": {
-      "get": {
-        "summary": "View Pv",
-        "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels;\nsee Views.pv), NaN where the slit has no pixel; its spectral axis\nread so (see _reading).",
-        "operationId": "view_pv",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "hdu",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Hdu"
-            }
-          },
-          {
-            "name": "pa",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "number",
-              "title": "Pa"
-            }
-          },
-          {
-            "name": "x",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X"
-            }
-          },
-          {
-            "name": "y",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Y"
-            }
-          },
-          {
-            "name": "width",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Width"
-            }
-          },
-          {
-            "name": "spectral_rest",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Rest"
-            }
-          },
-          {
-            "name": "spectral_convention",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/DopplerConvention"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Convention"
-            }
-          },
-          {
-            "name": "spectral_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SpectralKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Kind"
-            }
-          },
-          {
-            "name": "spectral_unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Unit"
-            }
-          },
-          {
-            "name": "spectral_medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Medium"
-            }
-          },
-          {
-            "name": "unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/gbkfit_server__views__measures__PVView"
                 }
               }
             }
@@ -3843,324 +3072,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FitCurvesInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/setup-observed": {
-      "post": {
-        "summary": "View Setup Observed",
-        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one\nof its observations (see Renders.setup_observed), or a part of its\nmodel alone: keep its arrays as /views/observed does, and return\nthem with its merits.",
-        "operationId": "view_setup_observed",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupObservedRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ObservedInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/spectrum/{path}": {
-      "get": {
-        "summary": "View Spectrum",
-        "description": "Return the spectrum of a pixel (x, y) of a cube, or its total\nspectrum (the sum of its pixels in each channel): of all of them, or\nof a region (x0 to x1, y0 to y1, inclusive); of a cube of errors of\na kind (errors), the error of that sum; its spectral axis read so\n(see _reading).",
-        "operationId": "view_spectrum",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "hdu",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Hdu"
-            }
-          },
-          {
-            "name": "x",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X"
-            }
-          },
-          {
-            "name": "y",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Y"
-            }
-          },
-          {
-            "name": "x0",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X0"
-            }
-          },
-          {
-            "name": "x1",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X1"
-            }
-          },
-          {
-            "name": "y0",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Y0"
-            }
-          },
-          {
-            "name": "y1",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Y1"
-            }
-          },
-          {
-            "name": "errors",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "sigma",
-                    "variance",
-                    "inverse_variance"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Errors"
-            }
-          },
-          {
-            "name": "spectral_rest",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Rest"
-            }
-          },
-          {
-            "name": "spectral_convention",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/DopplerConvention"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Convention"
-            }
-          },
-          {
-            "name": "spectral_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SpectralKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Kind"
-            }
-          },
-          {
-            "name": "spectral_unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Unit"
-            }
-          },
-          {
-            "name": "spectral_medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Medium"
-            }
-          },
-          {
-            "name": "unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpectrumView"
                 }
               }
             }
@@ -4376,110 +3287,6 @@
         ],
         "title": "Box",
         "description": "The pixels between two corners, both in it."
-      },
-      "ChannelView": {
-        "properties": {
-          "dtype": {
-            "type": "string",
-            "const": "<f4",
-            "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
-            "default": "<f4"
-          },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayEntry"
-            },
-            "type": "array",
-            "title": "Arrays",
-            "default": []
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "hdu": {
-            "type": "integer",
-            "title": "Hdu"
-          },
-          "channel": {
-            "type": "integer",
-            "title": "Channel"
-          },
-          "nchannels": {
-            "type": "integer",
-            "title": "Nchannels"
-          },
-          "spectral": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral",
-            "description": "Its coordinate along the spectral axis; null if not known."
-          },
-          "unit": {
-            "$ref": "#/components/schemas/Unit",
-            "description": "That of the spectral axis (see SpectrumView)."
-          },
-          "range": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Range",
-            "description": "The range of the values of the cube for colours."
-          },
-          "extent": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extent",
-            "description": "The least and the greatest value of the cube; null: none."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "dtype",
-          "arrays",
-          "path",
-          "hdu",
-          "channel",
-          "nchannels",
-          "spectral",
-          "unit",
-          "range",
-          "extent"
-        ],
-        "title": "ChannelView",
-        "description": "A channel of a cube: the array 'plane' (ny, nx)."
       },
       "Channels": {
         "properties": {
@@ -5513,7 +4320,6 @@
           "invalid",
           "unauthorized",
           "not-found",
-          "gone",
           "exists",
           "in-use",
           "other-format",
@@ -8439,35 +7245,6 @@
         "title": "Memory",
         "description": "The memory of a graphics card (bytes)."
       },
-      "MeritsInfo": {
-        "properties": {
-          "reduced_chi2": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reduced Chi2"
-          },
-          "observations": {
-            "items": {
-              "$ref": "#/components/schemas/ObservationMeritsInfo"
-            },
-            "type": "array",
-            "title": "Observations"
-          }
-        },
-        "type": "object",
-        "required": [
-          "reduced_chi2",
-          "observations"
-        ],
-        "title": "MeritsInfo",
-        "description": "The merits of a setup evaluated (see Merits): the reduced chi-square\nof the data of its observations with data, as a fit counts it (null\nwhere not defined), and those of each of its observations, in their\norder."
-      },
       "Migration": {
         "properties": {
           "project": {
@@ -8643,6 +7420,97 @@
         ],
         "title": "MomentsRequest",
         "description": "The moment maps of cubes of velocities, measured quickly."
+      },
+      "MomentsView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "moments",
+            "title": "View",
+            "default": "moments"
+          },
+          "maps": {
+            "items": {
+              "$ref": "#/components/schemas/MomentMap"
+            },
+            "type": "array",
+            "title": "Maps"
+          },
+          "mask": {
+            "type": "string",
+            "enum": [
+              "signal",
+              "data",
+              "none"
+            ],
+            "title": "Mask",
+            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all."
+          },
+          "seed_snr": {
+            "type": "number",
+            "title": "Seed Snr"
+          },
+          "grown_to_snr": {
+            "type": "number",
+            "title": "Grown To Snr"
+          },
+          "noise": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "given",
+                  "measured"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise",
+            "description": "How that of the data is known; null: it was not needed."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "channels": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Channels",
+            "description": "The first and the last."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "maps",
+          "mask",
+          "seed_snr",
+          "grown_to_snr",
+          "noise",
+          "line",
+          "channels"
+        ],
+        "title": "MomentsView",
+        "description": "Moment maps, and all that made them so."
       },
       "NewFromContent": {
         "properties": {
@@ -8836,32 +7704,6 @@
         "title": "ObservationInfo",
         "description": "An observation alone, without data: its problems, the options that\nit takes from the data of a fit ([] of one that gives its own\nsampling), and whether its model can have missing values where the\ndata have some (null if it cannot be made)."
       },
-      "ObservationMeritsInfo": {
-        "properties": {
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "reduced_chi2": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reduced Chi2"
-          }
-        },
-        "type": "object",
-        "required": [
-          "label",
-          "reduced_chi2"
-        ],
-        "title": "ObservationMeritsInfo",
-        "description": "The merits of an observation of a setup evaluated: its label, and\nthe reduced chi-square of its data (null without data)."
-      },
       "ObservationRequest": {
         "properties": {
           "project": {
@@ -8915,196 +7757,6 @@
           "chi2_per_point"
         ],
         "title": "ObservationStatistics"
-      },
-      "ObservedArrayInfo": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "item": {
-            "type": "string",
-            "title": "Item"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "shape": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Shape"
-          },
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          },
-          "step": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Step"
-          },
-          "rpix": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Rpix"
-          }
-        },
-        "type": "object",
-        "required": [
-          "kind",
-          "item",
-          "path",
-          "shape",
-          "unit",
-          "step",
-          "rpix"
-        ],
-        "title": "ObservedArrayInfo",
-        "description": "An array of a galaxy observed: its kind ('model', 'mock', the model\nwith the noise of the observation, 'data' or 'error', and of a setup\n'residual' and 'wresidual': the data minus the model, and over the\nnoise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
-      },
-      "ObservedInfo": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ObservedArrayInfo"
-            },
-            "type": "array",
-            "title": "Arrays"
-          },
-          "notes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Notes"
-          },
-          "lines": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Lines"
-          },
-          "rota": {
-            "type": "number",
-            "title": "Rota"
-          },
-          "psf": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                ],
-                "type": "array",
-                "maxItems": 3,
-                "minItems": 3
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Psf"
-          },
-          "placement": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlacementInfo"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "rotation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RotationInfo"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "merits": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MeritsInfo"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "parts": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Parts",
-            "default": []
-          },
-          "velocities": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Velocities"
-          },
-          "middle": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Middle"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "arrays",
-          "notes",
-          "lines",
-          "rota"
-        ],
-        "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), the rotation of its pixels on the sky\n(the position angle of their y axis; degrees), the axes of its PSF\n(see PSFViewInfo; null without one), where the galaxy is for it (of\na setup, its first galaxy the observation sees; null without one),\nand of a setup, the rotation of that galaxy along its major axis\n(null if it has none, or is lensed), its merits (null without data)\nand the names of the parts of its model that can be seen alone (its\ngalaxies and their components, if several; see\nSetupObservedRequest); and the velocities of its channels (km/s;\nnull without a spectral axis), and the channel in the middle of the\nlight of its data (null without a cube of data)."
       },
       "OptionPath": {
         "items": {
@@ -9389,6 +8041,64 @@
         ],
         "title": "PVRequest",
         "description": "A position-velocity diagram, along a slit."
+      },
+      "PVView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "pv",
+            "title": "View",
+            "default": "pv"
+          },
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions",
+            "description": "Pixels from the centre, positive towards the angle."
+          },
+          "pixel_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixel Scale",
+            "description": "arcsec; null: not known."
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "diagrams": {
+            "items": {
+              "$ref": "#/components/schemas/PV"
+            },
+            "type": "array",
+            "title": "Diagrams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "positions",
+          "pixel_scale",
+          "spectral_axis",
+          "diagrams"
+        ],
+        "title": "PVView"
       },
       "Pair": {
         "properties": {
@@ -10003,119 +8713,6 @@
         "title": "Placement",
         "description": "Where a galaxy is for an observation, by its first component with an\norientation, or its first; null: one of them has none."
       },
-      "PlacementInfo": {
-        "properties": {
-          "centre": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Centre"
-          },
-          "posa": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posa"
-          },
-          "posa_range": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posa Range"
-          },
-          "velocity": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Velocity"
-          },
-          "vsys": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vsys"
-          },
-          "in_field": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "In Field"
-          },
-          "in_channels": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "In Channels"
-          }
-        },
-        "type": "object",
-        "required": [
-          "centre",
-          "posa",
-          "posa_range",
-          "velocity",
-          "vsys",
-          "in_field",
-          "in_channels"
-        ],
-        "title": "PlacementInfo",
-        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), the least and the greatest\nof those of its rings (null if they have one), its systemic velocity\nas the channels measure it (km/s) and the name of its parameter, and\nwhether they are in the field and in the channels of the observation\n(null for what it or the galaxy has not)."
-      },
       "Plane": {
         "properties": {
           "kind": {
@@ -10711,6 +9308,48 @@
         "type": "object",
         "title": "ProfilesRequest",
         "description": "The sums over the pixels where the data have signal."
+      },
+      "ProfilesView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "profiles",
+            "title": "View",
+            "default": "profiles"
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "npixels": {
+            "type": "integer",
+            "title": "Npixels",
+            "description": "That the sums are over; their unit is that of a pixel."
+          },
+          "spectra": {
+            "items": {
+              "$ref": "#/components/schemas/Spectrum"
+            },
+            "type": "array",
+            "title": "Spectra"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "spectral_axis",
+          "npixels",
+          "spectra"
+        ],
+        "title": "ProfilesView"
       },
       "ProgressChanged": {
         "properties": {
@@ -11743,31 +10382,6 @@
         "title": "Rotation",
         "description": "The rotation of a galaxy along its major axis, on the line of sight,\nas an observation sees it."
       },
-      "RotationInfo": {
-        "properties": {
-          "positions": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Positions"
-          },
-          "velocities": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Velocities"
-          }
-        },
-        "type": "object",
-        "required": [
-          "positions",
-          "velocities"
-        ],
-        "title": "RotationInfo",
-        "description": "The rotation of a galaxy along its major axis, as an observation\nsees it (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
-      },
       "Run": {
         "oneOf": [
           {
@@ -12496,48 +11110,6 @@
         "title": "SetupModel",
         "description": "A setup through one of its observations, at the starts of its\nparameters."
       },
-      "SetupObservedRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "setup": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Setup"
-          },
-          "observation": {
-            "type": "integer",
-            "title": "Observation",
-            "default": 0
-          },
-          "part": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Part"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "title": "SetupObservedRequest",
-        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed), with the part of its model whose light\nto see alone, by name (one of those of ObservedInfo; null: all of\nit)."
-      },
       "SetupParamInfo": {
         "properties": {
           "name": {
@@ -13196,57 +11768,6 @@
         ],
         "title": "Spectrum"
       },
-      "SpectrumView": {
-        "properties": {
-          "values": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Values"
-          },
-          "spectral": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "type": "object",
-        "required": [
-          "values",
-          "spectral",
-          "unit"
-        ],
-        "title": "SpectrumView",
-        "description": "The spectrum of a pixel of a cube: its values (none where it has\nnone), and the coordinates of its channels along its spectral axis\nand their unit (km/s for velocities, GHz for frequencies, micron for\nwavelengths; none if its header does not give them)."
-      },
       "StartRun": {
         "properties": {
           "request_id": {
@@ -13397,13 +11918,13 @@
             "$ref": "#/components/schemas/SpectraView"
           },
           {
-            "$ref": "#/components/schemas/gbkfit_server__views__answers__ProfilesView"
+            "$ref": "#/components/schemas/ProfilesView"
           },
           {
-            "$ref": "#/components/schemas/gbkfit_server__views__answers__MomentsView"
+            "$ref": "#/components/schemas/MomentsView"
           },
           {
-            "$ref": "#/components/schemas/gbkfit_server__views__answers__PVView"
+            "$ref": "#/components/schemas/PVView"
           },
           {
             "$ref": "#/components/schemas/RefusedView"
@@ -13412,10 +11933,10 @@
         "discriminator": {
           "propertyName": "view",
           "mapping": {
-            "moments": "#/components/schemas/gbkfit_server__views__answers__MomentsView",
+            "moments": "#/components/schemas/MomentsView",
             "planes": "#/components/schemas/PlanesView",
-            "profiles": "#/components/schemas/gbkfit_server__views__answers__ProfilesView",
-            "pv": "#/components/schemas/gbkfit_server__views__answers__PVView",
+            "profiles": "#/components/schemas/ProfilesView",
+            "pv": "#/components/schemas/PVView",
             "refused": "#/components/schemas/RefusedView",
             "spectra": "#/components/schemas/SpectraView"
           }
@@ -13600,390 +12121,6 @@
         ],
         "title": "WorkspaceFolder",
         "description": "The folder that the server serves."
-      },
-      "gbkfit_server__views__answers__MomentsView": {
-        "properties": {
-          "view": {
-            "type": "string",
-            "const": "moments",
-            "title": "View",
-            "default": "moments"
-          },
-          "maps": {
-            "items": {
-              "$ref": "#/components/schemas/MomentMap"
-            },
-            "type": "array",
-            "title": "Maps"
-          },
-          "mask": {
-            "type": "string",
-            "enum": [
-              "signal",
-              "data",
-              "none"
-            ],
-            "title": "Mask",
-            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all."
-          },
-          "seed_snr": {
-            "type": "number",
-            "title": "Seed Snr"
-          },
-          "grown_to_snr": {
-            "type": "number",
-            "title": "Grown To Snr"
-          },
-          "noise": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "given",
-                  "measured"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Noise",
-            "description": "How that of the data is known; null: it was not needed."
-          },
-          "line": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line"
-          },
-          "channels": {
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Channels",
-            "description": "The first and the last."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "view",
-          "maps",
-          "mask",
-          "seed_snr",
-          "grown_to_snr",
-          "noise",
-          "line",
-          "channels"
-        ],
-        "title": "MomentsView",
-        "description": "Moment maps, and all that made them so."
-      },
-      "gbkfit_server__views__answers__PVView": {
-        "properties": {
-          "view": {
-            "type": "string",
-            "const": "pv",
-            "title": "View",
-            "default": "pv"
-          },
-          "positions": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Positions",
-            "description": "Pixels from the centre, positive towards the angle."
-          },
-          "pixel_scale": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pixel Scale",
-            "description": "arcsec; null: not known."
-          },
-          "spectral_axis": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SpectralAxis"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "null: not known."
-          },
-          "diagrams": {
-            "items": {
-              "$ref": "#/components/schemas/PV"
-            },
-            "type": "array",
-            "title": "Diagrams"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "view",
-          "positions",
-          "pixel_scale",
-          "spectral_axis",
-          "diagrams"
-        ],
-        "title": "PVView"
-      },
-      "gbkfit_server__views__answers__ProfilesView": {
-        "properties": {
-          "view": {
-            "type": "string",
-            "const": "profiles",
-            "title": "View",
-            "default": "profiles"
-          },
-          "spectral_axis": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SpectralAxis"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "null: not known."
-          },
-          "npixels": {
-            "type": "integer",
-            "title": "Npixels",
-            "description": "That the sums are over; their unit is that of a pixel."
-          },
-          "spectra": {
-            "items": {
-              "$ref": "#/components/schemas/Spectrum"
-            },
-            "type": "array",
-            "title": "Spectra"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "view",
-          "spectral_axis",
-          "npixels",
-          "spectra"
-        ],
-        "title": "ProfilesView"
-      },
-      "gbkfit_server__views__measures__MomentsView": {
-        "properties": {
-          "dtype": {
-            "type": "string",
-            "const": "<f4",
-            "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
-            "default": "<f4"
-          },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayEntry"
-            },
-            "type": "array",
-            "title": "Arrays",
-            "default": []
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "hdu": {
-            "type": "integer",
-            "title": "Hdu"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "dtype",
-          "arrays",
-          "path",
-          "hdu"
-        ],
-        "title": "MomentsView",
-        "description": "The quick moment maps of a cube, by their names (ny, nx)."
-      },
-      "gbkfit_server__views__measures__PVView": {
-        "properties": {
-          "dtype": {
-            "type": "string",
-            "const": "<f4",
-            "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
-            "default": "<f4"
-          },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayEntry"
-            },
-            "type": "array",
-            "title": "Arrays",
-            "default": []
-          },
-          "positions": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Positions",
-            "description": "Pixels from the centre, positive towards the angle."
-          },
-          "spectral": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Spectral",
-            "description": "The coordinates of the channels."
-          },
-          "unit": {
-            "$ref": "#/components/schemas/Unit",
-            "description": "That of the channels; null without coordinates."
-          },
-          "step": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step",
-            "description": "The size of the pixels of the cube; arcsec, null: not known."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "dtype",
-          "arrays",
-          "positions",
-          "spectral",
-          "unit",
-          "step"
-        ],
-        "title": "PVView",
-        "description": "A position-velocity diagram: the array 'pv' (channels, positions)."
-      },
-      "gbkfit_server__views__measures__ProfilesView": {
-        "properties": {
-          "data": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Data"
-          },
-          "model": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Model"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "npixels": {
-            "type": "integer",
-            "title": "Npixels"
-          },
-          "spectral": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "model",
-          "error",
-          "npixels",
-          "spectral",
-          "unit"
-        ],
-        "title": "ProfilesView",
-        "description": "The global profiles of the data of an observation and its model\n(see Profiles): the sum of each in each channel over the npixels\npixels of the footprint of the signal of the data (none where it has\nnone), and the error of that of the data (none without errors); and\nthe coordinates of the channels and their unit (as SpectrumView)."
       }
     }
   },

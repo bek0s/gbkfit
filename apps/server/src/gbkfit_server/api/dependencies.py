@@ -1,29 +1,24 @@
 """
 What the routes share: the server and the names of the pages served with
-it, the end of the client of a request, the reading of a cube of a
-query, the revision that a change is based on, and the block in which
-nothing works in a folder.
+it, the end of the client of a request, the revision that a change is
+based on, and the block in which nothing works in a folder.
 """
 
 import contextlib
 from collections.abc import Awaitable, Callable, Generator
 from typing import Annotated
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Depends, Header, Request
 from pydantic import AfterValidator
 
-from gbkfit.grid import DopplerConvention, Medium, SpectralKind
-from gbkfit.io import SpectralReading
 from gbkfit_server.errors import InUse
 from gbkfit_server.server import Server
-from gbkfit_server.views.cube import Reading
 
 
 __all__ = [
     'GoneDep',
     'IfMatch',
     'PagesDep',
-    'ReadingDep',
     'ServerDep',
     'check_idle',
     'idle'
@@ -58,34 +53,6 @@ def _gone(connection: Request) -> Callable[[], Awaitable[None]]:
 
 
 GoneDep = Annotated[Callable[[], Awaitable[None]], Depends(_gone)]
-
-
-def _reading(
-        spectral_rest: str | None = None,
-        spectral_convention: DopplerConvention | None = None,
-        spectral_kind: SpectralKind | None = None,
-        spectral_unit: str | None = None,
-        spectral_medium: Medium | None = None,
-        unit: str | None = None,
-        plane: Annotated[int | None, Query(ge=0)] = None
-) -> Reading:
-    """
-    Return how a cube of a file is read, as a dataset of it reads it
-    (see Reading), of the query: spectral_*, the option spectral of the
-    dataset (see SpectralReading; the library says which values it
-    takes), e.g. spectral_rest='6562.8 Angstrom' or
-    spectral_kind='air_wavelength'; unit, the unit of the values, which
-    replaces that of the header (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM',
-    which is not a unit); and plane, the image read of an array of
-    several (from 0; see DataArray.planes).
-    """
-    return Reading(SpectralReading(
-        rest=spectral_rest, convention=spectral_convention,
-        kind=spectral_kind, unit=spectral_unit, medium=spectral_medium),
-        unit, plane)
-
-
-ReadingDep = Annotated[Reading, Depends(_reading)]
 
 
 def _revision(if_match: str) -> str:

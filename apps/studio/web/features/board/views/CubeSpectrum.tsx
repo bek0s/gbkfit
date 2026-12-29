@@ -38,8 +38,9 @@ export function CubeSpectrum({
   frame: Field['frame'];
   height: number;
 }) {
-  const item = cubeOf(models[0].items);
-  const unit = unitText(item.model.unit);
+  const item = cubeOf(models[0]);
+  const unit = unitText(item.unit);
+  const hasData = item.kinds.includes('data');
   const shared = { models, item, spectra, failed, channel, onPick: onChannel, height };
   if (pixel) {
     return (
@@ -64,9 +65,9 @@ export function CubeSpectrum({
   return (
     <SpectraFigure
       {...shared}
-      title={item.data ? 'Whole galaxy' : 'Whole field'}
+      title={hasData ? 'Whole galaxy' : 'Whole field'}
       about={<span title={hint}>{about}</span>}
-      label={`The spectrum of ${item.data ? 'the galaxy' : 'the field'}`}
+      label={`The spectrum of ${hasData ? 'the galaxy' : 'the field'}`}
     />
   );
 }

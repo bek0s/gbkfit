@@ -55,7 +55,6 @@ from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
-from gbkfit_server.views.store import Views
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
@@ -141,7 +140,6 @@ class Server:
     runs : KnownRuns
     control : RunControl
     details : Details
-    views : Views
     responses : Responses
     fitters : Fitters
     datasets : Datasets
@@ -174,7 +172,6 @@ class Server:
         self.runs = KnownRuns(self.workspace, self.events)
         self.control = RunControl(self.workspace, executor, self.runs)
         self.details = Details(self.workspace, self.runs)
-        self.views = Views(self.workspace, limits.cube_bytes)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
         self.datasets = Datasets(self.workspace)
@@ -264,7 +261,6 @@ class Server:
 
     async def _release(self) -> None:
         """Release what nothing uses."""
-        self.views.release(self._limits.unused)
         self.evaluations.release(self._limits.unused)
         await self.renders.release(self._limits.unused)
         return_memory()

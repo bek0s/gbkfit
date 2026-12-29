@@ -8,5 +8,8 @@ export const pixelsOf = ({ shape }: EvaluatedItem): [nx: number, ny: number] => 
   shape.at(-2)!,
 ];
 
+/** Whether an item is a cube, and not a map or spectra side by side. */
+export const isCube = ({ axes }: EvaluatedItem): boolean => axes.length === 3;
+
 /** The channels of a cube, or of spectra side by side. */
 export const channelsOf = ({ shape }: EvaluatedItem): number => shape[0];

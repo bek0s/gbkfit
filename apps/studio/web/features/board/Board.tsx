@@ -1,5 +1,5 @@
 // A board: the pictures of how models compare with the data of an observation,
-// as a fit evaluates them (see the server's /views/setup-observed): of a fit,
+// as a fit evaluates them (see the server's /evaluations): of a fit,
 // at the starts of a new run or at the best fit of one; of a comparison, the
 // best fits of several runs. Its views, a tab each, are those of what is
 // compared, then the others that its screen gives, e.g. the curves of the
@@ -7,7 +7,8 @@
 // Each view shows the data, the models and their residuals side by side; what
 // the pointer is over reads in the bar at the foot of the page.
 import { useMemo, useRef, type ReactNode } from 'react';
-import { pixelRatio } from '@/shared/lib/sky';
+import { pixelsOf } from '@/entities/evaluation/items';
+import { pixelRatio, skyFrameOf } from '@/shared/lib/sky';
 import { useZoom } from '@/shared/map/useZoom';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Empty } from '@/shared/ui/state/Empty';
@@ -16,7 +17,7 @@ import { Picture } from '@/shared/ui/view/Picture';
 import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { Alerts } from './Alerts';
 import styles from './Board.module.css';
-import { frameIn, kindOf, mapOf, type BoardModel, type Kind } from './models';
+import { kindOf, mapOf, type BoardModel, type Kind } from './models';
 import { marksOf, type BoardState, type Marks, type View, type ViewProps } from './state';
 import { BoardTools } from './tools';
 import { useExports } from './useExports';
@@ -167,9 +168,9 @@ function ObservationPictures({
   ...props
 }: Omit<ViewProps, 'field'> & Pick<ObservationView, 'Pictures'>) {
   const [first] = props.models;
-  const { model } = mapOf(first);
-  const frame = frameIn(first.observed, model);
-  const zoom = useZoom(model.shape[0], model.shape[1], pixelRatio(frame), {
+  const [nx, ny] = pixelsOf(mapOf(first));
+  const frame = skyFrameOf(first.evaluated.sky);
+  const zoom = useZoom(nx, ny, pixelRatio(frame), {
     view: props.marks.zoom,
     onView: (zoom) => props.onMarks({ zoom }),
   });

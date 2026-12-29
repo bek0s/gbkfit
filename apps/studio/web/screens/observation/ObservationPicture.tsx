@@ -121,7 +121,7 @@ const KNOBS: {
 // The kinds of observations the picture draws (on a grid of pixels, along
 // a slit, in regions), those with spectra, and the names of the maps of
 // each quantity: of the moments of a cube (see the server's
-// /views/moments), and of the items of moment maps
+// MomentsView), and of the items of moment maps
 const DRAWN = [
   'pixel_spectra',
   'pixel_moments',

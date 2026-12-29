@@ -23,7 +23,6 @@ __all__ = [
     'ErrorType',
     'Exists',
     'Failed',
-    'Gone',
     'InUse',
     'Invalid',
     'NotFound',
@@ -57,7 +56,7 @@ _FOR_THE_COMMAND = re.compile(
     r'^\[[^\]]*\] |^params\.properties\.|\b[A-Za-z]+Error: ')
 
 type ErrorType = Literal[
-    'invalid', 'unauthorized', 'not-found', 'gone', 'exists', 'in-use',
+    'invalid', 'unauthorized', 'not-found', 'exists', 'in-use',
     'other-format', 'changed', 'revision-needed', 'cancelled',
     'unavailable', 'failed']
 
@@ -93,11 +92,6 @@ class Unauthorized(ServiceError):
 class NotFound(ServiceError):
     """What a request names does not exist."""
     type = 'not-found'
-
-
-class Gone(ServiceError):
-    """What a request names was made here, and is no longer kept."""
-    type = 'gone'
 
 
 class Exists(ServiceError):

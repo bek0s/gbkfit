@@ -10,11 +10,13 @@ import { CutBlocks } from './CutBlocks';
 
 export function SlitView(props: ViewProps) {
   const { models, several, state, onState } = props;
-  const items = models.map((model) => model.items[0]);
+  const items = models.map(({ evaluated }) => evaluated.items[0]);
   const [first] = items;
-  const hasErrors = first.error !== undefined;
+  const hasErrors = first.kinds.includes('error');
   const mode = modeOf(first, state.mode);
   const diagram = useSlitSpectra(models, mode);
+  // Its positions are in arcsec, if they are known
+  const step = models[0].evaluated.slit_positions && 1;
   return (
     <>
       <BoardBar>
@@ -25,7 +27,7 @@ export function SlitView(props: ViewProps) {
           <CutBlocks
             {...props}
             items={items}
-            cuts={[{ key: 'slit', title: 'Along the slit', step: first.model.step[0] }]}
+            cuts={[{ key: 'slit', title: 'Along the slit', step }]}
             diagrams={[diagram]}
             mode={mode}
             room={room}

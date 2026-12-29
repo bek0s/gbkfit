@@ -2,7 +2,6 @@
 
 from typing import Annotated
 
-import numpy as np
 from fastapi import APIRouter, Path, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
@@ -15,23 +14,10 @@ from gbkfit_server.rendering.fit_curves import (
     SetupCurvesRequest,
 )
 from gbkfit_server.rendering.maps import GalaxyRenderInfo, GalaxyRenderRequest
-from gbkfit_server.rendering.observed import (
-    MeritsInfo,
-    ObservationMeritsInfo,
-    Observed,
-    ObservedArrayInfo,
-    ObservedInfo,
-)
-from gbkfit_server.rendering.setup import (
-    SetupObservedRequest,
-)
 from gbkfit_server.rendering.volume import (
     GalaxyVolumeInfo,
     GalaxyVolumeRequest,
 )
-from gbkfit_server.scene.placement import PlacementInfo
-from gbkfit_server.scene.rotation import RotationInfo
-from gbkfit_server.server import Server
 
 
 __all__ = [
@@ -121,59 +107,6 @@ async def view_setup_curves(
     """
     curves = await server.renders.render(request, gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
-
-
-@router.post('/views/setup-observed')
-async def view_setup_observed(
-        server: ServerDep, request: SetupObservedRequest,
-        gone: GoneDep) -> ObservedInfo:
-    """
-    Evaluate a setup of a project of the given options (or of its file)
-    at the starts of its parameters, as a fit evaluates it, through one
-    of its observations (see Renders.setup_observed), or a part of its
-    model alone: keep its arrays as /views/observed does, and return
-    them with its merits.
-    """
-    observed = await server.renders.render(request, gone)
-    return _observed_info(server, observed)
-
-
-def _observed_info(server: Server, observed: Observed) -> ObservedInfo:
-    """
-    Keep the arrays of what an observation sees (see Renders.observed)
-    for the views of cubes, and return them with where they are kept.
-    """
-    arrays = []
-    for array in observed.arrays:
-        nchannels, ny, nx = array.cube.values.shape
-        arrays.append(ObservedArrayInfo(
-            kind=array.kind, item=array.item,
-            path=server.views.put(array.cube),
-            shape=[nx, ny, nchannels], unit=array.unit,
-            step=list(observed.step), rpix=list(observed.rpix)))
-    placement = None if observed.placement is None \
-        else PlacementInfo.of(observed.placement)
-    merits = None if observed.merits is None else MeritsInfo(
-        reduced_chi2=_finite(observed.merits.reduced_chi2),
-        observations=[
-            ObservationMeritsInfo(label=label, reduced_chi2=_finite(chi2))
-            for label, chi2 in observed.merits.observations])
-    velocities = None if observed.velocities is None \
-        else observed.velocities.tolist()
-    rotation = None if observed.rotation is None \
-        else RotationInfo.model_validate(
-            observed.rotation, from_attributes=True)
-    return ObservedInfo(
-        type=observed.type, arrays=arrays, notes=observed.notes,
-        lines=[line.name for line in observed.lines], rota=observed.rota,
-        psf=observed.psf, placement=placement, rotation=rotation,
-        merits=merits, parts=observed.parts, velocities=velocities,
-        middle=observed.middle)
-
-
-def _finite(value: float) -> float | None:
-    """Return a number, or None if it is not finite (e.g. NaN)."""
-    return float(value) if np.isfinite(value) else None
 
 
 @router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)

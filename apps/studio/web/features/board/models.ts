@@ -1,39 +1,12 @@
 // What a board compares: the models of an observation with its data, as a
-// fit evaluates them (see the server's /views/setup-observed).
-import type { SetupObserved } from '@/shared/api/queries';
-import { frameOf, pixelOf, skyText, type SkyFrame } from '@/shared/lib/sky';
+// fit evaluates them (see the server's Evaluation).
+import { isCube } from '@/entities/evaluation/items';
+import type { Evaluated } from '@/entities/evaluation/queries';
+import type { EvaluatedItem } from '@/shared/api/contract';
+import { short } from '@/shared/lib/format';
+import { pixelOf, skyText, type SkyFrame } from '@/shared/lib/sky';
+import { unitText } from '@/shared/lib/units';
 import { type Pixel } from '@/shared/map/pixels';
-
-// An array of an observation observed (see the server's ObservedArrayInfo)
-export type ObservedArray = SetupObserved['arrays'][number];
-
-// The arrays of a data item of an observation
-export interface ItemArrays {
-  item: string;
-  model: ObservedArray;
-  data?: ObservedArray;
-  error?: ObservedArray;
-  // The data minus the model, over the noise, and in the unit of the data
-  residual?: ObservedArray;
-  difference?: ObservedArray;
-}
-
-// Those of each data item of an observation observed, in the order of its
-// models
-export function itemArrays(observed: SetupObserved): ItemArrays[] {
-  const of = (kind: string, item: string) =>
-    observed.arrays.find((array) => array.kind === kind && array.item === item);
-  return observed.arrays
-    .filter((array) => array.kind === 'model')
-    .map((model) => ({
-      item: model.item,
-      model,
-      data: of('data', model.item),
-      error: of('error', model.item),
-      residual: of('wresidual', model.item),
-      difference: of('residual', model.item),
-    }));
-}
 
 export interface BoardModel {
   key: string;
@@ -45,8 +18,7 @@ export interface BoardModel {
   colour: string;
   // The reduced χ² of its data of the observation
   chi2: number | null;
-  observed: SetupObserved;
-  items: ItemArrays[];
+  evaluated: Evaluated;
   // Whether it is a part of the first model alone, e.g. a component of its
   // galaxy, which has no residuals
   part?: boolean;
@@ -68,22 +40,23 @@ export function kindOfType(type: string | null | undefined): Kind | null {
   return KINDS[type ?? ''] ?? null;
 }
 
-export function kindOf({ observed, items }: BoardModel): Kind {
-  const kind = kindOfType(observed.type);
+export function kindOf({ evaluated }: BoardModel): Kind {
+  const kind = kindOfType(evaluated.observation_type);
   if (kind === 'regions' || kind === 'slit') return kind;
-  return items.some((item) => item.model.shape[2] > 1) ? 'cube' : 'maps';
+  return evaluated.items.some(isCube) ? 'cube' : 'maps';
 }
 
 // The cube of an observation: its item with channels
-export function cubeOf(items: ItemArrays[]): ItemArrays {
-  return items.find((item) => item.model.shape[2] > 1) ?? items[0];
+export function cubeOf({ evaluated: { items } }: BoardModel): EvaluatedItem {
+  return items.find(isCube) ?? items[0];
 }
 
 // The item that the maps of an observation are of the size of
-export function mapOf(model: BoardModel): ItemArrays {
+export function mapOf(model: BoardModel): EvaluatedItem {
+  const { items } = model.evaluated;
   return kindOf(model) === 'cube'
-    ? cubeOf(model.items)
-    : (model.items.find((item) => item.model.shape[2] === 1) ?? model.items[0]);
+    ? cubeOf(model)
+    : (items.find((item) => !isCube(item)) ?? items[0]);
 }
 
 // The model that a view is about (its axes, its systemic velocity): the
@@ -92,19 +65,21 @@ export function subjectOf(models: BoardModel[]): BoardModel {
   return models.find((model) => model.part) ?? models[0];
 }
 
-// The frame of the pixels of an array of an observation on the sky (null:
-// not known)
-export function frameIn(
-  observed: SetupObserved,
-  array: ObservedArray | undefined,
-): SkyFrame | null {
-  return frameOf(array?.step, array?.rpix, observed.rota);
+// The pixel at the centre of a model (null: not known)
+export function centreOf({ evaluated }: BoardModel, frame: SkyFrame | null): Pixel | null {
+  const centre = evaluated.placement?.centre;
+  return frame && centre ? pixelOf(centre, frame) : null;
 }
 
-// The pixel at the centre of a model (null: not known)
-export function centreOf({ observed }: BoardModel, frame: SkyFrame | null): Pixel | null {
-  const [x, y] = observed.placement?.centre ?? [];
-  return frame && x !== undefined && y !== undefined ? pixelOf([x, y], frame) : null;
+// What a channel is called: its velocity, or if that is not known, its number,
+// after a word
+export function channelTextOf(
+  { evaluated }: BoardModel,
+  channel: number,
+  word = 'Channel',
+): string {
+  const axis = evaluated.spectral_axis;
+  return axis ? `${short(axis.values[channel])} ${unitText(axis.unit)}` : `${word} ${channel}`;
 }
 
 export const pixelText = ([x, y]: Pixel): string => `Pixel ${x}, ${y}`;

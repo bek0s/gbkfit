@@ -7,60 +7,81 @@ import {
   MOMENTS_SNR,
   unitOfMoment,
 } from '@/entities/dataset/moments';
-import {
-  useChannelsOf,
-  useMaps,
-  useMomentsOf,
-  useProfilesOf,
-  usePVs,
-  useSpectra,
-  type PVDiagram,
-} from '@/shared/api/queries';
+import { isCube } from '@/entities/evaluation/items';
+import { useViews, type Evaluated } from '@/entities/evaluation/queries';
+import type { PVDiagram, Seen, View, ViewName } from '@/entities/evaluation/views';
+import type { ArrayKind, EvaluatedItem } from '@/shared/api/contract';
 import type { Value } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { type Pixel } from '@/shared/map/pixels';
-import type { Compared } from './compared';
+import { mapped, type Compared } from './compared';
 import { cropped, spanOf } from './diagrams';
 import { partsWhereLit, type Drawn, type MapKind } from './mapKinds';
-import { cubeOf, type BoardModel, type ItemArrays, type ObservedArray } from './models';
-import { differenceOf, modeOf, residualOf, type ResidualMode } from './residuals';
+import { cubeOf, type BoardModel } from './models';
+import { differenceOf, modeOf, RESIDUAL, type ResidualMode } from './residuals';
 
 // What the arrays of a picture are of: its models, on their grid, and how
 // their residuals are shown. While these stay, the arrays before stay as the
 // next come.
 function pictureKey(models: BoardModel[], mode?: ResidualMode): string {
-  return JSON.stringify([models.map(({ key, items }) => [key, items[0].model.shape]), mode]);
+  return JSON.stringify([
+    models.map(({ key, evaluated }) => [key, evaluated.items[0].shape]),
+    mode,
+  ]);
 }
 
-const cubesOf = (models: BoardModel[]) => models.map(({ items }) => cubeOf(items));
+// What is asked of a model: its values, and its residuals, if they are shown;
+// of the first also the data and their errors, which are the same for all
+const kindsOf = (model: number, mode?: ResidualMode): ArrayKind[] => [
+  ...(model === 0 ? (['data', 'error'] as const) : []),
+  'model',
+  ...(mode ? [RESIDUAL[mode]] : []),
+];
 
-// A channel of a cube
-export function useCubeChannel(models: BoardModel[], channel: number, mode: ResidualMode) {
-  const cubes = cubesOf(models);
-  const [{ data, error }] = cubes;
-  const planes = useChannelsOf(
-    [data, error, ...cubes.flatMap((cube) => [cube.model, residualOf(cube, mode)])].map(
-      (array) => array?.path ?? null,
-    ),
-    0,
-    [channel],
-    pictureKey(models, mode),
-  );
-  return pairedUp(planes.map(([plane]) => plane));
-}
-
-// Arrays read in the order of the data, their errors, and of each model its
-// values and its residuals, as what they compare
-function pairedUp<T>([data, error, ...rest]: (T | undefined)[]): Compared<T> {
+// A view of each model, as what they compare
+function compared<Name extends ViewName, T>(
+  views: (View<Name> | undefined)[],
+  into: (seen: Seen[Name]) => T,
+  mode?: ResidualMode,
+): Compared<T> {
+  const of = (model: number, kind: ArrayKind) => {
+    const seen = views[model]?.of[kind];
+    return seen && into(seen);
+  };
   return {
-    data,
-    error,
-    models: Array.from({ length: rest.length / 2 }, (_, m) => ({
-      model: rest[2 * m],
-      residual: rest[2 * m + 1],
+    data: of(0, 'data'),
+    error: of(0, 'error'),
+    models: views.map((_, m) => ({
+      model: of(m, 'model'),
+      residual: mode && of(m, RESIDUAL[mode]),
     })),
   };
 }
+
+type Plane = Seen['planes'];
+
+// The planes of an item of each model
+function usePlanes(
+  models: BoardModel[],
+  itemOf: (model: BoardModel) => EvaluatedItem,
+  channel: number,
+  mode?: ResidualMode,
+): Compared<Plane> {
+  const { views } = useViews<'planes'>(
+    models.map((model, m) => ({
+      viewed: model.evaluated,
+      view: { view: 'planes', item: itemOf(model).name, kinds: kindsOf(m, mode), channel },
+    })),
+    pictureKey(models, mode),
+  );
+  return compared(views, (plane) => plane, mode);
+}
+
+const firstItem = ({ evaluated }: BoardModel) => evaluated.items[0];
+
+// A channel of a cube
+export const useCubeChannel = (models: BoardModel[], channel: number, mode: ResidualMode) =>
+  usePlanes(models, cubeOf, channel, mode);
 
 export type Spectrum = readonly Value[];
 
@@ -70,36 +91,33 @@ export function useCubeSpectra(
   models: BoardModel[],
   pixel: Pixel | null,
 ): { spectra: Compared<Spectrum>; npixels?: number; failed?: string } {
-  const cubes = cubesOf(models);
-  const [{ data, error }] = cubes;
-  const paths = cubes.map((cube) => cube.model.path);
-  const isOfGalaxy = pixel === null && data !== undefined;
-  const ofGalaxy = useProfilesOf(
-    isOfGalaxy ? data.path : undefined,
-    paths,
-    error?.path,
-    MOMENTS_SNR,
+  const isOfGalaxy = pixel === null && cubeOf(models[0]).kinds.includes('data');
+  const region = pixel
+    ? ({ kind: 'pixel', x: pixel[0], y: pixel[1] } as const)
+    : ({ kind: 'field' } as const);
+  const { views, error } = useViews<'profiles' | 'spectra'>(
+    models.map((model, m) => {
+      const asked = { item: cubeOf(model).name, kinds: kindsOf(m) };
+      return {
+        viewed: model.evaluated,
+        view: isOfGalaxy
+          ? { view: 'profiles', ...asked, seed_snr: MOMENTS_SNR, mask_of: maskOf(models[0], model) }
+          : { view: 'spectra', ...asked, region },
+      };
+    }),
     pictureKey(models),
   );
-  const ofPixels = useSpectra(
-    isOfGalaxy ? [] : [data?.path, error?.path, ...paths],
-    pixel,
-    pictureKey(models),
-  );
-  const failed = (ofGalaxy.error ?? ofPixels.error)?.message;
-  if (isOfGalaxy) {
-    const [first] = ofGalaxy.profiles;
-    const spectra = {
-      data: first?.data,
-      error: first?.error ?? undefined,
-      models: ofGalaxy.profiles.map((profile) => ({ model: profile?.model })),
-    };
-    return { spectra, npixels: first?.npixels, failed };
-  }
-  const [ofData, ofError, ...ofModels] = ofPixels.spectra.map((spectrum) => spectrum?.values);
-  const spectra = { data: ofData, error: ofError, models: ofModels.map((model) => ({ model })) };
-  return { spectra, failed };
+  return {
+    spectra: compared(views, ({ values }) => values),
+    npixels: isOfGalaxy ? views[0]?.answer.npixels : undefined,
+    failed: error?.message,
+  };
 }
+
+// What the signal is measured in that a view of a model is over: the model with
+// the data of the board (null: the model itself)
+const maskOf = (ofData: BoardModel, model: BoardModel) =>
+  model === ofData ? null : ofData.evaluated.of;
 
 // A slit across a cube: a pixel of it, its angle on the pixels, and how far it
 // reaches from the pixel (in pixels; null: to the edges of the cube)
@@ -115,71 +133,71 @@ export function useCuts(
   slits: Slit[],
   mode: ResidualMode,
 ): { diagrams: Compared<PVDiagram>[]; failed?: string } {
-  const cubes = cubesOf(models);
-  const [{ data, error }] = cubes;
-  const arrays = [data, error, ...cubes.flatMap((cube) => [cube.model, residualOf(cube, mode)])];
-  const { diagrams, error: failure } = usePVs(
-    slits.flatMap(({ pa, centre }) => arrays.map((array) => ({ path: array?.path, pa, centre }))),
+  const { views, error } = useViews<'pv'>(
+    slits.flatMap(({ pa, centre }) =>
+      models.map((model, m) => ({
+        viewed: model.evaluated,
+        view: {
+          view: 'pv',
+          item: cubeOf(model).name,
+          kinds: kindsOf(m, mode),
+          position_angle: pa,
+          centre_pixel: centre,
+          width: 1,
+        },
+      })),
+    ),
     pictureKey(models, mode),
   );
   return {
     diagrams: slits.map(({ reach }, s) => {
-      const whole = diagrams.slice(s * arrays.length, (s + 1) * arrays.length);
+      const own = views.slice(s * models.length, (s + 1) * models.length);
       // All of the positions of the first model, which has them always
-      const span = whole[2] && spanOf(whole[2], reach);
-      return pairedUp(whole.map((pv) => (pv && span ? cropped(pv, span) : pv)));
+      const first = own[0]?.of.model;
+      const span = first && spanOf(first, reach);
+      return compared(own, (pv) => (span ? cropped(pv, span) : pv), mode);
     }),
-    failed: failure?.message,
+    failed: error?.message,
   };
 }
 
 // The diagram of the spectra of a slit
 export function useSlitSpectra(models: BoardModel[], mode: ResidualMode): Compared<PVDiagram> {
-  const items = models.map((model) => model.items[0]);
-  const [{ data, error, model }] = items;
-  const velocities = models[0].observed.velocities ?? null;
-  const [positions, channels] = model.shape;
-  const arrays = [data, error, ...items.flatMap((item) => [item.model, residualOf(item, mode)])];
-  const diagrams = useArrays(arrays, pictureKey(models, mode)).map(
-    (values): PVDiagram | undefined =>
-      values && {
-        values,
-        positions: Array.from({ length: positions }, (_, i) => i - model.rpix[0]),
-        spectral: velocities ?? Array.from({ length: channels }, (_, c) => c),
-        unit: velocities && 'km/s',
-        step: model.step[0],
-      },
-  );
-  return pairedUp(diagrams);
+  const planes = usePlanes(models, firstItem, 0, mode);
+  return mapped(planes, (plane) => alongSlit(plane, models[0].evaluated));
 }
 
-// The values of arrays of one channel, in their order (undefined: not read
-// yet, or of none)
-function useArrays(arrays: (ObservedArray | undefined)[], of: string) {
-  const given = arrays.filter((array) => array !== undefined);
-  const values = useMaps(
-    given.map(({ path }) => ({ path, hdu: 0 })),
-    of,
-  );
-  return arrays.map((array) => array && values[given.indexOf(array)]);
+const alongSlits = new WeakMap<Plane, PVDiagram>();
+
+// The spectra of a slit as a diagram, kept with them, so that it is measured
+// once: its positions are in arcsec already
+function alongSlit(
+  plane: Plane,
+  { items, slit_positions: positions, spectral_axis: axis }: Evaluated,
+): PVDiagram {
+  const kept = alongSlits.get(plane);
+  if (kept) return kept;
+  const [nchannels, npositions] = items[0].shape;
+  const made = {
+    values: plane.values,
+    positions: positions ?? Array.from({ length: npositions }, (_, i) => i),
+    step: positions && 1,
+    spectral: axis?.values ?? Array.from({ length: nchannels }, (_, c) => c),
+    unit: axis && unitText(axis.unit),
+  };
+  alongSlits.set(plane, made);
+  return made;
 }
 
 // The spectra of regions, those of all of them in an array
-export function useRegionSpectra(models: BoardModel[]): Compared<Float32Array> {
-  const items = models.map((model) => model.items[0]);
-  const [{ data, error }] = items;
-  const [ofData, ofError, ...ofModels] = useArrays(
-    [data, error, ...items.map((item) => item.model)],
-    pictureKey(models),
-  );
-  return { data: ofData, error: ofError, models: ofModels.map((model) => ({ model })) };
-}
+export const useRegionSpectra = (models: BoardModel[]): Compared<Float32Array> =>
+  mapped(usePlanes(models, firstItem, 0), ({ values }) => values);
 
 const drawn = (values: Float32Array | undefined): Drawn | undefined => values && { values };
 
 // The moments of a cube, for the eye only: of the data, of their signal, and
-// of each model, where the data or it has signal (see model_moments_of of the
-// server), about the line chosen, if there are several
+// of each model, where the data or it has signal, about the line chosen, if
+// there are several
 export function useMomentMaps(
   models: BoardModel[],
   chosen: string | null,
@@ -187,46 +205,44 @@ export function useMomentMaps(
   // The lines are those of the model with the most: one without a line has no
   // moments of it
   const lined = models.reduce((most, model) =>
-    model.observed.lines.length > most.observed.lines.length ? model : most,
+    model.evaluated.lines.length > most.evaluated.lines.length ? model : most,
   );
-  const { lines } = lined.observed;
+  const { lines } = lined.evaluated;
   const line = lineShown(lines, chosen);
-  const cube = cubeOf(lined.items);
-  const errorPath = cube.error?.path ?? null;
-  const {
-    moments: [ofData, ...ofModels],
-    error,
-  } = useMomentsOf(
-    [
-      { path: cube.data?.path, snr: MOMENTS_SNR, data: null, error: errorPath },
-      ...models.map((model) => ({
-        path:
-          line === null || model.observed.lines.includes(line)
-            ? cubeOf(model.items).model.path
-            : undefined,
-        snr: cube.data ? MOMENTS_SNR : 0,
-        data: cube.data?.path ?? null,
-        error: errorPath,
-      })),
-    ],
-    line,
+  const cube = cubeOf(lined);
+  const hasData = cube.kinds.includes('data');
+  const asked = models.filter(({ evaluated }) => line === null || evaluated.lines.includes(line));
+  const { views, error } = useViews<'moments'>(
+    asked.map((model) => ({
+      viewed: model.evaluated,
+      view: {
+        view: 'moments',
+        item: cubeOf(model).name,
+        kinds: model === lined && hasData ? ['data', 'model'] : ['model'],
+        maps: FIRST_MOMENTS.map(({ key }) => key),
+        seed_snr: hasData ? MOMENTS_SNR : 0,
+        line,
+        mask_of: hasData ? maskOf(lined, model) : null,
+      },
+    })),
     pictureKey(models),
   );
+  const viewOfModel = (model: BoardModel) => views[asked.indexOf(model)]?.of;
   // Moments have no errors, so no residuals over the noise
-  const item: ItemArrays = { ...cube, residual: undefined };
+  const item = { ...cube, kinds: cube.kinds.filter((kind) => kind !== 'wresidual') };
   const kinds = FIRST_MOMENTS.map(({ key, title }): MapKind => {
-    const data = ofData?.get(key);
+    const data = viewOfModel(lined)?.data?.get(key);
     return {
       key,
       title,
-      unit: unitOfMoment(key, cube.model.unit || null),
+      unit: unitOfMoment(key, cube.unit || null),
       isVelocity: key === 'moment1',
       item,
       maps: {
         data: drawn(data),
-        models: ofModels.map((moments, m) => {
-          const model = moments?.get(key);
-          const hasResidual = data && model && !models[m].part;
+        models: models.map((one) => {
+          const model = viewOfModel(one)?.model?.get(key);
+          const hasResidual = data && model && !one.part;
           return {
             model: drawn(model),
             residual: hasResidual ? drawn(differenceOf(data, model)) : undefined,
@@ -242,35 +258,43 @@ export function useMomentMaps(
 const titleOf = (item: string) =>
   item === 'brightness' ? 'Light' : (momentOfItem(item)?.title ?? item);
 
+const MAPS: ArrayKind[] = ['data', 'error', 'model', 'residual', 'wresidual'];
+
 // The maps of an observation of maps. Their residuals are read both ways, so
 // that going from one to the other waits for nothing.
 export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[] {
-  const maps = models[0].items.filter(({ model }) => model.shape[2] === 1);
-  const itemsOf = models.map(({ items }) => new Map(items.map((item) => [item.item, item])));
-  const arrays = maps.flatMap(({ item, data, error }) => [
-    data,
-    error,
-    ...itemsOf.flatMap((items) => {
-      const own = items.get(item);
-      return [own?.model, own?.residual, own?.difference];
-    }),
-  ]);
-  const values = useArrays(arrays, pictureKey(models));
-  const of = (array: ObservedArray | undefined) => drawn(array && values[arrays.indexOf(array)]);
-  const kinds = maps.map((item): MapKind => ({
-    key: item.item,
-    title: titleOf(item.item),
-    unit: unitText(item.model.unit),
-    isVelocity: item.item === 'moment1',
-    item,
-    maps: {
-      data: of(item.data),
-      error: of(item.error),
-      models: itemsOf.map((items) => {
-        const own = items.get(item.item);
-        return { model: of(own?.model), residual: own && of(residualOf(own, modeOf(item, mode))) };
-      }),
-    },
-  }));
+  const items = models[0].evaluated.items.filter((item) => !isCube(item));
+  const asked = items.flatMap((item) =>
+    models
+      .filter(({ evaluated }) => evaluated.items.some(({ name }) => name === item.name))
+      .map((model) => ({ item, model })),
+  );
+  const { views } = useViews<'planes'>(
+    asked.map(({ item, model }) => ({
+      viewed: model.evaluated,
+      view: { view: 'planes', item: item.name, kinds: MAPS, channel: 0 },
+    })),
+    pictureKey(models),
+  );
+  const kinds = items.map((item): MapKind => {
+    const planes = models.map(
+      (own) => views[asked.findIndex((one) => one.item === item && one.model === own)]?.of,
+    );
+    return {
+      key: item.name,
+      title: titleOf(item.name),
+      unit: unitText(item.unit),
+      isVelocity: item.name === 'moment1',
+      item,
+      maps: {
+        data: planes[0]?.data,
+        error: planes[0]?.error,
+        models: planes.map((of) => ({
+          model: of?.model,
+          residual: of?.[RESIDUAL[modeOf(item, mode)]],
+        })),
+      },
+    };
+  });
   return partsWhereLit(models, kinds);
 }

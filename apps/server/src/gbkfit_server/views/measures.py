@@ -1,31 +1,21 @@
 """
 What is measured of cubes to look at them, by the tools of the library
 (prep.signal_mask, moments.moment_maps): their signal, their quick
-moment maps, and their global profiles.
+moment maps, the sums of their pixels, and the range of their values.
 """
 
-import dataclasses
 import warnings
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel
 
 import gbkfit.moments
 from gbkfit import prep
 from gbkfit_server.errors import Invalid
-from gbkfit_server.model import Unit
-from gbkfit_server.processes.arrays import Arrays
 
 
 __all__ = [
     'GROW',
-    'ChannelView',
-    'MomentsView',
-    'PVView',
-    'Profiles',
-    'ProfilesView',
-    'SpectrumView',
     'channel_range',
     'cube_extent',
     'cube_range',
@@ -34,7 +24,6 @@ __all__ = [
     'is_signal_alone',
     'model_moments_of',
     'moments_of',
-    'signal_of',
     'sum_of'
 ]
 
@@ -56,88 +45,6 @@ _LIGHT_FRACTION = 0.5
 # lines; below it, the colour of the background), up to its brightest
 _SAMPLES = 1_000_000
 _PERCENTILES = (50, 99.9)
-
-
-class ChannelView(Arrays):
-    """A channel of a cube: the array 'plane' (ny, nx)."""
-    path: str
-    hdu: int
-    channel: int
-    nchannels: int
-    spectral: float | None
-    """Its coordinate along the spectral axis; null if not known."""
-    unit: Unit
-    """That of the spectral axis (see SpectrumView)."""
-    range: tuple[float, float]
-    """The range of the values of the cube for colours."""
-    extent: tuple[float, float] | None
-    """The least and the greatest value of the cube; null: none."""
-
-
-class MomentsView(Arrays):
-    """The quick moment maps of a cube, by their names (ny, nx)."""
-    path: str
-    hdu: int
-
-
-class PVView(Arrays):
-    """
-    A position-velocity diagram: the array 'pv' (channels, positions).
-    """
-    positions: tuple[float, ...]
-    """Pixels from the centre, positive towards the angle."""
-    spectral: tuple[float, ...]
-    """The coordinates of the channels."""
-    unit: Unit
-    """That of the channels; null without coordinates."""
-    step: float | None
-    """The size of the pixels of the cube; arcsec, null: not known."""
-
-
-class SpectrumView(BaseModel):
-    """
-    The spectrum of a pixel of a cube: its values (none where it has
-    none), and the coordinates of its channels along its spectral axis
-    and their unit (km/s for velocities, GHz for frequencies, micron for
-    wavelengths; none if its header does not give them).
-    """
-    values: list[float | None]
-    spectral: list[float] | None
-    unit: str | None
-
-
-class ProfilesView(BaseModel):
-    """
-    The global profiles of the data of an observation and its model
-    (see Profiles): the sum of each in each channel over the npixels
-    pixels of the footprint of the signal of the data (none where it has
-    none), and the error of that of the data (none without errors); and
-    the coordinates of the channels and their unit (as SpectrumView).
-    """
-    data: list[float | None]
-    model: list[float | None]
-    error: list[float | None] | None
-    npixels: int
-    spectral: list[float] | None
-    unit: str | None
-
-
-@dataclasses.dataclass(frozen=True)
-class Profiles:
-    """
-    The global profiles of the data of an observation and of its model
-    (see Views.profiles): in each channel, the sum of each over the
-    pixels of the footprint of the signal of the data (npixels of them),
-    and the error of the sum of the data (the root of the sum of the
-    squares of their errors; None without errors); with the coordinates
-    of the channels and their unit (see Cube).
-    """
-    data: np.ndarray
-    model: np.ndarray
-    error: np.ndarray | None
-    npixels: int
-    spectral: np.ndarray | None
-    unit: str | None
 
 
 def sum_of(pixels: np.ndarray) -> np.ndarray:
@@ -167,26 +74,13 @@ def error_of_sum(errors: np.ndarray, kind: str) -> float:
     return float(np.sum(known ** (2 / power)) ** (power / 2))
 
 
-def signal_of(
-        values: np.ndarray, snr: float, errors: np.ndarray | None = None
-) -> np.ndarray:
-    """
-    Return the mask of the signal of a cube of values (True where kept):
-    of values of its signal alone (see is_signal_alone), all of them;
-    else the voxels grown from seeds of a signal-to-noise ratio
-    (see prep.signal_mask), of their errors, if given, or else of the
-    noise measured from them.
-    """
-    return np.isfinite(values) if is_signal_alone(values, errors) \
-        else grown_signal(values, snr, errors)
-
-
 def grown_signal(
         values: np.ndarray, snr: float, errors: np.ndarray | None = None
 ) -> np.ndarray:
     """
     Return the voxels of a cube that are grown from seeds of a
-    signal-to-noise ratio (see signal_of).
+    signal-to-noise ratio (see prep.signal_mask), of their errors, if
+    given, or else of the noise measured from them.
     """
     return prep.signal_mask(values, snr, GROW * snr, _REGIONS, errors)
 

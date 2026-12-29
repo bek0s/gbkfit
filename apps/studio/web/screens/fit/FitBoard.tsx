@@ -10,19 +10,16 @@ import type { Options } from '@/entities/fit/recipe';
 import type { FitRun } from '@/entities/fit/run';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { useDefs, useLibrary } from '@/entities/library/queries';
+import { isSameSubject, useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import { titled } from '@/entities/library/schema';
 import type { NamedValue } from '@/entities/run/values';
 import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/views/CurvesView';
 import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
-import { itemArrays, kindOfType, type BoardModel } from '@/features/board/models';
+import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState, type BoardState } from '@/features/board/state';
-import {
-  useRunCurves,
-  useSetupCurves,
-  useSetupObserved,
-  type SetupObserved,
-} from '@/shared/api/queries';
+import type { RunModel, SetupModel } from '@/shared/api/contract';
+import { useRunCurves, useSetupCurves } from '@/shared/api/queries';
 import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
@@ -74,10 +71,9 @@ interface FitObservation {
 
 interface Shown {
   look: FitLook;
-  // What is shown: the file of a setup, or a run (null: nothing yet), and
-  // the options of the setup (null: of a run)
-  path: string | null;
-  setup: Options | null | undefined;
+  // What is evaluated, through the first of its observations (null: nothing
+  // yet)
+  of: RunModel | SetupModel | null;
   observations: FitObservation[];
   // What its model is called, and what is said of it
   model: string;
@@ -92,8 +88,7 @@ interface Shown {
 
 function ObservedBoard({
   look,
-  path,
-  setup,
+  of,
   observations,
   model,
   about,
@@ -106,20 +101,21 @@ function ObservedBoard({
   const { board, onBoard, onLook, parts } = look;
   const count = Math.max(1, observations.length);
   const index = Math.min(look.observation, count - 1);
-  const observed = useSetupObserved(path ?? '', path === null ? undefined : setup, index);
-  // (as last observed while the setup changes, or has a mistake, but not
-  // as another observation or another run)
-  const last = useLast(observed.data);
-  const shown =
-    path !== null && last?.observation === index && last.path === path ? last : undefined;
-  const error = useLastError(observed);
-  const merits = (observed.data?.path === path && observed.data?.merits) || null;
+  const whole = of && { ...of, observation: index };
+  const evaluated = useEvaluation(whole);
+  // As last evaluated while a setup changes, or has a mistake, but not as
+  // another observation or another run
+  const last = useLast(evaluated.data);
+  const shown = whole && last && isSameSubject(last.of, whole) ? last : undefined;
+  const error = useLastError(evaluated);
+  const statistics = whole && statisticsOf(evaluated.data, whole);
   const label = (i: number) =>
-    observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
-  const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
+    observations[i]?.name ?? statistics?.observations[i]?.label ?? `Observation ${i + 1}`;
+  const chi2 = (i: number) => statistics?.observations[i]?.chi2_per_point ?? null;
   // (the part chosen, while the model has it)
-  const part = shown?.parts?.find((each) => each === parts[index]) ?? null;
-  const alone = useSetupObserved(path ?? '', part === null ? undefined : setup, index, part);
+  const part = shown?.parts.find((each) => each === parts[index]) ?? null;
+  const ofPart = whole && part !== null ? { ...whole, part } : null;
+  const alone = useEvaluation(ofPart);
   const models: BoardModel[] = shown
     ? [
         {
@@ -128,20 +124,18 @@ function ObservedBoard({
           about,
           colour: MODEL,
           chi2: chi2(index),
-          observed: shown,
-          items: itemArrays(shown),
+          evaluated: shown,
         },
       ]
     : [];
-  if (shown && part !== null && alone.data?.observation === index && alone.data.part === part) {
+  if (part !== null && ofPart && alone.data && isSameSubject(alone.data.of, ofPart)) {
     models.push({
       key: 'part',
       name: part,
       about: 'alone',
       colour: PART,
       chi2: null,
-      observed: alone.data,
-      items: itemArrays(alone.data),
+      evaluated: alone.data,
       part: true,
     });
   }
@@ -176,11 +170,11 @@ function ObservedBoard({
               }))}
             />
           )}
-          {(shown?.parts?.length ?? 0) > 1 && (
+          {(shown?.parts.length ?? 0) > 1 && (
             <ToolMenu
               label="A part of the model, beside the data"
               text={part ?? 'Whole model'}
-              entries={[null, ...shown!.parts!].map((each) => ({
+              entries={[null, ...shown!.parts].map((each) => ({
                 label: each ?? 'Whole model',
                 current: each === part,
                 onClick: () => onLook({ parts: { ...parts, [index]: each } }),
@@ -195,15 +189,15 @@ function ObservedBoard({
       alerts={[
         ...(missed ? [missed] : []),
         // (of a new run they are among its warnings)
-        ...(setup === null ? (shown?.notes ?? []) : []),
+        ...(of?.kind === 'run' ? (shown?.problems ?? []) : []).map(({ message }) => message),
         ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
       ]}
-      isBusy={observed.isFetching || alone.isFetching}
+      isBusy={evaluated.isFetching || alone.isFetching}
       lateness={shown && error ? error.message : undefined}
       empty={
-        observed.error ? (
-          <Failure>{observed.error.message}</Failure>
-        ) : observed.isFetching ? (
+        evaluated.error ? (
+          <Failure>{evaluated.error.message}</Failure>
+        ) : evaluated.isFetching ? (
           'Evaluating the model…'
         ) : (
           empty
@@ -213,14 +207,26 @@ function ObservedBoard({
   );
 }
 
+// The statistics of a model, as it was evaluated through any of its
+// observations: they are of them all (null: it was not)
+function statisticsOf(evaluated: Evaluated | undefined, model: RunModel | SetupModel) {
+  const of = evaluated?.of;
+  return (of?.kind === 'run' || of?.kind === 'setup') &&
+    isSameSubject({ ...of, observation: model.observation }, model)
+    ? evaluated!.statistics
+    : null;
+}
+
 // Why the model of an observation can be all but empty, if it is: the
 // galaxy, at these values, outside its field or its channels (as the
 // server places it)
-function placementMiss({ placement, velocities }: SetupObserved): string | null {
-  if (placement?.in_field === false) return 'The centre of the galaxy is out of the field';
-  if (placement?.in_channels === false && placement.velocity !== null && velocities?.length) {
-    const range = `${readable(Math.min(...velocities), 4)} to ${readable(Math.max(...velocities), 4)} km/s`;
-    return `The systemic velocity, ${readable(placement.velocity, 4)} km/s, is out of the channels (${range})`;
+function placementMiss({ placement, spectral_axis: axis }: Evaluated): string | null {
+  if (placement?.is_in_field === false) return 'The centre of the galaxy is out of the field';
+  const vsys = placement?.systemic_velocity ?? null;
+  if (placement?.is_in_channels === false && vsys !== null && axis) {
+    const ends = [Math.min(...axis.values), Math.max(...axis.values)];
+    const range = `${ends.map((end) => readable(end, 4)).join(' to ')} km/s`;
+    return `The systemic velocity, ${readable(vsys, 4)} km/s, is out of the channels (${range})`;
   }
   return null;
 }
@@ -347,11 +353,12 @@ function RunCurves({
 export interface DraftShown {
   path: string;
   setup: Options | undefined;
+  // What is evaluated of it (null: it has no model, or that is not known yet)
+  of: SetupModel | null;
   observations: FitObservation[];
   galaxies: Options[];
   name: string;
-  // Whether it has a model to evaluate, and whether that is not known yet
-  isDrawn: boolean;
+  // Whether it is not known yet
   isReading: boolean;
   texts: PictureText[];
 }
@@ -388,18 +395,17 @@ export function FitBoard({
   shown: RunShown | null;
 }) {
   if (shown === null) {
-    const { path, setup, observations, galaxies, name, isDrawn, isReading, texts } = draft;
+    const { path, setup, of, observations, galaxies, name, isReading, texts } = draft;
     return (
       <ObservedBoard
         look={look}
-        path={isDrawn ? path : null}
-        setup={setup}
+        of={of}
         observations={observations}
         model="Model"
         about="at the start values"
         name={name}
         own={
-          isDrawn && setup
+          of && setup
             ? [
                 {
                   value: 'curves',
@@ -438,8 +444,7 @@ export function FitBoard({
   return (
     <ObservedBoard
       look={look}
-      path={isDone ? run.entry.run : null}
-      setup={null}
+      of={isDone ? { kind: 'run', run: run.entry.run, observation: 0, part: null } : null}
       observations={observations}
       model="Best fit"
       name={name}

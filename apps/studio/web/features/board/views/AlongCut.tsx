@@ -2,6 +2,7 @@
 // end to its second, the data ± their errors as dots and each model as a line
 // in its colour, of the map chosen, at first the velocities, if there are any.
 import { useState } from 'react';
+import { pixelsOf } from '@/entities/evaluation/items';
 import { short } from '@/shared/lib/format';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { alongCut, angleOf, type Line } from '@/shared/map/cut';
@@ -36,7 +37,7 @@ export function AlongCut({
     kinds.find(({ key }) => key === chosen) ??
     kinds.find(({ isVelocity }) => isVelocity) ??
     kinds[0];
-  const [nx, ny] = kind.item.model.shape;
+  const [nx, ny] = pixelsOf(kind.item);
   const points = alongCut([nx, ny], cut);
   const step = skyAlong(directionOf(angleOf(cut, null), null), frame);
   const along = mapped(kind.maps, ({ values }) => points.map(({ x, y }) => values[y * nx + x]));

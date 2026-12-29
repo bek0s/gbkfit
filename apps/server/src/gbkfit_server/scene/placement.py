@@ -7,7 +7,6 @@ those that are off them (see off_observations).
 from typing import Any
 
 import numpy as np
-from pydantic import BaseModel
 
 from gbkfit.grid import sky_to_pixel
 from gbkfit.model import Galaxy
@@ -21,7 +20,6 @@ from .sampling import channels_of, field_of
 
 __all__ = [
     'Placement',
-    'PlacementInfo',
     'galaxy_values',
     'middle_value',
     'off_observations',
@@ -30,35 +28,6 @@ __all__ = [
     'placing_frame',
     'systemic_velocity'
 ]
-
-
-class PlacementInfo(BaseModel):
-    """
-    Where a galaxy is for an observation (see Placement): its centre (x,
-    y; arcsec), its position angle (degrees), the least and the greatest
-    of those of its rings (null if they have one), its systemic velocity
-    as the channels measure it (km/s) and the name of its parameter, and
-    whether they are in the field and in the channels of the observation
-    (null for what it or the galaxy has not).
-    """
-    centre: tuple[float, float] | None
-    posa: float | None
-    posa_range: tuple[float, float] | None
-    velocity: float | None
-    vsys: str | None
-    in_field: bool | None
-    in_channels: bool | None
-
-    @classmethod
-    def of(cls, placement: Placement) -> PlacementInfo:
-        """Return it of a placement."""
-        return cls(
-            centre=placement.centre, posa=placement.position_angle,
-            posa_range=placement.position_angle_range,
-            velocity=placement.systemic_velocity,
-            vsys=placement.velocity_parameter,
-            in_field=placement.is_in_field,
-            in_channels=placement.is_in_channels)
 
 
 class Placement(Model):

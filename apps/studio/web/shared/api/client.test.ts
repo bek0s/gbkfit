@@ -57,9 +57,11 @@ function answerOf(header: object, values: Float32Array | Float64Array): Response
 test('the arrays of an answer are named, each where its header says', async () => {
   const said = { dtype: '<f4', arrays: [{ name: 'plane', shape: [1, 2], offset: 4 }] };
   answering(answerOf(said, new Float32Array([1, 2, 3])));
-  const frame = await call('get', '/views/channel/{path}', {
-    path: { path: 'a' },
-    query: { hdu: 0, channel: 0 },
+  const frame = await call('post', '/views', {
+    body: {
+      of: { kind: 'dataset', project: 'a', dataset: 'b' },
+      views: [{ view: 'planes', kinds: ['data'], channel: 0 }],
+    },
   });
   expect(frame.header).toEqual(said);
   expect(frame.arrays.get('plane')).toEqual(new Float32Array([2, 3]));

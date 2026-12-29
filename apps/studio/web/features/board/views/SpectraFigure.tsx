@@ -1,7 +1,8 @@
 // The spectra of the data and the models, in a figure of a height; what they
 // are at the channel under the pointer is in the bar at the foot of the page.
 import { useState, type ReactNode } from 'react';
-import { short } from '@/shared/lib/format';
+import { channelsOf } from '@/entities/evaluation/items';
+import type { EvaluatedItem } from '@/shared/api/contract';
 import { unitText } from '@/shared/lib/units';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { Failure } from '@/shared/ui/state/Note';
@@ -9,7 +10,7 @@ import { Waiting } from '@/shared/ui/state/Waiting';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import { isRead, type Compared } from '../compared';
 import { linesOf } from '../lines';
-import type { BoardModel, ItemArrays } from '../models';
+import { channelTextOf, type BoardModel } from '../models';
 import type { Spectrum } from '../reads';
 import { Readout } from '../Readout';
 
@@ -29,7 +30,7 @@ export function SpectraFigure({
 }: {
   models: BoardModel[];
   // What the spectra are of
-  item: ItemArrays;
+  item: EvaluatedItem;
   spectra: Compared<Spectrum>;
   failed?: string;
   title: string;
@@ -44,10 +45,8 @@ export function SpectraFigure({
   onPick?: (channel: number) => void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const velocities = models[0].observed.velocities ?? null;
+  const { spectral_axis: axis } = models[0].evaluated;
   const isDrawn = isRead(spectra, item);
-  const channelText = (at: number) =>
-    velocities ? `${short(velocities[at])} km/s` : `${place.length ? 'channel' : 'Channel'} ${at}`;
   return (
     <Figure title={title} about={about} beside={beside} height={height}>
       <FigureBody>
@@ -55,8 +54,8 @@ export function SpectraFigure({
           <Failure>{failed}</Failure>
         ) : isDrawn ? (
           <ProfilePlot
-            x={velocities ?? Array.from({ length: item.model.shape.at(-1)! }, (_, i) => i)}
-            unit={velocities ? 'km/s' : 'channel'}
+            x={axis?.values ?? Array.from({ length: channelsOf(item) }, (_, i) => i)}
+            unit={axis ? unitText(axis.unit) : 'channel'}
             data={spectra.data ?? null}
             error={spectra.error}
             lines={linesOf(models, (m) => spectra.models[m].model!)}
@@ -71,11 +70,11 @@ export function SpectraFigure({
       </FigureBody>
       {hover !== null && isDrawn && (
         <Readout
-          place={[...place, channelText(hover)]}
+          place={[...place, channelTextOf(models[0], hover, place.length ? 'channel' : 'Channel')]}
           models={models}
           compared={spectra}
           at={(spectrum) => spectrum[hover]}
-          unit={unitText(item.model.unit)}
+          unit={unitText(item.unit)}
         />
       )}
     </Figure>

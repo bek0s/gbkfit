@@ -10,6 +10,7 @@ import {
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
+import { isOfRun } from '@/entities/evaluation/queries';
 import { runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
 import type {
@@ -81,8 +82,10 @@ export function runDeleted(client: QueryClient, { project, run, order }: RunDele
 // Whether what was asked for is made of a run (e.g. its model), not read of it
 const madeOf =
   (run: string) =>
-  ({ queryKey: [kind, ...of] }: { queryKey: readonly unknown[] }) =>
-    kind !== 'run' && of.includes(run);
+  ({ queryKey }: { queryKey: readonly unknown[] }) => {
+    const [kind, ...of] = queryKey;
+    return isOfRun(queryKey, run) || (kind !== 'run' && of.includes(run));
+  };
 
 /**
  * A fit has another name, and its runs with it, or is deleted with them

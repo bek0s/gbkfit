@@ -14,7 +14,13 @@ import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
 
 from answers import evaluated, viewed
-from builders import RENDERED, write_cube, write_data, write_pair
+from builders import (
+    RENDERED,
+    write_cube,
+    write_data,
+    write_pair,
+    write_run_of,
+)
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
@@ -528,6 +534,14 @@ def test_a_run_is_evaluated_at_its_best_fit(client, root):
     again, _ = evaluated(client, of)
     assert again['source'] != whole['source']
     assert again['placement'] == whole['placement']
+
+
+def test_a_run_without_a_best_fit_is_not_evaluated(client, root):
+    run = write_run_of(root, 'disk', 1)
+    refused = client.post(
+        '/api/v1/evaluations', json=dict(of=dict(kind='run', run=run)))
+    assert refused.status_code == 422
+    assert refused.json()['detail'] == f"the run '{run}' has no best fit yet"
 
 
 def test_a_run_that_goes_is_evaluated_anew_once_it_has_a_solution(

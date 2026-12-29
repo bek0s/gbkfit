@@ -1,8 +1,9 @@
 // The kinds of maps that a board compares, e.g. the velocities: moments of
 // cubes, or the items of an observation of maps.
+import type { EvaluatedItem } from '@/shared/api/contract';
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Compared } from './compared';
-import { subjectOf, type BoardModel, type ItemArrays } from './models';
+import { subjectOf, type BoardModel } from './models';
 
 export interface Drawn {
   values: Float32Array;
@@ -16,7 +17,7 @@ export interface MapKind {
   isVelocity: boolean;
   // What the maps are of: their size, whether there are data, and how their
   // residuals can be shown
-  item: ItemArrays;
+  item: EvaluatedItem;
   maps: Compared<Drawn>;
 }
 
@@ -31,7 +32,7 @@ export function rangeOf({ maps, isVelocity }: MapKind, models: BoardModel[]) {
 // The middle of the colours of velocities: the systemic velocity of a model,
 // or, if they are not about it (e.g. at starts far from the data), their median
 function middleOf(velocities: Float32Array, model: BoardModel): Colours {
-  const vsys = model.observed.placement?.velocity ?? null;
+  const vsys = model.evaluated.placement?.systemic_velocity ?? null;
   const [low, high] = robustRange(velocities, 'sequential');
   const width = high - low;
   return vsys !== null && vsys > low - width && vsys < high + width ? vsys : 'median';

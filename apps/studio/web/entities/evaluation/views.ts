@@ -29,7 +29,7 @@ export interface PVDiagram {
 }
 
 // What a view shows of an array of a kind
-interface Seen {
+export interface Seen {
   planes: Plane & { values: Float32Array };
   spectra: Spectrum;
   profiles: Spectrum;

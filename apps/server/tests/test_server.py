@@ -22,7 +22,7 @@ def test_what_nothing_uses_is_released_after_an_error(root, monkeypatch):
 
     async def run():
         server = Server(root, HeldExecutor(), limits=Limits(look=0.01))
-        monkeypatch.setattr(server.views, 'release', fail_once)
+        monkeypatch.setattr(server.evaluations, 'release', fail_once)
         async with server.running():
             await until(lambda: len(looks) > 1)
 
