@@ -366,16 +366,15 @@ function pvRange(pv: PVDiagram): [number, number] {
   return range;
 }
 
-// What the dots over a cut are
+// What the dots over a cut are: the rotation of each model, in its colour
+// (its name is over its own picture)
 function RotationKey({ models }: { models: BoardModel[] }) {
   return (
-    <span className="board-key">
+    <span className="board-key" title="The rotation of the model along its major axis, projected on the line of sight">
       {models.map(({ key, name, colour }) => (
-        <span key={key} title="The rotation of the model along its major axis, projected on the line of sight">
-          <i className="board-dot" style={{ background: colour }} />
-          {models.length > 1 ? `rotation of ${name}` : 'rotation'}
-        </span>
+        <i key={key} className="board-dot" style={{ background: colour }} title={models.length > 1 ? `Rotation of ${name}` : undefined} />
       ))}
+      rotation
     </span>
   );
 }
