@@ -180,30 +180,28 @@ def is_signal_alone(
 def moments_of(
         values: np.ndarray,
         velocities: np.ndarray,
-        signal: np.ndarray | None,
+        signal: np.ndarray,
         method: Literal['moments', 'gauss_hermite'] = 'moments'
 ) -> dict[str, np.ndarray]:
     """
     Return the moment maps of a cube of values at velocities (km/s), by
-    name, of the voxels of a mask (None: of all of them): measured as
+    name, of the voxels of a mask that have a value: measured as
     moments, its flux, velocity, dispersion, skewness and kurtosis; or
     of a Gauss-Hermite series fitted to each spectrum (slower), its h3
     and h4 (see gbkfit.moments.moment_maps); NaN in the pixels with no
-    voxel of the mask.
+    such voxel.
     """
-    if signal is not None:
-        # A voxel left out has no flux: a missing value (NaN) would mask
-        # the moments of its whole spectrum
-        values = np.where(signal, values, 0)
+    signal = signal & np.isfinite(values)
+    # A voxel left out has no flux: a missing value (NaN) would mask the
+    # moments of its whole spectrum
     maps = gbkfit.moments.moment_maps(
-        values, velocities, orders=(0, 1, 2, 3, 4), method=method)
+        np.where(signal, values, 0), velocities, orders=(0, 1, 2, 3, 4),
+        method=method)
     result = dict(
         flux=maps.data['moment0'], velocity=maps.data['moment1'],
         dispersion=maps.data['moment2'], skewness=maps.skewness(),
         kurtosis=maps.kurtosis()) if method == 'moments' \
         else dict(h3=maps.data['h3'], h4=maps.data['h4'])
-    if signal is None:
-        return result
     blank = ~signal.any(axis=0)
     return {
         name: np.where(blank, np.nan, map_) for name, map_ in result.items()}

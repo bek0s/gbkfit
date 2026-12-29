@@ -47,6 +47,16 @@ def test_a_channel_without_values_has_no_sum(pictures, root):
         pictures.spectrum(cube).values, [15, 15, 15, np.nan, 15, 15, 15])
 
 
+def test_a_channel_without_values_adds_nothing_to_the_moments(
+        pictures, root):
+    # The middle one, so that the mean velocity stays
+    cube = write_ones(root, 'channel.fits', CHANNEL)
+    dataset = dict(type='pixel_spectra', data=cube)
+    for maps in (pictures.moments(cube), pictures.dataset_moments(dataset)):
+        np.testing.assert_allclose(maps['moment0'], 60)
+        np.testing.assert_allclose(maps['moment1'], 30, rtol=1e-6)
+
+
 @pytest.mark.xfail(reason='the sums of profiles are 0 there', strict=True)
 def test_a_channel_without_values_has_no_profile(pictures, root):
     data = write_ones(root, 'channel.fits', CHANNEL)

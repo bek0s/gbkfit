@@ -404,7 +404,8 @@ class Views:
             part, velocities = about.channels, about.velocities
         values = cube.values[part]
         if snr == 0:
-            return moments_of(values, velocities, None, method)
+            return moments_of(
+                values, velocities, np.ones(values.shape, bool), method)
         if data is None:
             signal = self.signal(path, hdu, snr, reading, error)
             return moments_of(values, velocities, signal[part], method)

@@ -214,7 +214,7 @@ class Datasets:
         part = channel_range(values.shape[0], channels)
         values = values[part]
         errors = None if errors is None else errors[part]
-        signal = np.isfinite(values) if snr == 0 \
+        signal = np.ones(values.shape, bool) if snr == 0 \
             else signal_of(values, snr, errors)
         return DatasetMoments(
             moments_of(
