@@ -14,6 +14,7 @@ from gbkfit_server.api import create_app
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 
+from pictures import Pictures
 from stand_ins import RendersHere
 
 
@@ -61,6 +62,12 @@ def setup():
 def server(root):
     """A server of the workspace, which renders in the process."""
     return Server(root, LocalExecutor(), renders=RendersHere(root))
+
+
+@pytest.fixture
+def pictures(root):
+    """What the server shows of the files and models of the project."""
+    return Pictures(root)
 
 
 @pytest.fixture

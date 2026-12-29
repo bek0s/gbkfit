@@ -39,6 +39,25 @@ def write_data(root):
         encoding='utf-8')
 
 
+def write_cube(root, name, values, **header):
+    """
+    Write a cube of 1 arcsec pixels, x to the west, about its middle
+    pixel, into the data of the project, with the cards of its spectral
+    axis; return its path in the project.
+    """
+    _, ny, nx = values.shape
+    cards = dict(
+        CTYPE1='RA---TAN', CRVAL1=10.0, CRPIX1=(nx + 1) / 2,
+        CDELT1=-1 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--TAN', CRVAL2=-30.0, CRPIX2=(ny + 1) / 2,
+        CDELT2=1 / 3600, CUNIT2='deg')
+    pathlib.Path(root, 'study/data').mkdir(exist_ok=True)
+    fits.writeto(
+        pathlib.Path(root, 'study/data', name),
+        values.astype(np.float32), fits.Header(cards | header))
+    return f'data/{name}'
+
+
 def write_run(root, name, datasets=()):
     """
     Write a run of a fit of the project by its folder in runs/ (e.g.
