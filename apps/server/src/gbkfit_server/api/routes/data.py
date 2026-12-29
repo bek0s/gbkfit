@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Request, Response, status
 
+from gbkfit_server.api.contract import BINARY
 from gbkfit_server.api.dependencies import ServerDep, check_idle
 from gbkfit_server.describe.data_files import (
     DataFile,
@@ -80,7 +81,7 @@ def delete_data(server: ServerDep, file: str) -> None:
     '/uploads/{name}', status_code=status.HTTP_201_CREATED,
     openapi_extra={'requestBody': {
         'required': True,
-        'content': {'application/octet-stream': {}}}})
+        'content': {'application/octet-stream': {'schema': BINARY}}}})
 async def upload_data(
         server: ServerDep, request: Request, name: str, project: str
 ) -> DataFileName:

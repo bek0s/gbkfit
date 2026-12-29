@@ -8,6 +8,7 @@ import asyncio
 from fastapi import APIRouter, Response
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
+from gbkfit_server.api.contract import BINARY
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.arrays import encode_arrays
 from gbkfit_server.rendering.evaluated import Evaluation
@@ -51,8 +52,7 @@ async def evaluate(
 
 @router.post(
     '/evaluations/fits', response_class=FitsResponse,
-    responses={200: {'content': {'application/fits': {
-        'schema': dict(type='string', format='binary')}}}})
+    responses={200: {'content': {'application/fits': {'schema': BINARY}}}})
 async def evaluation_fits(
         server: ServerDep, body: FitsRequest, gone: GoneDep) -> Response:
     """

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import StreamingResponse
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
+from gbkfit_server.api.contract import BINARY
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.arrays import encode_arrays
@@ -186,7 +187,7 @@ def export(server: ServerDep, setup: str, project: str) -> Export:
 
 @router.get(
     '/export-files/{setup:path}', response_class=StreamingResponse,
-    responses={200: {'content': {'application/zip': {}}}})
+    responses={200: {'content': {'application/zip': {'schema': BINARY}}}})
 def export_files(
         server: ServerDep, setup: str, project: str, with_data: bool = True
 ) -> StreamingResponse:

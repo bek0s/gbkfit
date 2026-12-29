@@ -63,6 +63,20 @@ def test_an_answer_without_content_is_of_no_type(client):
         assert 'content-type' not in answer.headers
 
 
+def test_the_contract_says_what_each_body_is_as_openapi_does():
+    # In a schema: OpenAPI 3.1 has no other place for it
+    contract = openapi()
+    names = contract['components']['schemas']
+    assert 'ServerEvent' in names
+    for path, operations in contract['paths'].items():
+        for operation in operations.values():
+            for body in (operation.get('requestBody', {}),
+                         *operation['responses'].values()):
+                for content in body.get('content', {}).values():
+                    assert set(content) == {'schema'}, path
+                    assert content['schema'], path
+
+
 def requests_of_projects():
     """
     Yield the path and a request of each route whose request names the
