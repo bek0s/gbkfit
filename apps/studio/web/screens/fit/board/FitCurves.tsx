@@ -1,0 +1,96 @@
+import { useSetupCurves } from '@/entities/fit/queries';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
+import type { ComponentTypes } from '@/entities/galaxy/parts';
+import { useLibrary } from '@/entities/library/queries';
+import type { Options } from '@/entities/library/schema';
+import { useRunCurves } from '@/entities/run/queries';
+import { plotsOf, type CurvesOf } from '@/features/board/fitCurves';
+import { CurvesView } from '@/features/board/views/CurvesView';
+import type { AnyRun, FitCurves, SetupDraft } from '@/shared/api/contract';
+import { useLastAnswer, type LastAnswer } from '@/shared/lib/useLast';
+import { Failure } from '@/shared/ui/state/Note';
+import { ToolMenu } from '@/shared/ui/view/ToolBar';
+import { galaxyShown, type FitLook } from './look';
+
+interface CurvesProps {
+  look: FitLook;
+  // Their options
+  galaxies: Options[];
+  // What the table of the curves is named after
+  name: string;
+}
+
+// The curves of a new run, at its start values
+export function DraftCurves({ setup, ...props }: CurvesProps & { setup: SetupDraft }) {
+  const galaxy = galaxyShown(props.look, props.galaxies.length);
+  return <Curves {...props} answer={useLastAnswer(useSetupCurves({ ...setup, galaxy }))} />;
+}
+
+// The curves of the best fit of a run
+export function RunCurves({ run, ...props }: CurvesProps & { run: AnyRun }) {
+  const galaxy = galaxyShown(props.look, props.galaxies.length);
+  const [{ data, error }] = useRunCurves([run], galaxy);
+  return <Curves {...props} answer={{ data, error, isStale: error !== null }} />;
+}
+
+// The curves along the radius of one galaxy of a fit, or of one component of it
+function Curves({
+  look,
+  galaxies,
+  name,
+  answer: { data: curves, error, isStale },
+}: CurvesProps & { answer: LastAnswer<FitCurves> }) {
+  const choices = choicesOf(galaxies, useLibrary().data?.component_types);
+  const label = (of: CurvesOf) => labelOf(of, galaxies);
+  const chosen = choices.find(
+    ({ galaxy, component }) => galaxy === look.curves.galaxy && component === look.curves.component,
+  ) ?? { galaxy: 0, component: null };
+  const options = galaxies[chosen.galaxy];
+  const isChosen = choices.length > 1;
+  return (
+    <CurvesView
+      plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
+      radius={curves?.radii ?? []}
+      name={[name, 'curves', ...(isChosen ? [label(chosen)] : [])].join('-')}
+      alerts={curves && error ? [error.message] : []}
+      isStale={isStale}
+      empty={
+        error ? (
+          <Failure>{error.message}</Failure>
+        ) : curves ? (
+          'No curves along the radius'
+        ) : (
+          'Reading the curves…'
+        )
+      }
+    >
+      {isChosen && (
+        <ToolMenu
+          label="What the curves are of"
+          text={label(chosen)}
+          entries={choices.map((of) => ({
+            label: label(of),
+            current: of === chosen,
+            onClick: () => look.onLook({ curves: of }),
+          }))}
+        />
+      )}
+    </CurvesView>
+  );
+}
+
+// Each galaxy, and each component of one that has several, but dust, which does not move
+const choicesOf = (galaxies: Options[], types: ComponentTypes | undefined): CurvesOf[] =>
+  galaxies.flatMap((options, galaxy) => {
+    const moving = componentsOf(options)
+      .filter(({ type }) => types?.[String(type)]?.role !== 'dust')
+      .map(componentName);
+    return [null, ...(moving.length > 1 ? moving : [])].map((component) => ({ galaxy, component }));
+  });
+
+function labelOf({ galaxy, component }: CurvesOf, galaxies: Options[]): string {
+  const name = galaxies[galaxy]?.name;
+  const ofGalaxy = typeof name === 'string' ? name : 'Whole galaxy';
+  if (component === null) return ofGalaxy;
+  return galaxies.length > 1 ? `${ofGalaxy}.${component}` : component;
+}
