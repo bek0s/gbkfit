@@ -42,9 +42,9 @@ import styles from './FitParams.module.css';
 import { FitRow } from './param/FitRow';
 import { priorText, settingText } from './param/words';
 
-// The reach of the sliders of the lengths and positions of a fit that have
-// no limits (arcsec): about the half-width of the field of an observation
-// of a nearby galaxy
+// How far the sliders of the lengths and positions of a fit that have no
+// limits go (arcsec) while no field of its observations is known: about the
+// half-width of that of a nearby galaxy
 const FIELD = 120;
 
 // What the limits are to a sampler
@@ -61,6 +61,7 @@ export function FitParams({
   isReading,
   valued,
   galaxies,
+  reach,
   derived = {},
   jointPriors = [],
   defs,
@@ -79,6 +80,8 @@ export function FitParams({
   valued: Set<string>;
   // The options of each galaxy of the fit, in its order (null: not read)
   galaxies: (Options | null)[];
+  // How far the fields of its observations reach (arcsec; null: not known)
+  reach: number | null;
   // What its file has beside the parameters, shown as text: the
   // expressions of its derived values, by name, and its priors on several
   // parameters
@@ -212,7 +215,7 @@ export function FitParams({
                       setting={settings.get(p.name)!}
                       property={properties[p.name]}
                       path={pathOf(p)}
-                      field={FIELD}
+                      field={reach ?? FIELD}
                       radii={radiiOf(p, galaxies)}
                       takes={takes}
                       defs={defs}

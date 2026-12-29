@@ -7,6 +7,7 @@ import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import type { Options } from '@/entities/library/schema';
+import { reachOf } from '@/entities/observation/reach';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import type { SetupDescription } from '@/shared/api/contract';
 import { useRemembered } from '@/shared/lib/remember';
@@ -89,6 +90,7 @@ export function DraftSheet({
           isReading={running.isPending}
           valued={valued}
           galaxies={galaxies}
+          reach={reachOf(description?.observations ?? [])}
           derived={description?.derived}
           jointPriors={description?.joint_priors}
           defs={draft.defs}

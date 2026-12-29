@@ -27,7 +27,7 @@ export function LimitTrack({
   const [least, most] = limitsOf(param, [null, null]);
   const isBad = useProblemsAt([...path, 'value']) === 'error';
   // The span is found again as a limit is typed, but not as its wall is dragged
-  const keyOf = (limits: Limits) => (isFree ? limits.join() : 'fixed');
+  const keyOf = (limits: Limits) => [field, ...(isFree ? limits : [])].join();
   const { span, keepFor } = useSpan(
     value,
     () =>
