@@ -105,9 +105,10 @@ function SlicesOf({
   };
   return (
     <div className={styles.slices}>
-      {slices.map(({ z, values, shown }) => (
+      {slices.map(({ z, values, shown }, i) => (
         <MapPanel
-          key={z}
+          // (each is one map, wherever the light has fallen to its fraction)
+          key={i}
           look={look}
           title={`z = ${heightText(z)}`}
           map={{ values: shown, read: values, unit: '' }}
