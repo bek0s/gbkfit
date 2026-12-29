@@ -1,7 +1,6 @@
 """Values that data do not have: none is shown for them, and not 0."""
 
 import numpy as np
-import pytest
 
 from builders import write_cube
 
@@ -57,15 +56,21 @@ def test_a_channel_without_values_adds_nothing_to_the_moments(
         np.testing.assert_allclose(maps['moment1'], 30, rtol=1e-6)
 
 
-@pytest.mark.xfail(reason='the sums of profiles are 0 there', strict=True)
 def test_a_channel_without_values_has_no_profile(pictures, root):
     data = write_ones(root, 'channel.fits', CHANNEL)
-    model, error = (
-        write_ones(root, f'{name}.fits') for name in ('model', 'error'))
+    model = write_ones(root, 'model.fits')
+    error = write_cube(root, 'error.fits', np.full((7, 5, 3), 0.1), **AXIS)
     sums, of_model, _ = pictures.profiles(data, model, error)
     np.testing.assert_array_equal(of_model, 15)
     np.testing.assert_array_equal(
         sums, [15, 15, 15, np.nan, 15, 15, 15])
+
+
+def test_data_without_signal_have_no_profile(pictures, root):
+    # Of 1 with errors of 1: no pixel to sum over, which is not 0
+    cube = write_ones(root, 'faint.fits')
+    for sums in pictures.profiles(cube, cube, cube)[:2]:
+        assert np.isnan(sums).all()
 
 
 def test_a_masked_pixel_of_a_dataset_is_blank(pictures, root):

@@ -29,7 +29,8 @@ __all__ = [
     'is_signal_alone',
     'model_moments_of',
     'moments_of',
-    'signal_of'
+    'signal_of',
+    'sum_of'
 ]
 
 
@@ -126,6 +127,18 @@ class Profiles:
     npixels: int
     spectral: np.ndarray | None
     unit: str | None
+
+
+def sum_of(pixels: np.ndarray) -> np.ndarray:
+    """
+    Return the sum of the values of some pixels in each channel, NaN
+    where none has a value.
+    """
+    # Channel by channel: a sum of all of a cube at once takes the
+    # memory of another
+    return np.array([
+        np.nan if np.isnan(channel).all() else np.nansum(channel)
+        for channel in pixels])
 
 
 def error_of_sum(errors: np.ndarray, kind: str) -> float:

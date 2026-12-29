@@ -32,6 +32,7 @@ from .measures import (
     model_moments_of,
     moments_of,
     signal_of,
+    sum_of,
 )
 
 
@@ -285,14 +286,10 @@ class Views:
                 f"the cube has {nx} x {ny} pixels; not the region "
                 f"({x0}-{x1}, {y0}-{y1})")
         pixels = values[:, y0:y1 + 1, x0:x1 + 1]
-        # Channel by channel: a sum of all of a cube at once takes the
-        # memory of another
         if errors is not None:
             return np.array([
                 error_of_sum(channel, errors) for channel in pixels])
-        return np.array([
-            np.nan if np.isnan(channel).all() else np.nansum(channel)
-            for channel in pixels])
+        return sum_of(pixels)
 
     def pv(
             self, path: str, hdu: int, pa: float,
@@ -429,7 +426,8 @@ class Views:
         (see Profiles): cubes of one shape, each at its path (its array
         0), over the footprint of the signal of the data (the pixels of
         its mask of that signal-to-noise ratio in any channel,
-        see signal), the values that are not missing (NaN) of each.
+        see signal): in each channel, of the values that are not
+        missing, and NaN without any.
 
         Raises
         ------
@@ -442,9 +440,7 @@ class Views:
                 f"the cubes are not of one shape: "
                 f"{[c.values.shape for c in cubes]}")
         footprint = self.signal(data, 0, snr, error=error).any(axis=0)
-        sums = [
-            np.nansum(c.values[:, footprint], axis=1)
-            for c in cubes[:2]]
+        sums = [sum_of(c.values[:, footprint]) for c in cubes[:2]]
         errors = None if len(cubes) < 3 else np.sqrt(np.nansum(
             np.square(cubes[2].values[:, footprint], dtype=np.float64),
             axis=1))
