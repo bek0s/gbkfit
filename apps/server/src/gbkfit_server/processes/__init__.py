@@ -1,4 +1,5 @@
 """
-What the processes of the server share: the frames between them, their
-memory and their output.
+The processes that the server starts (see module), what is said to those
+that work for it (see worker and messages), and their memory; and the
+frames of arrays, which its clients get.
 """

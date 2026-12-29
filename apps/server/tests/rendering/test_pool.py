@@ -104,7 +104,7 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
             await asyncio.sleep(0.5)
 
             async def gone():
-                return True
+                """The client goes away at once."""
             # The one worker renders the slow one: this one waits, and
             # its client has gone
             with pytest.raises(Cancelled):
@@ -228,13 +228,13 @@ def test_a_worker_that_renders_nothing_is_ended(root):
             disk = await pool.render(
                 'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
             worker, = pool._workers
-            return worker.process, disk.maps['light']
+            return worker, disk.maps['light']
         try:
             first, light = await render()
             await pool.release(60)
-            assert first.returncode is None
+            assert not first.has_ended
             await pool.release(0)
-            assert first.returncode is not None and not pool._workers
+            assert first.has_ended and not pool._workers
             # Another starts for the next render, which is not ended as
             # it renders
             rendering = asyncio.create_task(render())

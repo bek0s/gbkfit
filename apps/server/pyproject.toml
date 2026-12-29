@@ -112,7 +112,8 @@ layers = [
     'views | describe',
     'scene | preferences',
     'workspace',
-    'errors | events | background | processes']
+    'processes',
+    'errors | events | background']
 exhaustive = true
 
 [[tool.importlinter.contracts]]

@@ -7,10 +7,14 @@ import dataclasses
 from typing import Any, Literal
 
 import numpy as np
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, Field
 
-from gbkfit_server.api.dependencies import FRAME_RESPONSES, ServerDep
+from gbkfit_server.api.dependencies import (
+    FRAME_RESPONSES,
+    GoneDep,
+    ServerDep,
+)
 from gbkfit_server.processes import frames
 from gbkfit_server.rendering.cube import CubeRenderInfo
 from gbkfit_server.rendering.fit_curves import FitCurvesInfo
@@ -158,10 +162,11 @@ def _what(label: str | None) -> str:
     return f"galaxy {label}" if label else "a galaxy"
 
 
-@router.post('/views/galaxy', response_class=Response, responses=FRAME_RESPONSES)
+@router.post(
+    '/views/galaxy', response_class=Response, responses=FRAME_RESPONSES)
 async def view_galaxy(
         server: ServerDep, request: GalaxyRenderRequest,
-        connection: Request) -> Response:
+        gone: GoneDep) -> Response:
     """
     Render a galaxy of the options of a piece of a project at values of
     its parameters, through an ideal observation (see Renders.galaxy;
@@ -181,7 +186,7 @@ async def view_galaxy(
         properties=request.properties, view=request.view,
         size=request.size, field=request.field, centre=request.centre),
         f"{_what(request.label)}, {request.view}",
-        connection.is_disconnected)
+        gone)
     header = dict(
         step=render.step, size=render.size, centre=render.centre,
         vsys=render.vsys, curves=render.curves, problems=render.problems,
@@ -197,7 +202,7 @@ async def view_galaxy(
     '/views/galaxy-volume', response_class=Response, responses=FRAME_RESPONSES)
 async def view_galaxy_volume(
         server: ServerDep, request: GalaxyVolumeRequest,
-        connection: Request) -> Response:
+        gone: GoneDep) -> Response:
     """
     Render the light of a galaxy in 3d, face-on (see Renders.volume): a
     frame of one array, 'light' (nz, ny, nx), whose header has the size
@@ -208,7 +213,7 @@ async def view_galaxy_volume(
     volume = await server.renders.render('volume', dict(
         project=request.project, options=request.galaxy,
         properties=request.properties, size=request.size),
-        f"{_what(request.label)} in 3d", connection.is_disconnected)
+        f"{_what(request.label)} in 3d", gone)
     header = dict(
         step=volume.step, depth_step=volume.depth_step, zero=volume.zero)
     return Response(
@@ -220,7 +225,7 @@ async def view_galaxy_volume(
     '/views/galaxy-extra', response_class=Response, responses=FRAME_RESPONSES)
 async def view_galaxy_extra(
         server: ServerDep, request: GalaxyExtraRequest,
-        connection: Request) -> Response:
+        gone: GoneDep) -> Response:
     """
     Render an extra output of the evaluation of a galaxy (see
     Renders.extra): a frame of one array, its values, whose header has
@@ -234,7 +239,7 @@ async def view_galaxy_extra(
         properties=request.properties, name=request.name, ids=request.ids,
         view=request.view, size=request.size),
         f"{_what(request.label)}, {request.name} {request.view}",
-        connection.is_disconnected)
+        gone)
     header = dict(
         name=extra.name, ids=extra.ids, title=extra.title,
         description=extra.description, unit=extra.unit, step=extra.step,
@@ -247,7 +252,7 @@ async def view_galaxy_extra(
 @router.post('/views/galaxy-cube')
 async def view_galaxy_cube(
         server: ServerDep, request: GalaxyRenderRequest,
-        connection: Request) -> CubeRenderInfo:
+        gone: GoneDep) -> CubeRenderInfo:
     """
     Render the cube of a galaxy (see Renders.cube), of its components
     that emit lines, and keep it for the views of cubes (channel,
@@ -260,7 +265,7 @@ async def view_galaxy_cube(
         properties=request.properties, view=request.view,
         size=request.size),
         f"{_what(request.label)}, cube {request.view}",
-        connection.is_disconnected)
+        gone)
     cube = rendered.cube
     nchannels, ny, nx = cube.values.shape
     rotation = None if rendered.rotation is None \
@@ -277,7 +282,7 @@ async def view_galaxy_cube(
 @router.post('/views/observed')
 async def view_observed(
         server: ServerDep, request: ObservedRequest,
-        connection: Request) -> ObservedInfo:
+        gone: GoneDep) -> ObservedInfo:
     """
     Evaluate a galaxy through an observation of its project (by name, or
     its options), paired with a dataset if given (see Renders.observed),
@@ -294,14 +299,14 @@ async def view_observed(
         properties=request.properties, observation=request.observation,
         dataset=request.dataset, shift=request.shift, noise=request.noise),
         f"{_what(request.label)} through {seen}",
-        connection.is_disconnected)
+        gone)
     return _observed_info(server, observed)
 
 
 @router.post('/views/run-curves')
 async def view_run_curves(
         server: ServerDep, request: RunCurvesRequest,
-        connection: Request) -> FitCurvesInfo:
+        gone: GoneDep) -> FitCurvesInfo:
     """
     Return the curves of a galaxy of a run at its best fit, and their
     bands of the samples of its parameters, if it has any
@@ -311,14 +316,14 @@ async def view_run_curves(
     curves = await server.renders.render('run_curves', dict(
         run=request.run, samples=request.samples, galaxy=request.galaxy),
         f"the curves of {request.run.split('/runs/')[-1]}",
-        connection.is_disconnected)
+        gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
 
 
 @router.post('/views/setup-curves')
 async def view_setup_curves(
         server: ServerDep, request: SetupCurvesRequest,
-        connection: Request) -> FitCurvesInfo:
+        gone: GoneDep) -> FitCurvesInfo:
     """
     Return the curves of a galaxy of a setup of a project of the given
     options at the starts of its parameters (see Renders.setup_curves).
@@ -327,14 +332,14 @@ async def view_setup_curves(
     curves = await server.renders.render(
         'setup_curves', request.model_dump(),
         f"the curves of {request.path.rsplit('/', 1)[-1]}",
-        connection.is_disconnected)
+        gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
 
 
 @router.post('/views/setup-observed')
 async def view_setup_observed(
         server: ServerDep, request: SetupObservedRequest,
-        connection: Request) -> ObservedInfo:
+        gone: GoneDep) -> ObservedInfo:
     """
     Evaluate a setup of a project of the given options (or of its file)
     at the starts of its parameters, as a fit evaluates it, through one
@@ -345,14 +350,14 @@ async def view_setup_observed(
     observed = await server.renders.render(
         'setup_observed', request.model_dump(),
         f"{request.path.rsplit('/', 1)[-1]} at its start",
-        connection.is_disconnected)
+        gone)
     return _observed_info(server, observed)
 
 
 @router.post('/views/setup-fluxes')
 async def view_setup_fluxes(
         server: ServerDep, request: SetupFluxesRequest,
-        connection: Request) -> FluxesInfo | None:
+        gone: GoneDep) -> FluxesInfo | None:
     """
     Return the fluxes of the light of the model of a setup of a project
     of the given options (or of its file), at the starts of its
@@ -364,7 +369,7 @@ async def view_setup_fluxes(
     fluxes = await server.renders.render(
         'setup_fluxes', request.model_dump(),
         f"the fluxes of {request.path.rsplit('/', 1)[-1]}",
-        connection.is_disconnected)
+        gone)
     return None if fluxes is None else FluxesInfo.model_validate(
         fluxes, from_attributes=True)
 

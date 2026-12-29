@@ -1,17 +1,8 @@
-"""
-The kinds of renders that the workers do (see worker), and their
-answers.
-"""
+"""The kinds of renders that the workers do (see worker)."""
 
-import pickle
-import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Any
 
-from gbkfit.config import error_message
-from gbkfit_server.errors import Invalid, NotFound
-
-from .context import RenderContext
 from .cube import render_cube
 from .extra import render_extra
 from .fit_curves import run_curves, setup_curves
@@ -22,8 +13,7 @@ from .volume import render_volume
 
 
 __all__ = [
-    'KINDS',
-    'answer'
+    'KINDS'
 ]
 
 
@@ -38,29 +28,3 @@ KINDS: dict[str, Callable[..., Any]] = dict(
     setup_fluxes=setup_fluxes,
     setup_curves=setup_curves,
     run_curves=run_curves)
-
-
-def answer(
-        context: RenderContext, request: Mapping[str, Any],
-        tell: Callable[[str], None]
-) -> tuple[dict[str, Any], bytes]:
-    """
-    Render a request, telling the stages it reaches, and return the
-    header and the data of its answer (see worker).
-    """
-    context.use(request['driver'])
-    try:
-        result = KINDS[request['kind']](
-            context, **request['args'], progress=tell)
-    # Named by its class of errors, which the pool knows, not by its
-    # own, e.g. of the galaxy without light of the renders
-    except (Invalid, NotFound) as e:
-        name = 'Invalid' if isinstance(e, Invalid) else 'NotFound'
-        return dict(type='error', error=name, message=str(e)), b''
-    # Any other error is a failure of the render, perhaps a mistake of
-    # the code, and the worker goes on
-    except Exception as e:  # noqa: BLE001
-        return dict(
-            type='error', error='Failed', message=error_message(e),
-            traceback=traceback.format_exc()), b''
-    return dict(type='result'), pickle.dumps(result)

@@ -1,11 +1,11 @@
 """
-The renders of the server (see renders), each in a worker process of a
-pool (see worker): the server stays free while they work, and a
-render can be stopped, its worker ended and another started in its place
-(native code cannot be interrupted in a thread). A render that runs
-longer than a moment is announced to the pages (events 'render'), with
-the stage it reaches, so that they can show it and cancel it; a quick
-one is not, so that the renders of a slider do not crowd the pages.
+The renders of the server (see renders), each in a worker of a pool (see
+worker): the server stays free while they work, and a render can be
+stopped, its worker ended and another started in its place (native code
+cannot be interrupted in a thread). A render that runs longer than a
+moment is announced to the pages (events 'render'), with the stage it
+reaches, so that they can show it and cancel it; a quick one is not, so
+that the renders of a slider do not crowd the pages.
 
 A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
@@ -16,27 +16,19 @@ holds memory, also of the GPU, as long as it lives.
 """
 
 import asyncio
+import collections
 import dataclasses
 import logging
-import pickle
-import sys
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any, Protocol
 
 from pydantic import BaseModel
 
-from gbkfit_server.errors import (
-    Cancelled,
-    Failed,
-    Invalid,
-    NotFound,
-    ServiceError,
-)
+from gbkfit_server.errors import Cancelled, Failed, NotFound, ServiceError
 from gbkfit_server.events import Events
-from gbkfit_server.processes import frames
-from gbkfit_server.processes.output import OutputTail
+from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -44,18 +36,11 @@ __all__ = [
     'Render',
     'RenderInfo',
     'RenderPool',
-    'Renderer',
-    'result_of'
+    'Renderer'
 ]
 
 
 _log = logging.getLogger(__name__)
-
-# The errors of a render, by the names its worker gives them
-_ERRORS: dict[str, type[ServiceError]] = dict(
-    Invalid=Invalid,
-    NotFound=NotFound,
-    Failed=Failed)
 
 
 class RenderInfo(BaseModel):
@@ -83,7 +68,7 @@ class Renderer(Protocol):
             kind: str,
             args: Mapping[str, Any],
             what: str,
-            gone: Callable[[], Awaitable[bool]] | None = None
+            gone: Callable[[], Awaitable[None]] | None = None
     ) -> Any:
         """Render, and return the result."""
 
@@ -105,10 +90,10 @@ class Renderer(Protocol):
 class Render:
     """
     A render: its id, what it renders (for people, e.g. "galaxy
-    ngc2403"), its kind and arguments (see worker), the stage it
-    has reached ('waiting' for a worker, then those of the render), when
-    it started (time.monotonic), whether it has been announced (see the
-    module), and its result to come.
+    ngc2403"), its kind and arguments (see renders.KINDS), its result to
+    come, the stage it has reached ('waiting' for a worker, then those
+    of the render), when it started (time.monotonic), whether it has
+    been announced (see the module), and the worker that does it.
     """
     id: str
     what: str
@@ -118,10 +103,30 @@ class Render:
     stage: str = 'waiting'
     started: float = dataclasses.field(default_factory=time.monotonic)
     announced: bool = False
+    worker: WorkerProcess | None = None
 
     def elapsed(self) -> float:
         """Return the seconds since it started."""
         return time.monotonic() - self.started
+
+    def fail(self, error: ServiceError) -> None:
+        """End it with an error, unless it has ended."""
+        if not self.result.done():
+            self.result.set_exception(error)
+
+    def state(self) -> str:
+        """
+        Return its state: 'running', or once it has ended, 'done',
+        'cancelled' or 'failed'.
+        """
+        if not self.result.done():
+            return 'running'
+        if self.result.cancelled():
+            return 'cancelled'
+        error = self.result.exception()
+        if error is None:
+            return 'done'
+        return 'cancelled' if isinstance(error, Cancelled) else 'failed'
 
     def info(self) -> dict[str, Any]:
         """
@@ -131,25 +136,6 @@ class Render:
         return dict(
             id=self.id, what=self.what, kind=self.kind, stage=self.stage,
             elapsed=round(self.elapsed(), 1))
-
-
-class _Worker:
-    """
-    A worker process, the tail of its log, the render it does, and since
-    when it has done none (time.monotonic).
-    """
-
-    def __init__(self, process: asyncio.subprocess.Process):
-        # The pool starts it with a pipe for each
-        assert process.stdin is not None and process.stdout is not None \
-            and process.stderr is not None
-        self.process = process
-        self.stdin, self.stdout = process.stdin, process.stdout
-        self.output = OutputTail()
-        self.logging = asyncio.create_task(self.output.read(process.stderr))
-        self.render: Render | None = None
-        self.idle_since = time.monotonic()
-        self.reading: asyncio.Task[None] | None = None
 
 
 class RenderPool:
@@ -186,12 +172,17 @@ class RenderPool:
         self._driver = driver
         self._size = size
         self._moment = moment
-        self._workers: set[_Worker] = set()
-        self._starting = 0
-        # The workers that start without a render that waits for them
-        self._spares: set[asyncio.Task[None]] = set()
-        self._idle: asyncio.Queue[_Worker] = asyncio.Queue()
+        # The renders asked for, and those of them that wait for a
+        # worker, in the order they came
         self._renders: dict[str, Render] = {}
+        self._waiting: collections.deque[Render] = collections.deque()
+        # The workers, and the free ones of them, each since when, the
+        # one used longest ago first
+        self._workers: set[WorkerProcess] = set()
+        self._free: dict[WorkerProcess, float] = {}
+        # The workers being started, and the renders being done
+        self._starts: set[asyncio.Task[None]] = set()
+        self._works: set[asyncio.Task[None]] = set()
         self._closed = False
 
     async def render(
@@ -199,12 +190,12 @@ class RenderPool:
             kind: str,
             args: Mapping[str, Any],
             what: str,
-            gone: Callable[[], Awaitable[bool]] | None = None
+            gone: Callable[[], Awaitable[None]] | None = None
     ) -> Any:
         """
-        Render in a worker (kind and args: see worker), and
+        Render in a worker (kind and args: see renders.KINDS), and
         return the result; cancel the render if its client goes away
-        (gone() becomes true; see the module).
+        (what gone waits for; see the module).
 
         Raises
         ------
@@ -214,28 +205,26 @@ class RenderPool:
         Cancelled
             If the render was cancelled (see cancel).
         """
-        loop = asyncio.get_running_loop()
         render = Render(
             uuid.uuid4().hex[:12], what, kind, dict(args),
-            loop.create_future())
+            asyncio.get_running_loop().create_future())
         self._renders[render.id] = render
-        tasks = [
-            asyncio.create_task(self._dispatch(render)),
-            asyncio.create_task(self._announce_later(render))]
+        self._waiting.append(render)
+        self._dispatch()
+        watches = [asyncio.create_task(self._announce_later(render))]
+        if gone is not None:
+            watches.append(asyncio.create_task(self._leave(render, gone)))
         try:
-            while True:
-                done, _ = await asyncio.wait({render.result}, timeout=0.25)
-                if done:
-                    return render.result.result()
-                if gone is not None and await gone():
-                    self._cancel(render, stop=False)
+            return await render.result
         finally:
-            for task in tasks:
-                task.cancel()
+            for watch in watches:
+                watch.cancel()
+            if render.result.cancelled():
+                # What asked for it was, e.g. as the server stops
+                self._cancel(render, stop=False)
             del self._renders[render.id]
             if render.announced:
-                self._events.publish('render', render.info() | dict(
-                    state=_state(render.result)))
+                self._publish(render)
 
     def running(self) -> list[dict[str, Any]]:
         """
@@ -263,21 +252,22 @@ class RenderPool:
         others start as they are next needed.
         """
         before = time.monotonic() - unused
-        idle = [self._idle.get_nowait() for _ in range(self._idle.qsize())]
-        for worker in idle:
-            if worker.idle_since > before:
-                self._idle.put_nowait(worker)
-        await asyncio.gather(*(
-            self._end(worker) for worker in idle
-            if worker.idle_since <= before))
+        old = [worker for worker, since in self._free.items()
+               if since <= before]
+        for worker in old:
+            self._forget(worker)
+        await asyncio.gather(*(worker.end() for worker in old))
 
     async def close(self) -> None:
         """Cancel every render, and end the workers."""
         self._closed = True
         for render in list(self._renders.values()):
             self._cancel(render, stop=True)
-        for worker in list(self._workers):
-            await self._end(worker)
+        for start in self._starts:
+            start.cancel()
+        await asyncio.gather(*self._starts, return_exceptions=True)
+        await asyncio.gather(*(worker.end() for worker in self._workers))
+        await asyncio.gather(*self._works)
 
     def _cancel(self, render: Render, stop: bool) -> None:
         """
@@ -285,186 +275,115 @@ class RenderPool:
         runs, drop its result, and stop it if stop, or if it has run
         longer than the moment.
         """
-        if not render.result.done():
-            render.result.set_exception(
-                Cancelled(f"the render of {render.what} was cancelled"))
-        worker = next(
-            (w for w in self._workers if w.render is render), None)
-        if worker is not None and (stop or render.elapsed() > self._moment):
-            worker.process.kill()
+        render.fail(Cancelled(f"the render of {render.what} was cancelled"))
+        if render in self._waiting:
+            self._waiting.remove(render)
+        elif render.worker is not None \
+                and (stop or render.elapsed() > self._moment):
+            render.worker.kill()
 
-    async def _dispatch(self, render: Render) -> None:
+    async def _leave(
+            self, render: Render, gone: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Cancel a render once its client goes away."""
+        await gone()
+        self._cancel(render, stop=False)
+
+    def _dispatch(self) -> None:
         """
-        Give a render to a worker, once one is free; fail it if no
-        worker can start.
+        Give the renders that wait to the workers that are free. As one
+        is given, or if one still waits, another worker starts, if there
+        is room and none is free: so the next render finds one ready.
         """
+        given = False
+        while self._waiting and self._free:
+            worker = next(iter(self._free))
+            if worker.has_ended:
+                self._forget(worker)
+                continue
+            del self._free[worker]
+            self._do(self._works, self._work(
+                self._waiting.popleft(), worker))
+            given = True
+        room = len(self._workers) + len(self._starts) < self._size
+        if (given or self._waiting) and not self._free and room \
+                and not self._closed:
+            self._do(self._starts, self._start())
+
+    def _do(
+            self, tasks: set[asyncio.Task[None]],
+            work: Coroutine[Any, Any, None]
+    ) -> None:
+        """
+        Do some work in a task, kept in a set until it is done; then a
+        worker can be free, or there can be room for another.
+        """
+        def end(task: asyncio.Task[None]) -> None:
+            tasks.discard(task)
+            self._dispatch()
+
+        task = asyncio.create_task(work)
+        tasks.add(task)
+        task.add_done_callback(end)
+
+    async def _work(self, render: Render, worker: WorkerProcess) -> None:
+        """Do a render in a worker, which is free again after it."""
+        render.worker, render.stage = worker, 'starting'
         try:
-            worker = await self._take()
+            result = await worker.ask(
+                (render.kind, render.args, self._driver()),
+                lambda stage: self._reach(render, stage))
+        except WorkerEnded as e:
+            self._forget(worker)
+            render.fail(Failed(
+                f"the worker of the render of {render.what} ended:\n{e}"))
         except ServiceError as e:
+            render.fail(e)
+        else:
             if not render.result.done():
-                render.result.set_exception(e)
-            return
-        if render.result.done():
-            # Cancelled while it waited
-            self._idle.put_nowait(worker)
-            return
-        worker.render = render
-        render.stage = 'starting'
-        self._spare()
-        worker.stdin.write(frames.encode(dict(
-            type='render', id=render.id, kind=render.kind,
-            args=render.args, driver=self._driver())))
-        await worker.stdin.drain()
+                render.result.set_result(result)
+        render.worker = None
+        if worker in self._workers:
+            self._free[worker] = time.monotonic()
 
-    async def _take(self) -> _Worker:
-        """
-        Return a free worker: an idle one that has not ended, or a new
-        one if there is room (started to the end even if the caller is
-        cancelled meanwhile, so that no process is left behind).
-
-        Raises
-        ------
-        Failed
-            If a new worker cannot start.
-        """
-        while True:
-            if self._idle.empty() \
-                    and len(self._workers) + self._starting < self._size:
-                await asyncio.shield(self._start())
-            worker = await self._idle.get()
-            if worker in self._workers:
-                return worker
-
-    def _spare(self) -> None:
-        """
-        Start a worker in the background, if there is room for one.
-        """
-        if not self._closed and self._idle.empty() \
-                and len(self._workers) + self._starting < self._size:
-            spare = asyncio.create_task(self._start_quietly())
-            self._spares.add(spare)
-            spare.add_done_callback(self._spares.discard)
-
-    async def _start_quietly(self) -> None:
-        """Start a worker (see _start), logging why if it cannot."""
-        try:
-            await self._start()
-        except Failed as e:
-            _log.warning("%s", e)
+    def _reach(self, render: Render, stage: str) -> None:
+        """Note the stage that a render reaches, and announce it."""
+        render.stage = stage
+        if render.announced:
+            self._publish(render)
 
     async def _start(self) -> None:
         """
-        Start a worker, and once it is ready, make it idle.
-
-        Raises
-        ------
-        Failed
-            If it cannot start.
-        """
-        self._starting += 1
-        try:
-            process = await asyncio.create_subprocess_exec(
-                sys.executable, '-m', 'gbkfit_server.rendering.worker',
-                self._workspace.root, cwd=self._workspace.root,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, start_new_session=True)
-            worker = _Worker(process)
-            try:
-                ready, _ = await frames.read_async(worker.stdout)
-            except asyncio.IncompleteReadError:
-                ready = dict(type='error')
-        finally:
-            self._starting -= 1
-        if ready['type'] != 'ready':
-            await process.wait()
-            await worker.logging
-            raise Failed(
-                f"a worker of the renders could not start:\n"
-                f"{worker.output.text()}")
-        self._workers.add(worker)
-        worker.reading = asyncio.create_task(self._read(worker))
-        self._idle.put_nowait(worker)
-
-    async def _read(self, worker: _Worker) -> None:
-        """
-        Read the frames of a worker, for the render it does, until it
-        ends; then start another in its place if a render waits.
+        Start a worker, which is free once it is ready. If it cannot,
+        the render that waits longest fails; without one, it is logged.
         """
         try:
-            while True:
-                header, data = await frames.read_async(worker.stdout)
-                render = worker.render
-                if render is None or header.get('id') != render.id:
-                    continue
-                if header['type'] == 'progress':
-                    render.stage = header['stage']
-                    if render.announced:
-                        self._events.publish('render', render.info() | dict(
-                            state='running'))
-                    continue
-                if not render.result.done():
-                    try:
-                        render.result.set_result(result_of(header, data))
-                    except ServiceError as e:
-                        render.result.set_exception(e)
-                worker.render = None
-                worker.idle_since = time.monotonic()
-                self._idle.put_nowait(worker)
-        except (asyncio.IncompleteReadError, ConnectionError):
-            pass
-        # The worker ended: stopped, or it failed
-        await self._end(worker)
-        render = worker.render
-        if render is not None and not render.result.done():
-            render.result.set_exception(Failed(
-                f"the worker of the render of {render.what} ended:\n"
-                f"{worker.output.text()}"))
-        if not self._closed and any(
-                r.stage == 'waiting' for r in self._renders.values()):
-            self._spare()
+            worker = await WorkerProcess.start(
+                'gbkfit_server.rendering.worker', self._workspace.root,
+                cwd=self._workspace.root)
+        except (OSError, WorkerEnded) as e:
+            error = Failed(f"a worker of the renders could not start:\n{e}")
+            if self._waiting:
+                self._waiting.popleft().fail(error)
+            else:
+                _log.warning("%s", error)
+        else:
+            self._workers.add(worker)
+            self._free[worker] = time.monotonic()
 
-    async def _end(self, worker: _Worker) -> None:
-        """End a worker (if it has not ended), and forget it."""
+    def _forget(self, worker: WorkerProcess) -> None:
+        """Leave out a worker that has ended, or will."""
         self._workers.discard(worker)
-        if worker.process.returncode is None:
-            worker.process.kill()
-        await worker.process.wait()
-        await worker.logging
+        self._free.pop(worker, None)
 
     async def _announce_later(self, render: Render) -> None:
         """Announce a render once it has run longer than the moment."""
         await asyncio.sleep(self._moment)
         if not render.result.done():
             render.announced = True
-            self._events.publish(
-                'render', render.info() | dict(state='running'))
+            self._publish(render)
 
-
-def result_of(header: Mapping[str, Any], data: bytes) -> Any:
-    """
-    Return the result of a render, of the answer of its worker
-    (see worker).
-
-    Raises
-    ------
-    Invalid, NotFound, Failed
-        The error of the render, if it has one. A failure is logged,
-        with its traceback.
-    """
-    if header['type'] == 'result':
-        return pickle.loads(data)
-    if 'traceback' in header:
-        _log.error("a render failed\n%s", header['traceback'])
-    raise _ERRORS[header['error']](header['message'])
-
-
-def _state(result: asyncio.Future[Any]) -> str:
-    """
-    Return the state of the result of a render that has ended: 'done',
-    'cancelled' or 'failed'.
-    """
-    error = result.exception() if result.done() else None
-    if error is None:
-        return 'done'
-    return 'cancelled' if isinstance(error, Cancelled) else 'failed'
+    def _publish(self, render: Render) -> None:
+        """Tell the pages of a render, as it is now."""
+        self._events.publish(
+            'render', render.info() | dict(state=render.state()))

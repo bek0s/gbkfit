@@ -5,14 +5,19 @@ when a test says so.
 """
 
 import asyncio
+import io
 import signal
 
 from gbkfit_server.errors import NotFound
-from gbkfit_server.processes import frames
+from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
-from gbkfit_server.rendering.pool import result_of
-from gbkfit_server.rendering.renders import answer
+from gbkfit_server.rendering.renders import KINDS
 from gbkfit_server.workspace.workspace import Workspace
+
+
+def said(message):
+    """Return a message as the other side of a worker reads it."""
+    return messages.read(io.BytesIO(b''.join(messages.encode(message))))
 
 
 class RendersHere:
@@ -24,16 +29,15 @@ class RendersHere:
 
     def __init__(self, root):
         self._context = RenderContext(Workspace(root))
+        self._context.use(dict(type='host'))
         self._one = asyncio.Lock()
 
     async def render(self, kind, args, what, gone=None):
-        """Render, asked and answered as a worker of the pool is."""
-        request, _ = frames.decode(frames.encode(dict(
-            kind=kind, args=dict(args), driver=dict(type='host'))))
+        """Render, with what is said to and by a worker of the pool."""
+        def work():
+            return said(KINDS[kind](self._context, **said(dict(args))))
         async with self._one:
-            answered = await asyncio.to_thread(
-                answer, self._context, request, lambda stage: None)
-        return result_of(*answered)
+            return await asyncio.to_thread(work)
 
     def running(self):
         """No render is announced."""

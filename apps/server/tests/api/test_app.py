@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app, openapi
+from gbkfit_server.errors import Cancelled
 
 from builders import RENDERED
 
@@ -114,6 +115,38 @@ def test_the_renders_are_told_and_cancelled_in_the_loop(
     assert client.get('/api/v1/renders').json() == []
     assert client.post('/api/v1/renders/one/cancel').status_code == 204
     assert len(loops) == 2
+
+
+def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):
+    heard = []
+
+    async def render(kind, args, what, gone):
+        await gone()
+        heard.append(what)
+        raise Cancelled("the client went away")
+    monkeypatch.setattr(server.renders, 'render', render)
+
+    async def main():
+        # The request, and then the end of its connection
+        body = json.dumps(dict(project='study', galaxy={})).encode()
+        received = [
+            dict(type='http.request', body=body), dict(type='http.disconnect')]
+        sent = []
+
+        async def receive():
+            return received.pop(0)
+
+        async def send(message):
+            sent.append(message)
+        await create_app(server, token, {})(dict(
+            type='http', method='POST', path='/api/v1/views/galaxy',
+            query_string=b'', headers=[
+                (b'authorization', f'Bearer {token}'.encode()),
+                (b'content-type', b'application/json')]), receive, send)
+        return sent[0]['status']
+
+    assert asyncio.run(main()) == 409
+    assert heard == ['a galaxy, sky']
 
 
 def test_the_pages_are_served_and_the_link_leads_to_the_first(

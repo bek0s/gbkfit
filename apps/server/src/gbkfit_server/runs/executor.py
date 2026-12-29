@@ -7,14 +7,12 @@ The executors of the jobs: they start the tasks of the library
 import asyncio
 import json
 import os
-import signal
-import sys
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
-from gbkfit_server.processes.output import OutputTail
+from gbkfit_server.processes.module import ModuleProcess
 
 
 __all__ = [
@@ -69,20 +67,13 @@ class LocalProcess:
     file it writes what the task returns to (removed as it ends).
     """
 
-    def __init__(
-            self, process: asyncio.subprocess.Process, result_file: str):
-        # The executor starts it with pipes for its stdin and stderr
-        assert process.stderr is not None
+    def __init__(self, process: ModuleProcess, result_file: str):
         self._process = process
         self._result_file = result_file
         self._result: Any = None
-        self._output = OutputTail()
-        self._reading = asyncio.create_task(
-            self._output.read(process.stderr))
 
     async def wait(self) -> int:
         status = await self._process.wait()
-        await self._reading
         self._result = await asyncio.to_thread(self._take_result)
         return status
 
@@ -97,11 +88,10 @@ class LocalProcess:
         return json.loads(text) if text else None
 
     def interrupt(self) -> None:
-        if self._process.returncode is None:
-            self._process.send_signal(signal.SIGINT)
+        self._process.interrupt()
 
     def output(self) -> str:
-        return self._output.text()
+        return self._process.log()
 
     def result(self) -> Any:
         return self._result
@@ -133,19 +123,12 @@ class LocalExecutor:
         fd, result_file = tempfile.mkstemp(
             prefix='gbkfit-task-', suffix='.json')
         os.close(fd)
-        # In a session of its own: the Ctrl-C of the server's terminal
-        # is not the task's
         try:
-            process = await asyncio.create_subprocess_exec(
-                sys.executable, '-m', 'gbkfit.tasks', '--result',
-                result_file, task, '-', cwd=cwd,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE, start_new_session=True)
+            process = await ModuleProcess.start(
+                'gbkfit.tasks', '--result', result_file, task, '-', cwd=cwd)
         except OSError:
             os.remove(result_file)
             raise
-        assert process.stdin is not None
         # Closed once the task has read all of it
         process.stdin.write(json.dumps(options).encode())
         process.stdin.close()

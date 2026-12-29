@@ -1,16 +1,15 @@
 """
-Frames: messages of a header (JSON) and binary data (e.g. arrays),
-between the server and the workers of its renders, and to its clients.
-A frame is the length of its header (4 bytes, big-endian), its header
-(UTF-8), and its data: as many bytes as its header says ('nbytes').
+Frames: messages of a header (JSON) and binary data (e.g. arrays), which
+the clients of the server get. A frame is the length of its header
+(4 bytes, big-endian), its header (UTF-8), and its data: as many bytes
+as its header says ('nbytes').
 """
 
-import asyncio
 import json
 import math
 import struct
 from collections.abc import Sequence
-from typing import Any, BinaryIO
+from typing import Any
 
 import numpy as np
 
@@ -19,10 +18,7 @@ __all__ = [
     'array_frame',
     'arrays',
     'decode',
-    'encode',
-    'read',
-    'read_async',
-    'write'
+    'encode'
 ]
 
 
@@ -73,34 +69,3 @@ def arrays(header: dict[str, Any], data: bytes) -> list[np.ndarray]:
             data, _DTYPE, math.prod(info['shape']), info['offset'])
         .reshape(info['shape'])
         for info in header['arrays']]
-
-
-def write(stream: BinaryIO, frame: bytes) -> None:
-    """Write a frame to a stream, at once (flushed)."""
-    stream.write(frame)
-    stream.flush()
-
-
-def read(stream: BinaryIO) -> tuple[dict[str, Any], bytes] | None:
-    """Read a frame from a stream; None at its end."""
-    prefix = stream.read(_LENGTH.size)
-    if len(prefix) < _LENGTH.size:
-        return None
-    header = json.loads(stream.read(_LENGTH.unpack(prefix)[0]))
-    return header, stream.read(header['nbytes'])
-
-
-async def read_async(
-        stream: asyncio.StreamReader
-) -> tuple[dict[str, Any], bytes]:
-    """
-    Read a frame from a stream.
-
-    Raises
-    ------
-    asyncio.IncompleteReadError
-        If the stream ends first.
-    """
-    prefix = await stream.readexactly(_LENGTH.size)
-    header = json.loads(await stream.readexactly(_LENGTH.unpack(prefix)[0]))
-    return header, await stream.readexactly(header['nbytes'])

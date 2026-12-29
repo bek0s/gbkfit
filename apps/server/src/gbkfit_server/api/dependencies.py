@@ -1,8 +1,10 @@
 """
-What the routes share: the server, the reading of a cube of a query, the
-responses of frames, and the check that nothing works in a folder.
+What the routes share: the server, the end of the client of a request,
+the reading of a cube of a query, the responses of frames, and the check
+that nothing works in a folder.
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
 from fastapi import Depends, Query, Request
@@ -16,6 +18,7 @@ from gbkfit_server.views.cube import Reading
 
 __all__ = [
     'FRAME_RESPONSES',
+    'GoneDep',
     'ReadingDep',
     'ServerDep',
     'check_idle'
@@ -28,6 +31,20 @@ def _server(request: Request) -> Server:
 
 
 ServerDep = Annotated[Server, Depends(_server)]
+
+
+def _gone(connection: Request) -> Callable[[], Awaitable[None]]:
+    """
+    Return what waits until the client of a request, whose body has been
+    read, goes away.
+    """
+    async def gone() -> None:
+        while (await connection.receive())['type'] != 'http.disconnect':
+            pass
+    return gone
+
+
+GoneDep = Annotated[Callable[[], Awaitable[None]], Depends(_gone)]
 
 
 def _reading(
