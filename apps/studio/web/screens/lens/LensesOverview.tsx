@@ -10,7 +10,9 @@ import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -22,7 +24,7 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { useBlockPath, useLensDescription, usePiece, useProject } from '@/shared/api/queries';
+import { useLensDescription } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 

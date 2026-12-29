@@ -8,6 +8,7 @@ const FOLDERS = {
   shared: ['api', 'lib', 'design', 'ui', 'plot', 'map', 'figure'],
   entities: [
     'project',
+    'piece',
     'library',
     'parameter',
     'galaxy',

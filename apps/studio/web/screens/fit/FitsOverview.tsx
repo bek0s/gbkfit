@@ -21,8 +21,10 @@ import { datasetOf, IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe';
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { usePiece, useReferences } from '@/entities/piece/queries';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
 import { hasConverged, hasResult, nameOf, signOf, type FittedRun } from '@/entities/run/states';
 import {
@@ -40,14 +42,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import { fitterOptionsText } from '@/features/options/fitterOptions';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
-import {
-  useBlockPath,
-  useFitterProblems,
-  usePiece,
-  useProject,
-  useReferences,
-  useSetupDescription,
-} from '@/shared/api/queries';
+import { useFitterProblems, useSetupDescription } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { IconButton } from '@/shared/ui/button/IconButton';

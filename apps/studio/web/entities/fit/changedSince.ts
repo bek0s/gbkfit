@@ -2,10 +2,10 @@
 // whether its runs still share their data and their model.
 import { useMemo } from 'react';
 import { useLibrary } from '@/entities/library/queries';
+import { useProject } from '@/entities/project/queries';
 import { useRecipeChanges } from '@/entities/run/queries';
 import { hasResult, isGoing, nameOf } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
-import { useProject } from '@/shared/api/queries';
 import { changeTexts, type ChangeTexts } from './changes';
 
 // The texts of what changed in the recipe of a setup since a run (null: of

@@ -2,7 +2,7 @@
 // nothing is saved in it before.
 import { usePlace } from '@/entities/project/place';
 import { projectName } from '@/entities/project/projects';
-import { useMigrateProject, useProject } from '@/shared/api/queries';
+import { useMigrateProject, useProject } from '@/entities/project/queries';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 

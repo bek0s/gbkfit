@@ -3,9 +3,10 @@
 // data.
 import { useMemo } from 'react';
 import { isObject } from '@/entities/library/schema';
+import { usePiece } from '@/entities/piece/queries';
 import { isGoing, signOf, type Signed } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
-import { useFileText, usePiece, useManifest } from '@/shared/api/queries';
+import { useFileText, useManifest } from '@/shared/api/queries';
 import { useReports, type Report } from './progress';
 import { itemsOf, type Options } from './recipe';
 import type { FitResult } from './result';

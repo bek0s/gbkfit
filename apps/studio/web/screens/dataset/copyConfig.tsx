@@ -3,7 +3,7 @@
 // of a menu that does, and what says that it did, for a moment, in the bar
 // at the foot.
 import { useState, type ReactNode } from 'react';
-import { usePieceText } from '@/shared/api/queries';
+import { usePieceText } from '@/entities/piece/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
 

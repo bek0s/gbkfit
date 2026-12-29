@@ -18,7 +18,9 @@ import {
   slotTitle,
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -32,7 +34,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { ArrayInfo } from '@/shared/api/contract';
-import { useBlockPath, usePiece, usePreparation, useProject } from '@/shared/api/queries';
+import { usePreparation } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';

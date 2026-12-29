@@ -9,12 +9,12 @@ import {
   runInProject,
   useComparisons,
 } from '@/entities/comparison/comparison';
+import { useReadBlocks, useUpdateBlock } from '@/entities/piece/queries';
 import { go } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
 import { joinPath } from '@/features/data-files/FilePicker';
 import type { AnyRun } from '@/shared/api/contract';
-import { useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
 import { CompareIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';

@@ -18,8 +18,9 @@ import {
   type Schema,
   type TypeChoice,
 } from '@/entities/library/schema';
+import { usePiece } from '@/entities/piece/queries';
+import { blockPath, useProject } from '@/entities/project/queries';
 import type { FitterKind } from '@/shared/api/contract';
-import { blockPath, usePiece, useProject } from '@/shared/api/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { bareNode, OptionRows, type RowsContext } from './OptionRows';

@@ -16,7 +16,9 @@ import { draftOfDataset, kindOfType } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { unitKinds, type Options } from '@/entities/library/schema';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
+import { usePiece, useReferences } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -24,15 +26,11 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import type { Medium } from '@/shared/api/contract';
 import {
-  blockPath,
   useDescription,
   useLsfView,
   useObservationSampling,
   usePartDescription,
-  usePiece,
-  useProject,
   usePsfView,
-  useReferences,
   type LsfAt,
   type Reading,
   type SpectralKindOption,

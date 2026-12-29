@@ -5,12 +5,8 @@ import { itemsOf, type Options } from '@/entities/fit/recipe';
 import type { FitResult } from '@/entities/fit/result';
 import { fittedConfig, observationType } from '@/entities/fit/run';
 import { isObject } from '@/entities/library/schema';
-import {
-  useManifests,
-  usePieces,
-  useRunProductTexts,
-  useSetupsObserved,
-} from '@/shared/api/queries';
+import { usePieces } from '@/entities/piece/queries';
+import { useManifests, useRunProductTexts, useSetupsObserved } from '@/shared/api/queries';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, that short

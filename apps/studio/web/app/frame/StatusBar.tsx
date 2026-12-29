@@ -7,11 +7,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { go, usePlace } from '@/entities/project/place';
+import { useProject } from '@/entities/project/queries';
 import { useStopRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';
 import { call } from '@/shared/api/client';
 import type { Preparation, Run } from '@/shared/api/contract';
-import { useProject } from '@/shared/api/queries';
 import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';

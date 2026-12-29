@@ -3,8 +3,9 @@
 // params block of its name), as saved and as edited, with a history.
 import { useMemo } from 'react';
 import { isObject, type Options } from '@/entities/library/schema';
+import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
 import type { Block } from '@/entities/project/blockKinds';
-import { useBlockPath, useOptionalPiece, usePiece, useProject } from '@/shared/api/queries';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import { isSame } from '@/shared/lib/same';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { useHistory, type Edits } from './useHistory';

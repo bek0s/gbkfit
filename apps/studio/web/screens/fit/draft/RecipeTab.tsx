@@ -53,9 +53,11 @@ import {
   type Defs,
 } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
+import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
 import { go, openBlock } from '@/entities/project/place';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import {
@@ -67,14 +69,7 @@ import {
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { call } from '@/shared/api/client';
-import {
-  blockPath,
-  keys,
-  useDescribeObservation,
-  usePiece,
-  useProject,
-  type useSetupDescription,
-} from '@/shared/api/queries';
+import { keys, useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';

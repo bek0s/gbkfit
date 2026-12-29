@@ -10,18 +10,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
-import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
-import { blockMoved, go, usePlace } from '@/entities/project/place';
-import { fitMoved, useRunsOf } from '@/entities/run/queries';
-import type { Saving } from '@/features/drafts/useSaving';
-import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import {
-  useBlockPath,
   useCopyBlock,
   useDeleteBlock,
   useReferences,
   useRenameBlock,
-} from '@/shared/api/queries';
+} from '@/entities/piece/queries';
+import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
+import { blockMoved, go, usePlace } from '@/entities/project/place';
+import { useBlockPath } from '@/entities/project/queries';
+import { fitMoved, useRunsOf } from '@/entities/run/queries';
+import type { Saving } from '@/features/drafts/useSaving';
+import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';

@@ -16,7 +16,8 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
-import { useManifests, usePieces, useRunProductTexts } from '@/shared/api/queries';
+import { usePieces } from '@/entities/piece/queries';
+import { useManifests, useRunProductTexts } from '@/shared/api/queries';
 import type { CompareResult } from './results';
 
 interface Difference {

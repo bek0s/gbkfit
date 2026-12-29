@@ -9,6 +9,7 @@
 // makes the picture are at their rows, and counted in the bar. Its
 // options are edited as a whole, and saved or reverted (see useEditedBlock).
 import { useEffect, useMemo, useState } from 'react';
+import { useDatasetGives, useGivenByDataset } from '@/entities/dataset/queries';
 import {
   isObject,
   memberOf,
@@ -28,20 +29,17 @@ import {
   textAt,
   withSampling,
 } from '@/entities/observation/observationOptions';
+import { usePiece } from '@/entities/piece/queries';
 import { go, openBlock, useProjectPath } from '@/entities/project/place';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { RowsContext } from '@/features/options/OptionRows';
 import {
-  blockPath,
-  useDatasetGives,
-  useGivenByDataset,
   useLsfView,
   useObservationDescription,
   useObservationSampling,
-  usePiece,
-  useProject,
   usePsfView,
 } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';

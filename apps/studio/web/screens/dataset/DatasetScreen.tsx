@@ -43,7 +43,9 @@ import {
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { typesOf } from '@/entities/library/schema';
+import { useCreateBlock, usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -52,15 +54,7 @@ import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { call } from '@/shared/api/client';
 import type { PreparedFiles } from '@/shared/api/contract';
-import {
-  useBlockPath,
-  useCreateBlock,
-  useDeleteData,
-  useDescriptions,
-  usePiece,
-  usePreparation,
-  useProject,
-} from '@/shared/api/queries';
+import { useDeleteData, useDescriptions, usePreparation } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { type Region } from '@/shared/map/pixels';

@@ -4,8 +4,9 @@
 // relative to the project (e.g. 'runs/disk/2'). The data that each fitted
 // are those of its run (see EndedRun).
 import { isObject, type Options } from '@/entities/library/schema';
+import { usePieces } from '@/entities/piece/queries';
+import { blockPath, useProject } from '@/entities/project/queries';
 import type { AnyRun } from '@/shared/api/contract';
-import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 
 // The runs of the options of a comparison (none yet: nothing)
 export function comparedRuns(options: unknown): string[] {

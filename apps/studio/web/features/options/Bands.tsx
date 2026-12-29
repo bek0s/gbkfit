@@ -3,7 +3,8 @@
 // project gives its own (in what its observation traces); a component
 // that emits in some bands only names them, from those of the images.
 import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
-import { blockPath, usePieces, useProject } from '@/shared/api/queries';
+import { usePieces } from '@/entities/piece/queries';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

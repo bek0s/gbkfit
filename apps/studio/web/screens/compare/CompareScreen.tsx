@@ -25,7 +25,9 @@ import {
 } from '@/entities/comparison/comparison';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
+import { usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
@@ -34,7 +36,6 @@ import { joinPath } from '@/features/data-files/FilePicker';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { AnyRun } from '@/shared/api/contract';
-import { blockPath, usePiece, useProject } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';

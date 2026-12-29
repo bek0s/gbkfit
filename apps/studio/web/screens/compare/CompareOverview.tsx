@@ -13,7 +13,9 @@ import {
   onlyDataset,
   runTitle,
 } from '@/entities/comparison/comparison';
+import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult } from '@/entities/run/states';
 import {
@@ -28,7 +30,6 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { joinPath } from '@/features/data-files/FilePicker';
-import { useBlockPath, usePiece, useProject } from '@/shared/api/queries';
 import { grouped } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Warned } from './Warned';

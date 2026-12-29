@@ -1,6 +1,6 @@
 // A dataset of a project drawn small (see useDatasetPicture): of a cube, its
 // light; of maps, its velocities, if it has them.
-import { useDatasetPicture } from '@/shared/api/queries';
+import { useDatasetPicture } from '@/entities/dataset/queries';
 import { Thumbnail } from './Thumbnail';
 
 export function DatasetThumbnail({

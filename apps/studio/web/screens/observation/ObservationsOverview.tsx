@@ -14,9 +14,11 @@ import { useMemo, type ReactNode } from 'react';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
 import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
+import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { blockPath, useBlockPath, useProject } from '@/entities/project/queries';
 import {
   BlockLink,
   BlockRow,
@@ -32,13 +34,9 @@ import {
 } from '@/features/blocks/BlockTable';
 import { FROM_DATA } from '@/features/options/OptionRows';
 import {
-  blockPath,
-  useBlockPath,
   useLsfView,
   useObservationDescription,
   usePartDescription,
-  usePiece,
-  useProject,
   usePsfView,
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';

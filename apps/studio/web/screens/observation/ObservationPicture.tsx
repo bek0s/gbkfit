@@ -44,17 +44,15 @@ import {
   testGalaxy,
   type TestKnobs,
 } from '@/entities/observation/testGalaxy';
+import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
+import { blockPath, useProject } from '@/entities/project/queries';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import { LinePick } from '@/features/viewers/LinePick';
 import {
-  blockPath,
   useGalaxyRender,
   useMaps,
   useMoments,
   useObserved,
-  useOptionalPiece,
-  usePiece,
-  useProject,
   useSpectrum,
   type ObservationSampling,
   type Observed,

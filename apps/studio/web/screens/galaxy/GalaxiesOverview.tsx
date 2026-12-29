@@ -14,7 +14,9 @@ import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
+import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -26,13 +28,7 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import {
-  useBlockPath,
-  useGalaxyParameters,
-  useOptionalPiece,
-  usePiece,
-  useProject,
-} from '@/shared/api/queries';
+import { useGalaxyParameters } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { pieceColour } from '@/shared/ui/sheet/Piece';

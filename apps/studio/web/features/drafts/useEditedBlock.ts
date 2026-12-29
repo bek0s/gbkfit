@@ -2,7 +2,7 @@
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import type { Defs, Options } from '@/entities/library/schema';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import { useBlockPath, useProject } from '@/shared/api/queries';
+import { useBlockPath, useProject } from '@/entities/project/queries';
 import { useDraft, type DraftForm } from './useDraft';
 import { useSaving, type Saving } from './useSaving';
 

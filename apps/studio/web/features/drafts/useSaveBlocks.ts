@@ -2,17 +2,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { Options } from '@/entities/library/schema';
+import { useCreateBlock, useReadBlocks, useUpdateBlock } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf } from '@/entities/project/links';
 import { freeName } from '@/entities/project/names';
 import { leaveThen, openNew, reopen } from '@/entities/project/place';
-import {
-  keys,
-  useCreateBlock,
-  useProject,
-  useReadBlocks,
-  useUpdateBlock,
-} from '@/shared/api/queries';
+import { useProject } from '@/entities/project/queries';
+import { keys } from '@/shared/api/queries';
 import { isSame } from '@/shared/lib/same';
 import { changedElsewhere, sharedBlock, type SharedAnswer } from './questions';
 

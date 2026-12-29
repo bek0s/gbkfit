@@ -14,14 +14,10 @@ import { useLibrary } from '@/entities/library/queries';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/params';
 import { useProjectPath } from '@/entities/project/place';
+import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import {
-  RenderLabel,
-  useGalaxyCurves,
-  useGalaxyValuesCheck,
-  useProject,
-} from '@/shared/api/queries';
+import { RenderLabel, useGalaxyCurves, useGalaxyValuesCheck } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';

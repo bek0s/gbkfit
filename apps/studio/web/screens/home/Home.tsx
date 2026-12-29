@@ -3,6 +3,7 @@
 // to the first one, in four steps.
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
+import { useNotes, useProject, useSaveNotes } from '@/entities/project/queries';
 import { search } from '@/entities/project/search';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { withoutBlock } from '@/entities/project/memory';
@@ -12,7 +13,6 @@ import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { FitTable } from '@/screens/fit/FitsOverview';
-import { useNotes, useProject, useSaveNotes } from '@/shared/api/queries';
 import { when } from '@/shared/lib/format';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';

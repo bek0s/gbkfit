@@ -26,10 +26,11 @@ import {
 import { radiiOf } from '@/entities/fit/resultValues';
 import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
+import { usePieces } from '@/entities/piece/queries';
+import { blockPath, useProject } from '@/entities/project/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/ParamList';
-import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 import { searchOf } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button/Button';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
