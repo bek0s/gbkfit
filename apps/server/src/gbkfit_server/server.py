@@ -19,7 +19,7 @@ from gbkfit_server.describe.setups import Setups
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model
-from gbkfit_server.preferences import Preferences
+from gbkfit_server.preferences import PreferencesFile
 from gbkfit_server.processes.memory import return_memory
 from gbkfit_server.rendering.pool import Renderer, RenderPool
 from gbkfit_server.runs.executor import Executor
@@ -72,9 +72,9 @@ class Server:
         The folder (see Workspace).
     executor : Executor
         What runs the jobs.
-    preferences : Preferences, optional
+    preferences : PreferencesFile, optional
         The preferences of the user; by default those in their folder
-        (see Preferences).
+        (see PreferencesFile).
     renders : Renderer, optional
         What renders; by default a pool of workers (see RenderPool), on
         the device that the user prefers.
@@ -98,12 +98,12 @@ class Server:
     setups : Setups
     recipes : Recipes
     renders : Renderer
-    preferences : Preferences
+    preferences : PreferencesFile
     """
 
     def __init__(
             self, root: str, executor: Executor,
-            preferences: Preferences | None = None,
+            preferences: PreferencesFile | None = None,
             renders: Renderer | None = None,
             limits: Limits = Limits()
     ):
@@ -124,7 +124,7 @@ class Server:
         self.setups = Setups(self.workspace)
         self.recipes = Recipes(self.workspace)
         self.preferences = preferences if preferences is not None \
-            else Preferences()
+            else PreferencesFile()
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
                 self.workspace, self.events, self._pictures_driver,
@@ -151,7 +151,7 @@ class Server:
         they prefer none, or their preferences cannot be read.
         """
         try:
-            driver = self.preferences.read().get('pictures')
+            driver = self.preferences.read().values.get('pictures')
         except Invalid:
             return None
         known = isinstance(driver, dict) and driver.get('type') in (

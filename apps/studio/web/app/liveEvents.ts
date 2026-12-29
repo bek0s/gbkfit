@@ -5,6 +5,7 @@
 import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { tokenUrl } from '@/shared/api/client';
+import type { Preferences } from '@/shared/api/contract';
 import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
 import { keys, type RunningRun } from '@/shared/api/queries';
 import { servesAnother } from '@/shared/api/workspace';
@@ -54,7 +55,7 @@ export function useServerEvents(): Connection | null {
           break;
         case 'preferences':
           preferencesChanged(
-            (JSON.parse(message.data) as { values: Record<string, unknown> }).values,
+            (JSON.parse(message.data) as { preferences: Preferences }).preferences,
           );
       }
     };

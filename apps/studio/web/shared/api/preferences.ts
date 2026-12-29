@@ -10,8 +10,9 @@
 // valid is taken as not set.
 import { useSyncExternalStore } from 'react';
 import { call } from './client';
+import type { Preferences } from './contract';
 
-type Values = Record<string, unknown>;
+type Values = Preferences['values'];
 
 let values: Values = {};
 // (where they are kept, as the server said, or why they could not be read
@@ -39,16 +40,15 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 // page has stay: none as it starts)
 export async function loadPreferences(): Promise<void> {
   try {
-    const info = await call('get', '/preferences');
-    if (sending === 0) take(info.values, info.file);
+    preferencesChanged(await call('get', '/preferences'));
   } catch (error) {
     fail(reason(error));
   }
 }
 
-// The preferences as the server tells they changed (see app/liveEvents.ts)
-export function preferencesChanged(next: Values): void {
-  if (sending === 0) take(next);
+// The preferences as the server says them (see app/liveEvents.ts)
+export function preferencesChanged(next: Preferences): void {
+  if (sending === 0) take(next.values, next.file);
 }
 
 // Set a preference (null: not set), and send it to the server
@@ -59,9 +59,9 @@ export function setPreference(name: string, value: unknown): void {
   take(next);
   sending += 1;
   call('patch', '/preferences', { body: { [name]: value } }).then(
-    (info) => {
+    (answer) => {
       sending -= 1;
-      if (sending === 0) take(info.values, info.file);
+      preferencesChanged(answer);
     },
     (error: unknown) => {
       sending -= 1;

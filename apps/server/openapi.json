@@ -492,7 +492,7 @@
     "/events": {
       "get": {
         "summary": "Events",
-        "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (a run whose manifest changed, of a job or of a project asked\nfor: its folder and its status, null of one deleted as it ran),\n'progress' (the last report of the progress of a fit that is\nrunning, and its folder) and 'preferences' (the preferences of the\nuser, all of them, as they changed).",
+        "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (a run whose manifest changed, of a job or of a project asked\nfor: its folder and its status, null of one deleted as it ran),\n'progress' (the last report of the progress of a fit that is\nrunning, and its folder) and 'preferences' (the preferences of the\nuser changed; see PreferencesChanged).",
         "operationId": "events",
         "responses": {
           "200": {
@@ -1762,7 +1762,7 @@
     "/preferences": {
       "get": {
         "summary": "Preferences",
-        "description": "Return the preferences of the user (of the pages, e.g. the theme of\nthe Studio), and their file, in the folder of the user (~/.gbkfit),\nthe same for every folder served.",
+        "description": "Return the preferences of the user of the pages.",
         "operationId": "preferences",
         "responses": {
           "200": {
@@ -1770,7 +1770,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PreferencesInfo"
+                  "$ref": "#/components/schemas/Preferences"
                 }
               }
             }
@@ -1789,15 +1789,13 @@
       },
       "patch": {
         "summary": "Update Preferences",
-        "description": "Set preferences of the user (a value of null removes one), keeping\nthe others; the clients are told (the event 'preferences').",
+        "description": "Set preferences, and keep the others: each value replaces that of\nits name, and null removes it. The clients are told (the event\n'preferences').",
         "operationId": "update_preferences",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object",
-                "title": "Changes"
+                "$ref": "#/components/schemas/Options"
               }
             }
           },
@@ -1809,7 +1807,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PreferencesInfo"
+                  "$ref": "#/components/schemas/Preferences"
                 }
               }
             }
@@ -8218,25 +8216,26 @@
         "maxItems": 2,
         "minItems": 2
       },
-      "PreferencesInfo": {
+      "Preferences": {
         "properties": {
           "file": {
             "type": "string",
-            "title": "File"
+            "title": "File",
+            "description": "Where they are kept: the same for every folder served."
           },
           "values": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Values"
+            "$ref": "#/components/schemas/Options",
+            "description": "By their name (e.g. 'theme')."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "file",
           "values"
         ],
-        "title": "PreferencesInfo",
-        "description": "The preferences of the user (of the pages, e.g. the theme of the\nStudio): their values by name, and the file they are kept in, in\nthe folder of the user."
+        "title": "Preferences",
+        "description": "The preferences of the user of the pages."
       },
       "PreparationInfo": {
         "properties": {

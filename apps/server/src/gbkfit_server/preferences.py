@@ -9,17 +9,17 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
-
-from pydantic import BaseModel
+from typing import Any, Literal
 
 from gbkfit_server.errors import Invalid
+from gbkfit_server.model import Model, Options
 from gbkfit_server.workspace.text_files import write_text
 
 
 __all__ = [
     'Preferences',
-    'PreferencesInfo',
+    'PreferencesChanged',
+    'PreferencesFile',
     'user_folder'
 ]
 
@@ -28,14 +28,19 @@ __all__ = [
 _FILE = 'preferences.json'
 
 
-class PreferencesInfo(BaseModel):
-    """
-    The preferences of the user (of the pages, e.g. the theme of the
-    Studio): their values by name, and the file they are kept in, in
-    the folder of the user.
-    """
+class Preferences(Model):
+    """The preferences of the user of the pages."""
     file: str
-    values: dict[str, Any]
+    """Where they are kept: the same for every folder served."""
+    values: Options
+    """By their name (e.g. 'theme')."""
+
+
+class PreferencesChanged(Model):
+    """The event of preferences set, by any client."""
+    type: Literal['preferences'] = 'preferences'
+    preferences: Preferences
+    """All of them, as they are now."""
 
 
 def user_folder() -> Path:
@@ -47,10 +52,10 @@ def user_folder() -> Path:
     return Path(os.environ.get('GBKFIT_HOME') or Path.home() / '.gbkfit')
 
 
-class Preferences:
+class PreferencesFile:
     """
-    The preferences of the user: the values of their names (JSON), in a
-    file of JSON (made as they are first set).
+    The file of the preferences of the user, of JSON: it is made as the
+    first is set.
 
     Parameters
     ----------
@@ -58,19 +63,15 @@ class Preferences:
         The folder of the file; by default that of the user
         (see user_folder).
 
-    Attributes
-    ----------
-    file : Path
-        The file.
     """
 
     def __init__(self, folder: str | Path | None = None):
-        self.file = Path(folder if folder is not None else user_folder()) \
+        self._path = Path(folder if folder is not None else user_folder()) \
             / _FILE
 
-    def read(self) -> dict[str, Any]:
+    def read(self) -> Preferences:
         """
-        Return the preferences (none if the file is not there).
+        Return the preferences: none if the file is not there.
 
         Raises
         ------
@@ -79,32 +80,37 @@ class Preferences:
             it is kept, for the user to mend or delete.
         """
         try:
-            text = self.file.read_text(encoding='utf-8')
+            text = self._path.read_text(encoding='utf-8')
         except FileNotFoundError:
-            return {}
+            return self._of({})
         try:
             values = json.loads(text)
         except json.JSONDecodeError as e:
             raise Invalid(
-                f"the preferences in {self.file} are not valid JSON ({e}); "
+                f"the preferences in {self._path} are not valid JSON ({e}); "
                 f"mend or delete the file") from None
         if not isinstance(values, dict):
             raise Invalid(
-                f"the preferences in {self.file} are not an object of JSON; "
+                f"the preferences in {self._path} are not an object of JSON; "
                 f"mend or delete the file")
-        return values
+        return self._of(values)
 
-    def update(self, changes: Mapping[str, Any]) -> dict[str, Any]:
+    def update(self, changes: Mapping[str, Any]) -> Preferences:
         """
         Set preferences (a value of None removes its name), keeping the
         others; return them all.
         """
-        values = self.read()
+        values = dict(self.read().values)
         for name, value in changes.items():
             if value is None:
                 values.pop(name, None)
             else:
                 values[name] = value
         write_text(
-            self.file, json.dumps(values, indent=2, ensure_ascii=False) + '\n')
-        return values
+            self._path,
+            json.dumps(values, indent=2, ensure_ascii=False) + '\n')
+        return self._of(values)
+
+    def _of(self, values: Options) -> Preferences:
+        """Return the preferences of some values, in the file."""
+        return Preferences(file=str(self._path), values=values)
