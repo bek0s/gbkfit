@@ -1,5 +1,5 @@
 import { useDebouncedValue } from '@mantine/hooks';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { Options } from '@/entities/library/schema';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
@@ -90,21 +90,4 @@ export function useObservedGalaxy({
     isFetching: drawn.isFetching,
     failed: error && `${of}: ${error.message}`,
   };
-}
-
-const SLOW_MS = 1000;
-
-// Whether something is under way for so long that it is worth saying, which would
-// flash of a moment
-export function useIsSlow(isUnderWay: boolean): boolean {
-  const [isSlow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!isUnderWay) {
-      setSlow(false);
-      return;
-    }
-    const timer = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => clearTimeout(timer);
-  }, [isUnderWay]);
-  return isUnderWay && isSlow;
 }

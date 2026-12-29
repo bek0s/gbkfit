@@ -25,6 +25,7 @@ import { significant } from '@/shared/lib/format';
 import { nextField } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
+import { useLasting } from '@/shared/lib/useLasting';
 import { ColourBar } from '@/shared/map/ColourBar';
 import type { Pixel } from '@/shared/map/pixels';
 import { useStretch } from '@/shared/map/stretch';
@@ -45,17 +46,14 @@ import { SlitPlane } from './SlitPlane';
 import { SpectrumFigure, type LsfShown } from './SpectrumFigure';
 import { useGalaxyMap } from './useGalaxyMap';
 import { useGalaxyShown, widthOf, type Offset } from './useGalaxyShown';
-import {
-  isDrawn,
-  nameOf,
-  useIsSlow,
-  useObservedGalaxy,
-  type ObservedGalaxy,
-} from './useObservedGalaxy';
+import { isDrawn, nameOf, useObservedGalaxy, type ObservedGalaxy } from './useObservedGalaxy';
 import { useObservedMap } from './useObservedMap';
 import { useObservedSpectra } from './useObservedSpectra';
 import { useSampled, type Sampled, type SampledObservation } from './useSampled';
 import { useSpectrumShown } from './useSpectrumShown';
+
+// How long a map is waited for before the picture says so
+const SLOW_MS = 1000;
 
 export function ObservationPicture({
   project,
@@ -179,7 +177,7 @@ export function ObservationPicture({
 
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
   const isStale = !couldDraw || failed !== null;
-  const isSlow = useIsSlow(observed.isFetching || observedMap.isPending);
+  const isSlow = useLasting(observed.isFetching || observedMap.isPending, SLOW_MS);
   const note = ((): PictureNote | null => {
     if (!couldDraw)
       return { text: unsampled ?? 'The observation has an error', isBad: unsampled === null };
