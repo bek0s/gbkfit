@@ -10,6 +10,7 @@ export type Region = [x0: number, x1: number, y0: number, y1: number];
 
 export interface MapPixels {
   shape: [ny: number, nx: number];
+  // It can reach beyond the map, and of a field on the sky start and end within a pixel
   shown: Region;
   // The box selected, or being drawn, out of which the map is dimmed
   selection: Region | null;

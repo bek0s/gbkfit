@@ -8,17 +8,15 @@
     overflow: hidden;
     background: var(--panel2);
   }
-  .plane[data-picks] {
-    cursor: crosshair;
-    touch-action: none;
-  }
-  .plane canvas,
-  .marks {
+  .plane canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    pointer-events: none;
+  }
+  .plane[data-picks] canvas {
+    cursor: crosshair;
+    touch-action: none;
   }
 
   /* The lines of a slit or of regions, on a halo */

@@ -15,6 +15,9 @@ export interface MapGestures {
   onPick?: (pixel: Pixel) => void;
   // The box drawn: with it, a drag draws one
   onSelect?: (box: Region) => void;
+  // The place pressed, and where it is dragged to, in pixels from the edge of the map: with
+  // it, a drag moves something
+  onPlace?: (x: number, y: number) => void;
   // By whole pixels
   onPan?: (dx: number, dy: number) => void;
   // About a pixel, by a factor: above 1 in, below 1 out
@@ -40,6 +43,7 @@ type Gesture =
   // Rest: what is not a whole pixel yet
   | { kind: 'pan'; at: Point; rest: Point }
   | { kind: 'box'; from: Pixel }
+  | { kind: 'place' }
   | { kind: 'stretch' };
 
 const pointOf = (event: { clientX: number; clientY: number }): Point => [
@@ -57,7 +61,7 @@ const boxOf = ([ax, ay]: Pixel, [bx, by]: Pixel): Region => [
 export function useMapGestures(
   canvas: RefObject<HTMLCanvasElement | null>,
   { shape: [ny, nx], shown }: Pick<MapPixels, 'shape' | 'shown'>,
-  { onPick, onSelect, onPan, onZoom, onWhole, onStretch, onHover }: MapGestures,
+  { onPick, onSelect, onPlace, onPan, onZoom, onWhole, onStretch, onHover }: MapGestures,
 ) {
   const [x0, x1, y0, y1] = shown;
   const [across, up] = sizeOf(shown);
@@ -71,16 +75,20 @@ export function useMapGestures(
     const box = canvas.current!.getBoundingClientRect();
     return [(x - box.left) / box.width, (y - box.top) / box.height];
   };
-  // Its pixel, maybe beyond the map, and the nearest that is shown
-  const pixelAt = (point: Point): Pixel => {
+  // Its place there, its pixel, maybe beyond the map, and the nearest pixel that is shown
+  const placeAt = (point: Point): Point => {
     const [fx, fy] = fractionsAt(point);
-    return [x0 + Math.floor(fx * across), y1 - Math.floor(fy * up)];
+    return [x0 + fx * across, y0 + (1 - fy) * up];
+  };
+  const pixelAt = (point: Point): Pixel => {
+    const [x, y] = placeAt(point);
+    return [Math.floor(x), Math.floor(y)];
   };
   const nearestAt = (point: Point): Pixel => {
     const [x, y] = pixelAt(point);
     return [
-      within(x, Math.max(x0, 0), Math.min(x1, nx - 1)),
-      within(y, Math.max(y0, 0), Math.min(y1, ny - 1)),
+      within(x, Math.max(Math.floor(x0), 0), Math.min(Math.ceil(x1), nx - 1)),
+      within(y, Math.max(Math.floor(y0), 0), Math.min(Math.ceil(y1), ny - 1)),
     ];
   };
 
@@ -89,6 +97,10 @@ export function useMapGestures(
     const isSame = at?.[0] === hovered.current?.[0] && at?.[1] === hovered.current?.[1];
     hovered.current = at;
     if (!isSame) onHover?.(at);
+  };
+  const hoverAt = (point: Point) => {
+    const [x, y] = pixelAt(point);
+    hover(x >= 0 && x < nx && y >= 0 && y < ny ? [x, y] : null);
   };
   const stretchTo = (point: Point) => {
     const next = stretchAt(...fractionsAt(point));
@@ -119,6 +131,11 @@ export function useMapGestures(
         gesture.current = { kind: 'stretch' };
         hover(null);
         stretchTo(point);
+      } else if (event.button === LEFT && onPlace) {
+        // The drag would select text, which would cancel it
+        event.preventDefault();
+        gesture.current = { kind: 'place' };
+        onPlace(...placeAt(point));
       } else if (event.button === LEFT || event.button === MIDDLE) {
         // The browser scrolls by the middle one
         if (event.button === MIDDLE) event.preventDefault();
@@ -131,8 +148,10 @@ export function useMapGestures(
       const point = pointOf(event);
       const now = gesture.current;
       if (now === null) {
-        const [x, y] = pixelAt(point);
-        hover(x >= 0 && x < nx && y >= 0 && y < ny ? [x, y] : null);
+        hoverAt(point);
+      } else if (now.kind === 'place') {
+        hoverAt(point);
+        onPlace?.(...placeAt(point));
       } else if (now.kind === 'stretch') {
         stretchTo(point);
       } else if (now.kind === 'pan') {

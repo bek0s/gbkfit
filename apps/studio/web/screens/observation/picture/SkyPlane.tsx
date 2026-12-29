@@ -1,21 +1,16 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-  type PointerEvent,
-} from 'react';
+import { useElementSize } from '@mantine/hooks';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { rgb, useRamp } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
 import { offsetText, skyText, type Ellipse } from '@/shared/lib/sky';
 import { snap } from '@/shared/lib/values';
 import { setInk } from '@/shared/map/ink';
+import { Marks, PixelMark } from '@/shared/map/Marks';
 import { paintRaster } from '@/shared/map/paint';
-import type { Pixel } from '@/shared/map/pixels';
+import { MapPixelsContext, sizeOf, type MapPixels, type Pixel } from '@/shared/map/pixels';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
+import { useMapGestures } from '@/shared/map/useMapGestures';
 import { InPlace } from '@/shared/ui/slots';
 import type { Range, SkyMap } from './skyMap';
 import styles from './SkyPlane.module.css';
@@ -26,6 +21,9 @@ const MOST_PIXELS = 1200;
 // The lines of the pixels are drawn while a pixel is at least this wide, in device
 // pixels
 const LEAST_GRID = 6;
+
+// The radius of the mark of the centre of a galaxy, as a fraction of the field
+const CENTRE = 0.016;
 
 type Position = [x: number, y: number];
 
@@ -75,15 +73,7 @@ export function SkyPlane({
   centre?: Position | null;
   onCentre?: (centre: Position) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [side, setSide] = useState(0);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setSide(entry.contentRect.width));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const { ref: box, width: side } = useElementSize();
 
   // The map in colours, one pixel for each of its pixels
   const [low, high] = range ?? [0, 1];
@@ -94,7 +84,7 @@ export function SkyPlane({
     paintRaster(offscreen, map, { ramp, range: [low, high] });
     return offscreen;
   }, [map, low, high, ramp]);
-  const window = useMemo(() => map && windowOf(map, width), [map, width]);
+  const pixels = useMemo(() => fieldOf(map, width), [map, width]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tokens = useTokens();
   useEffect(() => {
@@ -105,84 +95,60 @@ export function SkyPlane({
     if (element.width !== size) element.width = element.height = size;
     context.clearRect(0, 0, size, size);
     if (size === 0) return;
-    if (!image || !window) return setInk(element, tokens);
-    const { x0, y0, across, up } = window;
+    if (!image) return setInk(element, tokens);
+    const [x0, , , y1] = pixels.shown;
+    const [across, up] = sizeOf(pixels.shown);
     context.imageSmoothingEnabled = !sharp;
     // The rows of the image are from the top
-    context.drawImage(image, x0, image.height - (y0 + up), across, up, 0, 0, size, size);
+    context.drawImage(image, x0, image.height - 1 - y1, across, up, 0, 0, size, size);
     if (grid && size / Math.max(across, up) >= LEAST_GRID)
-      drawGrid(context, window, `rgba(${rgb(tokens.fg).join(', ')}, 0.12)`);
+      drawGrid(context, pixels, `rgba(${rgb(tokens.fg).join(', ')}, 0.12)`);
     setInk(element, tokens);
-  }, [image, window, side, sharp, grid, tokens]);
+  }, [image, pixels, side, sharp, grid, tokens]);
 
   const [pointer, setPointer] = useState<Pixel | null>(null);
-  const pixelAt = (event: MouseEvent<HTMLElement>): Pixel | null => {
-    if (!map || !window) return null;
-    const [fx, fy] = placeOf(event);
-    const x = Math.floor(window.x0 + fx * window.across);
-    const y = Math.floor(window.y0 + fy * window.up);
-    return x >= 0 && y >= 0 && x < map.nx && y < map.ny ? [x, y] : null;
-  };
-  // The position on the sky, x to the right, which is west, and y up, north
-  const positionAt = (event: MouseEvent<HTMLElement>): Position => {
-    const [fx, fy] = placeOf(event);
-    const span: [number, number] = [0, width];
-    return [snap(origin[0] + (fx - 0.5) * width, span), snap(origin[1] + (fy - 0.5) * width, span)];
-  };
-  const startDrag = (event: PointerEvent<HTMLElement>) => {
-    // The drag would select text, which would cancel it
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    onCentre?.(positionAt(event));
-  };
+  const [across, up] = sizeOf(pixels.shown);
+  const [middleX, middleY] = [pixels.shape[1] / 2, pixels.shape[0] / 2];
+  // The arcsec of a pixel across and up, and the position on the sky of a place on the map,
+  // x to the right, which is west, and y up, north
+  const [stepX, stepY] = [width / across, width / up];
+  const positionAt = (x: number, y: number): Position => [
+    snap(origin[0] + (x - middleX) * stepX, [0, width]),
+    snap(origin[1] + (y - middleY) * stepY, [0, width]),
+  ];
+  const { handlers } = useMapGestures(canvas, pixels, {
+    onHover: setPointer,
+    // Of a pixel of the map: the field can reach beyond it
+    onPick: onPick && (() => map && pointer && onPick(pointer)),
+    onPlace: onCentre && ((x, y) => onCentre(positionAt(x, y))),
+  });
   return (
     <div
       ref={box}
-      role="presentation"
       className={styles.plane}
       title={onCentre ? 'Drag to move the galaxy (only for the picture, not saved)' : undefined}
       data-picks={onPick || onCentre ? true : undefined}
-      onPointerDown={onCentre && startDrag}
-      onPointerMove={(event) => {
-        setPointer(pixelAt(event));
-        if (onCentre && event.buttons & 1) onCentre(positionAt(event));
-      }}
-      onPointerLeave={() => setPointer(null)}
-      onClick={(event) => {
-        const at = pixelAt(event);
-        if (at && onPick) onPick(at);
-      }}
     >
-      <canvas ref={canvas} aria-label="The map" data-drawing />
-      <svg
-        className={styles.marks}
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        {picked && window && (
-          <rect
-            className={styles.mark}
-            x={((picked[0] - window.x0) / window.across) * 100}
-            y={100 - ((picked[1] + 1 - window.y0) / window.up) * 100}
-            width={100 / window.across}
-            height={100 / window.up}
-          />
-        )}
-        <g transform={`translate(50 50) scale(${100 / width} ${-100 / width})`}>
-          {outline && <path className={styles.halo} d={outline} />}
-          {outline && <path className={styles.outline} d={outline} />}
-          {marked && <path className={styles.mark} d={marked} />}
-        </g>
-        {centre && (
-          <circle
-            className={styles.centre}
-            cx={((centre[0] - origin[0]) / width + 0.5) * 100}
-            cy={(0.5 - (centre[1] - origin[1]) / width) * 100}
-            r={1.6}
-          />
-        )}
-      </svg>
+      <canvas ref={canvas} aria-label="The map" data-drawing {...handlers} />
+      <MapPixelsContext value={pixels}>
+        <Marks>
+          {picked && map && <PixelMark at={picked} />}
+          <g transform={`translate(${middleX} ${middleY}) scale(${1 / stepX} ${-1 / stepY})`}>
+            {outline && <path className={styles.halo} d={outline} />}
+            {outline && <path className={styles.outline} d={outline} />}
+            {marked && <path className={styles.mark} d={marked} />}
+          </g>
+          {centre && (
+            <ellipse
+              className={styles.centre}
+              cx={middleX + (centre[0] - origin[0]) / stepX}
+              cy={middleY - (centre[1] - origin[1]) / stepY}
+              rx={CENTRE * across}
+              ry={CENTRE * up}
+            />
+          )}
+        </Marks>
+      </MapPixelsContext>
       {map && (
         <SkyMarks frame={map.frame} across={width / Math.abs(map.frame.step[0])} beam={psf} />
       )}
@@ -203,33 +169,22 @@ export function SkyPlane({
   );
 }
 
-// Where the pointer is on a plane, from its lower left corner, as fractions of it
-function placeOf({ currentTarget, clientX, clientY }: MouseEvent<HTMLElement>): Position {
-  const { left, top, width, height } = currentTarget.getBoundingClientRect();
-  return [(clientX - left) / width, 1 - (clientY - top) / height];
+// The pixels of a map that a square field about its centre shows, so many arcsec wide: it
+// can start within one, or reach beyond the map. Without a map yet, a hundred.
+function fieldOf(map: SkyMap | undefined, width: number): MapPixels {
+  const { nx, ny } = map ?? { nx: 100, ny: 100 };
+  const [across, up] = map
+    ? map.frame.step.map((step) => Math.max(1, width / Math.abs(step)))
+    : [nx, ny];
+  const [x0, y0] = [(nx - across) / 2, (ny - up) / 2];
+  return { shape: [ny, nx], shown: [x0, x0 + across - 1, y0, y0 + up - 1], selection: null };
 }
 
-// The pixels of a map that a field shows: from a corner, the lower left, which can be
-// within a pixel or out of the map, and so many across and up
-interface Window {
-  x0: number;
-  y0: number;
-  across: number;
-  up: number;
-}
-
-function windowOf({ nx, ny, frame }: SkyMap, width: number): Window {
-  const [across, up] = frame.step.map((step) => Math.max(1, width / Math.abs(step)));
-  return { x0: (nx - across) / 2, y0: (ny - up) / 2, across, up };
-}
-
-// The lines between the pixels of a window, over a square canvas
-function drawGrid(
-  context: CanvasRenderingContext2D,
-  { x0, y0, across, up }: Window,
-  colour: string,
-) {
+// The lines between the pixels of a field, over a square canvas
+function drawGrid(context: CanvasRenderingContext2D, { shown }: MapPixels, colour: string) {
   const size = context.canvas.width;
+  const [x0, , y0] = shown;
+  const [across, up] = sizeOf(shown);
   context.strokeStyle = colour;
   context.lineWidth = 1;
   context.beginPath();
