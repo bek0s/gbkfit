@@ -1,7 +1,7 @@
 // What the page reads of projects and changes of them (see also renew.ts:
 // what a change makes old).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ANY, call } from '@/shared/api/client';
+import { call } from '@/shared/api/client';
 import type { ProjectName } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
 import { indexOf, type PieceFolder } from './projectIndex';
@@ -95,12 +95,13 @@ export function useNotes(project: string) {
   });
 }
 
-// Write the notes of a project, over whatever they are now
-export function useSaveNotes(project: string) {
+// Write the notes of a project: the change of those of a revision, or of
+// whatever they are now (ANY); resolves to them as written
+export function useWriteNotes(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) =>
-      call('put', '/notes/{project}', { path: { project }, body: { text }, basedOn: ANY }),
+    mutationFn: ({ text, basedOn }: { text: string; basedOn: string }) =>
+      call('put', '/notes/{project}', { path: { project }, body: { text }, basedOn }),
     onSuccess: (notes) => {
       client.setQueryData(notesKey(project), notes);
       return projectChanged(client, project);

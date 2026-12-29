@@ -4,7 +4,7 @@
 import clsx from 'clsx';
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
-import { useNotes, useProject, useSaveNotes } from '@/entities/project/queries';
+import { useNotes, useProject } from '@/entities/project/queries';
 import { search } from '@/entities/project/search';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { withoutBlock } from '@/entities/project/memory';
@@ -12,6 +12,7 @@ import { changeMemory, useMemory } from '@/entities/project/memoryStore';
 import { go, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
+import { useSaveNotes } from '@/features/drafts/useSaveNotes';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { FitTable } from '@/screens/fit/FitsOverview';
 import { useUnsaved } from '@/shared/lib/unsaved';
@@ -118,14 +119,14 @@ function Recent() {
 }
 
 function Notes({ project }: { project: string }) {
-  const notes = useNotes(project).data?.text ?? '';
-  const save = useSaveNotes(project);
+  const { data: notes, error } = useNotes(project);
   const older = useOlder();
   // (the text as edited; null: as saved)
   const [text, setText] = useState<string | null>(null);
-  const shown = text ?? notes;
-  const changed = text !== null && text !== notes;
+  const shown = text ?? notes?.text ?? '';
+  const changed = text !== null && text !== notes?.text;
   useUnsaved(changed);
+  const save = useSaveNotes(project, notes, changed);
   // (as saved now, unless edited since)
   const saveText = () =>
     save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
@@ -136,8 +137,10 @@ function Notes({ project }: { project: string }) {
         value={shown}
         placeholder="Write notes here…"
         aria-label="Notes"
+        readOnly={notes === undefined}
         onChange={(event) => setText(event.target.value)}
       />
+      {error && <Failure>{error.message}</Failure>}
       {save.error && <Failure>{save.error.message}</Failure>}
       {changed && (
         <div className={styles.noteActions}>

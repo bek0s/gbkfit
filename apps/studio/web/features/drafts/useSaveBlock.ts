@@ -1,6 +1,5 @@
 // The saving of the edits of a screen in the project.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
 import { useCreateBlock, useUpdateBlock } from '@/entities/piece/queries';
 import { hasValues, type Block } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf, type Reference } from '@/entities/project/links';
@@ -12,7 +11,8 @@ import { pieceKey, projectChanged, projectQuery } from '@/entities/project/renew
 import { ANY, ApiError } from '@/shared/api/client';
 import type { Piece, PieceContent } from '@/shared/api/contract';
 import { isSame } from '@/shared/lib/same';
-import { changedElsewhere, sharedBlock, type SharedAnswer } from './questions';
+import { askToOverwrite, sharedBlock, type SharedAnswer } from './questions';
+import { useBase } from './useBase';
 
 // The saving of the edits of a block (saved: as it is saved; undefined: not
 // read). If it is not as it was when the edits started (edited), the user is
@@ -31,10 +31,7 @@ export function useSaveBlock(
   const client = useQueryClient();
   const update = useUpdateBlock(project);
   const create = useCreateBlock(project);
-  // (the revision that the edits started from: that saved until then, as the
-  // block is read again while there are edits)
-  const base = useRef(saved?.revision);
-  if (!edited) base.current = saved?.revision;
+  const baseRef = useBase(saved, edited);
   const params: Reference[] = hasValues(folder) ? [{ folder: 'params', name }] : [];
 
   // (also as a program left it that the server does not hear of; one that is
@@ -59,20 +56,18 @@ export function useSaveBlock(
   const saveHere = async (has: PieceContent) => {
     const write = (basedOn: string) => update.mutateAsync({ folder, name, ...has, basedOn });
     // (it is read before it is edited)
-    const written = await write(base.current ?? ANY).catch(async (error: unknown) => {
+    const written = await write(baseRef.current ?? ANY).catch(async (error: unknown) => {
       const why = error instanceof ApiError ? error.info.type : null;
       if (why !== 'changed' && why !== 'not-found') throw error;
       // (of a project that is gone, that is why)
       if (why === 'not-found') await client.fetchQuery({ ...projectQuery(project), staleTime: 0 });
-      const answer = await changedElsewhere.ask(null);
-      if (answer === 'reload') {
+      await askToOverwrite(async () => {
         await (why === 'changed' ? readAgain() : forget());
         reopen();
-      }
-      if (answer !== 'overwrite') throw new Error('Not saved: changed elsewhere');
+      });
       return why === 'changed' ? write(ANY) : create.mutateAsync({ folder, name, ...has });
     });
-    base.current = written.revision;
+    baseRef.current = written.revision;
   };
   const saveAsNew = async (has: PieceContent) => {
     const free = freeName(name, takenNames(info, folder));
