@@ -12,6 +12,7 @@ import { changeMemory, useMemory } from '@/entities/project/memoryStore';
 import { go, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
+import { SaveButton } from '@/features/blocks/ScreenHead';
 import { useSaveNotes } from '@/features/drafts/useSaveNotes';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { FitTable } from '@/features/fits/FitTable';
@@ -145,14 +146,12 @@ function Notes({ project }: { project: string }) {
       {changed && (
         <div className={styles.noteActions}>
           <Button onClick={() => setText(null)}>Revert</Button>
-          <Button
-            kind="primary"
-            disabled={save.isPending || older}
+          <SaveButton
+            disabled={older}
+            saving={save.isPending}
             title={older ? UPDATE_FIRST : undefined}
             onClick={saveText}
-          >
-            Save
-          </Button>
+          />
         </div>
       )}
     </section>

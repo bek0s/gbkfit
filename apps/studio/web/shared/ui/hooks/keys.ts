@@ -40,7 +40,8 @@ export function useControlKeys(act: (key: string, event: KeyboardEvent) => boole
 const LEFT_BY_ESCAPE =
   'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable], [role="menu"], [role="listbox"]';
 
-const isDialogOpen = () => document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+export const isDialogOpen = () =>
+  document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 
 // Those that Escape does something for now, the last to ask at the end
 const escapes: string[] = [];

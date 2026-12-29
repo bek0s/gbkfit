@@ -8,7 +8,7 @@ import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { useControlKeys } from '@/shared/ui/hooks/keys';
+import { isDialogOpen, useControlKeys } from '@/shared/ui/hooks/keys';
 import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
 import { InPlace } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
@@ -79,16 +79,9 @@ export function Slash() {
   );
 }
 
-// Undo and redo; Revert, and Save (also Ctrl+S)
+// Undo and redo; Revert, and Save
 function SaveControls({ saving: s }: { saving: Saving }) {
   const older = useOlder();
-  const save = () => void s.save().catch(() => undefined);
-  // (as the button: once, while a save runs)
-  useControlKeys((key) => {
-    if (key !== 's') return false;
-    if (s.dirty && !s.saving) save();
-    return true;
-  });
   return (
     <>
       <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />
@@ -103,18 +96,18 @@ function SaveControls({ saving: s }: { saving: Saving }) {
       <SaveButton
         disabled={!s.dirty || older}
         saving={s.saving}
-        title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'}
-        onClick={save}
+        title={older ? UPDATE_FIRST : undefined}
+        onClick={() => void s.save().catch(() => undefined)}
       />
     </>
   );
 }
 
-// Save, which says so while it does
+// Save, also by Ctrl+S, which says so while it does
 export function SaveButton({
   disabled,
   saving,
-  title,
+  title = 'Save (Ctrl+S)',
   onClick,
 }: {
   disabled: boolean;
@@ -122,9 +115,15 @@ export function SaveButton({
   title?: string;
   onClick: () => void;
 }) {
+  const isOff = disabled || saving;
+  useControlKeys((key) => {
+    if (key !== 's') return false;
+    if (!isOff && !isDialogOpen()) onClick();
+    return true;
+  });
   return (
     <span className={styles.save}>
-      <Button kind="primary" disabled={disabled || saving} title={title} onClick={onClick}>
+      <Button kind="primary" disabled={isOff} title={title} onClick={onClick}>
         {saving ? 'Saving…' : 'Save'}
       </Button>
     </span>
