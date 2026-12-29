@@ -39,7 +39,8 @@ import {
 } from '@/entities/observation/observationOptions';
 import { BandRows } from '@/features/options/Bands';
 import { useOptionsScope } from '@/features/options/context';
-import { FROM_DATA, OptionRow, OptionRows } from '@/features/options/OptionRows';
+import { FROM_DATA } from '@/features/options/option';
+import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import type { ObservationSampling } from '@/shared/api/queries';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
@@ -445,8 +446,11 @@ function TracerRows({
               node={properties[key]}
               value={own?.[key]}
               path={['tracer', key]}
-              choices={key === 'lines' ? catalogue.map((l) => l.name) : undefined}
-              none={key === 'lines' ? 'all' : 'none'}
+              names={
+                key === 'lines'
+                  ? { none: 'all', known: catalogue.map((line) => line.name) }
+                  : { none: 'none' }
+              }
               onChange={(next) => set(withKey(own ?? {}, key, next))}
             />
           ))}

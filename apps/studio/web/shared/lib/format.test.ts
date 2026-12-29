@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelCoordinate, fitted, significant } from './format';
+import { axesText, channelCoordinate, fitted, significant } from './format';
 
 describe('numbers to a few significant digits', () => {
   it('are written plainly, or with an exponent when very small or large', () => {
@@ -9,6 +9,14 @@ describe('numbers to a few significant digits', () => {
     expect(significant(-0.0005, 3)).toBe('-5e-4');
     expect(significant(2.5e7, 3)).toBe('2.5e7');
     expect(significant(0, 3)).toBe('0');
+  });
+});
+
+describe('the numbers of a few axes', () => {
+  it('are one if all are the same', () => {
+    expect(axesText([6, 6])).toBe('6');
+    expect(axesText([114, 100])).toBe('114 × 100');
+    expect(axesText([2, 2, 1])).toBe('2 × 2 × 1');
   });
 });
 

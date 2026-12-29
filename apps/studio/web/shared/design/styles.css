@@ -1795,16 +1795,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .screen-error {
   padding: 8px 18px 0;
 }
-.form-file {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 4px;
-  padding: 4px 0;
-}
-.form-file > [data-part='remove'] {
-  margin: 0 -3px 0 0;
-}
 
 /* home: what was opened last and the notes, beside the fits, and the four
    steps to a first one */
@@ -2134,14 +2124,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font-family: var(--mono);
 }
 
-/* (a value that a form of the schema cannot edit, see SchemaForm) */
-.schema-kept {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: var(--text-code);
-  color: var(--muted);
-}
 /* The drawn response of an instrument (see ResponseScreen): the size of
    what it is drawn on, among the tools; and what is wrong with it, in
    its place */
@@ -3071,16 +3053,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* (values and their unit, side by side: e.g. the radii of profiles) */
-.ob-measure {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-.ob-measure > :first-child {
-  flex: 1;
-  min-width: 0;
 }
 /* (its picture: the galaxy as it sees it and the galaxy itself, squares of
    one size, as large as the width and the height leave them, their colour

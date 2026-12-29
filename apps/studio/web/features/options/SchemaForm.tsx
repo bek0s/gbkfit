@@ -10,7 +10,6 @@
 // edit (e.g. a table along the spectral axis) is shown as it is, and
 // kept.
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { arrayRef } from '@/entities/dataset/arrays';
 import { useLibrary } from '@/entities/library/queries';
 import {
   choicesOf,
@@ -34,15 +33,6 @@ import {
   type Path,
   type Schema,
 } from '@/entities/library/schema';
-import {
-  ArrayButton,
-  FileLine,
-  SourceButton,
-  sourceEntries,
-} from '@/features/data-files/FileEditor';
-import { joinPath } from '@/features/data-files/FilePicker';
-import { useFileSource } from '@/features/data-files/FileSources';
-import { useDescription } from '@/shared/api/queries';
 import { niceBelow } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { rangeText } from '@/shared/lib/values';
@@ -57,8 +47,10 @@ import { UnitMenu } from '@/shared/ui/field/UnitMenu';
 import { useQuantity } from '@/shared/ui/field/useQuantity';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
-import { Failure, Note } from '@/shared/ui/state/Note';
+import { Failure } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { FileInput } from './inputs/FileInput';
+import { KeptValue } from './inputs/KeptValue';
 
 // What the rows share: the definitions of the schema, the project (the
 // files are its own, relative to it), and the type a new member of a
@@ -175,41 +167,6 @@ function FormRows({
       />
     );
   return <ObjectRows node={reading.node} value={value} path={path} onChange={onChange} />;
-}
-
-// One option of any form as a row of its title, and the rows it holds, if
-// it is one of options of its own
-export function SchemaOption({
-  name,
-  node,
-  title,
-  sub,
-  value,
-  onChange,
-  path,
-  ...form
-}: FormProps & {
-  name: string;
-  node: Schema;
-  title?: string;
-  sub?: ReactNode;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  path?: Path;
-}) {
-  return (
-    <FormProvider {...form}>
-      <OptionField
-        name={name}
-        node={node}
-        title={title}
-        sub={sub}
-        value={value}
-        path={path}
-        onChange={onChange}
-      />
-    </FormProvider>
-  );
 }
 
 // The home of the problems of a path, if it is known
@@ -535,7 +492,7 @@ function OptionField({
     case 'block':
       return row(<BlockBox family={reading.family} value={value as string} onChange={onChange} />);
     case 'file':
-      return row(<FileBox project={form.project} value={value} onChange={onChange} />);
+      return row(<FileInput value={value} onChange={onChange} />);
     case 'number':
       return row(
         <NumberBox
@@ -580,7 +537,7 @@ function OptionField({
         />,
       );
     case 'kept':
-      return row(<Kept value={value} onChange={onChange} />);
+      return row(<KeptValue value={value} onChange={onChange} />);
   }
 }
 
@@ -1063,86 +1020,5 @@ function NumberSlider({
       step={spec.step / (max - min)}
       onAt={set}
     />
-  );
-}
-
-// A file of a project (a path relative to it), or a file and its array
-// (its HDU): where it comes from (the workspace, the computer), and of a
-// file of several arrays, which
-export function FileBox({
-  project,
-  value,
-  onChange,
-}: {
-  project: string;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const { file, hdu } = (
-    typeof value === 'string'
-      ? { file: value, hdu: undefined }
-      : isObject(value)
-        ? value
-        : { file: undefined, hdu: undefined }
-  ) as {
-    file?: unknown;
-    hdu?: unknown;
-  };
-  const path = typeof file === 'string' ? file : null;
-  const arrays = useDescription(path === null ? null : joinPath(project, path)).data ?? [];
-  const prefix = project === '.' ? '' : `${project}/`;
-  const set = (nextFile: string | null, nextHdu: unknown) =>
-    onChange(
-      nextFile === null
-        ? undefined
-        : nextHdu === undefined
-          ? nextFile
-          : { file: nextFile, hdu: nextHdu },
-    );
-  const source = useFileSource(project, (chosen) =>
-    set(chosen.startsWith(prefix) ? chosen.slice(prefix.length) : chosen, undefined),
-  );
-  const chosen = arrays.find((a) => a.name === hdu || a.index === hdu) ?? arrays[0];
-  return (
-    <div className="form-file">
-      <span className="file-lines">
-        <FileLine>
-          <SourceButton
-            file={path ?? undefined}
-            label="Where the file comes from"
-            entries={sourceEntries(source)}
-          />
-        </FileLine>
-        {path !== null && arrays.length > 1 && (
-          <FileLine>
-            <ArrayButton
-              arrays={arrays}
-              current={chosen}
-              label="The array of the file"
-              onChoose={(array) => set(path, arrayRef(arrays, array))}
-            />
-          </FileLine>
-        )}
-      </span>
-      {path !== null && (
-        <RemoveButton label="Remove the file" onClick={() => set(null, undefined)} />
-      )}
-      {source.status}
-      {source.hidden}
-    </div>
-  );
-}
-
-// A value the form cannot edit (e.g. a table along the spectral axis):
-// shown as it is, and kept; it can go
-function Kept({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  if (value === undefined) return <Note inline>Edit it in the file</Note>;
-  return (
-    <>
-      <code className="schema-kept" title={`Not edited here: ${JSON.stringify(value)}`}>
-        {JSON.stringify(value)}
-      </code>
-      <RemoveButton label="Remove it" onClick={() => onChange(undefined)} />
-    </>
   );
 }

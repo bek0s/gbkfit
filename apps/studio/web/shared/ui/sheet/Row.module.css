@@ -12,6 +12,13 @@
   .rows {
     display: grid;
   }
+  .group {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 6px 6px;
+    padding-left: 10px;
+    border-left: 2px solid var(--line2);
+  }
 
   .label {
     display: grid;

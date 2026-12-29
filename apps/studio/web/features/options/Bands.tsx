@@ -9,7 +9,7 @@ import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useOptionsScope } from './context';
-import { OptionRow } from './OptionRows';
+import { OptionRow } from './OptionRow';
 
 interface Band {
   name: string;
@@ -80,7 +80,7 @@ export function BandRows({
           node={wavelength}
           value={band?.wavelength}
           path={[...path, 'wavelength']}
-          sub={band ? undefined : 'of the bands of a setup'}
+          note={band ? undefined : 'of the bands of a setup'}
           onChange={(next) => onChange(next === undefined ? { name } : { name, wavelength: next })}
         />
       )}

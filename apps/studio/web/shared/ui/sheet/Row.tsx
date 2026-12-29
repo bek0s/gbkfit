@@ -101,6 +101,11 @@ export const Rows = ({ className, children }: { className?: string; children: Re
   <div className={clsx(styles.rows, className)}>{children}</div>
 );
 
+// The rows of what the row over them holds, set in
+export const RowGroup = ({ children }: { children: ReactNode }) => (
+  <div className={styles.group}>{children}</div>
+);
+
 // What some rows are of, over them
 export const RowsCaption = ({ children }: { children: ReactNode }) => (
   <h3 className={styles.caption}>{children}</h3>

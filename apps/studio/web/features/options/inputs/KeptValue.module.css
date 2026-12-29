@@ -1,0 +1,9 @@
+@layer screens {
+  .value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--text-code);
+    color: var(--muted);
+  }
+}

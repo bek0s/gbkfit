@@ -79,7 +79,7 @@ import {
 import { ownedBy, settingOf, type OwnerMap, type Param } from '@/entities/parameter/params';
 import { useProjectBands } from '@/features/options/Bands';
 import { OptionsContext } from '@/features/options/context';
-import { NamePicker, OptionRow, OptionRows } from '@/features/options/OptionRows';
+import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import { MassScales } from '@/features/parameters/MassScales';
 import { ofWorkspace } from '@/shared/api/workspace';
@@ -1532,7 +1532,7 @@ function OptionLine({
       node={node}
       value={owner[option]}
       path={[...base, option]}
-      sub={note}
+      note={note}
       onChange={(next) => ctx.set([...base, option], next, inPlace)}
     />
   );
@@ -1647,27 +1647,17 @@ function SingleLine({
 // disk takes (by default, the disks of the mass that follow it): a row of
 // its own, a menu of the parts of the mass, each in or out
 function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; base: Path }) {
-  const { defs, options, set } = ctx;
+  if (!ctx.defs) return null;
   const path = [...base, 'fluid'];
-  const node = propertiesOfType(defs, component.type).fluid ?? {};
-  const title = typeof node.title === 'string' ? node.title : 'fluid';
   return (
-    <ProblemField path={path} label={title}>
-      <Row
-        label={title}
-        about={about(node.description, 'fluid')}
-        control={
-          <NamePicker
-            label={title}
-            node={node}
-            names={namesOf(options).mass ?? []}
-            value={component.fluid}
-            none="The disks that follow it"
-            onChange={(next) => set(path, next, inPlace)}
-          />
-        }
-      />
-    </ProblemField>
+    <OptionRow
+      name="fluid"
+      node={propertiesOfType(ctx.defs, component.type).fluid ?? {}}
+      value={component.fluid}
+      path={path}
+      names={{ none: 'The disks that follow it' }}
+      onChange={(next) => ctx.set(path, next, inPlace)}
+    />
   );
 }
 

@@ -1,0 +1,11 @@
+@layer screens {
+  .measure {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  .measure > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}

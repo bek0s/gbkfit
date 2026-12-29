@@ -21,9 +21,8 @@ import {
 import { objectAt, type Ellipse } from '@/entities/observation/observationOptions';
 import { openBlock } from '@/entities/project/place';
 import { useOptionsScope } from '@/features/options/context';
-import { pairText } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
-import { readable } from '@/shared/lib/format';
+import { axesText, readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
@@ -326,7 +325,7 @@ function SharedRows({
 function valueText(value: unknown): string {
   if (typeof value === 'number') return readable(value, 4);
   if (typeof value === 'string') return value;
-  if (Array.isArray(value) && value.every((v) => typeof v === 'number')) return pairText(value);
+  if (Array.isArray(value) && value.every((v) => typeof v === 'number')) return axesText(value);
   return '…';
 }
 

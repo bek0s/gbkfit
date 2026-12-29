@@ -25,6 +25,13 @@ export function short(value: number): string {
   return size >= 1000 && size < 1e6 ? value.toFixed(0) : readable(value, 3);
 }
 
+// The numbers of a few axes: one, if all are the same, e.g. '6', or each, e.g.
+// '114 × 100'
+export function axesText(values: number[]): string {
+  const texts = values.map((value) => significant(value, 6));
+  return new Set(texts).size === 1 ? texts[0] : texts.join(' × ');
+}
+
 // The coordinate of a channel of an axis of channels (undefined: none
 // such): one far smaller than the channels are wide is a residue of its
 // arithmetic (e.g. the velocity of the line itself, -4e-11 km/s), which

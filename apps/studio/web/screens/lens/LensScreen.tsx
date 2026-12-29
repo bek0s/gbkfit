@@ -31,7 +31,7 @@ import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
-import { OptionRows } from '@/features/options/OptionRows';
+import { OptionRows } from '@/features/options/OptionRow';
 import { ParamRow } from '@/features/parameters/ParamRow';
 import type { LensParamInfo } from '@/shared/api/contract';
 import { useLensDescription, useLensView, type LensFrame } from '@/shared/api/queries';

@@ -12,7 +12,7 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useOptionsScope } from './context';
-import { OptionRow } from './OptionRows';
+import { OptionRow } from './OptionRow';
 
 // The rows of a part of its own: the form of its type (if it has several,
 // e.g. a Gaussian by its dispersion, its FWHM, the axes of a beam, or a

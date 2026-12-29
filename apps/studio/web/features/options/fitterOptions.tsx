@@ -23,7 +23,8 @@ import type { FitterKind } from '@/shared/api/contract';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { useOptionsScope } from './context';
-import { bareNode, OptionRows } from './OptionRows';
+import { OptionRows } from './OptionRow';
+import { readingOf } from './reading';
 
 // The options of a fitter as a fit (or a fitter that runs another) gives
 // it: written there, or, by its name, of the project (undefined: not read
@@ -166,15 +167,15 @@ export function FitterOptionRows({
   path: Path;
   onChange: (options: Options) => void;
 }) {
-  const ctx = useOptionsScope();
-  const member = memberOf(ctx.defs, 'fitter', options.type);
+  const { defs } = useOptionsScope();
+  const member = memberOf(defs, 'fitter', options.type);
   if (!member) return null;
-  // (its options, and those of its groups, e.g. of its uncertainty, which
-  // is no more than a caption of a few of them)
+  // Its options, and those of its groups, e.g. of its uncertainty, which is no
+  // more than a caption of a few of them
   const properties = propertiesOf(member);
   const groupOf = (key: string): Schema | null => {
-    const node = bareNode(properties[key], ctx.defs);
-    return isObject(node.properties) ? node : null;
+    const reading = readingOf(properties[key], undefined, defs);
+    return reading.kind === 'group' ? reading.node : null;
   };
   const keys = Object.keys(properties).filter((key) => key !== 'type');
   const parts = [

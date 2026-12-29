@@ -65,7 +65,7 @@ import {
   useFitterOptions,
 } from '@/features/options/fitterOptions';
 import { OptionsContext } from '@/features/options/context';
-import { OptionRows } from '@/features/options/OptionRows';
+import { OptionRows } from '@/features/options/OptionRow';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';

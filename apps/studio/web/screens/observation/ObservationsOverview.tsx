@@ -32,7 +32,7 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { FROM_DATA } from '@/features/options/OptionRows';
+import { FROM_DATA } from '@/features/options/option';
 import {
   useLsfView,
   useObservationDescription,

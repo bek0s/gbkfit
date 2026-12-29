@@ -16,7 +16,7 @@ import {
 } from '@/entities/library/schema';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
-import { OptionRow, OptionRows } from '@/features/options/OptionRows';
+import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { ReadBox } from '@/shared/ui/field/Box';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';
