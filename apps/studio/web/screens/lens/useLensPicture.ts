@@ -4,6 +4,7 @@ import type { DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDrawing, type LensDrawing } from '@/entities/lens/queries';
 import type { Options } from '@/entities/library/schema';
+import { errorText } from '@/entities/parameter/errorText';
 import type { Point } from '@/shared/api/contract';
 import { nextField } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
@@ -75,6 +76,7 @@ export function useLensPicture({
   // The last one stays while the next comes, and while the lens cannot be drawn
   const { data: last, error } = useLastAnswer(drawing);
   const view = useLast(bare ?? (shown ? last : undefined));
+  const parameters = useLast(described?.parameters) ?? [];
 
   // The field fitted is kept, and the source is brought into its source plane
   const fitted = frame === null && drawing.data ? drawing.data : null;
@@ -94,7 +96,7 @@ export function useLensPicture({
     if (pieces.length === 0) return { text: 'No pieces: the source as it is', isBad: false };
     if (isFailing) return { text: 'The lens has an error', isBad: true };
     if (isBare) return { text: 'Every piece hidden: the source as it is', isBad: false };
-    if (error) return { text: error.message, isBad: true };
+    if (error) return { text: errorText(error, parameters), isBad: true };
     if (view && view.left_out.length > 0)
       return {
         text: `Not drawn: ${view.left_out.join(', ')}, the mass of a galaxy`,

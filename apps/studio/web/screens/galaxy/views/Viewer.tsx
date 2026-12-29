@@ -13,6 +13,7 @@ import {
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
 import type { Options } from '@/entities/library/schema';
+import { errorText } from '@/entities/parameter/errorText';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
@@ -24,6 +25,7 @@ import { velocityRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import type { KeptZoom } from '@/shared/map/useZoom';
 import { Waiting } from '@/shared/ui/state/Waiting';
+import { useViews } from './context';
 import { lightOn } from './light';
 import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
@@ -116,6 +118,7 @@ export function RenderMap({
     error,
     isStale,
   } = useLastAnswer(useGalaxyMaps({ ...galaxy, view: orientation, size }));
+  const { params } = useViews();
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
@@ -146,7 +149,7 @@ export function RenderMap({
       kpcPerArcsec={kpcPerArcsec}
       isRender
       label={`The ${quantity} of the galaxy`}
-      fallback={error ? <ViewError message={error.message} /> : <Waiting />}
+      fallback={error ? <ViewError message={errorText(error, params)} /> : <Waiting />}
     >
       {arrows && shown && <Arrows galaxy={shown} component={isolated} />}
       {map && !map.any && (
@@ -157,7 +160,7 @@ export function RenderMap({
           No {quantity} here
         </p>
       )}
-      {error && shown && <ViewError message={error.message} over />}
+      {error && shown && <ViewError message={errorText(error, params)} over />}
     </ViewMap>
   );
 }

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { isSameSubject, useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
+import type { SetupParam } from '@/entities/fit/groups';
 import { useDefs } from '@/entities/library/queries';
 import { titled } from '@/entities/library/schema';
+import { errorText } from '@/entities/parameter/errorText';
 import { Board, type OwnView } from '@/features/board/Board';
 import { kindOfType, type BoardModel } from '@/features/board/models';
 import type { RunModel, SetupModel } from '@/shared/api/contract';
@@ -32,6 +34,8 @@ export interface Pictured {
   of: RunModel | SetupModel | null;
   evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
+  // Its parameters, of a new run, whose values can be wrong
+  params?: SetupParam[];
   // What its model is called, and what is said of it
   model: string;
   about?: string;
@@ -51,6 +55,7 @@ export function ObservedBoard({
   of,
   evaluated,
   observations,
+  params = [],
   model,
   about,
   name,
@@ -149,14 +154,16 @@ export function ObservedBoard({
         ...(placement ? [placement] : []),
         // Those of a new run are among its warnings
         ...(of?.kind === 'run' ? (shown?.problems ?? []) : []).map(({ message }) => message),
-        ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
+        ...(part !== null && alone.error
+          ? [`${part} alone: ${errorText(alone.error, params)}`]
+          : []),
       ]}
       isBusy={evaluated.isFetching || evaluatedAlone.isFetching}
       isLate={evaluated.isLate || evaluatedAlone.isLate}
-      lateness={shown && error ? error.message : undefined}
+      lateness={shown && error ? errorText(error, params) : undefined}
       empty={
         evaluated.error ? (
-          <Failure>{evaluated.error.message}</Failure>
+          <Failure>{errorText(evaluated.error, params)}</Failure>
         ) : evaluated.isFetching ? (
           'Evaluating the model…'
         ) : (

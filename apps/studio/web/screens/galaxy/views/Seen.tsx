@@ -15,6 +15,7 @@ import { momentOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { GalaxyToDraw } from '@/entities/galaxy/queries';
+import { errorText } from '@/entities/parameter/errorText';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
@@ -26,6 +27,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Picture } from '@/shared/ui/view/Picture';
+import { useViews } from './context';
 import styles from './Seen.module.css';
 import { ViewError } from './ViewError';
 
@@ -53,6 +55,8 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
       with_mock: false,
     }),
   );
+  const { params } = useViews();
+  const why = error && errorText(error, params);
   const problems = model?.problems ?? [];
   // (a galaxy out of the channels too has no light in the field it is moved
   // to: the library's note says it all)
@@ -79,19 +83,17 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
           {/* (what is picked of it is of its pixels and its channels) */}
           <Shown key={model.items[0]?.shape.join()} model={model} />
         </Picture>
-      ) : error ? (
+      ) : why ? (
         <div className={styles.problem}>
           <p>
             <b>{observation}</b> cannot see this galaxy
           </p>
-          <Failure>{error.message}</Failure>
+          <Failure>{why}</Failure>
         </div>
       ) : (
         <Waiting />
       )}
-      {model && error && (
-        <ViewError message={`${observation} cannot see this galaxy: ${error.message}`} over />
-      )}
+      {model && why && <ViewError message={`${observation} cannot see this galaxy: ${why}`} over />}
     </div>
   );
 }

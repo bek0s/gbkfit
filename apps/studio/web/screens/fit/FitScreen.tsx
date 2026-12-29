@@ -170,6 +170,7 @@ export function FitScreen({ name }: { name: string }) {
       ...galaxies[i],
       ...(name !== null && { name }),
     })),
+    params,
     name,
     isReading: description.isPending,
     texts:

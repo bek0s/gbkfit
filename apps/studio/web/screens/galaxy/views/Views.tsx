@@ -34,6 +34,7 @@ const THEME = { name: 'studio', className: styles.theme, gap: 8 };
 
 interface ViewsProps extends Pick<
   ViewsScope,
+  | 'params'
   | 'components'
   | 'mass'
   | 'isolated'

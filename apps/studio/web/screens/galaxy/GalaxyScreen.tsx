@@ -143,6 +143,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                 onSeenBy={setSeenBy}
                 observations={observations}
                 galaxy={pictured}
+                params={draft.params}
                 curves={curves}
                 why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
                 components={drawnParts.components}

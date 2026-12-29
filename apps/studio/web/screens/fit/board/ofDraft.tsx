@@ -1,4 +1,5 @@
 import type { Evaluated } from '@/entities/evaluation/queries';
+import type { SetupParam } from '@/entities/fit/groups';
 import type { Options } from '@/entities/library/schema';
 import type { SetupModel } from '@/shared/api/contract';
 import type { LiveQueryResult } from '@/shared/api/live';
@@ -16,6 +17,7 @@ export interface DraftShown {
   of: SetupModel | null;
   evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
+  params: SetupParam[];
   // Their options
   galaxies: Options[];
   name: string;
@@ -26,7 +28,7 @@ export interface DraftShown {
 
 // The model at the start values
 export function ofDraft(
-  { of, evaluated, observations, galaxies, name, isReading, texts }: DraftShown,
+  { of, evaluated, observations, params, galaxies, name, isReading, texts }: DraftShown,
   look: FitLook,
 ): Pictured {
   const curves = of && (
@@ -34,6 +36,7 @@ export function ofDraft(
       look={look}
       setup={{ project: of.project, setup: of.setup, content: of.content }}
       galaxies={galaxies}
+      params={params}
       name={name}
     />
   );
@@ -42,6 +45,7 @@ export function ofDraft(
     of,
     evaluated,
     observations,
+    params,
     model: 'Model',
     about: 'at the start values',
     name,

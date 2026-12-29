@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react';
 import type { Part } from '@/entities/galaxy/colours';
 import type { GalaxyPicture, GalaxyToDraw } from '@/entities/galaxy/queries';
+import type { Param } from '@/entities/parameter/param';
 import type { GalaxyCurves } from '@/shared/api/contract';
 import type { LastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
@@ -11,6 +12,8 @@ import type { Orientation } from './Viewer';
 export interface ViewsScope {
   // The last that the library could make, while the galaxy has a problem
   galaxy: GalaxyToDraw;
+  // As its sheet has them
+  params: Param[];
   // Its components and the parts of its mass, with their colours
   components: Part[];
   mass: Part[];

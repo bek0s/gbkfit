@@ -1,8 +1,10 @@
+import type { SetupParam } from '@/entities/fit/groups';
 import { useSetupCurves } from '@/entities/fit/queries';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import type { ComponentTypes } from '@/entities/galaxy/parts';
 import { useLibrary } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
+import { errorText } from '@/entities/parameter/errorText';
 import { useRunCurves } from '@/entities/run/queries';
 import { plotsOf, type CurvesOf } from '@/features/board/fitCurves';
 import { CurvesView } from '@/features/board/views/CurvesView';
@@ -16,6 +18,8 @@ interface CurvesProps {
   look: FitLook;
   // Their options
   galaxies: Options[];
+  // Its parameters, of a new run, whose values can be wrong
+  params?: SetupParam[];
   // What the table of the curves is named after
   name: string;
 }
@@ -37,6 +41,7 @@ export function RunCurves({ run, ...props }: CurvesProps & { run: AnyRun }) {
 function Curves({
   look,
   galaxies,
+  params = [],
   name,
   answer: { data: curves, error, isStale },
 }: CurvesProps & { answer: LastAnswer<SetupCurves> }) {
@@ -46,17 +51,18 @@ function Curves({
     ({ galaxy, component }) => galaxy === look.curves.galaxy && component === look.curves.component,
   ) ?? { galaxy: 0, component: null };
   const options = galaxies[chosen.galaxy];
+  const why = error && errorText(error, params);
   const isChosen = choices.length > 1;
   return (
     <CurvesView
       plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
       radius={curves?.radii ?? []}
       name={[name, 'curves', ...(isChosen ? [label(chosen)] : [])].join('-')}
-      alerts={curves && error ? [error.message] : []}
+      alerts={curves && why ? [why] : []}
       isStale={isStale}
       empty={
-        error ? (
-          <Failure>{error.message}</Failure>
+        why ? (
+          <Failure>{why}</Failure>
         ) : curves ? (
           'No curves along the radius'
         ) : (
