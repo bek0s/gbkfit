@@ -31,7 +31,9 @@ def test_a_job_runs_a_setup_into_its_runs(root, setup):
         options = dict(mode='model', config=setup, profile_iters=0)
         first = await ended(server.jobs.submit('eval', options))
         second = await ended(server.jobs.submit('eval', options))
-        following.cancel()
+        # The events sent are read before they end
+        server.events.close()
+        await following
         return server, first, second, states
 
     server, first, second, states = asyncio.run(run())
