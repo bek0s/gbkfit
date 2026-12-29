@@ -70,6 +70,7 @@ import { Picture } from '@/shared/ui/view/Picture';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolText } from '@/shared/ui/view/ToolBar';
 import { useCopyConfig } from './copyConfig';
+import styles from './DatasetScreen.module.css';
 import { Files } from './Files';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import { PrepareForm } from './Prepare';
@@ -138,13 +139,13 @@ export function NewDataset() {
   if (older) return <UpdateDialog project={project} onClose={leave} />;
   return (
     <ProblemsProvider problems={problems}>
-      <ScreenFrame className="ds-screen">
+      <ScreenFrame className={styles.screen}>
         <ScreenHead
           menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
           title={
-            <ProblemField path={['name']} label="Name" className="ds-name-field">
+            <ProblemField path={['name']} label="Name" className={styles.nameField}>
               <input
-                className="name-input"
+                className={styles.name}
                 value={name}
                 placeholder="Name"
                 aria-label="Name of the dataset"
@@ -182,7 +183,7 @@ function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => voi
     kind: kindOfType(type.value),
   }));
   return (
-    <div className="ds-kind">
+    <div className={styles.kind}>
       <b>Kind</b>
       <Select
         label="The kind of data"
@@ -254,7 +255,7 @@ export function Dataset({ name }: { name: string }) {
     (options && !kind ? `type '${String(options.type)}' has no screen` : null);
   return (
     <ProblemsProvider problems={datasetProblems}>
-      <ScreenFrame className="ds-screen">
+      <ScreenFrame className={styles.screen}>
         <ScreenHead title={head.title} menu={head.menu}>
           {info && (
             <Button
@@ -366,7 +367,7 @@ function EditDataset({
   const problems = [...editor.problems, ...failure(commit.error)];
   return (
     <ProblemsProvider problems={problems}>
-      <ScreenFrame className="ds-screen">
+      <ScreenFrame className={styles.screen}>
         <ScreenHead
           title={<h1 className="bar-title">{name}</h1>}
           dirty={dirty}
@@ -678,7 +679,7 @@ function PreviewBar({
     gone: 'Preview removed',
   };
   return (
-    <div className="ds-preview">
+    <div className={styles.preview}>
       <span>{status[previewStatus]}</span>
       {previewStatus === 'ready' ? (
         <Button title="Shows the prepared files" onClick={onShow}>

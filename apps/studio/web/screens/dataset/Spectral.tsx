@@ -28,6 +28,8 @@ import { unitText } from '@/shared/lib/units';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Select } from '@/shared/ui/field/Select';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { RowName } from './RowName';
+import styles from './Spectral.module.css';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
 function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | null {
@@ -191,7 +193,7 @@ export function SpectralFields({
                 label={`The rest ${spectrum === 'wavelength' ? 'wavelength' : 'frequency'} of the line`}
                 onChange={(line) => set({ line, unit })}
               />
-              <span className="sp-unit">
+              <span className={styles.unit}>
                 <Select
                   label="The unit of the line"
                   options={units.map((unit) => ({ value: unit, label: unitText(unit) }))}
@@ -214,7 +216,7 @@ export function SpectralFields({
                 spectral.redshift
               )}
               {/* (the rest that is 0 km/s, at the redshift) */}
-              {rest && <span className="sp-result">0 km/s = {restText(rest)}</span>}
+              {rest && <span className={styles.result}>0 km/s = {restText(rest)}</span>}
             </Row>
           )}
         </>
@@ -239,18 +241,16 @@ function Row({
 }) {
   const body = (
     <>
-      <span className="ds-row-label" title={note}>
-        {label}
-      </span>
-      <div className="sp-value">{children || '–'}</div>
+      <RowName title={note}>{label}</RowName>
+      <div className={styles.value}>{children || '–'}</div>
     </>
   );
-  if (option === undefined) return <div className="sp-row">{body}</div>;
+  if (option === undefined) return <div className={styles.row}>{body}</div>;
   return (
     <ProblemField
       path={['cube', 'spectral', option]}
       label={option === 'unit' ? 'Spectral unit' : label}
-      className="sp-row"
+      className={styles.row}
     >
       {body}
     </ProblemField>

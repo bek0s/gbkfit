@@ -17,40 +17,46 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { MiddleCut } from '@/shared/ui/text/MiddleCut';
+import styles from './FileEditor.module.css';
 import type { FileSource } from './FileSources';
 
-// What is read: the name of the file (all its path on hover), its array,
-// if it is one of several, and how it is read, if anything is said (or
-// what is to be said); each part marked by the worst of its problems
+// What is read: the name of a file, with all its path on hover, or one value,
+// its array, if it is one of several, and how it is read, if anything is said
+// (or what is to be said); each part marked by the worst of its problems
 export function FileSummary({
-  path,
+  name,
+  title,
   array,
   fact,
   marks = {},
 }: {
-  path: string;
+  name: string;
+  title?: string;
   array?: string;
   fact?: string;
   marks?: { name?: Severity | null; array?: Severity | null; fact?: Severity | null };
 }) {
   return (
     <span
-      className="file-sum"
+      className={styles.summary}
       data-name={marks.name ?? undefined}
       data-array={marks.array ?? undefined}
       data-fact={marks.fact ?? undefined}
     >
-      <MiddleCut text={path.split('/').pop()!} title={path} className="file-sum-name" />
+      <MiddleCut text={name} title={title} className={styles.name} />
       {(array !== undefined || fact) && (
-        <span className="file-sum-more">
-          {array !== undefined && <MiddleCut text={array} className="file-sum-array" />}
-          {array !== undefined && fact && <span className="file-sum-sep">·</span>}
-          {fact && <span className="file-sum-fact">{fact}</span>}
+        <span className={styles.more}>
+          {array !== undefined && <MiddleCut text={array} className={styles.array} />}
+          {array !== undefined && fact && <span className={styles.separator}>·</span>}
+          {fact && <span className={styles.fact}>{fact}</span>}
         </span>
       )}
     </span>
   );
 }
+
+// In the place of what is read, where nothing is
+export const NothingRead = () => <span className={styles.none}>–</span>;
 
 // The ways to give a file, each copying it into the project: of the
 // workspace, or of this computer (entries of a menu)
@@ -128,15 +134,15 @@ export function SourceButton({
       target={
         <button
           type="button"
-          className="file-q"
+          className={styles.choice}
           data-words={file === undefined || undefined}
           data-severity={marked ?? undefined}
           title={file}
         >
           {file !== undefined ? (
-            <MiddleCut text={file.split('/').pop()!} className="file-q-text" />
+            <MiddleCut text={file.split('/').pop()!} className={styles.choiceText} />
           ) : (
-            <span className="file-q-text">{text ?? '+ Add'}</span>
+            <span className={styles.choiceText}>{text ?? '+ Add'}</span>
           )}
           {(file ?? text) !== undefined && <Caret />}
         </button>
@@ -170,8 +176,16 @@ export function ArrayButton({
       width={300}
       entries={arrayEntries(arrays, current, onChoose, taken)}
       target={
-        <button type="button" className="file-q" data-small data-severity={marked ?? undefined}>
-          <MiddleCut text={current ? arrayLabel(current) : 'Choose'} className="file-q-text" />
+        <button
+          type="button"
+          className={styles.choice}
+          data-small
+          data-severity={marked ?? undefined}
+        >
+          <MiddleCut
+            text={current ? arrayLabel(current) : 'Choose'}
+            className={styles.choiceText}
+          />
           <Caret />
         </button>
       }
@@ -212,14 +226,14 @@ export function PlaneButton({
       target={
         <button
           type="button"
-          className="file-q"
+          className={styles.choice}
           data-small
           data-severity={marked ?? undefined}
           title="Its plane, of an array of several"
         >
           <MiddleCut
             text={plane === undefined ? 'Plane?' : (images[plane] ?? String(plane))}
-            className="file-q-text"
+            className={styles.choiceText}
           />
           <Caret />
         </button>
@@ -228,9 +242,14 @@ export function PlaneButton({
   );
 }
 
+// What a row reads, as it is edited: a line of each fact
+export const FileLines = ({ children }: { children: ReactNode }) => (
+  <span className={styles.lines}>{children}</span>
+);
+
 // A line of a row: its facts, side by side, wrapping between them
 export function FileLine({ children }: { children: ReactNode }) {
-  return <span className="file-line">{children}</span>;
+  return <span className={styles.line}>{children}</span>;
 }
 
 // A label and the control it names, never apart (e.g. '≠ 0' and what it
@@ -248,9 +267,24 @@ export function FilePair({
   children: ReactNode;
 }) {
   return (
-    <span className="file-pair" data-wide={wide || undefined} data-severity={marked ?? undefined}>
-      {label && <span className="file-pair-label">{label}</span>}
+    <span className={styles.pair} data-wide={wide || undefined} data-severity={marked ?? undefined}>
+      {label && <FileText>{label}</FileText>}
       {children}
     </span>
   );
 }
+
+// Words in a line, e.g. a unit, or what is wrong with it
+export const FileText = ({
+  title,
+  bad,
+  children,
+}: {
+  title?: string;
+  bad?: boolean;
+  children: ReactNode;
+}) => (
+  <span className={styles.text} title={title} data-bad={bad || undefined}>
+    {children}
+  </span>
+);

@@ -4,6 +4,7 @@ import { useProjectPath } from '@/entities/project/place';
 import {
   ArrayButton,
   FileLine,
+  FileLines,
   SourceButton,
   sourceEntries,
 } from '@/features/data-files/FileEditor';
@@ -29,7 +30,7 @@ export function FileInput({ value, onChange }: Pick<InputProps<'file'>, 'value' 
   );
   return (
     <div className={styles.file}>
-      <span className="file-lines">
+      <FileLines>
         <FileLine>
           <SourceButton
             file={path ?? undefined}
@@ -50,7 +51,7 @@ export function FileInput({ value, onChange }: Pick<InputProps<'file'>, 'value' 
             />
           </FileLine>
         )}
-      </span>
+      </FileLines>
       {path !== null && (
         <RemoveButton label="Remove the file" onClick={() => onChange(undefined)} />
       )}

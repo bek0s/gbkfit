@@ -1,0 +1,19 @@
+@layer screens {
+  .made {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    font: var(--text-label);
+    color: var(--fg2);
+  }
+  .made > p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .original {
+    color: var(--fg);
+  }
+  .original[data-gone] {
+    color: var(--muted);
+  }
+}

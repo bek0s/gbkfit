@@ -32,6 +32,7 @@ import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { RangeSlider } from '@/shared/ui/field/RangeSlider';
 import { Row } from '@/shared/ui/sheet/Row';
+import styles from './Prepare.module.css';
 
 export function PrepareForm({
   resolved,
@@ -75,7 +76,7 @@ export function PrepareForm({
   );
   return (
     <>
-      <div className="ds-part">
+      <div className={styles.part}>
         Crop
         <Button
           disabled={onCropToSelection === undefined}
@@ -109,14 +110,16 @@ export function PrepareForm({
       )}
       {kind !== 'moments' && withoutErrors && (
         <>
-          <div className="ds-part">Errors</div>
+          <div className={styles.part}>Errors</div>
           {kind === 'cube' && (
-            <Checkbox
-              checked={errorsMadeFrom(resolved) === 'noise'}
-              label="From the noise of each channel"
-              title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
-              onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
-            />
+            <div className={styles.check}>
+              <Checkbox
+                checked={errorsMadeFrom(resolved) === 'noise'}
+                label="From the noise of each channel"
+                title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
+                onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
+              />
+            </div>
           )}
           <Row
             label="Add noise of"
@@ -147,7 +150,7 @@ export function PrepareForm({
           )}
         </>
       )}
-      <div className="ds-part">Leave out</div>
+      <div className={styles.part}>Leave out</div>
       {kind !== 'moments' && valuesOf(slots[0])}
       <Row
         label="Regions kept"
@@ -187,17 +190,19 @@ export function PrepareForm({
       {kind === 'moments' &&
         slots.map((slot) => (
           <Fragment key={slot.key}>
-            <div className="ds-part">{slotName(slot)}</div>
+            <div className={styles.part}>{slotName(slot)}</div>
             {valuesOf(slot)}
           </Fragment>
         ))}
-      <div className="ds-part">Finish</div>
-      <Checkbox
-        checked={edits.minify}
-        label="Crop to the pixels left"
-        title="Crop the files to the box of the pixels left"
-        onChange={(minify) => set({ minify })}
-      />
+      <div className={styles.part}>Finish</div>
+      <div className={styles.check}>
+        <Checkbox
+          checked={edits.minify}
+          label="Crop to the pixels left"
+          title="Crop the files to the box of the pixels left"
+          onChange={(minify) => set({ minify })}
+        />
+      </div>
       <Row
         label="Pad by"
         unit="px"
@@ -241,7 +246,7 @@ function ValueRows({
         unit={unit}
         about="Values out of this range are left out (blank: no limit); they show blank on the map"
         control={
-          <Pair between={<span className="ds-to">to</span>}>
+          <Pair between={<span className={styles.to}>to</span>}>
             <NumberField
               value={edits.below}
               placeholder="−∞"
@@ -258,7 +263,7 @@ function ValueRows({
         }
       />
       {noise !== null ? (
-        <div className="ds-slider">
+        <div className={styles.slider}>
           <RangeSlider
             min={-3}
             max={15}
@@ -274,7 +279,7 @@ function ValueRows({
         </div>
       ) : (
         range && (
-          <div className="ds-slider">
+          <div className={styles.slider}>
             <RangeSlider
               min={range[0]}
               max={range[1]}
@@ -338,7 +343,7 @@ function CropRow({
       note={sub}
       onBlur={settle}
       control={
-        <Pair between={<span className="ds-to">to</span>}>
+        <Pair between={<span className={styles.to}>to</span>}>
           <NumberField
             value={range[0]}
             placeholder="0"

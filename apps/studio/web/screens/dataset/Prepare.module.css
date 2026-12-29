@@ -1,0 +1,28 @@
+@layer screens {
+  /* The name of a part of the edits, over its rows, which can have a button */
+  .part {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    margin-top: 8px;
+    font: var(--text-label);
+    color: var(--muted);
+    --button-height: 22px;
+    --button-room: 8px;
+    --button-line: 1.4;
+  }
+  .to {
+    font: var(--text-label);
+    color: var(--muted);
+    text-align: center;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    min-height: 29px;
+  }
+  .slider {
+    padding: 4px 8px 22px;
+  }
+}

@@ -1,0 +1,23 @@
+@layer screens {
+  /* The files, a row of each role: its name, the lines of what it reads, and
+     what removes it */
+  .row {
+    padding: 4px 0;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: var(--named) minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .line > [data-part='remove'] {
+    margin: 0 -6px 0 8px;
+  }
+  .maps {
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--line);
+    --named: 56px;
+  }
+  .maps + .row {
+    margin-top: 6px;
+  }
+}

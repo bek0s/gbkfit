@@ -1,0 +1,18 @@
+@layer screens {
+  /* The files of the workspace: the list is as tall whatever the folder has */
+  .path {
+    font: var(--text-label);
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+  }
+  .list {
+    height: min(340px, 50vh);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: auto;
+  }
+  .list > [data-part='note'] {
+    padding: 6px 8px;
+  }
+}

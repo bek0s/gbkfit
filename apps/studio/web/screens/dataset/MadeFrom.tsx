@@ -16,6 +16,7 @@ import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Failure } from '@/shared/ui/state/Note';
+import styles from './MadeFrom.module.css';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
@@ -37,7 +38,7 @@ export function MadeFrom({
   const kinds = useAxisChoices('kind');
   // (no record of a preparation: its files as they are; nothing is read
   // from their names)
-  if (record === null) return <p className="ds-made">Original files</p>;
+  if (record === null) return <p className={styles.made}>Original files</p>;
   const lines = editsInWords(info, draftOfPreparation(info, dataset, record, project), kinds);
   const present = originals.filter((path) => !describe(path).error);
   const one = present.length === 1;
@@ -46,12 +47,12 @@ export function MadeFrom({
     setConfirming(false);
   };
   return (
-    <div className="ds-made">
+    <div className={styles.made}>
       <p>Prepared {whenInFull(record.time)} from</p>
       {originals.map((path) => (
         <p
           key={path}
-          className="ds-original"
+          className={styles.original}
           data-gone={describe(path).error ? true : undefined}
           title={path}
         >

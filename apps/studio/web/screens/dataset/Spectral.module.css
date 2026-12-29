@@ -1,0 +1,28 @@
+@layer screens {
+  /* A row for each option of the axis, a value or a field */
+  .row {
+    display: grid;
+    grid-template-columns: var(--named) minmax(0, 1fr);
+    align-items: center;
+    min-height: 29px;
+  }
+  .value {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: var(--text-label);
+    color: var(--fg);
+  }
+  .value > [data-box]:not([data-box='choice']) {
+    flex: 1;
+  }
+  .unit {
+    flex: none;
+    width: 96px;
+  }
+  .result {
+    flex: none;
+    color: var(--muted);
+  }
+}

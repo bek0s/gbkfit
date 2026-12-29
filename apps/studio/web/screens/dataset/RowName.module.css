@@ -1,0 +1,8 @@
+@layer screens {
+  .name {
+    font: var(--text-label);
+    line-height: 22px;
+    color: var(--fg2);
+    white-space: nowrap;
+  }
+}

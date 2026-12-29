@@ -17,6 +17,7 @@ import type { ArrayInfo } from '@/shared/api/contract';
 import { grouped, readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Note } from '@/shared/ui/state/Note';
+import styles from './Properties.module.css';
 import { restText, useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved), after the title of its kind,
@@ -53,7 +54,7 @@ export function DataProperties({
   ];
   return (
     <>
-      <dl className="ds-facts">
+      <dl className={styles.facts}>
         {kindTitle && (
           <>
             <dt>Kind</dt>

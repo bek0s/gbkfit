@@ -40,8 +40,11 @@ import {
   ArrayButton,
   arrayEntries,
   FileLine,
+  FileLines,
   FilePair,
   FileSummary,
+  FileText,
+  NothingRead,
   PlaneButton,
   SourceButton,
   sourceEntries,
@@ -52,6 +55,7 @@ import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
+import { InputBox } from '@/shared/ui/field/Box';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -61,6 +65,8 @@ import { Section } from '@/shared/ui/sheet/Section';
 import { FoldScope } from '@/shared/ui/sheet/fold';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useProblemsAt, useSeverityWithin } from '@/shared/ui/state/ProblemsProvider';
+import styles from './Files.module.css';
+import { RowName } from './RowName';
 
 type Path = (string | number)[];
 
@@ -155,7 +161,7 @@ export function Files({
         )
       }
     >
-      <Pieces className="ds-maps">
+      <Pieces className={styles.maps}>
         <ProblemField path={['files']} label="Files">
           {slots.map((slot, i) => (
             <MapPiece
@@ -290,7 +296,7 @@ function ItemRows({
   const knownKind = ERROR_KINDS.find((k) => k.kind === errorKind);
   const maskKind = maskKindOf(item, arrays);
   return (
-    <div className="ds-rows">
+    <>
       <Row
         title="Data"
         of={name}
@@ -418,7 +424,7 @@ function ItemRows({
           />
         )}
       </Row>
-    </div>
+    </>
   );
 }
 
@@ -497,11 +503,11 @@ function Row({
       path={path}
       catches={catches}
       label={of ? `${of} › ${title}` : title}
-      className="ds-row"
+      className={styles.row}
     >
-      <div className="ds-row-line">
-        <span className="ds-row-label">{title}</span>
-        <div className="file-lines">{children(onFile ? source : null)}</div>
+      <div className={styles.line}>
+        <RowName>{title}</RowName>
+        <FileLines>{children(onFile ? source : null)}</FileLines>
         {onRemove && (
           <RemoveButton faint label={`Remove ${title.toLowerCase()}`} onClick={onRemove} />
         )}
@@ -563,7 +569,7 @@ function DataLines({
         asked="unit?"
       />
     ) : (
-      <span className="file-none">–</span>
+      <NothingRead />
     );
   }
   const several = inFile !== undefined && inFile.length > 1;
@@ -615,8 +621,8 @@ function DataLines({
       {chosen && (unit !== '' || ofUnit !== null) && (
         <FileLine>
           <FilePair label="unit" wide marked={ofUnit}>
-            <input
-              className="file-field"
+            <InputBox
+              kind="text"
               value={unit}
               placeholder={headerUnit ?? 'FITS unit'}
               aria-label="The unit of the values"
@@ -710,7 +716,7 @@ function CompanionLines({
         asked={asked}
       />
     ) : (
-      <span className="file-none">–</span>
+      <NothingRead />
     );
   }
   const taken = ofData.array && { array: ofData.array, by: 'the data' };
@@ -761,14 +767,13 @@ function CompanionLines({
         <FileLine>
           <FilePair marked={ofFile}>
             <NumberField
-              className="file-field file-value"
               value={value}
               valid={(each) => each >= 0}
               allowed="0 or more"
               label={`The ${name} of every value`}
               onChange={onValue}
             />
-            {unit && <span className="file-text">{unit}</span>}
+            {unit && <FileText>{unit}</FileText>}
           </FilePair>
         </FileLine>
       </>
@@ -820,19 +825,16 @@ function CompanionLines({
             </FilePair>
           )}
           {unit && found?.unit === null && (
-            <span
-              className="file-text"
-              title={`Its header has no unit: read in that of the data, ${unit}`}
-            >
+            <FileText title={`Its header has no unit: read in that of the data, ${unit}`}>
               no unit
-            </span>
+            </FileText>
           )}
         </FileLine>
       )}
       {unit && onUnit && isUnitUnread && (
         <FileLine>
           <FilePair label="unit" marked="error">
-            <span className="file-text file-unread">{found?.unit}</span>
+            <FileText bad>{found?.unit}</FileText>
             <Button
               kind="link"
               onClick={onUnit}
@@ -881,7 +883,8 @@ function RowSummary({
     [several && found && arrayLabel(found), plane].filter(Boolean).join(' · ') || undefined;
   return (
     <FileSummary
-      path={chosen.file}
+      name={chosen.file.split('/').pop()!}
+      title={chosen.file}
       array={array}
       fact={fact ?? (ofReading ? (headerFact ?? asked) : undefined)}
       marks={{ name: array === undefined ? ofFile : null, array: ofFile, fact: ofReading }}
@@ -901,14 +904,5 @@ function ValueSummary({
   unit: string | null | undefined;
 }) {
   const severity = useProblemsAt(path, true);
-  return (
-    <span className="file-sum" data-name={severity ?? undefined}>
-      <span className="file-sum-name">{value || '–'}</span>
-      {unit && (
-        <span className="file-sum-more">
-          <span className="file-sum-fact">{unit}</span>
-        </span>
-      )}
-    </span>
-  );
+  return <FileSummary name={value || '–'} fact={unit ?? undefined} marks={{ name: severity }} />;
 }

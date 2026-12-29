@@ -1,0 +1,141 @@
+@layer screens {
+  /* What a row reads, as text: the name of the file, and under it, smaller,
+     its array and how it is read, each cut, and in the colour of the worst
+     of its problems */
+  .summary {
+    display: grid;
+    min-width: 0;
+  }
+  .name {
+    font: var(--text-data);
+    line-height: 22px;
+    color: var(--fg);
+  }
+  .none {
+    font: var(--text-data);
+    line-height: 22px;
+    color: var(--muted);
+  }
+  .more {
+    display: flex;
+    min-width: 0;
+    font: var(--text-data-small);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .array {
+    flex: 0 1 auto;
+  }
+  .separator {
+    flex: none;
+    padding: 0 0.6ch;
+  }
+  .fact {
+    flex: 0 3 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .summary[data-name='error'] .name,
+  .summary[data-array='error'] .array,
+  .summary[data-fact='error'] .fact {
+    color: var(--err);
+  }
+  .summary[data-name='warning'] .name,
+  .summary[data-array='warning'] .array,
+  .summary[data-fact='warning'] .fact {
+    color: var(--warn);
+  }
+
+  /* What a row reads, as it is edited: lines of a fact each, of quiet text
+     that opens its menu, and of small controls, all of the height of a line.
+     A label and its control are never apart. */
+  .lines {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    min-width: 0;
+    min-height: 22px;
+  }
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100% + 5px);
+    min-width: 0;
+    height: 22px;
+    margin-left: -5px;
+    padding: 0 5px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--fg);
+    font: var(--text-data);
+    cursor: pointer;
+  }
+  .choice[data-small] {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+  .choice[data-words] {
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .choice:hover,
+  .choice[aria-expanded='true'] {
+    box-shadow: inset 0 0 0 1px var(--line2);
+    color: var(--fg);
+  }
+  .choiceText {
+    min-width: 0;
+  }
+  .choice[data-severity='error'] {
+    color: var(--err);
+  }
+  .choice[data-severity='warning'] {
+    color: var(--warn);
+  }
+  .pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .pair[data-wide] {
+    flex: 1 1 auto;
+  }
+  .pair[data-severity='error'] [data-part='segments'] {
+    box-shadow: 0 0 0 1px var(--err);
+  }
+  .pair[data-severity='warning'] [data-part='segments'] {
+    box-shadow: 0 0 0 1px var(--warn);
+  }
+  .pair [data-box] {
+    height: 22px;
+    font: var(--text-data-small);
+  }
+  .pair [data-box='number'] {
+    width: 110px;
+  }
+  .pair[data-severity='error'] [data-box] {
+    border-color: var(--err);
+  }
+  .pair[data-severity='warning'] [data-box] {
+    border-color: var(--warn);
+  }
+  .text {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+  .text[data-bad] {
+    color: var(--err);
+  }
+}

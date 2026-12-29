@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog, DialogActions } from '@/shared/ui/overlay/Dialog';
 import { Note } from '@/shared/ui/state/Note';
+import styles from './FilePicker.module.css';
 
 const WORKSPACE = '.';
 
@@ -36,10 +37,10 @@ export function FilePicker({
   const files = (listing.data?.files ?? []).filter((file) => file.data);
   return (
     <Dialog title={title} onClose={onClose}>
-      <div className="picker-path">
+      <div className={styles.path}>
         {folder === WORKSPACE ? 'Workspace/' : `Workspace/${folder}/`}
       </div>
-      <div className="picker-list">
+      <div className={styles.list}>
         {folder !== WORKSPACE && (
           <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />
         )}

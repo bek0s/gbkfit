@@ -1,0 +1,22 @@
+@layer screens {
+  .facts {
+    display: grid;
+    grid-template-columns: var(--named) minmax(0, 1fr);
+    gap: 4px 0;
+    margin: 0;
+  }
+  .facts dt {
+    font: var(--text-label);
+    color: var(--fg2);
+  }
+  .facts dd {
+    margin: 0;
+    min-width: 0;
+    font: var(--text-label);
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .facts + [data-part='note'] {
+    margin-top: 6px;
+  }
+}
