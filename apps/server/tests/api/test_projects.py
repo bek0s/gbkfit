@@ -211,6 +211,25 @@ def test_projects_are_renamed_and_deleted(client, root):
     assert paths(client) == ['studies/ngc1313']
 
 
+def test_a_project_is_found_under_any_name_that_it_can_have(client):
+    # Also under those of the folders of a project
+    for path in ('data', 'runs/first'):
+        client.post(
+            '/api/v1/projects', json=dict(path=path)).raise_for_status()
+    client.patch('/api/v1/projects/study', json=dict(
+        path='runs/data')).raise_for_status()
+    assert paths(client) == ['data', 'runs/data', 'runs/first']
+    # One in a folder that is not searched would not be found
+    for path in ('.lvhis', 'lvhis/.old/one', 'node_modules/one'):
+        for ask, project in (
+                (client.post, ''), (client.patch, '/data')):
+            response = ask(
+                f'/api/v1/projects{project}', json=dict(path=path))
+            assert response.status_code == 422
+            assert path in response.json()['detail']
+    assert paths(client) == ['data', 'runs/data', 'runs/first']
+
+
 def test_a_workspace_that_is_a_project_is_named_by_a_dot(root, token):
     # Which many clients drop from a path, also if it is sent as %2E
     server = Server(os.path.join(root, 'study'), LocalExecutor())

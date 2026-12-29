@@ -10066,7 +10066,7 @@
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "Without a part that is empty, `.` or `..`."
+            "description": "Without a part that is empty, `..`, hidden, `node_modules` or\n`__pycache__`."
           }
         },
         "additionalProperties": false,

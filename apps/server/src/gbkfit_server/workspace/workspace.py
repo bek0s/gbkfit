@@ -17,17 +17,13 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.errors import InUse, Invalid, NotFound, OtherFormat
 
 from .changes import ProjectChanged, RenamedPiece
+from .names import is_searched
 from .revisions import project_revision
 
 
 __all__ = [
     'Workspace'
 ]
-
-
-# The folders not searched for projects: of their data and runs, and
-# hidden ones
-_SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 
 
 class Workspace:
@@ -104,9 +100,7 @@ class Workspace:
                 found.append(self.relative(folder))
                 folders.clear()
                 continue
-            folders[:] = sorted(
-                name for name in folders
-                if name not in _SKIPPED and not name.startswith('.'))
+            folders[:] = sorted(filter(is_searched, folders))
         return sorted(found)
 
     def open_project(self, relative: str) -> gbkfit.project.Project:

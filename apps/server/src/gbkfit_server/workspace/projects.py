@@ -14,7 +14,7 @@ from gbkfit.tasks.migrate import migrate
 from gbkfit_server.errors import Exists, Invalid, input_errors, refusal
 from gbkfit_server.model import Model
 
-from .names import alternatives, check_name, temporary_beside
+from .names import alternatives, check_project_name, temporary_beside
 from .revisions import NOTES, check_revision, revision_of
 from .text_files import write_text
 from .workspace import Workspace
@@ -51,7 +51,10 @@ class ProjectName(Model):
 class ProjectPath(Model):
     """The folder of a project, in the workspace."""
     path: str
-    """Without a part that is empty, `.` or `..`."""
+    """
+    Without a part that is empty, `..`, hidden, `node_modules` or
+    `__pycache__`.
+    """
 
 
 class MigrationRequest(Model):
@@ -112,11 +115,11 @@ def create_project(workspace: Workspace, relative: str) -> None:
     Exists
         If the folder is a project.
     Invalid
-        If it is no name (see check_name) or in a project, or cannot be
-        made.
+        If it is no name (see check_project_name) or in a project, or
+        cannot be made.
     """
     try:
-        check_name(relative)
+        check_project_name(relative)
         path = workspace.path(relative)
         if (outer := gbkfit.project.find(path)) is not None:
             kind = Exists if outer.path == path else Invalid
@@ -141,14 +144,14 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
         If the project does not exist.
     Invalid
         If it is the workspace itself, or the new folder is no name
-        (see check_name) or in a project.
+        (see check_project_name) or in a project.
     Exists
         If the new folder does.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
         with input_errors():
-            check_name(to)
+            check_project_name(to)
         target = workspace.path(to)
         if project.path == workspace.root:
             raise Invalid("the workspace itself cannot move")
