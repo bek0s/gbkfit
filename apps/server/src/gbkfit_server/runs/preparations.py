@@ -9,7 +9,6 @@ import dataclasses
 import datetime
 import logging
 import os
-import shutil
 import uuid
 from collections.abc import Mapping
 from functools import partial
@@ -32,11 +31,18 @@ from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
 from gbkfit_server.errors import InUse, Invalid, NotFound, refusal
 from gbkfit_server.events import Publisher
 from gbkfit_server.model import Model, Options, Problem, Time
+from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
 from .executor import Execution, Executor
 from .jobs import Job, Jobs
+from .preparation_folders import (
+    make_folder,
+    preparation_folder,
+    remove_folder,
+    remove_folders_left,
+)
 from .requests import KnownRequests
 
 
@@ -106,14 +112,12 @@ class PreparationChanged(Model):
 @dataclasses.dataclass(eq=False)
 class _Work:
     """
-    A preparation as it is known, its job, the folder of its own that
-    its task writes into, the files there (absolute, by the options of
-    prep; see gbkfit.tasks.prep.PreparedFiles; None: none), and its
-    task.
+    A preparation as it is known, its job, its task, and the files that
+    this wrote and that are to be kept (in its folder, by the options of
+    prep; see gbkfit.tasks.prep.PreparedFiles; None: none).
     """
     known: Preparation
     job: Job
-    folder: Path
     execution: Execution
     written: gbkfit.tasks.prep.PreparedFiles | None = None
 
@@ -151,6 +155,8 @@ class Preparations:
         self._works: dict[str, _Work] = {}
         self._asked = KnownRequests[PreparationRequest, _Work](self._start)
         self._turns = asyncio.Semaphore()
+        # Held while files are kept: they are not kept twice
+        self._keeping = asyncio.Lock()
 
     def all(self) -> tuple[Preparation, ...]:
         """Return the preparations, the oldest first."""
@@ -198,8 +204,9 @@ class Preparations:
         with workspace.writing(request.project):
             project = workspace.open_project(request.project)
             options = _checked(workspace, request.task, request.options)
-            folder = Path(project.path, 'data', f'.prep-{id_}')
+            folder = preparation_folder(project.path, id_)
             files = map(workspace.path, _files_of(request))
+            make_folder(folder)
             work = _Work(
                 Preparation(
                     id=id_, order=0, project=workspace.relative(project.path),
@@ -209,7 +216,6 @@ class Preparations:
                     log_end=''),
                 Job('preparation', id_, (str(folder), *files),
                     do=partial(self._run, id_), stop=partial(self.stop, id_)),
-                folder,
                 Execution(
                     self._executor, request.task, options | dict(
                         output_dir=str(folder), if_exists='overwrite'),
@@ -249,37 +255,45 @@ class Preparations:
         work = self._work(id_)
         if work.is_going:
             raise InUse(f"the preparation {id_} is waiting or running")
-        if not work.known.is_preview or work.written is None:
-            raise Invalid(
-                f"the preparation {id_} is not a preview whose files are "
-                f"there (complete, and not removed)")
-        # Not to be kept again meanwhile
-        written, work.written = work.written, None
-        try:
-            files = await self._kept(work, written)
-        except OSError as e:
-            raise refusal(e, f"cannot keep the prepared files: {e}") from e
-        self._change(work, is_preview=False, files=files)
+        async with self._keeping:
+            if not work.known.is_preview or work.written is None:
+                raise Invalid(
+                    f"the preparation {id_} is not a preview whose files are "
+                    f"there (complete, and not removed)")
+            try:
+                files = await self._kept(work, work.written)
+            except OSError as e:
+                raise refusal(
+                    e, f"cannot keep the prepared files: {e}") from e
+            self._change(work, is_preview=False, files=files)
+            self._remove(work)
         return work.known
+
+    def follow(self, event: ProjectChanged) -> None:
+        """Have the preparations of a project move, or go, with it."""
+        def moved(file: str) -> str:
+            return event.project + file.removeprefix(str(event.moved_from))
+
+        for work in self._works.values():
+            known = work.known
+            if known.project == event.moved_from:
+                self._change(
+                    work, project=event.project, files=tuple(
+                        files.with_paths(moved) for files in known.files))
+            elif known.project == event.project and event.revision is None \
+                    and work.written is not None:
+                work.written = None
+                self._change(work, files=())
 
     async def __aenter__(self) -> Preparations:
         # In the event loop: nobody is served yet
-        self._clear_previews()
+        for project in self._workspace.projects():
+            remove_folders_left(self._workspace.path(project))
         return self
 
     async def __aexit__(self, *_: object) -> None:
         for work in self._works.values():
-            shutil.rmtree(work.folder, ignore_errors=True)
-
-    def _clear_previews(self) -> None:
-        """
-        Remove the previews that a server which did not close has left
-        in the projects.
-        """
-        for project in self._workspace.projects():
-            data = Path(self._workspace.path(project), 'data')
-            for folder in data.glob('.prep-*'):
-                shutil.rmtree(folder, ignore_errors=True)
+            self._remove(work)
 
     def _work(self, id_: str) -> _Work:
         """Return the preparation of an id; raise NotFound."""
@@ -291,53 +305,67 @@ class Preparations:
         """Do a preparation to its end, whatever happens."""
         work = self._work(id_)
         self._change(work, state='running', started=_now())
-        try:
-            await self._prepare(work)
-        except OSError as e:
-            self._end(work, 'failed', problem=str(e))
-        except Exception as e:  # noqa: BLE001
-            _log.exception("%s failed", work.known.task)
-            self._end(work, 'failed', problem=error_message(e))
-
-    async def _prepare(self, work: _Work) -> None:
-        """Run the task to its end, and keep its files."""
         ended = await work.execution.run()
-        if work.execution.is_stopped or ended.problem is not None:
-            shutil.rmtree(work.folder, ignore_errors=True)
-            self._end(
-                work, 'cancelled' if work.execution.is_stopped else 'failed',
-                problem=None if work.execution.is_stopped else ended.problem,
-                log_end=ended.log_end)
+        if work.execution.is_stopped:
+            self._end(work, 'cancelled', log_end=ended.log_end)
             return
-        if work.known.is_preview:
-            work.written = ended.result
-            files = prepared_files(ended.result, self._workspace.relative)
-            self._prune_previews(work.known.project)
-        else:
+        problem = ended.problem
+        if problem is None:
             try:
-                files = await self._kept(work, ended.result)
+                files = await self._files_written(work, ended.result)
             except (Invalid, OSError) as e:
+                problem = f"cannot keep the prepared files: {e}"
+            except Exception as e:  # noqa: BLE001
+                _log.exception("%s failed", work.known.task)
+                problem = error_message(e)
+            else:
                 self._end(
-                    work, 'failed', log_end=ended.log_end,
-                    problem=f"cannot keep the prepared files: {e}")
+                    work, 'complete', files=files, log_end=ended.log_end)
                 return
-        self._end(work, 'complete', files=files, log_end=ended.log_end)
+        self._end(work, 'failed', problem=problem, log_end=ended.log_end)
+
+    async def _files_written(
+            self, work: _Work, result: gbkfit.tasks.prep.PreparedFiles
+    ) -> tuple[PreparedFiles, ...]:
+        """
+        Return the files that a task wrote (as it returned them): of a
+        preview, where they are to be kept, else in the folder data of
+        the project.
+        """
+        folder = self._folder(work)
+        written = with_files(
+            result, gbkfit.tasks.prep.PreparedFiles,
+            lambda path: os.path.relpath(path, folder))
+        if not work.known.is_preview:
+            return await self._kept(work, written)
+        work.written = written
+        self._prune_previews(work.known.project)
+        return prepared_files(result, self._workspace.relative)
 
     async def _kept(
             self, work: _Work, written: gbkfit.tasks.prep.PreparedFiles
     ) -> tuple[PreparedFiles, ...]:
         """
-        Move the files that a task wrote, with the record of how, to the
-        folder data of the project (see keep_prepared), remove the
-        folder they were in, and return them there.
+        Keep the files of the folder of a preparation, with the record
+        of how they were made, in the folder data of the project (see
+        keep_prepared), and return them there.
         """
-        try:
-            kept = await asyncio.to_thread(
-                keep_prepared, self._workspace, written,
-                str(work.folder.parent))
-        finally:
-            shutil.rmtree(work.folder, ignore_errors=True)
-        return prepared_files(kept)
+        folder = self._folder(work)
+        files = with_files(
+            written, gbkfit.tasks.prep.PreparedFiles,
+            lambda name: str(folder / name))
+        return prepared_files(await asyncio.to_thread(
+            keep_prepared, self._workspace, files, str(folder.parent)))
+
+    def _folder(self, work: _Work) -> Path:
+        """Return the folder that a preparation writes in."""
+        return preparation_folder(
+            self._workspace.path(work.known.project), work.known.id)
+
+    def _remove(self, work: _Work) -> None:
+        """Remove the folder of a preparation, with its files there."""
+        remove_folder(self._folder(work))
+        work.written = None
 
     def _prune_previews(self, project: str) -> None:
         """
@@ -348,15 +376,19 @@ class Preparations:
             work for work in self._works.values()
             if work.known.project == project and work.written is not None]
         for work in previews[:-_PREVIEWS]:
-            shutil.rmtree(work.folder, ignore_errors=True)
-            work.written = None
+            self._remove(work)
             self._change(work, files=())
 
     def _end(
             self, work: _Work,
             state: Literal['complete', 'failed', 'cancelled'], **more: Any
     ) -> None:
-        """End a preparation in a state."""
+        """
+        End a preparation in a state; only the files of a preview are
+        still to be kept.
+        """
+        if work.written is None:
+            self._remove(work)
         self._change(work, state=state, ended=_now(), **more)
 
     def _change(self, work: _Work, **changes: Any) -> None:

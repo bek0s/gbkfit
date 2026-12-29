@@ -1,6 +1,7 @@
 """
 The tasks of the library that the server runs, in processes of their own
-(see executor): fits, and preparations of data (see preparations).
+(see executor): fits, and preparations of data (see preparations, and
+preparation_folders for where they write).
 
 The runs of fits are known whoever started them (see known), by their
 files (see files). They are started, stopped, resumed and deleted (see

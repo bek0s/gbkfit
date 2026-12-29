@@ -1,15 +1,23 @@
 """When the preparations start, and how they end."""
 
 import asyncio
+import json
+import pathlib
 
 import pytest
 
 from gbkfit_server.errors import Invalid
 from gbkfit_server.runs.models import StartRun
+from gbkfit_server.runs.preparation_folders import make_folder
 from gbkfit_server.runs.preparations import PreparationRequest
 from gbkfit_server.server import Server
 
-from stand_ins import HeldExecutor, KilledProcess, StartingExecutor
+from stand_ins import (
+    HeldExecutor,
+    KilledProcess,
+    StartingExecutor,
+    ended_process,
+)
 from waiting import until
 
 
@@ -98,3 +106,34 @@ def test_one_whose_process_is_killed_says_so(root):
     assert failed.problem == (
         "killed by the system (SIGKILL): most often, out of memory")
     assert failed.log_end == 'fitting'
+
+
+def test_a_server_leaves_the_files_of_another_that_runs(root):
+    # Two on one folder of projects: a preparation of the first goes on
+    # as the second starts, and as this ends
+    async def main():
+        first = Server(root, HeldExecutor())
+        data = pathlib.Path(root, 'study/data')
+        async with first.running():
+            await first.preparations.start(asked('a'))
+            await until(lambda: states(first) == ['running'])
+            [folder] = data.glob('.prep-*')
+            async with Server(root, HeldExecutor()).running():
+                assert folder.exists()
+            assert folder.exists()
+        assert not folder.exists()
+        # What one that was killed has left goes; of one on another
+        # machine it is not known
+        for name, change in (
+                ('killed', dict(number=ended_process())),
+                ('elsewhere', dict(machine='elsewhere'))):
+            left = data / f'.prep-{name}'
+            make_folder(left)
+            file = left / 'server.json'
+            file.write_text(json.dumps(
+                json.loads(file.read_text(encoding='utf-8')) | change),
+                encoding='utf-8')
+        async with Server(root, HeldExecutor()).running():
+            return [folder.name for folder in data.glob('.prep-*')]
+
+    assert asyncio.run(main()) == ['.prep-elsewhere']

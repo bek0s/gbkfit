@@ -257,7 +257,12 @@ class Server:
         did.
         """
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(self.events.publish, event)
+            self._loop.call_soon_threadsafe(self._tell_of_project, event)
+
+    def _tell_of_project(self, event: ProjectChanged) -> None:
+        """Tell the clients that a project was written in."""
+        self.preparations.follow(event)
+        self.events.publish(event)
 
     async def _release(self) -> None:
         """Release what nothing uses."""

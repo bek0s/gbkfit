@@ -1,5 +1,6 @@
 """The preparations of files of data for a project."""
 
+import errno
 import os
 import pathlib
 import time
@@ -98,6 +99,69 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
     client.patch('/api/v1/projects/study', json=dict(path='moved'))
     record = record_of(client, 'moved/data/prep_image.fits')
     assert record['options']['file_d'] == 'moved/data/image.fits'
+
+
+@pytest.fixture
+def preview(folder, prepare):
+    """A preview of two files, not kept yet."""
+    fits.HDUList([fits.PrimaryHDU(np.ones((3, 4), np.float32), IMAGE),
+                  fits.ImageHDU(np.ones((3, 4), np.float32), name='ERR')
+                  ]).writeto(folder / 'image.fits')
+    return prepare('prep_pixel_brightness', options_of(
+        file_d='study/data/image.fits',
+        file_e=dict(file='study/data/image.fits', hdu='ERR')),
+        is_preview=True)
+
+
+def test_a_preview_that_could_not_be_kept_can_be_kept_again(
+        client, root, folder, preview, monkeypatch):
+    keep = f'/api/v1/preparations/{preview.id}/keep'
+    replace, kept = os.replace, []
+
+    def full(source, target):
+        # The disk has room for the first file only
+        if str(target).endswith('.fits'):
+            kept.append(target)
+            if len(kept) > 1:
+                raise OSError(errno.ENOSPC, "no space left")
+        replace(source, target)
+    with monkeypatch.context() as patched:
+        patched.setattr(os, 'replace', full)
+        assert client.post(keep).json()['type'] == 'unavailable'
+    [files] = client.get(f'/api/v1/preparations/{preview.id}').json()['files']
+    assert files['data'] == preview.files[0].data
+    assert pathlib.Path(root, files['data']).exists()
+    [files] = client.post(keep).json()['files']
+    assert (files['data'], files['error']) == (
+        'study/data/prep_image.fits', 'study/data/prep_image_error.fits')
+    assert sorted(os.listdir(folder)) == [
+        'image.fits', 'prep_image.fits', 'prep_image.json',
+        'prep_image_error.fits']
+    # What is written into one is not in the other
+    assert os.stat(folder / 'prep_image.fits').st_nlink == 1
+
+
+def test_a_preview_goes_with_its_project(client, root, preview):
+    client.patch('/api/v1/projects/study', json=dict(path='moved'))
+    path = f'/api/v1/preparations/{preview.id}'
+    moved = client.get(path).json()
+    assert moved['project'] == 'moved' and moved['order'] > preview.order
+    [files] = moved['files']
+    assert files['data'] == preview.files[0].data.replace('study', 'moved')
+    assert pathlib.Path(root, files['data']).exists()
+    [files] = client.post(f'{path}/keep').json()['files']
+    assert files['data'] == 'moved/data/prep_image.fits'
+    # Also once it is kept
+    client.patch('/api/v1/projects/moved', json=dict(path='again'))
+    assert client.get(path).json()['files'][0]['data'] \
+        == 'again/data/prep_image.fits'
+
+
+def test_a_preview_is_gone_with_its_project(client, preview):
+    assert client.delete('/api/v1/projects/study').status_code == 204
+    path = f'/api/v1/preparations/{preview.id}'
+    assert client.get(path).json()['files'] == []
+    assert client.post(f'{path}/keep').status_code == 422
 
 
 def test_previews_not_kept_are_removed_as_newer_ones_end(

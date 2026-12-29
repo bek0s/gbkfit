@@ -60,6 +60,12 @@ class PreparedFiles(Model):
     mask: str | None
     footprint: str | None
 
+    def with_paths(self, change: Callable[[str], str]) -> PreparedFiles:
+        """Return the same files by other paths."""
+        return PreparedFiles.model_validate({
+            role: None if path is None else change(path)
+            for role, path in self})
+
 
 class PreparationRecord(Model):
     """How files of data were prepared, by the server or elsewhere."""

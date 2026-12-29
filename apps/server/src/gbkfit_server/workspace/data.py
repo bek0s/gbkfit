@@ -302,33 +302,34 @@ def keep_prepared(
         workspace: Workspace, files: PreparedFiles, folder: str
 ) -> PreparedFiles:
     """
-    Move the files that a task of prep wrote (files, as it returned
-    them) into a folder, each as _keep_data keeps it, with the record
-    of how they were prepared (see gbkfit.tasks.prep.Preparation)
-    following them, and return their paths.
+    Keep the files that a task of prep wrote (files, as it returned
+    them) in a folder, each as _keep_data keeps it, with the record of
+    how they were prepared (see gbkfit.tasks.prep.Preparation) following
+    them, and return their paths there. They are left where they were:
+    if one cannot be kept, all can be again.
     """
     data = files['file_d']
     preparation = read_preparation(
         data if isinstance(data, str)
         else next(file for file in data if file is not None))
-    moved = {}
+    paths = {}
 
     def keep(path: str) -> str:
         relative = _keep_data(workspace, path, folder)
-        moved[os.path.abspath(path)] = workspace.path(relative)
+        paths[os.path.abspath(path)] = workspace.path(relative)
         return relative
     with workspace.locked(folder):
         kept = with_files(files, PreparedFiles, keep)
         if preparation is not None:
             write_preparation(
-                preparation.with_paths(lambda path: moved.get(path, path)))
+                preparation.with_paths(lambda path: paths.get(path, path)))
     return kept
 
 
 def _keep_data(workspace: Workspace, filename: str, folder: str) -> str:
     """
-    Move a new file of data (e.g. one that prep wrote) into a
-    folder, by its name, as imported files are kept (see _keep), and
+    Keep a new file of data (one that prep wrote) in a folder of its
+    disk, by its name, as imported files are kept (see _keep), and
     return its path.
 
     Raises
@@ -338,7 +339,15 @@ def _keep_data(workspace: Workspace, filename: str, folder: str) -> str:
     """
     name = Path(filename).name
     temporary = _temporary_data(Path(folder), name)
-    os.replace(filename, temporary)
+    try:
+        try:
+            # A second name of the file: a cube takes long to copy
+            os.link(filename, temporary)
+        except OSError:
+            shutil.copyfile(filename, temporary)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
     return _keep(workspace, temporary, name)
 
 
