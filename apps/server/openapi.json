@@ -8367,7 +8367,7 @@
                 "type": "null"
               }
             ],
-            "description": "As measured; null: a point."
+            "description": "null: a point."
           }
         },
         "type": "object",
@@ -8414,7 +8414,7 @@
           "position_angle"
         ],
         "title": "PSFWidth",
-        "description": "The full widths at half maximum of a PSF."
+        "description": "The full widths at half maximum of a PSF: those that it is given by,\nor else as they are measured on its pixels."
       },
       "PV": {
         "properties": {

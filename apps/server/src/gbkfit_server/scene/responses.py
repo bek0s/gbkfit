@@ -18,7 +18,7 @@ from gbkfit.instrument.lsfs import (
     UnitChannel,
     VelocityChannel,
 )
-from gbkfit.instrument.psfs import PSF
+from gbkfit.instrument.psfs import PSF, PSFGGauss, PSFMoffat
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Point
 
@@ -58,7 +58,7 @@ _ZOOM = 16
 _TRIES = 30
 
 # How many times finer than its own scale a PSF is drawn to measure its
-# widths (see psf_width)
+# widths (see _measured_width)
 _FINER = 3
 
 
@@ -113,11 +113,8 @@ def draw_psf(psf: PSF, pixel_scale: Point | None = None) -> PSFDrawing:
 def psf_width(psf: PSF) -> PSFWidth | None:
     """
     Return the full widths at half maximum of a PSF along its major and
-    minor axes, as measured: those of the ellipse of the second moments
-    of the region above half its peak, drawn on pixels _FINER times
-    finer than those of its own scale (for a filled ellipse, the
-    variance along an axis is a quarter of the square of its semi-axis).
-    It is round to 1%. A point has none.
+    minor axes: those that it is of, or else as they are measured on its
+    pixels. A point has none.
 
     Raises
     ------
@@ -130,6 +127,36 @@ def psf_width(psf: PSF) -> PSFWidth | None:
     # A point
     except ValueError:
         return None
+    return _given_width(psf) or _measured_width(psf)
+
+
+def _given_width(psf: PSF) -> PSFWidth | None:
+    """
+    Return the widths that a PSF is of: those of a Gaussian, or the
+    options of another; None if it is given by none (e.g. an image).
+    """
+    if (beam := psf.exact_beam()) is not None:
+        major, minor = float(beam.bmaj), float(beam.bmin)
+        angle = float(beam.bpa)
+    elif isinstance(psf, (PSFGGauss, PSFMoffat)) \
+            and 'fwhm' in (options := psf.dump()):
+        major, minor = options['fwhm'], options['fwhm'] * options['ratio']
+        angle = options['posa']
+    else:
+        return None
+    return PSFWidth(
+        fwhm_major=major, fwhm_minor=minor,
+        position_angle=None if minor == major else angle % 180)
+
+
+def _measured_width(psf: PSF) -> PSFWidth:
+    """
+    Return the widths of a PSF as measured: those of the ellipse of the
+    second moments of the region above half its peak, drawn on pixels
+    _FINER times finer than those of its own scale (for a filled
+    ellipse, the variance along an axis is a quarter of the square of
+    its semi-axis). It is round to 1%.
+    """
     with input_errors(lambda e: f"cannot draw the PSF: {e}"):
         step = _own_scale(psf) / _FINER
         values = psf.asarray((step, step), _size_at_most(psf, (step, step)))

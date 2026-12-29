@@ -54,7 +54,7 @@ class PSFView(Arrays):
     fwhm: float | None
     """Of the round Gaussian of that area, arcsec; null: a point."""
     width: PSFWidth | None
-    """As measured; null: a point."""
+    """null: a point."""
 
 
 class LSFRequest(Draft):

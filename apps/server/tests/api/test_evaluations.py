@@ -218,9 +218,8 @@ def test_an_observation_gives_its_psf_and_its_rotation(client):
     beam = dict(type='gauss', bmaj=6, bmin=3, bpa=30)
     for instrument, width in (
             (dict(psf=beam), dict(
-                fwhm_major=pytest.approx(6, rel=0.01),
-                fwhm_minor=pytest.approx(3, rel=0.01),
-                position_angle=pytest.approx(30, rel=0.01))),
+                fwhm_major=pytest.approx(6), fwhm_minor=pytest.approx(3),
+                position_angle=30)),
             ({}, None)):
         info, _ = evaluated(client, through(dict(
             type='pixel_brightness', size=[16, 16], step=2, rota=20,

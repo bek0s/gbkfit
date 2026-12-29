@@ -99,7 +99,10 @@ class Beam(Model):
 
 
 class PSFWidth(Model):
-    """The full widths at half maximum of a PSF."""
+    """
+    The full widths at half maximum of a PSF: those that it is given by,
+    or else as they are measured on its pixels.
+    """
     fwhm_major: float
     """arcsec"""
     fwhm_minor: float

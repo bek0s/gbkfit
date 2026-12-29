@@ -29,14 +29,8 @@ def test_a_psf_is_drawn_with_its_widths(client, root):
     fwhm = 2 * np.sqrt(2 * np.log(2))
     assert header['fwhm'] == pytest.approx(fwhm)
     assert header['width'] == dict(
-        fwhm_major=pytest.approx(fwhm, rel=0.01),
-        fwhm_minor=pytest.approx(fwhm, rel=0.01), position_angle=None)
-    # Of an elliptical one, its widths along its axes, and its angle
-    header, _ = drawn_psf(client, dict(type='gauss', bmaj=6, bmin=3, bpa=30))
-    assert header['width'] == dict(
-        fwhm_major=pytest.approx(6, rel=0.01),
-        fwhm_minor=pytest.approx(3, rel=0.01),
-        position_angle=pytest.approx(30, rel=0.01))
+        fwhm_major=pytest.approx(fwhm), fwhm_minor=pytest.approx(fwhm),
+        position_angle=None)
     # On the pixels of data
     header, values = drawn_psf(
         client, dict(type='gauss', sigma=1.0), pixel_scale=[0.5, 0.5])
@@ -111,10 +105,29 @@ def test_an_lsf_is_not_drawn_on_channels_that_do_not_go_with_it(
     assert message in response.json()['detail']
 
 
+@pytest.mark.parametrize('options, major, minor, angle, precision', [
+    # Those that it is given by
+    (dict(type='gauss', bmaj=85.8, bmin=60.83, bpa=5.74),
+     85.8, 60.83, 5.74, 1e-9),
+    (dict(type='moffat', fwhm=3, beta=2.5, ratio=0.6, posa=200),
+     3, 1.8, 20, 1e-9),
+    # Measured, of one given by none: two Gaussians one after the other,
+    # whose variances add up
+    (dict(type='convolution', psfs=[
+        dict(type='gauss', bmaj=4, bmin=3, bpa=20), dict(type='gauss', fwhm=3)
+     ]), 5, 18 ** 0.5, 20, 0.05)])
+def test_the_widths_of_a_psf_are_those_along_its_axes(
+        client, options, major, minor, angle, precision):
+    assert described(client, 'psf', options)['width'] == dict(
+        fwhm_major=pytest.approx(major, rel=precision),
+        fwhm_minor=pytest.approx(minor, rel=precision),
+        position_angle=pytest.approx(angle, rel=precision))
+
+
 def test_a_psf_is_described(client):
     info = described(client, 'psf', dict(type='gauss', sigma=1.5))
     assert info['problems'] == [] and info['width_problem'] is None
-    assert info['width']['fwhm_major'] == pytest.approx(3.53, rel=0.01)
+    assert info['width']['fwhm_major'] == pytest.approx(3.5322, abs=1e-4)
     # One with an error has none
     info = described(client, 'psf', dict(type='gauss', sigma=-2))
     [problem] = info['problems']
