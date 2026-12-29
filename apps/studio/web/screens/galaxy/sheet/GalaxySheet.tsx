@@ -85,6 +85,7 @@ import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/lib/sky';
+import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { TextLines } from '@/shared/ui/field/Box';
@@ -2572,7 +2573,7 @@ function LinesLine({
 }) {
   const catalogue = (useLines().data ?? []).map(({ name, rest }) => ({
     name,
-    rest: `${significant(rest.value, 7)} ${rest.unit}`,
+    rest: `${significant(rest.value, 7)} ${unitText(rest.unit)}`,
   }));
   const lines = lineList(value);
   const named = lines.map(lineName);
