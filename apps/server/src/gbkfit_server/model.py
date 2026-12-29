@@ -3,20 +3,17 @@ The base of the shapes of the contract, and those that they share: what
 clients send and what the server answers (see api/contract.py).
 """
 
+import dataclasses
 from collections.abc import Collection
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
-from pydantic import (
-    AfterValidator,
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    WithJsonSchema,
-)
+from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic_core import CoreSchema, core_schema
 
 
 __all__ = [
     'Model',
+    'OneOf',
     'OptionPath',
     'Options',
     'Point',
@@ -24,8 +21,7 @@ __all__ = [
     'Quantity',
     'Series',
     'Time',
-    'Unit',
-    'word_of'
+    'Unit'
 ]
 
 
@@ -59,18 +55,18 @@ type Series = tuple[float | None, ...]
 type Point = tuple[float, float]
 
 
-def word_of(words: Collection[str]) -> Any:
+@dataclasses.dataclass(frozen=True)
+class OneOf:
     """
-    Return the type of a word of a list that the library keeps, which
-    the contract then gives (e.g. of the families of the fitters).
+    What a text is, in its type: a word of a list that the library
+    keeps, which the contract then gives.
+
+        type FitterFamily = Annotated[str, OneOf(FITTER_FAMILY_TITLES)]
     """
-    def check(word: str) -> str:
-        if word not in words:
-            raise ValueError(f"must be one of {', '.join(words)}")
-        return word
-    return Annotated[
-        str, AfterValidator(check),
-        WithJsonSchema(dict(type='string', enum=list(words)))]
+    words: Collection[str]
+
+    def __get_pydantic_core_schema__(self, *_: Any) -> CoreSchema:
+        return core_schema.literal_schema(list(self.words))
 
 
 class Quantity(Model):

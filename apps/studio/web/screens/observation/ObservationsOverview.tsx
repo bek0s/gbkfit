@@ -11,6 +11,7 @@
 // library finds them (of an observation, alone), all of them on hover. A
 // click on the head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
+import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
 import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
 import type { BlockFolder } from '@/entities/project/blockKinds';
@@ -39,7 +40,6 @@ import {
   usePiece,
   useProject,
   usePsfView,
-  useSchema,
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
@@ -91,7 +91,7 @@ export function ObservationsOverview() {
   const { screen } = usePlace();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   const folder = tab.key;

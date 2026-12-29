@@ -28,6 +28,7 @@ import {
   type RunEntry,
 } from '@/entities/fit/runs';
 import { comparedRuns } from '@/entities/fit/shownRuns';
+import { useDefs, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
@@ -48,7 +49,6 @@ import { fitterOptionsText } from '@/features/options/fitterOptions';
 import {
   useBlockPath,
   useDevices,
-  useFitterKinds,
   useFitterProblems,
   useEndPause,
   usePiece,
@@ -57,7 +57,6 @@ import {
   useReferences,
   useRun,
   useRunProgress,
-  useSchema,
   useSetupDescription,
   useSubmitJob,
   type FitReport,
@@ -130,7 +129,7 @@ const FIT_COLUMNS: Column[] = [
 ];
 
 export function FitTable({ project, fits }: { project: string; fits: string[] }) {
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   const info = useProject(project).data;
   // (the times of the pieces of the project: a recipe that names one
   // changes as it changes)
@@ -485,8 +484,8 @@ function FitterTable({
   names: string[];
   modified: Record<string, string>;
 }) {
-  const defs = useSchema().data?.$defs as Defs | undefined;
-  const kinds = useFitterKinds().data ?? [];
+  const defs = useDefs();
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
   return (
     <BlockTable id="fitters" columns={FITTER_COLUMNS} names={names} none="No fitters yet">
       {(row) => (

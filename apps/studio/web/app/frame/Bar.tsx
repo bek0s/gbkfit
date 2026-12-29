@@ -4,6 +4,7 @@
 // its name (put there by its screen, see ScreenHead); in the middle back
 // and forward, Go to and New; at the right the actions of the screen.
 import type { ReactNode } from 'react';
+import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { BLOCK_KINDS, foldersOf, type BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf, sectionOf } from '@/entities/project/navigation';
@@ -13,7 +14,7 @@ import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
 import type { ProjectInfo } from '@/shared/api/contract';
-import { usePieceFolders, useProject, useSchema } from '@/shared/api/queries';
+import { useProject } from '@/shared/api/queries';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
@@ -96,8 +97,8 @@ function SectionTitle() {
 function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
-  const family = usePieceFolders().data?.find((each) => each.name === folder)?.family;
+  const defs = useDefs();
+  const family = useLibrary().data?.piece_folders.find((each) => each.name === folder)?.family;
   const { many } = BLOCK_KINDS[folder];
   const names = info?.pieces[folder] ?? [];
   const entries: MenuEntry[] = [
@@ -131,7 +132,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
 }
 
 // What a block of the menu is, in a word or two (none where its name says
-// enough): a member of a family (e.g. a PSF; see usePieceFolders) its
+// enough): a member of a family (e.g. a PSF; see useLibrary) its
 // type, a fit how its latest run went
 function detailOf(
   folder: BlockFolder,

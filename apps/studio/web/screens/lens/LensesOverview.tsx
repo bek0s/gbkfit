@@ -8,6 +8,7 @@
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
+import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { useProjectPath } from '@/entities/project/place';
 import {
@@ -21,13 +22,7 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import {
-  useBlockPath,
-  useLensDescription,
-  usePiece,
-  useProject,
-  useSchema,
-} from '@/shared/api/queries';
+import { useBlockPath, useLensDescription, usePiece, useProject } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 
@@ -43,7 +38,7 @@ const COLUMNS: Column[] = [
 export function LensesOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   return (
     <section className="screen">
       <BlockTable

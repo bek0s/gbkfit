@@ -16,13 +16,8 @@ import {
   type ResultValue,
 } from '@/entities/fit/resultValues';
 import type { FitRun } from '@/entities/fit/run';
-import type { Defs } from '@/entities/library/schema';
-import {
-  useCurvesOfGalaxies,
-  useSchema,
-  useSetupDescriptions,
-  useSetupObserved,
-} from '@/shared/api/queries';
+import { useDefs } from '@/entities/library/queries';
+import { useCurvesOfGalaxies, useSetupDescriptions, useSetupObserved } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
@@ -44,7 +39,7 @@ export interface RunResult {
 // that it runs has the parameters; those of the fit, which its runs share,
 // until the library has described it)
 export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult {
-  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const defs = useDefs();
   const recipe = run?.isRunning ? run.config : (run?.best ?? null);
   const path = (run?.isRunning ? run.pathOf('config') : run?.bestPath) ?? null;
   const [facts] = useParamFacts([path]);

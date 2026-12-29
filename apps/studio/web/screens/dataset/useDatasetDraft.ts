@@ -29,7 +29,8 @@ import {
   type Spectral,
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { titleOf, type Defs } from '@/entities/library/schema';
+import { useDefs } from '@/entities/library/queries';
+import { titleOf } from '@/entities/library/schema';
 import { useHistory } from '@/features/drafts/useHistory';
 import type { ArrayInfo } from '@/shared/api/contract';
 import {
@@ -37,7 +38,6 @@ import {
   useDatasetValuesCheck,
   useDescriptions,
   useJob,
-  useSchema,
   useSubmitJob,
   type Reading,
 } from '@/shared/api/queries';
@@ -47,7 +47,7 @@ import { isSame } from '@/shared/lib/same';
 // The library's title of a type of dataset (e.g. "Pixel spectra (cube)");
 // null of none
 export function useDatasetTitle(type: unknown): string | null {
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   return typeof type === 'string' ? titleOf(defs, 'dataset', type) : null;
 }
 

@@ -1,5 +1,5 @@
 // The types of the components of a galaxy as the library describes them
-// (see the server's /components and /schema): the parts of each type in
+// (see the server's /library): the parts of each type in
 // the order people read them (e.g. its rings, its density with its
 // heights, its velocity), what each part is (one item of a family or a
 // list of them, or options of their own, e.g. the rings), whether it can
@@ -14,21 +14,8 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
+import type { ComponentType } from '@/shared/api/contract';
 import { lineList, lineName } from './components';
-
-// A type of component, as the server gives it
-interface ComponentType {
-  // Its role and its shape, the two halves of its type, with their titles
-  // (e.g. 'line', 'Lines'; 'thick_disk', 'Thick disk')
-  role: string;
-  role_title: string;
-  shape: string;
-  shape_title: string;
-  parts: { option: string; heights?: string | null }[];
-  traits: Record<string, string[]>;
-  directions: string[];
-  dispersion_directions: string[];
-}
 
 export type ComponentTypes = Record<string, ComponentType>;
 
@@ -128,7 +115,7 @@ export function partsOfType(
   const kind = types[type];
   if (!member || !kind) return [];
   return kind.parts
-    .map((p) => partOf(defs, member, p.option, kind, p.heights ?? null))
+    .map((p) => partOf(defs, member, p.option, kind, p.heights))
     .filter((p): p is PartInfo => p !== null);
 }
 

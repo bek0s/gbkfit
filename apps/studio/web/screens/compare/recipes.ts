@@ -4,6 +4,7 @@
 // same (their starts, limits, priors, and which are free).
 import { useMemo } from 'react';
 import { plainText } from '@/entities/fit/changes';
+import { useDefs } from '@/entities/library/queries';
 import {
   choicesOf,
   isObject,
@@ -15,7 +16,7 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
-import { usePieces, useRunProductTexts, useRuns, useSchema } from '@/shared/api/queries';
+import { usePieces, useRunProductTexts, useRuns } from '@/shared/api/queries';
 import type { CompareResult } from './results';
 
 interface Difference {
@@ -39,7 +40,7 @@ const PIECES = [
 ] as const;
 
 export function useDifferences(results: CompareResult[]): Difference[] {
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   const runs = results.map((result) => result.run);
   const configs = usePieces(
     useRuns(runs).map((manifest, i) => {

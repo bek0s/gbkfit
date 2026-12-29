@@ -1046,27 +1046,6 @@ function forgetRuns(client: QueryClient, project: string, runs: string[]) {
   client.invalidateQueries({ queryKey: ['fitted', project] });
 }
 
-// The JSON Schema of the configurations of GBKFIT (see the server's
-// /schema), which the forms of the blocks are made of; it changes with
-// the library alone
-export function useSchema() {
-  return useQuery({
-    queryKey: ['schema'],
-    staleTime: Infinity,
-    queryFn: () => call('get', '/schema'),
-  });
-}
-
-// The folders of the pieces and setups of projects, each with the family
-// of its pieces in the schema, if any (see the server's /piece-folders)
-export function usePieceFolders() {
-  return useQuery({
-    queryKey: ['piece-folders'],
-    staleTime: Infinity,
-    queryFn: () => call('get', '/piece-folders'),
-  });
-}
-
 // The emission lines of the catalogue of GBKFIT ({name, rest}; see the
 // server's /lines), which emissions name
 export function useLines() {
@@ -1104,29 +1083,6 @@ export function useLineVelocities(near: string | null, medium: Medium | null) {
     staleTime: Infinity,
     queryFn: () =>
       call('get', '/lines', { query: { near: near ?? '', ...(medium ? { medium } : {}) } }),
-  });
-}
-
-// The types of components (see the server's /components), in the order of
-// the library: by its type, its parts in the order people read them, and
-// the traits it takes (the types of its traits of each kind, e.g. 'vpt',
-// and the directions of its velocity and dispersion traits)
-export function useComponentTypes() {
-  return useQuery({
-    queryKey: ['components'],
-    staleTime: Infinity,
-    queryFn: () => call('get', '/components'),
-  });
-}
-
-// The kinds of fitters of the library (see the server's /fitters), by
-// family: what each is and gives, what it needs, whether it evaluates
-// points in batches, and what the free elements of its fits take
-export function useFitterKinds() {
-  return useQuery({
-    queryKey: ['fitters'],
-    staleTime: Infinity,
-    queryFn: () => call('get', '/fitters'),
   });
 }
 

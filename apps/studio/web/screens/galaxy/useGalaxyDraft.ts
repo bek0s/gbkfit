@@ -12,12 +12,12 @@ import {
   type GalaxyDescription,
 } from '@/entities/galaxy/edited';
 import { inTurn } from '@/entities/galaxy/moves';
-import type { Defs } from '@/entities/library/schema';
+import { useDefs, useLibrary } from '@/entities/library/queries';
 import { withPartsBefore, type Properties } from '@/entities/parameter/params';
 import { useDraft, type DraftForm } from '@/features/drafts/useDraft';
 import { useSaving } from '@/features/drafts/useSaving';
 import { VALUED, withDefaultsOf } from '@/features/drafts/valued';
-import { useGalaxyParameters, useSchema } from '@/shared/api/queries';
+import { useGalaxyParameters } from '@/shared/api/queries';
 import { hasError } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 
@@ -40,7 +40,8 @@ export function useGalaxyDraft(project: string, name: string) {
   const draft = useDraft(project, { folder: 'galaxies', name }, GALAXY);
   const { value, edit, fill } = draft;
   const options = value?.options;
-  const schema = useSchema();
+  const library = useLibrary();
+  const defs = useDefs();
 
   // The description of the options, as they settle (the last stays while the
   // next comes)
@@ -83,10 +84,10 @@ export function useGalaxyDraft(project: string, name: string) {
     // As saved (what Changed compares its properties with)
     saved: draft.saved,
     isRead: draft.isRead,
-    error: draft.error ?? schema.error,
+    error: draft.error ?? library.error,
     edit: (change: (galaxy: EditedGalaxy) => GalaxyChange) =>
       edit((galaxy) => withChange(galaxy, change(galaxy))),
-    defs: schema.data?.$defs as Defs | undefined,
+    defs,
     drawn,
     // Whether the library cannot make the galaxy as it is (and as it was
     // until now, while its description comes)

@@ -51,6 +51,7 @@ import {
   withTrait,
   type TraitPlace,
 } from '@/entities/galaxy/traits';
+import { useLibrary } from '@/entities/library/queries';
 import {
   asList,
   choicesOf,
@@ -80,7 +81,7 @@ import { useProjectBands } from '@/features/options/Bands';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import { MassScales } from '@/features/parameters/MassScales';
-import { useComponentTypes, useLines } from '@/shared/api/queries';
+import { useLines } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
@@ -224,7 +225,7 @@ export function Model({
   isolated,
   onIsolate,
 }: ModelProps) {
-  const types = useComponentTypes().data as ComponentTypes | undefined;
+  const types = useLibrary().data?.component_types;
   const options = draft.value?.options ?? {};
   const components = componentsOf(options);
   const mass = asList(options.mass);

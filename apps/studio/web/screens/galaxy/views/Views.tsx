@@ -25,12 +25,11 @@ import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { coloursOf, type Part } from '@/entities/galaxy/colours';
 import { componentsOf } from '@/entities/galaxy/components';
 import { massCurves } from '@/entities/galaxy/curves';
-import type { ComponentTypes } from '@/entities/galaxy/parts';
+import { useLibrary } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
 import { preference, setPreference } from '@/shared/api/preferences';
 import type { ExtraOutputInfo } from '@/shared/api/contract';
 import {
-  useComponentTypes,
   useGalaxyCube,
   useGalaxyCurves,
   useGalaxyExtra,
@@ -223,7 +222,7 @@ export function Views(props: ViewsProps) {
     props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
   const { data: render, error } = useGalaxyCurves(project, galaxy, properties);
-  const types = useComponentTypes().data as ComponentTypes | undefined;
+  const types = useLibrary().data?.component_types;
   const dusty = componentsOf(galaxy ?? {}).some((c) => types?.[String(c.type)]?.role === 'dust');
   const flat = galaxy !== undefined && !hasHeight(galaxy);
   const { ref: room, width } = useElementSize();

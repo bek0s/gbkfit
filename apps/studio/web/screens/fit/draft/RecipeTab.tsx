@@ -42,6 +42,7 @@ import {
 import type { SharedChanges } from '@/entities/fit/runs';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
+import { useLibrary } from '@/entities/library/queries';
 import {
   isObject,
   memberOf,
@@ -70,7 +71,6 @@ import {
   blockPath,
   keys,
   useDescribeObservation,
-  useFitterKinds,
   usePiece,
   useProject,
   type useSetupDescription,
@@ -896,7 +896,7 @@ function FitterBlock({
   defs: Defs;
 }) {
   const shared = draft.blocks.fitters ?? [];
-  const kinds = useFitterKinds().data ?? [];
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const fitter = setup.fitter;
   const named = typeof fitter === 'string' ? fitter : null;

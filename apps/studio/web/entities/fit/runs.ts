@@ -4,13 +4,13 @@
 // numbers, and what changed in its recipe since another.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
+import { useLibrary } from '@/entities/library/queries';
 import {
   useJobs,
   useProject,
   useRecipeChanges,
   useRunningPaths,
   useRunProductTexts,
-  useSchema,
 } from '@/shared/api/queries';
 import { changeTexts, type ChangeTexts } from './changes';
 import { warnedText, warningsOf, type FitResult, type FitWarning } from './result';
@@ -158,7 +158,7 @@ export function useChangeTexts(
   version?: string,
 ): ChangeTexts | null {
   const changes = useRecipeChanges(path, since, version).data;
-  const schema = useSchema().data;
+  const schema = useLibrary().data?.options_schema;
   return useMemo(
     () => (changes && schema ? changeTexts(changes, schema) : null),
     [changes, schema],
@@ -197,7 +197,7 @@ export function useSharedChanges(
   // (the pieces that it names change too)
   const version = JSON.stringify(useProject(project).data?.modified ?? {});
   const changes = useRecipeChanges(path, last?.key ?? null, version).data;
-  const schema = useSchema().data;
+  const schema = useLibrary().data?.options_schema;
   return useMemo(() => {
     if (!last) return null;
     const shared = changes?.filter((change) => SHARED.includes(String(change.path[0]))) ?? [];

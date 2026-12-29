@@ -7,7 +7,8 @@
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { titleOf, type Defs } from '@/entities/library/schema';
+import { useDefs, useLibrary } from '@/entities/library/queries';
+import { titleOf } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
 import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
 import { search, useSearched, type Searched } from '@/entities/project/search';
@@ -17,7 +18,7 @@ import { sectionOf } from '@/entities/project/navigation';
 import { go, openProject, openSection, usePlace } from '@/entities/project/place';
 import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
-import { usePieceFolders, useProject, useProjects, useSchema } from '@/shared/api/queries';
+import { useProject, useProjects } from '@/shared/api/queries';
 import { inSentence, when } from '@/shared/lib/format';
 import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { FindIcon, SettingsIcon } from '@/shared/ui/icons/icons';
@@ -230,8 +231,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
   const start = useStart();
   const info = useProject(project).data;
   const projects = useProjects().data;
-  const defs = useSchema().data?.$defs as Defs | undefined;
-  const families = usePieceFolders().data;
+  const defs = useDefs();
+  const families = useLibrary().data?.piece_folders;
   return useMemo<Found[]>(() => {
     if (tag === 'projects') {
       const opened = new Map(memory.projects.map(({ path, at }) => [path, at]));

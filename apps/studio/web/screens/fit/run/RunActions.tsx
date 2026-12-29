@@ -3,17 +3,11 @@
 import { useEffect } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
 import { isGoing, type RunEntry, type runState } from '@/entities/fit/runs';
+import { useLibrary } from '@/entities/library/queries';
 import { isObject } from '@/entities/library/schema';
 import { NamedList } from '@/features/blocks/BlockMenu';
 import { useOlder } from '@/features/projects/OlderProject';
-import {
-  useDeleteRun,
-  useFitterKinds,
-  usePiece,
-  useStopJob,
-  useStopRun,
-  useSubmitJob,
-} from '@/shared/api/queries';
+import { useDeleteRun, usePiece, useStopJob, useStopRun, useSubmitJob } from '@/shared/api/queries';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 
@@ -50,7 +44,7 @@ export function useCanGoOn(run: string | null, products: Products): boolean {
   const logged = run !== null && !older && of('evaluations') !== undefined;
   const config = of('config');
   const recipe = usePiece(logged && config ? `${run}/${String(config.path)}` : null).data;
-  const kinds = useFitterKinds().data;
+  const kinds = useLibrary().data?.fitter_kinds;
   if (!logged || kinds === undefined || !isObject(recipe) || !isObject(recipe.fitter)) return false;
   const { fitter } = recipe;
   // (of a fitter that runs another, that of the other)

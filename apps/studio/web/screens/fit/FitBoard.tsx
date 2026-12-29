@@ -10,16 +10,15 @@ import type { Options } from '@/entities/fit/recipe';
 import type { NamedValue } from '@/entities/fit/resultValues';
 import type { FitObservation, FitRun } from '@/entities/fit/run';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
-import { titled, type Defs } from '@/entities/library/schema';
+import { useDefs, useLibrary } from '@/entities/library/queries';
+import { titled } from '@/entities/library/schema';
 import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/CurvesView';
 import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
 import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
 import { useBoardState, type BoardState } from '@/features/board/parts';
 import {
-  useComponentTypes,
   useRunCurves,
-  useSchema,
   useSetupCurves,
   useSetupObserved,
   type SetupObserved,
@@ -139,7 +138,7 @@ function ObservedBoard({
       part: true,
     });
   }
-  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const defs = useDefs();
   const missed = shown && placementMiss(shown);
   return (
     <Board
@@ -237,7 +236,7 @@ function Curves({
   galaxies: Options[];
   name: string;
 }) {
-  const types = useComponentTypes().data;
+  const types = useLibrary().data?.component_types;
   const nameOf = (galaxy: number) =>
     typeof galaxies[galaxy]?.name === 'string' ? galaxies[galaxy].name : 'Whole galaxy';
   // (dust does not move)

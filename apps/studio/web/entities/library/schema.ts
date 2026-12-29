@@ -1,5 +1,5 @@
 // The JSON Schema of the configurations of GBKFIT (see the server's
-// /schema, written from the signatures of the library) as the Studio
+// /library, written from the signatures of the library) as the Studio
 // reads it: its nodes (their references followed), the families and
 // their members (each of a type: its title, what it is, what a new one
 // starts with), the options of a member, the choices and bounds of an

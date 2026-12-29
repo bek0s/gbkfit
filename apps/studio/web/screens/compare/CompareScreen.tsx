@@ -25,6 +25,7 @@ import {
   type FittedRun,
 } from '@/entities/comparison/comparison';
 import { useResultGlances, type FitResultGlance } from '@/entities/fit/runs';
+import { useDefs } from '@/entities/library/queries';
 import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
@@ -32,7 +33,7 @@ import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
-import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '@/shared/api/queries';
+import { blockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';
@@ -66,7 +67,7 @@ export function CompareScreen({ name }: { name: string }) {
   const project = useProjectPath();
   const edited = useEditedBlock(project, 'comparisons', name);
   const head = useBlockHead(project, 'comparisons', name);
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   const runs = comparedRuns(edited.options);
   const fitted = useFittedRuns(project).data;
   // (the results hidden from the pictures, by run: of the screen, not saved)

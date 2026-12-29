@@ -1,7 +1,8 @@
 // A block of the project whose options are all that its screen edits.
+import { useDefs, useLibrary } from '@/entities/library/queries';
 import type { Defs, Options } from '@/entities/library/schema';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import { useBlockPath, useProject, useSchema } from '@/shared/api/queries';
+import { useBlockPath, useProject } from '@/shared/api/queries';
 import { useDraft, type DraftForm } from './useDraft';
 import { useSaving, type Saving } from './useSaving';
 
@@ -29,16 +30,17 @@ const OPTIONS: DraftForm<Options> = {
 
 export function useEditedBlock(project: string, folder: BlockFolder, name: string): EditedBlock {
   const draft = useDraft(project, { folder, name }, OPTIONS);
-  const schema = useSchema();
+  const library = useLibrary();
+  const defs = useDefs();
   return {
     ...useSaving(draft),
     path: useBlockPath(project, folder, name),
     options: draft.value,
-    error: draft.error ?? schema.error,
+    error: draft.error ?? library.error,
     set: (options) => draft.edit(() => options),
     edit: draft.edit,
     fill: draft.fill,
-    defs: schema.data?.$defs as Defs | undefined,
+    defs,
     blocks: useProject(project).data?.pieces ?? {},
   };
 }

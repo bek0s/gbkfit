@@ -13,7 +13,7 @@ def test_the_devices_are_listed(client):
 
 
 def test_each_type_of_component_is_given_with_its_parts(client):
-    types = client.get('/api/v1/components').json()
+    types = client.get('/api/v1/library').json()['component_types']
     assert list(types)[:3] == [
         'line_thin_disk', 'line_thick_disk', 'line_cone']
     assert len(types) == 18 and 'dust_spheroid' in types
@@ -40,7 +40,7 @@ def test_each_type_of_component_is_given_with_its_parts(client):
 
 
 def test_the_traits_each_type_of_component_takes_are_given(client):
-    takes = client.get('/api/v1/components').json()
+    takes = client.get('/api/v1/library').json()['component_types']
     # A cone takes only some density traits, and flows out or around
     assert 'spiral' in takes['line_thin_disk']['traits']['rpt']
     assert 'spiral' not in takes['line_cone']['traits']['rpt']
@@ -61,17 +61,31 @@ def test_the_traits_each_type_of_component_takes_are_given(client):
     assert 'mass' not in takes['continuum_spheroid']['traits']['vpt']
 
 
+def test_the_library_is_sent_once_to_a_client_that_keeps_it(client):
+    first = client.get('/api/v1/library')
+    again = client.get('/api/v1/library', headers={
+        'If-None-Match': first.headers['ETag']})
+    assert (first.status_code, again.status_code) == (200, 304)
+    assert first.json()['version'] and not again.content
+    assert again.headers['ETag'] == first.headers['ETag']
+    # Of another library, all of it
+    assert client.get('/api/v1/library', headers={
+        'If-None-Match': '"another"'}).json() == first.json()
+
+
 def test_the_schema_of_the_configurations_is_served(client):
-    schema = client.get('/api/v1/schema').json()
+    schema = client.get('/api/v1/library').json()['options_schema']
     assert {'psf', 'lsf'} <= set(schema['$defs'])
 
 
 def test_the_kinds_of_fitters_say_what_they_are_and_give(client):
-    kinds = {k['type']: k for k in client.get('/api/v1/fitters').json()}
+    kinds = {
+        kind['type']: kind
+        for kind in client.get('/api/v1/library').json()['fitter_kinds']}
     emcee = kinds['emcee']
-    assert (emcee['family'], emcee['family_title'], emcee['gives']) == (
+    assert (emcee['family'], emcee['family_title'], emcee['provides']) == (
         'mcmc', 'MCMC', ['posterior'])
-    assert emcee['batches'] is True
+    assert emcee['is_batched'] is True
     assert {'prior', 'width'} <= set(emcee['properties'])
     assert kinds['scipy.least_squares']['needs'] == ['residuals']
     assert kinds['nautilus']['min_free'] == 2
@@ -98,7 +112,7 @@ def test_a_fitter_is_described(client):
 def test_the_folders_of_pieces_are_served_with_their_families(client):
     folders = {
         folder['name']: folder['family']
-        for folder in client.get('/api/v1/piece-folders').json()}
+        for folder in client.get('/api/v1/library').json()['piece_folders']}
     assert folders['psfs'] == 'psf'
     assert folders['galaxies'] is None
     assert 'setups' in folders

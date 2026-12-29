@@ -14,8 +14,9 @@ import {
   type FitResult,
 } from '@/entities/fit/result';
 import type { FitRun } from '@/entities/fit/run';
-import { isObject, titleOf, type Defs } from '@/entities/library/schema';
-import { useSchema, useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
+import { useDefs } from '@/entities/library/queries';
+import { isObject, titleOf } from '@/entities/library/schema';
+import { useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { FluxTable } from './Light';
@@ -27,7 +28,7 @@ export function RunStatistics({
   run: FitRun;
   merits: SetupObserved['merits'] | null;
 }) {
-  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const defs = useDefs();
   const result = run.isRunning ? null : run.result;
   const best = result?.solutions[0];
   const progress = progressText(run.reports);

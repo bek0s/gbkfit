@@ -42,7 +42,8 @@ import {
   type Resolved,
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { typesOf, type Defs } from '@/entities/library/schema';
+import { useDefs } from '@/entities/library/queries';
+import { typesOf } from '@/entities/library/schema';
 import { go, useProjectPath } from '@/entities/project/place';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
@@ -59,7 +60,6 @@ import {
   usePiece,
   usePreparation,
   useProject,
-  useSchema,
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
@@ -182,7 +182,7 @@ export function NewDataset() {
 // What kind of data a new dataset is of: those of the library, in its
 // order (those with no screen yet, apart); another starts its files anew
 function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
-  const types = typesOf(useSchema().data?.$defs as Defs | undefined, 'dataset').map((type) => ({
+  const types = typesOf(useDefs(), 'dataset').map((type) => ({
     ...type,
     kind: kindOfType(type.value),
   }));

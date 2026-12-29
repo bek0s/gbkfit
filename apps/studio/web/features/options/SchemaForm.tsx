@@ -1,5 +1,5 @@
 // A form of options made from the JSON Schema of the configurations of
-// GBKFIT (see the server's /schema, written from the signatures of the
+// GBKFIT (see the server's /library, written from the signatures of the
 // library), in the rows of the sheets (see Row): a row for
 // each option, of its title, unit, type, range and default, its
 // description in its tooltip. A family (e.g. a PSF: one of its members,
@@ -11,6 +11,7 @@
 // kept.
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { arrayRef } from '@/entities/dataset/arrays';
+import { useLibrary } from '@/entities/library/queries';
 import {
   choicesOf,
   formLabel,
@@ -41,7 +42,7 @@ import {
 } from '@/features/data-files/FileEditor';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useFileSource } from '@/features/data-files/FileSources';
-import { useDescription, usePieceFolders } from '@/shared/api/queries';
+import { useDescription } from '@/shared/api/queries';
 import { niceBelow } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { rangeText } from '@/shared/lib/values';
@@ -71,7 +72,7 @@ interface FormContext {
   blocks: Record<string, string[]>;
   // The folders of the blocks of families (e.g. 'psfs' of 'psf'): an
   // option of one of them can be a block of the project instead, by its
-  // name (see usePieceFolders)
+  // name (see useBlockFolders)
   blockFolders: Record<string, string>;
   openBlock?: (folder: string, name: string) => void;
   // Whether numbers have sliders too (see sliderOf)
@@ -90,7 +91,7 @@ function useForm(): FormContext {
 
 // The folders of the blocks of families (see FormContext)
 function useBlockFolders(): Record<string, string> {
-  const folders = usePieceFolders().data ?? [];
+  const folders = useLibrary().data?.piece_folders ?? [];
   return Object.fromEntries(
     folders.flatMap((folder) => (folder.family ? [[folder.family, folder.name]] : [])),
   );

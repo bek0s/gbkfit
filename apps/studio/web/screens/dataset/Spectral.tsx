@@ -19,9 +19,10 @@ import {
   type Spectral,
   type SpectralKind,
 } from '@/entities/dataset/dataset';
-import { choicesOf, type Defs, type Schema } from '@/entities/library/schema';
+import { useDefs } from '@/entities/library/queries';
+import { choicesOf, type Schema } from '@/entities/library/schema';
 import type { ArrayProblem, CatalogueLine } from '@/shared/api/contract';
-import { useLineRests, useLineVelocities, useSchema, type Velocity } from '@/shared/api/queries';
+import { useLineRests, useLineVelocities, type Velocity } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { NumberField } from '@/shared/ui/field/NumberInput';
@@ -262,7 +263,7 @@ const optionsOf = (choices: AxisChoice[]) =>
 // The choices of an option of a spectral axis in the library (e.g. its
 // kinds, or the conventions of its velocities), each with its title
 export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   const node = (defs?.SpectralAxis?.properties as Record<string, Schema> | undefined)?.[option];
   const choices =
     ((node?.anyOf ?? []) as Schema[]).map(choicesOf).find((found) => found !== null) ?? [];

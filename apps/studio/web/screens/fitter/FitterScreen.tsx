@@ -3,13 +3,14 @@
 // menu of the fitters of the library by family (each with what it is),
 // and its options, a row each, by the schema of its type (see OptionRows);
 // and the fits that use it. Its picture: the fitters of the library side
-// by side, as each declares itself (see the server's /fitters): what it is
+// by side, as each declares itself (see the server's /library): what it is
 // and gives, whether it evaluates points in batches, what the free
 // parameters of its fits take and what it needs; its own marked, another
 // chosen by its name. Its problems, as the library finds them, are at
 // their options. Its edits are written to its file when saved (also
 // Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
+import { useLibrary } from '@/entities/library/queries';
 import {
   retyped,
   typesOf,
@@ -22,13 +23,10 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import {
-  FitterOptionRows,
-  fitterTypeEntries,
-  type FitterKind,
-} from '@/features/options/fitterOptions';
+import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
 import type { RowsContext } from '@/features/options/OptionRows';
-import { useFitterKinds, useFitterProblems } from '@/shared/api/queries';
+import type { FitterKind } from '@/shared/api/contract';
+import { useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
@@ -53,7 +51,7 @@ export function FitterScreen({ name }: { name: string }) {
   const [settled] = useDebouncedValue(options, 300);
   const described = useFitterProblems(project, settled);
   const problems: Problem[] = described.data ?? [];
-  const kinds = useFitterKinds().data ?? [];
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
   const ctx: RowsContext | null = defs
@@ -195,9 +193,9 @@ function FitterKinds({
                     </button>
                   </td>
                   <td>{kind.family_title}</td>
-                  <td>{yes(kind.gives.includes('posterior'))}</td>
-                  <td>{yes(kind.gives.includes('evidence'))}</td>
-                  <td>{yes(kind.batches)}</td>
+                  <td>{yes(kind.provides.includes('posterior'))}</td>
+                  <td>{yes(kind.provides.includes('evidence'))}</td>
+                  <td>{yes(kind.is_batched)}</td>
                   <td>{kind.properties ? kind.properties.join(', ') : 'those of its optimizer'}</td>
                   <td>{needs.length ? needs.join(', ') : <Faint>–</Faint>}</td>
                 </tr>

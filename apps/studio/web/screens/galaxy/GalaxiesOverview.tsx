@@ -11,6 +11,7 @@
 import { useMemo } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
+import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
 import { useProjectPath } from '@/entities/project/place';
@@ -27,12 +28,10 @@ import {
 } from '@/features/blocks/BlockTable';
 import {
   useBlockPath,
-  useComponentTypes,
   useGalaxyParameters,
   useOptionalPiece,
   usePiece,
   useProject,
-  useSchema,
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
@@ -57,7 +56,7 @@ const COLUMNS: Column[] = [
 export function GalaxiesOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const defs = useSchema().data?.$defs as Defs | undefined;
+  const defs = useDefs();
   return (
     <section className="screen">
       <BlockTable
@@ -104,7 +103,7 @@ function GalaxyRow({
   modified: string | null;
 } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'galaxies', name)).data;
-  const types = useComponentTypes().data as ComponentTypes | undefined;
+  const types = useLibrary().data?.component_types;
   const options = isObject(piece) ? piece : undefined;
   const paramsBlock = useOptionalPiece(useBlockPath(project, 'params', name), hasParams).data;
   const properties =

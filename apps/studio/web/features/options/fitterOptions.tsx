@@ -3,6 +3,7 @@
 // library, by family (each with what it is), and the options of a fitter
 // of a type, a row each, by the schema of its type (see OptionRows), those
 // seldom set shown as asked.
+import { useLibrary } from '@/entities/library/queries';
 import {
   isObject,
   memberOf,
@@ -17,13 +18,11 @@ import {
   type Schema,
   type TypeChoice,
 } from '@/entities/library/schema';
-import { blockPath, useFitterKinds, usePiece, useProject } from '@/shared/api/queries';
+import type { FitterKind } from '@/shared/api/contract';
+import { blockPath, usePiece, useProject } from '@/shared/api/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { bareNode, OptionRows, type RowsContext } from './OptionRows';
-
-// A kind of fitter of the library, as the server says it (see /fitters)
-export type FitterKind = NonNullable<ReturnType<typeof useFitterKinds>['data']>[number];
 
 // The options of a fitter as a fit (or a fitter that runs another) gives
 // it: written there, or, by its name, of the project (undefined: not read
@@ -66,7 +65,7 @@ export function useFreeOptions(
   fitter: unknown,
   defs: Defs | undefined,
 ): FreeOptions {
-  const kinds = useFitterKinds().data ?? [];
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
   const kindOf = (options: Options | null | undefined) =>
     kinds.find((kind) => kind.type === options?.type);
   const outer = useFitterOptions(project, fitter);
@@ -86,7 +85,7 @@ export function useFreeOptions(
         given: number(options?.[key]) ?? number(own[key]?.default),
         unset: typeof own[key]?.unset === 'string' ? own[key].unset : null,
       })),
-    samples: kind?.gives.includes('posterior') ?? false,
+    samples: kind?.provides.includes('posterior') ?? false,
   };
 }
 

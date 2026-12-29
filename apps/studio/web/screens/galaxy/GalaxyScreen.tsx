@@ -10,7 +10,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
-import type { ComponentTypes } from '@/entities/galaxy/parts';
+import { useLibrary } from '@/entities/library/queries';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/params';
 import { useProjectPath } from '@/entities/project/place';
@@ -18,7 +18,6 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import {
   RenderLabel,
-  useComponentTypes,
   useGalaxyCurves,
   useGalaxyValuesCheck,
   useProject,
@@ -69,7 +68,7 @@ function GalaxyPage({ name }: { name: string }) {
   const [isolated, setIsolated] = useState<string | null>(null);
   // (the tab of the sheet: the model, or the list of the parameters)
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
-  const types = useComponentTypes().data as ComponentTypes | undefined;
+  const types = useLibrary().data?.component_types;
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
   const parts = partsOf(options);

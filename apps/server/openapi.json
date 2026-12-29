@@ -5,39 +5,6 @@
     "version": "1"
   },
   "paths": {
-    "/components": {
-      "get": {
-        "summary": "Component Types",
-        "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes\n(see Component.trait_table). The schema has the options of each\ntype, with their titles; and every type of each kind of trait, as\nthe library reads them, of which a component takes some.",
-        "operationId": "component_types",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "$ref": "#/components/schemas/ComponentType"
-                  },
-                  "type": "object",
-                  "title": "Response Component Types"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/copies": {
       "post": {
         "summary": "Copy Piece",
@@ -692,39 +659,6 @@
         }
       }
     },
-    "/fitters": {
-      "get": {
-        "summary": "Fitter Kinds",
-        "description": "Return the kinds of fitters of the library, as each declares itself\n(see the library's FitterInfo): what it is and gives, what it needs,\nwhether it evaluates points in batches, and what the free elements\nof its fits take.",
-        "operationId": "fitter_kinds",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/FitterKindInfo"
-                  },
-                  "type": "array",
-                  "title": "Response Fitter Kinds"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/fitters/describe": {
       "post": {
         "summary": "Fitter Problems",
@@ -1179,6 +1113,50 @@
         }
       }
     },
+    "/library": {
+      "get": {
+        "summary": "Library",
+        "description": "Return what the library has to choose from. It is large and seldom\nchanges: a client that sends back its ETag is told if it did not.",
+        "operationId": "library",
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client has it already (If-None-Match)"
+          }
+        }
+      }
+    },
     "/lines": {
       "get": {
         "summary": "Catalogue Lines",
@@ -1516,39 +1494,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/piece-folders": {
-      "get": {
-        "summary": "Piece Folders",
-        "description": "Return the folders of the pieces and setups of projects, each with\nthe family of its pieces in the schema, if any (see the route\n/schema).",
-        "operationId": "piece_folders",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PieceFolder"
-                  },
-                  "type": "array",
-                  "title": "Response Piece Folders"
-                }
-              }
-            }
           },
           "default": {
             "description": "Why it was not done",
@@ -2451,37 +2396,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/schema": {
-      "get": {
-        "summary": "Config Schema",
-        "description": "Return the JSON Schema of the configurations of GBKFIT, from the\noptions of the library (see gbkfit.schema): the forms of the pieces\nare made of it.",
-        "operationId": "config_schema",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Config Schema"
-                }
-              }
-            }
           },
           "default": {
             "description": "Why it was not done",
@@ -4767,11 +4681,12 @@
         "title": "ChannelsInfo",
         "description": "The channels of an observation: the velocities of the first and the\nlast (km/s), their width (km/s) and their number."
       },
-      "ComponentPartInfo": {
+      "ComponentPart": {
         "properties": {
           "option": {
             "type": "string",
-            "title": "Option"
+            "title": "Option",
+            "description": "Its option among those of the component."
           },
           "heights": {
             "anyOf": [
@@ -4782,16 +4697,18 @@
                 "type": "null"
               }
             ],
-            "title": "Heights"
+            "title": "Heights",
+            "description": "The option of the heights of its traits; null: it has none."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "option",
           "heights"
         ],
-        "title": "ComponentPartInfo",
-        "description": "A part of a type of component (see gbkfit's ComponentPart): its\noption, and the option of the height traits paired with its traits,\nif any."
+        "title": "ComponentPart",
+        "description": "A part of a type of component (see gbkfit's ComponentPart)."
       },
       "ComponentType": {
         "properties": {
@@ -4813,10 +4730,11 @@
           },
           "parts": {
             "items": {
-              "$ref": "#/components/schemas/ComponentPartInfo"
+              "$ref": "#/components/schemas/ComponentPart"
             },
             "type": "array",
-            "title": "Parts"
+            "title": "Parts",
+            "description": "In the order people read them; its other options are settings."
           },
           "traits": {
             "additionalProperties": {
@@ -4826,14 +4744,16 @@
               "type": "array"
             },
             "type": "object",
-            "title": "Traits"
+            "title": "Traits",
+            "description": "The types of its traits, by their kind (e.g. 'vpt')."
           },
           "directions": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Directions"
+            "title": "Directions",
+            "description": "Those that its velocity traits take."
           },
           "dispersion_directions": {
             "items": {
@@ -4843,6 +4763,7 @@
             "title": "Dispersion Directions"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "role",
@@ -4855,7 +4776,7 @@
           "dispersion_directions"
         ],
         "title": "ComponentType",
-        "description": "A type of component: its role and its shape, the two halves of its\ntype, with their titles (e.g. 'line', 'Lines'; 'thick_disk',\n'Thick disk'; see gbkfit's Component.role_name), its parts, in the\norder people read them (see Component.parts; its other options are\nits settings), and the traits it takes (see TraitTable), if it takes\ntraits: the types of its traits of each kind\n(e.g. 'vpt': ['uniform', 'arctan', ...]), and the directions of its\nvelocity and dispersion traits."
+        "description": "A type of component: its role and its shape, the two halves of its\ntype (e.g. 'line' and 'thick_disk'), its parts, and the traits it\ntakes."
       },
       "CopyRequest": {
         "properties": {
@@ -5712,54 +5633,55 @@
         "title": "FittedRunInfo",
         "description": "A run of a fit (see Comparisons.fitted): its folder (relative to the\nworkspace), its setup and number, the datasets that it fitted, its\nstatus (see RunInfo), whether it has a result, and when it was made."
       },
-      "FitterKindInfo": {
+      "FitterFamily": {
+        "type": "string",
+        "enum": [
+          "least_squares",
+          "optimizer",
+          "grid",
+          "multistart",
+          "mcmc",
+          "nested"
+        ]
+      },
+      "FitterKind": {
         "properties": {
           "type": {
             "type": "string",
             "title": "Type"
           },
           "family": {
-            "type": "string",
-            "enum": [
-              "least_squares",
-              "optimizer",
-              "mcmc",
-              "nested",
-              "grid",
-              "multistart"
-            ],
-            "title": "Family"
+            "$ref": "#/components/schemas/FitterFamily"
           },
           "family_title": {
             "type": "string",
             "title": "Family Title"
           },
-          "gives": {
+          "provides": {
             "items": {
-              "type": "string",
-              "enum": [
-                "posterior",
-                "evidence"
-              ]
+              "type": "string"
             },
             "type": "array",
-            "title": "Gives"
+            "title": "Provides",
+            "description": "What it gives besides its solutions and their uncertainty (e.g.\n'posterior', 'evidence')."
           },
           "needs": {
             "items": {
-              "type": "string",
-              "const": "residuals"
+              "type": "string"
             },
             "type": "array",
-            "title": "Needs"
+            "title": "Needs",
+            "description": "What it needs of the objective (e.g. 'residuals')."
           },
-          "batches": {
+          "is_batched": {
             "type": "boolean",
-            "title": "Batches"
+            "title": "Is Batched",
+            "description": "Whether it evaluates many points at once."
           },
           "min_free": {
             "type": "integer",
-            "title": "Min Free"
+            "title": "Min Free",
+            "description": "The fewest free elements it fits."
           },
           "properties": {
             "anyOf": [
@@ -5773,22 +5695,24 @@
                 "type": "null"
               }
             ],
-            "title": "Properties"
+            "title": "Properties",
+            "description": "The properties of a free element that it reads (e.g. 'prior'); null:\nthose that the fitter it runs reads."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
           "family",
           "family_title",
-          "gives",
+          "provides",
           "needs",
-          "batches",
+          "is_batched",
           "min_free",
           "properties"
         ],
-        "title": "FitterKindInfo",
-        "description": "A kind of fitter of the library (see the service's FitterKind): its\ntype, what it is (its family, and its title), what it gives besides\nits solutions and their uncertainty, what it needs of the objective,\nwhether it evaluates points in batches, the fewest free elements it\nfits, and the properties of the free elements it reads (null: those\nof the fitter it runs)."
+        "title": "FitterKind",
+        "description": "A kind of fitter, as it declares itself (see its FitterInfo)."
       },
       "FitterRequest": {
         "properties": {
@@ -7000,6 +6924,52 @@
         "title": "LensViewRequest",
         "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
       },
+      "Library": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "options_schema": {
+            "$ref": "#/components/schemas/Options",
+            "description": "The JSON Schema of the options of the pieces."
+          },
+          "piece_folders": {
+            "items": {
+              "$ref": "#/components/schemas/PieceFolderFacts"
+            },
+            "type": "array",
+            "title": "Piece Folders"
+          },
+          "component_types": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ComponentType"
+            },
+            "type": "object",
+            "title": "Component Types",
+            "description": "By their type, in the order of the library."
+          },
+          "fitter_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/FitterKind"
+            },
+            "type": "array",
+            "title": "Fitter Kinds",
+            "description": "By their family."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "options_schema",
+          "piece_folders",
+          "component_types",
+          "fitter_kinds"
+        ],
+        "title": "Library",
+        "description": "What the library has to choose from: it changes with it only."
+      },
       "MassScaleInfo": {
         "properties": {
           "component": {
@@ -7531,6 +7501,10 @@
         },
         "type": "array"
       },
+      "Options": {
+        "additionalProperties": true,
+        "type": "object"
+      },
       "PSFRequest": {
         "properties": {
           "project": {
@@ -7964,10 +7938,25 @@
         "description": "The content of a piece (its options; e.g. those of a dataset)."
       },
       "PieceFolder": {
+        "type": "string",
+        "enum": [
+          "galaxies",
+          "lenses",
+          "observations",
+          "datasets",
+          "params",
+          "fitters",
+          "noise",
+          "psfs",
+          "lsfs",
+          "setups",
+          "comparisons"
+        ]
+      },
+      "PieceFolderFacts": {
         "properties": {
           "name": {
-            "type": "string",
-            "title": "Name"
+            "$ref": "#/components/schemas/PieceFolder"
           },
           "family": {
             "anyOf": [
@@ -7978,15 +7967,18 @@
                 "type": "null"
               }
             ],
-            "title": "Family"
+            "title": "Family",
+            "description": "That of its pieces in the schema; null: they are of no one."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "family"
         ],
-        "title": "PieceFolder",
-        "description": "A folder of the pieces (or the setups) of projects (see\ngbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of\nits pieces in the schema, if they are members of one (e.g. 'psf')."
+        "title": "PieceFolderFacts",
+        "description": "A folder of the pieces of a project."
       },
       "PieceLink": {
         "properties": {
