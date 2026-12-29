@@ -36,14 +36,13 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
 import type { AnyRun, SetupModel } from '@/shared/api/contract';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
-import { isSame } from '@/shared/lib/same';
-import { useLast } from '@/shared/lib/useLast';
+import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { DraftSheet } from './draft/DraftSheet';
-import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
+import { FitBoard, observationShown, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { DeleteRunDialog } from './run/RunActions';
 import { RunsBar } from './run/RunsBar';
 import { RunSheet, tabled, useRunResult } from './run/RunSheet';
@@ -86,9 +85,10 @@ export function FitScreen({ name }: { name: string }) {
     parameters !== undefined &&
     options !== undefined &&
     (isDescribed ? withSolves(options, parameters) !== options : parameters.some(needsSolve));
+  const isToSolve = isDescribed && isUnsolved;
   useEffect(() => {
-    if (isDescribed && isUnsolved) fill((s) => withSolves(s, parameters));
-  }, [isDescribed, isUnsolved, parameters, fill]);
+    if (isToSolve) fill((s) => withSolves(s, parameters));
+  }, [isToSolve, parameters, fill]);
   const isPending = description.isPending || isUnsolved;
   const problems = useMemo(
     () => (isPending ? [] : (description.data?.problems ?? [])),
@@ -103,21 +103,17 @@ export function FitScreen({ name }: { name: string }) {
   // Also a recipe with an error is evaluated: the model may not need what is
   // wrong, e.g. a limit for the fitter; else it keeps its last picture
   const look = useFitLook();
-  const seen = Math.min(
-    look.observation,
-    Math.max(0, itemsOf(settled ?? {}, 'observations').length - 1),
-  );
+  const observed = itemsOf(options ?? {}, 'observations');
+  const seen = observationShown(look, observed.length);
   const of: SetupModel | null =
-    settled !== undefined && params.length > 0
-      ? { kind: 'setup', project, name, content: settled, observation: seen, part: null }
+    options !== undefined && params.length > 0
+      ? { kind: 'setup', project, name, content: options, observation: seen, part: null }
       : null;
-  const evaluation = useEvaluation(run === null ? of : null);
+  const evaluated = useEvaluation(run === null && !isToSolve ? of : null);
+  const { data: last, error, isStale } = useLastAnswer(evaluated);
   // What is wrong as it evaluates the observation shown, warnings
-  const notes = evaluation.data?.problems;
-  const startChi2 =
-    !evaluation.isPlaceholderData && isSame(settled, draft.options)
-      ? (evaluation.data?.statistics?.reduced_chi2 ?? null)
-      : null;
+  const notes = error ? undefined : last?.problems;
+  const startChi2 = of === null || isStale ? null : (last?.statistics?.reduced_chi2 ?? null);
   const shownProblems = useMemo<FieldProblem[]>(
     () => [
       ...problems.filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params')),
@@ -154,13 +150,13 @@ export function FitScreen({ name }: { name: string }) {
   const make = useMake();
 
   const result = useRunResult(run);
-  const galaxies = useItemOptions(project, settled ?? {}, 'galaxies');
-  const observations = useItemOptions(project, settled ?? {}, 'observations');
+  const galaxies = useItemOptions(project, options ?? {}, 'galaxies');
+  const observations = useItemOptions(project, options ?? {}, 'observations');
   const setup = draft.options;
   const drafted: DraftShown = {
-    setup: settled,
     of,
-    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => {
+    evaluated,
+    observations: observed.map((item, i) => {
       const type = observations[i]?.type;
       return { name: item.name ?? item.piece, type: typeof type === 'string' ? type : null };
     }),

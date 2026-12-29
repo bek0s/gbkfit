@@ -20,7 +20,7 @@ const NOTICED_MS = 1000;
 /** ... until one comes within this (ms). */
 const QUICK_MS = 500;
 
-type LiveQueryResult<Data> = UseQueryResult<Data> & {
+export type LiveQueryResult<Data> = UseQueryResult<Data> & {
   /** Whether what shows is behind for so long that it is noticed. */
   isLate: boolean;
 };

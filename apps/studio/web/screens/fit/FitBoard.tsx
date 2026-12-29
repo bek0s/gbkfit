@@ -20,10 +20,11 @@ import { plotsOf, type CurvesOf } from '@/features/board/fitCurves';
 import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState, type BoardState } from '@/features/board/state';
 import type { AnyRun, FitCurves, RunModel, SetupDraft, SetupModel } from '@/shared/api/contract';
+import type { LiveQueryResult } from '@/shared/api/live';
 import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
-import { useLastAnswer } from '@/shared/lib/useLast';
+import { useLastAnswer, type LastAnswer } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
@@ -52,6 +53,10 @@ interface FitLook extends Look {
   onLook: (change: Partial<Look>) => void;
 }
 
+// The index of the observation shown, of so many
+export const observationShown = ({ observation }: Pick<Look, 'observation'>, count: number) =>
+  Math.min(observation, Math.max(0, count - 1));
+
 export function useFitLook(): FitLook {
   const [board, onBoard] = useBoardState();
   const [look, setLook] = useState<Look>({
@@ -71,9 +76,9 @@ interface FitObservation {
 
 interface Shown {
   look: FitLook;
-  // What is evaluated, through the first of its observations (null: nothing
-  // yet)
+  // What is evaluated, through the observation shown (null: nothing yet)
   of: RunModel | SetupModel | null;
+  evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
   // What its model is called, and what is said of it
   model: string;
@@ -89,6 +94,7 @@ interface Shown {
 function ObservedBoard({
   look,
   of,
+  evaluated,
   observations,
   model,
   about,
@@ -100,21 +106,20 @@ function ObservedBoard({
 }: Shown) {
   const { board, onBoard, onLook, parts } = look;
   const count = Math.max(1, observations.length);
-  const index = Math.min(look.observation, count - 1);
-  const whole = of && { ...of, observation: index };
-  const evaluated = useEvaluation(whole);
+  const index = observationShown(look, count);
   // As last evaluated while a setup changes, or has a mistake, but not as
   // another observation or another run
   const { data: last, error } = useLastAnswer(evaluated);
-  const shown = whole && last && isSameSubject(last.of, whole) ? last : undefined;
-  const statistics = whole && statisticsOf(evaluated.data, whole);
+  const shown = of && last && isSameSubject(last.of, of) ? last : undefined;
+  const statistics = of && !error ? statisticsOf(last, of) : null;
   const label = (i: number) =>
     observations[i]?.name ?? statistics?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => statistics?.observations[i]?.chi2_per_point ?? null;
   // (the part chosen, while the model has it)
   const part = shown?.parts.find((each) => each === parts[index]) ?? null;
-  const ofPart = whole && part !== null ? { ...whole, part } : null;
-  const alone = useEvaluation(ofPart);
+  const ofPart = of && part !== null ? { ...of, part } : null;
+  const evaluatedAlone = useEvaluation(ofPart);
+  const alone = useLastAnswer(evaluatedAlone);
   const models: BoardModel[] = shown
     ? [
         {
@@ -127,7 +132,13 @@ function ObservedBoard({
         },
       ]
     : [];
-  if (part !== null && ofPart && alone.data && isSameSubject(alone.data.of, ofPart)) {
+  if (
+    part !== null &&
+    ofPart &&
+    alone.data &&
+    !alone.error &&
+    isSameSubject(alone.data.of, ofPart)
+  ) {
     models.push({
       key: 'part',
       name: part,
@@ -191,7 +202,8 @@ function ObservedBoard({
         ...(of?.kind === 'run' ? (shown?.problems ?? []) : []).map(({ message }) => message),
         ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
       ]}
-      isBusy={evaluated.isFetching || alone.isFetching}
+      isBusy={evaluated.isFetching || evaluatedAlone.isFetching}
+      isLate={evaluated.isLate || evaluatedAlone.isLate}
       lateness={shown && error ? error.message : undefined}
       empty={
         evaluated.error ? (
@@ -237,15 +249,12 @@ function placementMiss({ placement, spectral_axis: axis }: Evaluated): string | 
 // options), of one galaxy or component at a time
 function Curves({
   look,
-  curves,
-  error,
+  curves: { data: curves, error, isStale },
   galaxies,
   name,
 }: {
   look: FitLook;
-  // The last ones, and why there are none now
-  curves: FitCurves | undefined;
-  error: Error | null;
+  curves: LastAnswer<FitCurves>;
   galaxies: Options[];
   name: string;
 }) {
@@ -279,7 +288,7 @@ function Curves({
       radius={curves?.radii ?? []}
       name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
       alerts={curves && error ? [error.message] : []}
-      isStale={error !== null}
+      isStale={isStale}
       empty={
         error ? (
           <Failure>{error.message}</Failure>
@@ -316,13 +325,13 @@ function DraftCurves({
   galaxies: Options[];
   name: string;
 }) {
-  const { data, error } = useLastAnswer(
+  const curves = useLastAnswer(
     useSetupCurves({
       ...setup,
       galaxy: galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
     }),
   );
-  return <Curves look={look} curves={data} error={error} galaxies={galaxies} name={name} />;
+  return <Curves look={look} curves={curves} galaxies={galaxies} name={name} />;
 }
 
 function RunCurves({
@@ -336,12 +345,17 @@ function RunCurves({
   galaxies: Options[];
   name: string;
 }) {
-  const [curves] = useRunCurves(
+  const [{ data, error }] = useRunCurves(
     [run],
     galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
   );
   return (
-    <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />
+    <Curves
+      look={look}
+      curves={{ data, error, isStale: error !== null }}
+      galaxies={galaxies}
+      name={name}
+    />
   );
 }
 
@@ -350,9 +364,10 @@ function RunCurves({
 
 // The fit as a new run starts (galaxies: the options of its galaxies)
 export interface DraftShown {
-  setup: Options | undefined;
-  // What is evaluated of it (null: it has no model, or that is not known yet)
+  // What is evaluated of it, through the observation shown (null: it has no
+  // model, or that is not known yet)
   of: SetupModel | null;
+  evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
   galaxies: Options[];
   name: string;
@@ -392,18 +407,37 @@ export function FitBoard({
   draft: DraftShown;
   shown: RunShown | null;
 }) {
+  const isDone = shown !== null && shown.run.result !== null && shown.run.bestFit !== null;
+  // (those of a run: until they are read, those of the fit, which its runs
+  // share, so that the views stay as the runs are looked through)
+  const observationsOfRun =
+    isDone || shown?.run.isReading
+      ? shown.run.observations.length
+        ? shown.run.observations
+        : draft.observations
+      : [];
+  const ofRun: RunModel | null = isDone
+    ? {
+        kind: 'run',
+        run: shown.run.entry.run,
+        observation: observationShown(look, observationsOfRun.length),
+        part: null,
+      }
+    : null;
+  const ran = useEvaluation(ofRun);
   if (shown === null) {
-    const { setup, of, observations, galaxies, name, isReading, texts } = draft;
+    const { of, evaluated, observations, galaxies, name, isReading, texts } = draft;
     return (
       <ObservedBoard
         look={look}
         of={of}
+        evaluated={evaluated}
         observations={observations}
         model="Model"
         about="at the start values"
         name={name}
         own={
-          of && setup
+          of
             ? [
                 {
                   value: 'curves',
@@ -428,21 +462,13 @@ export function FitBoard({
     );
   }
   const { run, galaxies, free, name, texts, table } = shown;
-  const isDone = run.result !== null && run.bestFit !== null;
-  // (its observations: until they are read, those of the fit, which its
-  // runs share, so that the views stay as the runs are looked through)
-  const observations =
-    isDone || run.isReading
-      ? run.observations.length
-        ? run.observations
-        : draft.observations
-      : [];
-  const isKnown = !run.isReading || observations.some(({ type }) => type !== null);
+  const isKnown = !run.isReading || observationsOfRun.some(({ type }) => type !== null);
   return (
     <ObservedBoard
       look={look}
-      of={isDone ? { kind: 'run', run: run.entry.run, observation: 0, part: null } : null}
-      observations={observations}
+      of={ofRun}
+      evaluated={ran}
+      observations={observationsOfRun}
       model="Best fit"
       name={name}
       own={

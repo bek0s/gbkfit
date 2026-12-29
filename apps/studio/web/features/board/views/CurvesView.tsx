@@ -52,7 +52,7 @@ export function CurvesView({
   name: string;
   // What is wrong with some of them
   alerts?: string[];
-  // Whether they are of before an error, which is among the alerts
+  // Whether they are seen to be of before, e.g. of an error, which is among the alerts
   isStale?: boolean;
   // What shows without any (e.g. what failed, or a wait)
   empty: ReactNode;

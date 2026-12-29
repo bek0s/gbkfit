@@ -65,6 +65,7 @@ export function Board({
   exports = [],
   alerts = [],
   isBusy = false,
+  isLate = false,
   lateness,
   empty,
 }: {
@@ -90,6 +91,8 @@ export function Board({
   alerts?: string[];
   // Whether its models are being evaluated (again)
   isBusy?: boolean;
+  // Whether that takes so long that they are seen to be of before
+  isLate?: boolean;
   // Why its models are of before the last change (none: they are not)
   lateness?: string;
   // What shows in place of the pictures without any (e.g. what failed)
@@ -112,7 +115,7 @@ export function Board({
     <Picture
       label={label}
       className={styles.board}
-      stale={lateness !== undefined && !isOwn && !text}
+      stale={(isLate || lateness !== undefined) && !isOwn && !text}
     >
       {(views.length > 0 || texts.length > 0) && (
         <ViewTabs
