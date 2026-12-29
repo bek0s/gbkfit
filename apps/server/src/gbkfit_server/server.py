@@ -4,7 +4,10 @@ serves (see api).
 """
 
 import contextlib
-from collections.abc import AsyncGenerator
+import os
+import uuid
+from collections.abc import AsyncGenerator, Iterable
+from importlib.metadata import version
 from typing import Any
 
 from gbkfit_server.background import Repeated
@@ -15,6 +18,7 @@ from gbkfit_server.describe.observations import Observations
 from gbkfit_server.describe.setups import Setups
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
+from gbkfit_server.model import Model
 from gbkfit_server.preferences import Preferences
 from gbkfit_server.processes.memory import return_memory
 from gbkfit_server.rendering.pool import Renderer, RenderPool
@@ -31,8 +35,30 @@ from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
-    'Server'
+    'Server',
+    'ServerIdentity',
+    'WorkspaceFolder'
 ]
+
+
+class WorkspaceFolder(Model):
+    """The folder that the server serves."""
+    folder: str
+    """Its path, absolute."""
+    name: str
+    is_project: bool
+    """Whether it is itself a project ('.'), its only one."""
+
+
+class ServerIdentity(Model):
+    """Which server this is, and what it serves."""
+    name: str
+    version: str
+    instance: str
+    """Another one at each start of the server."""
+    workspace: WorkspaceFolder
+    pages: tuple[str, ...]
+    """The names of the pages, each served at /<name>/."""
 
 
 class Server:
@@ -82,6 +108,7 @@ class Server:
             limits: Limits = Limits()
     ):
         self._limits = limits
+        self._instance = uuid.uuid4().hex
         self.workspace = Workspace(root)
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
@@ -102,6 +129,20 @@ class Server:
             else RenderPool(
                 self.workspace, self.events, self._pictures_driver,
                 limits.renders, limits.quick)
+
+    def identity(self, pages: Iterable[str]) -> ServerIdentity:
+        """
+        Return which server this is, with the names of the pages that
+        are served with it.
+        """
+        folder = self.workspace.root
+        return ServerIdentity(
+            name='gbkfit-server', version=version('gbkfit-server'),
+            instance=self._instance,
+            workspace=WorkspaceFolder(
+                folder=folder, name=os.path.basename(folder) or folder,
+                is_project=self.workspace.is_project),
+            pages=tuple(pages))
 
     def _pictures_driver(self) -> dict[str, Any] | None:
         """

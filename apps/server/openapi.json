@@ -5,30 +5,6 @@
     "version": "1"
   },
   "paths": {
-    "/api": {
-      "servers": [
-        {
-          "url": "/"
-        }
-      ],
-      "get": {
-        "summary": "Info",
-        "description": "Return the name and version of the server, its API, and the\npages it serves.",
-        "operationId": "info",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/components": {
       "get": {
         "summary": "Component Types",
@@ -2520,6 +2496,35 @@
         }
       }
     },
+    "/server": {
+      "get": {
+        "summary": "Server Identity",
+        "description": "Return which server this is, and the folder that it serves.",
+        "operationId": "server_identity",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerIdentity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/setups/changes": {
       "post": {
         "summary": "Setup Changes",
@@ -4174,35 +4179,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SpectrumView"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/workspace": {
-      "get": {
-        "summary": "Workspace",
-        "description": "Return the folder that the server serves.",
-        "operationId": "workspace",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkspaceInfo"
                 }
               }
             }
@@ -8959,7 +8935,7 @@
         },
         "type": "array"
       },
-      "ServerInfo": {
+      "ServerIdentity": {
         "properties": {
           "name": {
             "type": "string",
@@ -8969,27 +8945,34 @@
             "type": "string",
             "title": "Version"
           },
-          "api": {
+          "instance": {
             "type": "string",
-            "title": "Api"
+            "title": "Instance",
+            "description": "Another one at each start of the server."
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceFolder"
           },
           "pages": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Pages"
+            "title": "Pages",
+            "description": "The names of the pages, each served at /<name>/."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
           "version",
-          "api",
+          "instance",
+          "workspace",
           "pages"
         ],
-        "title": "ServerInfo",
-        "description": "The server: its name and version, the path of its API, and the names\nof the pages it serves (at /<name>/)."
+        "title": "ServerIdentity",
+        "description": "Which server this is, and what it serves."
       },
       "SetupCurvesRequest": {
         "properties": {
@@ -9499,11 +9482,12 @@
         "title": "WidthInfo",
         "description": "A unit of the widths of an LSF, and its kind (see the library's\nWIDTH_KINDS; e.g. Angstrom, of wavelength)."
       },
-      "WorkspaceInfo": {
+      "WorkspaceFolder": {
         "properties": {
           "folder": {
             "type": "string",
-            "title": "Folder"
+            "title": "Folder",
+            "description": "Its path, absolute."
           },
           "name": {
             "type": "string",
@@ -9511,17 +9495,19 @@
           },
           "is_project": {
             "type": "boolean",
-            "title": "Is Project"
+            "title": "Is Project",
+            "description": "Whether it is itself a project ('.'), its only one."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
           "name",
           "is_project"
         ],
-        "title": "WorkspaceInfo",
-        "description": "The folder that the server serves: its path (absolute) and its name,\nand whether it is itself a project ('.'), its only one."
+        "title": "WorkspaceFolder",
+        "description": "The folder that the server serves."
       }
     }
   },

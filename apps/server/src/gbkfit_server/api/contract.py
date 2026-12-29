@@ -22,14 +22,12 @@ def contract_of(app: FastAPI, root: str) -> dict[str, Any]:
     routes, and with the answers as they are given.
     """
     contract = FastAPI.openapi(app)
-    paths = {}
-    for path, operations in sorted(contract['paths'].items()):
+    paths = {
+        path.removeprefix(root): operations
+        for path, operations in sorted(contract['paths'].items())}
+    for operations in paths.values():
         for operation in operations.values():
             _correct(operation['responses'])
-        if path.startswith(root):
-            paths[path.removeprefix(root)] = operations
-        else:
-            paths[path] = dict(servers=[dict(url='/')]) | operations
     return contract | dict(servers=[dict(url=root)], paths=paths)
 
 

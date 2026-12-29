@@ -20,6 +20,7 @@ from . import (
     projects,
     renders,
     runs,
+    server,
 )
 
 
@@ -30,6 +31,6 @@ __all__ = [
 
 router = APIRouter()
 for module in (
-        projects, pieces, data, datasets, descriptions, catalogue, cubes,
-        drawings, renders, runs, jobs, events):
+        server, projects, pieces, data, datasets, descriptions, catalogue,
+        cubes, drawings, renders, runs, jobs, events):
     router.include_router(module.router)

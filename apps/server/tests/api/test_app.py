@@ -12,6 +12,10 @@ from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.errors import Cancelled
+from gbkfit_server.runs.executor import LocalExecutor
+from gbkfit_server.server import Server
+
+from stand_ins import RendersHere
 
 
 CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
@@ -25,14 +29,18 @@ def test_the_api_needs_the_token(client, token):
     assert client.get(
         '/api/v1/projects', headers=dict(authorization=''),
         params=dict(token=token)).status_code == 200
-    # The information of the server does not
-    assert client.get('/api', headers=dict(authorization='')).json()['api'] \
-        == '/api/v1'
 
 
-def test_the_server_says_which_folder_it_serves(client, root):
-    assert client.get('/api/v1/workspace').json() == dict(
+def test_the_server_says_which_it_is_and_which_folder_it_serves(
+        server, client, root):
+    said = client.get('/api/v1/server').json()
+    assert (said['name'], said['pages']) == ('gbkfit-server', [])
+    assert said['workspace'] == dict(
         folder=root, name=pathlib.Path(root).name, is_project=False)
+    # The same as long as it runs, and another once it is started again
+    again = Server(root, LocalExecutor(), renders=RendersHere(root))
+    assert server.identity(()).instance == said['instance']
+    assert again.identity(()).instance != said['instance']
 
 
 def test_the_contract_is_that_of_the_api():
@@ -138,4 +146,11 @@ def test_the_pages_are_served_and_the_link_leads_to_the_first(
         response = client.get(f'/?token={token}', follow_redirects=False)
         assert response.headers['location'] == f'/studio/?token={token}'
         assert '<title>Studio</title>' in client.get('/studio/').text
-        assert client.get('/api').json()['pages'] == ['studio']
+        assert client.get(
+            '/api/v1/server', params=dict(token=token)).json()['pages'] \
+            == ['studio']
+
+
+def test_without_pages_the_link_leads_to_what_the_server_says(client, token):
+    response = client.get(f'/?token={token}')
+    assert response.json()['name'] == 'gbkfit-server'

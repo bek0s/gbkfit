@@ -3,7 +3,6 @@ The routes of the workspace: its projects, its folders and its files of
 text.
 """
 
-import os
 from typing import Annotated
 
 from fastapi import APIRouter, Body, status
@@ -13,7 +12,7 @@ from pydantic import BaseModel
 from gbkfit_server.api.dependencies import ServerDep, check_idle
 from gbkfit_server.workspace import projects as project_folders
 from gbkfit_server.workspace.overview import ProjectInfo, project_overview
-from gbkfit_server.workspace.workspace import FolderInfo, WorkspaceInfo
+from gbkfit_server.workspace.workspace import FolderInfo
 
 
 __all__ = [
@@ -32,15 +31,6 @@ class ProjectRename(BaseModel):
 class ProjectRequest(BaseModel):
     """A project to create or to migrate: its folder (its path)."""
     path: str
-
-
-@router.get('/workspace')
-def workspace(server: ServerDep) -> WorkspaceInfo:
-    """Return the folder that the server serves."""
-    folder = server.workspace.root
-    return WorkspaceInfo(
-        folder=folder, name=os.path.basename(folder) or folder,
-        is_project=server.workspace.is_project)
 
 
 @router.get('/projects')

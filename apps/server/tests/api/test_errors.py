@@ -51,7 +51,7 @@ def test_a_request_of_no_route_is_answered_as_the_others(client):
     response = client.get('/api/v1/nothing')
     assert (response.status_code, response.json()['type']) \
         == (404, 'not-found')
-    response = client.delete('/api/v1/workspace')
+    response = client.delete('/api/v1/server')
     assert (response.status_code, response.json()['type']) \
         == (405, 'invalid')
     assert response.headers['allow'] == 'GET'

@@ -1,7 +1,7 @@
 """
-What the routes share: the server, the end of the client of a request,
-the reading of a cube of a query, and the check that nothing works in a
-folder.
+What the routes share: the server and the names of the pages served with
+it, the end of the client of a request, the reading of a cube of a
+query, and the check that nothing works in a folder.
 """
 
 from collections.abc import Awaitable, Callable
@@ -18,6 +18,7 @@ from gbkfit_server.views.cube import Reading
 
 __all__ = [
     'GoneDep',
+    'PagesDep',
     'ReadingDep',
     'ServerDep',
     'check_idle'
@@ -30,6 +31,14 @@ def _server(request: Request) -> Server:
 
 
 ServerDep = Annotated[Server, Depends(_server)]
+
+
+def _pages(request: Request) -> tuple[str, ...]:
+    """Return the names of the pages of the app (see create_app)."""
+    return request.app.state.pages
+
+
+PagesDep = Annotated[tuple[str, ...], Depends(_pages)]
 
 
 def _gone(connection: Request) -> Callable[[], Awaitable[None]]:

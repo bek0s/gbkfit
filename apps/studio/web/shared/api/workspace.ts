@@ -1,22 +1,20 @@
-// The folder that the server serves (see its /workspace): of projects, or
+// The folder that the server serves (see its /server): of projects, or
 // itself a project. The page reads it before it starts (see main.tsx), as
 // what it remembers of projects is of their folder: a server started in
 // another one has the same address.
 import { call } from './client';
-import type { WorkspaceInfo } from './contract';
+import type { WorkspaceFolder } from './contract';
 
-type Workspace = WorkspaceInfo;
-
-const read = () => call('get', '/workspace');
+const read = async () => (await call('get', '/server')).workspace;
 
 // (until the server says it, or if it does not)
-let served: Workspace = { folder: '', name: 'Workspace', is_project: false };
+let served: WorkspaceFolder = { folder: '', name: 'Workspace', is_project: false };
 
 export async function loadWorkspace(): Promise<void> {
   served = await read().catch(() => served);
 }
 
-export const workspace = (): Workspace => served;
+export const workspace = (): WorkspaceFolder => served;
 
 // Whether the server serves another folder than as the page started (it
 // was started again)

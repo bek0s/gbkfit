@@ -7,13 +7,11 @@ token (see security), with the responses to its errors; and its pages
 import contextlib
 import functools
 from collections.abc import AsyncGenerator, Mapping
-from importlib.metadata import version
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 
 from gbkfit_server.server import Server
 
@@ -26,7 +24,6 @@ from .security import authorize
 
 __all__ = [
     'API',
-    'ServerInfo',
     'create_app',
     'openapi'
 ]
@@ -34,17 +31,6 @@ __all__ = [
 
 # The path of the API, of its version (that of its contract)
 API = '/api/v1'
-
-
-class ServerInfo(BaseModel):
-    """
-    The server: its name and version, the path of its API, and the names
-    of the pages it serves (at /<name>/).
-    """
-    name: str
-    version: str
-    api: str
-    pages: list[str]
 
 
 def create_app(
@@ -58,8 +44,8 @@ def create_app(
     (?token=..., e.g. of a link or of an EventSource).
 
     It serves the pages at /<name>/, and / leads to the first of them
-    (with the query, e.g. the token), or else to the information of the
-    server (/api).
+    (with the query, e.g. the token), or else to what the server says of
+    itself (its route /server).
 
     Parameters
     ----------
@@ -84,31 +70,21 @@ def create_app(
                 else server.running():
             yield
 
+    pages = installed_pages() if pages is None else pages
     app = FastAPI(
         title="GBKFIT server", version='1', lifespan=lifespan,
         generate_unique_id_function=lambda route: route.name)
     app.openapi = functools.partial(contract_of, app, API)
     app.state.server = server
+    app.state.pages = tuple(pages)
     app.include_router(
         router, prefix=API, dependencies=[Depends(authorize(token))],
         responses=ERRORS)
     answer_errors(app)
 
-    pages = installed_pages() if pages is None else dict(pages)
-
-    @app.get('/api')
-    def info() -> ServerInfo:
-        """
-        Return the name and version of the server, its API, and the
-        pages it serves.
-        """
-        return ServerInfo(
-            name='gbkfit-server', version=version('gbkfit-server'), api=API,
-            pages=list(pages))
-
     @app.get('/', include_in_schema=False)
     def home(request: Request) -> RedirectResponse:
-        target = f'/{next(iter(pages))}/' if pages else '/api'
+        target = f'/{next(iter(pages))}/' if pages else f'{API}/server'
         query = request.url.query
         return RedirectResponse(f'{target}?{query}' if query else target)
 

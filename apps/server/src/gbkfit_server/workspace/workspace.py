@@ -27,8 +27,7 @@ __all__ = [
     'FileEntry',
     'Folder',
     'FolderInfo',
-    'Workspace',
-    'WorkspaceInfo'
+    'Workspace'
 ]
 
 
@@ -40,16 +39,6 @@ _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 # those of FITS files
 DATA_FILES = next(
     format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
-
-
-class WorkspaceInfo(BaseModel):
-    """
-    The folder that the server serves: its path (absolute) and its name,
-    and whether it is itself a project ('.'), its only one.
-    """
-    folder: str
-    name: str
-    is_project: bool
 
 
 class FileEntry(BaseModel):
