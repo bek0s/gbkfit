@@ -10,8 +10,8 @@ import type { FitResult } from './result';
 import { runState, useResultGlance, type RunEntry } from './Runs';
 import { stoppedText } from './time';
 
-// An observation of a fit: its name (that of its piece; null: in place, as
-// the library labels it), and its type (null: not known yet)
+// An observation of a fit: its name (that in the fit, else that of its
+// piece; null: neither, as the library labels it), and its type (null: not known yet)
 export interface FitObservation {
   name: string | null;
   type: string | null;
@@ -106,10 +106,10 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
   };
 }
 
-// The observations of a run: the name of each, as its setup named their
-// pieces (see setup.json of the run: their files, that of the setup itself
-// of those in place, which have none), and its type, as the recipe of the
-// best fit has it, in their order
+// The observations of a run, in their order: the name of each in the fit,
+// as the recipe of its best fit has it, else that of its piece (see
+// setup.json of the run: their files, that of the setup itself of those in
+// place, which have none), and its type
 function useObservations(run: string | null, setup: string | null, recipe: unknown): FitObservation[] {
   const text = useFileText(run === null ? null : setup);
   return useMemo(() => {
@@ -118,7 +118,8 @@ function useObservations(run: string | null, setup: string | null, recipe: unkno
     return items.map((item, i) => {
       const file = sources?.observations?.[i];
       const isPiece = typeof file === 'string' && file !== sources?.file;
-      return { name: isPiece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: observationType(item.options) };
+      const piece = isPiece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null;
+      return { name: item.name ?? piece, type: observationType(item.options) };
     });
   }, [text.data, recipe]);
 }

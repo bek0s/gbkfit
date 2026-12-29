@@ -38,7 +38,7 @@ import { piecesOf } from '../lens/options';
 import { BootstrapBlock } from './Bootstrap';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { GalaxyPicture } from './pictures';
-import { datasetOf, depthText, itemsOf, layeredPieces, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, IN_PLACE, isRenamed, itemLabel, itemsOf, layeredPieces, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 import type { SharedChanges } from './Runs';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
@@ -265,7 +265,7 @@ function DatasetsBlock({ project, setup, draft, all, samplings, defs, isFixed }:
   const datasets = observations.map((_, i) => datasetOf(setup, i));
   const paired = datasets.map((_, i) => i).filter((i) => datasets[i] !== null);
   const free = datasets.indexOf(null);
-  const labelOf = (i: number) => observations[i]?.piece ?? 'written in the fit';
+  const labelOf = (i: number) => itemLabel(observations[i]);
   const coming = useComing(project, draft);
   const add = (i: number, dataset: string) => {
     const change = (s: Options) => withDataset(s, i, dataset);
@@ -286,7 +286,7 @@ function DatasetsBlock({ project, setup, draft, all, samplings, defs, isFixed }:
         {paired.map((i) => {
           const dataset = datasets[i];
           const piece = typeof dataset === 'string' && all.includes(dataset) ? dataset : null;
-          const name = typeof dataset === 'string' ? dataset : 'written in the fit';
+          const name = typeof dataset === 'string' ? dataset : IN_PLACE;
           return (
             <Piece
               key={i}
@@ -382,7 +382,7 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
   return (
     <PieceBlock title={section === 'galaxies' ? 'Galaxies' : 'Lenses'} isEmpty={items.length === 0} add={!isFixed && <AddMenu label={`Add a ${kind}`} entries={all.length ? all.map((name) => ({ label: name, onClick: () => add(name) })) : nothingToAdd(`No ${section} yet`)} />}>
       {items.map((item, i) => {
-        const label = item.name ?? item.piece ?? 'written in the fit';
+        const label = itemLabel(item);
         return (
           <Piece
             key={item.name ?? item.piece ?? i}
@@ -401,7 +401,7 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
               { label: 'Remove', onClick: () => draft.edit((s) => withoutItem(s, section, i, parametersOf(item.name), valued)) },
             ]}
           >
-            {item.name !== null && item.piece !== null && item.name !== item.piece && <Fact title={section === 'galaxies' ? 'Galaxy' : 'Lens'}>{item.piece}</Fact>}
+            {isRenamed(item) && <Fact title={section === 'galaxies' ? 'Galaxy' : 'Lens'}>{item.piece}</Fact>}
             <Fact title="Values">{valuesOf(item)}</Fact>
           </Piece>
         );
@@ -418,7 +418,8 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
 // ---------------------------------------------------------------------------
 // The observations
 
-// The observations of the fit: each its piece (its kind), and what it sees
+// The observations of the fit: each its piece (its kind), under its name in
+// the fit, if it has one, as its parameters are; and what it sees
 // of the galaxies, the errors of its data, the noise of its mock data and
 // its grid
 function ObservationsBlock({ project, setup, draft, all, valued, galaxies, samplings, errors, defs, isFixed }: BlockProps & { all: string[]; valued: Set<string>; galaxies: (Options | null)[]; samplings: Sampling[]; errors: DataErrors[] }) {
@@ -437,7 +438,7 @@ function ObservationsBlock({ project, setup, draft, all, valued, galaxies, sampl
             key={`${item.name ?? item.piece} ${items.slice(0, i).filter((it) => it.piece === item.piece).length}`}
             folder="observations"
             kind="observation"
-            name={item.piece ?? 'written in the fit'}
+            name={itemLabel(item)}
             piece={item.piece}
             type={typeof options?.type === 'string' ? inSentence(titled(defs, 'observation', options.type).label) : ''}
             path={['observations', i]}
@@ -448,6 +449,7 @@ function ObservationsBlock({ project, setup, draft, all, valued, galaxies, sampl
               { label: 'Remove', onClick: () => draft.edit((s) => withoutObservation(s, i, valued)) },
             ]}
           >
+            {isRenamed(item) && <Fact title="Observation">{item.piece}</Fact>}
             <ProblemField path={['seen', i]} catches={['seen']} label={`What observation ${i + 1} sees`}>
               <Row title="Sees" box={<Choices label="What the observation sees of the galaxies" items={seeable} value={seenOf(setup, i) ?? []} all="everything" onChange={(next) => draft.edit((s) => withSeen(s, i, next.length ? next : null))} />} />
             </ProblemField>

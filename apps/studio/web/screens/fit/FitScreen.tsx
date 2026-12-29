@@ -26,7 +26,7 @@ import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { useItemOptions, type SetupParam } from './Recipe';
-import { itemsOf, needsSolve, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
+import { itemsOf, needsSolve, placesOf, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
 import { valuesTable } from './resultTables';
 import { observationType, useFitRun } from './run';
 import { DeleteRunDialog, useFitRuns, useSharedChanges, type RunEntry } from './Runs';
@@ -97,6 +97,7 @@ export function FitScreen({ name }: { name: string }) {
     [problems, isBare, notes, seen],
   );
   // (the machine: null if it has the device that the recipe names)
+  const places = useMemo(() => placesOf(settled ?? {}), [settled]);
   const noDevice = deviceRefusal(draft.options ?? {}, useDevices().data);
   const submit = useSubmitJob();
   // (fails as the errors of the draft and of the job say)
@@ -123,7 +124,7 @@ export function FitScreen({ name }: { name: string }) {
   const drafted: DraftShown = {
     path,
     setup: settled,
-    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => ({ name: item.piece ?? item.name, type: observationType(observations[i]) })),
+    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => ({ name: item.name ?? item.piece, type: observationType(observations[i]) })),
     galaxies: galaxies.map((galaxy) => galaxy ?? {}),
     name,
     // (also of a recipe with an error: the model may not need what is
@@ -143,7 +144,7 @@ export function FitScreen({ name }: { name: string }) {
     table: () => valuesTable(tabled(result)),
   };
   return (
-    <ProblemsProvider problems={shownProblems}>
+    <ProblemsProvider problems={shownProblems} places={places}>
       <section className="screen fit">
         <ScreenHead title={head.title} saving={draft} error={submit.error?.message} menu={head.menu} />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}

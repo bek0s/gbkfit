@@ -13,7 +13,7 @@ import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
 import { piecesOf } from '../lens/options';
 import { useItemOptions } from './Recipe';
-import { datasetOf, itemsOf, seenOf, type Options } from './recipe';
+import { datasetOf, IN_PLACE, itemLabel, itemsOf, seenOf, type Options } from './recipe';
 
 // A line of the picture: from a piece to another (by the keys of their
 // boxes), with what it says (e.g. the components seen), dashed or not
@@ -62,7 +62,7 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
       key: 'galaxies',
       title: 'Galaxies',
       boxes: galaxyItems.map((item, g) => (
-        <Box key={g} id={`g${g}`} title={item.name ?? item.piece ?? 'in place'} sub={galaxies[g] ? componentsOf(galaxies[g]!).map((c) => (typeof c.name === 'string' ? c.name : titleOf('component', c.type))).join(' · ') : '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'galaxies', name: item.piece! }) : undefined} />
+        <Box key={g} id={`g${g}`} title={itemLabel(item)} sub={galaxies[g] ? componentsOf(galaxies[g]!).map((c) => (typeof c.name === 'string' ? c.name : titleOf('component', c.type))).join(' · ') : '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'galaxies', name: item.piece! }) : undefined} />
       )),
     },
     ...(lensItems.length
@@ -71,7 +71,7 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
             key: 'lenses',
             title: 'Lenses',
             boxes: lensItems.map((item, l) => (
-              <Box key={l} id={`l${l}`} title={item.name ?? item.piece ?? 'in place'} sub={piecesOf(lenses[l] ?? {}).map((p) => titleOf('lens_piece', p.type)).join(' · ') || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! }) : undefined} />
+              <Box key={l} id={`l${l}`} title={itemLabel(item)} sub={piecesOf(lenses[l] ?? {}).map((p) => titleOf('lens_piece', p.type)).join(' · ') || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! }) : undefined} />
             )),
           },
         ]
@@ -79,7 +79,7 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
     {
       key: 'observations',
       title: 'Observations',
-      boxes: observationItems.map((item, o) => <Box key={o} id={`o${o}`} title={item.piece ?? 'in place'} sub={titleOf('observation', observations[o]?.type) || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'observations', name: item.piece! }) : undefined} />),
+      boxes: observationItems.map((item, o) => <Box key={o} id={`o${o}`} title={itemLabel(item)} sub={titleOf('observation', observations[o]?.type) || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'observations', name: item.piece! }) : undefined} />),
     },
     {
       key: 'data',
@@ -89,7 +89,7 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
         return typeof dataset === 'string' ? (
           <Box key={o} id={`d${o}`} title={dataset} sub="a dataset" onOpen={() => go({ kind: 'block', folder: 'datasets', name: dataset })} />
         ) : isObject(dataset) ? (
-          <Box key={o} id={`d${o}`} title="written in the fit" sub="a dataset" />
+          <Box key={o} id={`d${o}`} title={IN_PLACE} sub="a dataset" />
         ) : (
           <Box key={o} id={`d${o}`} title="no dataset" sub="a model alone" none />
         );

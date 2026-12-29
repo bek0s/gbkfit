@@ -28,7 +28,7 @@ import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
 import { deviceRefusal } from './DeviceMenu';
 import { fitterOptionsText } from './fitter';
-import { datasetOf, itemsOf } from './recipe';
+import { datasetOf, IN_PLACE, itemLabel, itemsOf } from './recipe';
 import { hasConverged, RunSign, runState, useCanGoOn, useChangeTexts, useFitRuns, useResultGlances, useResume, useSharedChanges, useStop, type FitResultGlance, type RunEntry } from './Runs';
 import { comparedRuns } from './shownRuns';
 
@@ -127,11 +127,11 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const devices = useDevices().data;
 
   const options = setup ?? {};
-  const galaxies = itemsOf(options, 'galaxies').map((item) => item.name ?? item.piece ?? 'in place').join(', ');
+  const galaxies = itemsOf(options, 'galaxies').map(itemLabel).join(', ');
   const data = itemsOf(options, 'observations')
     .map((_, i) => {
       const dataset = datasetOf(options, i);
-      return typeof dataset === 'string' ? dataset : isObject(dataset) ? 'in place' : 'none';
+      return typeof dataset === 'string' ? dataset : isObject(dataset) ? IN_PLACE : 'none';
     })
     .join(', ');
   const fitter = options.fitter;

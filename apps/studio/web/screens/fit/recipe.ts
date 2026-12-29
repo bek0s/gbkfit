@@ -18,6 +18,7 @@
 // of one galaxy), or null (everything); no section, everything for all.
 import { hashKey } from '@tanstack/react-query';
 import { keyName, withNames } from '../../components/params';
+import type { Place } from '../../components/Problems';
 import { isObject, type Options } from '../../components/schema';
 
 export type { Options };
@@ -42,6 +43,25 @@ export function itemsOf(setup: Options, section: Section): Item[] {
     const options = isObject(item) ? item : {};
     return { name: typeof options.name === 'string' ? options.name : null, piece: null, options };
   });
+}
+
+// What an item of a fit is called: its name in the fit, else that of its
+// piece, or, of one in place, that it is
+export const IN_PLACE = 'written in the fit';
+export const itemLabel = (item: Item) => item.name ?? item.piece ?? IN_PLACE;
+
+// Whether an item has another name in the fit than its piece
+export const isRenamed = (item: Item) => item.name !== null && item.piece !== null && item.name !== item.piece;
+
+// What the items of a fit and its datasets are called, by their paths
+export function placesOf(setup: Options): Place[] {
+  const kinds: [Section, string][] = [['galaxies', 'galaxy'], ['lenses', 'lens'], ['observations', 'observation']];
+  const items = kinds.flatMap(([section, kind]) => itemsOf(setup, section).map((item, i) => ({ path: [section, i], label: `The ${kind} ${itemLabel(item)}` })));
+  const datasets = itemsOf(setup, 'observations').flatMap((_, i) => {
+    const dataset = datasetOf(setup, i);
+    return dataset === null ? [] : [{ path: ['datasets', i], label: `The dataset ${typeof dataset === 'string' ? dataset : IN_PLACE}` }];
+  });
+  return [...items, ...datasets];
 }
 
 function itemValue(item: Item): unknown {

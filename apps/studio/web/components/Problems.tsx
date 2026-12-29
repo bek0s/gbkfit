@@ -88,6 +88,11 @@ export function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'
   return best;
 }
 
+// A part of what a screen is of: its path, and its name
+export type Place = Pick<Home, 'path' | 'label' | 'catches'>;
+
+const NO_PLACES: Place[] = [];
+
 // Where a problem is, in the names of a screen: that of its field, and
 // what it is in that field, if the field holds more (e.g. "The parameters
 // › disk_incl", "The galaxy ngc › components #2 › rnodes")
@@ -107,7 +112,9 @@ function bySeverity(problems: readonly Problem[]): Problem[] {
   return [...problems].sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'));
 }
 
-export function ProblemsProvider({ problems, children }: { problems: readonly Problem[]; children: ReactNode }) {
+// (places: the names of parts of what the screen is of, by their paths, for
+// the problems whose fields have not been shown yet, e.g. of another tab)
+export function ProblemsProvider({ problems, places = NO_PLACES, children }: { problems: readonly Problem[]; places?: readonly Place[]; children: ReactNode }) {
   // (the fields registered, by the key of their path; as they mount and
   // go, the problems find their homes again)
   const fields = useRef(new Map<string, Home>());
@@ -146,10 +153,14 @@ export function ProblemsProvider({ problems, children }: { problems: readonly Pr
     },
     [show],
   );
-  const placeOf = useCallback((problem: Problem) => {
-    const home = homeOf(problem.path, [...known.current.values()]);
-    return placeText(problem.path, home && (known.current.get(keyOf(home)) ?? null));
-  }, []);
+  const placeOf = useCallback(
+    (problem: Problem) => {
+      const named: Place[] = [...known.current.values(), ...places];
+      const path = homeOf(problem.path, named);
+      return placeText(problem.path, named.find((place) => place.path === path) ?? null);
+    },
+    [places],
+  );
   useEffect(() => {
     if (shown === null) return;
     const hide = () => setShown(null);

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentProperties, itemsOf, leftoverKeys, withFitterOf, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withOwnProperty, withSolves, withValuesOf } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, placesOf, withFitterOf, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withOwnProperty, withSolves, withValuesOf } from './recipe';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
 
@@ -85,4 +85,16 @@ test('a new run takes the fitter and the bootstrap of a run', () => {
   expect(withFitterOf({ fitter: 'fast' }, run, { xtol: 1e-6, type: 'scipy' })).toEqual({ fitter: 'fast', bootstrap: { nsamples: 50 } });
   expect(withFitterOf({ fitter: 'fast' }, run, { type: 'scipy' })).toEqual(run);
   expect(withFitterOf({ ...run, workers: 2 }, { fitter: { type: 'emcee' } }, null)).toEqual({ fitter: { type: 'emcee' }, workers: 2 });
+});
+
+test('the parts of a fit are called by their names in it, else by those of their pieces', () => {
+  const setup = { galaxies: 'disk', observations: [{ name: 'cube', use: 'hi' }, 'image', { type: 'pixel_spectra' }], datasets: ['data', null, { type: 'pixel_spectra' }] };
+  expect(placesOf(setup)).toEqual([
+    { path: ['galaxies', 0], label: 'The galaxy disk' },
+    { path: ['observations', 0], label: 'The observation cube' },
+    { path: ['observations', 1], label: 'The observation image' },
+    { path: ['observations', 2], label: 'The observation written in the fit' },
+    { path: ['datasets', 0], label: 'The dataset data' },
+    { path: ['datasets', 2], label: 'The dataset written in the fit' },
+  ]);
 });
