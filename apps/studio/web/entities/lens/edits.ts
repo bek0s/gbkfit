@@ -1,0 +1,85 @@
+// The edits of the pieces of a lens, with the properties of their parameters, which are
+// named after them. The library gives the parameters of a piece.
+import { freshName, type Options } from '@/entities/library/schema';
+import type { LensParamInfo } from '@/shared/api/contract';
+import { paramName } from './params';
+import { pieceName, piecesOf } from './pieces';
+
+interface ValuedLens {
+  options: Options;
+  properties: Options;
+}
+
+const withPieces = (options: Options, pieces: Options[]): Options => ({ ...options, pieces });
+
+// A lens with a piece of a type more, under a name that no other has
+export function withPieceAdded(options: Options, type: string): { options: Options; name: string } {
+  const pieces = piecesOf(options);
+  const name = freshName(pieces.map(pieceName), type);
+  // A piece has the name of its type by default
+  const piece = name === type ? { type } : { type, name };
+  return { options: withPieces(options, [...pieces, piece]), name };
+}
+
+export const withPiece = (options: Options, name: string, piece: Options): Options =>
+  withPieces(
+    options,
+    piecesOf(options).map((each) => (pieceName(each) === name ? piece : each)),
+  );
+
+export function withPieceRenamed(
+  { options, properties }: ValuedLens,
+  from: string,
+  to: string,
+  params: LensParamInfo[],
+): ValuedLens {
+  const names = new Map(params.map(({ name, key }) => [name, paramName(to, key)]));
+  return {
+    options: withPieces(
+      options,
+      piecesOf(options).map((each) => (pieceName(each) === from ? { ...each, name: to } : each)),
+    ),
+    properties: Object.fromEntries(
+      Object.entries(properties).map(([key, value]) => [names.get(key) ?? key, value]),
+    ),
+  };
+}
+
+// A lens with a copy of a piece after it
+export function withPieceCopied(
+  { options, properties }: ValuedLens,
+  name: string,
+  copy: string,
+  params: LensParamInfo[],
+): ValuedLens {
+  const given = params.filter((param) => properties[param.name] !== undefined);
+  return {
+    options: withPieces(
+      options,
+      piecesOf(options).flatMap((each) =>
+        pieceName(each) === name ? [each, { ...each, name: copy }] : [each],
+      ),
+    ),
+    properties: {
+      ...properties,
+      ...Object.fromEntries(
+        given.map((param) => [paramName(copy, param.key), properties[param.name]]),
+      ),
+    },
+  };
+}
+
+export function withoutPiece(
+  { options, properties }: ValuedLens,
+  name: string,
+  params: LensParamInfo[],
+): ValuedLens {
+  const gone = new Set(params.map((param) => param.name));
+  return {
+    options: withPieces(
+      options,
+      piecesOf(options).filter((each) => pieceName(each) !== name),
+    ),
+    properties: Object.fromEntries(Object.entries(properties).filter(([key]) => !gone.has(key))),
+  };
+}

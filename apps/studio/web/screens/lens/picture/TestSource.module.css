@@ -1,0 +1,5 @@
+@layer screens {
+  .source {
+    --control: calc(100% - 100px);
+  }
+}

@@ -1,0 +1,9 @@
+@layer screens {
+  .knob {
+    fill: var(--bg);
+    stroke: var(--fg);
+    stroke-width: 2;
+    cursor: grab;
+    touch-action: none;
+  }
+}

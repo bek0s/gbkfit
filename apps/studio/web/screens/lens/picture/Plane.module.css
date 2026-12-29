@@ -1,0 +1,55 @@
+@layer screens {
+  /* A plane, its positions hung left of it and under it */
+  .plane {
+    position: relative;
+    aspect-ratio: 1;
+    margin-bottom: 22px;
+  }
+  .plane[data-drags] {
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .plane canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .over {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .number {
+    position: absolute;
+    color: var(--fg2);
+    font: var(--text-tick);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .number[data-axis='x'] {
+    top: calc(100% + 5px);
+    transform: translateX(-50%);
+  }
+  .number[data-axis='y'] {
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+  }
+  .number::before {
+    content: '';
+    position: absolute;
+    background: var(--fg2);
+  }
+  .number[data-axis='x']::before {
+    left: 50%;
+    bottom: calc(100% + 1px);
+    width: 1px;
+    height: 4px;
+  }
+  .number[data-axis='y']::before {
+    left: calc(100% + 2px);
+    top: 50%;
+    width: 4px;
+    height: 1px;
+  }
+}

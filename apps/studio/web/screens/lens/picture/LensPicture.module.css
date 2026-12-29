@@ -1,0 +1,70 @@
+/* The image plane, as large a square as fits beside the source plane, which is
+   over the numbers of the test source; in a narrow picture, one under the other */
+@layer screens {
+  .planes {
+    flex-direction: row;
+    gap: calc(var(--pic) + 20px);
+    overflow: auto;
+    container: planes / size;
+  }
+  .planes figure {
+    margin: 0;
+  }
+  .image {
+    flex: none;
+    width: max(200px, min(100cqh - 76px, 100cqw - var(--pic) - 260px));
+  }
+  .side {
+    flex: 1 0 240px;
+    min-width: 0;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .side > figure {
+    width: max(150px, min(100%, 100cqh - 190px));
+  }
+
+  /* At the end of the line of the name of a plane: its curves, or what is said
+     of it */
+  .key {
+    margin-left: auto;
+    min-width: 0;
+    display: inline-flex;
+    gap: 14px;
+    overflow: hidden;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .key > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .key svg {
+    width: 22px;
+    height: 8px;
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+  @container picture (max-width: 640px) {
+    .planes {
+      container-type: normal;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .image,
+    .side {
+      flex: none;
+      width: 100%;
+      max-width: none;
+    }
+    .side > figure {
+      width: 62%;
+    }
+    .keyOf {
+      display: none;
+    }
+  }
+}

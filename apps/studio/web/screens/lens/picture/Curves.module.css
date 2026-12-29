@@ -1,0 +1,7 @@
+@layer screens {
+  .curve {
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+  }
+}
