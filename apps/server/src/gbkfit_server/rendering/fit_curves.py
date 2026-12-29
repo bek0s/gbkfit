@@ -29,7 +29,13 @@ from .curves import (
     curves_of,
     mass_scales_of,
 )
-from .setup_source import SetupSource
+from .loaded_setup import (
+    LoadedSetup,
+    SetupParams,
+    load_run,
+    load_setup,
+    run_key,
+)
 
 
 __all__ = [
@@ -83,6 +89,10 @@ class RunCurvesRequest:
     def title(self) -> str:
         return f"the curves of {self.run.split('runs/')[-1]}"
 
+    @property
+    def model_key(self) -> str:
+        return run_key(self.run)
+
     def render(self, context: RenderContext) -> FitCurves:
         """
         Draw the curves, with their bands and the errors of the scales
@@ -95,10 +105,9 @@ class RunCurvesRequest:
         Invalid
             If it has no best fit yet, or no such galaxy.
         """
-        context.tell('setting up')
-        source = SetupSource.of_run(context.workspace, self.run)
+        loaded, params = load_run(context, self.run)
         with input_errors():
-            fitted = _FittedGalaxy.of(source, self.galaxy)
+            fitted = _FittedGalaxy.of(loaded, params, self.galaxy)
             context.tell('evaluating')
             return fitted.curves(_Samples.of(
                 context.workspace.open_run(self.run), fitted.space),
@@ -108,11 +117,10 @@ class RunCurvesRequest:
 def draw_setup_curves(
         context: RenderContext, asked: SetupCurvesRequest) -> FitCurves:
     """Draw the curves of a galaxy of a setup, at its starts."""
-    context.tell('setting up')
-    source = SetupSource.of_setup(
-        context.workspace, asked.project, asked.name, asked.content)
+    loaded, params = load_setup(
+        context, asked.project, asked.name, asked.content)
     with input_errors():
-        fitted = _FittedGalaxy.of(source, asked.galaxy)
+        fitted = _FittedGalaxy.of(loaded, params, asked.galaxy)
         context.tell('evaluating')
         return fitted.curves(None, 0)
 
@@ -142,25 +150,24 @@ class _FittedGalaxy(NamedTuple):
     functions: GalaxyFunctions
 
     @classmethod
-    def of(cls, source: SetupSource, index: int) -> _FittedGalaxy:
+    def of(
+            cls, loaded: LoadedSetup, params: SetupParams, index: int
+    ) -> _FittedGalaxy:
         """
-        Return a galaxy of a setup, of what it is read from.
+        Return a galaxy of a setup, by its index.
 
         Raises
         ------
         Invalid
-            If the setup has an error, or no such galaxy.
+            If there is no such galaxy.
         """
-        description = source.describe()
-        group, space = description.group, description.params
-        if group is None or space is None:
-            raise Invalid("the setup has no galaxies and observations")
-        if index >= len(group.galaxies()):
+        galaxies = loaded.group.galaxies()
+        if index >= len(galaxies):
             raise Invalid(f"the setup has no galaxy {index}")
-        galaxy = group.galaxies()[index]
+        galaxy = galaxies[index]
         return cls(
-            galaxy, group.mappings()[index], space, largest_radius(galaxy),
-            galaxy.plan_functions())
+            galaxy, loaded.group.mappings()[index], params.space,
+            largest_radius(galaxy), galaxy.plan_functions())
 
     def curves(self, samples: _Samples | None, count: int) -> FitCurves:
         """

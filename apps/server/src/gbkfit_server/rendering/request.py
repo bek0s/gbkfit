@@ -22,8 +22,8 @@ __all__ = [
 
 class RenderRequest[Result](Protocol):
     """
-    Something to render: the body of its route, and what a worker does
-    (see render).
+    Something to render: what a worker does (see render), and what it is
+    called while it does (see title).
     """
 
     @property
@@ -58,10 +58,14 @@ class RenderTask[Asked, Result]:
         The function, of a module: a worker finds it by its name.
     asked : Any
         What was asked for.
+    model_key : str or None
+        The key of the model that the worker keeps for it, if it loads
+        one (see LoadedRenderRequest).
     """
     title: str
     function: Callable[[RenderContext, Asked], Result]
     asked: Asked
+    model_key: str | None = None
 
     def render(self, context: RenderContext) -> Result:
         """Render it, and return the result (see RenderRequest)."""

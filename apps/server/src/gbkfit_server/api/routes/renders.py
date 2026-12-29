@@ -25,6 +25,7 @@ from gbkfit_server.rendering.fit_curves import (
     SetupCurvesRequest,
     draw_setup_curves,
 )
+from gbkfit_server.rendering.loaded_setup import setup_key
 from gbkfit_server.rendering.maps import (
     GalaxyMaps,
     GalaxyMapsRequest,
@@ -127,8 +128,9 @@ async def render_setup_curves(
     edited, at the starts of its parameters.
     """
     title = f"the curves of {body.name}"
+    key = setup_key(body.project, body.name, body.content)
     return await server.renders.render(
-        RenderTask(title, draw_setup_curves, body), gone)
+        RenderTask(title, draw_setup_curves, body, key), gone)
 
 
 @router.post(

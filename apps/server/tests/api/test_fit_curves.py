@@ -8,6 +8,7 @@ import pytest
 
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.rendering.setup_source import SetupSource
 
 from builders import write_pair
 
@@ -85,9 +86,14 @@ def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
     assert the('rotation', alone)['p16'] is None
 
 
-def test_the_curves_of_a_setup_are_at_its_starts(client, root):
+def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
     # With the scales of its mass, which have no errors; whatever its
-    # fitter; none of a galaxy that it does not have
+    # fitter; none of a galaxy that it does not have. It is loaded once
+    # for all its values
+    loaded, describe = [], SetupSource.describe
+    monkeypatch.setattr(
+        SetupSource, 'describe',
+        lambda source: loaded.append(source) or describe(source))
     galaxy = dict(
         components=[dict(
             type='line_thin_disk', loose=False, tilted=False,
@@ -118,6 +124,7 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, root):
     scales = slow.json()['mass_scales']
     assert scales and all(scale['error'] is None for scale in scales)
     assert curves(100, galaxy=1).status_code == 422
+    assert len(loaded) == 1
 
 
 def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
