@@ -15,7 +15,10 @@ import { NO_DRAFT } from '@/entities/dataset/draft';
 import { kindOfType, slotTitle } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
 import { isReading, preparationOf } from '@/entities/dataset/resolved';
+import { useDatasetProblems } from '@/entities/dataset/useDatasetProblems';
+import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { useResolved } from '@/entities/dataset/useResolved';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
@@ -38,7 +41,6 @@ import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
-import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 
 // The columns, by the key of the value of a row that sorts by each, and
 // what that value is
@@ -104,11 +106,9 @@ function DatasetRow({
   const reading =
     options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
   const none = <NoValue reading={reading} />;
-  const problems = useDatasetProblems(
-    project,
-    resolved,
-    info !== undefined && !isReading(resolved),
-  );
+  const problems = useDatasetProblems(project, info && !isReading(resolved) ? resolved : null, {
+    ofValues: false,
+  });
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
   const units = resolved.slots.flatMap((slot) => {

@@ -1,13 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { dataKey } from '@/entities/dataset/draft';
 import { datasetOptions } from '@/entities/dataset/options';
 import { preparedOptions } from '@/entities/dataset/preparation';
 import type { Options } from '@/entities/library/schema';
 import { call } from '@/shared/api/client';
 import type { PreparedFiles } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
-import { dataKey, usePreparing } from '../useDatasetDraft';
 import type { Editor } from './useEditor';
+import { usePreparing } from './usePreparing';
 
 // Writes the dataset of an editor: of its files as they are, of the copies of its preview,
 // which are then kept, if that is of the edits as they are, or else of copies that prep
@@ -20,7 +21,7 @@ export function useCommit(
   const keep = useMutation({
     mutationFn: (id: string) => call('post', '/preparations/{id}/keep', { path: { id } }),
   });
-  const preparing = usePreparing(project, dataKey(state.draft.items));
+  const preparing = usePreparing(project, dataKey(state.draft));
   const [isWriting, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const finish = async (prepared: readonly PreparedFiles[] | null) => {

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { kept } from '@/entities/dataset/arrays';
+import { dataKey } from '@/entities/dataset/draft';
 import { KINDS } from '@/entities/dataset/kinds';
 import { datasetOptions } from '@/entities/dataset/options';
 import { hasEdits, NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
 import { isReading } from '@/entities/dataset/resolved';
+import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { hasError } from '@/shared/lib/problems';
 import type { Region } from '@/shared/map/pixels';
 import { Button } from '@/shared/ui/button/Button';
@@ -17,7 +19,6 @@ import { Files } from '../files/Files';
 import { PrepareForm } from '../Prepare';
 import { DataProperties } from '../Properties';
 import { hasSpectralChoices, SpectralFields } from '../Spectral';
-import { dataKey, useDatasetTitle } from '../useDatasetDraft';
 import { DatasetViewer, NO_SELECTION, type Selection } from '../Viewer';
 import { KindRow } from './KindRow';
 import { PreviewBar } from './PreviewBar';
@@ -42,7 +43,7 @@ export function DatasetEditor({
   const title = useDatasetTitle(KINDS[kind].type);
   // Of maps, the one whose files were set last, which shows as they are read
   const [lastSet, setLastSet] = useState<string>();
-  const [selections, select] = useSelections(dataKey(draft.items));
+  const [selections, select] = useSelections(dataKey(draft));
 
   // A preview shows as it is ready
   const { resolved: prepared } = preview;

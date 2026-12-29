@@ -22,6 +22,18 @@ export function newDraft(kind: Kind): Draft {
   return { ...NO_DRAFT, items: Object.fromEntries(KINDS[kind].first.map((k) => [k, EMPTY_ITEM])) };
 }
 
+// What the data of a draft are, as text: the file, the array and the plane of each item. Its
+// preparations and the selections of its view are of them.
+export const dataKey = ({ items }: Draft): string =>
+  JSON.stringify(
+    Object.entries(items).map(([key, { files }]) => [
+      key,
+      files.data?.file ?? null,
+      files.data?.array ?? null,
+      files.data?.plane ?? null,
+    ]),
+  );
+
 // The slots of the items that a draft has, in their order
 export function presentSlots(info: KindInfo, draft: Draft): Slot[] {
   return info.slots.filter((slot) => draft.items[slot.key] !== undefined);

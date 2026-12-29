@@ -11,7 +11,10 @@ import { kindOfType } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
 import { draftOfPreparation, originalsOf } from '@/entities/dataset/preparation';
 import { isReading, preparationOf } from '@/entities/dataset/resolved';
+import { useDatasetProblems } from '@/entities/dataset/useDatasetProblems';
+import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { useResolved } from '@/entities/dataset/useResolved';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
@@ -32,7 +35,6 @@ import { Files } from './files/Files';
 import { MadeFrom } from './MadeFrom';
 import { DataProperties } from './Properties';
 import { hasSpectralChoices, SpectralFields } from './Spectral';
-import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 import { DatasetViewer, NO_SELECTION } from './Viewer';
 
 export function DatasetScreen({ name }: { name: string }) {
@@ -51,7 +53,9 @@ export function DatasetScreen({ name }: { name: string }) {
     [info, options, project],
   );
   const resolved = useResolved(kind ?? 'cube', draft);
-  const problems = useDatasetProblems(project, resolved, Boolean(info && options), true);
+  const problems = useDatasetProblems(project, info && options ? resolved : null, {
+    ofValues: true,
+  });
 
   const record = preparationOf(resolved);
   const originals = record ? originalsOf(record) : [];

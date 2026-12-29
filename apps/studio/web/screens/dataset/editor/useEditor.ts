@@ -1,4 +1,4 @@
-import { NO_DRAFT, type Draft } from '@/entities/dataset/draft';
+import { dataKey, NO_DRAFT, type Draft } from '@/entities/dataset/draft';
 import type { Kind } from '@/entities/dataset/kinds';
 import { datasetOptions } from '@/entities/dataset/options';
 import {
@@ -8,18 +8,13 @@ import {
   type PrepRequest,
 } from '@/entities/dataset/preparation';
 import { isReading, type Resolved } from '@/entities/dataset/resolved';
+import { useDatasetProblems } from '@/entities/dataset/useDatasetProblems';
+import { useResolved } from '@/entities/dataset/useResolved';
 import type { Options } from '@/entities/library/schema';
 import { hasError, type Problem } from '@/shared/lib/problems';
-import {
-  dataKey,
-  requestKey,
-  useDatasetProblems,
-  useDraftState,
-  useKeptOver,
-  usePreparing,
-  useResolved,
-  type DraftState,
-} from '../useDatasetDraft';
+import { useDraftState, type DraftState } from './useDraftState';
+import { useKeptOver } from './useKeptOver';
+import { usePreparing } from './usePreparing';
 
 export type PreviewStatus = 'none' | 'running' | 'ready' | 'stale' | 'failed' | 'gone';
 
@@ -44,12 +39,12 @@ export function useEditor(project: string, startKind: Kind, startDraft: Draft): 
   const state = useDraftState(startKind, startDraft);
   const resolved = useResolved(state.kind, state.draft);
   useKeptOver(state, resolved);
-  const own = useDatasetProblems(project, resolved, true, true);
+  const own = useDatasetProblems(project, resolved, { ofValues: true });
   const isWaiting = isReading(resolved);
   const canPrepare = !hasError(own) && !isWaiting && needsPrep(resolved);
   const request = canPrepare ? prepRequest(resolved) : null;
 
-  const preview = usePreparing(project, dataKey(state.draft.items));
+  const preview = usePreparing(project, dataKey(state.draft));
   const { preparation } = preview;
   const made =
     preparation?.state === 'complete' && preparation.is_preview ? preparation.files : null;
@@ -61,7 +56,7 @@ export function useEditor(project: string, startKind: Kind, startDraft: Draft): 
     if (made === null) return 'none';
     // The server keeps them only for a while
     if (files === null) return 'gone';
-    return request && preview.key === requestKey(request) ? 'ready' : 'stale';
+    return request && preview.isOf(request) ? 'ready' : 'stale';
   };
   const failures = preview.running ? [] : (preview.error ?? '').split('\n');
   return {
