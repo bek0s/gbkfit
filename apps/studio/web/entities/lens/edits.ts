@@ -1,6 +1,8 @@
 // The edits of the pieces of a lens, with the properties of their parameters, which are
 // named after them. The library gives the parameters of a piece.
 import { freshName, type Options } from '@/entities/library/schema';
+import { keyName } from '@/entities/parameter/param';
+import { withTiesRenamed } from '@/entities/parameter/ties';
 import type { LensParameter } from '@/shared/api/contract';
 import { paramName } from './params';
 import { pieceName, piecesOf } from './pieces';
@@ -27,6 +29,8 @@ export const withPiece = (options: Options, name: string, piece: Options): Optio
     piecesOf(options).map((each) => (pieceName(each) === name ? piece : each)),
   );
 
+// A lens with a piece renamed, and its parameters with it, also in the expressions that
+// name them
 export function withPieceRenamed(
   { options, properties }: ValuedLens,
   from: string,
@@ -34,13 +38,17 @@ export function withPieceRenamed(
   params: LensParameter[],
 ): ValuedLens {
   const names = new Map(params.map(({ name, key }) => [name, paramName(to, key)]));
+  const renamed = (name: string) => names.get(name) ?? name;
   return {
     options: withPieces(
       options,
       piecesOf(options).map((each) => (pieceName(each) === from ? { ...each, name: to } : each)),
     ),
     properties: Object.fromEntries(
-      Object.entries(properties).map(([key, value]) => [names.get(key) ?? key, value]),
+      Object.entries(properties).map(([key, property]) => {
+        const name = keyName(key);
+        return [renamed(name) + key.slice(name.length), withTiesRenamed(property, renamed)];
+      }),
     ),
   };
 }

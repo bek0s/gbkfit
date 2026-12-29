@@ -3,7 +3,7 @@
 // data and the sight of each observation.
 import type { Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
-import { withNames } from '@/entities/parameter/ties';
+import { withTiesRenamed } from '@/entities/parameter/ties';
 import { freeName } from '@/entities/project/names';
 import { withDataset, withDatasets } from './datasets';
 import { withDepthRenamed } from './depthOrder';
@@ -61,7 +61,7 @@ export function withItemName(
   const renamed = (text: string) =>
     parameters.includes(keyName(text)) ? prefix(name) + text.slice(prefix(old).length) : text;
   for (const [key, property] of Object.entries(ownProperties(next))) {
-    const own = typeof property === 'string' ? withNames(property, renamed) : property;
+    const own = withTiesRenamed(property, renamed);
     if (renamed(key) !== key) next = withOwnProperty(next, key, undefined);
     next = withOwnProperty(next, renamed(key), own);
   }

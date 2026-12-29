@@ -79,15 +79,16 @@ test('the parameters of a part with an error stay, as they were', () => {
   ).toEqual(['b_xpos']);
 });
 
-test('a component renamed keeps its values, each at its place', () => {
+test('a component renamed keeps its values, each at its place, and the ties to them', () => {
   const disk: Path = ['components', 0];
   const before = [param('disk_posa', disk), param('disk_incl', disk)];
   const after = [param('gas_posa', disk), param('gas_incl', disk)];
   const radii = { before: () => [], after: () => [] };
-  const properties = { disk_incl: 30, 'disk_posa[0]': 5 };
+  const properties = { disk_incl: 30, 'disk_posa[0]': 5, h_m: '2 * disk_incl + h_c' };
   expect(transition(properties, before, after, (owner) => owner, radii)).toEqual({
     gas_incl: 30,
     'gas_posa[0]': 5,
+    h_m: '2 * gas_incl + h_c',
   });
 });
 

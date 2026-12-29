@@ -12,6 +12,14 @@ export function withNames(expression: string, replaced: (name: string) => string
   return expression.replace(NAME, replaced);
 }
 
+// A property with the names in its expression replaced, or in those of its elements
+export function withTiesRenamed(property: unknown, replaced: (name: string) => string): unknown {
+  if (typeof property === 'string') return withNames(property, replaced);
+  return Array.isArray(property)
+    ? property.map((item) => withTiesRenamed(item, replaced))
+    : property;
+}
+
 // What makes a parameter: the component or the part of the mass of a galaxy, or another
 // item of its options, as an observation of a fit
 function makerOf(owner: Path): string {

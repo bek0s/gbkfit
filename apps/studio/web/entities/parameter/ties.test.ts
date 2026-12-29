@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from '@/entities/library/schema';
-import { tieChoices, tiedValues } from './ties';
+import { tieChoices, tiedValues, withTiesRenamed } from './ties';
 import { param } from './testParam';
 
 test('a parameter is tied to the same one of other components', () => {
@@ -50,4 +50,11 @@ test('a tie has the values of the other', () => {
   expect(tiedValues('d', properties, params)).toEqual([2]);
   expect(tiedValues('2 * a', properties, params)).toEqual([]);
   expect(tiedValues('c', { c: 'd', d: 'c' }, params)).toEqual([]);
+});
+
+test('the names in a tie are renamed whole, in one of an element too', () => {
+  const renamed = (name: string) => (name === 'a' ? 'b' : name);
+  expect(withTiesRenamed('np.sin(a) + a_x * a[2]', renamed)).toBe('np.sin(b) + a_x * b[2]');
+  expect(withTiesRenamed([1, 'a', { value: 2 }], renamed)).toEqual([1, 'b', { value: 2 }]);
+  expect(withTiesRenamed({ value: 1, min: 0 }, renamed)).toEqual({ value: 1, min: 0 });
 });

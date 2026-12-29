@@ -5,6 +5,7 @@ import { getAt, type Options, type Path } from '@/entities/library/schema';
 import { ownerKey } from './owners';
 import { keyName, type Param, type Properties } from './param';
 import { resized } from './resample';
+import { withTiesRenamed } from './ties';
 
 // Where an edit moved the options to, by their paths, null for one gone: the second velocity
 // trait is the first now, as the first was removed
@@ -14,10 +15,10 @@ export type OwnerMap = (owner: Path) => Path | null;
 type Radii = (component: number) => number[];
 
 // The properties in step with a change of the parameters, from those of one valid
-// description to the next: those of parameters that moved are renamed, those of parameters
-// gone are removed, and those of another size are resampled, by the radii of the rings of
-// their component where these are known before and after. Keys of no parameter before are
-// kept as they are.
+// description to the next: those of parameters that moved are renamed, also in the
+// expressions that name them, those of parameters gone are removed, and those of another
+// size are resampled, by the radii of the rings of their component where these are known
+// before and after. Keys of no parameter before are kept as they are.
 export function transition(
   properties: Properties,
   before: Param[],
@@ -27,8 +28,10 @@ export function transition(
 ): Properties {
   const known = byName(before);
   const now = moved ? movedParams(before, after, moved) : byName(after);
+  const renamed = (name: string) => now.get(name)?.name ?? name;
   const result: Properties = {};
-  for (const [key, property] of Object.entries(properties)) {
+  for (const [key, given] of Object.entries(properties)) {
+    const property = withTiesRenamed(given, renamed);
     const name = keyName(key);
     const old = known.get(name);
     const param = now.get(name);

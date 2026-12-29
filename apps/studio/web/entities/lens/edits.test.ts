@@ -56,6 +56,14 @@ test('the values of a piece move, are copied and go with it', () => {
   });
 });
 
+test('a piece renamed is renamed in the expressions of the others', () => {
+  const tied = { ...lens, properties: { 'sie_q[0]': 0.8, outer_gamma: '0.1 * sie_q + sie_other' } };
+  expect(withPieceRenamed(tied, 'sie', 'main', ofSie).properties).toEqual({
+    'main_q[0]': 0.8,
+    outer_gamma: '0.1 * main_q + sie_other',
+  });
+});
+
 test('a piece is replaced by its name', () => {
   const next = { type: 'shear', name: 'outer', source_redshift: 2 };
   expect(withPiece(lens.options, 'outer', next).pieces).toEqual([{ type: 'sie' }, next]);
