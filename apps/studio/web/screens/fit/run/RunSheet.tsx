@@ -155,7 +155,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
         </Button>
       )}
       {resume && (
-        <Button title="From where it stopped" onClick={resume.onResume}>
+        <Button disabled={resume.isPending} title="From where it stopped" onClick={resume.onResume}>
           Resume
         </Button>
       )}

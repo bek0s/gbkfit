@@ -25,9 +25,11 @@ export function useResume(
 ): { onResume: () => void; isPending: boolean; error: Error | null } | null {
   const resume = useResumeRun();
   if (run === null || isGoing(run) || !('can_resume' in run) || !run.can_resume) return null;
+  // As of a stop
+  const isOfIt = resume.variables === run.run;
   return {
     onResume: () => resume.mutate(run.run),
-    isPending: resume.isPending,
-    error: resume.error,
+    isPending: isOfIt && resume.isPending,
+    error: isOfIt ? resume.error : null,
   };
 }
