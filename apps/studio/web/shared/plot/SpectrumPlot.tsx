@@ -55,7 +55,7 @@ export function SpectrumPlot({
   curve?: [x: number, y: number][];
   // The band selected
   band?: Band | null;
-  // What is drawn under its line, and over it, in its box
+  // What is drawn over its line, and over the plot, in its box
   marks?: ReactNode;
   children?: ReactNode;
 }) {
@@ -115,7 +115,6 @@ export function SpectrumPlot({
           data-picks={gestures.onPick || gestures.onSelect ? true : undefined}
           {...handlers}
         >
-          {selected && <BandMark band={selected} />}
           <ValueAxis
             ticks={ticks(y0, y1, Math.min(MOST_UP, Math.max(2, Math.floor(height / UP))))}
             yOf={Y}
@@ -129,7 +128,6 @@ export function SpectrumPlot({
             textOf={(value) => readable(value, 6)}
             title={spectral && unit ? unit : 'channel'}
           />
-          {marks}
           <clipPath id={clip}>
             <rect width={width} height={height} />
           </clipPath>
@@ -142,6 +140,8 @@ export function SpectrumPlot({
               />
             )}
           </g>
+          {selected && <BandMark band={selected} />}
+          {marks}
         </svg>
         {opened && <PointMenu {...opened} label="The spectrum" onClose={close} />}
         {children}
