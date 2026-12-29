@@ -27,7 +27,7 @@ from gbkfit_server.scene.sampling import (
     sampling_of,
 )
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.reader import piece_options
+from gbkfit_server.workspace.named_pieces import piece_options
 
 from .instruments import (
     LSFDescription,

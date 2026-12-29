@@ -11,7 +11,7 @@ from gbkfit.observation import Observation, observation_parser
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Options
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.reader import load_dataset
+from gbkfit_server.workspace.named_pieces import load_dataset
 
 
 __all__ = [

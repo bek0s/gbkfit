@@ -25,7 +25,7 @@ from gbkfit_server.scene.placement import (
     placement_of,
 )
 from gbkfit_server.scene.rotation import major_rotation
-from gbkfit_server.workspace.reader import resolve_pieces
+from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyAlone
 
 from .context import RenderContext

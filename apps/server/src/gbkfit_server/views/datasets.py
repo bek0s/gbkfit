@@ -19,7 +19,7 @@ from gbkfit.dataset import (
 from gbkfit_server.model import Model
 from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.reader import load_dataset
+from gbkfit_server.workspace.named_pieces import load_dataset
 from gbkfit_server.workspace.workspace import Workspace
 
 

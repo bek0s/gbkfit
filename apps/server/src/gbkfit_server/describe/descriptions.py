@@ -20,8 +20,8 @@ from gbkfit_server.workspace.drafts import (
     PieceOrOptions,
     SetupDraft,
 )
+from gbkfit_server.workspace.named_pieces import piece_options
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
-from gbkfit_server.workspace.reader import piece_options
 from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 

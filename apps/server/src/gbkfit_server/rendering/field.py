@@ -7,7 +7,7 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.placement import middle_value, placing_frame
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.reader import piece_options
+from gbkfit_server.workspace.named_pieces import piece_options
 
 from .context import RenderContext
 

@@ -28,7 +28,7 @@ from gbkfit_server.model import Model, Unit
 from gbkfit_server.scene.axes import KMS, SpectralAxis, velocity_axis
 from gbkfit_server.workspace.drafts import PieceOrOptions
 from gbkfit_server.workspace.file_states import FileStates
-from gbkfit_server.workspace.reader import read_dataset
+from gbkfit_server.workspace.named_pieces import read_dataset
 from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace
 

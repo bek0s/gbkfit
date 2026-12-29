@@ -31,7 +31,7 @@ from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.placement import placement_of
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.scene.sampling import field_of
-from gbkfit_server.workspace.reader import resolve_pieces
+from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyThrough
 
 from .context import RenderContext

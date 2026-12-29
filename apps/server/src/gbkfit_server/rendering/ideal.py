@@ -23,6 +23,7 @@ from .orientation import oriented_values
 
 
 __all__ = [
+    'EvaluatedGalaxy',
     'NoLight',
     'component_names',
     'evaluate_galaxy',
@@ -42,7 +43,7 @@ class NoLight(Invalid):
 
 
 @dataclasses.dataclass
-class _Evaluated:
+class EvaluatedGalaxy:
     """
     A galaxy evaluated through its ideal observations
     (see evaluate_galaxy): the galaxy, the values of its parameters,
@@ -59,7 +60,7 @@ class _Evaluated:
 def evaluate_galaxy(
         context: RenderContext, draft: GalaxyDraft, view: GalaxyView,
         size: int, field: float | None = None, centre: Point | None = None
-) -> _Evaluated:
+) -> EvaluatedGalaxy:
     """
     Evaluate a galaxy through its ideal observations (see _stand_ins).
 
@@ -104,7 +105,7 @@ def evaluate_galaxy(
         extras = Extras()
         context.tell('evaluating')
         plan.model_h(oriented_values(galaxy, values, view), extras)
-    return _Evaluated(galaxy, values, extras, step, centre)
+    return EvaluatedGalaxy(galaxy, values, extras, step, centre)
 
 
 def _stand_ins(
