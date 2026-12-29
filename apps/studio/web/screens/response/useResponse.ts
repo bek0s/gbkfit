@@ -1,9 +1,9 @@
-import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useProjectPath } from '@/entities/project/place';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { Problem } from '@/shared/lib/problems';
+import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { typedStep, type DrawnOn, type Family } from './drawnOn';
 import { useGrid } from './useGrid';
 
@@ -16,8 +16,7 @@ export function useResponse(family: Family, name: string) {
   const folder = `${family}s` as const;
   const edited = useEditedBlock(project, folder, name);
   // Drawn as its options settle while they change
-  const [settled] = useDebouncedValue(edited.options, 120);
-  const drawn = settled ?? edited.options;
+  const drawn = useSettled(edited.options, 120);
 
   const [on, setOn] = useState<DrawnOn>({ source: 'own' });
   // The block it is drawn on the data of

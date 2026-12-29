@@ -1,7 +1,6 @@
 // A galaxy being edited (see galaxy/edited.ts): its options and the
 // properties of its parameters as one draft, described by the library as
 // they change (its parameters and its problems).
-import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo } from 'react';
 import {
   isInStep,
@@ -21,6 +20,7 @@ import { useSaving } from '@/features/drafts/useSaving';
 import { VALUED, withDefaultsOf } from '@/features/drafts/valued';
 import { hasError } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
+import { useSettled } from '@/shared/ui/hooks/useSettled';
 
 const GALAXY: DraftForm<EditedGalaxy> = {
   ...VALUED,
@@ -46,7 +46,7 @@ export function useGalaxyDraft(project: string, name: string) {
 
   // The description of the options, as they settle (the last stays while the
   // next comes)
-  const [settled] = useDebouncedValue(options, 200);
+  const settled = useSettled(options, 200);
   const description = useGalaxyDescription(settled ? { project, content: settled } : null);
   const isFresh = description.isSuccess && !description.isPlaceholderData;
   const params = useMemo(() => description.data?.parameters ?? [], [description.data]);

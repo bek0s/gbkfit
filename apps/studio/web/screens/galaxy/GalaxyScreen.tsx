@@ -6,7 +6,6 @@
 // useGalaxyDraft.ts).
 //
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
-import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
@@ -26,6 +25,7 @@ import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { useLastAnswer } from '@/shared/lib/useLast';
+import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Waiting } from '@/shared/ui/state/Waiting';
@@ -88,9 +88,9 @@ export function GalaxyScreen({ name }: { name: string }) {
   // (the problems the library finds, of the options and of them at the
   // values of the parameters, as people read them, and its failure to
   // describe the galaxy, if it fails)
-  const [settled] = useDebouncedValue(drawnProperties, 300);
+  const settled = useSettled(drawn && drawnProperties, 300);
   const ofValues = useGalaxyValuesDescription(
-    drawn ? { project, content: drawn.options, values: settled } : null,
+    drawn && settled ? { project, content: drawn.options, values: settled } : null,
   ).data?.problems;
   const problems = useMemo<Problem[]>(
     () => [

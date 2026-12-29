@@ -9,7 +9,6 @@
 // edited as a draft, described by the library as it settles, and saved as a
 // whole (with undo and redo, see SaveControls); Run saves it, and queues a
 // run of it on the server.
-import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { runFileName } from '@/entities/comparison/comparison';
 import { inPlace, type SetupParam } from '@/entities/fit/groups';
@@ -38,6 +37,7 @@ import { useFitterOptions } from '@/features/options/fitterOptions';
 import type { AnyRun, SetupModel } from '@/shared/api/contract';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
+import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
@@ -75,7 +75,7 @@ export function FitScreen({ name }: { name: string }) {
   });
 
   // (described by the library as it settles)
-  const [settled] = useDebouncedValue(draft.options, 300);
+  const settled = useSettled(draft.options, 300);
   const description = useSetupDescription(settled ? { project, name, content: settled } : null);
   // (of a recipe that the library cannot set up, as they were before)
   const parameters = description.data?.parameters;
