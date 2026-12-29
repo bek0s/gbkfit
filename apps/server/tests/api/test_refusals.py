@@ -157,6 +157,7 @@ def test_what_needs_the_current_format_says_so_of_an_older_project(
 
 
 @pytest.mark.parametrize('number', [1, 2])
+@pytest.mark.usefixtures('fittable')
 def test_a_run_or_a_preparation_at_work_is_in_use(root, token, number):
     # The first starts, and the second waits
     server = Server(root, HeldExecutor(), renders=RendersHere(root))

@@ -45,6 +45,16 @@ def write_data(root):
         encoding='utf-8')
 
 
+def make_fittable(root):
+    """Give the setup of the project what it needs to be fitted."""
+    write_data(root)
+    path = pathlib.Path(root, 'study/setups/disk.yaml')
+    setup = yaml.load(path.read_text(encoding='utf-8'))
+    yaml.dump(setup | dict(
+        datasets='map',
+        fitter=dict(type='scipy.least_squares')), path)
+
+
 def write_cube(root, name, values, **header):
     """
     Write a cube of 1 arcsec pixels, x to the west, about its middle

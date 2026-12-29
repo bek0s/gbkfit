@@ -12,6 +12,9 @@ from functools import partial
 import gbkfit.outputs
 import gbkfit.project
 import gbkfit.setup
+from gbkfit.config import format_location
+from gbkfit_server.describe.checks import Checker
+from gbkfit_server.describe.setup_checks import SetupCheck
 from gbkfit_server.errors import (
     InUse,
     Invalid,
@@ -19,7 +22,7 @@ from gbkfit_server.errors import (
     input_errors,
     refusal,
 )
-from gbkfit_server.model import now
+from gbkfit_server.model import Problem, now
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.project_runs import delete_run
 from gbkfit_server.workspace.run_folders import delete_runs, set_paused
@@ -55,18 +58,22 @@ class RunControl:
         What is known of the runs.
     jobs : Jobs
         What is at work in the projects.
+    checks : Checker
+        What checks the setups.
     make_room : Callable, optional
         What gives back memory that a fit can need, before it starts.
     """
 
     def __init__(
             self, workspace: Workspace, executor: Executor, runs: KnownRuns,
-            jobs: Jobs, make_room: Callable[[], None] = lambda: None
+            jobs: Jobs, checks: Checker[SetupCheck],
+            make_room: Callable[[], None] = lambda: None
     ):
         self._workspace = workspace
         self._executor = executor
         self._runs = runs
         self._jobs = jobs
+        self._checks = checks
         self._make_room = make_room
         self._turns = asyncio.Semaphore(executor.capacity)
         self._asked = KnownRequests[StartRun, KnownRun](self._start)
@@ -83,7 +90,7 @@ class RunControl:
         OtherFormat
             If the project is of an older version.
         Invalid
-            If the setup cannot be read, or another request had the id
+            If the setup cannot be fitted, or another request had the id
             of this one.
         """
         return self._runs.told(await self._asked.work_of(request))
@@ -125,6 +132,8 @@ class RunControl:
         ------
         NotFound
             If there is no such run.
+        Invalid
+            If it is to be paused, and could not go on.
         InUse
             If it is running on another machine.
         """
@@ -156,10 +165,27 @@ class RunControl:
 
     async def _start(self, request: StartRun) -> KnownRun:
         """Make a run (see start), and let it wait for its turn."""
+        await asyncio.to_thread(self._check, request)
         async with self._runs.reading:
             known = await asyncio.to_thread(self._make, request)
         self._begin(known)
         return known
+
+    def _check(self, request: StartRun) -> None:
+        """Refuse a setup that cannot be fitted, with all its errors."""
+        project = self._workspace.open_current_project(request.project)
+        setup_file(project, request.setup)
+        check = self._checks.one(project, request.setup)
+        errors = tuple(
+            problem for problem in check.problems
+            if problem.severity == 'error')
+        if check.fit_problem is not None:
+            errors = (Problem(
+                severity='error', path=(), message=check.fit_problem),)
+        if errors:
+            raise Invalid(
+                f"the setup '{request.setup}' cannot be fitted: "
+                + '; '.join(map(_text_of, errors)), errors)
 
     def _make(self, request: StartRun) -> KnownRun:
         """Make the folder of a new run, its number, and its launch."""
@@ -269,6 +295,11 @@ class RunControl:
     async def _stop(self, known: KnownRun, is_pause: bool) -> None:
         """Stop a run (see stop)."""
         launch = known.launch
+        if is_pause and known.state in ('running', 'stopping') \
+                and known.own_files is not None \
+                and (why := known.not_resumed) is not None:
+            raise Invalid(
+                f"{known.place.name} could not go on after a pause: {why}")
         match known.state:
             case 'queued':
                 assert launch is not None
@@ -315,3 +346,9 @@ class RunControl:
             raise InUse(
                 f"{known.place.name} is running on {machine_of(path)}: "
                 f"it can be stopped there only") from e
+
+
+def _text_of(problem: Problem) -> str:
+    """Return a problem after its option, as the library writes it."""
+    where = format_location(problem.path)
+    return f"{where}: {problem.message}" if where else problem.message

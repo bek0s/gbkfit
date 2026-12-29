@@ -174,14 +174,14 @@ class Server:
             else RenderPool(
                 self.workspace, self.events, self._pictures_driver,
                 limits.renders, limits.quick, limits.model_life)
+        self.setup_checks = Checker[SetupCheck](
+            self.workspace, 'setups', check_setup)
         self.runs = KnownRuns(self.workspace, self.events)
         self.control = RunControl(
             self.workspace, executor, self.runs, self.jobs,
-            self.renders.close_models)
+            self.setup_checks, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
-        self.setup_checks = Checker[SetupCheck](
-            self.workspace, 'setups', check_setup)
         self.dataset_checks = Checker[DatasetCheck](
             self.workspace, 'datasets',
             functools.partial(check_dataset, self.workspace))

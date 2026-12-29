@@ -5,6 +5,7 @@ import pathlib
 import time
 from concurrent import futures
 
+import pytest
 import ruamel.yaml
 from fastapi.testclient import TestClient
 
@@ -47,6 +48,7 @@ def turn(client, posa):
         disk['values'] | dict(posa=posa))
 
 
+@pytest.mark.usefixtures('fittable')
 def test_a_recipe_says_what_changed_since_a_run_that_waits(
         root, token):
     # One starts before it; neither has written a file yet
@@ -106,7 +108,8 @@ def start(client, request_id='one', **given):
         request_id=request_id, project='study', setup='disk') | given)
 
 
-def test_a_run_has_its_name_as_it_is_asked_for(client, root):
+@pytest.mark.usefixtures('fittable')
+def test_a_run_has_its_name_as_it_is_asked_for(client):
     answer = start(client)
     assert answer.status_code == 201
     run = answer.json()
@@ -115,18 +118,40 @@ def test_a_run_has_its_name_as_it_is_asked_for(client, root):
     assert start(client).json()['run'] == run['run']
     for _ in range(600):
         [now] = runs_of(client).values()
-        if now['state'] == 'failed':
+        if 'can_resume' in now and now['state'] != 'running':
             break
         time.sleep(0.1)
-    # Its setup has no fitter: it failed before it wrote anything, and
-    # says why
-    assert now['problem'] == "a fit needs the section 'fitter'"
-    assert not now['can_resume']
+    assert (now['state'], now['can_resume']) == ('complete', False)
     refused = client.post('/api/v1/runs/study/runs/disk/1/resume')
     assert refused.status_code == 422
     assert refused.json()['detail'] == (
-        "disk, run 1 cannot go on: it never started, or failed before "
-        "it wrote anything")
+        "disk, run 1 cannot go on: it is complete")
+
+
+@pytest.mark.usefixtures('fittable')
+def test_a_setup_with_errors_is_not_run(client):
+    # Without a run, with all that is wrong with it, each at its option
+    setup = pieces.read(client, 'setups', 'disk').json()['content']
+    for content, paths, places in (
+            (setup | dict(
+                observations=dict(type='pixel_brightness', steps=1),
+                fitter=dict(type='scipy.least_squares', tol=1)),
+             [['observations', 0], ['fitter']],
+             ['observations[0]: ', 'fitter: ']),
+            ({k: v for k, v in setup.items() if k != 'fitter'}, [[]], [''])):
+        pieces.write(client, 'setups', 'disk', content)
+        refused = start(client)
+        assert refused.status_code == 422
+        problems = refused.json()['problems']
+        assert [problem['path'] for problem in problems] == paths
+        assert refused.json()['detail'] == \
+            "the setup 'disk' cannot be fitted: " + '; '.join(
+                place + problem['message']
+                for place, problem in zip(places, problems, strict=True))
+        assert runs_of(client) == {}
+    # As it is asked for again once it is right
+    pieces.write(client, 'setups', 'disk', setup)
+    assert start(client).status_code == 201
 
 
 def test_a_run_is_asked_for_of_what_is_there(client):
@@ -287,6 +312,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
     assert names_in(info, 'setups') == ['disk'] and len(runs_of(client)) == 3
 
 
+@pytest.mark.usefixtures('fittable')
 def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
     with futures.ThreadPoolExecutor() as threads:
         with server.jobs.idle(setup):

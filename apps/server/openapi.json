@@ -2910,7 +2910,7 @@
           "runs"
         ],
         "summary": "Start Run",
-        "description": "Fit a setup, as it and its pieces are saved now, as soon as there is\nroom for it; the events tell how it goes.",
+        "description": "Fit a setup, as it and its pieces are saved now, as soon as there is\nroom for it; the events tell how it goes. One that cannot be fitted\nis refused, with all its errors, each at its option of the setup.",
         "operationId": "start_run",
         "requestBody": {
           "required": true,
@@ -3375,7 +3375,7 @@
           "runs"
         ],
         "summary": "Stop Run",
-        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on. One that waits, or has not\nbegun, is as if it had not been asked for. It can be sent twice.",
+        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on (refused, if it could not; see\n`can_resume`). One that waits, or has not begun, is as if it had not\nbeen asked for. It can be sent twice.",
         "operationId": "stop_run",
         "parameters": [
           {

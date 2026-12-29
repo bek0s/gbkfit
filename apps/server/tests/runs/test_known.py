@@ -103,16 +103,19 @@ def test_a_run_of_the_command_line_is_paused(root):
     # A process of its own, which Ctrl-C stops: also where the tests run
     # in the background of a shell, which has their children ignore it
     script = (
-        "import signal, sys, time; from gbkfit import outputs\n"
+        "import signal, sys, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
-        "with outputs.create(sys.argv[1], 'fit'):\n"
+        "from stand_ins import write_fit\n"
+        "with write_fit(sys.argv[1]):\n"
         "    time.sleep(60)")
 
     async def act(server, events):
         with subprocess.Popen(
                 [sys.executable, '-c', script, str(pathlib.Path(root, RUN))],
+                cwd=pathlib.Path(__file__).parents[1],
                 stderr=subprocess.DEVNULL) as process:
-            await told(events, 1)
+            # It is told as it begins, and again once it has its log
+            await until(lambda: events and events[-1].run.can_resume)
             await server.control.stop(RUN, is_pause=True)
             # Asked twice, it is interrupted once
             await server.control.stop(RUN, is_pause=True)
@@ -120,7 +123,8 @@ def test_a_run_of_the_command_line_is_paused(root):
         await until(lambda: events[-1].run.state == 'paused')
 
     events, _ = scenario(root, act)
-    assert [e.run.state for e in events] == ['running', 'stopping', 'paused']
+    states = [e.run.state for e in events if e.run.state != 'running']
+    assert states == ['stopping', 'paused']
 
 
 @pytest.mark.parametrize('nevals', [1, 1000])
@@ -213,6 +217,7 @@ def test_a_run_killed_before_the_server_began_is_said_to_have_failed(root):
         'failed', 'its process ended before the fit did')
 
 
+@pytest.mark.usefixtures('fittable')
 def test_the_runs_of_other_tasks_are_left_out(root):
     async def act(server, events):
         folder = pathlib.Path(root, 'study/runs/disk')
@@ -227,6 +232,7 @@ def test_the_runs_of_other_tasks_are_left_out(root):
     scenario(root, act)
 
 
+@pytest.mark.usefixtures('fittable')
 def test_what_ended_lately_is_told_to_who_connects(root):
     async def act(server, events):
         fits = server.control._executor

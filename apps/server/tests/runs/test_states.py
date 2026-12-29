@@ -79,6 +79,12 @@ async def running(server, fits, folder):
     fits.processes[-1].write()
 
 
+async def running_least_squares(server, fits, folder):
+    """One whose fitter could not go on."""
+    await started(server, fits, folder)
+    fits.processes[-1].write('scipy.least_squares')
+
+
 async def stopping(server, fits, folder):
     """One that takes its time to end."""
     await running(server, fits, folder)
@@ -192,6 +198,8 @@ TABLE = [
     (queued, 'queued', 'gone', 'gone', 'queued', 'in-use'),
     (started, 'starting', 'gone', 'gone', 'starting', 'in-use'),
     (running, 'running', 'stopped', 'paused', 'running', 'in-use'),
+    (running_least_squares, 'running', 'stopped', 'invalid', 'running',
+     'in-use'),
     (stopping, 'stopping', 'stopping', 'stopping', 'stopping', 'in-use'),
     (elsewhere, 'running', 'in-use', 'in-use', 'running', 'in-use'),
     (complete, 'complete', 'complete', 'complete', 'invalid', 'gone'),
@@ -210,6 +218,7 @@ TABLE = [
 ACTIONS = ['stop', 'pause', 'resume', 'delete']
 
 
+@pytest.mark.usefixtures('fittable')
 @pytest.mark.parametrize('action', range(4), ids=ACTIONS)
 @pytest.mark.parametrize('come, state, ends', [
     pytest.param(come, state, ends, id=come.__name__)

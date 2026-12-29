@@ -19,6 +19,8 @@ from stand_ins import FitsHere, RendersHere, StartingExecutor, write_fit
 from waiting import is_idle, until
 
 
+pytestmark = pytest.mark.usefixtures('fittable')
+
 FIRST = 'study/runs/disk/1'
 SECOND = 'study/runs/disk/2'
 
@@ -56,7 +58,7 @@ async def reach(server, expected):
 
 
 def test_a_setup_is_run_into_its_runs(root):
-    # By the library, in a process of its own; its setup has no data
+    # By the library, in a process of its own
     async def main():
         server = Server(root, LocalExecutor())
         async with server.running():
@@ -69,8 +71,7 @@ def test_a_setup_is_run_into_its_runs(root):
         return run
 
     run = asyncio.run(main())
-    assert run.state == 'failed'
-    assert run.problem == "a fit needs the section 'fitter'"
+    assert (run.state, run.problem) == ('complete', None)
 
 
 def test_the_runs_run_in_the_order_they_were_asked_for(root, fits):

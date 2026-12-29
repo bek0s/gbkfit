@@ -19,6 +19,8 @@ from stand_ins import HeldExecutor, write_fit
 from waiting import is_idle, until
 
 
+pytestmark = pytest.mark.usefixtures('fittable')
+
 FIRST = 'study/runs/disk/1'
 SECOND = 'study/runs/disk/2'
 SETUP = 'study/setups/disk.yaml'

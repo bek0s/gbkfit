@@ -112,6 +112,7 @@ def test_a_run_whose_files_are_gone_says_which(client, rings):
     assert detail(client)['recipe'] is None
 
 
+@pytest.mark.usefixtures('fittable')
 def test_a_run_that_waits_has_its_recipe(root, token):
     # It has written nothing yet; nor has the one that starts before it
     with TestClient(

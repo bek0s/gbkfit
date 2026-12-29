@@ -14,6 +14,7 @@ from gbkfit_server.api import create_app
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 
+from builders import make_fittable
 from pictures import Pictures
 from stand_ins import RendersHere
 
@@ -56,6 +57,12 @@ def root(tmp_path):
 def setup():
     """The setup of the project, relative to the workspace."""
     return 'study/setups/disk.yaml'
+
+
+@pytest.fixture
+def fittable(root):
+    """The setup of the project has what it needs to be fitted."""
+    make_fittable(root)
 
 
 @pytest.fixture

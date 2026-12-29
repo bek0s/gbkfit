@@ -33,6 +33,7 @@ def states(server):
     return [one.state for one in server.preparations.all()]
 
 
+@pytest.mark.usefixtures('fittable')
 def test_they_run_one_at_a_time_beside_a_fit(root):
     async def main():
         server = Server(root, HeldExecutor())

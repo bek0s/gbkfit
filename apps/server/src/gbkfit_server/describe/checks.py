@@ -87,6 +87,15 @@ class Checker[Check]:
         # Of each project (its folder), by the names of the pieces
         self._kept: dict[str, dict[str, _Kept[Check]]] = {}
 
+    def one(self, project: gbkfit.project.Project, name: str) -> Check:
+        """Check a piece of a project."""
+        with self._lock:
+            revision = project_revision(project.path) or ''
+            kept = self._kept.setdefault(project.path, {})
+            if name not in kept or not kept[name].is_current(revision):
+                kept[name] = _Kept(self._check(project, name), revision)
+            return kept[name].found.check
+
     def of(
             self, project: str, first: Sequence[str] = ()
     ) -> tuple[tuple[Check, ...], int]:

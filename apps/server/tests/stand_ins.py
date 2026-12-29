@@ -135,9 +135,9 @@ class FitHere(HeldProcess):
         self._status = 0
         self._words = ''
 
-    def write(self):
+    def write(self, fitter='emcee'):
         """Write its manifest, as the task does once it has begun."""
-        self._writer = write_fit(self._path) if self._task == 'fit' \
+        self._writer = write_fit(self._path, fitter) if self._task == 'fit' \
             else gbkfit.outputs.reopen(self._path)
 
     def end(self, state=None, status=0, words=''):

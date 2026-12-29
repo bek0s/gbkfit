@@ -40,7 +40,8 @@ async def list_runs(server: ServerDep, project: str) -> Runs:
 async def start_run(server: ServerDep, request: StartRun) -> Run:
     """
     Fit a setup, as it and its pieces are saved now, as soon as there is
-    room for it; the events tell how it goes.
+    room for it; the events tell how it goes. One that cannot be fitted
+    is refused, with all its errors, each at its option of the setup.
     """
     return await server.control.start(request)
 
@@ -71,8 +72,9 @@ async def delete_run(server: ServerDep, run: str) -> None:
 async def stop_run(server: ServerDep, run: str, how: RunStop) -> None:
     """
     Stop a run, whoever started it: it ends with its best so far, and is
-    stopped, or paused if it is to go on. One that waits, or has not
-    begun, is as if it had not been asked for. It can be sent twice.
+    stopped, or paused if it is to go on (refused, if it could not; see
+    `can_resume`). One that waits, or has not begun, is as if it had not
+    been asked for. It can be sent twice.
     """
     await server.control.stop(run, how.pause)
 
