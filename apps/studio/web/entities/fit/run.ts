@@ -28,6 +28,8 @@ export interface FitRun {
   result: FitResult | null;
   /** Why it, or its result, cannot be read. */
   failed: string | null;
+  /** The last lines that it wrote as it failed (null: it did not, or they are not known). */
+  lastLines: string | null;
   /** Its progress, of one that runs or stopped, and where it stopped. */
   progress: ProgressHistory;
   stopped: string | null;
@@ -54,6 +56,7 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
     // One that goes on is still read as it was, for a moment
     result: isRunning ? null : (detail?.result ?? null),
     failed: problemOf(entry, detail) ?? error?.message ?? null,
+    lastLines: detail?.log_end ?? null,
     progress,
     stopped: isStopped ? stoppedText(progress.points) : null,
   };

@@ -14,8 +14,12 @@ export function RecipeText({ run }: { run: FitRun }) {
 
 export function LogText({ run }: { run: FitRun }) {
   const { data: log, error } = useRunLog(run.entry);
-  // (why one failed, which its log can lack, or cannot be read)
-  const failure = 'problem' in run.entry ? run.entry.problem : null;
+  // Why one failed, or cannot be read, and what it wrote at its end, which can
+  // say it: its log can lack both
+  const problem = 'problem' in run.entry ? run.entry.problem : null;
+  const lines = run.lastLines ?? '';
+  const failure =
+    problem === null || lines.includes(problem) ? lines : `${problem}\n\n${lines}`.trim();
   return (
     <>
       {failure && <pre className="fit-text fit-failure">{failure}</pre>}
