@@ -19,8 +19,8 @@ import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
-import { Section } from '@/shared/ui/sheet/section';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Section } from '@/shared/ui/sheet/Section';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { NoiseExample } from './NoiseExample';
 
@@ -108,8 +108,8 @@ function TypeRow({
   return (
     <ProblemField path={['type']} label="Kind">
       <Row
-        title="Kind"
-        box={
+        label="Kind"
+        control={
           <Select
             label="The kind of the noise"
             title={type?.description}

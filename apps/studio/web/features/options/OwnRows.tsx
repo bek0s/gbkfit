@@ -69,8 +69,8 @@ export function OwnRows({
     <>
       {forms.length > 1 && form && (
         <Row
-          title="Given by"
-          box={
+          label="Given by"
+          control={
             <FormPick
               forms={forms}
               form={form}

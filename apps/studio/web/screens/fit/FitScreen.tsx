@@ -40,7 +40,7 @@ import {
 } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
-import { SheetLayout } from '@/shared/ui/sheet/sheet';
+import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { DraftSheet } from './draft/DraftSheet';

@@ -36,12 +36,14 @@ import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '@/sha
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';
+import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { MoreIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
+import { Piece, PieceBlock, PieceHead } from '@/shared/ui/sheet/Piece';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { CompareBoard } from './CompareBoard';
 import type { CompareResult } from './results';
@@ -169,7 +171,7 @@ function DatasetsBlock({
   defs: Defs | undefined;
 }) {
   return (
-    <PieceBlock title="Datasets" isEmpty={datasets.length === 0}>
+    <PieceBlock title="Datasets" empty={datasets.length === 0}>
       {datasets.map((name) => {
         const count = runs.filter((run) => datasetNames([run]).includes(name)).length;
         return (
@@ -208,12 +210,12 @@ function Dataset({
       : null;
   const open = () => go({ kind: 'block', folder: 'datasets', name });
   return (
-    <div className="sh-piece compare-dataset">
+    <Piece>
       <PieceHead
         kind="dataset"
         name={name}
         type={[kind, count].filter(Boolean).join(', ')}
-        mark={
+        picture={
           <DatasetThumbnail
             project={project}
             dataset={isPiece ? name : null}
@@ -233,7 +235,7 @@ function Dataset({
           )
         }
       />
-    </div>
+    </Piece>
   );
 }
 
@@ -292,7 +294,7 @@ function ResultsBlock({
   return (
     <PieceBlock
       title="Results"
-      isEmpty={results.length === 0}
+      empty={results.length === 0}
       add={
         <AddMenu
           label="Add a result"
@@ -348,9 +350,9 @@ function ResultLine({
   const title = titleOfResult(result);
   const behind = glance?.bic == null || peers.length < 2 ? null : glance.bic - Math.min(...peers);
   return (
-    <div className="sh-piece compare-result" data-hidden={isHidden || undefined}>
-      <i className="sh-dot" style={{ background: result.colour }} aria-hidden="true" />
-      <div className="sh-piece-text">
+    <div className="compare-result" data-hidden={isHidden || undefined}>
+      <i className="compare-dot" style={{ background: result.colour }} aria-hidden="true" />
+      <div className="compare-text">
         <b>{title}</b>
         {run && several && (
           <span>

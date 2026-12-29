@@ -1,0 +1,56 @@
+@layer parts {
+  .boxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 5px;
+    min-width: 0;
+  }
+  .boxes[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .boxes[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: var(--box) 24px var(--box);
+    align-items: center;
+    min-width: 0;
+  }
+
+  /* one word stands for them all: the first box, across them */
+  [data-single] > :first-child {
+    grid-column: 1 / -1;
+  }
+  [data-single] > :not(:first-child) {
+    display: none;
+  }
+
+  .link {
+    width: 18px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+  }
+  .link:hover {
+    background: var(--panel2);
+  }
+  .link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .link[aria-pressed='true'] {
+    color: var(--accent);
+  }
+  .link > svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.6;
+  }
+}

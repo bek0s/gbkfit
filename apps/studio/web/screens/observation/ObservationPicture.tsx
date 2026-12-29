@@ -672,24 +672,24 @@ export function ObservationPicture({
                 ({ key, title, unit, valid, allowed }) => (
                   <Row
                     key={key}
-                    title={title}
+                    label={title}
                     unit={unit}
-                    box={
-                      <NumberInput
-                        value={knobs[key]}
-                        label={title}
-                        valid={valid}
-                        allowed={allowed}
-                        onChange={(value) => setKnob(key, value)}
-                      />
-                    }
-                    beside={
-                      <Slider
-                        label={title}
-                        at={placeIn(spans[key], knobs[key])}
-                        step={0.01}
-                        onAt={(t) => setKnob(key, valueIn(spans[key], t))}
-                      />
+                    control={
+                      <>
+                        <NumberInput
+                          value={knobs[key]}
+                          label={title}
+                          valid={valid}
+                          allowed={allowed}
+                          onChange={(value) => setKnob(key, value)}
+                        />
+                        <Slider
+                          label={title}
+                          at={placeIn(spans[key], knobs[key])}
+                          step={0.01}
+                          onAt={(t) => setKnob(key, valueIn(spans[key], t))}
+                        />
+                      </>
                     }
                   />
                 ),
@@ -824,14 +824,14 @@ function GalaxyFacts({
   const { centre = null, velocity = null } = placement ?? {};
   return (
     <>
-      <Fact title="Parameters">{params ?? 'by default'}</Fact>
+      <Fact label="Parameters">{params ?? 'by default'}</Fact>
       <Fact
-        title="Centre"
+        label="Centre"
         about="From the reference position of the observation; +x to the west, +y to the north"
       >
         {centre ? `${offsetText([centre[0], centre[1]], 4)}${moved ? ', moved' : ''}` : '—'}
       </Fact>
-      <Fact title="Systemic velocity">
+      <Fact label="Systemic velocity">
         {velocity === null ? '—' : `${readable(velocity, 4)} km/s`}
       </Fact>
     </>

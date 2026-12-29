@@ -19,7 +19,7 @@ import {
 } from '@/entities/library/schema';
 import { blockPath, useFitterKinds, usePiece, useProject } from '@/shared/api/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { countText, MoreRows } from '@/shared/ui/sheet/more';
+import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { bareNode, OptionRows, type RowsContext } from './OptionRows';
 
 // A kind of fitter of the library, as the server says it (see /fitters)

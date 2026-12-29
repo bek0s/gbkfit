@@ -80,9 +80,11 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox, MultiSelect, Select } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
+import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
+import { Piece, PieceBlock, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
 import { Fact, Row } from '@/shared/ui/sheet/Row';
-import { countText, MoreRows } from '@/shared/ui/sheet/more';
-import { AddMenu, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { BootstrapBlock } from './Bootstrap';
 import { GalaxyPicture } from './pictures';
@@ -199,7 +201,7 @@ function RecipeHead({
 // A piece of the recipe: its line (its picture, or the sign of its kind; its
 // name, what it is, and at its end its menu, or, only read, what opens it),
 // which unfolds what the fit has of it
-function Piece({
+function RecipePiece({
   folder,
   kind,
   name,
@@ -235,13 +237,13 @@ function Piece({
   const [isOpen, setIsOpen] = useState(false);
   const open = piece === null ? undefined : () => go({ kind: 'block', folder, name: piece });
   return (
-    <div className="sh-piece" data-open={isOpen || undefined}>
+    <Piece>
       <ProblemField path={path} catches={catches} label={`The ${kind} ${name}`}>
         <PieceHead
           kind={kind}
           name={name}
           type={type}
-          mark={<span className="recipe-mark">{picture ?? BLOCK_ICONS[folder]}</span>}
+          picture={<span className="recipe-mark">{picture ?? BLOCK_ICONS[folder]}</span>}
           open={isOpen}
           onFold={() => setIsOpen(!isOpen)}
           onRename={isFixed ? undefined : onRename}
@@ -263,10 +265,10 @@ function Piece({
       </ProblemField>
       {isOpen && (
         <Fixed isFixed={isFixed}>
-          <div className="sh-piece-body">{children}</div>
+          <PieceBody pictured>{children}</PieceBody>
         </Fixed>
       )}
-    </div>
+    </Piece>
   );
 }
 
@@ -384,7 +386,7 @@ function DatasetsBlock({
     <ProblemField path={['datasets']} label="The datasets">
       <PieceBlock
         title="Datasets"
-        isEmpty={paired.length === 0}
+        empty={paired.length === 0}
         add={!isFixed && <AddMenu label="Add a dataset" entries={entries} />}
       >
         {paired.map((i) => {
@@ -392,7 +394,7 @@ function DatasetsBlock({
           const piece = typeof dataset === 'string' && all.includes(dataset) ? dataset : null;
           const name = typeof dataset === 'string' ? dataset : IN_PLACE;
           return (
-            <Piece
+            <RecipePiece
               key={i}
               folder="datasets"
               kind="dataset"
@@ -418,11 +420,9 @@ function DatasetsBlock({
             >
               <DatasetKind project={project} dataset={dataset} defs={defs} />
               <Row
-                title="Compared with"
-                titleProps={{
-                  title: 'The observation of the model that sees what it is compared with',
-                }}
-                box={
+                label="Compared with"
+                about="The observation of the model that sees what it is compared with"
+                control={
                   <Select
                     label="The observation it is compared with"
                     value={i}
@@ -437,7 +437,7 @@ function DatasetsBlock({
                   />
                 }
               />
-            </Piece>
+            </RecipePiece>
           );
         })}
       </PieceBlock>
@@ -461,7 +461,7 @@ function DatasetKind({
   ).data;
   const options = typeof dataset === 'string' ? piece : dataset;
   return isObject(options) && typeof options.type === 'string' ? (
-    <Fact title="Kind">{titled(defs, 'dataset', options.type).label}</Fact>
+    <Fact label="Kind">{titled(defs, 'dataset', options.type).label}</Fact>
   ) : null;
 }
 
@@ -549,7 +549,7 @@ function ItemsBlock({
   return (
     <PieceBlock
       title={section === 'galaxies' ? 'Galaxies' : 'Lenses'}
-      isEmpty={items.length === 0}
+      empty={items.length === 0}
       add={
         !isFixed && (
           <AddMenu
@@ -566,7 +566,7 @@ function ItemsBlock({
       {items.map((item, i) => {
         const label = itemLabel(item);
         return (
-          <Piece
+          <RecipePiece
             key={item.name ?? item.piece ?? i}
             folder={section}
             kind={kind}
@@ -608,15 +608,15 @@ function ItemsBlock({
             ]}
           >
             {isRenamed(item) && (
-              <Fact title={section === 'galaxies' ? 'Galaxy' : 'Lens'}>{item.piece}</Fact>
+              <Fact label={section === 'galaxies' ? 'Galaxy' : 'Lens'}>{item.piece}</Fact>
             )}
-            <Fact title="Values">{valuesOf(item)}</Fact>
-          </Piece>
+            <Fact label="Values">{valuesOf(item)}</Fact>
+          </RecipePiece>
         );
       })}
       {section === 'galaxies' && Array.isArray(setup.depth_order) && (
         <Fact
-          title="In front first"
+          label="In front first"
           about="The order of the galaxies along the line of sight (depth_order)"
         >
           {depthText(setup.depth_order)}
@@ -664,14 +664,14 @@ function ObservationsBlock({
   return (
     <PieceBlock
       title="Observations"
-      isEmpty={items.length === 0}
+      empty={items.length === 0}
       add={!isFixed && <AddMenu label="Add an observation" entries={entries} />}
     >
       {items.map((item, i) => {
         const options = observations[i];
         const noise = options?.noise;
         return (
-          <Piece
+          <RecipePiece
             key={`${item.name ?? item.piece} ${items.slice(0, i).filter((it) => it.piece === item.piece).length}`}
             folder="observations"
             kind="observation"
@@ -706,15 +706,15 @@ function ObservationsBlock({
               },
             ]}
           >
-            {isRenamed(item) && <Fact title="Observation">{item.piece}</Fact>}
+            {isRenamed(item) && <Fact label="Observation">{item.piece}</Fact>}
             <ProblemField
               path={['seen', i]}
               catches={['seen']}
               label={`What observation ${i + 1} sees`}
             >
               <Row
-                title="Sees"
-                box={
+                label="Sees"
+                control={
                   <MultiSelect
                     label="What the observation sees of the galaxies"
                     options={seeable}
@@ -729,13 +729,13 @@ function ObservationsBlock({
             </ProblemField>
             {errors[i] && (
               <Fact
-                title="Errors"
+                label="Errors"
                 about="The errors of its data, as the fit counts them: their noise"
               >
                 {errorsText(errors[i])}
               </Fact>
             )}
-            <Fact title="Noise" about="The noise of its mock data (its option noise)">
+            <Fact label="Noise" about="The noise of its mock data (its option noise)">
               {typeof noise === 'string'
                 ? noise
                 : isObject(noise)
@@ -744,13 +744,13 @@ function ObservationsBlock({
             </Fact>
             {samplings[i] && (
               <Fact
-                title="Grid"
+                label="Grid"
                 about="Its pixels and channels, as the fit makes them: those of its dataset, if it has one"
               >
                 {gridText(samplings[i]) || 'Not known'}
               </Fact>
             )}
-          </Piece>
+          </RecipePiece>
         );
       })}
     </PieceBlock>
@@ -775,21 +775,21 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
         : { ...s, likelihoods: next },
     );
   return (
-    <section className="sh-block">
+    <SheetBlock>
       <ProblemField path={['likelihoods']} label="The likelihood">
         {isObject(likelihoods) && !own ? (
           <Row
             heading
-            title="Likelihood"
-            box={<span className="note">By observation, in the file</span>}
+            label="Likelihood"
+            control={<span className="note">By observation, in the file</span>}
           />
         ) : (
           <>
             <Fixed isFixed={isFixed}>
               <Row
                 heading
-                title="Likelihood"
-                box={
+                label="Likelihood"
+                control={
                   <Select
                     label="The likelihood of the observations"
                     value={type}
@@ -826,7 +826,7 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
           </>
         )}
       </ProblemField>
-    </section>
+    </SheetBlock>
   );
 }
 
@@ -946,12 +946,12 @@ function FitterBlock({
     openBlock,
   };
   return (
-    <section className="sh-block">
+    <SheetBlock>
       <ProblemField path={['fitter']} label="The fitter">
         <Row
           heading
-          title="Fitter"
-          box={
+          label="Fitter"
+          control={
             <ChoiceBox
               label="The fitter"
               text={named ?? choice?.label ?? (fitter == null ? 'None' : String(own?.type ?? ''))}
@@ -967,7 +967,7 @@ function FitterBlock({
       </ProblemField>
       {named && (
         <>
-          <Fact title="Of the project">
+          <Fact label="Of the project">
             {shown ? textOf(shown) : shown === undefined ? 'Reading…' : `No fitter ${named}`}
           </Fact>
           <div className="recipe-acts">
@@ -991,6 +991,6 @@ function FitterBlock({
           </div>
         </>
       )}
-    </section>
+    </SheetBlock>
   );
 }

@@ -61,9 +61,9 @@ import { useEscape } from '@/shared/ui/hooks/keys';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { Fact, Row } from '@/shared/ui/sheet/Row';
-import { Section } from '@/shared/ui/sheet/section';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Fact, Row, RowsCaption } from '@/shared/ui/sheet/Row';
+import { Section } from '@/shared/ui/sheet/Section';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
@@ -1051,7 +1051,7 @@ function PsfProperties({
   const isRound = angle == null;
   return (
     <Section id="psf-resolution" title="Resolution">
-      <Fact title="FWHM" about="The full width at half maximum, along the major and the minor axes">
+      <Fact label="FWHM" about="The full width at half maximum, along the major and the minor axes">
         {data === undefined
           ? '—'
           : major === undefined || minor === undefined
@@ -1062,12 +1062,12 @@ function PsfProperties({
       </Fact>
       {!isRound && (
         <Fact
-          title="Major axis"
+          label="Major axis"
           about="The position angle of the major axis"
         >{`${readable(angle, 3)}°, east of north`}</Fact>
       )}
       <Fact
-        title="Beam area"
+        label="Beam area"
         about="The area under the PSF when its peak is 1 (its solid angle): it converts data in Jy/beam, as radio data are, to flux per arcsec²"
       >
         {data === undefined
@@ -1107,11 +1107,11 @@ function LsfProperties({
   const both = asGiven && inVelocity;
   return (
     <Section id="lsf-resolution" title="Resolution">
-      {both && <h3 className="sh-caption">As given</h3>}
+      {both && <RowsCaption>As given</RowsCaption>}
       {(asGiven || !inVelocity) && (
         <Widths view={asGiven ? given : undefined} resolving={!inVelocity} />
       )}
-      {both && <h3 className="sh-caption">In velocity</h3>}
+      {both && <RowsCaption>In velocity</RowsCaption>}
       {inVelocity && <InVelocity project={project} path={path} options={options} units={units} />}
     </Section>
   );
@@ -1195,9 +1195,9 @@ function InVelocity({
   return (
     <>
       <Row
-        title="At"
-        titleProps={{ title: 'What gives what its widths need to be in km/s' }}
-        box={
+        label="At"
+        about="What gives what its widths need to be in km/s"
+        control={
           <ChoiceBox
             label="What gives what its widths need to be in km/s"
             text={of?.name ?? 'Custom'}
@@ -1220,10 +1220,8 @@ function InVelocity({
       />
       {units.rest !== null && (
         <Row
-          title="Rest"
-          titleProps={{
-            title: 'The rest of a line: its widths of wavelength or frequency span km/s by it',
-          }}
+          label="Rest"
+          about="The rest of a line: its widths of wavelength or frequency span km/s by it"
           unit={
             of === null ? (
               <UnitMenu
@@ -1236,7 +1234,7 @@ function InVelocity({
               unitText(givenUnit)
             )
           }
-          box={
+          control={
             <NumberInput
               value={of === null ? typing.number : givenRest === '' ? undefined : Number(givenRest)}
               label="The rest of a line"
@@ -1250,13 +1248,10 @@ function InVelocity({
       )}
       {units.channels && (
         <Row
-          title="Channel width"
-          titleProps={{
-            title:
-              'The width of the channels of the data: its widths in pixels and its Hanning smoothing are of them',
-          }}
+          label="Channel width"
+          about="The width of the channels of the data: its widths in pixels and its Hanning smoothing are of them"
           unit="km/s"
-          box={
+          control={
             <NumberInput
               value={of === null ? typedChannel : (channel ?? undefined)}
               label="The width of the channels of the data"
@@ -1293,7 +1288,7 @@ function Widths({
   const unit = unitText(view?.unit);
   return (
     <>
-      <Fact title="FWHM" about="The full width at half maximum">
+      <Fact label="FWHM" about="The full width at half maximum">
         {why ??
           (view === undefined
             ? '—'
@@ -1301,11 +1296,11 @@ function Widths({
               ? 'narrower than a channel'
               : `${significant(fwhm, 3)} ${unit}`)}
       </Fact>
-      <Fact title="σ" about="The σ of a Gaussian of the same FWHM">
+      <Fact label="σ" about="The σ of a Gaussian of the same FWHM">
         {fwhm === null ? '—' : `${significant(fwhm / (2 * Math.sqrt(2 * Math.log(2))), 3)} ${unit}`}
       </Fact>
       {resolving && (
-        <Fact title="R" about="The resolving power of a spectrograph of this LSF: λ/Δλ = c/FWHM">
+        <Fact label="R" about="The resolving power of a spectrograph of this LSF: λ/Δλ = c/FWHM">
           {fwhm === null ? '—' : grouped(LIGHT / fwhm)}
         </Fact>
       )}

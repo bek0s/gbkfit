@@ -27,6 +27,7 @@ import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
+import { Pair } from '@/shared/ui/field/Boxes';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { RangeSlider } from '@/shared/ui/field/RangeSlider';
@@ -118,10 +119,10 @@ export function PrepareForm({
             />
           )}
           <Row
-            title="Add noise of"
+            label="Add noise of"
             unit={unitText(first.unit)}
             // (as it is left: the seed is asked for once it is given)
-            box={
+            control={
               <NumberField
                 value={edits.added}
                 settled
@@ -133,8 +134,8 @@ export function PrepareForm({
           />
           {edits.added.trim() !== '' && (
             <Row
-              title="Seed"
-              box={
+              label="Seed"
+              control={
                 <NumberField
                   value={edits.seed}
                   placeholder="random"
@@ -149,11 +150,9 @@ export function PrepareForm({
       <div className="ds-part">Leave out</div>
       {kind !== 'moments' && valuesOf(slots[0])}
       <Row
-        title="Regions kept"
-        titleProps={{
-          title: 'Of the pixels left, those connected form regions (connected-component labelling)',
-        }}
-        box={
+        label="Regions kept"
+        about="Of the pixels left, those connected form regions (connected-component labelling)"
+        control={
           <NumberField
             value={edits.regions}
             placeholder="all"
@@ -163,9 +162,9 @@ export function PrepareForm({
         }
       />
       <Row
-        title="Smallest region"
+        label="Smallest region"
         unit="px"
-        box={
+        control={
           <NumberField
             value={edits.pixels}
             placeholder="any"
@@ -175,8 +174,8 @@ export function PrepareForm({
         }
       />
       <Row
-        title="Share of the largest"
-        box={
+        label="Share of the largest"
+        control={
           <NumberField
             value={edits.ratio}
             placeholder="any"
@@ -200,9 +199,9 @@ export function PrepareForm({
         onChange={(minify) => set({ minify })}
       />
       <Row
-        title="Pad by"
+        label="Pad by"
         unit="px"
-        box={
+        control={
           <NumberField
             value={edits.pad}
             placeholder="0"
@@ -238,14 +237,11 @@ function ValueRows({
   return (
     <>
       <Row
-        title="Values"
+        label="Values"
         unit={unit}
-        titleProps={{
-          title:
-            'Values out of this range are left out (blank: no limit); they show blank on the map',
-        }}
-        box={
-          <FromTo>
+        about="Values out of this range are left out (blank: no limit); they show blank on the map"
+        control={
+          <Pair between={<span className="ds-to">to</span>}>
             <NumberField
               value={edits.below}
               placeholder="−∞"
@@ -258,7 +254,7 @@ function ValueRows({
               label={`The greatest value kept of ${name}`}
               onChange={(above) => onChange({ above })}
             />
-          </FromTo>
+          </Pair>
         }
       />
       {noise !== null ? (
@@ -292,13 +288,10 @@ function ValueRows({
         )
       )}
       <Row
-        title="Outliers"
+        label="Outliers"
         unit="σ"
-        titleProps={{
-          title:
-            'Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it',
-        }}
-        box={
+        about="Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it"
+        control={
           <NumberField
             value={edits.sigma}
             placeholder="none"
@@ -340,12 +333,12 @@ function CropRow({
   };
   return (
     <Row
-      title={title}
+      label={title}
       unit={unit}
-      sub={sub}
+      note={sub}
       onBlur={settle}
-      box={
-        <FromTo>
+      control={
+        <Pair between={<span className="ds-to">to</span>}>
           <NumberField
             value={range[0]}
             placeholder="0"
@@ -358,20 +351,9 @@ function CropRow({
             label={`The last of ${title}`}
             onChange={(last) => onChange([range[0], last])}
           />
-        </FromTo>
+        </Pair>
       }
     />
-  );
-}
-
-// The boxes of the ends of a range
-function FromTo({ children: [from, to] }: { children: [ReactNode, ReactNode] }) {
-  return (
-    <span className="sh-pair">
-      {from}
-      <span className="ds-to">to</span>
-      {to}
-    </span>
   );
 }
 

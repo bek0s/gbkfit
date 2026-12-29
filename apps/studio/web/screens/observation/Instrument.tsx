@@ -23,13 +23,14 @@ import { OwnRows } from '@/features/options/OwnRows';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
+import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { ChoiceButton, ReadBox } from '@/shared/ui/field/Box';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row } from '@/shared/ui/sheet/Row';
-import { EyeButton } from '@/shared/ui/sheet/pieces';
-import { Section } from '@/shared/ui/sheet/section';
+import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 // A piece of options of an observation (a part of its instrument, its
@@ -128,11 +129,11 @@ export function InstrumentSections({
         // (one that need not be said, while there is none, is a row alone)
         if (value == null && !part.needed) {
           return (
-            <div key={key} className="sh-block" id={`ob-${key}`}>
+            <SheetBlock key={key} id={`ob-${key}`}>
               <ProblemField path={path} label={title}>
-                <Row heading title={title} box={pick} />
+                <Row heading label={title} control={pick} />
               </ProblemField>
-            </div>
+            </SheetBlock>
           );
         }
         return (
@@ -158,7 +159,7 @@ export function InstrumentSections({
             }
           >
             <ProblemField path={path} label={title}>
-              <Row title="Shape" box={pick} />
+              <Row label="Shape" control={pick} />
               <PartRows
                 ctx={ctx}
                 part={part}
@@ -310,14 +311,16 @@ function SharedRows({
         .map(([key, v]) => (
           <Row
             key={key}
-            title={optionTitle(properties[key], key)}
-            titleProps={{ title: `Set in ${name}` }}
+            label={optionTitle(properties[key], key)}
+            about={`Set in ${name}`}
             unit={
               typeof properties[key]?.unit === 'string'
                 ? unitText(properties[key].unit as string)
                 : ''
             }
-            box={<ReadBox kind={typeof v === 'number' ? 'number' : 'text'}>{valueText(v)}</ReadBox>}
+            control={
+              <ReadBox kind={typeof v === 'number' ? 'number' : 'text'}>{valueText(v)}</ReadBox>
+            }
           />
         ))}
     </>

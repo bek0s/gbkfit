@@ -37,15 +37,16 @@ import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
+import { Boxes, LinkButton, Pair } from '@/shared/ui/field/Boxes';
 import { ListInput } from '@/shared/ui/field/ListInput';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { UnitMenu } from '@/shared/ui/field/UnitMenu';
 import { useQuantity } from '@/shared/ui/field/useQuantity';
-import { Caret, LinkedSign, RemoveSign, UnlinkedSign } from '@/shared/ui/icons/signs';
+import { Caret, RemoveSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
-import { Row } from '@/shared/ui/sheet/Row';
+import { Row, RowLabel } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { FileBox, SchemaOption } from './SchemaForm';
 
@@ -357,7 +358,7 @@ export function OptionRow({
       (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined));
   const row = (box: ReactNode) => (
     <ProblemField path={path} label={label ?? heading}>
-      <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} box={box} />
+      <Row label={heading} about={about} unit={shownUnit} note={line} control={box} />
     </ProblemField>
   );
   // (a name of a block of the project, e.g. the galaxy whose mass a piece
@@ -635,7 +636,7 @@ export function OptionRow({
     }
     return (
       <ProblemField path={path} label={label ?? heading}>
-        <GroupHead heading={heading} about={about} line={line} />
+        <RowLabel label={heading} about={about} note={line} />
         <div className="ob-group">
           <OptionRows
             ctx={ctx}
@@ -655,7 +656,7 @@ export function OptionRow({
     const set = (next: unknown[]) => onChange(next.length ? next : undefined);
     return (
       <ProblemField path={path} label={label ?? heading}>
-        <GroupHead heading={heading} about={about} line={line} />
+        <RowLabel label={heading} about={about} note={line} />
         <div className="ob-group">
           {items.map((item, i) => (
             <RecordItem
@@ -702,7 +703,7 @@ export function OptionRow({
     const set = (next: unknown[]) => onChange(next.length ? next : undefined);
     return (
       <ProblemField path={path} label={label ?? heading}>
-        <GroupHead heading={heading} about={about} line={line} />
+        <RowLabel label={heading} about={about} note={line} />
         <div className="ob-group">
           {items.map((item, i) => (
             <TypedRows
@@ -792,8 +793,8 @@ function QuantityRow({
   return (
     <ProblemField path={path} label={label}>
       <Row
-        title={heading}
-        titleProps={{ title: about }}
+        label={heading}
+        about={about}
         unit={
           <UnitMenu
             label={`The unit of ${heading.toLowerCase()}`}
@@ -802,8 +803,8 @@ function QuantityRow({
             onChange={setUnit}
           />
         }
-        sub={line}
-        box={
+        note={line}
+        control={
           <NumberInput
             value={number}
             label={heading}
@@ -1019,59 +1020,32 @@ function AxesInput({
       onClear={() => clear(k)}
     />
   );
+  const isOne = from !== undefined;
   if (count !== 2) {
-    return (
-      <span className="sh-pair" data-count={count} data-from={from}>
-        {Array.from({ length: count }, (_, k) => box(k))}
-      </span>
-    );
+    return <Boxes single={isOne}>{Array.from({ length: count }, (_, k) => box(k))}</Boxes>;
   }
+  const both = `the x and y of ${label.toLowerCase()}`;
   return (
-    <span className="sh-pair" data-from={from}>
+    <Pair
+      single={isOne}
+      between={
+        linkable && (
+          <LinkButton
+            linked={tied}
+            label={tied ? `Set ${both} apart` : `Link ${both}`}
+            title={
+              tied
+                ? 'Linked: one value for x and y. Click to set them apart'
+                : 'Apart: x and y each its own. Click to link them (y takes x)'
+            }
+            onClick={link}
+          />
+        )
+      }
+    >
       {box(0)}
-      {linkable ? (
-        <button
-          type="button"
-          className="sh-link"
-          aria-pressed={tied}
-          aria-label={
-            tied
-              ? `Set the x and y of ${label.toLowerCase()} apart`
-              : `Link the x and y of ${label.toLowerCase()}`
-          }
-          title={
-            tied
-              ? 'Linked: one value for x and y. Click to set them apart'
-              : 'Apart: x and y each its own. Click to link them (y takes x)'
-          }
-          onClick={link}
-        >
-          {tied ? <LinkedSign /> : <UnlinkedSign />}
-        </button>
-      ) : (
-        <span />
-      )}
       {box(1)}
-    </span>
-  );
-}
-
-// The head of a group of options (see OptionRow: a group, a list of typed
-// items): its title, and what is said under it
-function GroupHead({
-  heading,
-  about,
-  line,
-}: {
-  heading: string;
-  about?: string;
-  line?: ReactNode;
-}) {
-  return (
-    <div className="ob-group-head sh-title" title={about}>
-      <b>{heading}</b>
-      {line && <small>{line}</small>}
-    </div>
+    </Pair>
   );
 }
 
@@ -1186,12 +1160,17 @@ function ChoiceValueRow({
   return (
     <ProblemField path={path} label={label}>
       <Row
-        title={heading}
-        titleProps={{ title: about }}
+        label={heading}
+        about={about}
         unit={valued && unit}
-        sub={line}
-        box={box}
-        beside={valued && menu}
+        note={line}
+        control={
+          <>
+            {box}
+            {valued && menu}
+          </>
+        }
+
         data-option={name}
       />
     </ProblemField>
@@ -1239,43 +1218,49 @@ function TypedRows({
   return (
     <ProblemField path={path} label={label}>
       <Row
-        title={heading}
-        titleProps={{ title: about }}
-        sub={line}
-        box={
-          <ChoiceBox
-            label={label}
-            text={<span data-default={own || chosen ? undefined : true}>{text}</span>}
-            title={about}
-            entries={[
-              ...(optional
-                ? [{ label: 'None', current: !own && !chosen, onClick: () => onChange(undefined) }]
-                : []),
-              ...named.map((choice) => ({
-                label: choice.title,
-                current: choice === chosen,
-                onClick: () => onChange(choice.value),
-              })),
-              ...types.map((t) => ({
-                label: t.label,
-                description: t.description,
-                current: own?.type === t.value,
-                onClick: () => onChange(retyped(ctx.defs, family, own ?? {}, t.value)),
-              })),
-            ]}
-          />
-        }
-        beside={
-          onRemove && (
-            <IconButton
-              size="row"
-              title="Remove it"
-              label={`Remove ${label.toLowerCase()}`}
-              onClick={onRemove}
-            >
-              <RemoveSign />
-            </IconButton>
-          )
+        label={heading}
+        about={about}
+        note={line}
+        control={
+          <>
+            <ChoiceBox
+              label={label}
+              text={<span data-default={own || chosen ? undefined : true}>{text}</span>}
+              title={about}
+              entries={[
+                ...(optional
+                  ? [
+                      {
+                        label: 'None',
+                        current: !own && !chosen,
+                        onClick: () => onChange(undefined),
+                      },
+                    ]
+                  : []),
+                ...named.map((choice) => ({
+                  label: choice.title,
+                  current: choice === chosen,
+                  onClick: () => onChange(choice.value),
+                })),
+                ...types.map((t) => ({
+                  label: t.label,
+                  description: t.description,
+                  current: own?.type === t.value,
+                  onClick: () => onChange(retyped(ctx.defs, family, own ?? {}, t.value)),
+                })),
+              ]}
+            />
+            {onRemove && (
+              <IconButton
+                size="row"
+                title="Remove it"
+                label={`Remove ${label.toLowerCase()}`}
+                onClick={onRemove}
+              >
+                <RemoveSign />
+              </IconButton>
+            )}
+          </>
         }
       />
       {own && form && (
@@ -1318,8 +1303,8 @@ function RecordItem({
   return (
     <ProblemField path={path} label={label}>
       <Row
-        title={heading}
-        beside={
+        label={heading}
+        control={
           <IconButton
             size="row"
             title="Remove it"

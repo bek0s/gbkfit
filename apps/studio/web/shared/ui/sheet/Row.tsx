@@ -1,107 +1,118 @@
-import type { HTMLAttributes, ReactNode, Ref } from 'react';
+import { clsx } from 'clsx';
+import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { isOwnClick } from '../hooks/clicks';
 import { Chevron } from '../icons/signs';
+import styles from './Row.module.css';
 
-// A row: what it is (its title, its unit after it, or a menu of its units,
-// and a line under it), its box, and what is beside the box (e.g. a
-// slider, a pill); what it holds across the row under them. A box of a
-// number is as wide as a number; any other takes the room that what is
-// beside it leaves. One that opens (onOpen; a chevron before its title
-// says so) is opened by a click on it, but on what it holds that takes a
-// click (its box, its slider). A row that is a block of its sheet by
-// itself (heading) has the title of one.
+interface Label {
+  label: ReactNode;
+  // What it is, in the tooltip of its label
+  about?: string;
+  // After its label: its unit, or a menu of its units
+  unit?: ReactNode;
+  // Under its label
+  note?: ReactNode;
+}
+
+// A row of a sheet: what it is, and its control, the box of its value and
+// what is beside that, e.g. a slider. A number is as wide as numbers are; any
+// other box takes the room that what is beside it leaves. What the row holds
+// across it, under both, is its children. One with a disclosure opens as it
+// is clicked, but on what takes a click of its own, e.g. its box. A heading
+// is a row that is a block of its sheet by itself.
 export function Row({
-  title,
-  titleProps,
+  label,
+  about,
+  labelProps,
   unit,
-  sub,
-  box,
-  beside,
+  note,
+  control,
   heading,
-  open,
-  onOpen,
+  disclosure,
   current,
   className,
-  ref,
   children,
   ...rest
-}: {
-  title: ReactNode;
-  // (of its title: e.g. what drags its value, a tooltip)
-  titleProps?: HTMLAttributes<HTMLElement>;
-  unit?: ReactNode;
-  sub?: ReactNode;
-  box?: ReactNode;
-  beside?: ReactNode;
+}: Label & {
+  // Of the label, e.g. what makes it drag the value
+  labelProps?: HTMLAttributes<HTMLElement>;
+  control?: ReactNode;
   heading?: boolean;
-  open?: boolean;
-  onOpen?: () => void;
-  // (the row the keys act on, in a list)
+  disclosure?: { open: boolean; onToggle: () => void };
+  // Whether the keys of its list act on it
   current?: boolean;
-  className?: string;
-  ref?: Ref<HTMLDivElement>;
-  children?: ReactNode;
-} & Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onClick'>) {
+} & Omit<ComponentPropsWithRef<'div'>, 'onClick'>) {
   return (
     <div
       role="presentation"
       {...rest}
-      ref={ref}
-      className={['sh-row', onOpen && 'sh-opens', className].filter(Boolean).join(' ')}
+      className={clsx(styles.row, disclosure && styles.opens, className)}
+      data-part="row"
       data-heading={heading || undefined}
-      data-open={open || undefined}
+      data-open={disclosure?.open || undefined}
       data-current={current || undefined}
       onClick={
-        onOpen &&
+        disclosure &&
         ((event) => {
-          if (!isOwnClick(event)) onOpen();
+          if (!isOwnClick(event)) disclosure.onToggle();
         })
       }
     >
-      {onOpen && (
+      {disclosure && (
         <button
           type="button"
-          className="sh-unfold"
-          aria-expanded={open ?? false}
-          aria-label={open ? 'Fold' : 'Unfold'}
-          onClick={onOpen}
+          className={styles.toggle}
+          aria-expanded={disclosure.open}
+          aria-label={disclosure.open ? 'Fold' : 'Unfold'}
+          onClick={disclosure.onToggle}
         >
-          <Chevron open={open} />
+          <Chevron open={disclosure.open} />
         </button>
       )}
-      <div className="sh-title">
-        <b {...titleProps}>
-          {title}
-          {unit && <i>{unit}</i>}
-        </b>
-        {sub && <small>{sub}</small>}
-      </div>
-      <div className="sh-control" data-part="control">
-        {box}
-        {beside}
+      <RowLabel label={label} about={about} unit={unit} note={note} {...labelProps} />
+      <div className={styles.control} data-part="control">
+        {control}
       </div>
       {children}
     </div>
   );
 }
 
-// A row that is only read: what it is, and its value as text, from the edge
-// of the boxes
-export function Fact({
-  title,
+// What a row is, or a group of them
+export const RowLabel = ({
+  label,
+  about,
+  unit,
+  note,
+  className,
+  ...rest
+}: Label & HTMLAttributes<HTMLElement>) => (
+  <div className={styles.label}>
+    <b title={about} {...rest} className={className}>
+      {label}
+      {unit && <i className={styles.unit}>{unit}</i>}
+    </b>
+    {note && <small className={styles.note}>{note}</small>}
+  </div>
+);
+
+// Rows, one under the other
+export const Rows = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <div className={clsx(styles.rows, className)}>{children}</div>
+);
+
+// What some rows are of, over them
+export const RowsCaption = ({ children }: { children: ReactNode }) => (
+  <h3 className={styles.caption}>{children}</h3>
+);
+
+// A row that is only read: its value as text, from the edge of the boxes
+export const Fact = ({
+  label,
   about,
   children,
 }: {
-  title: string;
+  label: string;
   about?: string;
   children: ReactNode;
-}) {
-  return (
-    <Row
-      className="sh-fact"
-      title={title}
-      titleProps={{ title: about }}
-      box={<span>{children}</span>}
-    />
-  );
-}
+}) => <Row className={styles.fact} label={label} about={about} control={<span>{children}</span>} />;

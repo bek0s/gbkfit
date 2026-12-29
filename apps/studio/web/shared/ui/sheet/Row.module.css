@@ -1,0 +1,109 @@
+@layer parts {
+  /* Every value of a sheet starts at one edge: that of the control, whose
+     width is the sheet's (--control), as that of a number is (--box). */
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--control);
+    align-items: center;
+    gap: 0 9px;
+    min-height: 29px;
+  }
+  .rows {
+    display: grid;
+  }
+
+  .label {
+    display: grid;
+    min-width: 0;
+    padding: 3px 0;
+  }
+  .label > b {
+    font: var(--text-label);
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+  }
+  .row[data-heading] .label > b {
+    font: var(--text-heading);
+    color: var(--fg);
+  }
+  .unit {
+    margin-left: 5px;
+    font: var(--text-data-small);
+    font-style: normal;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .note {
+    font: var(--text-caption);
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* What a control holds takes the room there is, but for a number and the
+     buttons beside it */
+  .control {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  :where(.control) > * {
+    flex: 1;
+    min-width: 0;
+  }
+  .control > :is([data-box='number'], [data-part='pair'], button[data-size], [data-part='remove']) {
+    flex: none;
+  }
+  .control > [data-box='number'] {
+    width: var(--box);
+  }
+
+  /* One that opens has its chevron before its label, in the margin */
+  .opens {
+    margin: 0 -6px 0 -16px;
+    padding: 0 6px 0 16px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .opens:is(:hover, [data-open]) {
+    background: var(--panel2);
+  }
+  .toggle {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    display: grid;
+    padding: 2px 1px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+  }
+  .toggle:hover {
+    --sign-color: var(--fg);
+  }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .row[data-current] {
+    background: var(--sel);
+  }
+
+  .caption {
+    margin: 8px 0 2px;
+    font: var(--text-caption);
+    color: var(--muted);
+  }
+  .fact {
+    min-height: 24px;
+  }
+  .fact .control > span {
+    font: var(--text-data);
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+}

@@ -82,24 +82,24 @@ export function ParamRow({
   const name = param.title ?? param.name;
   return (
     <Row
-      title={title ?? name}
-      titleProps={{ title: [param.desc, param.name].filter(Boolean).join('\n') }}
+      label={title ?? name}
+      about={[param.desc, param.name].filter(Boolean).join('\n')}
       unit={unitText(param.unit)}
-      sub={note}
+      note={note}
       current={current}
-      box={
-        <NumberInput
-          value={value}
-          label={name}
-          valid={(v) => isValid(v, param)}
-          allowed={rangeText(param.range)}
-          onChange={set}
-          onText={onText}
-          onDone={again}
-        />
-      }
-      beside={
-        <Slider at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+      control={
+        <>
+          <NumberInput
+            value={value}
+            label={name}
+            valid={(v) => isValid(v, param)}
+            allowed={rangeText(param.range)}
+            onChange={set}
+            onText={onText}
+            onDone={again}
+          />
+          <Slider at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+        </>
       }
     />
   );

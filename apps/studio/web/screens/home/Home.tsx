@@ -17,7 +17,7 @@ import { when } from '@/shared/lib/format';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { TableHeading } from '@/shared/ui/table/table';
 
 export function Home() {
@@ -28,9 +28,11 @@ export function Home() {
     <section className="screen">
       <SheetLayout
         sheet={
-          <Sheet label="The project" className="home-sheet">
-            <Recent />
-            <Notes project={project} />
+          <Sheet label="The project">
+            <div className="home-sheet">
+              <Recent />
+              <Notes project={project} />
+            </div>
           </Sheet>
         }
         picture={

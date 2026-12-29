@@ -32,7 +32,7 @@ import { Select } from '@/shared/ui/field/Select';
 import { CheckIcon } from '@/shared/ui/icons/icons';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog } from '@/shared/ui/overlay/Dialog';
-import { setSheetSide, useSheetSide, type SheetSide } from '@/shared/ui/sheet/sheet';
+import { setSheetSide, type SheetSide, useSheetSide } from '@/shared/ui/sheet/sheetSide';
 
 const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;
 type Section = (typeof SECTIONS)[number];

@@ -32,9 +32,10 @@ import { useFitterKinds, useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { PictureName } from '@/shared/map/MapPanel';
 import { ChoiceBox } from '@/shared/ui/field/Select';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row } from '@/shared/ui/sheet/Row';
-import { Section } from '@/shared/ui/sheet/section';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Section } from '@/shared/ui/sheet/Section';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { Picture } from '@/shared/ui/view/views';
 
@@ -117,12 +118,12 @@ function TypeRow({
 }) {
   const current = types.find((t) => t.value === options.type);
   return (
-    <div className="sh-block" id="ft-type">
+    <SheetBlock id="ft-type">
       <ProblemField path={[]} label="The fitter">
         <Row
           heading
-          title="Fitter"
-          box={
+          label="Fitter"
+          control={
             <ChoiceBox
               label="Its type"
               text={current?.label ?? String(options.type ?? 'Choose')}
@@ -134,7 +135,7 @@ function TypeRow({
           }
         />
       </ProblemField>
-    </div>
+    </SheetBlock>
   );
 }
 

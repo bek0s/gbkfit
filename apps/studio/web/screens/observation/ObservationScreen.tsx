@@ -45,7 +45,7 @@ import {
   usePsfView,
 } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { InstrumentSections, lsfText, psfText } from './Instrument';
 import { ObservationPicture } from './ObservationPicture';

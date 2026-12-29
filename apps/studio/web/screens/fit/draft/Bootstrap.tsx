@@ -20,7 +20,8 @@ import { OptionRow, OptionRows, type RowsContext } from '@/features/options/Opti
 import { ReadBox } from '@/shared/ui/field/Box';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';
-import { Row } from '@/shared/ui/sheet/Row';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
+import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 export function BootstrapBlock({
@@ -51,14 +52,14 @@ export function BootstrapBlock({
   const about =
     'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';
   return (
-    <section className="sh-block">
+    <SheetBlock>
       <ProblemField path={['bootstrap']} label="The bootstrap">
-        <div className="sh-rows">
+        <Rows>
           <Row
             heading
-            title="Bootstrap"
-            titleProps={{ title: about }}
-            box={
+            label="Bootstrap"
+            about={about}
+            control={
               <OnOff
                 label="Bootstrap"
                 title={about}
@@ -97,9 +98,9 @@ export function BootstrapBlock({
               />
             </>
           )}
-        </div>
+        </Rows>
       </ProblemField>
-    </section>
+    </SheetBlock>
   );
 }
 
@@ -125,12 +126,12 @@ function SchemeRows({
   return (
     <ProblemField path={path} label={title}>
       {isObject(value) && !own ? (
-        <Row title={title} box={<ReadBox>by observation, in the file</ReadBox>} />
+        <Row label={title} control={<ReadBox>by observation, in the file</ReadBox>} />
       ) : (
         <Row
-          title={title}
-          titleProps={{ title: about }}
-          box={
+          label={title}
+          about={about}
+          control={
             <Select
               label={title}
               value={own ? String(own.type) : null}

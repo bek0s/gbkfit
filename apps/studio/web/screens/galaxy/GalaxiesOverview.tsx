@@ -36,7 +36,7 @@ import {
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
-import { pieceColour } from '@/shared/ui/sheet/pieces';
+import { pieceColour } from '@/shared/ui/sheet/Piece';
 import { Cut } from '@/shared/ui/text/truncate';
 import { valueText } from './sheet/Numbers';
 

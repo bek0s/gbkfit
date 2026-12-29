@@ -94,28 +94,25 @@ export function ValuesRow({
   return (
     <>
       <Row
-        title={title}
-        titleProps={{
-          title: [
-            param.desc,
-            `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`,
-          ]
-            .filter(Boolean)
-            .join('\n'),
-        }}
+        label={title}
+        about={[param.desc, `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`]
+          .filter(Boolean)
+          .join('\n')}
         unit={unit}
-        sub={note}
-        open={open}
-        onOpen={onOpen}
+        note={note}
+
+        disclosure={{ open, onToggle: onOpen }}
         current={current}
-        box={boxOfAll}
-        beside={
-          <SmallCurve
-            values={values}
-            places={radii}
-            reach={reach}
-            title={`${param.size} ${radii ? 'rings' : 'values'}, ${readable(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`}
-          />
+        control={
+          <>
+            {boxOfAll}
+            <SmallCurve
+              values={values}
+              places={radii}
+              reach={reach}
+              title={`${param.size} ${radii ? 'rings' : 'values'}, ${readable(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`}
+            />
+          </>
         }
       />
       {open && (
@@ -133,26 +130,28 @@ export function ValuesRow({
             )}
             <Row
               data-line={0}
-              title={all}
-              box={boxOfAll}
-              beside={
+              label={all}
+              control={
                 <>
-                  <Slider
-                    at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)}
-                    label={all}
-                    onAt={(at) => setAll(valueIn(reach, at))}
-                  />
-                  {param.default !== null && (
-                    <IconButton
-                      size="row"
-                      title={`Back to ${readable(param.default, 4)}`}
-                      label={`${all}: back to ${readable(param.default, 4)}`}
-                      disabled={atDefault}
-                      onClick={() => setAll(param.default!)}
-                    >
-                      ↺
-                    </IconButton>
-                  )}
+                  {boxOfAll}
+                  <>
+                    <Slider
+                      at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)}
+                      label={all}
+                      onAt={(at) => setAll(valueIn(reach, at))}
+                    />
+                    {param.default !== null && (
+                      <IconButton
+                        size="row"
+                        title={`Back to ${readable(param.default, 4)}`}
+                        label={`${all}: back to ${readable(param.default, 4)}`}
+                        disabled={atDefault}
+                        onClick={() => setAll(param.default!)}
+                      >
+                        ↺
+                      </IconButton>
+                    )}
+                  </>
                 </>
               }
             />

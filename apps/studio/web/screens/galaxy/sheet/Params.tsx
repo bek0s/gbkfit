@@ -20,6 +20,7 @@ import { Finder } from '@/features/parameters/ParamList';
 import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
+import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ParamLine, type NumbersContext } from './Numbers';
 
@@ -165,13 +166,13 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
           </p>
         )}
         {blocks.map((block) => (
-          <section key={block.key} className="sh-block">
-            <h2 className="sh-head">
+          <SheetBlock key={block.key}>
+            <SheetHead>
               {block.colour && (
                 <i className="gp-dot" style={{ background: `var(--${block.colour})` }} />
               )}
               {block.title}
-            </h2>
+            </SheetHead>
             {block.params.map((p) => {
               const mass = massAfter(p, block.params);
               const rings =
@@ -197,7 +198,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
                 </div>
               );
             })}
-          </section>
+          </SheetBlock>
         ))}
       </div>
     </div>

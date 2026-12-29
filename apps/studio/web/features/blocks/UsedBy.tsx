@@ -6,7 +6,7 @@ import { kindOf } from '@/entities/project/blockKinds';
 import { openBlock } from '@/entities/project/place';
 import { useReferences } from '@/shared/api/queries';
 import { NavItem } from '@/shared/ui/list/NavItem';
-import { Section } from '@/shared/ui/sheet/section';
+import { Section } from '@/shared/ui/sheet/Section';
 
 export function UsedBy({ path }: { path: string }) {
   const references = useReferences(path).data;

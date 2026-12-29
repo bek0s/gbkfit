@@ -26,7 +26,7 @@ import {
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { Tabs } from '@/shared/ui/view/views';
 import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';

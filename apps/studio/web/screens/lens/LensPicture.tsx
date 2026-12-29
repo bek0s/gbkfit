@@ -625,23 +625,23 @@ function TestSource({
       {rows.map(({ key, title, span, valid, allowed }) => (
         <Row
           key={key}
-          title={title}
+          label={title}
           unit="″"
-          box={
-            <NumberInput
-              value={source[key]}
-              label={`The test source: ${title}`}
-              valid={valid}
-              allowed={allowed}
-              onChange={(value) => onSource({ ...source, [key]: value })}
-            />
-          }
-          beside={
-            <Slider
-              at={placeIn(span, source[key])}
-              label={`The test source: ${title}`}
-              onAt={(at) => onSource({ ...source, [key]: valueIn(span, at) })}
-            />
+          control={
+            <>
+              <NumberInput
+                value={source[key]}
+                label={`The test source: ${title}`}
+                valid={valid}
+                allowed={allowed}
+                onChange={(value) => onSource({ ...source, [key]: value })}
+              />
+              <Slider
+                at={placeIn(span, source[key])}
+                label={`The test source: ${title}`}
+                onAt={(at) => onSource({ ...source, [key]: valueIn(span, at) })}
+              />
+            </>
           }
         />
       ))}

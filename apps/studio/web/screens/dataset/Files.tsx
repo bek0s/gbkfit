@@ -56,9 +56,9 @@ import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Piece, PieceBody, pieceColour, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
+import { Section } from '@/shared/ui/sheet/Section';
 import { FoldScope } from '@/shared/ui/sheet/fold';
-import { PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
-import { Section } from '@/shared/ui/sheet/section';
 import { ProblemField, useProblemsAt, useSeverityWithin } from '@/shared/ui/state/Problems';
 
 type Path = (string | number)[];
@@ -154,22 +154,24 @@ export function Files({
         )
       }
     >
-      <ProblemField path={['files']} label="Files" className="sh-pieces ds-maps">
-        {slots.map((slot, i) => (
-          <MapPiece
-            key={slot.key}
-            slot={slot}
-            colour={pieceColour(i)}
-            data={maps[i]}
-            onRemove={onRemove && (() => onRemove(slot.key))}
-          >
-            {rowsOf(
-              slot,
-              maps.filter((map) => map !== maps[i] && map.file !== undefined),
-            )}
-          </MapPiece>
-        ))}
-      </ProblemField>
+      <Pieces className="ds-maps">
+        <ProblemField path={['files']} label="Files">
+          {slots.map((slot, i) => (
+            <MapPiece
+              key={slot.key}
+              slot={slot}
+              colour={pieceColour(i)}
+              data={maps[i]}
+              onRemove={onRemove && (() => onRemove(slot.key))}
+            >
+              {rowsOf(
+                slot,
+                maps.filter((map) => map !== maps[i] && map.file !== undefined),
+              )}
+            </MapPiece>
+          ))}
+        </ProblemField>
+      </Pieces>
       {footprint}
     </Section>
   );
@@ -197,26 +199,22 @@ function MapPiece({
   const severity = useSeverityWithin(id);
   const name = slotName(slot);
   return (
-    <div
-      className="sh-piece"
-      data-open={open || undefined}
-      data-severity={(!open && severity) || undefined}
-      style={{ ['--piece' as string]: `var(--${colour})` }}
-    >
+    <Piece colour={colour}>
       <PieceHead
         kind="map"
         name={name}
         summary={data.array?.name || data.file?.split('/').pop() || '–'}
         open={open}
+        severity={open ? null : severity}
         onFold={() => setOpen(!open)}
         end={onRemove && <RemoveButton label={`Remove ${name.toLowerCase()}`} onClick={onRemove} />}
       />
-      <div className="sh-piece-body" hidden={!open}>
+      <PieceBody hidden={!open}>
         <FoldScope id={id} open={unfold}>
           {children}
         </FoldScope>
-      </div>
-    </div>
+      </PieceBody>
+    </Piece>
   );
 }
 

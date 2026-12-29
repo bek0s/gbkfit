@@ -53,7 +53,7 @@ import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { AddButton } from '@/shared/ui/sheet/pieces';
+import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
 import { LIGHT_SCALES } from './light';
 import { PaneScope, PaneTools, PaneToolsPlace, PaneToolsProvider } from './paneTools';

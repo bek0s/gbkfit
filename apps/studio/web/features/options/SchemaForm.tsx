@@ -55,7 +55,7 @@ import { TextInput } from '@/shared/ui/field/TextInput';
 import { UnitMenu } from '@/shared/ui/field/UnitMenu';
 import { useQuantity } from '@/shared/ui/field/useQuantity';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { Row } from '@/shared/ui/sheet/Row';
+import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 // What the rows share: the definitions of the schema, the project (the
@@ -140,9 +140,9 @@ export function SchemaForm({
   if (node === undefined) return <p className="error">The schema has no {def}.</p>;
   return (
     <FormProvider {...form}>
-      <div className="sh-rows">
+      <Rows>
         <FormRows node={node} family={def} value={value} path={path} onChange={onChange} />
-      </div>
+      </Rows>
     </FormProvider>
   );
 }
@@ -399,12 +399,14 @@ function ObjectRows({
       {unknown.map((key) => (
         <Row
           key={key}
-          title={key}
-          titleProps={{
-            title: 'An option this type does not take: the configuration is invalid with it',
-          }}
-          box={<span className="error">{JSON.stringify(value[key])}</span>}
-          beside={<RemoveButton label={`Remove ${key}`} onClick={() => set(key, undefined)} />}
+          label={key}
+          about="An option this type does not take: the configuration is invalid with it"
+          control={
+            <>
+              <span className="error">{JSON.stringify(value[key])}</span>
+              <RemoveButton label={`Remove ${key}`} onClick={() => set(key, undefined)} />
+            </>
+          }
         />
       ))}
     </>
@@ -444,12 +446,16 @@ function OptionField({
   const slider = form.sliders ? sliderOf(name, node, defs, value) : null;
   const row = (box: ReactNode, more: ReactNode = beside) => (
     <Row
-      title={title}
-      titleProps={{ title: about }}
+      label={title}
+      about={about}
       unit={unitText(typeof node.unit === 'string' ? node.unit : null)}
-      sub={sub}
-      box={box}
-      beside={more}
+      note={sub}
+      control={
+        <>
+          {box}
+          {more}
+        </>
+      }
     />
   );
   switch (reading.kind) {
@@ -624,8 +630,8 @@ function MemberRows({
     <>
       {ofType.length > 1 && (
         <Row
-          title="Given by"
-          box={
+          label="Given by"
+          control={
             <ChoiceBox
               label={`What ${title.toLowerCase()} is given by`}
               text={formLabel(member, ofType)}
@@ -647,46 +653,48 @@ function MemberRows({
   return (
     <>
       <Row
-        title={title}
-        titleProps={{ title: about }}
-        sub={sub}
-        box={
-          <ChoiceBox
-            label={title}
-            text={
-              type === undefined ? (
-                <span data-default>{nullable ? 'None' : 'Choose'}</span>
-              ) : (
-                (types.find((t) => t.value === type)?.label ?? type)
-              )
-            }
-            entries={[
-              ...(nullable
-                ? [
-                    {
-                      label: 'None',
-                      current: type === undefined,
-                      onClick: () => onChange(undefined),
-                    },
-                  ]
-                : []),
-              ...types.map((t) => ({
-                label: t.label,
-                description: t.description,
-                current: t.value === type,
-                onClick: () =>
-                  t.value !== type && startAs(members.filter((m) => typeOf(m) === t.value)),
-              })),
-              ...(named.length > 0
-                ? [
-                    { section: 'Shared' },
-                    ...named.map((name) => ({ label: name, onClick: () => onChange(name) })),
-                  ]
-                : []),
-            ]}
-          />
+        label={title}
+        about={about}
+        note={sub}
+        control={
+          <>
+            <ChoiceBox
+              label={title}
+              text={
+                type === undefined ? (
+                  <span data-default>{nullable ? 'None' : 'Choose'}</span>
+                ) : (
+                  (types.find((t) => t.value === type)?.label ?? type)
+                )
+              }
+              entries={[
+                ...(nullable
+                  ? [
+                      {
+                        label: 'None',
+                        current: type === undefined,
+                        onClick: () => onChange(undefined),
+                      },
+                    ]
+                  : []),
+                ...types.map((t) => ({
+                  label: t.label,
+                  description: t.description,
+                  current: t.value === type,
+                  onClick: () =>
+                    t.value !== type && startAs(members.filter((m) => typeOf(m) === t.value)),
+                })),
+                ...(named.length > 0
+                  ? [
+                      { section: 'Shared' },
+                      ...named.map((name) => ({ label: name, onClick: () => onChange(name) })),
+                    ]
+                  : []),
+              ]}
+            />
+            {beside}
+          </>
         }
-        beside={beside}
       />
       {nested && rows ? <div className="ob-group">{rows}</div> : rows}
     </>
@@ -903,8 +911,8 @@ function QuantityRow({
   const { number, unit, setNumber, setUnit } = useQuantity(value, kinds, onChange, [SPEED]);
   return (
     <Row
-      title={title}
-      titleProps={{ title: about }}
+      label={title}
+      about={about}
       unit={
         <UnitMenu
           label={`The unit of ${title.toLowerCase()}`}
@@ -913,18 +921,20 @@ function QuantityRow({
           onChange={setUnit}
         />
       }
-      sub={sub}
-      box={
-        <NumberBox
-          label={title}
-          node={{ type: 'number' }}
-          required={required}
-          slider={sliders && unit === SPEED ? SPEEDS : null}
-          value={number}
-          onChange={setNumber}
-        />
+      note={sub}
+      control={
+        <>
+          <NumberBox
+            label={title}
+            node={{ type: 'number' }}
+            required={required}
+            slider={sliders && unit === SPEED ? SPEEDS : null}
+            value={number}
+            onChange={setNumber}
+          />
+          {beside}
+        </>
       }
-      beside={beside}
     />
   );
 }

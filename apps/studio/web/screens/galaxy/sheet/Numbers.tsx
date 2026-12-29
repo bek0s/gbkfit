@@ -120,10 +120,10 @@ export function ParamLine({
     );
   }
   const row = {
-    title,
-    titleProps: { title: [param.desc, param.name].filter(Boolean).join('\n') },
+    label: title,
+    about: [param.desc, param.name].filter(Boolean).join('\n'),
     unit: unitText(param.unit),
-    sub: note,
+    note,
     current,
   };
   if (setting.kind === 'tied') {
@@ -135,20 +135,20 @@ export function ParamLine({
     return (
       <Row
         {...row}
-        box={
-          <ExpressionBox
-            expression={setting.expression}
-            label={title}
-            onText={(expression) => set(expression)}
-            onNumber={untie}
-          />
-        }
-        beside={
-          now.length > 0 && (
-            <span className="gm-now" title="Its value now">
-              {valuesText(now)}
-            </span>
-          )
+        control={
+          <>
+            <ExpressionBox
+              expression={setting.expression}
+              label={title}
+              onText={(expression) => set(expression)}
+              onNumber={untie}
+            />
+            {now.length > 0 && (
+              <span className="gm-now" title="Its value now">
+                {valuesText(now)}
+              </span>
+            )}
+          </>
         }
       />
     );
@@ -156,7 +156,7 @@ export function ParamLine({
   return (
     <Row
       {...row}
-      box={
+      control={
         <span className="gm-words" title="By element, solved from the data, or by a transform">
           Set in its params
         </span>

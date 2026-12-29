@@ -53,7 +53,7 @@ export function ViewBar({ children }: { children: ReactNode }) {
 
 export function ToolBar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
-    <div className="tool-bar">
+    <div className="tool-bar" data-part="tool-bar">
       {children}
       {end && <span className="tool-end">{end}</span>}
     </div>

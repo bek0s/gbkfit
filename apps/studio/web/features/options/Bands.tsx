@@ -60,12 +60,9 @@ export function BandRows({
   return (
     <ProblemField path={path} label="Band">
       <Row
-        title="Band"
-        titleProps={{
-          title:
-            'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it',
-        }}
-        box={
+        label="Band"
+        about="The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it"
+        control={
           <TextInput
             value={name}
             label="The name of its band"

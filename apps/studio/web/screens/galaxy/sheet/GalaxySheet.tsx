@@ -88,6 +88,7 @@ import { lengthText } from '@/shared/map/SkyMarks';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { TextLines } from '@/shared/ui/field/Box';
+import { NameInput } from '@/shared/ui/field/NameInput';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { ChoiceBox, Select } from '@/shared/ui/field/Select';
@@ -95,8 +96,11 @@ import { TextInput } from '@/shared/ui/field/TextInput';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { Row } from '@/shared/ui/sheet/Row';
-import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
+import { AddButton, AddMenu } from '@/shared/ui/sheet/AddMenu';
+import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
+import { FoldAll } from '@/shared/ui/sheet/FoldAll';
+import { Piece, PieceBody, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
+import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { Chip } from '@/shared/ui/text/Chip';
 import { Tag } from '@/shared/ui/text/Tag';
@@ -311,23 +315,27 @@ export function Model({
     <div className="gm">
       <GalaxyBlock ctx={ctx} />
 
-      <section className="sh-block">
+      <SheetBlock>
         <ProblemField path={['mass']} label="Mass">
-          <h3 className="sh-head">
-            Mass {mass.length > 0 && <span className="sh-count">{mass.length}</span>}
-            <span className="sh-acts">
-              {foldAll('part of the mass', massKeys)}
-              <AddMenu
-                label="Add a part of the mass"
-                width={320}
-                entries={massTypes.map((t) => ({
-                  label: t.label,
-                  description: t.description,
-                  onClick: () => addMass(t.value),
-                }))}
-              />
-            </span>
-          </h3>
+          <SheetHead
+            note={mass.length > 0 && mass.length}
+            actions={
+              <>
+                {foldAll('part of the mass', massKeys)}
+                <AddMenu
+                  label="Add a part of the mass"
+                  width={320}
+                  entries={massTypes.map((t) => ({
+                    label: t.label,
+                    description: t.description,
+                    onClick: () => addMass(t.value),
+                  }))}
+                />
+              </>
+            }
+          >
+            Mass
+          </SheetHead>
         </ProblemField>
         <GravityRows ctx={ctx} />
         {mass.length > 0 && components.length > 0 && (
@@ -336,7 +344,7 @@ export function Model({
         {mass.length === 0 ? (
           <p className="sh-note">No mass yet</p>
         ) : (
-          <div className="sh-pieces">
+          <Pieces>
             {mass.map((item, i) => (
               <MassPiece
                 key={i}
@@ -350,30 +358,33 @@ export function Model({
                 onRekey={rekey}
               />
             ))}
-          </div>
+          </Pieces>
         )}
-      </section>
+      </SheetBlock>
 
-      <section className="sh-block">
+      <SheetBlock>
         <ProblemField path={['components']} label="Components">
-          <h3 className="sh-head">
-            Components{' '}
-            {components.length > 0 && <span className="sh-count">{components.length}</span>}
-            <span className="sh-acts">
-              {foldAll('component', componentKeys)}
-              <AddMenu
-                label="Add a component"
-                width={320}
-                entries={componentEntries}
-                search="by-section"
-              />
-            </span>
-          </h3>
+          <SheetHead
+            note={components.length > 0 && components.length}
+            actions={
+              <>
+                {foldAll('component', componentKeys)}
+                <AddMenu
+                  label="Add a component"
+                  width={320}
+                  entries={componentEntries}
+                  search="by-section"
+                />
+              </>
+            }
+          >
+            Components
+          </SheetHead>
         </ProblemField>
         {components.length === 0 ? (
           <p className="sh-note">No components yet</p>
         ) : (
-          <div className="sh-pieces">
+          <Pieces>
             {components.map((component, i) => (
               <ComponentPiece
                 key={i}
@@ -389,9 +400,9 @@ export function Model({
                 onIsolate={onIsolate}
               />
             ))}
-          </div>
+          </Pieces>
         )}
-      </section>
+      </SheetBlock>
 
       <div ref={room} aria-hidden />
     </div>
@@ -494,22 +505,19 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
         : [],
     );
   return (
-    <section className="sh-block">
+    <SheetBlock>
       {/* (the home of the problems of no other place) */}
       <ProblemField path={[]} label="Galaxy">
-        <h3 className="sh-head">
-          Galaxy{' '}
-          {ctx.kpcPerArcsec !== null && (
-            <span className="sh-count">1″ = {lengthText(ctx.kpcPerArcsec, 3)}</span>
-          )}
-        </h3>
+        <SheetHead note={ctx.kpcPerArcsec !== null && `1″ = ${lengthText(ctx.kpcPerArcsec, 3)}`}>
+          Galaxy
+        </SheetHead>
       </ProblemField>
-      <div className="sh-rows">
+      <Rows>
         <ProblemField path={['distance']} label="Distance">
           <Row
-            title="Distance"
-            titleProps={{ title: optionAbout(properties?.distance, 'distance') }}
-            box={
+            label="Distance"
+            about={optionAbout(properties?.distance, 'distance')}
+            control={
               <Select
                 label="The distance of the galaxy"
                 value={distanceType || null}
@@ -527,11 +535,9 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
         </ProblemField>
         <ProblemField path={['redshift']} label="Redshift">
           <Row
-            title="Redshift"
-            titleProps={{
-              title: 'The redshift of the galaxy: of its lines, and the dimming of its light',
-            }}
-            box={
+            label="Redshift"
+            about="The redshift of the galaxy: of its lines, and the dimming of its light"
+            control={
               <NumberInput
                 value={z}
                 label="The redshift of the galaxy"
@@ -543,8 +549,8 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
             }
           />
         </ProblemField>
-      </div>
-    </section>
+      </Rows>
+    </SheetBlock>
   );
 }
 
@@ -555,11 +561,9 @@ function MovedByMass({ draft, components }: { draft: GalaxyDraft; components: Op
   if (moved === null) return null;
   return (
     <Row
-      title="Components it moves"
-      titleProps={{
-        title: `Those of the velocity “${titled(draft.defs, 'vpt', 'mass').label}”, or that move by the Jeans equations or orbits: the others move as their own velocity says`,
-      }}
-      box={
+      label="Components it moves"
+      about={`Those of the velocity “${titled(draft.defs, 'vpt', 'mass').label}”, or that move by the Jeans equations or orbits: the others move as their own velocity says`}
+      control={
         <span className="gm-words">
           {moved.map((i) => componentName(components[i], i)).join(', ') || 'none'}
         </span>
@@ -577,26 +581,28 @@ function GravityRows({ ctx }: { ctx: Ctx }) {
     (key) => key !== 'type',
   );
   return (
-    <ProblemField path={['gravity']} label="Gravity" className="sh-rows">
-      <Row
-        title="Gravity"
-        titleProps={{ title: 'The gravity of the mass (gravity)' }}
-        box={
-          <Select
-            label="The gravity of the galaxy"
-            value={String(gravity.type)}
-            options={typesOf(defs, 'gravity')}
-            onChange={(type) =>
-              set(
-                ['gravity'],
-                type === 'newton' ? undefined : retyped(defs, 'gravity', gravity, type),
-              )
-            }
-          />
-        }
-      />
-      <ParamRows ctx={ctx} owned={ownedBy(params, ['gravity'])} rings={null} />
-      <OtherOptions ctx={ctx} owner={gravity} family="gravity" base={['gravity']} keys={keys} />
+    <ProblemField path={['gravity']} label="Gravity">
+      <Rows>
+        <Row
+          label="Gravity"
+          about="The gravity of the mass (gravity)"
+          control={
+            <Select
+              label="The gravity of the galaxy"
+              value={String(gravity.type)}
+              options={typesOf(defs, 'gravity')}
+              onChange={(type) =>
+                set(
+                  ['gravity'],
+                  type === 'newton' ? undefined : retyped(defs, 'gravity', gravity, type),
+                )
+              }
+            />
+          }
+        />
+        <ParamRows ctx={ctx} owned={ownedBy(params, ['gravity'])} rings={null} />
+        <OtherOptions ctx={ctx} owner={gravity} family="gravity" base={['gravity']} keys={keys} />
+      </Rows>
     </ProblemField>
   );
 }
@@ -660,11 +666,7 @@ function ComponentPiece({
     onRekey(name, null);
   };
   return (
-    <div
-      className="sh-piece"
-      data-open={open || undefined}
-      style={{ ['--piece' as string]: `var(--${colour})` }}
-    >
+    <Piece colour={colour}>
       <ProblemField path={base} label={name}>
         <PieceHead
           kind="component"
@@ -690,7 +692,7 @@ function ComponentPiece({
         />
       </ProblemField>
       {open && (
-        <div className="sh-piece-body">
+        <PieceBody>
           <ComponentBody
             ctx={ctx}
             index={index}
@@ -698,9 +700,9 @@ function ComponentPiece({
             parts={parts}
             rings={radii.length ? radii : null}
           />
-        </div>
+        </PieceBody>
       )}
-    </div>
+    </Piece>
   );
 }
 
@@ -1127,11 +1129,7 @@ function ComponentBody({
         );
       groups.light.push(
         <Fragment key={part.option}>
-          <Row
-            title={part.title}
-            titleProps={{ title: about(part.description, part.option) }}
-            box={box}
-          />
+          <Row label={part.title} about={about(part.description, part.option)} control={box} />
           <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
           {lightOptions.map((key) => (
             <TextLine
@@ -1634,9 +1632,9 @@ function SingleLine({
     <>
       <ProblemField path={path} label={part.title}>
         <Row
-          title={part.title}
-          titleProps={{ title: about(part.description, String(path[path.length - 1])) }}
-          box={pick}
+          label={part.title}
+          about={about(part.description, String(path[path.length - 1]))}
+          control={pick}
         />
       </ProblemField>
       {rows}
@@ -1658,9 +1656,9 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
   return (
     <ProblemField path={path} label={title}>
       <Row
-        title={title}
-        titleProps={{ title: about(node.description, 'fluid') }}
-        box={
+        label={title}
+        about={about(node.description, 'fluid')}
+        control={
           <NamePicker
             label={title}
             node={node}
@@ -1862,21 +1860,23 @@ function ItemLine({
   return (
     <>
       <Row
-        title={typeTitle(family)}
-        box={
-          <Select
-            label={`The type of the ${inSentence(part.title)}`}
-            value={typeof item.type === 'string' ? item.type : null}
-            options={typesOf(defs, family, part.types)}
-            onChange={(type) => set(path, retyped(defs, family, item, type))}
-          />
+        label={typeTitle(family)}
+        control={
+          <>
+            <Select
+              label={`The type of the ${inSentence(part.title)}`}
+              value={typeof item.type === 'string' ? item.type : null}
+              options={typesOf(defs, family, part.types)}
+              onChange={(type) => set(path, retyped(defs, family, item, type))}
+            />
+            {onRemove && <RemoveButton label="Remove it" onClick={onRemove} />}
+          </>
         }
-        beside={onRemove && <RemoveButton label="Remove it" onClick={onRemove} />}
       />
       {directions && directions.length > 0 && (
         <Row
-          title="Direction"
-          box={
+          label="Direction"
+          control={
             <ChoiceBox
               label="Its direction"
               text={
@@ -1949,9 +1949,9 @@ function HeightLine({
   return (
     <>
       <Row
-        title={all ? 'Height of all' : 'Height'}
-        titleProps={{ title: part.title }}
-        box={
+        label={all ? 'Height of all' : 'Height'}
+        about={part.title}
+        control={
           <Select
             label={part.title}
             value={typeof item?.type === 'string' ? item.type : null}
@@ -2114,11 +2114,7 @@ function MassPiece({
     onRekey(key, null);
   };
   return (
-    <div
-      className="sh-piece"
-      data-open={open || undefined}
-      style={{ ['--piece' as string]: `var(--${colour})` }}
-    >
+    <Piece colour={colour}>
       <ProblemField path={path} label={name}>
         <PieceHead
           kind="part of the mass"
@@ -2135,13 +2131,13 @@ function MassPiece({
         />
       </ProblemField>
       {open && (
-        <div className="sh-piece-body">
+        <PieceBody>
           {follows.map((option) => (
             <Row
               key={option}
-              title="Follows"
-              titleProps={{ title: option }}
-              box={
+              label="Follows"
+              about={option}
+              control={
                 choices.length > 0 || typeof item[option] === 'string' ? (
                   <Select
                     label="The component it follows"
@@ -2187,9 +2183,9 @@ function MassPiece({
               />
             </Group>
           )}
-        </div>
+        </PieceBody>
       )}
-    </div>
+    </Piece>
   );
 }
 
@@ -2239,25 +2235,27 @@ function RingsRows({
   return (
     <div className="gm-rings">
       <Row
-        title="Radii"
-        box={
-          <Select
-            label={`How the ${unit} are given`}
-            value={form}
-            options={RINGS_FORMS}
-            onChange={toForm}
-          />
+        label="Radii"
+        control={
+          <>
+            <Select
+              label={`How the ${unit} are given`}
+              value={form}
+              options={RINGS_FORMS}
+              onChange={toForm}
+            />
+            {onRemove && <RemoveButton label={`Remove the ${unit}`} onClick={onRemove} />}
+          </>
         }
-        beside={onRemove && <RemoveButton label={`Remove the ${unit}`} onClick={onRemove} />}
       />
       {form === 'list' ? (
-        <Row title="List" unit="″" box={<RadiiText radii={radii} onCommit={onChange} />} />
+        <Row label="List" unit="″" control={<RadiiText radii={radii} onCommit={onChange} />} />
       ) : (
         <>
           <Row
-            title="Largest radius"
+            label="Largest radius"
             unit="″"
-            box={
+            control={
               <NumberInput
                 value={numberOr(options.max)}
                 label="The largest radius"
@@ -2269,9 +2267,9 @@ function RingsRows({
           />
           {form === 'sep' ? (
             <Row
-              title="Separation"
+              label="Separation"
               unit="″"
-              box={
+              control={
                 <NumberInput
                   value={numberOr(options.sep)}
                   label="The separation"
@@ -2283,8 +2281,8 @@ function RingsRows({
             />
           ) : (
             <Row
-              title="Number"
-              box={
+              label="Number"
+              control={
                 <NumberInput
                   value={numberOr(options.len)}
                   label="The number"
@@ -2370,9 +2368,9 @@ function TextLine({
   const title = optionTitle(node, option);
   return (
     <Row
-      title={title}
-      titleProps={{ title: optionAbout(node, option) }}
-      box={
+      label={title}
+      about={optionAbout(node, option)}
+      control={
         <TextInput
           value={typeof owner[option] === 'string' ? owner[option] : ''}
           placeholder={placeholder}
@@ -2435,9 +2433,9 @@ function SelfAbsorption({
     <>
       <ProblemField path={path} label={part.title}>
         <Row
-          title={part.title}
-          titleProps={{ title: about(part.description, part.option) }}
-          box={
+          label={part.title}
+          about={about(part.description, part.option)}
+          control={
             <OnOff
               label={part.title}
               description={part.description}
@@ -2529,7 +2527,7 @@ function BandsLine({
       onRemove={(i) => onChange(asGiven(bands.toSpliced(i, 1)))}
     >
       {naming ? (
-        <NameText
+        <NameInput
           value=""
           onCommit={(name) => {
             setNaming(false);

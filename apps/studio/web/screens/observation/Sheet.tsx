@@ -44,9 +44,10 @@ import { unitText } from '@/shared/lib/units';
 import { ChoiceBox, Select } from '@/shared/ui/field/Select';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
+import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Row } from '@/shared/ui/sheet/Row';
-import { countText, MoreRows } from '@/shared/ui/sheet/more';
-import { Section } from '@/shared/ui/sheet/section';
+import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { PartPick, PartRows, type PartOf } from './Instrument';
 
@@ -67,13 +68,13 @@ export function KindBlock({
   const kinds = kindsOf(ctx.defs);
   const current = kinds.find((k) => k.type === options.type);
   return (
-    <div className="sh-block" id="ob-kind">
+    <SheetBlock id="ob-kind">
       <ProblemField path={[]} label="The observation">
         <Row
           heading
-          title="Kind"
-          sub={current?.line ?? ' '}
-          box={
+          label="Kind"
+          note={current?.line ?? ' '}
+          control={
             <Select
               label="Its kind"
               title={typeof member?.description === 'string' ? member.description : undefined}
@@ -95,7 +96,7 @@ export function KindBlock({
           }
         />
       </ProblemField>
-    </div>
+    </SheetBlock>
   );
 }
 
@@ -359,9 +360,9 @@ export function LightSection({
       {hasOption(member, 'noise') && (
         <ProblemField path={['noise']} label="Noise">
           <Row
-            title="Noise"
-            titleProps={{ title: optionAbout(properties.noise, 'noise') }}
-            box={
+            label="Noise"
+            about={optionAbout(properties.noise, 'noise')}
+            control={
               <PartPick
                 ctx={ctx}
                 part={NOISE}
@@ -433,9 +434,9 @@ function TracerRows({
   return (
     <ProblemField path={['tracer']} label="Tracer">
       <Row
-        title="Tracer"
-        titleProps={{ title: optionAbout(propertiesOf(member).tracer, 'tracer') }}
-        box={
+        label="Tracer"
+        about={optionAbout(propertiesOf(member).tracer, 'tracer')}
+        control={
           <ChoiceBox
             label="What its data trace of the light"
             text={own ? (typed?.label ?? String(own.type)) : <span data-default>By default</span>}

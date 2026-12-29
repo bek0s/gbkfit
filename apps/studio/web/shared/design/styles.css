@@ -607,158 +607,25 @@
   top: 4px;
 }
 
-/* the body of a screen that edits a block: its sheet beside its picture
-   (see shared/ui/sheet/sheet.tsx), the sheet of the shade of the bars,
-   everything in it --in from its edges */
+/* the sheets of the screens: how far what they hold is from their edges, and
+   the widths of the controls of their rows, and of the box of a number */
 .app {
   --in: 18px;
   --control: 210px;
   --box: 74px;
-}
-.sheet-layout {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: var(--sheet) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-}
-.sheet-layout[data-side='right'] {
-  grid-template-columns: minmax(0, 1fr) var(--sheet);
-}
-.sheet {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-.sheet-layout[data-side='right'] > .sheet {
-  border-right: 0;
-  border-left: 1px solid var(--line);
-}
-.sheet-head {
-  flex: none;
-  padding: 0 var(--in);
-  border-bottom: 1px solid var(--line);
-}
-.sheet-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.sheet-foot {
-  flex: none;
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px var(--in);
-  border-top: 1px solid var(--line);
 }
 @media (max-width: 1039px) {
   .app {
     --control: 190px;
   }
 }
-/* (what is beside it, with the button that folds it at its corner: the
-   row at its top begins after it) */
-.sheet-beside {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-.sheet-fold {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  left: 9px;
-}
-.sheet-fold:has(+ .picture > .tool-bar:first-child) {
-  top: 9px;
-}
-.sheet-fold + .picture > .tool-bar:first-child,
-.sheet-fold + .home-fits > .ui-table-heading {
+button + .picture > .tool-bar:first-child {
   padding-left: 46px;
 }
-.sheet-fold + .home-fits > .home-first > h2 {
+.home-fits > .home-first > h2 {
   padding-left: calc(46px - var(--in));
 }
-.sheet-layout[data-folded] {
-  grid-template-columns: minmax(0, 1fr);
-}
-.sheet-layout[data-folded] > .sheet {
-  display: none;
-}
 
-/* a block of a sheet: its head (its title, a note, what adds to it), and
-   what it holds; a section, one whose title folds it (see
-   shared/ui/sheet/section.tsx), its chevron in the margin */
-.sh-block,
-.section {
-  padding: 9px var(--in) 12px;
-  border-bottom: 1px solid var(--line);
-}
-.section {
-  padding: 0;
-  scroll-margin: 8px;
-}
-.sh-head,
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 26px;
-  margin: 0 0 4px;
-  font: var(--text-heading);
-  color: var(--fg);
-}
-.section-head {
-  position: relative;
-  margin: 0;
-  padding: 9px var(--in) 4px;
-}
-.section-title {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: var(--text-heading);
-  color: var(--fg);
-}
-.section-title h2 {
-  white-space: nowrap;
-}
-.section-title .ui-chevron {
-  position: absolute;
-  left: 5px;
-  opacity: 0;
-}
-.section-title:hover .ui-chevron,
-.section-title:focus-visible .ui-chevron,
-.section[data-folded] .ui-chevron {
-  opacity: 1;
-}
-.section-needed {
-  font: var(--text-caption);
-  color: var(--warn);
-}
-.section-note {
-  min-width: 0;
-  overflow: hidden;
-  font: var(--text-body);
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.section-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 /* (a menu in the head of a section, e.g. what its rows are copied from) */
 .section-menu {
   display: inline-flex;
@@ -777,24 +644,6 @@
 .section-menu[aria-expanded='true'] {
   background: var(--panel2);
   color: var(--fg);
-}
-.section-body {
-  padding: 0 var(--in) 12px;
-}
-.section-body[hidden] {
-  display: none;
-}
-.section[data-needed] {
-  box-shadow: inset 3px 0 0 var(--warn-fill);
-}
-.section[data-severity='error'] {
-  box-shadow: inset 2px 0 0 var(--err);
-}
-.section[data-severity='warning'] {
-  box-shadow: inset 2px 0 0 var(--warn);
-}
-.section[data-folded] .section-head {
-  padding-bottom: 9px;
 }
 
 /* the picture of a screen, and the bars over it (see
@@ -1436,24 +1285,24 @@
 /* (the values of a run, and the parameters of a new one: a list of rows
    under the head of what makes them, which stays in sight; the columns
    after the names, by the width of the sheet) */
-.sheet {
+.app {
   --fit-draft: 74px 72px 56px 56px;
   --fit-run: 74px 74px 110px;
 }
 @media (max-width: 1499px) {
-  .sheet {
+  .app {
     --fit-draft: 66px 66px 50px 48px;
     --fit-run: 70px 68px 92px;
   }
 }
 @media (max-width: 1179px) {
-  .sheet {
+  .app {
     --fit-draft: 60px 55px 39px 46px;
     --fit-run: 66px 60px 76px;
   }
 }
 @media (max-width: 1039px) {
-  .sheet {
+  .app {
     --fit-draft: 58px 53px 37px 46px;
     --fit-run: 64px 60px 62px;
   }
@@ -2093,25 +1942,30 @@ tr[data-limit] .fit-line i:not([data-start]) {
 
 /* a comparison: its datasets and its results, in its sheet; and its tables,
    a column each result (its merits: a row each), beside its pictures */
-.compare-dataset .sh-piece-head {
-  grid-template-columns: 26px minmax(0, 1fr) auto auto;
-  align-items: center;
-}
-.compare-dataset .sh-fold {
-  display: none;
-}
 .compare-result {
   display: grid;
   grid-template-columns: 9px minmax(0, 1fr) auto auto;
   gap: 0 8px;
   padding: 9px calc(var(--in) - 6px) 9px var(--in);
+  border-top: 1px solid var(--line);
 }
-.compare-result .sh-piece-text {
+.compare-dot {
+  margin-top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.compare-result[data-hidden] :is(.compare-text, .compare-dot) {
+  opacity: 0.4;
+}
+.compare-text {
   gap: 1px;
   color: var(--fg2);
   font: var(--text-body);
+  display: grid;
+  min-width: 0;
 }
-.compare-result .sh-piece-text > * {
+.compare-text > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2238,16 +2092,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   color: var(--warn);
   font: var(--text-body);
   overflow-wrap: anywhere;
-}
-.recipe .sh-piece-head {
-  grid-template-columns: 12px 26px minmax(0, 1fr) auto auto;
-  align-items: center;
-}
-.recipe .sh-piece-body {
-  padding-left: calc(var(--in) + 54px);
-}
-.recipe .sh-piece-head :is(.sh-fold, button[data-size='row']) {
-  margin-block: 0;
 }
 .recipe-mark {
   display: grid;
@@ -2438,17 +2282,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   align-content: start;
   padding: 14px 18px 18px;
   overflow: auto;
-}
-
-.ui-chevron {
-  display: inline-block;
-  width: 9px;
-  font-size: 8px;
-  color: var(--muted);
-  transition: transform 0.12s;
-}
-.ui-chevron[data-opened='true'] {
-  transform: rotate(90deg);
 }
 
 .note {
@@ -2875,7 +2708,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 
 /* home: what was opened last and the notes, beside the fits, and the four
    steps to a first one */
-.home-sheet > .sheet-body {
+.home-sheet {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -2924,7 +2757,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   background: var(--bg);
 }
 .home-fits > .ui-table-heading {
-  padding: 14px var(--in) 0;
+  padding: 14px var(--in) 0 46px;
 }
 .home-first {
   flex: none;
@@ -3868,7 +3701,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font: var(--text-label);
   color: var(--muted);
 }
-.sh-control > .gm-now {
+[data-part='control'] > .gm-now {
   flex: none;
   max-width: 40%;
   font: var(--text-data);
@@ -4009,7 +3842,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   padding-top: 4px;
   border-top: 1px solid var(--line);
 }
-:is(.gm-trait, .gm-rings) .sh-control > [data-part='remove'] {
+:is(.gm-trait, .gm-rings) [data-part='control'] > [data-part='remove'] {
   position: absolute;
   right: -18px;
   width: 18px;
@@ -4017,7 +3850,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   opacity: 0;
   transition: opacity 0.1s;
 }
-:is(.gm-trait, .gm-rings):is(:hover, :focus-within) .sh-control > [data-part='remove'] {
+:is(.gm-trait, .gm-rings):is(:hover, :focus-within) [data-part='control'] > [data-part='remove'] {
   opacity: 1;
 }
 /* (options as a form: other options of an item, or those no row takes) */
@@ -4026,7 +3859,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   align-items: flex-start;
   gap: 6px;
 }
-.gm-object > .sh-rows {
+.gm-object > :first-child {
   flex: 1;
   min-width: 0;
 }
@@ -4078,7 +3911,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 
 /* the parameters, one list: a search, filters, the rows by group (see
-   .sh-row) */
+   [data-part='row']) */
 .gp-finder {
   position: sticky;
   top: 0;
@@ -4132,7 +3965,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   outline: none;
   border-radius: 6px;
 }
-.gp-list:focus-visible:not(:has(.sh-row[data-current])) {
+.gp-list:focus-visible:not(:has([data-part='row'][data-current])) {
   box-shadow: 0 0 0 2px var(--sel);
 }
 /* (of a galaxy: the rows in blocks, a row of the keys tinted from edge to
@@ -4146,7 +3979,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .gp-none {
   padding: 16px var(--in);
 }
-.gp-list .sh-block .sh-row[data-current] {
+.gp-list [data-part='row'][data-current] {
   box-shadow:
     calc(-1 * var(--in)) 0 0 var(--sel),
     var(--in) 0 0 var(--sel);
@@ -4185,10 +4018,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
    which starts at one edge in every part (--named: the room of the name) */
 .ds-screen {
   --named: 76px;
-}
-/* (the text of a quiet button at the end of a head ends where the rows do) */
-.ds-screen .section-actions {
-  margin-right: -8px;
 }
 .ds-empty {
   margin: auto;
@@ -4240,24 +4069,13 @@ tr[data-limit] .fit-line i:not([data-start]) {
   color: var(--fg2);
   white-space: nowrap;
 }
-.sh-pieces.ds-maps {
+.ds-maps {
   margin-bottom: 0;
   border-bottom: 1px solid var(--line);
+  --named: 56px;
 }
 .ds-maps + .ds-row {
   margin-top: 6px;
-}
-.ds-maps .sh-piece-body {
-  --named: 56px;
-}
-.ds-maps .sh-piece-body[hidden] {
-  display: none;
-}
-.ds-maps .sh-piece[data-severity='error'] > .sh-piece-head {
-  box-shadow: inset 2px 0 0 var(--err);
-}
-.ds-maps .sh-piece[data-severity='warning'] > .sh-piece-head {
-  box-shadow: inset 2px 0 0 var(--warn);
 }
 
 /* (what GBKFIT reads of the header) */
@@ -4380,9 +4198,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
    the sections and rows of every sheet, and its picture */
 /* (a group of options: its head, as the title of a row, and its rows,
    indented by a rule; of a list of typed items, a button that adds one) */
-.ob-group-head {
-  padding: 6px 6px 2px 4px;
-}
 .ob-group {
   display: grid;
   gap: 2px;
@@ -4630,21 +4445,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font: var(--text-body);
 }
 
-/* the sheets of the screens that edit a model (see ui/sheet/pieces
-   and ui/field/fields; of a lens, of a galaxy): blocks under their heads
-   (a title, how many, what unfolds, folds and adds), pieces that fold, a
-   line each, and rows on one grid (title, box, unit, pill), so that every
-   value of a sheet starts at one edge; its column of units as wide as the
-   sheet's units need (--unit) */
-.sh-count {
-  font-weight: 400;
-  color: var(--muted);
-}
-.sh-acts {
-  margin-left: auto;
-  display: flex;
-  gap: 14px;
-}
 .sh-note {
   margin: 0;
   color: var(--muted);
@@ -4658,352 +4458,9 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .mass-scales > span > span {
   white-space: nowrap;
 }
-.sh-rows,
-.sh-pieces {
-  display: grid;
-}
-/* (a piece: a line from edge to edge of the sheet, its body in from its
-   name) */
-.sh-pieces {
-  margin: 4px calc(-1 * var(--in)) -12px;
-}
-.sh-piece {
-  border-top: 1px solid var(--line);
-}
-/* (the chevron, the dot and the buttons on the line of the name, whether
-   the summary is under it or not: they stay put as it folds) */
-.sh-piece-head {
-  display: grid;
-  grid-template-columns: 12px 9px minmax(0, 1fr) auto auto;
-  align-items: start;
-  gap: 8px;
-  min-height: 34px;
-  padding: 6px calc(var(--in) - 6px) 6px var(--in);
-  cursor: pointer;
-  outline: none;
-}
-.sh-piece-head:hover {
-  background: var(--panel2);
-}
-.sh-piece-head:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.sh-piece[data-selected] > .sh-piece-head,
-.sh-piece[data-selected] > .problem-field > .sh-piece-head {
-  background: var(--sel);
-}
-.sh-piece[data-hidden] .sh-piece-text,
-.sh-piece[data-hidden] .sh-dot {
-  opacity: 0.4;
-}
-/* (its chevron a button of its own, which folds and unfolds; larger than
-   it to the pointer, by a padding its margins take back) */
-.sh-fold {
-  display: grid;
-  margin: 1px -4px -4px;
-  padding: 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  cursor: pointer;
-}
-.sh-fold:hover {
-  --sign-color: var(--fg);
-}
-.sh-fold:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.sh-dot {
-  margin-top: 6px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--piece);
-}
-.sh-piece-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.sh-piece-name {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  min-height: 21px;
-  padding-top: 2px;
-}
-.sh-piece-name b {
-  font: var(--text-body);
-  font-weight: 600;
-  color: var(--fg);
-}
-.sh-piece-type {
-  font: var(--text-label);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sh-sum {
-  font: var(--text-data-small);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* (the badge gives way first: it shrinks a thousand times faster than the type) */
-.sh-badge {
-  flex: 0 1000 auto;
-  min-width: 0;
-  margin-left: auto;
-  font: var(--text-data-small);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sh-piece-head button[data-size='row'] {
-  margin-top: -2px;
-}
-/* (the room of an eye, on a line of a piece that has none yet) */
-.sh-eye-room {
-  width: 24px;
-}
-.sh-name {
-  width: 140px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--line2);
-  border-radius: 5px;
-  background: var(--field);
-  color: var(--fg);
-  font: var(--text-data);
-  outline: none;
-}
-.sh-name:focus {
-  border-color: var(--accent);
-}
-.sh-name[aria-invalid] {
-  border-color: var(--err);
-  color: var(--err);
-}
-.sh-piece-body {
-  display: grid;
-  padding: 2px var(--in) 12px calc(var(--in) + 20px);
-}
-/* (a row: what it is, and at the edge that every row shares its box, and
-   what is beside it) */
-.sh-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--control);
-  align-items: center;
-  gap: 0 9px;
-  min-height: 29px;
-}
-.sh-control {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.sh-control > * {
-  flex: 1;
-  min-width: 0;
-}
-.sh-control
-  > :is(
-    [data-box='number'],
-    .sh-pair:not([data-count], [data-from]),
-    button[data-size],
-    [data-part='remove']
-  ) {
-  flex: none;
-}
-.sh-control > [data-box='number'] {
-  width: var(--box);
-}
-/* (one that opens: a tint from edge to edge of the sheet) */
-.sh-opens {
-  margin: 0 -6px 0 -16px;
-  padding: 0 6px 0 16px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-.sh-opens:hover,
-.sh-opens[data-open] {
-  background: var(--panel2);
-}
-/* (its chevron, in the margin of its title) */
-.sh-unfold {
-  position: absolute;
-  left: 0;
-  top: 6px;
-  display: grid;
-  padding: 2px 1px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-}
-.sh-unfold:hover {
-  --sign-color: var(--fg);
-}
-.sh-unfold:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-/* (the row the keys act on, in a list: selected, as every selection) */
-.sh-row[data-current] {
-  background: var(--sel);
-}
-.sh-title {
-  display: grid;
-  min-width: 0;
-  padding: 3px 0;
-}
-.sh-title b {
-  font: var(--text-label);
-  color: var(--fg2);
-  overflow-wrap: anywhere;
-}
-.sh-row[data-heading] .sh-title b {
-  font: var(--text-heading);
-  color: var(--fg);
-}
-.sh-title b i {
-  margin-left: 5px;
-  font: var(--text-data-small);
-  font-style: normal;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.sh-title small {
-  font: var(--text-caption);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* (a value that is not one it can take, or with a problem) */
-.problem-field .sh-row [data-box][data-bad]::placeholder {
+.problem-field [data-part='row'] [data-box][data-bad]::placeholder {
   color: var(--err);
-}
-/* (a pair of the sky: x, the link that ties them or room, y) */
-.sh-pair {
-  display: grid;
-  grid-template-columns: var(--box) 24px var(--box);
-  align-items: center;
-  min-width: 0;
-}
-.sh-pair[data-count] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 5px;
-}
-/* (of an option that the data of a fit give: one box, which says so) */
-.sh-pair[data-from] > :first-child {
-  grid-column: 1 / -1;
-}
-.sh-pair[data-from] > :not(:first-child) {
-  display: none;
-}
-.sh-pair[data-count='3'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.sh-pair[data-count='4'] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.sh-link {
-  width: 18px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  cursor: pointer;
-}
-.sh-link:hover {
-  background: var(--panel2);
-}
-.sh-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.sh-link[aria-pressed='true'] {
-  color: var(--accent);
-}
-.sh-link svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-/* (a row that is only read, and the caption of a group of rows) */
-.sh-fact {
-  min-height: 24px;
-}
-.sh-fact .sh-control > span {
-  font: var(--text-data);
-  color: var(--fg);
-  overflow-wrap: anywhere;
-}
-.sh-caption {
-  margin: 8px 0 2px;
-  font: var(--text-caption);
-  color: var(--muted);
-}
-/* (rows seldom set, under a line that shows them; marked by their problems
-   while they are hidden) */
-.more-head {
-  width: calc(100% + 6px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 29px;
-  margin-left: -6px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  text-align: left;
-}
-.more-head:hover {
-  background: var(--panel2);
-}
-.more-head:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.more-head b {
-  flex: none;
-  font: var(--text-label);
-  color: var(--fg);
-}
-.more-head span {
-  min-width: 0;
-  overflow: hidden;
-  font: var(--text-label);
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.more-rows[data-severity='error'] > .more-head {
-  box-shadow: inset 2px 0 0 var(--err);
-}
-.more-rows[data-severity='warning'] > .more-head {
-  box-shadow: inset 2px 0 0 var(--warn);
-}
-.more-body {
-  margin-left: 20px;
-}
-.more-body[hidden] {
-  display: none;
 }
 
 /* the lens screen (see screens/lens): the path of the light, in its sheet
@@ -5861,10 +5318,10 @@ tr[data-limit] .fit-line i:not([data-start]) {
 /* (a field the library errs on does not say what unset means, e.g. 'none':
    unset is the error, e.g. of an option needed; its own row alone, not
    those of a group it holds) */
-.problem-field[data-severity='error'] > .sh-row input::placeholder {
+.problem-field[data-severity='error'] > [data-part='row'] input::placeholder {
   color: transparent;
 }
-.problem-field[data-severity='error'] > .sh-row [data-default] {
+.problem-field[data-severity='error'] > [data-part='row'] [data-default] {
   visibility: hidden;
 }
 .problem-tip {

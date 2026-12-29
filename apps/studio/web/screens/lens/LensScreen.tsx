@@ -39,12 +39,16 @@ import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
 import { zoomed } from '@/shared/map/SkyMarks';
+import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useScrub } from '@/shared/ui/field/useScrub';
-import { Row } from '@/shared/ui/sheet/Row';
-import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { AddMenu } from '@/shared/ui/sheet/AddMenu';
+import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
+import { FoldAll } from '@/shared/ui/sheet/FoldAll';
+import { Piece, PieceBody, pieceColour, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
+import { Row, Rows } from '@/shared/ui/sheet/Row';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { bareView, LensPicture, type PictureNote, type Source } from './LensPicture';
 import { LightPath } from './LightPath';
@@ -270,18 +274,18 @@ function LensBlock({
   const scrubZ = useScrub(z, [0, 2], setZ);
   const scrubZs = useScrub(zs, [0, 4], setZs);
   return (
-    <section className="sh-block">
+    <SheetBlock>
       {/* (the home of the problems of no other place) */}
       <ProblemField path={[]} label="Lens">
-        <h3 className="sh-head">Light path</h3>
+        <SheetHead>Light path</SheetHead>
       </ProblemField>
       <LightPath lens={z} source={zs ?? viewSource ?? undefined} />
-      <div className="sh-rows">
+      <Rows>
         <ProblemField path={['redshift']} label="Lens redshift">
           <Row
-            title="Lens redshift"
-            titleProps={scrubZ}
-            box={
+            label="Lens redshift"
+            labelProps={scrubZ}
+            control={
               <NumberInput
                 value={z}
                 label="The redshift of the lens"
@@ -294,13 +298,13 @@ function LensBlock({
         </ProblemField>
         <ProblemField path={['source_redshift']} label="Source redshift">
           <Row
-            title="Source redshift"
-            titleProps={{
+            label="Source redshift"
+            labelProps={{
               ...scrubZs,
               title:
                 'The redshift of the source that the strengths of its pieces (e.g. an Einstein radius) are quoted for, but of those with their own\nDrag sideways to change it',
             }}
-            box={
+            control={
               <NumberInput
                 value={zs}
                 label="The source redshift of the lens"
@@ -311,8 +315,8 @@ function LensBlock({
             }
           />
         </ProblemField>
-      </div>
-    </section>
+      </Rows>
+    </SheetBlock>
   );
 }
 
@@ -458,31 +462,35 @@ function PiecesBlock({
     names.length > 1 && !ui.hidden.has(name) && names.every((n) => n === name || ui.hidden.has(n));
   const lensSource = typeof options.source_redshift === 'number' ? options.source_redshift : null;
   return (
-    <section className="sh-block">
+    <SheetBlock>
       <ProblemField path={['pieces']} label="Pieces">
-        <h3 className="sh-head">
-          Pieces <span className="sh-count">{pieces.length}</span>
-          <span className="sh-acts">
-            <FoldAll
-              what="piece"
-              canUnfold={!names.every((n) => open.has(n))}
-              canFold={!names.every((n) => !open.has(n))}
-              onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
-              onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
-            />
-            <AddMenu
-              label="Add a piece"
-              entries={types.map((t) => ({
-                label: t.label,
-                description: t.description,
-                onClick: () => add(t.value),
-              }))}
-            />
-          </span>
-        </h3>
+        <SheetHead
+          note={pieces.length}
+          actions={
+            <>
+              <FoldAll
+                what="piece"
+                canUnfold={!names.every((n) => open.has(n))}
+                canFold={!names.every((n) => !open.has(n))}
+                onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
+                onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
+              />
+              <AddMenu
+                label="Add a piece"
+                entries={types.map((t) => ({
+                  label: t.label,
+                  description: t.description,
+                  onClick: () => add(t.value),
+                }))}
+              />
+            </>
+          }
+        >
+          Pieces
+        </SheetHead>
       </ProblemField>
       {pieces.length === 0 && <p className="sh-note">No pieces yet</p>}
-      <div className="sh-pieces">
+      <Pieces>
         {pieces.map((piece, i) => {
           const name = names[i];
           const own = byPiece.get(name) ?? [];
@@ -490,14 +498,7 @@ function PiecesBlock({
           const isHidden = ui.hidden.has(name);
           const zs = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
           return (
-            <div
-              key={i}
-              className="sh-piece"
-              data-open={isOpen || undefined}
-              data-selected={name === ui.selected || undefined}
-              data-hidden={isHidden || undefined}
-              style={{ ['--piece' as string]: colourOf(i) }}
-            >
+            <Piece key={i} colour={pieceColour(i)}>
               <ProblemField path={['pieces', i]} label={name}>
                 <PieceHead
                   kind="piece"
@@ -508,6 +509,7 @@ function PiecesBlock({
                   badgeTitle="Its own source redshift, not that of the lens"
                   open={isOpen}
                   selected={name === ui.selected}
+                  hidden={isHidden}
                   onFold={() =>
                     onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))
                   }
@@ -553,7 +555,7 @@ function PiecesBlock({
                 />
               </ProblemField>
               {isOpen && (
-                <div className="sh-piece-body">
+                <PieceBody>
                   {ctx && (
                     <PieceOptions
                       ctx={ctx}
@@ -592,13 +594,13 @@ function PiecesBlock({
                       onChange={(next) => setPiece(name, next)}
                     />
                   )}
-                </div>
+                </PieceBody>
               )}
-            </div>
+            </Piece>
           );
         })}
-      </div>
-    </section>
+      </Pieces>
+    </SheetBlock>
   );
 }
 
@@ -647,32 +649,29 @@ function SourceOption({
 }) {
   return (
     <Row
-      title="Source redshift"
-      titleProps={{
-        title:
-          'The redshift of the source its strength is quoted for: by default, that of the lens',
-      }}
-      box={
-        <NumberInput
-          value={own ?? undefined}
-          label="The source redshift of the piece"
-          placeholder={lens === null ? 'needed' : zText(lens)}
-          valid={(v) => Number.isFinite(v) && v > 0}
-          onChange={onChange}
-          onClear={() => onChange(undefined)}
-        />
-      }
-      beside={
-        own !== null && (
-          <IconButton
-            size="row"
-            title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`}
-            label="Back to the source redshift of the lens"
-            onClick={() => onChange(undefined)}
-          >
-            ↺
-          </IconButton>
-        )
+      label="Source redshift"
+      about="The redshift of the source its strength is quoted for: by default, that of the lens"
+      control={
+        <>
+          <NumberInput
+            value={own ?? undefined}
+            label="The source redshift of the piece"
+            placeholder={lens === null ? 'needed' : zText(lens)}
+            valid={(v) => Number.isFinite(v) && v > 0}
+            onChange={onChange}
+            onClear={() => onChange(undefined)}
+          />
+          {own !== null && (
+            <IconButton
+              size="row"
+              title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`}
+              label="Back to the source redshift of the lens"
+              onClick={() => onChange(undefined)}
+            >
+              ↺
+            </IconButton>
+          )}
+        </>
       }
     />
   );
