@@ -43,7 +43,7 @@ const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 // its name; its eye, or the room for one, so that nothing moves as it comes
 // (null: neither); and its menu, which can rename it, or what else is at its
 // end. A click on the line folds or unfolds it, or, of a piece that can be
-// selected, selects it.
+// selected, selects it; to the keyboard, its name is the button of that.
 export function PieceHead({
   kind,
   name,
@@ -102,14 +102,12 @@ export function PieceHead({
   return (
     <div
       className={styles.head}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
+      role="presentation"
+      data-selected={selected || undefined}
       data-pictured={picture !== undefined || undefined}
       data-hidden={hidden || undefined}
       data-severity={severity ?? undefined}
       onClick={(event) => (onSelect ?? onFold)(event.currentTarget)}
-      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.click()}
     >
       {foldable && (
         <button
@@ -142,7 +140,15 @@ export function PieceHead({
               />
             </Apart>
           ) : (
-            <b>{name}</b>
+            // Its click is that of the line
+            <button
+              type="button"
+              className={styles.name}
+              aria-pressed={onSelect && selected}
+              aria-expanded={onSelect || !foldable ? undefined : open}
+            >
+              {name}
+            </button>
           )}
           <span className={styles.type}>{type}</span>
           <span className={styles.badge} title={badgeTitle}>
@@ -176,7 +182,7 @@ export function PieceHead({
 
 // What on the line of a piece is used by itself, without folding the piece
 const Apart = ({ children }: { children: ReactNode }) => (
-  <span role="presentation" onClick={stop} onKeyDown={stop}>
+  <span role="presentation" onClick={stop}>
     {children}
   </span>
 );
