@@ -7287,6 +7287,17 @@
             "$ref": "#/components/schemas/Options",
             "description": "The JSON Schema of the options of the pieces."
           },
+          "preparation_options": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Options"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/PreparationTask"
+            },
+            "type": "object",
+            "title": "Preparation Options",
+            "description": "That of the options of each task that prepares files of data, as\n`POST /preparations` takes them."
+          },
           "piece_folders": {
             "items": {
               "$ref": "#/components/schemas/PieceFolderFacts"
@@ -7315,6 +7326,7 @@
         "required": [
           "version",
           "options_schema",
+          "preparation_options",
           "piece_folders",
           "component_types",
           "fitter_kinds"
@@ -9484,7 +9496,7 @@
           },
           "options": {
             "$ref": "#/components/schemas/Options",
-            "description": "Of the task, but its output folder; files in the workspace."
+            "description": "Of the task (see `preparation_options` of `/library`); files in the\nworkspace."
           },
           "is_preview": {
             "type": "boolean",

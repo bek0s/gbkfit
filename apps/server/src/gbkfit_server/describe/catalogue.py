@@ -1,19 +1,23 @@
 """
 What the library has to choose from, for the forms of the pieces: the
-schema of its configurations, the folders of the pieces, its types of
-components and its fitters, and the emission lines of its catalogue.
+schemas of its configurations and of its preparations of data, the
+folders of the pieces, its types of components and its fitters, and the
+emission lines of its catalogue.
 """
 
 import functools
+import inspect
+import typing
 from collections.abc import Iterable
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 
 import astropy.units as u
 
 import gbkfit
 import gbkfit.model
 import gbkfit.project
-from gbkfit.config import registered_families
+import gbkfit.tasks
+from gbkfit.config import SchemaWriter, option_types, registered_families
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter
 from gbkfit.grid import (
     AIR_MIN_WAVELENGTH,
@@ -38,6 +42,7 @@ __all__ = [
     'Library',
     'LineRest',
     'PieceFolderFacts',
+    'PreparationTask',
     'emission_lines',
     'library'
 ]
@@ -110,11 +115,20 @@ class PieceFolderFacts(Model):
     """
 
 
+type PreparationTask = Literal[
+    'prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments']
+
+
 class Library(Model):
     """What the library has to choose from: it changes with it only."""
     version: str
     options_schema: Options
     """The JSON Schema of the options of the pieces."""
+    preparation_options: dict[PreparationTask, Options]
+    """
+    That of the options of each task that prepares files of data, as
+    `POST /preparations` takes them.
+    """
     piece_folders: tuple[PieceFolderFacts, ...]
     component_types: dict[str, ComponentType]
     """By their type, in the order of the library."""
@@ -138,6 +152,9 @@ def library() -> Library:
     return Library(
         version=gbkfit.__version__,
         options_schema=gbkfit.schema(),
+        preparation_options={
+            task: _task_schema(task)
+            for task in typing.get_args(PreparationTask.__value__)},
         piece_folders=tuple(map(_folder_facts, PIECE_FOLDERS)),
         component_types={
             type_: _component_type(cls) for type_, cls in components.items()},
@@ -145,6 +162,27 @@ def library() -> Library:
             (_fitter_kind(member.type, cast(type[Fitter], member.cls))
              for member in registered_families()['fitter'].members),
             key=lambda kind: families.index(kind.family))))
+
+
+def _task_schema(task: PreparationTask) -> Options:
+    """
+    Return the JSON Schema of the options of a task of the library, but
+    of where it writes: the server says that.
+    """
+    function = gbkfit.tasks.task_function(task)
+    writer, options, needed = SchemaWriter(), {}, []
+    defaults = inspect.signature(function).parameters
+    for name, type_ in option_types(function).items():
+        if name in ('output_dir', 'if_exists'):
+            continue
+        options[name] = writer.option(type_)
+        if (default := defaults[name].default) is inspect.Parameter.empty:
+            needed.append(name)
+        else:
+            options[name] |= dict(default=default)
+    return writer.document(task, dict(
+        type='object', properties=options, required=needed,
+        additionalProperties=False))
 
 
 def _folder_facts(folder: str) -> PieceFolderFacts:

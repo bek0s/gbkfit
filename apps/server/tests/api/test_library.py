@@ -131,6 +131,18 @@ def test_the_folders_of_pieces_are_served_with_their_options(client):
                    for shape in shapes(schema)), name
 
 
+def test_the_options_of_the_preparations_are_served(client):
+    tasks = client.get('/api/v1/library').json()['preparation_options']
+    assert set(tasks) == {
+        'prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments'}
+    cube = tasks['prep_pixel_spectra']
+    # But for where it writes, which the server says
+    assert 'output_dir' not in cube['properties']
+    assert 'file_d' in cube['required'] and 'unit' not in cube['required']
+    assert cube['properties']['minify'] == dict(type='boolean')
+    assert cube['properties']['unit']['default'] is None
+
+
 def test_the_lines_of_the_catalogue_are_served(client):
     def asked(**query):
         return {line['name']: line for line in client.get(

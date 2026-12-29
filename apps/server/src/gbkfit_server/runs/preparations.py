@@ -26,6 +26,7 @@ from gbkfit.config import (
     type_problem,
     with_files,
 )
+from gbkfit_server.describe.catalogue import PreparationTask
 from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
 from gbkfit_server.errors import InUse, Invalid, NotFound, refusal
 from gbkfit_server.events import Publisher
@@ -41,7 +42,6 @@ __all__ = [
     'Preparation',
     'PreparationChanged',
     'PreparationRequest',
-    'PreparationTask',
     'Preparations'
 ]
 
@@ -51,9 +51,6 @@ _log = logging.getLogger(__name__)
 # The previews of a project kept at most: the older ones are removed as
 # a new one ends
 _PREVIEWS = 3
-
-type PreparationTask = Literal[
-    'prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments']
 
 
 class PreparationRequest(Model):
@@ -66,7 +63,10 @@ class PreparationRequest(Model):
     project: str
     task: PreparationTask
     options: Options
-    """Of the task, but its output folder; files in the workspace."""
+    """
+    Of the task (see `preparation_options` of `/library`); files in the
+    workspace.
+    """
     is_preview: bool = False
     """The files stay apart, to be looked at, until they are kept."""
 
