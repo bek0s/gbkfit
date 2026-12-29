@@ -16,7 +16,7 @@ import {
 } from '@/entities/project/memory';
 import { changeMemory, memoryNow, useMemory } from '@/entities/project/memoryStore';
 import { address, parseAddress, sameScreen, type Screen } from '@/entities/project/navigation';
-import { StudioContext, type Searched, type Studio } from '@/entities/project/studio';
+import { StudioContext, type Studio } from '@/entities/project/studio';
 import { useProjects } from '@/shared/api/queries';
 import { workspace } from '@/shared/api/workspace';
 import { forgetUnsaved, hasUnsaved } from '@/shared/lib/unsaved';
@@ -48,8 +48,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setScreenKey((key) => key + 1);
   }, []);
   const [unnamed, setUnnamed] = useState<Studio['unnamed']>(null);
-  const [adding, setAdding] = useState<Studio['adding']>(null);
-  const [searching, search] = useState<Searched | null>(null);
   const { canGoBack, canGoForward, push, moved } = useTrail();
 
   // (the screen has edits not saved, or numbers typed that no field can
@@ -235,10 +233,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       goToNew,
       unnamed,
       setUnnamed,
-      adding,
-      setAdding,
-      searching,
-      search,
       canGoBack,
       canGoForward,
       movedProject,
@@ -259,8 +253,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       forgetVisit,
       goToNew,
       unnamed,
-      adding,
-      searching,
       canGoBack,
       canGoForward,
       movedProject,

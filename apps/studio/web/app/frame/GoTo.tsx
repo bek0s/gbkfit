@@ -10,7 +10,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } f
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
 import { sectionNamed, sectionOf, SECTIONS } from '@/entities/project/sections';
-import { useStudio, type Searched } from '@/entities/project/studio';
+import { search, useSearched, type Searched } from '@/entities/project/search';
+import { useStudio } from '@/entities/project/studio';
 import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { usePieceFolders, useProject, useProjects, useSchema } from '@/shared/api/queries';
@@ -41,10 +42,10 @@ const SHOWN = 40;
 
 // The button of the bar that opens it
 export function GoToButton() {
-  const { project, screen, search } = useStudio();
+  const { project, screen } = useStudio();
   const start = useCallback(
     () => search(project === null ? 'projects' : tagOf(sectionOf(screen))),
-    [project, screen, search],
+    [project, screen],
   );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -78,14 +79,14 @@ const titleOfTag = (tag: Searched): string =>
         ? ''
         : sectionNamed(tag).title;
 
-// Its window, while something is searched (see Studio.searching)
+// Its window, while something is searched
 export function GoTo({ onSettings }: { onSettings: () => void }) {
-  const { searching } = useStudio();
-  return searching && <Search tag={searching} onSettings={onSettings} />;
+  const searched = useSearched();
+  return searched && <Search tag={searched} onSettings={onSettings} />;
 }
 
 function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) {
-  const { project, search } = useStudio();
+  const { project } = useStudio();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(0);
   const query = text.trim().toLowerCase();

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { overviewOf, type Screen } from '@/entities/project/navigation';
 import { groupOf, kindOf } from '@/entities/project/sections';
 import { useStudio } from '@/entities/project/studio';
-import { Adding } from '@/features/blocks/NewBlock';
+import { NewBlockDialog } from '@/features/blocks/NewBlock';
 import { SaveQuestions } from '@/features/drafts/SaveQuestions';
 import { CompareOverview } from '@/screens/compare/CompareOverview';
 import { CompareScreen } from '@/screens/compare/CompareScreen';
@@ -70,8 +70,12 @@ function Layout() {
           </ErrorBoundary>
         </main>
         <StatusBar connection={connection} />
-        <Adding />
-        {project !== null && <SaveQuestions project={project} />}
+        {project !== null && (
+          <>
+            <NewBlockDialog project={project} />
+            <SaveQuestions project={project} />
+          </>
+        )}
         <GoTo onSettings={openSettings} />
         {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       </div>

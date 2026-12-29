@@ -1,15 +1,10 @@
 // The state of the Studio that its parts share: the open project, the
 // screen on the stage, the projects and the blocks opened last, where each
-// section was left, the folder where a new block is being made (see
-// blocks/NewBlock), and what is being searched (see
-// frame/GoTo). What keeps it is app/StudioProvider.
+// section was left. What keeps it is app/StudioProvider.
 import { createContext, useContext } from 'react';
 import type { Opened } from './memory';
 import type { Screen } from './navigation';
 import type { SectionKey } from './sections';
-
-// What is searched: all, what was opened last, the projects, or a section
-export type Searched = 'all' | 'recent' | 'projects' | SectionKey;
 
 export interface Studio {
   // The path of the open project in the workspace (null: none)
@@ -45,13 +40,6 @@ export interface Studio {
   // none)
   unnamed: { folder: string; name: string } | null;
   setUnnamed: (block: { folder: string; name: string } | null) => void;
-  // The new block that a dialog is about (see blocks/NewBlock; failed:
-  // why it could not be made; null: no dialog)
-  adding: { folder: string; failed?: string } | null;
-  setAdding: (block: { folder: string; failed?: string } | null) => void;
-  // What Go to searches, while it is open (null: closed)
-  searching: Searched | null;
-  search: (what: Searched | null) => void;
   // Whether there is a screen before and after this one, as the browser's
   // Back and Forward go to
   canGoBack: boolean;

@@ -3,6 +3,7 @@
 // to the first one, in four steps.
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
+import { search } from '@/entities/project/search';
 import { useStudio } from '@/entities/project/studio';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
@@ -86,7 +87,7 @@ function Steps() {
 // The blocks opened last, each of which can be taken off; the search has
 // the others
 function Recent() {
-  const { visited, go, forgetVisit, search } = useStudio();
+  const { visited, go, forgetVisit } = useStudio();
   const blocks = visited.flatMap(({ screen, at }) =>
     screen.kind === 'block' ? [{ screen, at }] : [],
   );

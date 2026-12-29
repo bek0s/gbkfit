@@ -6,6 +6,7 @@
 // alone.
 import { useState } from 'react';
 import { projectName, RECENT } from '@/entities/project/projects';
+import { search } from '@/entities/project/search';
 import { useStudio } from '@/entities/project/studio';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useDeleteProject, useProjects, useRenameProject } from '@/shared/api/queries';
@@ -14,7 +15,7 @@ import { Button, Caret, Named, TextField } from '@/shared/ui/button/buttons';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 
 export function ProjectMenu() {
-  const { project, openProject, recent, forgetProject, search } = useStudio();
+  const { project, openProject, recent, forgetProject } = useStudio();
   const all = useProjects().data ?? [];
   const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
   const listed = recent.slice(0, RECENT).map(({ path }) => path);

@@ -3,6 +3,7 @@
 // workspace does not have, if the address asked for it.
 import { useState } from 'react';
 import { projectName, RECENT } from '@/entities/project/projects';
+import { search } from '@/entities/project/search';
 import { useStudio } from '@/entities/project/studio';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useProjects } from '@/shared/api/queries';
@@ -11,7 +12,7 @@ import { Button, Named } from '@/shared/ui/button/buttons';
 import { RemoveButton } from '@/shared/ui/overlay/overlays';
 
 export function Welcome() {
-  const { openProject, missing, recent, forgetProject, search } = useStudio();
+  const { openProject, missing, recent, forgetProject } = useStudio();
   const all = useProjects().data ?? [];
   const [making, setMaking] = useState(false);
   const listed: { path: string; at?: string }[] = (
