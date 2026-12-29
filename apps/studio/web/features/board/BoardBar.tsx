@@ -2,7 +2,7 @@
 // of the observation, then its own, and at its end the field of its maps, if
 // it has one, and Export.
 import type { ReactNode } from 'react';
-import { MapField } from '@/shared/map/MapPanel';
+import { MapField } from '@/shared/map/MapTools';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import type { Field } from './state';

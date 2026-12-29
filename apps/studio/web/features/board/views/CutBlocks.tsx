@@ -9,7 +9,8 @@ import { edgesOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { CUT_FOOT, CutAxes } from '@/shared/map/CutAxes';
 import { MapFigure } from '@/shared/map/MapFigure';
-import type { Pixel } from '@/shared/map/cut';
+import { Contour, Crosshair, Marks } from '@/shared/map/Marks';
+import { type Pixel } from '@/shared/map/pixels';
 import { Block, HEAD } from '../Block';
 import { useBoardColours } from '../colours';
 import type { Compared } from '../compared';
@@ -122,22 +123,7 @@ export function CutBlocks({
                   {...figure}
                   shape={pv ? shapeOf(pv) : [1, 1]}
                   size={[side, height]}
-                  contours={contours}
-                  cursor={hover?.cut === c ? hover.at : null}
-                  onCursor={(at) => setHover(at && { cut: c, at })}
-                  lines={
-                    isFirst &&
-                    pv &&
-                    rotating.map(({ key, colour, observed }) => (
-                      <RotationDots
-                        key={key}
-                        pv={pv}
-                        rotation={observed.rotation!}
-                        step={cut.step!}
-                        colour={colour}
-                      />
-                    ))
-                  }
+                  onHover={(at) => setHover(at && { cut: c, at })}
                   axes={
                     pv && (
                       <CutAxes
@@ -149,7 +135,25 @@ export function CutBlocks({
                       />
                     )
                   }
-                />
+                >
+                  <Marks>
+                    {contours.map(({ key, ...contour }) => (
+                      <Contour key={key} {...contour} />
+                    ))}
+                    {isFirst &&
+                      pv &&
+                      rotating.map(({ key, colour, observed }) => (
+                        <RotationDots
+                          key={key}
+                          pv={pv}
+                          rotation={observed.rotation!}
+                          step={cut.step!}
+                          colour={colour}
+                        />
+                      ))}
+                    <Crosshair at={hover?.cut === c ? hover.at : null} />
+                  </Marks>
+                </MapFigure>
               )}
             </Comparison>
           </Block>

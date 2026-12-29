@@ -1,0 +1,46 @@
+@layer parts {
+  .panel {
+    flex: 1;
+    min-width: 0;
+    min-height: 120px;
+    display: flex;
+    overflow: hidden;
+    --icon-size: 15px;
+  }
+  .panel[data-numbers] {
+    --numbers: 18px;
+  }
+  /* What is under it in the body of a picture comes right after it */
+  [data-part='picture-body'] > .panel {
+    max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px));
+    overflow: visible;
+  }
+  /* In a picture too low for a map over its spectrum, and too narrow for them
+     side by side, it is as wide as the picture, which is scrolled */
+  @container picture (max-height: 480px) and (max-width: 439px) {
+    [data-part='picture-body'] > .panel {
+      flex: none;
+      height: calc(100cqw - var(--pic) + 46px);
+    }
+  }
+
+  .panel > [data-part='note'] {
+    margin: auto;
+  }
+  .panel > [data-part='waiting'] {
+    width: min(100%, 480px);
+    margin: 0 auto;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 4px;
+  }
+
+  .figure {
+    flex: none;
+    margin: var(--map-margin, 0);
+  }
+  .map {
+    position: relative;
+    margin-bottom: var(--numbers, 0);
+  }
+}

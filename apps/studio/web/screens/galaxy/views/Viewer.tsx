@@ -11,9 +11,13 @@ import { useGalaxyRender, type GalaxyRender } from '@/shared/api/queries';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
 import type { Scale } from '@/shared/map/scale';
-import { MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { SelectTools } from '@/shared/map/MapTools';
+import { Marks } from '@/shared/map/Marks';
+import { useMapPixels } from '@/shared/map/pixels';
 import { velocityRange } from '@/shared/map/range';
-import type { KeptZoom, Region } from '@/shared/map/useZoom';
+import { useMapLook } from '@/shared/map/useMapLook';
+import type { KeptZoom } from '@/shared/map/useZoom';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
@@ -135,36 +139,29 @@ export function RenderMap({
     >
       <MapPanel
         look={look}
-        values={map?.shown ?? null}
-        read={map?.values}
-        range={map?.range ?? [0, 1]}
-        bar={map?.bar}
-        scale={quantity === 'light' ? scale : 'linear'}
-        diverging={what === 'velocity'}
-        unit={unit}
-        stretchKey={`galaxy/${quantity}`}
-        pixels={false}
-        smooth
-        label={`The ${quantity} of the galaxy`}
+        map={map && { values: map.shown, read: map.values, unit }}
+        colours={{
+          range: map?.range ?? [0, 1],
+          diverging: what === 'velocity',
+          bar: map ? { range: map.bar, scale: quantity === 'light' ? scale : 'linear' } : undefined,
+          stretchKey: `galaxy/${quantity}`,
+        }}
         kpcPerArcsec={kpcPerArcsec}
-        note={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
-        over={(_, window) => (
-          <>
-            {arrows && shown && <Arrows render={shown} component={isolated} window={window} />}
-            {map && !map.any && (
-              <p
-                className="gx-map-note"
-                title={
-                  quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'
-                }
-              >
-                No {quantity} here
-              </p>
-            )}
-            {render.error && shown && <ViewError message={render.error.message} over />}
-          </>
+        isRender
+        label={`The ${quantity} of the galaxy`}
+        fallback={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
+      >
+        {arrows && shown && <Arrows render={shown} component={isolated} />}
+        {map && !map.any && (
+          <p
+            className="gx-map-note"
+            title={quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'}
+          >
+            No {quantity} here
+          </p>
         )}
-      />
+        {render.error && shown && <ViewError message={render.error.message} over />}
+      </MapPanel>
       <PaneTools>
         <SelectTools look={look} />
       </PaneTools>
@@ -263,15 +260,8 @@ function mapOf(
 
 // The motions in the plane of the sky (vx, vy) as arrows over the map,
 // where there is light; in the pixels of the window
-function Arrows({
-  render,
-  component,
-  window,
-}: {
-  render: GalaxyRender;
-  component: string | null;
-  window: Region;
-}) {
+function Arrows({ render, component }: { render: GalaxyRender; component: string | null }) {
+  const [x0, x1, y0, y1] = useMapPixels().shown;
   // (the ids of its markers, its own: another view may show arrows too,
   // and a marker of a hidden one draws none)
   const marker = useId();
@@ -282,7 +272,6 @@ function Arrows({
   const arrows = useMemo(() => {
     if (!vx || !vy || !light) return [];
     const n = render.size;
-    const [x0, x1, y0, y1] = window;
     const every = Math.max(2, (x1 - x0 + 1) / ARROWS_ACROSS);
     const faintest = FAINTEST * 4 * (extentOf(light)?.[1] ?? 0);
     let fastest = 0;
@@ -295,7 +284,7 @@ function Arrows({
     const result: { x: number; y: number; dx: number; dy: number; key: number }[] = [];
     for (let y = y0 + every / 2; y <= y1; y += every) {
       for (let x = x0 + every / 2; x <= x1; x += every) {
-        // (the window can reach beyond the map: see useZoom)
+        // (what is shown can reach beyond the map: see useZoom)
         if (x < 0 || y < 0 || x >= n || y >= n) continue;
         const i = Math.floor(y) * n + Math.floor(x);
         if (!Number.isFinite(vx[i]) || !Number.isFinite(vy[i]) || !(light[i] > faintest)) continue;
@@ -309,17 +298,9 @@ function Arrows({
       }
     }
     return result;
-  }, [vx, vy, light, render.size, window]);
-  const n = render.size;
-  const [x0, x1, y0, y1] = window;
-  const w = x1 - x0 + 1;
+  }, [vx, vy, light, render.size, x0, x1, y0, y1]);
   return (
-    <svg
-      className="gx-arrows"
-      viewBox={`${x0} ${n - 1 - y1} ${w} ${y1 - y0 + 1}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
+    <Marks>
       <defs>
         <marker
           id={`${marker}-arrow`}
@@ -330,7 +311,7 @@ function Arrows({
           markerHeight="4"
           orient="auto"
         >
-          <path d="M0,0 L6,3 L0,6 z" />
+          <path className="gx-arrow-head" d="M0,0 L6,3 L0,6 z" />
         </marker>
         <marker
           id={`${marker}-halo`}
@@ -341,7 +322,7 @@ function Arrows({
           markerHeight="3"
           orient="auto"
         >
-          <path d="M0,0 L6,3 L0,6 z" />
+          <path className="gx-arrow-head" d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
       {/* (each over a dark halo, to read on light and dark alike) */}
@@ -357,16 +338,18 @@ function Arrows({
           />
         ))}
       </g>
-      {arrows.map((a) => (
-        <line
-          key={a.key}
-          x1={a.x - a.dx / 2}
-          y1={a.y - a.dy / 2}
-          x2={a.x + a.dx / 2}
-          y2={a.y + a.dy / 2}
-          markerEnd={`url(#${marker}-arrow)`}
-        />
-      ))}
-    </svg>
+      <g className="gx-arrows">
+        {arrows.map((a) => (
+          <line
+            key={a.key}
+            x1={a.x - a.dx / 2}
+            y1={a.y - a.dy / 2}
+            x2={a.x + a.dx / 2}
+            y2={a.y + a.dy / 2}
+            markerEnd={`url(#${marker}-arrow)`}
+          />
+        ))}
+      </g>
+    </Marks>
   );
 }

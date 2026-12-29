@@ -1,0 +1,33 @@
+@layer screens {
+  .body {
+    --room: 12px 18px 12px var(--pic);
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: var(--room);
+    overflow: hidden;
+  }
+  .body[data-rolls] {
+    overflow-y: auto;
+  }
+
+  /* Measured: the pictures can be taller than it */
+  .room {
+    position: absolute;
+    inset: var(--room);
+    visibility: hidden;
+  }
+
+  .pictures {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .caption {
+    display: none;
+    margin: 0;
+    color: var(--muted);
+    font: var(--text-label);
+  }
+}

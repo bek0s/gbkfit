@@ -1,7 +1,6 @@
 // The maps of moment maps or of an image, which are what is fitted: a block of
 // each, and under them the values along a cut across them all.
 import { useState } from 'react';
-import { CutEnds, CutLine } from '@/shared/map/CutLine';
 import { cutThrough } from '@/shared/map/cut';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
@@ -17,7 +16,7 @@ const REACH = 0.45;
 
 export function MapsView(props: ViewProps) {
   const { models, several, state, marks, onMarks, field } = props;
-  const { frame, zoom } = field;
+  const { frame } = field;
   const kinds = useItemMaps(models, state.mode);
   const [hover, setHover] = useState<MapHover>(null);
   const [nx, ny] = kinds[0].item.model.shape;
@@ -48,15 +47,9 @@ export function MapsView(props: ViewProps) {
                 hasSky={i === 0}
                 hover={hover}
                 onHover={setHover}
-                lines={<CutLine line={cut} ny={ny} />}
-              >
-                <CutEnds
-                  shape={[ny, nx]}
-                  shown={zoom.shown}
-                  line={cut}
-                  onChange={(line) => onMarks({ across: line })}
-                />
-              </MapBlock>
+                cut={cut}
+                onCut={(across) => onMarks({ across })}
+              />
             ))}
             <AlongCut kinds={kinds} models={models} cut={cut} frame={frame} />
           </>

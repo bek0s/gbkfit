@@ -11,9 +11,8 @@ import type { Ellipse } from '@/entities/observation/observationOptions';
 import { rgb, useRamp } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
-import type { SkyFrame } from '@/shared/lib/sky';
+import { offsetText, type SkyFrame, skyText } from '@/shared/lib/sky';
 import { snap } from '@/shared/lib/values';
-import { offsetText, skyText } from '@/shared/map/MapPanel';
 import { robustRange, velocityRange, type Colours } from '@/shared/map/range';
 import { paintRaster } from '@/shared/map/paint';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
@@ -180,11 +179,11 @@ export function SkyPlane({
         if (at && onPick) onPick(at);
       }}
     >
-      <canvas ref={canvas} aria-label="The map" />
+      <canvas ref={canvas} aria-label="The map" data-drawing />
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {picked && map && window && (
           <rect
-            className="map-mark"
+            className="ob-mark"
             x={((picked[0] - window.x0) / window.across) * 100}
             y={100 - ((picked[1] + 1 - window.y0) / window.up) * 100}
             width={100 / window.across}
@@ -194,7 +193,7 @@ export function SkyPlane({
         <g transform={`translate(50 50) scale(${100 / width} ${-100 / width})`}>
           {outline && <path className="ob-outline-halo" d={outline} />}
           {outline && <path className="ob-outline" d={outline} />}
-          {marked && <path className="map-mark" d={marked} />}
+          {marked && <path className="ob-mark" d={marked} />}
         </g>
         {centre && (
           <circle

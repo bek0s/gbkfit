@@ -19,6 +19,7 @@ import { useTokens } from '@/shared/design/tokens';
 import { ticks, tickText } from '@/shared/plot/ticks';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import styles from './ColourBar.module.css';
 import { onScale, type Scale } from './scale';
 import { isStretched, stretched, UNSTRETCHED, type Stretching } from './stretch';
 
@@ -97,7 +98,7 @@ export function ColourBar({
             current: chosen.map === name,
             picture: (
               <span
-                className="colour-swatch"
+                className={styles.swatch}
                 style={{ background: gradientOf(stopsOf({ ...chosen, map: name }, tokens)) }}
               />
             ),
@@ -112,10 +113,11 @@ export function ColourBar({
         ]),
   ];
   return (
-    <div className="colour-bar">
-      <div className="colour-scale" ref={ref}>
+    <div className={styles.bar} data-part="colour-bar">
+      <div className={styles.scale} ref={ref}>
         {entries.length === 0 ? (
           <i
+            className={styles.ramp}
             style={{ background }}
             title="Two colours about the middle (a value such as 0): the same whatever the colour map"
           />
@@ -126,7 +128,7 @@ export function ColourBar({
             target={
               <button
                 type="button"
-                className="colour-ramp"
+                className={styles.ramp}
                 style={{ background }}
                 title={diverging ? 'Reset the stretch' : 'Choose the colour map'}
                 aria-label="Colours"
@@ -144,7 +146,7 @@ export function ColourBar({
             );
           })}
       </div>
-      {unit && <span className="colour-unit">{unit}</span>}
+      {unit && <span className={styles.unit}>{unit}</span>}
     </div>
   );
 }

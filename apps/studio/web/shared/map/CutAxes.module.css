@@ -1,0 +1,10 @@
+@layer parts {
+  .axes {
+    display: block;
+    overflow: visible;
+  }
+  .axes text {
+    font: var(--text-tick);
+    fill: var(--fg2);
+  }
+}

@@ -1,19 +1,22 @@
 // The maps of a kind, e.g. the velocities: the data, the models and their
 // residuals, side by side. The wheel rolls the page: the field is that of the
 // tools.
-import type { ReactNode } from 'react';
+import { CutEnds } from '@/shared/map/Handles';
 import { MapFigure } from '@/shared/map/MapFigure';
-import type { Pixel } from '@/shared/map/cut';
+import { Crosshair, LineMark, Marks } from '@/shared/map/Marks';
+import type { Line } from '@/shared/map/cut';
+import { type Pixel } from '@/shared/map/pixels';
 import { Block } from '../Block';
 import { useBoardColours } from '../colours';
 import { Comparison } from '../Comparison';
 import { layoutIn, type Room } from '../layout';
 import { rangeOf, type MapKind } from '../mapKinds';
-import { placeText, skyIn } from '../models';
+import { placeText } from '../models';
 import { Readout } from '../Readout';
 import { modeOf } from '../residuals';
 import { slotsOf } from '../slots';
 import type { ViewProps } from '../state';
+import { FieldSky } from './FieldSky';
 
 // The pixel under the pointer, and the kind whose map it is on. It is marked
 // on the maps of all of them.
@@ -30,8 +33,8 @@ export function MapBlock({
   hasSky = false,
   hover,
   onHover,
-  lines,
-  children,
+  cut,
+  onCut = () => {},
 }: Pick<ViewProps, 'models' | 'several' | 'field' | 'state' | 'onState'> & {
   kind: MapKind;
   room: Room;
@@ -39,9 +42,9 @@ export function MapBlock({
   hasSky?: boolean;
   hover: MapHover;
   onHover: (hover: MapHover) => void;
-  // What goes over each map, in its pixels and in its box
-  lines?: ReactNode;
-  children?: ReactNode;
+  // A cut across each of them, whose ends change it
+  cut?: Line;
+  onCut?: (cut: Line) => void;
 }) {
   const { item, maps, isVelocity, unit } = kind;
   const [nx, ny] = item.model.shape;
@@ -71,12 +74,14 @@ export function MapBlock({
             shape={[ny, nx]}
             size={[layout.side, layout.side]}
             zoom={{ of: field.zoom, wheel: false }}
-            sky={hasSky && isFirst ? skyIn(models[0].observed, field.frame) : null}
-            cursor={hover?.at ?? null}
-            onCursor={(at) => onHover(at && { kind: kind.key, at })}
-            lines={lines}
+            onHover={(at) => onHover(at && { kind: kind.key, at })}
           >
-            {children}
+            <Marks>
+              {cut && <LineMark line={cut} />}
+              <Crosshair at={hover?.at ?? null} />
+            </Marks>
+            {hasSky && isFirst && <FieldSky observed={models[0].observed} frame={field.frame} />}
+            {cut && <CutEnds line={cut} onChange={onCut} />}
           </MapFigure>
         )}
       </Comparison>

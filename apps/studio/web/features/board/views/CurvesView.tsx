@@ -8,11 +8,12 @@ import { curvesTable } from '@/entities/fit/resultTables';
 import { saveCsv } from '@/shared/lib/save';
 import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
 import { Empty } from '@/shared/ui/state/Empty';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Figure } from '@/shared/ui/view/Figure';
+import styles from './CurvesView.module.css';
 import { Alerts } from '../Alerts';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
-import { GAP, OVER } from '../layout';
+import { GAP } from '../layout';
 
 // The least height of a plot with its name (px)
 const LEAST = 210;
@@ -76,18 +77,19 @@ export function CurvesView({
               Math.floor((room.height - (shown.length - 1) * GAP) / Math.max(2, shown.length)),
             );
             return shown.map(({ title, unit, log, curves }) => (
-              <figure key={title} className="board-figure" style={{ height }}>
-                <FigureTitle
-                  title={title}
-                  about={[
-                    ...(curves.some(({ band }) => band) ? ['±1σ'] : []),
-                    ...(log ? ['logarithmic'] : []),
-                  ].join(', ')}
-                />
-                <div className="board-curves" style={{ height: height - OVER }}>
+              <Figure
+                key={title}
+                title={title}
+                about={[
+                  ...(curves.some(({ band }) => band) ? ['±1σ'] : []),
+                  ...(log ? ['logarithmic'] : []),
+                ].join(', ')}
+                height={height}
+              >
+                <div className={styles.curves}>
                   <CurvePlot curves={curves} radius={radius} unit={unit} log={log} empty="" />
                 </div>
-              </figure>
+              </Figure>
             ));
           }}
         </BoardBody>

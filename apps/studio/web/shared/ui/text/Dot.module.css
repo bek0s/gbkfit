@@ -1,0 +1,10 @@
+@layer parts {
+  .dot {
+    flex: none;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--dot-gap, 6px);
+    border-radius: 50%;
+  }
+}

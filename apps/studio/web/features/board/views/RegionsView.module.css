@@ -1,0 +1,6 @@
+@layer screens {
+  .regions {
+    display: grid;
+    gap: 18px 60px;
+  }
+}

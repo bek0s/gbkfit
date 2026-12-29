@@ -1,8 +1,6 @@
 // The part of a map that is shown, and how it zooms and pans.
 import { useState } from 'react';
-
-// A box of pixels of a map: x0, x1, y0, y1, inclusive
-export type Region = [number, number, number, number];
+import type { Region } from './pixels';
 
 // A box of pixels of a map of one size in those of another (e.g. a render
 // made again at another size): the same part of it

@@ -15,6 +15,7 @@ import { BeforeError } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { Alerts } from './Alerts';
+import styles from './Board.module.css';
 import { frameIn, kindOf, mapOf, type BoardModel, type Kind } from './models';
 import { marksOf, type BoardState, type Marks, type View, type ViewProps } from './state';
 import { BoardTools } from './tools';
@@ -106,7 +107,11 @@ export function Board({
   const pictures = useRef<HTMLDivElement>(null);
   const { entries, failed } = useExports({ name, view: view?.value, pictures, models });
   return (
-    <Picture label={label} className="board" stale={lateness !== undefined && !isOwn && !text}>
+    <Picture
+      label={label}
+      className={styles.board}
+      stale={lateness !== undefined && !isOwn && !text}
+    >
       {(views.length > 0 || texts.length > 0) && (
         <ViewTabs
           label={label}
@@ -120,14 +125,14 @@ export function Board({
       )}
       {/* (with nothing shown yet, what is in its place says it) */}
       {isBusy
-        ? models.length > 0 && <span className="board-busy">evaluating…</span>
+        ? models.length > 0 && <span className={styles.busy}>evaluating…</span>
         : lateness && (
-            <span className="board-busy">
+            <span className={styles.busy}>
               <BeforeError why={lateness} />
             </span>
           )}
       {text ? (
-        <div className="board-text">{text.content}</div>
+        <div className={styles.text}>{text.content}</div>
       ) : (
         <>
           <Alerts lines={[...alerts, ...(failed ? [`Not saved: ${failed}`] : [])]} />

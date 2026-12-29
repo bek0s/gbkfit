@@ -1,6 +1,5 @@
 // The contours of the models of a board, over its pictures.
 import { contourPath } from '@/shared/lib/contour';
-import type { Contour } from '@/shared/map/MapFigure';
 import type { Compared } from './compared';
 import type { BoardModel } from './models';
 
@@ -17,6 +16,13 @@ export function levelsText(hasErrors: boolean): string {
 
 type Shape = [ny: number, nx: number];
 
+export interface ModelContours {
+  key: string;
+  colour: string;
+  // In the pixels of the picture (see contourPath)
+  path: string;
+}
+
 // Those of each model over a picture of a shape, in its colour (of those of a
 // peak, to be told, as it can be of several pictures)
 export function contoursOf<T extends { values: Float32Array }>(
@@ -24,11 +30,11 @@ export function contoursOf<T extends { values: Float32Array }>(
   { error, models: compared }: Compared<T>,
   shapeOf: (one: T) => Shape,
   peakOf: (one: T, model: number) => number,
-): Contour[] {
+): ModelContours[] {
   return models.map(({ key, colour }, m) => {
     const one = compared[m]?.model;
-    const d = one ? pathOf(one.values, error?.values, shapeOf(one), peakOf(one, m)) : '';
-    return { key, colour, d };
+    const path = one ? pathOf(one.values, error?.values, shapeOf(one), peakOf(one, m)) : '';
+    return { key, colour, path };
   });
 }
 

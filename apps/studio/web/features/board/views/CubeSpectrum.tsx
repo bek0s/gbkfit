@@ -2,12 +2,13 @@
 // galaxy, over the pixels where the data have signal, or without data, over all
 // of the field.
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
+import { skyText } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import type { Pixel } from '@/shared/map/cut';
+import { type Pixel } from '@/shared/map/pixels';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import type { Compared } from '../compared';
-import { cubeOf, pixelText, skyText, type BoardModel } from '../models';
+import { cubeOf, pixelText, type BoardModel } from '../models';
 import type { Spectrum } from '../reads';
 import type { Field } from '../state';
 import { SpectraFigure } from './SpectraFigure';

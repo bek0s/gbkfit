@@ -1,0 +1,8 @@
+@layer screens {
+  /* The numbers of the plot hang in the room of those of the maps */
+  .curves {
+    flex: 1;
+    min-height: 0;
+    margin-left: -44px;
+  }
+}

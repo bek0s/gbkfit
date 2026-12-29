@@ -10,7 +10,8 @@ import { readable } from '@/shared/lib/format';
 import { edgesOf } from '@/shared/lib/series';
 import { CutAxes } from '@/shared/map/CutAxes';
 import { MapFigure } from '@/shared/map/MapFigure';
-import type { Pixel } from '@/shared/map/cut';
+import { Crosshair, Marks } from '@/shared/map/Marks';
+import { type Pixel } from '@/shared/map/pixels';
 import type { Stretching } from '@/shared/map/stretch';
 import { InPlace } from '@/shared/ui/slots';
 
@@ -45,15 +46,9 @@ export function SlitPlane({
         range={range}
         size={[side, side]}
         {...colours}
-        cursor={hover}
-        onCursor={setHover}
+        onHover={setHover}
         onPick={([position]) => onPick(position)}
         label="The spectra along the slit"
-        lines={
-          picked !== null && (
-            <rect className="map-mark" x={picked} y={0} width={1} height={nchannels} />
-          )
-        }
         axes={
           spectra && (
             <CutAxes
@@ -65,7 +60,14 @@ export function SlitPlane({
             />
           )
         }
-      />
+      >
+        <Marks>
+          {picked !== null && (
+            <rect className="ob-picked" x={picked} y={0} width={1} height={nchannels} />
+          )}
+          <Crosshair at={hover} />
+        </Marks>
+      </MapFigure>
       {hover && (
         <InPlace name="readout">
           {[

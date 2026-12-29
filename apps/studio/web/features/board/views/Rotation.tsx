@@ -1,6 +1,8 @@
 // The rotation of the models along their major axis, projected on the line of
 // sight (see the server's Rotation), over a cut along that axis.
 import type { PVDiagram } from '@/shared/api/queries';
+import { Dot } from '@/shared/ui/text/Dot';
+import styles from './Rotation.module.css';
 import type { BoardModel } from '../models';
 
 // What the dots are, beside the title of the cut: a dot of the colour of each
@@ -8,14 +10,13 @@ import type { BoardModel } from '../models';
 export function RotationKey({ models }: { models: BoardModel[] }) {
   return (
     <span
-      className="board-key"
+      className={styles.key}
       title="The rotation of the model along its major axis, projected on the line of sight"
     >
       {models.map(({ key, name, colour }) => (
-        <i
+        <Dot
           key={key}
-          className="board-dot"
-          style={{ background: colour }}
+          colour={colour}
           title={models.length > 1 ? `Rotation of ${name}` : undefined}
         />
       ))}
@@ -50,8 +51,8 @@ export function RotationDots({
     .map(([x, y]) => `M${(x + 0.5).toFixed(2)} ${(channels - y - 0.5).toFixed(2)}h0`)
     .join('');
   return (
-    <g className="board-dots">
-      <path className="board-halo" d={d} />
+    <g className={styles.dots}>
+      <path className={styles.halo} d={d} />
       <path d={d} style={{ stroke: colour }} />
     </g>
   );

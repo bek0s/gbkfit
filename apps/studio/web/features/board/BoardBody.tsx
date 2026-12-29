@@ -1,6 +1,7 @@
 // The room of the pictures of a view of a board, which are given its size.
 import { useElementSize } from '@mantine/hooks';
 import type { ReactNode } from 'react';
+import styles from './BoardBody.module.css';
 import type { Room } from './layout';
 import { useBoardTools } from './tools';
 
@@ -18,12 +19,12 @@ export function BoardBody({
   const { ref, width, height } = useElementSize();
   const { pictures } = useBoardTools();
   return (
-    <div className="board-body" data-rolls={rolls || undefined}>
-      <div className="board-room" ref={ref} aria-hidden="true" />
-      <div className="board-pictures" ref={pictures}>
+    <div className={styles.body} data-rolls={rolls || undefined}>
+      <div className={styles.room} ref={ref} aria-hidden="true" />
+      <div className={styles.pictures} ref={pictures}>
         {width > 0 && children({ width, height })}
         {caption.length > 0 && (
-          <p className="board-caption" data-export="only">
+          <p className={styles.caption} data-export="only">
             {caption.join(' · ')}
           </p>
         )}

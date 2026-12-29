@@ -1,0 +1,26 @@
+@layer screens {
+  .board {
+    position: relative;
+  }
+
+  /* Over the end of its tabs */
+  .busy {
+    position: absolute;
+    top: 0;
+    right: 18px;
+    height: 39px;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    background: var(--bg);
+    color: var(--muted);
+    font: var(--text-caption);
+  }
+
+  .text {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 18px 14px var(--pic);
+  }
+}

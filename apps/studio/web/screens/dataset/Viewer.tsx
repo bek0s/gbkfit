@@ -28,7 +28,7 @@ import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useMaps, type DatasetOf } from '@/shared/api/queries';
 import { frameOf } from '@/shared/lib/sky';
-import type { Region } from '@/shared/map/useZoom';
+import { type Region } from '@/shared/map/pixels';
 import { Empty } from '@/shared/ui/state/Empty';
 import { HeaderView, type HeaderSource } from './HeaderView';
 

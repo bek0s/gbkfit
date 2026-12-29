@@ -41,7 +41,9 @@ import { extentOf } from '@/shared/lib/series';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import type { Scale } from '@/shared/map/scale';
-import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { MapField, SelectTools } from '@/shared/map/MapTools';
+import { useMapLook } from '@/shared/map/useMapLook';
 import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import { Button } from '@/shared/ui/button/Button';
@@ -895,13 +897,13 @@ function ExtraMap({
     <div className="gx-render">
       <MapPanel
         look={look}
-        values={map.values}
-        range={map.range}
-        diverging={map.unit === 'km/s' && name.startsWith('v')}
-        unit={map.unit}
-        stretchKey={`extra/${name}`}
-        pixels={false}
-        smooth
+        map={map}
+        colours={{
+          range: map.range,
+          diverging: map.unit === 'km/s' && name.startsWith('v'),
+          stretchKey: `extra/${name}`,
+        }}
+        isRender
         label={title}
         kpcPerArcsec={data.kpcPerArcsec}
       />

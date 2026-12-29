@@ -10,7 +10,8 @@ import { testGalaxy } from '@/entities/observation/testGalaxy';
 import { useMaps, useObserved } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
-import { MapPanel, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { useMapLook } from '@/shared/map/useMapLook';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
@@ -102,11 +103,8 @@ export function NoiseExample({
               `${SIZE} × ${SIZE} pixels${options.type === 'poisson' ? ` of a light of ${LIGHT}` : ''}`
             )
           }
-          values={values}
-          range={[-3 * sigma, 3 * sigma]}
-          diverging
-          unit=""
-          stretchKey="noise"
+          map={{ values, unit: '' }}
+          colours={{ range: [-3 * sigma, 3 * sigma], diverging: true, stretchKey: 'noise' }}
           label="An example of the noise"
         />
         <Distribution

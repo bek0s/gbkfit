@@ -3,7 +3,6 @@
 // angle.
 import { useState } from 'react';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
-import { CutEnds, CutLine } from '@/shared/map/CutLine';
 import { angleOf, cutThrough, middleOf, turned, type Line } from '@/shared/map/cut';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
@@ -173,19 +172,16 @@ function LightMaps({
 }) {
   const { kinds, failed } = useMomentMaps(props.models, props.marks.line);
   const [hover, setHover] = useState<MapHover>(null);
-  const [light] = kinds;
-  const [nx, ny] = light.item.model.shape;
   if (failed) return <Failure>{failed}</Failure>;
   return (
     <MapBlock
       {...props}
-      kind={light}
+      kind={kinds[0]}
       hasSky
       hover={hover}
       onHover={setHover}
-      lines={<CutLine line={line} ny={ny} />}
-    >
-      <CutEnds shape={[ny, nx]} shown={props.field.zoom.shown} line={line} onChange={onLine} />
-    </MapBlock>
+      cut={line}
+      onCut={onLine}
+    />
   );
 }

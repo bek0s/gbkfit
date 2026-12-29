@@ -6,7 +6,7 @@ import { unitText } from '@/shared/lib/units';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import { isRead, type Compared } from '../compared';
 import { linesOf } from '../lines';
 import type { BoardModel, ItemArrays } from '../models';
@@ -49,11 +49,8 @@ export function SpectraFigure({
   const channelText = (at: number) =>
     velocities ? `${short(velocities[at])} km/s` : `${place.length ? 'channel' : 'Channel'} ${at}`;
   return (
-    <figure className="board-figure" style={{ height }}>
-      <FigureTitle title={title} about={about}>
-        {beside}
-      </FigureTitle>
-      <div className="board-plot">
+    <Figure title={title} about={about} beside={beside} height={height}>
+      <FigureBody>
         {failed ? (
           <Failure>{failed}</Failure>
         ) : isDrawn ? (
@@ -71,7 +68,7 @@ export function SpectraFigure({
         ) : (
           <Waiting />
         )}
-      </div>
+      </FigureBody>
       {hover !== null && isDrawn && (
         <Readout
           place={[...place, channelText(hover)]}
@@ -81,6 +78,6 @@ export function SpectraFigure({
           unit={unitText(item.model.unit)}
         />
       )}
-    </figure>
+    </Figure>
   );
 }

@@ -28,6 +28,7 @@ import { duration, grouped, readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
 import { Note } from '@/shared/ui/state/Note';
+import { Dot } from '@/shared/ui/text/Dot';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { useDifferences } from './recipes';
 import {
@@ -53,7 +54,7 @@ interface TableProps {
 function ResultName({ result, several }: { result: CompareResult; several: boolean }) {
   return (
     <>
-      <i className="board-dot" style={{ background: result.colour }} />
+      <Dot colour={result.colour} />
       {result.short}
       {several && <small>{result.datasets.map(({ name }) => name).join(', ')}</small>}
     </>

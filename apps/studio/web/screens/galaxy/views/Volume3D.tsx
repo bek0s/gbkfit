@@ -203,7 +203,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
 
   return (
     <div className="gx-volume" ref={box} title="Drag: turn · wheel: zoom">
-      <div className="gx-volume-canvas" ref={holder} />
+      <div className="gx-volume-canvas" ref={holder} data-drawing />
       {failed && <ViewError message={`The 3d view needs WebGL2: ${failed}`} />}
     </div>
   );

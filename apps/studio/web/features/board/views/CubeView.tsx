@@ -8,7 +8,8 @@ import { short } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { MapFigure } from '@/shared/map/MapFigure';
-import type { Pixel } from '@/shared/map/cut';
+import { Contour, Crosshair, Marks } from '@/shared/map/Marks';
+import { type Pixel } from '@/shared/map/pixels';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { Stepper } from '@/shared/ui/view/ToolBar';
 import { BoardBar } from '../BoardBar';
@@ -18,13 +19,14 @@ import { Comparison } from '../Comparison';
 import { contoursOf } from '../contours';
 import { ContoursTool } from '../ContoursTool';
 import { layoutIn, spectrumHeight } from '../layout';
-import { cubeOf, placeText, skyIn, subjectOf, type BoardModel } from '../models';
+import { cubeOf, placeText, subjectOf, type BoardModel } from '../models';
 import { useCubeChannel, useCubeSpectra } from '../reads';
 import { Readout } from '../Readout';
 import { modeOf, residualOf } from '../residuals';
 import { captionOf, slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { CubeSpectrum } from './CubeSpectrum';
+import { FieldSky } from './FieldSky';
 
 // The channel shown at first: the middle of the light of the data; without
 // data, where the lines of the galaxy land, or the middle of the cube
@@ -125,13 +127,26 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                   shape={[ny, nx]}
                   size={[layout.side, layout.side]}
                   zoom={{ of: field.zoom, wheel: true }}
-                  sky={isFirst ? skyIn(observed, field.frame) : null}
-                  contours={contours}
-                  mark={pixel}
-                  cursor={cursor}
-                  onCursor={setCursor}
+                  onHover={setCursor}
                   onPick={(at) => pick(pixel?.[0] === at[0] && pixel[1] === at[1] ? null : at)}
-                />
+                >
+                  <Marks>
+                    {contours.map(({ key, ...contour }) => (
+                      <Contour key={key} {...contour} />
+                    ))}
+                    {pixel && (
+                      <rect
+                        className="ob-picked"
+                        x={pixel[0]}
+                        y={ny - 1 - pixel[1]}
+                        width={1}
+                        height={1}
+                      />
+                    )}
+                    <Crosshair at={cursor} />
+                  </Marks>
+                  {isFirst && <FieldSky observed={observed} frame={field.frame} />}
+                </MapFigure>
               )}
             </Comparison>
           );

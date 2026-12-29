@@ -7,7 +7,7 @@ import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { alongCut, angleOf, type Line } from '@/shared/map/cut';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { Segments } from '@/shared/ui/field/Segments';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import { Block } from '../Block';
 import { mapped } from '../compared';
 import { linesOf } from '../lines';
@@ -55,9 +55,8 @@ export function AlongCut({
         )
       }
     >
-      <figure className="board-figure" style={{ height: HEIGHT }}>
-        <FigureTitle title={kind.title} about={kind.unit} />
-        <div className="board-plot">
+      <Figure title={kind.title} about={kind.unit} height={HEIGHT}>
+        <FigureBody>
           <ProfilePlot
             x={points.map(({ t }) => t * step)}
             unit={frame ? '″' : 'px'}
@@ -68,8 +67,8 @@ export function AlongCut({
             onHover={setHover}
             label={`${kind.title} along the cut`}
           />
-        </div>
-      </figure>
+        </FigureBody>
+      </Figure>
       {hover !== null && at && (
         <Readout
           place={[

@@ -11,9 +11,11 @@ import type { ArrayInfo } from '@/shared/api/contract';
 import type { DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { MapField, SelectTools } from '@/shared/map/MapTools';
+import { type Region } from '@/shared/map/pixels';
 import { robustRange, type Colours } from '@/shared/map/range';
-import type { Region } from '@/shared/map/useZoom';
+import { useMapLook } from '@/shared/map/useMapLook';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Failure } from '@/shared/ui/state/Note';
 import { PictureBody } from '@/shared/ui/view/Picture';
@@ -137,18 +139,18 @@ export function MapsViewer({
                   ? `${counted} of ${values.length} pixels are fitted`
                   : undefined
               }
-              values={values ?? null}
-              range={range}
-              diverging={colours !== 'sequential'}
-              unit={unitText(unit)}
-              stretchKey={`${map.key}/${layer.key}`}
+              map={values ? { values, unit: unitText(unit) } : null}
+              colours={{
+                range,
+                diverging: colours !== 'sequential',
+                stretchKey: `${map.key}/${layer.key}`,
+              }}
+              mask={isData ? { out } : undefined}
               beam={beamAt(beam, null)}
-              out={isData ? out : null}
-              outline={crop}
-              onOutline={onCrop}
-              numbers={onCrop !== undefined}
+              crop={crop}
+              onCrop={onCrop}
               label={`The ${layer.title.toLowerCase()} of ${map.title}`}
-              note={error ? <Failure>{error.message}</Failure> : null}
+              fallback={error && <Failure>{error.message}</Failure>}
             />
           </PictureBody>
         </>

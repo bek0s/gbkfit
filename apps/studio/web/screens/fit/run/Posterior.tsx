@@ -17,7 +17,7 @@ import { quantile } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Figure } from '@/shared/ui/view/Figure';
 
 export function PosteriorView({ path, free }: { path: string; free: NamedValue[] }) {
   const text = useFileText(path);
@@ -32,13 +32,12 @@ export function PosteriorView({ path, free }: { path: string; free: NamedValue[]
       {table && sampled.length > 0 ? (
         <BoardBody rolls>
           {() => (
-            <figure className="board-figure">
-              <FigureTitle title="Posterior" about={`${table.rows} samples`} />
+            <Figure title="Posterior" about={`${table.rows} samples`}>
               <Corner
                 values={sampled}
                 samples={sampled.map(({ element }) => table.columns[element])}
               />
-            </figure>
+            </Figure>
           )}
         </BoardBody>
       ) : (

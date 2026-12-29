@@ -60,13 +60,11 @@ import {
   type Observed,
 } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
-import { frameAbout, skyOf, type SkyFrame } from '@/shared/lib/sky';
+import { frameAbout, nextField, offsetText, type SkyFrame, skyOf } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
-import { offsetText } from '@/shared/map/MapPanel';
 import { robustRange } from '@/shared/map/range';
-import { zoomed } from '@/shared/map/SkyMarks';
 import { useStretch } from '@/shared/map/stretch';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
@@ -535,8 +533,8 @@ export function ObservationPicture({
             text={`${significant(width, 3)}″`}
             whole="The field of the observation"
             inNarrow="steps"
-            onWider={() => setZoom(zoomed(width, true))}
-            onNarrower={() => setZoom(zoomed(width, false))}
+            onWider={() => setZoom(nextField(width, true))}
+            onNarrower={() => setZoom(nextField(width, false))}
             onWhole={zoom === null ? undefined : () => setZoom(null)}
           />
         }

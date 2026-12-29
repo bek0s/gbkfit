@@ -1,0 +1,26 @@
+@layer screens {
+  .grid {
+    display: grid;
+    align-items: start;
+    justify-content: start;
+  }
+
+  .bar {
+    height: 36px;
+    --bar-gap: 10px;
+  }
+
+  .unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  .unit:is(:hover, [aria-expanded='true']) {
+    color: var(--fg);
+  }
+}

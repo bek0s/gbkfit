@@ -1,0 +1,6 @@
+@layer parts {
+  .map {
+    position: relative;
+    background: var(--panel);
+  }
+}

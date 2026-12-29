@@ -1,0 +1,11 @@
+@layer screens {
+  .alert {
+    flex: none;
+    margin: 0;
+    padding: 8px 18px 8px var(--pic);
+    border-bottom: 1px solid var(--line);
+    color: var(--warn);
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}

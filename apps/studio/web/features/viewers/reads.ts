@@ -10,8 +10,7 @@ import {
   type DatasetOf,
   type Reading,
 } from '@/shared/api/queries';
-import type { Pixel } from '@/shared/map/cut';
-import type { Region } from '@/shared/map/useZoom';
+import { type Pixel, type Region } from '@/shared/map/pixels';
 import type { Layer } from './layers';
 
 // A map as far as it is read: the one before stays while the next comes

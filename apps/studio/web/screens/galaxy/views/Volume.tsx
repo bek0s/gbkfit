@@ -7,11 +7,12 @@
 import { lazy, Suspense, useMemo } from 'react';
 import type { GalaxyVolume } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
-import { frameAbout } from '@/shared/lib/sky';
+import { frameAbout, lengthText } from '@/shared/lib/sky';
 import type { Scale } from '@/shared/map/scale';
-import { MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { SelectTools } from '@/shared/map/MapTools';
 import type { KeptZoom } from '@/shared/map/useZoom';
-import { lengthText } from '@/shared/map/SkyMarks';
+import { useMapLook } from '@/shared/map/useMapLook';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
@@ -108,15 +109,13 @@ function SlicesOf({
           key={z}
           look={look}
           title={`z = ${heightText(z)}`}
-          values={shown}
-          read={values}
-          range={light.range}
-          bar={light.bar}
-          scale={scale}
-          unit=""
-          stretchKey="light"
-          pixels={false}
-          smooth
+          map={{ values: shown, read: values, unit: '' }}
+          colours={{
+            range: light.range,
+            bar: { range: light.bar, scale },
+            stretchKey: 'light',
+          }}
+          isRender
           label={`The light at z = ${heightText(z)}`}
           kpcPerArcsec={kpcPerArcsec}
         />

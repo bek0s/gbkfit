@@ -7,6 +7,7 @@ import type { MapFigure } from '@/shared/map/MapFigure';
 import { HANG } from '@/shared/plot/frame';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
+import styles from './Comparison.module.css';
 import type { BoardColours } from './colours';
 import type { Compared } from './compared';
 import { GAP, type Cell, type Layout } from './layout';
@@ -73,7 +74,7 @@ export function Comparison<T extends { values: Float32Array }>({
   const hangs = spectrum !== undefined && !alone && layout.spectrum.column > 1;
   return (
     <div
-      className="board-grid"
+      className={styles.grid}
       style={{
         gridTemplateColumns: hangs ? `${side}px minmax(0, 1fr)` : `repeat(${columns}, ${side}px)`,
         columnGap: hangs ? HANG + 6 : GAP,
@@ -98,12 +99,12 @@ export function Comparison<T extends { values: Float32Array }>({
         );
       })}
       {hasBars && (
-        <div className="board-bar" style={placeStyle(layout.bar)}>
+        <div className={styles.bar} style={placeStyle(layout.bar)}>
           <ColourBar range={range} diverging={diverging} unit={unit} {...colours.values} />
         </div>
       )}
       {hasBars && layout.residualBar && (
-        <div className="board-bar" style={placeStyle(layout.residualBar)}>
+        <div className={styles.bar} style={placeStyle(layout.residualBar)}>
           <ColourBar
             range={rangeOfResiduals}
             diverging
@@ -159,7 +160,7 @@ function ResidualUnit({ unit, mode, onMode }: Residuals & { unit: string }) {
         },
       ]}
       target={
-        <button type="button" className="board-unit" title="The unit of the residual">
+        <button type="button" className={styles.unit} title="The unit of the residual">
           {mode === 'sigma' ? 'σ' : inData}
           <Caret />
         </button>

@@ -3,6 +3,7 @@
 import { unitText } from '@/shared/lib/units';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
+import styles from './RegionsView.module.css';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
 import { mapped } from '../compared';
@@ -55,7 +56,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
       <BoardBody rolls caption={captionOf(models, several)}>
         {() => (
           <div
-            className="board-regions"
+            className={styles.regions}
             style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${LEAST}px), 1fr))` }}
           >
             {shown.map((region) => (

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { SkyFrame } from '@/shared/lib/sky';
-import { alongCut, angleOf, cutThrough, middleOf, turned, type Line, type Pixel } from './cut';
+import { alongCut, angleOf, cutThrough, middleOf, turned, type Line } from './cut';
+import type { Pixel } from './pixels';
 
 const SQUARE = [11, 11];
 const MIDDLE: Pixel = [5, 5];

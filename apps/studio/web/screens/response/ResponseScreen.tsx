@@ -45,6 +45,7 @@ import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapView } from '@/shared/map/MapView';
+import { Marks, PixelMark } from '@/shared/map/Marks';
 import { useStretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
@@ -870,12 +871,10 @@ function PsfFigure({
                 values={values}
                 shape={[ny, nx]}
                 range={range}
-                window={nx > 1 ? window : null}
-                mark={pinned ?? undefined}
-                contour={half}
+                shown={nx > 1 ? window : undefined}
                 {...stretching}
                 onHover={setHover}
-                onPick={(px, py) =>
+                onPick={([px, py]) =>
                   setPin(
                     pinned && pinned[0] === px && pinned[1] === py
                       ? null
@@ -883,7 +882,12 @@ function PsfFigure({
                   )
                 }
                 label="The PSF"
-              />
+              >
+                <Marks>
+                  {half && <path className="psf-half" d={half} />}
+                  {pinned && <PixelMark at={pinned} />}
+                </Marks>
+              </MapView>
               {half && (
                 <span
                   className="fwhm-key"

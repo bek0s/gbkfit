@@ -1,11 +1,8 @@
 // What a board compares: the models of an observation with its data, as a
 // fit evaluates them (see the server's /views/setup-observed).
-import { psfEllipse } from '@/entities/observation/observationOptions';
 import type { SetupObserved } from '@/shared/api/queries';
-import { short } from '@/shared/lib/format';
-import { frameOf, pixelOf, skyOf, type SkyFrame } from '@/shared/lib/sky';
-import type { Pixel } from '@/shared/map/cut';
-import type { Sky } from '@/shared/map/SkyMarks';
+import { frameOf, pixelOf, skyText, type SkyFrame } from '@/shared/lib/sky';
+import { type Pixel } from '@/shared/map/pixels';
 
 // An array of an observation observed (see the server's ObservedArrayInfo)
 export type ObservedArray = SetupObserved['arrays'][number];
@@ -104,13 +101,6 @@ export function frameIn(
   return frameOf(array?.step, array?.rpix, observed.rota);
 }
 
-// The sky of the maps of an observation, its beam that of its PSF at half
-// its maximum
-export function skyIn(observed: SetupObserved, frame: SkyFrame | null): Sky | null {
-  const psf = psfEllipse(observed.psf);
-  return frame && { frame, beam: psf && { ...psf, name: 'PSF' } };
-}
-
 // The pixel at the centre of a model (null: not known)
 export function centreOf({ observed }: BoardModel, frame: SkyFrame | null): Pixel | null {
   const [x, y] = observed.placement?.centre ?? [];
@@ -119,14 +109,8 @@ export function centreOf({ observed }: BoardModel, frame: SkyFrame | null): Pixe
 
 export const pixelText = ([x, y]: Pixel): string => `Pixel ${x}, ${y}`;
 
-// Where a pixel is on the sky, in arcsec from the pixel that the model
-// measures positions from
-export function skyText(pixel: Pixel, frame: SkyFrame): string {
-  const [dx, dy] = skyOf(pixel, frame).map((v) => `${short(v)}″`);
-  return `(${dx}, ${dy})`;
-}
-
-// Both, as a readout says where it is
+// Where a pixel is, as a readout says it: its numbers, and on the sky, from the
+// pixel that the model measures positions from
 export function placeText(pixel: Pixel, frame: SkyFrame | null): string {
   return [pixelText(pixel), ...(frame ? [skyText(pixel, frame)] : [])].join(' · ');
 }

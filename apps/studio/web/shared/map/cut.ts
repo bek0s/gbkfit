@@ -1,8 +1,6 @@
 // The geometry of a cut across a map: a line between two of its pixels.
 import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
-
-// A pixel of a map (x, y; y up), or a place between pixels
-export type Pixel = [x: number, y: number];
+import type { Pixel } from './pixels';
 
 // A cut: its two ends
 export type Line = [from: Pixel, to: Pixel];

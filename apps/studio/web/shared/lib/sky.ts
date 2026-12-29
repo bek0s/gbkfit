@@ -3,6 +3,8 @@
 // pixel (x, y; 0-based), and their rotation, the position angle of their
 // y axis (degrees, from +y towards -x).
 
+import { readable, significant } from './format';
+
 export interface SkyFrame {
   step: [number, number];
   rpix: [number, number];
@@ -98,4 +100,43 @@ export function fieldOf(frame: SkyFrame, [nx, ny]: [number, number]): SkyField {
 // Whether two fields have some sky in common
 export function overlap(a: SkyField, b: SkyField): boolean {
   return [0, 1].every((i) => Math.abs(a.centre[i] - b.centre[i]) < (a.size[i] + b.size[i]) / 2);
+}
+
+// ---------------------------------------------------------------------------
+// In words
+
+// An offset on the sky: arcsec to the west and to the north
+export function offsetText(offset: [number, number], digits = 3): string {
+  // (what is left of the arithmetic of a 0 is 0)
+  const text = (x: number) => readable(Math.abs(x) < 1e-9 ? 0 : x, digits);
+  return `(${offset.map((x) => `${text(x)}″`).join(', ')})`;
+}
+
+// A pixel, from the reference pixel
+export function skyText(pixel: [number, number], frame: SkyFrame): string {
+  return offsetText(skyOf(pixel, frame));
+}
+
+// A length in space, in kpc, or, of less than a tenth of one, in pc
+export function lengthText(kpc: number, digits = 2): string {
+  return kpc < 0.1 ? `${significant(kpc * 1000, digits)} pc` : `${significant(kpc, digits)} kpc`;
+}
+
+// ---------------------------------------------------------------------------
+// Fields
+
+// The round fields that a zoom steps through (their width, arcsec, times a power
+// of ten): those the server fits the field to (see its lenses)
+const ROUND_FIELDS = [1, 1.5, 2, 3, 4, 6, 8];
+
+// The round field next to a field, wider or narrower
+export function nextField(field: number, wider: boolean): number {
+  const power = 10 ** Math.floor(Math.log10(field));
+  const rounds = [power / 10, power, power * 10].flatMap((p) =>
+    ROUND_FIELDS.map((r) => Number((r * p).toPrecision(2))),
+  );
+  const near = field * 1e-9;
+  return wider
+    ? rounds.find((r) => r > field + near)!
+    : rounds.reverse().find((r) => r < field - near)!;
 }

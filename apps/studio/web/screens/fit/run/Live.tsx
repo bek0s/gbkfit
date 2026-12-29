@@ -2,11 +2,12 @@
 // (or cost) so far against the models evaluated (see fit/progress).
 import { useState } from 'react';
 import { meritOf, type Report } from '@/entities/fit/progress';
+import { BoardBody } from '@/features/board/BoardBody';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { duration, grouped } from '@/shared/lib/format';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 
 // The best chi-square so far against the models evaluated
 export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueued: boolean }) {
@@ -22,31 +23,40 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
     );
   const at = hover === null ? undefined : points[hover];
   return (
-    <div className="board-body">
-      <figure className="board-figure fit-progress" style={{ height: '100%' }}>
-        <FigureTitle title={`Lowest ${merit} so far`} about="against the evaluations" />
-        <div className="board-plot">
-          <ProfilePlot
-            x={points.map((r) => r.nevals)}
-            unit="evaluations"
-            data={null}
-            lines={[
-              {
-                key: 'best',
-                name: '',
-                colour: 'var(--cat1)',
-                values: points.map((r) => r.best_chi2),
-              },
-            ]}
-            isFromZero={false}
-            onHover={setHover}
-            label={`The lowest ${merit} against the evaluations`}
-          />
-        </div>
-      </figure>
+    <>
+      <BoardBody>
+        {({ height }) => (
+          <div className="fit-progress">
+            <Figure
+              title={`Lowest ${merit} so far`}
+              about="against the evaluations"
+              height={height}
+            >
+              <FigureBody>
+                <ProfilePlot
+                  x={points.map((r) => r.nevals)}
+                  unit="evaluations"
+                  data={null}
+                  lines={[
+                    {
+                      key: 'best',
+                      name: '',
+                      colour: 'var(--cat1)',
+                      values: points.map((r) => r.best_chi2),
+                    },
+                  ]}
+                  isFromZero={false}
+                  onHover={setHover}
+                  label={`The lowest ${merit} against the evaluations`}
+                />
+              </FigureBody>
+            </Figure>
+          </div>
+        )}
+      </BoardBody>
       {at && (
         <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2.toPrecision(7)}`}</InPlace>
       )}
-    </div>
+    </>
   );
 }

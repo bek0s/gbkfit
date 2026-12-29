@@ -35,10 +35,10 @@ import type { LensParamInfo } from '@/shared/api/contract';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '@/shared/api/queries';
 import { fmt, inSentence, significant } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
+import { nextField } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
-import { zoomed } from '@/shared/map/SkyMarks';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
@@ -226,7 +226,7 @@ export function LensScreen({ name }: { name: string }) {
                       half: drawn.half,
                       centre: [drawn.centre[0], drawn.centre[1]] as [number, number],
                     });
-                  if (at) setFrame({ ...at, half: zoomed(2 * at.half, wider) / 2 });
+                  if (at) setFrame({ ...at, half: nextField(2 * at.half, wider) / 2 });
                 }}
                 onFit={() => setFrame(null)}
                 source={source}

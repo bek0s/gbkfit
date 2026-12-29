@@ -1,0 +1,22 @@
+@layer parts {
+  .map {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    cursor: default;
+    touch-action: none;
+  }
+  .canvas[data-smooth] {
+    image-rendering: auto;
+  }
+  .canvas[data-selects] {
+    cursor: crosshair;
+  }
+}

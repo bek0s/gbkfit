@@ -1,0 +1,17 @@
+@layer screens {
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 30px;
+    min-width: 0;
+    padding-bottom: 6px;
+    color: var(--muted);
+    font: var(--text-body);
+    white-space: nowrap;
+  }
+  .head h2 {
+    font: var(--text-subtitle);
+    color: var(--fg);
+  }
+}

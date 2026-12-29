@@ -1,0 +1,55 @@
+/* Thin, round values under it, its unit at its end */
+@layer parts {
+  .bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    height: 28px;
+    padding-top: var(--bar-gap, 8px);
+    font: var(--text-tick);
+    color: var(--fg2);
+  }
+
+  .scale {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .scale span {
+    position: absolute;
+    top: 10px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .ramp {
+    display: block;
+    width: 100%;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 1px;
+  }
+  button.ramp {
+    cursor: pointer;
+  }
+  button.ramp:is(:hover, [aria-expanded='true']) {
+    outline: 1px solid var(--line2);
+    outline-offset: 2px;
+  }
+
+  .unit {
+    flex: none;
+    line-height: 7px;
+    white-space: nowrap;
+  }
+
+  /* A colour map in the menu of the bar */
+  .swatch {
+    display: block;
+    width: 180px;
+    height: 12px;
+    margin-left: 16px;
+    border-radius: 2px;
+  }
+}

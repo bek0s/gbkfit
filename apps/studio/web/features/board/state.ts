@@ -2,7 +2,8 @@
 // board shows other models, e.g. another run of a fit.
 import { useState } from 'react';
 import type { SkyFrame } from '@/shared/lib/sky';
-import type { Line, Pixel } from '@/shared/map/cut';
+import type { Line } from '@/shared/map/cut';
+import { type Pixel } from '@/shared/map/pixels';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import type { BoardModel } from './models';
 import type { ResidualMode } from './residuals';

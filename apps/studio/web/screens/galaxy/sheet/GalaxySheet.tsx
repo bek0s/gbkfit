@@ -84,7 +84,7 @@ import { MassScales } from '@/features/parameters/MassScales';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
-import { lengthText } from '@/shared/map/SkyMarks';
+import { lengthText } from '@/shared/lib/sky';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { TextLines } from '@/shared/ui/field/Box';

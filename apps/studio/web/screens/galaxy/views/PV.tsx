@@ -89,6 +89,7 @@ export function PVPlot({
         {/* (always there, so that it is drawn as the diagram comes) */}
         <canvas
           ref={canvas}
+          data-drawing
           className="gx-pv"
           style={{ left: INSET.left, top: INSET.top, width: plotW, height: plotH }}
         />

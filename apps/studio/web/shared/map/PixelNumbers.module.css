@@ -1,0 +1,15 @@
+@layer parts {
+  .numbers span {
+    position: absolute;
+    font: var(--text-tick);
+    color: var(--fg2);
+  }
+  .numbers [data-axis='x'] {
+    top: calc(100% + 4px);
+    translate: -50%;
+  }
+  .numbers [data-axis='y'] {
+    right: calc(100% + 6px);
+    translate: 0 50%;
+  }
+}

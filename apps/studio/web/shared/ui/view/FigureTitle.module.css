@@ -21,6 +21,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .title[data-narrow] {
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+  .title[data-narrow] b {
+    min-width: 0;
+    overflow: hidden;
+    line-height: 20px;
+    text-overflow: ellipsis;
+  }
   .title > .end {
     margin-left: auto;
     display: inline-flex;

@@ -25,10 +25,12 @@ import type { ArrayInfo } from '@/shared/api/contract';
 import type { DatasetOf, Reading } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import type { Pixel } from '@/shared/map/cut';
-import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel } from '@/shared/map/MapPanel';
+import { MapField, SelectTools } from '@/shared/map/MapTools';
+import { Marks, PixelMark } from '@/shared/map/Marks';
+import { type Pixel, type Region } from '@/shared/map/pixels';
 import { robustRange } from '@/shared/map/range';
-import type { Region } from '@/shared/map/useZoom';
+import { useMapLook } from '@/shared/map/useMapLook';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
@@ -247,25 +249,31 @@ export function CubeViewer({
                   `number ${says.channel(channel)}`
                 )
               }
-              values={values ?? null}
-              range={colourRange ?? [0, 1]}
-              diverging={colours !== 'sequential'}
-              unit={moment ? unitOfMoment(moment.key, layer.unit) : unitText(layer.unit)}
-              stretchKey={`${layer.key}/${moment?.key ?? 'channel'}`}
+              map={
+                values
+                  ? {
+                      values,
+                      unit: moment ? unitOfMoment(moment.key, layer.unit) : unitText(layer.unit),
+                    }
+                  : null
+              }
+              colours={{
+                range: colourRange ?? [0, 1],
+                diverging: colours !== 'sequential',
+                stretchKey: `${layer.key}/${moment?.key ?? 'channel'}`,
+              }}
+              mask={!moment && isData ? { kept } : undefined}
               beam={beamAt(beam, moment ? null : channel)}
-              kept={!moment && isData ? kept : null}
-              mark={picked ?? undefined}
-              onPick={(x, y) => pick([x, y])}
+              crop={crop}
+              onCrop={onCrop}
+              onPick={pick}
               onHover={setHover}
-              outline={crop}
-              onOutline={onCrop}
-              numbers={onCrop !== undefined}
               label={
                 moment
                   ? `The ${moment.key} map of the data`
                   : `A channel of the ${layer.title.toLowerCase()}`
               }
-              note={
+              fallback={
                 map.error ? (
                   <Failure>{map.error.message}</Failure>
                 ) : isEmpty ? (
@@ -276,7 +284,13 @@ export function CubeViewer({
                   <Note>{WAITS[moment.method]}</Note>
                 ) : null
               }
-            />
+            >
+              {picked && (
+                <Marks>
+                  <PixelMark at={picked} />
+                </Marks>
+              )}
+            </MapPanel>
             <SpectrumFigure
               title={
                 <SpectrumTitle

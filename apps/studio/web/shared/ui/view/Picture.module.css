@@ -11,6 +11,12 @@
     container: picture / inline-size;
   }
 
+  /* What a drawing is of before an error is dimmed, not the marks and the
+     handles over it */
+  [data-stale] [data-drawing] {
+    opacity: 0.35;
+  }
+
   .body {
     flex: 1;
     min-height: 0;

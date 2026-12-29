@@ -24,7 +24,7 @@ export function RecipeText({ run }: { run: FitRun }) {
   const text = useFileText(path);
   if (text.data === undefined)
     return <TextState path={path} error={text.error} none="No recipe yet" />;
-  return <pre className="board-code">{text.data}</pre>;
+  return <pre className="fit-text">{text.data}</pre>;
 }
 
 export function LogText({ run }: { run: FitRun }) {
@@ -34,7 +34,7 @@ export function LogText({ run }: { run: FitRun }) {
   const failure = run.entry.job?.state === 'failed' ? run.entry.job.output : null;
   return (
     <>
-      {failure && <pre className="board-code board-failure">{failure}</pre>}
+      {failure && <pre className="fit-text fit-failure">{failure}</pre>}
       {text.data === undefined ? (
         !failure && <TextState path={path} error={text.error} none="No log yet" />
       ) : (

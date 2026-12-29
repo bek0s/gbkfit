@@ -4,6 +4,7 @@
 import { short } from '@/shared/lib/format';
 import { HANG } from '@/shared/plot/frame';
 import { ticks, tickText } from '@/shared/plot/ticks';
+import styles from './CutAxes.module.css';
 
 // Their height under the map (px)
 export const CUT_FOOT = 20;
@@ -40,7 +41,7 @@ export function CutAxes({
   upUnit: string;
 }) {
   return (
-    <svg className="board-axes" width={width} height={CUT_FOOT} aria-hidden="true">
+    <svg className={styles.axes} width={width} height={CUT_FOOT} aria-hidden="true">
       {marksOf(across, Math.max(2, Math.floor(width / ACROSS))).map((value) => {
         const text = `${short(value)}${unit}`;
         const half = HALF_CHARACTER * text.length;

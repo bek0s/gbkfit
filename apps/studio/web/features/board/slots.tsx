@@ -1,6 +1,7 @@
 // The pictures of a comparison: which there are, and what each says it is.
 import type { ReactNode } from 'react';
 import { significant } from '@/shared/lib/format';
+import { Dot } from '@/shared/ui/text/Dot';
 import type { Compared } from './compared';
 import { levelsText } from './contours';
 import type { Slot } from './layout';
@@ -43,7 +44,7 @@ export function slotTitle(
   if (!several) return name;
   return (
     <>
-      <i className="board-dot" style={{ background: colour }} />
+      <Dot colour={colour} />
       {name}
     </>
   );

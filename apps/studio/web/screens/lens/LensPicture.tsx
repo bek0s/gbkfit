@@ -422,7 +422,7 @@ function Plane({
       }}
       onPointerLeave={() => setPointer(null)}
     >
-      <canvas ref={canvas} aria-label={label} />
+      <canvas ref={canvas} aria-label={label} data-drawing />
       {width > 0 && (
         <>
           {numbers(cx, place.x).map((x) => (
@@ -515,6 +515,7 @@ function ImagePlane({
           {curves && (
             <path
               className="ln-curve"
+              data-drawing
               d={curvePath(view.critical, place)}
               style={{ stroke: `var(--${CRITICAL})` }}
             />
@@ -569,6 +570,7 @@ function SourcePlane({
           {curves && (
             <path
               className="ln-curve"
+              data-drawing
               d={curvePath(view.caustics, place)}
               style={{ stroke: `var(--${CAUSTIC})` }}
             />

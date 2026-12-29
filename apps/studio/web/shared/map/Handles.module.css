@@ -1,0 +1,38 @@
+@layer parts {
+  .handle {
+    position: absolute;
+    touch-action: none;
+  }
+
+  /* The corners of a crop, larger to the pointer than they are */
+  .corner {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+    translate: -50% -50%;
+    cursor: nwse-resize;
+  }
+  .corner::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  .corner[data-rising] {
+    cursor: nesw-resize;
+  }
+
+  /* The ends of a cut */
+  .end {
+    width: 13px;
+    height: 13px;
+    margin: -6.5px 0 0 -6.5px;
+    border: 1.5px solid #000;
+    border-radius: 50%;
+    background: #fff;
+    cursor: grab;
+  }
+  .end:active {
+    cursor: grabbing;
+  }
+}

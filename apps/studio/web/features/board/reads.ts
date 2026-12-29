@@ -18,7 +18,7 @@ import {
 } from '@/shared/api/queries';
 import type { Value } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
-import type { Pixel } from '@/shared/map/cut';
+import { type Pixel } from '@/shared/map/pixels';
 import type { Compared } from './compared';
 import { cropped, spanOf } from './diagrams';
 import { partsWhereLit, type Drawn, type MapKind } from './mapKinds';

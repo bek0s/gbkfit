@@ -2,21 +2,25 @@
 import type { ReactNode } from 'react';
 import styles from './FigureTitle.module.css';
 
-// about: what is said of the figure beside its title; end: the tools at its
-// right end
 export function FigureTitle({
   title,
   about,
   end,
+  isNarrow = false,
   children,
 }: {
   title: ReactNode;
+  // What is said of the figure beside its title
   about?: ReactNode;
+  // The tools at its right end
   end?: ReactNode;
+  // Whether what has no room beside the title is left out, as over a picture
+  // among others
+  isNarrow?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <figcaption className={styles.title}>
+    <figcaption className={styles.title} data-narrow={isNarrow || undefined}>
       <b>{title}</b>
       {about && <span>{about}</span>}
       {children}

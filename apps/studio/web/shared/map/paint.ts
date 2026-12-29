@@ -1,6 +1,6 @@
 // The values of a map drawn as colours, a pixel of a canvas for each.
 import type { Ramp } from '@/shared/design/ramp';
-import type { Region } from './useZoom';
+import type { Region } from './pixels';
 import { stretched, type Stretch } from './stretch';
 
 export interface Raster {

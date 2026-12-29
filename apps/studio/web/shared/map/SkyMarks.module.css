@@ -1,0 +1,71 @@
+/* In the text of the page, over a halo of its ground */
+@layer parts {
+  .scale,
+  .compass,
+  .beam {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .scale {
+    right: 10px;
+    bottom: 10px;
+    height: 2px;
+    background: var(--fg);
+    box-shadow: 0 0 2px var(--bg);
+  }
+  /* Its label is over its middle, or, if longer than it, over it from its
+     right end */
+  .scale > span {
+    position: absolute;
+    right: 0;
+    bottom: 4px;
+    min-width: 100%;
+    color: var(--fg);
+    font: var(--text-tick);
+    text-align: center;
+    text-shadow:
+      0 0 3px var(--bg),
+      0 0 2px var(--bg);
+    white-space: nowrap;
+  }
+
+  .compass {
+    right: 8px;
+    top: 6px;
+    width: 34px;
+    height: 34px;
+    overflow: visible;
+  }
+  .compass path {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.8;
+  }
+  .compass text {
+    font: var(--text-tick);
+    fill: var(--fg);
+    stroke: var(--bg);
+    stroke-width: 2.4;
+    paint-order: stroke;
+  }
+  /* A small picture, e.g. at a large zoom of the browser, has no room for it */
+  @container (max-width: 150px) {
+    .compass {
+      display: none;
+    }
+  }
+
+  .beam {
+    left: 8px;
+    bottom: 8px;
+    overflow: visible;
+    pointer-events: auto;
+  }
+  .beam ellipse {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+}

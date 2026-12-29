@@ -626,234 +626,16 @@
 .fit-run[data-bad] {
   color: var(--err);
 }
-/* (what is under the map comes right after it) */
-[data-part='picture-body'] > .map-panel {
-  max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px));
-  overflow: visible;
-}
 /* (what is drawn of before an error, see Picture: maps and curves, not the
    marks and the handles over them) */
-[data-stale]
-  :is(
-    canvas,
-    .map > svg,
-    .board-over,
-    .spectrum,
-    .cut,
-    .gx-plot-area > svg,
-    .gx-arrows,
-    .ln-curve
-  ) {
+[data-stale] :is(.spectrum, .cut, .gx-plot-area > svg) {
   opacity: 0.35;
 }
 
-/* a board (see features/board): the pictures of how models compare with
-   the data of an observation, their sizes set by the room they have (see
-   layout.ts) */
-.board {
-  position: relative;
-}
-.board-busy {
-  position: absolute;
-  top: 0;
-  right: 18px;
-  height: 39px;
-  display: flex;
-  align-items: center;
-  padding-left: 8px;
-  background: var(--bg);
-  color: var(--muted);
-  font: var(--text-caption);
-}
-.board-alert {
-  flex: none;
-  margin: 0;
-  padding: 8px 18px 8px var(--pic);
-  border-bottom: 1px solid var(--line);
-  color: var(--warn);
-  font: var(--text-body);
-  overflow-wrap: anywhere;
-}
-.board-text {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px 18px 14px var(--pic);
-}
 .fit-progress {
   margin-left: 42px;
 }
-.board-body {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  padding: 12px 18px 12px var(--pic);
-  overflow: hidden;
-}
-.board-room {
-  position: absolute;
-  inset: 12px 18px 12px var(--pic);
-  visibility: hidden;
-}
-.board-body[data-rolls] {
-  overflow-y: auto;
-}
-.board-caption {
-  display: none;
-  margin: 0;
-  color: var(--muted);
-  font: var(--text-label);
-}
-.board-pictures {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-}
-.board-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 30px;
-  min-width: 0;
-  padding-bottom: 6px;
-  color: var(--muted);
-  font: var(--text-body);
-  white-space: nowrap;
-}
-.board-head h2 {
-  font: var(--text-subtitle);
-  color: var(--fg);
-}
-.board-key {
-  display: inline-flex;
-  align-items: center;
-}
-.board-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-}
-.board-grid {
-  display: grid;
-  align-items: start;
-  justify-content: start;
-}
-.board-figure {
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-/* (what is said of a map beside its name, a number: whole, or not at all) */
-.board-figure:has(> .board-map) > figcaption {
-  flex-wrap: wrap;
-  overflow: hidden;
-}
-.board-figure:has(> .board-map) > figcaption b {
-  min-width: 0;
-  overflow: hidden;
-  line-height: 20px;
-  text-overflow: ellipsis;
-}
-.board-map {
-  position: relative;
-  background: var(--panel);
-}
-.board-bar {
-  height: 36px;
-}
-.board-bar .colour-bar {
-  padding-top: 10px;
-}
-.board-unit {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-.board-unit:hover,
-.board-unit[aria-expanded='true'] {
-  color: var(--fg);
-}
-/* (over a map, in its pixels: what stands out from its dark parts and from
-   its light ones is on a halo) */
-.board-over {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.board-over path,
-.board-over rect {
-  fill: none;
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
-}
-.board-over .board-halo {
-  stroke: var(--bg);
-  stroke-opacity: 0.65;
-  stroke-width: 3.2;
-}
-.board-cross path {
-  stroke: var(--accent);
-  stroke-width: 1;
-  stroke-opacity: 0.7;
-}
-.board-cross rect {
-  stroke: var(--fg);
-  stroke-width: 1;
-}
-.board-mark {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-.board-cut path {
-  stroke: var(--fg);
-}
-.board-dots path {
-  stroke-width: 4.5;
-  stroke-linecap: round;
-}
-.board-dots .board-halo {
-  stroke-width: 6.5;
-}
-.board-end {
-  position: absolute;
-  width: 13px;
-  height: 13px;
-  margin: -6.5px 0 0 -6.5px;
-  border: 1.5px solid #000;
-  border-radius: 50%;
-  background: #fff;
-  cursor: grab;
-  touch-action: none;
-}
-.board-end:active {
-  cursor: grabbing;
-}
-.board-axes {
-  display: block;
-  overflow: visible;
-}
-.board-axes text {
-  font: var(--text-tick);
-  fill: var(--fg2);
-}
-.board-plot {
-  flex: 1;
-  min-height: 0;
-}
-.board-plot > [data-part='waiting'] {
-  border-radius: 4px;
-}
-.board-plot > .board-profile {
+.spectrum.board-profile {
   height: 100%;
 }
 .board-profile svg[data-picks] {
@@ -892,10 +674,6 @@
   stroke: var(--bg);
   stroke-width: 3;
   paint-order: stroke;
-}
-.board-regions {
-  display: grid;
-  gap: 18px 60px;
 }
 
 /* the page of a fit: over its body, its runs */
@@ -1825,19 +1603,16 @@ tr[data-limit] .fit-line i:not([data-start]) {
 
 /* the texts of a fit, in the place of its pictures: its recipe, its log,
    and what it puts together */
-.board-code {
+.fit-text {
   margin: 0;
   color: var(--fg);
   font: var(--text-code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.board-failure {
+.fit-failure {
   margin-bottom: 14px;
   color: var(--err);
-}
-.board-curves {
-  margin-left: -44px;
 }
 .fit-log {
   margin: 0;
@@ -2078,170 +1853,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin: 0 -3px 0 0;
 }
 
-/* (a map panel, see MapPanel: the same on every screen; the map a square,
-   as large as its place, its name over it and its colour bar under it) */
-.map-panel {
-  flex: 1;
-  min-width: 0;
-  min-height: 120px;
-  display: flex;
-  overflow: hidden;
-  --icon-size: 15px;
-}
-.map-panel > [data-part='note'] {
-  margin: auto;
-}
-.map-figure {
-  flex: none;
-  margin: 0;
-}
-.map-canvas {
-  position: relative;
-  margin-bottom: var(--numbers, 0);
-}
-/* (the numbers of its pixels, along its left and its bottom) */
-.map-panel[data-numbers] {
-  --numbers: 18px;
-}
-.map-numbers span {
-  position: absolute;
-  font: var(--text-tick);
-  color: var(--fg2);
-}
-.map-numbers [data-axis='x'] {
-  top: calc(100% + 4px);
-  translate: -50%;
-}
-.map-numbers [data-axis='y'] {
-  right: calc(100% + 6px);
-  translate: 0 50%;
-}
-.map {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-.map canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-  cursor: crosshair;
-  touch-action: none;
-}
-.map[data-drag='pan'] canvas {
-  cursor: default;
-}
-.map-canvas[data-smooth] .map canvas {
-  image-rendering: auto;
-}
-.map svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-/* (the pixels out of a crop, dimmed alike in both schemes) */
-.map-out {
-  fill: var(--bg);
-  opacity: 0.55;
-}
-.map-region {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.map-region-halo {
-  fill: none;
-  stroke: #000;
-  stroke-opacity: 0.55;
-  stroke-width: 3.5;
-  vector-effect: non-scaling-stroke;
-}
-/* (the crop of the dataset, in the accent, and the handles of its corners;
-   larger to the pointer than they are) */
-.map-outline {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-.map-corner {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--accent);
-  background: var(--bg);
-  translate: -50% -50%;
-  cursor: nwse-resize;
-  touch-action: none;
-}
-.map-corner::before {
-  content: '';
-  position: absolute;
-  inset: -7px;
-}
-.map-corner[data-rising] {
-  cursor: nesw-resize;
-}
-.map-mark {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-/* (a colour bar: thin, round values under it, its unit at its end) */
-.colour-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  height: 28px;
-  padding-top: 8px;
-  font: var(--text-tick);
-  color: var(--fg2);
-}
-.colour-scale {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.colour-scale i,
-.colour-ramp {
-  display: block;
-  width: 100%;
-  height: 7px;
-  padding: 0;
-  border: 0;
-  border-radius: 1px;
-}
-.colour-ramp {
-  cursor: pointer;
-}
-.colour-ramp:hover,
-.colour-ramp[aria-expanded='true'] {
-  outline: 1px solid var(--line2);
-  outline-offset: 2px;
-}
-.colour-scale span {
-  position: absolute;
-  top: 10px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.colour-unit {
-  flex: none;
-  line-height: 7px;
-  white-space: nowrap;
-}
-.colour-swatch {
-  display: block;
-  width: 180px;
-  height: 12px;
-  margin-left: 16px;
-  border-radius: 2px;
-}
 .spectrum-figure {
   flex: none;
   min-width: 0;
@@ -2734,7 +2345,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   right: calc(100% + 6px);
   transform: translateY(50%);
 }
-.psf-grid > .colour-bar {
+.psf-grid > [data-part='colour-bar'] {
   margin-top: 11px;
 }
 /* (the cuts: through the peak, the strongest; through the pixel clicked,
@@ -2779,11 +2390,9 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 /* (its FWHM: the contour at half its peak on the map, that level on the
    cuts, and their key, on a chip, as the map under it may not be dark) */
-.map-contour {
-  fill: none;
+.psf-half {
   stroke: var(--fg);
   stroke-width: 1.3;
-  vector-effect: non-scaling-stroke;
 }
 .cut .width {
   stroke: var(--fg);
@@ -2820,7 +2429,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   gap: 66px;
   container-type: size;
 }
-.nz-body > .map-panel {
+.nz-body > [data-part='map-panel'] {
   flex: none;
   width: var(--side);
   height: calc(var(--side) + 60px);
@@ -2857,16 +2466,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.gx-render .map-figure {
-  margin: 0 auto;
-}
-.map-panel > [data-part='waiting'] {
-  width: min(100%, 480px);
-  margin: 0 auto;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 4px;
+  --map-margin: 0 auto;
 }
 .gx-map-note {
   position: absolute;
@@ -2879,30 +2479,17 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font: var(--text-body);
   text-align: center;
 }
-.gx-arrows {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .gx-arrows line {
   stroke: var(--hint-fg);
   stroke-width: 1.3;
   vector-effect: non-scaling-stroke;
 }
-.gx-arrows path {
+.gx-arrow-head {
   fill: var(--hint-fg);
 }
 .gx-arrow-halo line {
   stroke: var(--bg);
   stroke-width: 3.6;
-  opacity: 0.7;
-}
-.gx-arrow-halo path {
-  fill: var(--bg);
-  stroke: var(--bg);
-  stroke-width: 1.5;
   opacity: 0.7;
 }
 /* (why a view cannot be drawn: in its middle, or over its last picture) */
@@ -3285,7 +2872,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   padding: 0;
 }
 /* (the numbers of a colour bar reach beyond its ends) */
-.gv-body .map-panel {
+.gv-body [data-part='map-panel'] {
   margin-inline: -10px;
   padding-inline: 10px;
 }
@@ -3914,7 +3501,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   touch-action: none;
 }
 .ob-plane canvas,
-.ob-plane > svg:not(.sky-compass) {
+.ob-plane > svg:not([role='img']) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -3933,6 +3520,15 @@ tr[data-limit] .fit-line i:not([data-start]) {
   stroke: var(--bg);
   stroke-width: 3;
   opacity: 0.7;
+}
+.ob-mark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.ob-picked {
+  stroke: var(--accent);
 }
 .ob-centre {
   fill: var(--bg);
@@ -3988,12 +3584,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 @container picture (max-height: 480px) and (min-width: 440px) {
   [data-part='picture-body'] > .spectrum-figure {
     flex: 1;
-  }
-}
-@container picture (max-height: 480px) and (max-width: 439px) {
-  [data-part='picture-body'] > .map-panel {
-    flex: none;
-    height: calc(100cqw - var(--pic) + 46px);
   }
 }
 .obs-notes {
@@ -4216,74 +3806,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   }
 }
 
-/* the marks of the sky, over any picture of it (see shared/map/SkyMarks):
-   in the text of the page over a halo of its ground */
-.sky-scale,
-.sky-compass,
-.sky-beam {
-  position: absolute;
-  pointer-events: none;
-}
-.sky-scale {
-  right: 10px;
-  bottom: 10px;
-  height: 2px;
-  background: var(--fg);
-  box-shadow: 0 0 2px var(--bg);
-}
-/* (its label over its middle, or, longer than it, over it from its right
-   end) */
-.sky-scale > span {
-  position: absolute;
-  right: 0;
-  bottom: 4px;
-  min-width: 100%;
-  color: var(--fg);
-  font: var(--text-tick);
-  text-align: center;
-  text-shadow:
-    0 0 3px var(--bg),
-    0 0 2px var(--bg);
-  white-space: nowrap;
-}
-.sky-compass {
-  right: 8px;
-  top: 6px;
-  width: 34px;
-  height: 34px;
-  overflow: visible;
-}
-.sky-compass path {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.8;
-}
-.sky-compass text {
-  font: var(--text-tick);
-  fill: var(--fg);
-  stroke: var(--bg);
-  stroke-width: 2.4;
-  paint-order: stroke;
-}
-.sky-beam {
-  left: 8px;
-  bottom: 8px;
-  overflow: visible;
-  pointer-events: auto;
-}
-.sky-beam ellipse {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
 /* (over a small picture, e.g. at a large zoom of the browser, it has no
    room) */
-@container (max-width: 150px) {
-  .sky-compass {
-    display: none;
-  }
-}
 
 /* the fits of the project (see screens/fit/FitsOverview): of a run that
    runs, how far it is: a bar filled to its fraction (of a fitter of a
