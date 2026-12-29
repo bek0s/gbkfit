@@ -24,7 +24,7 @@ export function MiddleCut({
     const fit = () =>
       setShown(middleCut(text, contentWidth(element), getComputedStyle(element).font));
     fit();
-    // (again once the fonts are in: those of the page may come after it)
+    // Again once the fonts are in: those of the page may come after it
     let live = true;
     document.fonts.ready.then(() => live && fit());
     const observer = new ResizeObserver(fit);
@@ -63,11 +63,11 @@ function contentWidth(element: HTMLElement): number {
 // The most of a text, its start and its end with '…' between them, that
 // is at most a width (px) in a font (as CSS gives it)
 function middleCut(text: string, width: number, font: string): string {
-  // (within half a pixel: the widths of the page and of the canvas differ
-  // by less)
+  // Within half a pixel: the widths of the page and of the canvas differ by
+  // less
   const room = width + 0.5;
   if (widthOf(text, font) <= room) return text;
-  // (the most characters kept that fit; '…' alone, if none)
+  // The most characters kept that fit; '…' alone, if none
   let [fit, over] = [0, text.length];
   while (over - fit > 1) {
     const count = Math.floor((fit + over) / 2);
@@ -77,8 +77,8 @@ function middleCut(text: string, width: number, font: string): string {
   return keptOf(text, fit);
 }
 
-// (of a text, a count of characters: half of its start, half of its end,
-// one more of the end if odd)
+// A count of characters of a text: half of its start, half of its end, one
+// more of the end if odd
 function keptOf(text: string, count: number): string {
   const start = Math.floor(count / 2);
   return `${text.slice(0, start)}…${text.slice(text.length - (count - start))}`;

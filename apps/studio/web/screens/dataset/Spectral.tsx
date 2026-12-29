@@ -3,7 +3,7 @@
 // is 0 km/s, at the redshift of the galaxy). Each shows what the header
 // says, or a field, once the library finds a problem of that option (see
 // the server's ArrayProblem) or one is given; a row with a problem is
-// marked, and says it on hover (see ui/state/Problems). No rule is the
+// marked, and says it on hover (see ProblemsProvider). No rule is the
 // page's: the library describes the file again with each option given.
 import type { ReactNode } from 'react';
 import { keptAxes, keptAxisUnits } from '@/entities/dataset/arrays';

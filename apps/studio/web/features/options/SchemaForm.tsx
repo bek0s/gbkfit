@@ -1,6 +1,6 @@
 // A form of options made from the JSON Schema of the configurations of
 // GBKFIT (see the server's /schema, written from the signatures of the
-// library), in the rows of the sheets (see ui/field/fields): a row for
+// library), in the rows of the sheets (see Row): a row for
 // each option, of its title, unit, type, range and default, its
 // description in its tooltip. A family (e.g. a PSF: one of its members,
 // chosen by its option type) is a choice of the member and the rows of

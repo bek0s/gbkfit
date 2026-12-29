@@ -42,13 +42,13 @@ export function NumberInput({
   label: string;
   onChange: (value: number) => void;
   onClear?: () => void;
-  // (what is left that is no number, if the box takes it)
+  // What is left that is no number, if the box takes it
   onText?: (text: string) => void;
-  // (as it is left)
+  // As it is left
   onDone?: () => void;
   placeholder?: string;
   valid?: (value: number) => boolean;
-  // (the valid values in words, e.g. '0 to 90')
+  // The valid values in words, e.g. '0 to 90'
   allowed?: string;
   settled?: boolean;
   chars?: number;
@@ -60,21 +60,21 @@ export function NumberInput({
   disabled?: boolean;
   className?: string;
 }) {
-  // (what is typed, null while it has no focus; also as a ref, for what
-  // happens before the next render)
+  // What is typed, null while it has no focus; also as a ref, for what
+  // happens before the next render
   const [typing, setTyping] = useState<string | null>(null);
   const typed = useRef<string | null>(null);
   const type = (text: string | null) => {
     typed.current = text;
     setTyping(text);
   };
-  // (the value as it took the focus)
+  // The value as it took the focus
   const before = useRef<number | undefined>(undefined);
-  // (what was left and is not valid, with the value then: shown until the
-  // value changes, e.g. by its slider)
+  // What was left and is not valid, with the value then: shown until the
+  // value changes, e.g. by its slider
   const [refused, setRefused] = useState<{ text: string; value: number | undefined } | null>(null);
   const wrong = refused !== null && refused.value === value ? refused.text : null;
-  // (not e.g. a minus alone, on the way to a number)
+  // Not e.g. a minus alone, on the way to a number
   const isText = (text: string) =>
     onText !== undefined && !/^[-+.]*$/.test(text) && Number.isNaN(Number(text));
   const isRefused = (text: string) => text !== '' && !isText(text) && !valid(Number(text));

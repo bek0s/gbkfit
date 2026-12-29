@@ -1,5 +1,5 @@
-// The model of a galaxy, as its sheet shows it (see ui/sheet/pieces and
-// ui/field/fields): the galaxy as a whole (its distance and its
+// The model of a galaxy, as its sheet shows it (see Piece and Row in
+// shared/ui/sheet): the galaxy as a whole (its distance and its
 // redshift, rows), its mass (its gravity, and a piece each part) and
 // its components (a piece each). A piece is a line (its name and type,
 // and in its tooltip what it is in a few words) that a click unfolds,

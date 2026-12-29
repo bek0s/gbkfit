@@ -50,8 +50,8 @@ interface Registry {
   lookup: (key: string) => Home | undefined;
   // Where a problem is, as people read it (see placeText)
   placeOf: (problem: Problem) => string;
-  // Shows the field of a problem, once what holds it is opened
-  // (see useProblemReveal)
+  // Shows the field of a problem, once what holds it is opened (see
+  // useProblemReveal)
   lead: (problem: Problem) => void;
   // What opens the holder of a field (see useProblemReveal; null: nothing)
   setReveal: (open: ((path: Path) => void) | null) => void;
@@ -72,8 +72,8 @@ function bySeverity(problems: readonly Problem[]): Problem[] {
   );
 }
 
-// (places: the names of parts of what the screen is of, by their paths, for
-// the problems whose fields have not been shown yet, e.g. of another tab)
+// places: the names of parts of what the screen is of, by their paths, for
+// the problems whose fields have not been shown yet, e.g. of another tab
 export function ProblemsProvider({
   problems,
   places = NO_PLACES,
@@ -83,10 +83,10 @@ export function ProblemsProvider({
   places?: readonly Place[];
   children: ReactNode;
 }) {
-  // (the fields registered, by the key of their path; as they mount and
-  // go, the problems find their homes again)
+  // The fields registered, by the key of their path; as they mount and go,
+  // the problems find their homes again
   const fields = useRef(new Map<string, Home>());
-  // (and those that were, e.g. of another tab, for their names)
+  // And those that were, e.g. of another tab, for their names
   const known = useRef(new Map<string, Home>());
   const [version, setVersion] = useState(0);
   const register = useCallback((key: string, home: Home) => {
@@ -99,8 +99,8 @@ export function ProblemsProvider({
     };
   }, []);
   const lookup = useCallback((key: string) => fields.current.get(key), []);
-  // (a home is shown at once, its folds opened and it marked, so that it
-  // can be brought into view and focused; until the next click or key)
+  // A home is shown at once, its folds opened and it marked, so that it can
+  // be brought into view and focused; until the next click or key
   const [shown, setShown] = useState<string | null>(null);
   const show = useCallback((key: string) => {
     const home = fields.current.get(key);
@@ -165,8 +165,8 @@ export function useRegistry(): Registry {
   return registry;
 }
 
-// Opens what holds the field of a problem, by its path, before it is shown
-// (e.g. the tab of the parameters)
+// Opens what holds the field of a problem, e.g. the tab of the parameters,
+// by its path, before it is shown
 export function useProblemReveal(open: (path: Path) => void) {
   const { setReveal } = useRegistry();
   useLayoutEffect(() => {

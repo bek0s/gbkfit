@@ -1972,15 +1972,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   min-height: 0;
   --pic: var(--in);
 }
-.screen-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  padding: 14px 18px 18px;
-  overflow: auto;
-}
 
 /* adding data, and a dataset */
 /* (the files of the workspace: the list as tall whatever the folder has) */

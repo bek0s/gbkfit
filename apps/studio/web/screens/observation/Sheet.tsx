@@ -1,5 +1,5 @@
-// The sheet of an observation (see ui/field/fields and
-// ui/sheet/section): its kind first (a menu of every kind, each with
+// The sheet of an observation (see Row and Section in
+// shared/ui/sheet): its kind first (a menu of every kind, each with
 // what it is in a line), which decides the rest; what its kind alone
 // has (e.g. its slit, its UV coverage); its sampling, with a menu that
 // makes it like a dataset; its instrument (see Instrument); and its

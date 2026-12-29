@@ -7,7 +7,7 @@
 //
 // A new dataset (or one edited) is added once it has no error; the
 // counter in the head counts the errors and warnings and leads to the
-// field of each (see ui/state/Problems). Without edits, the dataset
+// field of each (see ProblemsProvider). Without edits, the dataset
 // reads its files as they are; with edits, of copies that prep writes into
 // the project (the originals stay). Prepare can preview the copies first;
 // adding keeps the preview, if it is of the edits as they are.

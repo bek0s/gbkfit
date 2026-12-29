@@ -1,5 +1,5 @@
 // The options of a piece (e.g. an observation, a galaxy, a lens) as rows
-// of its sheet (see ui/field/fields), each by its schema (that of the
+// of its sheet (see Row), each by its schema (that of the
 // library): a name of a block of the project or of a part of the piece
 // (a choice of them, see NamePicker), a choice in a menu, a switch, a
 // number (typed; set once it is a valid one, as the schema bounds it),

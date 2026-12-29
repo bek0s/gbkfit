@@ -22,7 +22,7 @@ export function useItemMenu({
   entries: MenuEntry[];
   item: RefObject<HTMLElement | null>;
 }) {
-  // (where it was right-clicked, in the box of the menu)
+  // Where it was right-clicked, in the box of the menu
   const [pointed, setPointed] = useState<[number, number] | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -31,8 +31,8 @@ export function useItemMenu({
     const under = button.current?.getBoundingClientRect();
     if (!from || !under) return;
     event.preventDefault();
-    // (of the right button, where it was pressed; of the keyboard, under
-    // the button of the menu)
+    // Of the right button, where it was pressed; of the keyboard, under the
+    // button of the menu
     setPointed(
       event.button === 2
         ? [event.clientX - from.left, event.clientY - from.top]
@@ -40,7 +40,7 @@ export function useItemMenu({
     );
   };
   const menu = (
-    // (a right click on the menu itself is not one on its item)
+    // A right click on the menu itself is not one on its item
     <div ref={box} className={styles.menu} onContextMenu={(event) => event.stopPropagation()}>
       <Menu
         label={label}
@@ -48,7 +48,7 @@ export function useItemMenu({
         returnFocus={false}
         entries={entries}
         target={
-          // (not a stop of Tab: the menu key of the item opens it)
+          // Not a stop of Tab: the menu key of the item opens it
           <IconButton ref={button} label={label} title={title} tabIndex={-1}>
             <MoreIcon />
           </IconButton>

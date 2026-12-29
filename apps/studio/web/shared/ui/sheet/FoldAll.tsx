@@ -1,8 +1,8 @@
 import { IconButton } from '../button/IconButton';
 import { FoldAllSign, UnfoldAllSign } from '../icons/signs';
 
-// What unfolds every piece of a block, or, once they all are, folds them
-// (of a kind, e.g. 'piece'; none of a block of no pieces)
+// What unfolds every piece of a block (what: their kind, e.g. 'piece'), or,
+// once they all are, folds them; none of a block of no pieces
 export function FoldAll({
   what,
   canUnfold,

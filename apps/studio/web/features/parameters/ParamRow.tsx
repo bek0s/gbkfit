@@ -1,5 +1,5 @@
 // A parameter of a galaxy or a lens as a row of its sheet (see
-// ui/field/fields): its title and unit (its name in its tooltip), a
+// Row): its title and unit (its name in its tooltip), a
 // note under them, its value in its box, and a slider over its span
 // (see naturalSpan). A value is settled as it is set (see settled); one
 // that it cannot take stays as typed, marked. How a fit takes it (free

@@ -1,8 +1,8 @@
 // The numbers typed in the boxes of the page that are none their fields
 // can take (see NumberInput): each stays as typed, marked, while its value
 // is still the one before it. They are counted with the errors of the
-// screen (see ProblemCounter), and leaving it asks first (see studio), as
-// what is typed goes with the page.
+// screen (see ProblemCounter), and leaving it asks first (see
+// project/place), as what is typed goes with the page.
 import { useLayoutEffect, useSyncExternalStore, type RefObject } from 'react';
 
 interface Refused {
@@ -15,7 +15,7 @@ interface Refused {
 let refused: readonly Refused[] = [];
 const listeners = new Set<() => void>();
 
-// (as the page is closed or loaded again, the browser asks)
+// As the page is closed or loaded again, the browser asks
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
 function change(next: readonly Refused[]) {
@@ -32,7 +32,7 @@ const subscribe = (listener: () => void) => {
 
 export const refusedNow = () => refused;
 
-// (as the user leaves the screen all the same)
+// As the user leaves the screen all the same
 export const forgetRefused = () => change([]);
 
 export function useRefused(): readonly Refused[] {

@@ -1,6 +1,6 @@
 // The problems of what the user gave, as the library finds them, and what
 // a screen still needs: each with the path of the option that fixes it.
-// How they show at their fields: ui/state/Problems.
+// How they show at their fields: ui/state/ProblemsProvider.
 
 export type Severity = 'error' | 'warning';
 

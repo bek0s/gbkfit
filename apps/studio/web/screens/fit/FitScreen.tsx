@@ -114,7 +114,7 @@ export function FitScreen({ name }: { name: string }) {
   );
   const params =
     useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
-  // (each at the field that fixes it, see ui/state/Problems; a fit
+  // (each at the field that fixes it, see ProblemsProvider; a fit
   // without galaxies has no parameters: that it needs them says nothing
   // more)
   const isBare = settled !== undefined && itemsOf(settled, 'galaxies').length === 0;

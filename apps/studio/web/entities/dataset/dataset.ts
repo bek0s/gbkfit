@@ -693,7 +693,7 @@ export interface Resolved {
 }
 
 // The problems of a draft, at the paths of the fields that fix them (see
-// ui/state/Problems): of an item, under its key ([key, 'data'], [key,
+// ProblemsProvider): of an item, under its key ([key, 'data'], [key,
 // 'error'], [key, 'error_kind'], [key, 'mask'], and the library's paths
 // under [key], e.g. [key, 'spectral', 'unit']); of its footprint,
 // ['footprint']; of the edits, ['prepare']; of maps none of which has

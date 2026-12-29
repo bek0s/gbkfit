@@ -56,7 +56,7 @@ export function PlacesProvider({ children }: { children: ReactNode }) {
 
 export function Place({ name, className }: { name: PlaceName; className?: string }) {
   const { set } = usePlaces();
-  // (the same each time, so that it is told of its element once)
+  // The same each time, so that it is told of its element once
   const [tell] = useState(() => (element: HTMLElement | null) => set(name, element));
   return <div ref={tell} className={className} />;
 }

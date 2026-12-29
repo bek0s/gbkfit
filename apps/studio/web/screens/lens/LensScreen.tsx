@@ -80,7 +80,7 @@ export function LensScreen({ name }: { name: string }) {
   const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
   // (whether the lens cannot be made: of warnings alone, it is)
   const failing = hasError(problems);
-  // (each at its field, see ui/state/Problems; a failure to describe the
+  // (each at its field, see ProblemsProvider; a failure to describe the
   // lens, one more)
   const shownProblems = useMemo<Problem[]>(
     () => [

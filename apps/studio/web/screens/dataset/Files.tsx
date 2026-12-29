@@ -463,7 +463,7 @@ function FootprintRow({
 
 // A row of the files: its label, the lines of what it reads, and, if
 // something is given, editing, the way to remove it; the field of the
-// problems of its path (see ui/state/Problems). A file chosen of the
+// problems of its path (see ProblemsProvider). A file chosen of the
 // workspace or of this computer is given to it (onFile; none: read only),
 // and the progress of its copy is said under it.
 function Row({
