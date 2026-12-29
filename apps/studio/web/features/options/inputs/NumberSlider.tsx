@@ -25,6 +25,8 @@ export function NumberSlider({
   return (
     <Slider
       label={label}
+      value={value}
+      range={[min, max]}
       at={Math.min(1, Math.max(0, at))}
       step={step / (last - first)}
       onAt={set}

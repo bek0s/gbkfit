@@ -8,7 +8,8 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Param } from '@/entities/parameter/param';
 import { naturalSpan, sliderReach } from '@/entities/parameter/ranges';
 import { elementValues } from '@/entities/parameter/setting';
-import { placeIn, defaultText, useSpan, valueIn } from '@/features/parameters/ParamRow';
+import { defaultText, useSpan } from '@/features/parameters/ParamRow';
+import { SpanSlider } from '@/features/parameters/SpanSlider';
 import { PasteColumns, ValuesTable } from '@/features/parameters/ValuesTable';
 import { readable, significant } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
@@ -18,7 +19,6 @@ import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Slider } from '@/shared/ui/field/Slider';
 import { Row } from '@/shared/ui/sheet/Row';
 import styles from './ValuesRow.module.css';
 
@@ -141,10 +141,11 @@ export function ValuesRow({
                 <>
                   {boxOfAll}
                   <>
-                    <Slider
-                      at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)}
+                    <SpanSlider
+                      span={reach}
+                      value={values.reduce((a, b) => a + b, 0) / values.length}
                       label={all}
-                      onAt={(at) => setAll(valueIn(reach, at))}
+                      onChange={setAll}
                     />
                     {param.default !== null && (
                       <IconButton

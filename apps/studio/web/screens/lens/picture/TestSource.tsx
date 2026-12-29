@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
 import { magnificationOf, type Source } from '@/entities/lens/deflection';
-import { placeIn, valueIn } from '@/features/parameters/ParamRow';
+import { SpanSlider } from '@/features/parameters/SpanSlider';
 import type { LensDrawing } from '@/entities/lens/queries';
 import { readable } from '@/shared/lib/format';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Slider } from '@/shared/ui/field/Slider';
 import { Row } from '@/shared/ui/sheet/Row';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import styles from './TestSource.module.css';
@@ -86,11 +85,7 @@ const SourceRow = ({
             allowed={allowed}
             onChange={set}
           />
-          <Slider
-            at={placeIn(span, source[of])}
-            label={label}
-            onAt={(at) => set(valueIn(span, at))}
-          />
+          <SpanSlider span={span} value={source[of]} label={label} onChange={set} />
         </>
       }
     />

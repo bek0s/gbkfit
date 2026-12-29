@@ -1,9 +1,10 @@
 import { withFreeOption } from '@/entities/parameter/elements';
 import { limitedSpan, limitsOf, naturalSpan } from '@/entities/parameter/ranges';
 import { withValues } from '@/entities/parameter/setting';
-import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
+import { useSpan } from '@/features/parameters/ParamRow';
+import { placeIn, SpanSlider, valueIn } from '@/features/parameters/SpanSlider';
 import { isValid } from '@/shared/lib/values';
-import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';
+import { dragsAlong, trackPlace } from '@/shared/ui/field/Slider';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './LimitTrack.module.css';
 import { limitsInFit, nameOf, type End, type FitRowProps } from './row';
@@ -55,11 +56,7 @@ export function LimitTrack({
     );
   return (
     <div className={styles.track} data-free={isFree || undefined} data-bad={isBad || undefined}>
-      <Slider
-        at={placeIn(span, value)}
-        label={nameOf(param)}
-        onAt={(at) => drag(valueIn(span, at))}
-      >
+      <SpanSlider span={span} value={value} label={nameOf(param)} onChange={drag}>
         {isFree && (
           <div
             className={styles.zone}
@@ -71,7 +68,7 @@ export function LimitTrack({
         )}
         {wall('min', min)}
         {wall('max', max)}
-      </Slider>
+      </SpanSlider>
     </div>
   );
 }

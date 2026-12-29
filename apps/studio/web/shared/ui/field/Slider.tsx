@@ -1,5 +1,6 @@
 import type { PointerEvent, ReactNode } from 'react';
 import { handleProps } from '../hooks/drag';
+import { isShortcut } from '../hooks/keys';
 import styles from './Slider.module.css';
 
 // The width of its knob, whose centre goes from half of it to half of it
@@ -26,22 +27,38 @@ export function dragsAlong(onAt: (at: number) => void) {
   );
 }
 
-// The way each arrow key moves the knob
-const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+// How many steps each key moves the knob; Home and End, to the ends of the track
+const KEYS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+  PageUp: 10,
+  PageDown: -10,
+  Home: -Infinity,
+  End: Infinity,
+};
 
-// A value on a track, its knob at a fraction of it: a drag or a click moves
-// it, and, of one with a step, which is a fraction too, the arrow keys. What
-// else is on the track, under the knob, is its children.
+// A value on a track, its knob at a fraction of it: a drag, a click or a key
+// moves it. What else is on the track, under the knob, is its children.
 export function Slider({
   at,
   label,
+  value,
+  range: [least, most],
   step,
+  isTabStop = true,
   onAt,
   children,
 }: {
   at: number;
-  label?: string;
-  step?: number;
+  label: string;
+  // The value at the knob, for a screen reader (undefined: none yet)
+  value: number | undefined;
+  range: [number, number];
+  // How far an arrow key moves the knob, a fraction too
+  step: number;
+  isTabStop?: boolean;
   onAt: (at: number) => void;
   children?: ReactNode;
 }) {
@@ -50,11 +67,13 @@ export function Slider({
       className={styles.slider}
       role="slider"
       aria-label={label}
-      aria-valuenow={at}
-      tabIndex={step === undefined ? undefined : 0}
+      aria-valuemin={least}
+      aria-valuemax={most}
+      aria-valuenow={value && Number(value.toPrecision(6))}
+      tabIndex={isTabStop ? 0 : -1}
       onKeyDown={(event) => {
-        const by = ARROWS[event.key];
-        if (step === undefined || by === undefined) return;
+        const by = KEYS[event.key];
+        if (by === undefined || isShortcut(event)) return;
         event.preventDefault();
         onAt(Math.max(0, Math.min(1, at + by * step)));
       }}

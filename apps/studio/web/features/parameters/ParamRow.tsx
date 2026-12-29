@@ -11,11 +11,11 @@ import type { Param } from '@/entities/parameter/param';
 import { naturalSpan } from '@/entities/parameter/ranges';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
+import { isValid, rangeText, settled } from '@/shared/lib/values';
 import { InputBox } from '@/shared/ui/field/Box';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Slider } from '@/shared/ui/field/Slider';
 import { Row } from '@/shared/ui/sheet/Row';
+import { SpanSlider } from './SpanSlider';
 
 // The span of a slider, kept as its value moves in it (one that followed
 // the value would run away from a drag): found again as the value leaves
@@ -42,16 +42,6 @@ export function useSpan(
     again: () => setKept(null),
     keepFor: (next) => setKept({ span, of: next, value }),
   };
-}
-
-// The place of a value on a span, a fraction of it
-export function placeIn(span: [number, number], value: number): number {
-  return Math.max(0, Math.min(1, (value - span[0]) / (span[1] - span[0] || 1)));
-}
-
-// The value at a fraction of a span, rounded as a drag (see snap)
-export function valueIn(span: [number, number], at: number): number {
-  return snap(span[0] + at * (span[1] - span[0]), span);
 }
 
 // What the box of a parameter without a value says: its default, or that it needs one
@@ -108,7 +98,7 @@ export function ParamRow({
             onText={onText}
             onDone={again}
           />
-          <Slider at={placeIn(span, shown)} label={name} onAt={(at) => set(valueIn(span, at))} />
+          <SpanSlider span={span} value={shown} label={name} onChange={set} />
         </>
       }
     />

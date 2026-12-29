@@ -1,12 +1,11 @@
 import { knobSpans, type TestKnobs } from '@/entities/observation/testGalaxy';
 import { useProject } from '@/entities/project/queries';
-import { placeIn, valueIn } from '@/features/parameters/ParamRow';
+import { SpanSlider } from '@/features/parameters/SpanSlider';
 import type { Placement } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
 import { offsetText } from '@/shared/lib/sky';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Slider } from '@/shared/ui/field/Slider';
 import { Fact, Row, RowActions } from '@/shared/ui/sheet/Row';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
@@ -147,12 +146,7 @@ const KnobRow = ({
           allowed={allowed}
           onChange={onChange}
         />
-        <Slider
-          label={title}
-          at={placeIn(span, value)}
-          step={0.01}
-          onAt={(at) => onChange(valueIn(span, at))}
-        />
+        <SpanSlider span={span} value={value} label={title} isTabStop onChange={onChange} />
       </>
     }
   />
