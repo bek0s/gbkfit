@@ -159,6 +159,7 @@ def component_maps(
             if (extra := _found(extras, quantity, name)) is not None}
         if 'surface_brightness' not in found:
             continue
+        own: dict[GalaxyQuantity, np.ndarray]
         if found['surface_brightness'].ndim == 3:
             own = _projected(found)
         else:
@@ -230,9 +231,10 @@ def _projected(
     the sums need, take longer than the evaluation.
     """
     lights = cubes['surface_brightness']
-    brightness, weights = np.zeros((2, *lights.shape[1:]))
-    sums = {
-        quantity: np.zeros(lights.shape[1:])
+    shape = lights.shape[1:]
+    brightness, weights = np.zeros(shape), np.zeros(shape)
+    sums: dict[GalaxyQuantity, np.ndarray] = {
+        quantity: np.zeros(shape)
         for quantity in cubes if quantity != 'surface_brightness'}
     for z, light in enumerate(lights):
         weight = np.abs(light.astype(float))
@@ -242,6 +244,9 @@ def _projected(
             sums[quantity] += \
                 np.nan_to_num(cubes[quantity][z].astype(float)) * weight
     dark = ~(weights > 0)
-    return {'surface_brightness': brightness} | {
-        quantity: np.where(dark, np.nan, total / np.where(dark, 1, weights))
-        for quantity, total in sums.items()}
+    maps: dict[GalaxyQuantity, np.ndarray] = {
+        'surface_brightness': brightness}
+    for quantity, total in sums.items():
+        maps[quantity] = np.where(
+            dark, np.nan, total / np.where(dark, 1, weights))
+    return maps
