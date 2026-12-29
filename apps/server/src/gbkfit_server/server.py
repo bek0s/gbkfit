@@ -36,6 +36,7 @@ from gbkfit_server.rendering.pool import (
     RenderPool,
 )
 from gbkfit_server.runs.control import RunControl
+from gbkfit_server.runs.details import Details
 from gbkfit_server.runs.executor import Executor
 from gbkfit_server.runs.exports import Exports
 from gbkfit_server.runs.known import KnownRuns
@@ -139,6 +140,7 @@ class Server:
     preparations : Preparations
     runs : KnownRuns
     control : RunControl
+    details : Details
     views : Views
     responses : Responses
     fitters : Fitters
@@ -171,6 +173,7 @@ class Server:
             self.workspace, executor, self.events)
         self.runs = KnownRuns(self.workspace, self.events)
         self.control = RunControl(self.workspace, executor, self.runs)
+        self.details = Details(self.workspace, self.runs)
         self.views = Views(self.workspace, limits.cube_bytes)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)

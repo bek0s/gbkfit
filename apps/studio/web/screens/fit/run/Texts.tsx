@@ -1,7 +1,8 @@
 // The texts of a run of a fit, each a tab beside its pictures (see
 // FitBoard): its recipe as it ran, and its log, read again while it runs.
-import { logLines } from '@/entities/fit/log';
 import type { FitRun } from '@/entities/fit/run';
+import { timesOf } from '@/entities/run/log';
+import { useRunLog } from '@/entities/run/queries';
 import { useFileText } from '@/shared/api/queries';
 import { Failure, Note } from '@/shared/ui/state/Note';
 
@@ -28,25 +29,32 @@ export function RecipeText({ run }: { run: FitRun }) {
 }
 
 export function LogText({ run }: { run: FitRun }) {
-  const path = run.pathOf('log');
-  const text = useFileText(path, run.isRunning ? 3000 : false, run.version);
+  const { data: log, error } = useRunLog(run.entry);
   // (why one failed, which its log can lack, or cannot be read)
   const failure = 'problem' in run.entry ? run.entry.problem : null;
   return (
     <>
       {failure && <pre className="fit-text fit-failure">{failure}</pre>}
-      {text.data === undefined ? (
-        !failure && <TextState path={path} error={text.error} none="No log yet" />
-      ) : (
+      {log?.lines.length ? (
         <ol className="fit-log">
-          {logLines(text.data).map(({ time, level, message, from }, i) => (
-            <li key={i} data-level={level} title={from}>
-              <time>{time}</time>
-              <span>{level}</span>
-              <span>{message}</span>
-            </li>
-          ))}
+          {log.lines.map((line, i) => {
+            const { full, hour } = timesOf(line);
+            return (
+              <li key={i} data-level={line.level} title={full && `${full} · ${line.source}`}>
+                <time>{hour}</time>
+                <span>{line.level}</span>
+                <span>{line.message}</span>
+              </li>
+            );
+          })}
         </ol>
+      ) : (
+        !failure &&
+        (error ? (
+          <Failure>{error.message}</Failure>
+        ) : (
+          <Note>{log ? 'No log yet' : 'Reading…'}</Note>
+        ))
       )}
     </>
   );

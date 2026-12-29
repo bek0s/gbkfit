@@ -27,6 +27,7 @@ from .files import (
     EndedFacts,
     FileState,
     RunFiles,
+    manifest_time,
     read_files,
 )
 from .models import (
@@ -354,6 +355,15 @@ class KnownRuns:
         is_new = launch is not None and launch.is_active \
             and launch.texts is not None
         return launch if is_new else None
+
+    def is_unwritten(self, run: str) -> bool:
+        """
+        Return whether a run that this server started, by its folder,
+        has written nothing.
+        """
+        known = self._runs.get(run)
+        return known is not None and known.launch is not None \
+            and manifest_time(known.place.path) is None
 
     def busy(self, relative: str) -> int:
         """

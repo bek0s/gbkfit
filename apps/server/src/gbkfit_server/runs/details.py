@@ -1,0 +1,67 @@
+"""All that there is to see of a run: what its files say of it."""
+
+import contextlib
+from collections.abc import Generator
+
+import gbkfit.outputs
+from gbkfit_server.errors import NotFound, input_errors
+from gbkfit_server.workspace.workspace import Workspace
+
+from .known import KnownRuns
+from .logs import Log, read_log
+
+
+__all__ = [
+    'Details'
+]
+
+
+class Details:
+    """
+    What the files of the runs of a workspace say, for whoever looks at
+    one.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    runs : KnownRuns
+        What is known of the runs.
+    """
+
+    def __init__(self, workspace: Workspace, runs: KnownRuns):
+        self._workspace = workspace
+        self._runs = runs
+
+    def log(self, run: str, after: int) -> Log:
+        """Return the log of a run (see read_log)."""
+        files = self._open(run)
+        if files is None or not files.products('log'):
+            return Log(lines=(), end=after)
+        with self._reading():
+            return read_log(
+                files.filename(files.product('log')), after,
+                files.state == 'running')
+
+    @contextlib.contextmanager
+    def _reading(self) -> Generator[None]:
+        """
+        In the block, read the files of a run: one that is gone is not
+        found, by its name in the workspace.
+        """
+        with input_errors():
+            try:
+                yield
+            except FileNotFoundError as e:
+                raise NotFound(
+                    f"no file '{self._workspace.relative(e.filename)}'"
+                ) from e
+
+    def _open(self, run: str) -> gbkfit.outputs.Run | None:
+        """
+        Open a run; None if it has written nothing yet, or failed before
+        it did.
+        """
+        if self._runs.is_unwritten(run):
+            return None
+        return self._workspace.open_run(run)

@@ -3,15 +3,16 @@
 import tempfile
 import urllib.parse
 from collections.abc import Iterator
-from typing import IO
+from typing import IO, Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
 
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
 from gbkfit_server.runs.exports import Export
+from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.workspace import project_runs
 from gbkfit_server.workspace.project_runs import RunInfo
@@ -76,6 +77,17 @@ async def resume_run(server: ServerDep, run: str) -> Run:
     room. It can be sent twice.
     """
     return await server.control.resume(run)
+
+
+@router.get(f'/runs/{RUN}/log')
+def run_log(
+        server: ServerDep, run: str, after: Annotated[int, Query(ge=0)] = 0
+) -> Log:
+    """
+    Return the log of a run, or what is new of it after its end as it
+    was read before.
+    """
+    return server.details.log(run, after)
 
 
 @router.post('/recipe-changes')

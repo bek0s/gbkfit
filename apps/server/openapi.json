@@ -2470,6 +2470,57 @@
         }
       }
     },
+    "/runs/{run}/log": {
+      "get": {
+        "summary": "Run Log",
+        "description": "Return the log of a run, or what is new of it after its end as it\nwas read before.",
+        "operationId": "run_log",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Log"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run}/resume": {
       "post": {
         "summary": "Resume Run",
@@ -8002,6 +8053,71 @@
         ],
         "title": "Link",
         "description": "A piece (or a setup) that names another, and that one."
+      },
+      "Log": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End",
+            "description": "What to ask for the lines after (see `after`)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lines",
+          "end"
+        ],
+        "title": "Log",
+        "description": "The lines of a log, or those after some of it."
+      },
+      "LogLine": {
+        "properties": {
+          "time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time",
+            "description": "As the clock of the machine that ran it said; null: it goes on with\nthe message before it, or is of no log."
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "E.g. 'warning'; empty without a time."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The process, and the place in the code; empty without a time."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "time",
+          "level",
+          "message",
+          "source"
+        ],
+        "title": "LogLine",
+        "description": "A message of a log, which can be of several lines."
       },
       "MassScaleInfo": {
         "properties": {

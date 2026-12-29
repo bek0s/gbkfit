@@ -11,8 +11,9 @@ import {
 } from '@tanstack/react-query';
 import { runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
-import type { AnyRun, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
+import type { AnyRun, Log, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
 import { newId } from '@/shared/lib/ids';
+import { joined } from './log';
 import { isGoing, withProgress } from './states';
 
 /** The highest order that an event has told, by project. */
@@ -115,6 +116,30 @@ function change(
   client.setQueryData(runsQuery(project).queryKey, (list) =>
     list && order > list.order ? { order, runs: changed(list.runs) } : list,
   );
+}
+
+/** How often the log of a run that goes is read (ms). */
+const LOG_EVERY = 3000;
+
+/** The log of a run, of which only what is new is read as it grows. */
+export function useRunLog(run: AnyRun) {
+  const order = 'order' in run ? run.order : null;
+  return useQuery({
+    queryKey: ['run', run.run, 'log', order] as const,
+    enabled: order !== null,
+    refetchInterval: isGoing(run) ? LOG_EVERY : false,
+    placeholderData: (previous: Log | undefined, query) =>
+      query?.queryKey[1] === run.run ? previous : undefined,
+    queryFn: async ({ client, queryKey, signal }): Promise<Log> => {
+      const before = client.getQueryData<Log>(queryKey);
+      const next = await call('get', '/runs/{run}/log', {
+        path: { run: run.run },
+        query: { after: before?.end ?? 0 },
+        signal,
+      });
+      return before === undefined ? next : joined(before, next);
+    },
+  });
 }
 
 const byNumber = (a: AnyRun, b: AnyRun) =>
