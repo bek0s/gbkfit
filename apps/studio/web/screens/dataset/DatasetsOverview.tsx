@@ -31,15 +31,13 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
-import type { components } from '@/shared/api/contract';
+import type { ArrayInfo } from '@/shared/api/contract';
 import { useBlockPath, usePiece, usePreparation, useProject } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { Cut } from '@/shared/ui/text/truncate';
 import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
-
-type ArrayInfo = components['schemas']['ArrayInfo'];
 
 // The columns, by the key of the value of a row that sorts by each, and
 // what that value is

@@ -87,7 +87,7 @@ def create_app(
     app = FastAPI(
         title="GBKFIT server", version='1', lifespan=lifespan,
         generate_unique_id_function=lambda route: route.name)
-    app.openapi = functools.partial(contract_of, app)
+    app.openapi = functools.partial(contract_of, app, API)
     app.state.server = server
     app.include_router(
         router, prefix=API, dependencies=[Depends(authorize(token))],

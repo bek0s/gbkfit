@@ -81,7 +81,6 @@ export default defineConfig({
   plugins: ['react', 'typescript', 'import', 'jsx-a11y', 'unicorn', 'oxc'],
   categories: { correctness: 'error' },
   options: { reportUnusedDisableDirectives: 'error' },
-  ignorePatterns: ['web/shared/api/contract.d.ts'],
   rules: {
     'import/no-cycle': 'error',
     'react/rules-of-hooks': 'error',

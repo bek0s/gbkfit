@@ -13,7 +13,7 @@ import {
   spectrumOf,
   type Resolved,
 } from '@/entities/dataset/dataset';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import { grouped, readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { restText, useAxisChoices } from './Spectral';

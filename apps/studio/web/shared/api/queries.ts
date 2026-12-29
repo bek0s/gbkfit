@@ -10,8 +10,18 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
-import { api, checked, data } from './client';
-import type { components, operations } from './contract';
+import { ApiError, call } from './client';
+import type {
+  ArrayInfo,
+  CatalogueLine,
+  DopplerConvention,
+  JobRequest,
+  MassScaleInfo,
+  Medium,
+  ProjectInfo,
+  RunningInfo,
+  operations,
+} from './contract';
 import { decodeFrame } from './frames';
 import { triedAgain } from './madeCubes';
 
@@ -30,7 +40,7 @@ export const keys = {
 
 // The paths of the projects of the workspace
 export function useProjects() {
-  return useQuery({ queryKey: keys.projects, queryFn: () => data(api.GET('/api/v1/projects')) });
+  return useQuery({ queryKey: keys.projects, queryFn: () => call('get', '/projects') });
 }
 
 // A piece that a project may not have (e.g. the params block of the same
@@ -55,8 +65,7 @@ function projectQuery(path: string | null) {
   return {
     queryKey: keys.project(path ?? ''),
     enabled: path !== null,
-    queryFn: () =>
-      data(api.GET('/api/v1/projects/{path}', { params: { path: { path: path ?? '' } } })),
+    queryFn: () => call('get', '/projects/{path}', { path: { path: path ?? '' } }),
   };
 }
 
@@ -102,8 +111,7 @@ function pieceQuery(path: string | null) {
   return {
     queryKey: keys.piece(path ?? ''),
     enabled: path !== null,
-    queryFn: () =>
-      data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
+    queryFn: () => call('get', '/pieces/{path}', { path: { path: path ?? '' } }),
   };
 }
 
@@ -134,22 +142,19 @@ export function useFolder(path: string) {
   return useQuery({
     queryKey: keys.folder(path),
     staleTime: 0,
-    queryFn: () => data(api.GET('/api/v1/folders/{path}', { params: { path: { path } } })),
+    queryFn: () => call('get', '/folders/{path}', { path: { path } }),
   });
 }
 
 // A convention of velocities (see the library's DopplerConvention): of
 // those made of a rest, or that a header leaves ambiguous (which the
 // library takes only some of)
-export type Velocity = components['schemas']['DopplerConvention'];
+export type Velocity = DopplerConvention;
 // (what the values of a spectral axis whose header gives it a type FITS
 // does not define are said to be; see the server's describe)
 export type SpectralKindOption = NonNullable<
   NonNullable<operations['describe']['parameters']['query']>['spectral_kind']
 >;
-
-// The medium of wavelengths (see the library's Medium)
-export type Medium = components['schemas']['Medium'];
 
 // How the spectral axis of a cube is read where its header does not say,
 // as the option spectral of a dataset (see the library's SpectralReading):
@@ -223,12 +228,7 @@ export function useHeader(path: string | null, hdu: number) {
   return useQuery({
     queryKey: ['header', path ?? '', hdu],
     enabled: path !== null,
-    queryFn: () =>
-      data(
-        api.GET('/api/v1/header/{path}', {
-          params: { path: { path: path ?? '' }, query: { hdu } },
-        }),
-      ),
+    queryFn: () => call('get', '/header/{path}', { path: { path: path ?? '' }, query: { hdu } }),
   });
 }
 
@@ -267,11 +267,7 @@ export function useDescriptions(files: { path: string; reading?: Reading | null 
 }
 
 function describe(path: string, reading: Reading | null) {
-  return data(
-    api.GET('/api/v1/describe/{path}', {
-      params: { path: { path }, query: readingQuery(reading) },
-    }),
-  );
+  return call('get', '/describe/{path}', { path: { path }, query: readingQuery(reading) });
 }
 
 // How a file of data was prepared by the server (null: it was not)
@@ -279,8 +275,7 @@ export function usePreparation(path: string | null) {
   return useQuery({
     queryKey: keys.preparation(path ?? ''),
     enabled: path !== null,
-    queryFn: () =>
-      data(api.GET('/api/v1/preparations/{path}', { params: { path: { path: path ?? '' } } })),
+    queryFn: () => call('get', '/preparations/{path}', { path: { path: path ?? '' } }),
   });
 }
 
@@ -367,12 +362,10 @@ export function useMaps(maps: MapSource[], of: string | null = null) {
 
 async function readChannel(path: string, hdu: number, channel: number, reading: Reading | null) {
   const frame = decodeFrame(
-    await data(
-      api.GET('/api/v1/views/channel/{path}', {
-        params: { path: { path }, query: { hdu, channel, ...readingQuery(reading) } },
-        parseAs: 'arrayBuffer',
-      }),
-    ),
+    await call('get', '/views/channel/{path}', {
+      path: { path },
+      query: { hdu, channel, ...readingQuery(reading) },
+    }),
   );
   const { nchannels, spectral, unit, range } = frame.header as {
     nchannels: number;
@@ -384,7 +377,7 @@ async function readChannel(path: string, hdu: number, channel: number, reading: 
 }
 
 // What the values of errors are
-export type ErrorKind = NonNullable<components['schemas']['ArrayInfo']['holds']>;
+export type ErrorKind = NonNullable<ArrayInfo['holds']>;
 
 // The spectrum of a pixel of a cube, or (none) its total spectrum: the sum
 // of its pixels in each channel, of all of them or of a region (x0, x1,
@@ -453,8 +446,7 @@ function spectrumQuery(
     enabled,
     placeholderData: keepPreviousData,
     retry: triedAgain(1),
-    queryFn: () =>
-      data(api.GET('/api/v1/views/spectrum/{path}', { params: { path: { path }, query } })),
+    queryFn: () => call('get', '/views/spectrum/{path}', { path: { path }, query }),
   };
 }
 
@@ -550,14 +542,7 @@ function momentsQuery(
     placeholderData: keepPreviousData,
     retry: triedAgain(1),
     queryFn: async () =>
-      decodeFrame(
-        await data(
-          api.GET('/api/v1/views/moments/{path}', {
-            params: { path: { path }, query },
-            parseAs: 'arrayBuffer',
-          }),
-        ),
-      ).arrays,
+      decodeFrame(await call('get', '/views/moments/{path}', { path: { path }, query })).arrays,
   };
 }
 
@@ -580,7 +565,7 @@ function runQuery(path: string | null) {
     enabled: path !== null,
     // (a run just made has no manifest yet: its event asks again)
     retry: false,
-    queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path: path ?? '' } } })),
+    queryFn: () => call('get', '/runs/{path}', { path: { path: path ?? '' } }),
   };
 }
 
@@ -596,12 +581,7 @@ export function useFileText(path: string | null, every: number | false = false, 
   });
 }
 
-async function readText(path: string): Promise<string> {
-  const { data: text } = checked(
-    await api.GET('/api/v1/files/{path}', { params: { path: { path } }, parseAs: 'text' }),
-  );
-  return text ?? '';
-}
+const readText = (path: string) => call('get', '/files/{path}', { path: { path } });
 
 // The curves of a galaxy (by its index: the first) of each of runs at its
 // best fit, and their bands of its posterior, if it has one (see the
@@ -623,7 +603,7 @@ function runCurvesQuery(run: string, galaxy: number) {
     retry: false,
     staleTime: Infinity,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      data(api.POST('/api/v1/views/run-curves', { signal, body: { run, galaxy, samples: 100 } })),
+      call('post', '/views/run-curves', { signal, body: { run, galaxy, samples: 100 } }),
   };
 }
 
@@ -641,12 +621,7 @@ export function useSetupCurves(
     retry: false,
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/views/setup-curves', {
-          signal,
-          body: { path, setup: setup ?? {}, galaxy },
-        }),
-      ),
+      call('post', '/views/setup-curves', { signal, body: { path, setup: setup ?? {}, galaxy } }),
   });
 }
 
@@ -693,15 +668,14 @@ export function useRunsWithResults(runs: string[]): Map<string, boolean | undefi
 }
 
 export function useJobs() {
-  return useQuery({ queryKey: keys.jobs, queryFn: () => data(api.GET('/api/v1/jobs')) });
+  return useQuery({ queryKey: keys.jobs, queryFn: () => call('get', '/jobs') });
 }
 
 // Stop a job (that runs, or waits)
 export function useStopJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      data(api.POST('/api/v1/jobs/{id_}/stop', { params: { path: { id_: id } } })),
+    mutationFn: (id: string) => call('post', '/jobs/{id_}/stop', { path: { id_: id } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
@@ -709,14 +683,14 @@ export function useStopJob() {
 // The runs that are running, the oldest first, whoever started them (jobs
 // of the server, the command line), each with the last report of its
 // progress (kept by the events of the server)
-export type RunningRun = Omit<components['schemas']['RunningInfo'], 'report'> & {
+export type RunningRun = Omit<RunningInfo, 'report'> & {
   report: FitReport | null;
 };
 
 function runningQuery<T>(select: (runs: RunningRun[]) => T) {
   return {
     queryKey: keys.running,
-    queryFn: async () => (await data(api.GET('/api/v1/running'))) as RunningRun[],
+    queryFn: async () => (await call('get', '/running')) as RunningRun[],
     select,
   };
 }
@@ -747,11 +721,7 @@ export function useRunProgress(run: string | null): FitReport | null {
 export function useStopRun() {
   return useMutation({
     mutationFn: async ({ run, pause = false }: { run: string; pause?: boolean }) => {
-      checked(
-        await api.POST('/api/v1/running/{path}/stop', {
-          params: { path: { path: run }, query: { pause } },
-        }),
-      );
+      await call('post', '/running/{path}/stop', { path: { path: run }, query: { pause } });
     },
   });
 }
@@ -761,7 +731,7 @@ export function useEndPause() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (run: string) => {
-      checked(await api.DELETE('/api/v1/pauses/{path}', { params: { path: { path: run } } }));
+      await call('delete', '/pauses/{path}', { path: { path: run } });
     },
     onSuccess: (_, run) => client.invalidateQueries({ queryKey: ['run', run] }),
   });
@@ -769,15 +739,14 @@ export function useEndPause() {
 
 // The renders that run long (refreshed by the events of the server)
 export function useRenders() {
-  return useQuery({ queryKey: keys.renders, queryFn: () => data(api.GET('/api/v1/renders')) });
+  return useQuery({ queryKey: keys.renders, queryFn: () => call('get', '/renders') });
 }
 
 // Cancel a render: dropped if it waits, stopped if it runs
 export function useCancelRender() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      data(api.POST('/api/v1/renders/{id_}/cancel', { params: { path: { id_: id } } })),
+    mutationFn: (id: string) => call('post', '/renders/{id_}/cancel', { path: { id_: id } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.renders }),
   });
 }
@@ -787,7 +756,7 @@ export function useJob(id: string | null) {
   return useQuery({
     queryKey: [...keys.jobs, id ?? ''],
     enabled: id !== null,
-    queryFn: () => data(api.GET('/api/v1/jobs/{id_}', { params: { path: { id_: id ?? '' } } })),
+    queryFn: () => call('get', '/jobs/{id_}', { path: { id_: id ?? '' } }),
   });
 }
 
@@ -795,8 +764,7 @@ export function useJob(id: string | null) {
 export function useSubmitJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (job: components['schemas']['JobRequest']) =>
-      data(api.POST('/api/v1/jobs', { body: job })),
+    mutationFn: (job: JobRequest) => call('post', '/jobs', { body: job }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
@@ -807,7 +775,7 @@ export function useDevices() {
   return useQuery({
     queryKey: ['devices'],
     refetchInterval: 15_000,
-    queryFn: () => data(api.GET('/api/v1/devices')),
+    queryFn: () => call('get', '/devices'),
   });
 }
 
@@ -816,8 +784,7 @@ export function useDevices() {
 export function useKeepJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      data(api.POST('/api/v1/jobs/{id_}/keep', { params: { path: { id_: id } } })),
+    mutationFn: (id: string) => call('post', '/jobs/{id_}/keep', { path: { id_: id } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
@@ -827,7 +794,7 @@ export function useDeleteData() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      checked(await api.DELETE('/api/v1/data/{path}', { params: { path: { path } } }));
+      await call('delete', '/data/{path}', { path: { path } });
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['folder'] });
@@ -841,7 +808,7 @@ export function useDeleteData() {
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => data(api.POST('/api/v1/projects', { body: { path } })),
+    mutationFn: (path: string) => call('post', '/projects', { body: { path } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });
 }
@@ -850,7 +817,7 @@ export function useCreateProject() {
 // path of the copy
 export function useImportData(project: string) {
   return useMutation({
-    mutationFn: (path: string) => data(api.POST('/api/v1/imports', { body: { project, path } })),
+    mutationFn: (path: string) => call('post', '/imports', { body: { project, path } }),
   });
 }
 
@@ -883,7 +850,7 @@ export function useCreateBlock(project: string) {
       folder: string;
       name: string;
       content?: Record<string, unknown>;
-    }) => data(api.POST('/api/v1/pieces', { body: { project, folder, name, content } })),
+    }) => call('post', '/pieces', { body: { project, folder, name, content } }),
     onSuccess: (path, { content }) => {
       // (as made, until read: e.g. as its screen shows it)
       if (content) client.setQueryData(keys.piece(path), content);
@@ -898,7 +865,7 @@ export function useCreateBlock(project: string) {
 export function useCopyBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => data(api.POST('/api/v1/copies', { body: { path } })),
+    mutationFn: (path: string) => call('post', '/copies', { body: { path } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.project(project) }),
   });
 }
@@ -908,9 +875,7 @@ export function useRenameProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ path, to }: { path: string; to: string }) =>
-      data(
-        api.PATCH('/api/v1/projects/{path}', { params: { path: { path } }, body: { path: to } }),
-      ),
+      call('patch', '/projects/{path}', { path: { path }, body: { path: to } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });
 }
@@ -920,7 +885,7 @@ export function useRenameProject() {
 export function useMigrateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => data(api.POST('/api/v1/migrations', { body: { path } })),
+    mutationFn: (path: string) => call('post', '/migrations', { body: { path } }),
     onSuccess: () => client.invalidateQueries(),
   });
 }
@@ -930,7 +895,7 @@ export function useDeleteProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      checked(await api.DELETE('/api/v1/projects/{path}', { params: { path: { path } } }));
+      await call('delete', '/projects/{path}', { path: { path } });
     },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });
@@ -942,8 +907,7 @@ export function useReferences(path: string | null) {
   return useQuery({
     queryKey: ['references', path ?? ''],
     enabled: path !== null,
-    queryFn: () =>
-      data(api.GET('/api/v1/references/{path}', { params: { path: { path: path ?? '' } } })),
+    queryFn: () => call('get', '/references/{path}', { path: { path: path ?? '' } }),
   });
 }
 
@@ -953,7 +917,7 @@ export function useRenameBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ path, to }: { path: string; folder: string; from: string; to: string }) =>
-      data(api.PATCH('/api/v1/pieces/{path}', { params: { path: { path } }, body: { name: to } })),
+      call('patch', '/pieces/{path}', { path: { path }, body: { name: to } }),
     onSuccess: (renamed, { path, folder, from, to }) => {
       // (the block is known by its new name at once, as it was by its old,
       // while the project is read again: what shows it neither shows its
@@ -991,8 +955,6 @@ export function useRenameBlock(project: string) {
     },
   });
 }
-
-type ProjectInfo = components['schemas']['ProjectInfo'];
 
 // The folders of the blocks whose values the Studio keeps in the params
 // block of their name (e.g. the galaxy disk in params/disk.yaml); the
@@ -1045,11 +1007,7 @@ export function useDeleteBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ path, runs }: { path: string; runs: string[] }) => {
-      checked(
-        await api.DELETE('/api/v1/pieces/{path}', {
-          params: { path: { path }, query: { runs: runs.length > 0 } },
-        }),
-      );
+      await call('delete', '/pieces/{path}', { path: { path }, query: { runs: runs.length > 0 } });
     },
     onSuccess: (_, { path, runs }) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
@@ -1070,7 +1028,7 @@ export function useDeleteRun(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (run: string) => {
-      checked(await api.DELETE('/api/v1/runs/{path}', { params: { path: { path: run } } }));
+      await call('delete', '/runs/{path}', { path: { path: run } });
     },
     onSuccess: (_, run) => forgetRuns(client, project, [run]),
   });
@@ -1103,7 +1061,7 @@ export function useSchema() {
   return useQuery({
     queryKey: ['schema'],
     staleTime: Infinity,
-    queryFn: () => data(api.GET('/api/v1/schema')),
+    queryFn: () => call('get', '/schema'),
   });
 }
 
@@ -1113,7 +1071,7 @@ export function usePieceFolders() {
   return useQuery({
     queryKey: ['piece-folders'],
     staleTime: Infinity,
-    queryFn: () => data(api.GET('/api/v1/piece-folders')),
+    queryFn: () => call('get', '/piece-folders'),
   });
 }
 
@@ -1123,7 +1081,7 @@ export function useLines() {
   return useQuery({
     queryKey: ['lines'],
     staleTime: Infinity,
-    queryFn: () => data(api.GET('/api/v1/lines')),
+    queryFn: () => call('get', '/lines'),
   });
 }
 
@@ -1133,15 +1091,12 @@ export function useLines() {
 export function useLineRests(
   units: string[],
   medium: Medium | null,
-): Record<string, components['schemas']['CatalogueLine'][]> {
+): Record<string, CatalogueLine[]> {
   const results = useQueries({
     queries: units.map((unit) => ({
       queryKey: ['lines', unit, medium ?? ''],
       staleTime: Infinity,
-      queryFn: () =>
-        data(
-          api.GET('/api/v1/lines', { params: { query: { unit, ...(medium ? { medium } : {}) } } }),
-        ),
+      queryFn: () => call('get', '/lines', { query: { unit, ...(medium ? { medium } : {}) } }),
     })),
   });
   return Object.fromEntries(units.map((unit, i) => [unit, results[i].data ?? []]));
@@ -1156,11 +1111,7 @@ export function useLineVelocities(near: string | null, medium: Medium | null) {
     enabled: near !== null,
     staleTime: Infinity,
     queryFn: () =>
-      data(
-        api.GET('/api/v1/lines', {
-          params: { query: { near: near ?? '', ...(medium ? { medium } : {}) } },
-        }),
-      ),
+      call('get', '/lines', { query: { near: near ?? '', ...(medium ? { medium } : {}) } }),
   });
 }
 
@@ -1172,7 +1123,7 @@ export function useComponentTypes() {
   return useQuery({
     queryKey: ['components'],
     staleTime: Infinity,
-    queryFn: () => data(api.GET('/api/v1/components')),
+    queryFn: () => call('get', '/components'),
   });
 }
 
@@ -1183,7 +1134,7 @@ export function useFitterKinds() {
   return useQuery({
     queryKey: ['fitters'],
     staleTime: Infinity,
-    queryFn: () => data(api.GET('/api/v1/fitters')),
+    queryFn: () => call('get', '/fitters'),
   });
 }
 
@@ -1196,9 +1147,7 @@ export function useFitterProblems(project: string, fitter: Record<string, unknow
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/fitters/describe', { signal, body: { project, fitter: fitter ?? {} } }),
-      ),
+      call('post', '/fitters/describe', { signal, body: { project, fitter: fitter ?? {} } }),
   });
 }
 
@@ -1207,15 +1156,11 @@ export function useNotes(project: string | null) {
   return useQuery({
     queryKey: ['notes', project ?? ''],
     enabled: project !== null,
-    queryFn: async () => {
-      const read = await api.GET('/api/v1/files/{path}', {
-        params: { path: { path: `${project}/README.md` } },
-        parseAs: 'text',
-      });
-      if (read.response.status === 404) return '';
-      // (an empty file has no body)
-      return checked(read).data ?? '';
-    },
+    queryFn: () =>
+      readText(`${project}/README.md`).catch((error: unknown) => {
+        if (error instanceof ApiError && error.info.type === 'not-found') return '';
+        throw error;
+      }),
   });
 }
 
@@ -1224,14 +1169,7 @@ export function useSaveNotes(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (text: string) => {
-      checked(
-        await api.PUT('/api/v1/files/{path}', {
-          params: { path: { path: `${project}/README.md` } },
-          body: text,
-          bodySerializer: (body?: string) => body ?? '',
-          headers: { 'Content-Type': 'text/plain' },
-        }),
-      );
+      await call('put', '/files/{path}', { path: { path: `${project}/README.md` }, body: text });
     },
     // (as written, until read again; the project says whether it has
     // notes)
@@ -1250,7 +1188,7 @@ export function useSaveNotes(project: string) {
 export function usePieceText() {
   return useMutation({
     mutationFn: async (content: Record<string, unknown>) => {
-      return data(api.POST('/api/v1/piece-text', { body: { content }, parseAs: 'text' }));
+      return call('post', '/piece-text', { body: { content } });
     },
   });
 }
@@ -1260,9 +1198,7 @@ export function useUpdateBlock() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ path, content }: { path: string; content: Record<string, unknown> }) => {
-      checked(
-        await api.PUT('/api/v1/pieces/{path}', { params: { path: { path } }, body: content }),
-      );
+      await call('put', '/pieces/{path}', { path: { path }, body: content });
     },
     onSuccess: (_, { path, content }) => {
       // (as written, until read again: the screen shows no old options
@@ -1293,7 +1229,7 @@ export function usePsfView(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(api.POST('/api/v1/views/psf', { signal, body: { project, options, step } })),
+      call('post', '/views/psf', { signal, body: { project, options, step } }),
   });
 }
 
@@ -1309,9 +1245,7 @@ export function useLensDescription(project: string, lens: Record<string, unknown
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async ({ signal }) => ({
-      ...(await data(
-        api.POST('/api/v1/lenses/describe', { signal, body: { project, lens: lens ?? {} } }),
-      )),
+      ...(await call('post', '/lenses/describe', { signal, body: { project, lens: lens ?? {} } })),
       of: lens ?? {},
     }),
   });
@@ -1338,12 +1272,10 @@ export function useObservationDescription(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/observations/describe', {
-          signal,
-          body: { project, observation: observation ?? {} },
-        }),
-      ),
+      call('post', '/observations/describe', {
+        signal,
+        body: { project, observation: observation ?? {} },
+      }),
   });
 }
 
@@ -1352,7 +1284,7 @@ export function useObservationDescription(
 export function useDescribeObservation(project: string) {
   return useMutation({
     mutationFn: (observation: string | Record<string, unknown>) =>
-      data(api.POST('/api/v1/observations/describe', { body: { project, observation } })),
+      call('post', '/observations/describe', { body: { project, observation } }),
   });
 }
 
@@ -1371,12 +1303,10 @@ export function usePartDescription(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/observations/parts/describe', {
-          signal,
-          body: { project, family, part: part ?? {} },
-        }),
-      ),
+      call('post', '/observations/parts/describe', {
+        signal,
+        body: { project, family, part: part ?? {} },
+      }),
   });
 }
 
@@ -1391,9 +1321,7 @@ export function useDatasetCheck(project: string, dataset: Record<string, unknown
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/datasets/check', { signal, body: { project, dataset: dataset ?? {} } }),
-      ),
+      call('post', '/datasets/check', { signal, body: { project, dataset: dataset ?? {} } }),
   });
 }
 
@@ -1408,12 +1336,7 @@ export function useDatasetValuesCheck(
     enabled: dataset !== undefined,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/datasets/check-values', {
-          signal,
-          body: { project, dataset: dataset ?? {} },
-        }),
-      ),
+      call('post', '/datasets/check-values', { signal, body: { project, dataset: dataset ?? {} } }),
   });
 }
 
@@ -1449,9 +1372,7 @@ export function useDatasetMoments(
     retry: false,
     queryFn: async ({ signal }) => {
       const body = { project: dataset!.project, dataset: dataset!.options, snr, method, channels };
-      const frame = decodeFrame(
-        await data(api.POST('/api/v1/datasets/moments', { signal, body, parseAs: 'arrayBuffer' })),
-      );
+      const frame = decodeFrame(await call('post', '/datasets/moments', { signal, body }));
       return {
         arrays: frame.arrays,
         isSignalAlone: (frame.header as { is_signal_alone: boolean }).is_signal_alone,
@@ -1475,9 +1396,7 @@ export function useDatasetMap(dataset: DatasetOf | null, item: string) {
     retry: false,
     queryFn: async ({ signal }) => {
       const body = { project: dataset!.project, dataset: dataset!.options, item };
-      const frame = decodeFrame(
-        await data(api.POST('/api/v1/datasets/map', { signal, body, parseAs: 'arrayBuffer' })),
-      );
+      const frame = decodeFrame(await call('post', '/datasets/map', { signal, body }));
       return {
         values: frame.arrays[0].values,
         unit: (frame.header as { unit: string | null }).unit,
@@ -1519,20 +1438,18 @@ export function useLensView(
     enabled: lens !== undefined,
     retry: false,
     queryFn: async ({ signal }) => {
-      const view = await data(
-        api.POST('/api/v1/views/lens', {
-          signal,
-          body: {
-            project,
-            lens: lens ?? {},
-            properties,
-            size,
-            half: frame?.half ?? null,
-            centre: frame?.centre ?? null,
-            hidden,
-          },
-        }),
-      );
+      const view = await call('post', '/views/lens', {
+        signal,
+        body: {
+          project,
+          lens: lens ?? {},
+          properties,
+          size,
+          half: frame?.half ?? null,
+          centre: frame?.centre ?? null,
+          hidden,
+        },
+      });
       // (a view of a field fitted to the lens is also the view of that
       // field, which is asked for next)
       if (frame === null)
@@ -1583,7 +1500,7 @@ export function useLsfView(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(api.POST('/api/v1/views/lsf', { signal, body: { project, options, ...at } })),
+      call('post', '/views/lsf', { signal, body: { project, options, ...at } }),
   });
 }
 
@@ -1597,7 +1514,7 @@ export function useGalaxyParameters(project: string, galaxy: Record<string, unkn
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(api.POST('/api/v1/parameters', { signal, body: { project, galaxy: galaxy ?? {} } })),
+      call('post', '/parameters', { signal, body: { project, galaxy: galaxy ?? {} } }),
   });
 }
 
@@ -1620,12 +1537,10 @@ export function useGalaxyValuesCheck(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/galaxies/check-values', {
-          signal,
-          body: { project, galaxy: galaxy ?? {}, properties },
-        }),
-      ),
+      call('post', '/galaxies/check-values', {
+        signal,
+        body: { project, galaxy: galaxy ?? {}, properties },
+      }),
   });
 }
 
@@ -1648,7 +1563,7 @@ export interface GalaxyRender {
   // The extra outputs of its evaluation (see the library's Extras)
   extras: GalaxyExtraInfo[];
   // The scales of the components of its mass
-  masses: components['schemas']['MassScaleInfo'][];
+  masses: MassScaleInfo[];
 }
 
 // An extra output of the evaluation of a galaxy, as a render lists it
@@ -1697,13 +1612,10 @@ export function useGalaxyVolume(
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyVolume> => {
       const frame = decodeFrame(
-        await data(
-          api.POST('/api/v1/views/galaxy-volume', {
-            signal,
-            body: { project, galaxy: galaxy ?? {}, properties, size, label },
-            parseAs: 'arrayBuffer',
-          }),
-        ),
+        await call('post', '/views/galaxy-volume', {
+          signal,
+          body: { project, galaxy: galaxy ?? {}, properties, size, label },
+        }),
       );
       const header = frame.header as { step: number; depth_step: number; zero: number };
       const [array] = frame.arrays;
@@ -1754,22 +1666,19 @@ export function useGalaxyExtra(
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyExtra> => {
       const frame = decodeFrame(
-        await data(
-          api.POST('/api/v1/views/galaxy-extra', {
-            signal,
-            body: {
-              project,
-              galaxy: galaxy ?? {},
-              properties,
-              name: extra?.name ?? '',
-              ids: extra?.ids ?? {},
-              view,
-              size,
-              label,
-            },
-            parseAs: 'arrayBuffer',
-          }),
-        ),
+        await call('post', '/views/galaxy-extra', {
+          signal,
+          body: {
+            project,
+            galaxy: galaxy ?? {},
+            properties,
+            name: extra?.name ?? '',
+            ids: extra?.ids ?? {},
+            view,
+            size,
+            label,
+          },
+        }),
       );
       const header = frame.header as {
         title: string;
@@ -1845,13 +1754,7 @@ function pvQuery(
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<PVDiagram> => {
       const query = { hdu, pa, width, ...(centre ? { x: centre[0], y: centre[1] } : {}) };
       const frame = decodeFrame(
-        await data(
-          api.GET('/api/v1/views/pv/{path}', {
-            signal,
-            params: { path: { path: path ?? '' }, query },
-            parseAs: 'arrayBuffer',
-          }),
-        ),
+        await call('get', '/views/pv/{path}', { signal, path: { path: path ?? '' }, query }),
       );
       const header = frame.header as {
         positions: number[];
@@ -1896,12 +1799,10 @@ export function useGalaxyCube(
     // (a cube is kept by the server for a while only)
     gcTime: 0,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/views/galaxy-cube', {
-          signal,
-          body: { project, galaxy: galaxy ?? {}, properties, view, size, label },
-        }),
-      ),
+      call('post', '/views/galaxy-cube', {
+        signal,
+        body: { project, galaxy: galaxy ?? {}, properties, view, size, label },
+      }),
   });
 }
 
@@ -1931,22 +1832,19 @@ export function useGalaxyRender(
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyRender> => {
       const frame = decodeFrame(
-        await data(
-          api.POST('/api/v1/views/galaxy', {
-            signal,
-            body: {
-              project,
-              galaxy: galaxy ?? {},
-              properties,
-              view,
-              size,
-              label,
-              field: field?.width ?? null,
-              centre: field?.centre ?? null,
-            },
-            parseAs: 'arrayBuffer',
-          }),
-        ),
+        await call('post', '/views/galaxy', {
+          signal,
+          body: {
+            project,
+            galaxy: galaxy ?? {},
+            properties,
+            view,
+            size,
+            label,
+            field: field?.width ?? null,
+            centre: field?.centre ?? null,
+          },
+        }),
       );
       const header = frame.header as {
         size: number;
@@ -2008,12 +1906,7 @@ function recipeChangesQuery(path: string | null, since: string | null, version: 
     enabled: path !== null && since !== null,
     retry: false,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      data(
-        api.POST('/api/v1/setups/changes', {
-          signal,
-          body: { path: path ?? '', since: since ?? '' },
-        }),
-      ),
+      call('post', '/setups/changes', { signal, body: { path: path ?? '', since: since ?? '' } }),
   };
 }
 
@@ -2063,8 +1956,7 @@ export function useRecipe(path: string) {
     queryKey: ['recipe', path],
     gcTime: 0,
     retry: false,
-    queryFn: ({ signal }) =>
-      data(api.GET('/api/v1/recipes/{path}', { signal, params: { path: { path } } })),
+    queryFn: ({ signal }) => call('get', '/recipes/{path}', { signal, path: { path } }),
   });
 }
 
@@ -2075,7 +1967,7 @@ function setupDescriptionQuery(path: string, setup: Record<string, unknown> | un
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      data(api.POST('/api/v1/setups/describe', { signal, body: { path, setup: setup ?? {} } })),
+      call('post', '/setups/describe', { signal, body: { path, setup: setup ?? {} } }),
   };
 }
 
@@ -2135,12 +2027,10 @@ function setupObservedQuery(
       path,
       observation,
       part,
-      ...(await data(
-        api.POST('/api/v1/views/setup-observed', {
-          signal,
-          body: { path, setup: setup ?? null, observation, part },
-        }),
-      )),
+      ...(await call('post', '/views/setup-observed', {
+        signal,
+        body: { path, setup: setup ?? null, observation, part },
+      })),
     }),
   };
 }
@@ -2157,7 +2047,7 @@ export function useSetupFluxes(path: string, observations: number, ready: boolea
       retry: false,
       staleTime: Infinity,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        data(api.POST('/api/v1/views/setup-fluxes', { signal, body: { path, observation } })),
+        call('post', '/views/setup-fluxes', { signal, body: { path, observation } }),
     })),
   });
 }
@@ -2230,13 +2120,8 @@ export function useReadModel() {
       queryKey: keys.view('fits', path),
       gcTime: 0,
       retry: false,
-      queryFn: async () =>
-        (await data(
-          api.GET('/api/v1/views/fits/{path}', {
-            params: { path: { path }, query: { kind: 'model' } },
-            parseAs: 'blob',
-          }),
-        )) as Blob,
+      queryFn: () =>
+        call('get', '/views/fits/{path}', { path: { path }, query: { kind: 'model' } }),
     });
 }
 
@@ -2247,12 +2132,10 @@ function readProfiles(
   error: string | undefined,
   snr: number,
 ) {
-  return data(
-    api.GET('/api/v1/views/profiles', {
-      signal,
-      params: { query: { data: cube, model, snr, ...(error ? { error } : {}) } },
-    }),
-  );
+  return call('get', '/views/profiles', {
+    signal,
+    query: { data: cube, model, snr, ...(error ? { error } : {}) },
+  });
 }
 
 // A galaxy as an observation of its project sees it (see the server's
@@ -2301,21 +2184,19 @@ export function useObserved(
     // (its arrays are kept by the server for a while only)
     gcTime: 0,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/views/observed', {
-          signal,
-          body: {
-            project,
-            galaxy: galaxy ?? {},
-            properties,
-            observation: observation ?? '',
-            dataset,
-            shift,
-            noise,
-            label,
-          },
-        }),
-      ),
+      call('post', '/views/observed', {
+        signal,
+        body: {
+          project,
+          galaxy: galaxy ?? {},
+          properties,
+          observation: observation ?? '',
+          dataset,
+          shift,
+          noise,
+          label,
+        },
+      }),
   });
 }
 
@@ -2346,12 +2227,10 @@ export function useObservationSampling(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/observations/sampling', {
-          signal,
-          body: { project, observation: observation ?? {} },
-        }),
-      ),
+      call('post', '/observations/sampling', {
+        signal,
+        body: { project, observation: observation ?? {} },
+      }),
   });
 }
 
@@ -2363,8 +2242,7 @@ export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSa
 export function useFittedRuns(project: string) {
   return useQuery({
     queryKey: ['fitted', project],
-    queryFn: ({ signal }) =>
-      data(api.GET('/api/v1/fitted/{project}', { signal, params: { path: { project } } })),
+    queryFn: ({ signal }) => call('get', '/fitted/{project}', { signal, path: { project } }),
   });
 }
 
@@ -2386,12 +2264,10 @@ export function useDatasetPicture(
     retry: false,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
-      const picture = await data(
-        api.POST('/api/v1/datasets/picture', {
-          signal,
-          body: { project, dataset: dataset ?? '', size },
-        }),
-      );
+      const picture = await call('post', '/datasets/picture', {
+        signal,
+        body: { project, dataset: dataset ?? '', size },
+      });
       return {
         ...picture,
         values: Float32Array.from(picture.values, (v) => (v === null ? NaN : v)),
@@ -2413,7 +2289,7 @@ interface DatasetGivesAsked {
 export function useDatasetGives() {
   return useMutation({
     mutationFn: ({ project, dataset, type }: DatasetGivesAsked) =>
-      data(api.POST('/api/v1/observations/of-dataset', { body: { project, dataset, type } })),
+      call('post', '/observations/of-dataset', { body: { project, dataset, type } }),
   });
 }
 
@@ -2427,11 +2303,9 @@ export function useGivenByDataset(project: string, dataset: string | null, type:
     retry: false,
     staleTime: Infinity,
     queryFn: ({ signal }) =>
-      data(
-        api.POST('/api/v1/observations/of-dataset', {
-          signal,
-          body: { project, dataset: dataset ?? '', type },
-        }),
-      ),
+      call('post', '/observations/of-dataset', {
+        signal,
+        body: { project, dataset: dataset ?? '', type },
+      }),
   });
 }

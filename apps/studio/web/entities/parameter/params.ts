@@ -11,7 +11,7 @@
 // number of rings), so that its properties are kept in step with them as
 // they change (see transition).
 import { getAt, isObject, startsWith, type Options, type Path } from '@/entities/library/schema';
-import type { ParamInfo } from '@/shared/api/client';
+import type { ParamInfo } from '@/shared/api/contract';
 import { rangeOf, spanIn } from '@/shared/lib/values';
 
 // A parameter as the server describes it (see ParamInfo): its owner the

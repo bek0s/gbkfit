@@ -56,7 +56,7 @@ def requests_of_projects():
             content['schema']['$ref'].rsplit('/', 1)[-1]]
         needed = schema.get('required', ())
         if 'project' in needed:
-            yield path, {
+            yield f'/api/v1{path}', {
                 name: given.get(name, {} if schema['properties'][name].get(
                     'type') == 'object' else 'nothing')
                 for name in needed}

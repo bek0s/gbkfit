@@ -1,3 +1,5 @@
 node_modules/
+# (the types of the API: npm run api)
+web/shared/api/contract.d.ts
 # (the built page: npm run build)
 src/gbkfit_studio/page/

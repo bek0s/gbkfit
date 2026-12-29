@@ -1,7 +1,10 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, test, vi } from 'vitest';
-import { Gone } from './client';
+import { ApiError } from './client';
+import type { ErrorInfo } from './contract';
 import { renewCubes } from './madeCubes';
+
+const GONE: ErrorInfo = { type: 'gone', title: 'Gone', status: 410, detail: 'gone', problems: [] };
 
 // An answer that gives the path of a cube, in use, and a view of that cube,
 // which the server no longer keeps
@@ -20,7 +23,7 @@ async function askedAfter(ms: number): Promise<number> {
     .fetchQuery({
       queryKey: ['channel', '@render/1', 3],
       retry: false,
-      queryFn: () => Promise.reject(new Gone('gone')),
+      queryFn: () => Promise.reject(new ApiError(GONE)),
     })
     .catch(() => undefined);
   await vi.advanceTimersByTimeAsync(10);

@@ -22,6 +22,7 @@ import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { SchemaForm } from '@/features/options/SchemaForm';
+import type { Medium } from '@/shared/api/contract';
 import {
   blockPath,
   useDescription,
@@ -33,7 +34,6 @@ import {
   usePsfView,
   useReferences,
   type LsfAt,
-  type Medium,
   type Reading,
   type SpectralKindOption,
   type Velocity,

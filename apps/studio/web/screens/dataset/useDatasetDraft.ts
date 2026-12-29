@@ -31,7 +31,7 @@ import {
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { useHistory } from '@/features/drafts/useHistory';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import {
   useDatasetCheck,
   useDatasetValuesCheck,

@@ -5,7 +5,7 @@ import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { asList, titled, type Defs } from '@/entities/library/schema';
 import { settingOf, type Param, type Setting } from '@/entities/parameter/params';
-import type { SetupParamInfo } from '@/shared/api/client';
+import type { SetupParamInfo } from '@/shared/api/contract';
 import { inSentence } from '@/shared/lib/format';
 import { itemsOf, type Options } from './recipe';
 

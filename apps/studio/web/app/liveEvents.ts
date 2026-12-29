@@ -60,7 +60,7 @@ export function useServerEvents(): Connection | null {
     };
     const worker = new SharedWorker(new URL('./events.worker.ts', import.meta.url), {
       type: 'module',
-      name: tokenUrl('/api/v1/events'),
+      name: tokenUrl('/events'),
     });
     worker.port.onmessage = (event: MessageEvent<EventMessage>) => heard(event.data);
     return () => worker.port.close();

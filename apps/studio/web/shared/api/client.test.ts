@@ -1,0 +1,56 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { ApiError, call } from './client';
+
+// The next answer of the server, and what it is asked
+function answering(response: Response | Error) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+    if (response instanceof Error) throw response;
+    return response;
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('a call names what is in its path and its query', async () => {
+  const fetch = answering(Response.json({ cards: [] }));
+  await call('get', '/header/{path}', { path: { path: 'a/b c.fits' }, query: { hdu: 0 } });
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/header/a%2Fb%20c.fits?hdu=0');
+});
+
+test('what is not given is not in the query', async () => {
+  const fetch = answering(Response.json([]));
+  await call('get', '/describe/{path}', { path: { path: 'a' }, query: { plane: undefined } });
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/describe/a');
+});
+
+test('an answer without content is undefined, and a text is itself', async () => {
+  answering(new Response(null, { status: 204, headers: { 'Content-Type': 'application/json' } }));
+  expect(await call('delete', '/runs/{path}', { path: { path: 'a' } })).toBeUndefined();
+  answering(new Response('', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
+  expect(await call('get', '/files/{path}', { path: { path: 'a' } })).toBe('');
+});
+
+test('an error of the server has its type and its message', async () => {
+  const info = { type: 'in-use', title: 'In use', status: 409, detail: 'it runs', problems: [] };
+  answering(
+    new Response(JSON.stringify(info), {
+      status: 409,
+      headers: { 'Content-Type': 'application/problem+json' },
+    }),
+  );
+  const error = await call('get', '/jobs').catch((reason: unknown) => reason);
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({ message: 'it runs', info });
+});
+
+test('an error of what stands before the server has its status', async () => {
+  answering(new Response('<html>', { status: 502, statusText: 'Bad Gateway' }));
+  await expect(call('get', '/jobs')).rejects.toThrow('502 Bad Gateway');
+});
+
+test('no answer is said in words of the page', async () => {
+  answering(new TypeError('Failed to fetch'));
+  await expect(call('get', '/jobs')).rejects.toThrow('Not connected to the server');
+});

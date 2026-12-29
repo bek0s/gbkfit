@@ -12,7 +12,7 @@ import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
-import type { components } from '@/shared/api/contract';
+import type { ProjectInfo } from '@/shared/api/contract';
 import { usePieceFolders, useProject, useSchema } from '@/shared/api/queries';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
@@ -22,8 +22,6 @@ import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { Place } from '@/shared/ui/slots';
 import { GoToButton } from './GoTo';
 import { ProjectMenu } from './ProjectMenu';
-
-type ProjectInfo = components['schemas']['ProjectInfo'];
 
 export function Bar() {
   const { project, screen } = usePlace();

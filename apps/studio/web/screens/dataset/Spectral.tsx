@@ -20,7 +20,7 @@ import {
   type SpectralKind,
 } from '@/entities/dataset/dataset';
 import { choicesOf, type Defs, type Schema } from '@/entities/library/schema';
-import type { ArrayProblem, CatalogueLine } from '@/shared/api/client';
+import type { ArrayProblem, CatalogueLine } from '@/shared/api/contract';
 import { useLineRests, useLineVelocities, useSchema, type Velocity } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';

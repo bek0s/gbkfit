@@ -2,12 +2,12 @@
 // itself a project. The page reads it before it starts (see main.tsx), as
 // what it remembers of projects is of their folder: a server started in
 // another one has the same address.
-import { api, data } from './client';
-import type { components } from './contract';
+import { call } from './client';
+import type { WorkspaceInfo } from './contract';
 
-type Workspace = components['schemas']['WorkspaceInfo'];
+type Workspace = WorkspaceInfo;
 
-const read = () => data(api.GET('/api/v1/workspace'));
+const read = () => call('get', '/workspace');
 
 // (until the server says it, or if it does not)
 let served: Workspace = { folder: '', name: 'Workspace', is_project: false };

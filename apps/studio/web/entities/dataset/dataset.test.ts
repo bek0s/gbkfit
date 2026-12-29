@@ -2,7 +2,7 @@
 // a draft, recorded by the server, give back the draft (its files and its
 // edits); and the problems of a draft.
 import { describe, expect, it, test } from 'vitest';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import {
   arraysOf,
   axisRange,

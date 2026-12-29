@@ -15,18 +15,23 @@ __all__ = [
 ]
 
 
-def contract_of(app: FastAPI) -> dict[str, Any]:
+def contract_of(app: FastAPI, root: str) -> dict[str, Any]:
     """
-    Return the schema of the API of an app, in the order of its paths,
-    whatever that of the routes, its errors as the problems that they
-    are answered as.
+    Return the schema of the API of an app, whose paths are under the
+    path of the API, its root: in their order, whatever that of the
+    routes, and with the errors as the problems they are answered as.
     """
     contract = FastAPI.openapi(app)
-    for path in contract['paths'].values():
-        for operation in path.values():
+    paths = {}
+    for path, operations in sorted(contract['paths'].items()):
+        for operation in operations.values():
             # The framework gives errors the type of the answer of the
             # route
             if (error := operation['responses'].get('default')) is not None:
                 [content] = error['content'].values()
                 error['content'] = {PROBLEM_JSON: content}
-    return contract | dict(paths=dict(sorted(contract['paths'].items())))
+        if path.startswith(root):
+            paths[path.removeprefix(root)] = operations
+        else:
+            paths[path] = dict(servers=[dict(url='/')]) | operations
+    return contract | dict(servers=[dict(url=root)], paths=paths)

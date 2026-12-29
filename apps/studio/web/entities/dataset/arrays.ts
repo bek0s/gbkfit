@@ -1,6 +1,6 @@
 // The arrays of a file (e.g. the HDUs of a FITS file, see ArrayInfo) as
 // GBKFIT reads them: without their axes of length 1, by name or by index
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import type { Beam } from '@/shared/map/SkyMarks';
 
 // The shape of an array without its axes of length 1, as GBKFIT reads it

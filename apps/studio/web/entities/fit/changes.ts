@@ -13,10 +13,10 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
-import type { components } from '@/shared/api/contract';
+import type { ChangeInfo } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 
-export type Change = components['schemas']['ChangeInfo'];
+export type Change = ChangeInfo;
 
 export interface ChangeTexts {
   // (those of pieces first, and the options of a piece with several

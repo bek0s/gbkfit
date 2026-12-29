@@ -4,16 +4,16 @@
   "type": "module",
   "description": "The Studio of GBKFIT: its page (built into src/gbkfit_studio/page)",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "types": "tsc -b",
+    "dev": "npm run api && vite",
+    "build": "npm run types && vite build",
+    "types": "npm run api && tsc -b",
     "lint": "oxlint",
     "format": "prettier --write web *.ts",
     "format:check": "prettier --check web *.ts",
     "unused": "knip",
     "test": "vitest run",
     "check": "npm run types && npm run lint && npm run format:check && npm run unused && npm run test",
-    "api": "openapi-typescript ../server/openapi.json -o web/shared/api/contract.d.ts"
+    "api": "openapi-typescript ../server/openapi.json --root-types --root-types-no-schema-prefix -o web/shared/api/contract.d.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
@@ -23,7 +23,6 @@
     "@tanstack/react-query": "5.104.1",
     "dockview-react": "8.9.0",
     "jspdf": "4.2.1",
-    "openapi-fetch": "0.17.0",
     "opentype.js": "2.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

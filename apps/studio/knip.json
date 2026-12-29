@@ -1,4 +1,0 @@
-{
-  "$schema": "./node_modules/knip/schema.json",
-  "ignore": ["web/shared/api/contract.d.ts"]
-}

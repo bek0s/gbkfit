@@ -17,7 +17,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
   const size = sizeText(files.reduce((sum, file) => sum + file.size, 0));
   const save = () => {
     const file = path.split('/').map(encodeURIComponent).join('/');
-    download(tokenUrl(`/api/v1/recipe-zips/${file}?files=${withFiles}`), `${recipe?.name}.zip`);
+    download(tokenUrl(`/recipe-zips/${file}?files=${withFiles}`), `${recipe?.name}.zip`);
     onClose();
   };
   return (

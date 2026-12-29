@@ -32,8 +32,9 @@ Node.js, in this folder:
 ``npm run build``
     Build the page into ``src/gbkfit_studio/page``.
 ``npm run api``
-    Write the types of the API again, from the contract of the server
-    (``../server/openapi.json``).
+    Write the types of the API (``web/shared/api/contract.d.ts``) from
+    the contract of the server (``../server/openapi.json``). ``dev``,
+    ``check`` and ``build`` do so first.
 ``python -m palette``
     Write the themes and the colour maps again (see ``palette/``).
 

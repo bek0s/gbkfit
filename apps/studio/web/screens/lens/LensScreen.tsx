@@ -31,7 +31,7 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { ParamRow } from '@/features/parameters/ParamRow';
-import type { LensParamInfo } from '@/shared/api/client';
+import type { LensParamInfo } from '@/shared/api/contract';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '@/shared/api/queries';
 import { fmt, inSentence, significant } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';

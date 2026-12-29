@@ -19,7 +19,7 @@
 // the channel map of the data.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beamAt } from '@/entities/dataset/arrays';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import type { FrameArray } from '@/shared/api/frames';
 import {
   useChannel,

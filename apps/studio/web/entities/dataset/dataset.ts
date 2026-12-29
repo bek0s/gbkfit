@@ -17,11 +17,10 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
-import type { ArrayInfo, ArrayProblem, CatalogueLine } from '@/shared/api/client';
+import type { ArrayInfo, ArrayProblem, CatalogueLine, Medium } from '@/shared/api/contract';
 import type {
   ErrorKind,
   MapSource,
-  Medium,
   Reading,
   SpectralKindOption,
   SpectralOptions,

@@ -47,7 +47,7 @@ import {
   sourceEntries,
 } from '@/features/data-files/FileEditor';
 import { useFileSource, type FileSource } from '@/features/data-files/FileSources';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button, Close } from '@/shared/ui/button/buttons';

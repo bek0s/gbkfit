@@ -6,6 +6,11 @@
   },
   "paths": {
     "/api": {
+      "servers": [
+        {
+          "url": "/"
+        }
+      ],
       "get": {
         "summary": "Info",
         "description": "Return the name and version of the server, its API, and the\npages it serves.",
@@ -24,7 +29,7 @@
         }
       }
     },
-    "/api/v1/components": {
+    "/components": {
       "get": {
         "summary": "Component Types",
         "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes\n(see Component.trait_table). The schema has the options of each\ntype, with their titles; and every type of each kind of trait, as\nthe library reads them, of which a component takes some.",
@@ -57,7 +62,7 @@
         }
       }
     },
-    "/api/v1/copies": {
+    "/copies": {
       "post": {
         "summary": "Copy Piece",
         "description": "Copy a piece (or a setup) of a project under a new name (e.g.\ndisk_copy), with the values of the parameters of a galaxy or a lens,\nand without the runs of a setup; return the copy.",
@@ -96,7 +101,7 @@
         }
       }
     },
-    "/api/v1/data/{path}": {
+    "/data/{path}": {
       "delete": {
         "summary": "Delete Data",
         "description": "Delete a file of data of a project (of its folder data), unless the\nproject names it (a piece, a setup or a run) or a job uses it.",
@@ -129,7 +134,7 @@
         }
       }
     },
-    "/api/v1/datasets/check": {
+    "/datasets/check": {
       "post": {
         "summary": "Check Dataset",
         "description": "Check how the files of a dataset of the options of a piece of a\nproject fit together, from their headers alone, without reading\ntheir data (e.g. errors of another shape than their data): its\nproblems, each at the path of its option (see gbkfit's check_files).",
@@ -172,7 +177,7 @@
         }
       }
     },
-    "/api/v1/datasets/check-values": {
+    "/datasets/check-values": {
       "post": {
         "summary": "Check Dataset Values",
         "description": "Check the values of a dataset of the options of a piece of a\nproject, which are read, for one whose files have no errors\n(see check_dataset; e.g. a cube with a continuum): its problems,\neach at the path of its option (see gbkfit's check_values).",
@@ -215,7 +220,7 @@
         }
       }
     },
-    "/api/v1/datasets/map": {
+    "/datasets/map": {
       "post": {
         "summary": "Dataset Map",
         "description": "Return a map of a dataset of a project as a fit has it (see\nDatasets.map): a frame of one array, by the name of its item (ny,\nnx; NaN where a value is left out), whose header has its unit.",
@@ -250,7 +255,7 @@
         }
       }
     },
-    "/api/v1/datasets/moments": {
+    "/datasets/moments": {
       "post": {
         "summary": "Dataset Moments",
         "description": "Return the quick moment maps of a dataset of a cube of a project, as\na fit has it (see Datasets.moments), as a frame of arrays (ny, nx)\nnamed so (as /views/moments), whose header says whether they are of\nall the voxels the dataset keeps, whatever the signal-to-noise\nratio, as these are its signal alone (is_signal_alone; e.g. by the\nmask of its light).",
@@ -285,7 +290,7 @@
         }
       }
     },
-    "/api/v1/datasets/picture": {
+    "/datasets/picture": {
       "post": {
         "summary": "Dataset Picture",
         "description": "Draw a dataset of a project small (see Datasets.picture): of a cube,\nits light summed over its channels; of maps, its velocities, if it\nhas them, else its first map.",
@@ -324,7 +329,7 @@
         }
       }
     },
-    "/api/v1/describe/{path}": {
+    "/describe/{path}": {
       "get": {
         "summary": "Describe",
         "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so\n(see _reading; of a plane, each array that has it as that image of\nit); stated, the options of the grid that the dataset\nstates (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers\nneed not have.",
@@ -500,7 +505,7 @@
         }
       }
     },
-    "/api/v1/devices": {
+    "/devices": {
       "get": {
         "summary": "Devices",
         "description": "Return the devices of the machine that evaluate models: its\nprocessor, then its graphics cards that can be used, with their free\nmemory now.",
@@ -533,7 +538,7 @@
         }
       }
     },
-    "/api/v1/events": {
+    "/events": {
       "get": {
         "summary": "Events",
         "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (a run whose manifest changed, of a job or of a project asked\nfor: its folder and its status, null of one deleted as it ran),\n'progress' (the last report of the progress of a fit that is\nrunning, and its folder) and 'preferences' (the preferences of the\nuser, all of them, as they changed).",
@@ -577,7 +582,7 @@
         }
       }
     },
-    "/api/v1/files/{path}": {
+    "/files/{path}": {
       "get": {
         "summary": "Read File",
         "description": "Return the text of a file (e.g. a piece or a setup).",
@@ -659,7 +664,7 @@
         }
       }
     },
-    "/api/v1/fitted/{project}": {
+    "/fitted/{project}": {
       "get": {
         "summary": "Fitted Runs",
         "description": "Return the runs of the fits of a project, newest first, each with\nthe datasets that it fitted (see Comparisons.fitted): what a\ncomparison can compare.",
@@ -703,7 +708,7 @@
         }
       }
     },
-    "/api/v1/fitters": {
+    "/fitters": {
       "get": {
         "summary": "Fitter Kinds",
         "description": "Return the kinds of fitters of the library, as each declares itself\n(see the library's FitterInfo): what it is and gives, what it needs,\nwhether it evaluates points in batches, and what the free elements\nof its fits take.",
@@ -736,7 +741,7 @@
         }
       }
     },
-    "/api/v1/fitters/describe": {
+    "/fitters/describe": {
       "post": {
         "summary": "Fitter Problems",
         "description": "Describe a fitter of the options of a piece of a project: its\nproblems, each at the path of its option.",
@@ -779,7 +784,7 @@
         }
       }
     },
-    "/api/v1/folders/{path}": {
+    "/folders/{path}": {
       "get": {
         "summary": "Folder",
         "description": "Return a folder: its folders and its files ('.': the workspace).",
@@ -819,7 +824,7 @@
         }
       }
     },
-    "/api/v1/galaxies/check-values": {
+    "/galaxies/check-values": {
       "post": {
         "summary": "Check Galaxy Values",
         "description": "Check the options of a galaxy of a piece of a project at the values\nof its parameters (e.g. a largest height that cuts the density of a\ndisk): its problems, each at the path of its option (see gbkfit's\nGalaxy.value_problems).",
@@ -862,7 +867,7 @@
         }
       }
     },
-    "/api/v1/header/{path}": {
+    "/header/{path}": {
       "get": {
         "summary": "Header",
         "description": "Return the header of an HDU of a file of data, as it is in the file\n(one header per HDU: the data and the errors of one file have each\ntheir own): of the HDU given, its index or its name (EXTNAME), or by\ndefault the first with data.",
@@ -921,7 +926,7 @@
         }
       }
     },
-    "/api/v1/imports": {
+    "/imports": {
       "post": {
         "summary": "Import Data",
         "description": "Copy a file of data of the workspace into a project; return the path\nof the copy (that of the same file if it has one).",
@@ -961,7 +966,7 @@
         }
       }
     },
-    "/api/v1/jobs": {
+    "/jobs": {
       "get": {
         "summary": "Jobs",
         "description": "List the jobs, oldest first.",
@@ -1031,7 +1036,7 @@
         }
       }
     },
-    "/api/v1/jobs/{id_}": {
+    "/jobs/{id_}": {
       "get": {
         "summary": "Job",
         "description": "Return a job.",
@@ -1071,7 +1076,7 @@
         }
       }
     },
-    "/api/v1/jobs/{id_}/keep": {
+    "/jobs/{id_}/keep": {
       "post": {
         "summary": "Keep Job",
         "description": "Keep the files of a preview of prep into the folder of its\noutput_dir (see JobRequest); the job then gives the files kept.",
@@ -1111,7 +1116,7 @@
         }
       }
     },
-    "/api/v1/jobs/{id_}/stop": {
+    "/jobs/{id_}/stop": {
       "post": {
         "summary": "Stop Job",
         "description": "Stop a job: cancel it if queued, or interrupt it if running, as\nCtrl-C does (e.g. a fit ends with its best so far).",
@@ -1151,7 +1156,7 @@
         }
       }
     },
-    "/api/v1/lenses/describe": {
+    "/lenses/describe": {
       "post": {
         "summary": "Lens Parameters",
         "description": "Describe a lens of the options of a piece of a project: its\nparameters (by the names of the lens) and its problems.",
@@ -1190,7 +1195,7 @@
         }
       }
     },
-    "/api/v1/lines": {
+    "/lines": {
       "get": {
         "summary": "Catalogue Lines",
         "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of; if given, with their rests in the unit of such an\naxis and the medium of its wavelengths (vacuum by default), and\ntheir velocities from a rest of it (near, e.g. '6562.8 Angstrom',\nin that medium; see CatalogueLine).\n\nRaises\n------\nInvalid\n    If the unit is not one of wavelengths or frequencies, or near is\n    not a rest of them (see gbkfit's make_rest).",
@@ -1273,7 +1278,7 @@
         }
       }
     },
-    "/api/v1/migrations": {
+    "/migrations": {
       "post": {
         "summary": "Migrate Project",
         "description": "Update a project made with an older GBKFIT to the current format, in\nplace; return the path of a copy of it as it was, made beside it.\nNot while jobs of it are queued, or a run of it is running.",
@@ -1313,7 +1318,7 @@
         }
       }
     },
-    "/api/v1/observations/describe": {
+    "/observations/describe": {
       "post": {
         "summary": "Describe Observation",
         "description": "Describe an observation of a project alone, without data, as the\nlibrary does: its problems, each at the path of its option (see\ngbkfit's describe_observation), and what it takes from the data of a\nfit (see ObservationInfo). The problems of the data it is paired\nwith are of the setups that pair them (see /setups/describe).",
@@ -1352,7 +1357,7 @@
         }
       }
     },
-    "/api/v1/observations/of-dataset": {
+    "/observations/of-dataset": {
       "post": {
         "summary": "Observation Of Dataset",
         "description": "Return what a dataset gives an observation of a type (by default\nthat of such data), to copy into it (e.g. a mock observation like\nthose data, without them): the options of its sampling and the\nGaussian of its beam (see Observations.of_dataset).",
@@ -1391,7 +1396,7 @@
         }
       }
     },
-    "/api/v1/observations/parts/describe": {
+    "/observations/parts/describe": {
       "post": {
         "summary": "Describe Part",
         "description": "Describe a part that observations share (a PSF, an LSF or a noise)\nof the options of a piece of a project: its problems, each at the\npath of its option, and the units of the widths of an LSF.",
@@ -1430,7 +1435,7 @@
         }
       }
     },
-    "/api/v1/observations/sampling": {
+    "/observations/sampling": {
       "post": {
         "summary": "Observation Sampling",
         "description": "Return the sampling of an observation of the options of a piece of a\nproject alone (with the pieces it names): its field on the sky (its\ncentre as the model measures positions, which galaxies are placed\nby, and its size), its slit or its regions, and its channels, as far\nas the library can make it (see Observations.sampling).",
@@ -1469,7 +1474,7 @@
         }
       }
     },
-    "/api/v1/parameters": {
+    "/parameters": {
       "post": {
         "summary": "Galaxy Parameters",
         "description": "Describe a galaxy of the options of a piece of a project, as the\nlibrary does without devices: the parameters it has, its problems,\nand its scale.",
@@ -1508,7 +1513,7 @@
         }
       }
     },
-    "/api/v1/pauses/{path}": {
+    "/pauses/{path}": {
       "delete": {
         "summary": "End Pause",
         "description": "End the pause of a run: it is then stopped.",
@@ -1541,7 +1546,7 @@
         }
       }
     },
-    "/api/v1/piece-folders": {
+    "/piece-folders": {
       "get": {
         "summary": "Piece Folders",
         "description": "Return the folders of the pieces and setups of projects, each with\nthe family of its pieces in the schema, if any (see the route\n/schema).",
@@ -1574,7 +1579,7 @@
         }
       }
     },
-    "/api/v1/piece-text": {
+    "/piece-text": {
       "post": {
         "summary": "Piece Text",
         "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it: YAML in block style.",
@@ -1613,7 +1618,7 @@
         }
       }
     },
-    "/api/v1/pieces": {
+    "/pieces": {
       "post": {
         "summary": "Create Piece",
         "description": "Create a piece (or a setup) of a project, with its content or from\nits template; return its path.",
@@ -1653,7 +1658,7 @@
         }
       }
     },
-    "/api/v1/pieces/{path}": {
+    "/pieces/{path}": {
       "get": {
         "summary": "Piece",
         "description": "Return a piece (or a setup) of a project: its options.",
@@ -1828,7 +1833,7 @@
         }
       }
     },
-    "/api/v1/preferences": {
+    "/preferences": {
       "get": {
         "summary": "Preferences",
         "description": "Return the preferences of the user (of the pages, e.g. the theme of\nthe Studio), and their file, in the folder of the user (~/.gbkfit),\nthe same for every folder served.",
@@ -1896,7 +1901,7 @@
         }
       }
     },
-    "/api/v1/preparations/{path}": {
+    "/preparations/{path}": {
       "get": {
         "summary": "Preparation",
         "description": "Return how a file of data was prepared (see PreparationInfo); null\nif it has no record of it (e.g. a file imported as it is).",
@@ -1944,7 +1949,7 @@
         }
       }
     },
-    "/api/v1/projects": {
+    "/projects": {
       "get": {
         "summary": "Projects",
         "description": "List the paths of the projects of the workspace.",
@@ -2014,7 +2019,7 @@
         }
       }
     },
-    "/api/v1/projects/{path}": {
+    "/projects/{path}": {
       "get": {
         "summary": "Project",
         "description": "Return a project: its pieces, setups and runs, which are followed\nfrom then on (see events).",
@@ -2133,7 +2138,7 @@
         }
       }
     },
-    "/api/v1/recipe-zips/{path}": {
+    "/recipe-zips/{path}": {
       "get": {
         "summary": "Recipe Zip",
         "description": "Return the recipe of a setup as a zip that runs on another computer\n(see Recipe.write_zip): its configuration, with the files that it\nnames, if so asked. It is made on the disk: the files can be large.",
@@ -2179,7 +2184,7 @@
         }
       }
     },
-    "/api/v1/recipes/{path}": {
+    "/recipes/{path}": {
       "get": {
         "summary": "Recipe",
         "description": "Return what the recipe of a setup is exported with (its file, as\nsaved; see /recipe-zips): its name, and the files that it names.",
@@ -2219,7 +2224,7 @@
         }
       }
     },
-    "/api/v1/references/{path}": {
+    "/references/{path}": {
       "get": {
         "summary": "References",
         "description": "Return the pieces and setups of a project that name one of its\npieces.",
@@ -2263,7 +2268,7 @@
         }
       }
     },
-    "/api/v1/renders": {
+    "/renders": {
       "get": {
         "summary": "Renders",
         "description": "Return the renders that run long (see RenderPool), in the order they\nstarted; the events 'render' tell their changes.",
@@ -2296,7 +2301,7 @@
         }
       }
     },
-    "/api/v1/renders/{id_}/cancel": {
+    "/renders/{id_}/cancel": {
       "post": {
         "summary": "Cancel Render",
         "description": "Cancel a render: drop it if it waits, and stop it if it runs.",
@@ -2329,7 +2334,7 @@
         }
       }
     },
-    "/api/v1/running": {
+    "/running": {
       "get": {
         "summary": "Running",
         "description": "List the runs that are running, the oldest first, whoever started\nthem: those of the jobs, and those of the projects asked for since\nthe server started (e.g. started from the command line).",
@@ -2362,7 +2367,7 @@
         }
       }
     },
-    "/api/v1/running/{path}/stop": {
+    "/running/{path}/stop": {
       "post": {
         "summary": "Stop Run",
         "description": "Interrupt a run that is running, whoever started it, as Ctrl-C does\n(e.g. a fit ends with its best so far). With pause, it is then\npaused (see RunInfo), until it is resumed or its pause ends\n(DELETE /pauses/{run}).",
@@ -2405,7 +2410,7 @@
         }
       }
     },
-    "/api/v1/runs/{path}": {
+    "/runs/{path}": {
       "get": {
         "summary": "Run",
         "description": "Return a run: its manifest.",
@@ -2476,7 +2481,7 @@
         }
       }
     },
-    "/api/v1/schema": {
+    "/schema": {
       "get": {
         "summary": "Config Schema",
         "description": "Return the JSON Schema of the configurations of GBKFIT, from the\noptions of the library (see gbkfit.schema): the forms of the pieces\nare made of it.",
@@ -2507,7 +2512,7 @@
         }
       }
     },
-    "/api/v1/setups/changes": {
+    "/setups/changes": {
       "post": {
         "summary": "Setup Changes",
         "description": "Return what changed in the recipe of a setup (its file as saved,\nwith the pieces it names in place), or of a run (as it ran), since\nanother run (one that waits: as its job was submitted); null if\neither cannot be read.",
@@ -2557,7 +2562,7 @@
         }
       }
     },
-    "/api/v1/setups/describe": {
+    "/setups/describe": {
       "post": {
         "summary": "Setup Description",
         "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer\nthat does, its problems, and the errors of the data of each of its\nobservations, as its fits count them.",
@@ -2596,7 +2601,7 @@
         }
       }
     },
-    "/api/v1/uploads": {
+    "/uploads": {
       "post": {
         "summary": "Upload Data",
         "description": "Write a file of data sent in the body (e.g. from the computer of the\npage) into a project, by its name; return its path (that of the same\nfile if it has one).",
@@ -2652,7 +2657,7 @@
         }
       }
     },
-    "/api/v1/views/channel/{path}": {
+    "/views/channel/{path}": {
       "get": {
         "summary": "View Channel",
         "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading)\nas a frame of one array (ny, nx), with the number of channels of the\ncube, the coordinate of the channel along the spectral axis and its\nunit (null if unknown; see SpectrumView), the range of the values of\nthe cube for colours, and the least and the greatest of its values\n(extent; null if it has none).",
@@ -2819,7 +2824,7 @@
         }
       }
     },
-    "/api/v1/views/fits/{path}": {
+    "/views/fits/{path}": {
       "get": {
         "summary": "View Fits",
         "description": "Return a cube kept of an array of an observation (e.g. the model of\n/views/setup-observed) as a FITS file, as the observation records\nit, with its world coordinates, and the provenance of a product of\nthe kind (see Views.fits).",
@@ -2865,7 +2870,7 @@
         }
       }
     },
-    "/api/v1/views/galaxy": {
+    "/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
         "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined), the problems of those that could not be drawn,\nand the scales of the components of its mass (masses,\nsee MassScale). The render is cancelled if the client goes away\n(see RenderPool).",
@@ -2900,7 +2905,7 @@
         }
       }
     },
-    "/api/v1/views/galaxy-cube": {
+    "/views/galaxy-cube": {
       "post": {
         "summary": "View Galaxy Cube",
         "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned; with where the galaxy\nis for it and its rotation along its major axis. The render is\ncancelled if the client goes away (see RenderPool).",
@@ -2939,7 +2944,7 @@
         }
       }
     },
-    "/api/v1/views/galaxy-extra": {
+    "/views/galaxy-extra": {
       "post": {
         "summary": "View Galaxy Extra",
         "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra): a frame of one array, its values, whose header has\nits name, ids, title, description and unit, the size of its pixels\nacross (step) and along its depth (depth_step; null without one),\nand the centre of its maps (x, y; arcsec). The render is cancelled\nif the client goes away (see RenderPool).",
@@ -2974,7 +2979,7 @@
         }
       }
     },
-    "/api/v1/views/galaxy-volume": {
+    "/views/galaxy-volume": {
       "post": {
         "summary": "View Galaxy Volume",
         "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume): a\nframe of one array, 'light' (nz, ny, nx), whose header has the size\nof its voxels across (step) and along z (depth_step; arcsec) and the\nvoxel of its plane (zero). The render is cancelled if the client\ngoes away (see RenderPool).",
@@ -3009,7 +3014,7 @@
         }
       }
     },
-    "/api/v1/views/lens": {
+    "/views/lens": {
       "post": {
         "summary": "View Lens",
         "description": "Return what a lens makes of a source behind it: its deflection over\na field, its critical curves and its caustics.",
@@ -3048,7 +3053,7 @@
         }
       }
     },
-    "/api/v1/views/lsf": {
+    "/views/lsf": {
       "post": {
         "summary": "View Lsf",
         "description": "Draw an LSF of the options of a piece of a project, on channels of a\nwidth or of its own scale, of velocities (at the rest of a line, if\ngiven) or of a unit given, with its width.",
@@ -3087,7 +3092,7 @@
         }
       }
     },
-    "/api/v1/views/moments/{path}": {
+    "/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
         "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or, of the model of the data of the cube at the\npath data, if given, where the data or the model has signal\n(see model_moments_of): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. The noise is that of the\ncube at the path error, if given, else measured. Its spectral axis\nis read so (see _reading): its channels must be velocities; all of\nthem, or from c0 to c1 (inclusive), if given. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
@@ -3349,7 +3354,7 @@
         }
       }
     },
-    "/api/v1/views/observed": {
+    "/views/observed": {
       "post": {
         "summary": "View Observed",
         "description": "Evaluate a galaxy through an observation of its project (by name, or\nits options), paired with a dataset if given (see Renders.observed),\nand keep its arrays (the model of each item, and the data and errors\nof the dataset, if any) for the views of cubes (channel, spectrum\nand moments), each at the path returned; with where the galaxy is\nfor the observation. The render is cancelled if the client goes away\n(see RenderPool).",
@@ -3388,7 +3393,7 @@
         }
       }
     },
-    "/api/v1/views/profiles": {
+    "/views/profiles": {
       "get": {
         "summary": "View Profiles",
         "description": "Return the global profiles of the data of an observation and its\nmodel, and the error of that of the data, if given: cubes of one\nshape, each at its path (its array 0, e.g. of\n/views/setup-observed), summed over the pixels of the footprint of\nthe signal of the data (its mask grown from seeds of signal-to-noise\nratio snr, in any channel; see Views.profiles), with the coordinates\nof the channels.",
@@ -3463,7 +3468,7 @@
         }
       }
     },
-    "/api/v1/views/psf": {
+    "/views/psf": {
       "post": {
         "summary": "View Psf",
         "description": "Draw a PSF of the options of a piece of a project, on pixels of a\nsize or of its own scale, with the solid angle of its beam and its\nwidth.",
@@ -3502,7 +3507,7 @@
         }
       }
     },
-    "/api/v1/views/pv/{path}": {
+    "/views/pv/{path}": {
       "get": {
         "summary": "View Pv",
         "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels;\nsee Views.pv): a frame of one array, 'pv' (channels, positions; NaN\nwhere the slit has no pixel), whose header has the positions (pixels\nfrom the centre, positive towards pa), the coordinates of the\nchannels and their unit (none without them), and the size of the\npixels of the cube (arcsec; none if not known); its spectral axis\nread so (see _reading).",
@@ -3711,7 +3716,7 @@
         }
       }
     },
-    "/api/v1/views/run-curves": {
+    "/views/run-curves": {
       "post": {
         "summary": "View Run Curves",
         "description": "Return the curves of a galaxy of a run at its best fit, and their\nbands of the samples of its parameters, if it has any\n(see Renders.run_curves). The render is cancelled if the client goes\naway (see RenderPool).",
@@ -3750,7 +3755,7 @@
         }
       }
     },
-    "/api/v1/views/setup-curves": {
+    "/views/setup-curves": {
       "post": {
         "summary": "View Setup Curves",
         "description": "Return the curves of a galaxy of a setup of a project of the given\noptions at the starts of its parameters (see Renders.setup_curves).\nThe render is cancelled if the client goes away (see RenderPool).",
@@ -3789,7 +3794,7 @@
         }
       }
     },
-    "/api/v1/views/setup-fluxes": {
+    "/views/setup-fluxes": {
       "post": {
         "summary": "View Setup Fluxes",
         "description": "Return the fluxes of the light of the model of a setup of a project\nof the given options (or of its file), at the starts of its\nparameters, as one of its observations sees it\n(see Renders.setup_fluxes): of all of it, and of each line of each\ncomponent; null of an observation without light in pixels on the\nsky.",
@@ -3836,7 +3841,7 @@
         }
       }
     },
-    "/api/v1/views/setup-observed": {
+    "/views/setup-observed": {
       "post": {
         "summary": "View Setup Observed",
         "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one\nof its observations (see Renders.setup_observed), or a part of its\nmodel alone: keep its arrays as /views/observed does, and return\nthem with its merits.",
@@ -3875,7 +3880,7 @@
         }
       }
     },
-    "/api/v1/views/spectrum/{path}": {
+    "/views/spectrum/{path}": {
       "get": {
         "summary": "View Spectrum",
         "description": "Return the spectrum of a pixel (x, y) of a cube, or its total\nspectrum (the sum of its pixels in each channel): of all of them, or\nof a region (x0 to x1, y0 to y1, inclusive); of a cube of errors of\na kind (errors), the error of that sum; its spectral axis read so\n(see _reading).",
@@ -4154,7 +4159,7 @@
         }
       }
     },
-    "/api/v1/workspace": {
+    "/workspace": {
       "get": {
         "summary": "Workspace",
         "description": "Return the folder that the server serves.",
@@ -8895,5 +8900,10 @@
         "description": "The folder that the server serves: its path (absolute) and its name,\nand whether it is itself a project ('.'), its only one."
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ]
 }

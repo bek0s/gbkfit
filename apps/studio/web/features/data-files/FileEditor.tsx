@@ -11,7 +11,7 @@
 // the line (e.g. what the errors are).
 import type { ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import type { Severity } from '@/shared/lib/problems';
 import { Caret } from '@/shared/ui/button/buttons';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';

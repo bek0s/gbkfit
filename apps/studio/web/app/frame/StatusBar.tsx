@@ -7,7 +7,7 @@
 // preparations that were not kept are left out.
 import type { ReactNode } from 'react';
 import { go, usePlace } from '@/entities/project/place';
-import type { components } from '@/shared/api/contract';
+import type { JobInfo } from '@/shared/api/contract';
 import {
   useCancelRender,
   useJobs,
@@ -23,7 +23,7 @@ import { DropPanel } from '@/shared/ui/overlay/overlays';
 import { Place } from '@/shared/ui/slots';
 import type { Connection } from '../eventMessages';
 
-type Job = components['schemas']['JobInfo'];
+type Job = JobInfo;
 
 // How many of the jobs that ended it lists
 const ENDED = 8;

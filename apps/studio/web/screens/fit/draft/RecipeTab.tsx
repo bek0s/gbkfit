@@ -66,7 +66,7 @@ import {
 } from '@/features/options/fitterOptions';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
-import { api, data } from '@/shared/api/client';
+import { call } from '@/shared/api/client';
 import {
   blockPath,
   keys,
@@ -297,7 +297,7 @@ export function useItemOptions(
       return {
         queryKey: keys.piece(path),
         enabled: item.piece !== null,
-        queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path } } })),
+        queryFn: () => call('get', '/pieces/{path}', { path: { path } }),
       };
     }),
   });
@@ -917,7 +917,7 @@ function FitterBlock({
       const file = blockPath(project, info, 'fitters', name);
       return {
         queryKey: keys.piece(file),
-        queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: file } } })),
+        queryFn: () => call('get', '/pieces/{path}', { path: { path: file } }),
       };
     }),
   });

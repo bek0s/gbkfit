@@ -7,7 +7,7 @@
 // pixels the edits leave out are blank on the data.
 import { useMemo, useState, type ReactNode } from 'react';
 import { beamAt } from '@/entities/dataset/arrays';
-import type { ArrayInfo } from '@/shared/api/client';
+import type { ArrayInfo } from '@/shared/api/contract';
 import { useDatasetMap, useMap, type DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';

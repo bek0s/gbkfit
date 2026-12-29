@@ -4,16 +4,18 @@
 // as gone: the answer is then asked for again, which makes the cube anew at
 // another path, and the view of it follows.
 import type { QueryClient } from '@tanstack/react-query';
-import { Gone } from './client';
+import { ApiError } from './client';
 
 // (ms; a cube gone sooner made room for others of the same page: made again,
 // it would take the place of these, and so on)
 const LASTING = 60_000;
 
+const isGone = (error: unknown) => error instanceof ApiError && error.info.type === 'gone';
+
 // How a view of a cube is tried again: while the cube is made anew, for
 // half a minute, else as often as given
 export const triedAgain = (times: number) => (failures: number, error: Error) =>
-  failures < (error instanceof Gone ? 5 : times);
+  failures < (isGone(error) ? 5 : times);
 
 // Ask again for the answers in use whose cubes are gone, as views of these
 // fail; returns what stops it
@@ -23,7 +25,7 @@ export function renewCubes(client: QueryClient): () => void {
     const { action, query: view } = event;
     const isFirst =
       action.type === 'error' || (action.type === 'failed' && action.failureCount === 1);
-    if (!isFirst || !(action.error instanceof Gone)) return;
+    if (!isFirst || !isGone(action.error)) return;
     void client.invalidateQueries(
       {
         type: 'active',

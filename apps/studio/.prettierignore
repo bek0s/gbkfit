@@ -1,3 +1,2 @@
-# (generated: npm run api, and python -m palette)
-web/shared/api/contract.d.ts
+# (generated: python -m palette)
 web/shared/design/themes.json

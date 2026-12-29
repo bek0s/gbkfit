@@ -9,7 +9,7 @@
 // read (e.g. a theme no longer known, or a file edited by hand): one not
 // valid is taken as not set.
 import { useSyncExternalStore } from 'react';
-import { api, data } from './client';
+import { call } from './client';
 
 type Values = Record<string, unknown>;
 
@@ -39,7 +39,7 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 // page has stay: none as it starts)
 export async function loadPreferences(): Promise<void> {
   try {
-    const info = await data(api.GET('/api/v1/preferences'));
+    const info = await call('get', '/preferences');
     if (sending === 0) take(info.values, info.file);
   } catch (error) {
     fail(reason(error));
@@ -58,7 +58,7 @@ export function setPreference(name: string, value: unknown): void {
   else next[name] = value;
   take(next);
   sending += 1;
-  data(api.PATCH('/api/v1/preferences', { body: { [name]: value } })).then(
+  call('patch', '/preferences', { body: { [name]: value } }).then(
     (info) => {
       sending -= 1;
       if (sending === 0) take(info.values, info.file);

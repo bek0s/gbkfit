@@ -2,7 +2,7 @@
 // galaxy's): their valid ranges, a value settled as it is set (wrapped
 // into its period, kept in its valid range), and a value dragged,
 // rounded.
-import type { RangeInfo } from '@/shared/api/client';
+import type { RangeInfo } from '@/shared/api/contract';
 
 // What a value is settled by: the valid range of its parameter (see the
 // server's RangeInfo), and its period, if it has one (e.g. a position
