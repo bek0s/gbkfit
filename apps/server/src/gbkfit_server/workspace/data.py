@@ -1,0 +1,283 @@
+"""
+The files of data of a project (of its folder data): imported, sent,
+prepared and deleted.
+"""
+
+import filecmp
+import itertools
+import os
+import shutil
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel
+
+import gbkfit.project
+from gbkfit.config import with_files
+from gbkfit.tasks.prep import (
+    PreparedFiles,
+    preparation_path,
+    read_preparation,
+    write_preparation,
+)
+from gbkfit_server.errors import Invalid
+
+from .names import temporary_beside
+from .workspace import DATA_FILES, Workspace
+
+
+__all__ = [
+    'PreparationInfo',
+    'delete_data',
+    'import_data',
+    'keep_data',
+    'keep_prepared',
+    'preparation_of',
+    'receive_data'
+]
+
+
+class PreparationInfo(BaseModel):
+    """
+    How a file of data was prepared, by a job of prep or the command
+    line (see gbkfit.tasks.prep.Preparation): the task, its options
+    (their files: a path, or {file, hdu}; of moment maps, lists), the
+    files it prepared (by the options of their files, as those of a
+    job), with their paths relative to the workspace, and when
+    (ISO 8601, UTC).
+    """
+    task: str
+    options: dict[str, Any]
+    files: dict[str, str | list[str | None]]
+    time: str
+
+
+def preparation_of(
+        workspace: Workspace, relative: str) -> dict[str, Any] | None:
+    """
+    Return how a file of data was prepared, from the record that
+    prep wrote beside it (see gbkfit.tasks.prep.read_preparation):
+    the task, its options and the files it prepared (paths relative
+    to the workspace), and when; None if it has none (e.g. an
+    imported file).
+
+    Raises
+    ------
+    NotFound
+        If the file does not exist.
+    Invalid
+        If the record is of a newer gbkfit.
+    """
+    try:
+        found = read_preparation(workspace.file(relative))
+    except ValueError as e:
+        raise Invalid(str(e)) from e
+    if found is None:
+        return None
+    found = found.with_paths(workspace.relative)
+    return dict(
+        task=found.task, options=found.options, files=found.files,
+        time=found.created)
+
+
+def delete_data(workspace: Workspace, relative: str) -> None:
+    """
+    Delete a file of data of a project (one of its folder data), if
+    no piece, setup or run of the project names it (by its name, as
+    a careful check), and the record of how it was prepared.
+
+    Raises
+    ------
+    NotFound
+        If the file does not exist.
+    Invalid
+        If it is not a file of data of the folder data of a project,
+        or the project names it.
+    """
+    workspace.check_current(relative)
+    path = Path(workspace.file(relative))
+    if not path.name.lower().endswith(DATA_FILES) \
+            or path.parent.name != 'data':
+        raise Invalid(
+            f"'{relative}' is not a file of data of the folder data of "
+            f"a project")
+    project = path.parent.parent
+    try:
+        gbkfit.project.open(str(project))
+    except ValueError as e:
+        raise Invalid(
+            f"'{relative}' is not a file of data of a project") from e
+    texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
+    for text in texts:
+        # But the records of preparations, which name their files
+        parts = text.relative_to(project).parts
+        if parts[0] == 'data' or any(p.startswith('.') for p in parts):
+            continue
+        if path.name in text.read_text(
+                encoding='utf-8', errors='replace'):
+            raise Invalid(
+                f"'{relative}' is in use: "
+                f"{text.relative_to(project).as_posix()} names it")
+    if read_preparation(str(path)) is not None:
+        os.remove(preparation_path(str(path)))
+    path.unlink()
+
+
+def import_data(workspace: Workspace, project: str, relative: str) -> str:
+    """
+    Copy a file of data of the workspace into a project (its folder
+    data), and return the path of the copy (see _keep); a file of
+    that folder is not copied.
+
+    Raises
+    ------
+    NotFound
+        If the project or the file does not exist.
+    Invalid
+        If it is not a file of data that GBKFIT reads.
+    """
+    workspace.check_current(project)
+    source = Path(workspace.file(relative))
+    folder = _data_folder(workspace, project)
+    if source.is_relative_to(folder):
+        return workspace.relative(str(source))
+    temporary = _temporary_data(folder, source.name)
+    try:
+        shutil.copyfile(source, temporary)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return _keep(workspace, temporary, source.name)
+
+
+async def receive_data(
+        workspace: Workspace, project: str, name: str,
+        chunks: AsyncIterator[bytes]
+) -> str:
+    """
+    Write a file of data received in chunks (e.g. from the computer
+    of a page) into a project (its folder data), by its name, and
+    return the path of the file (see _keep).
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    Invalid
+        If the name is not that of a file of data that GBKFIT reads.
+    """
+    workspace.check_current(project)
+    temporary = _temporary_data(_data_folder(workspace, project), name)
+    try:
+        with temporary.open('wb') as f:
+            async for chunk in chunks:
+                f.write(chunk)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return _keep(workspace, temporary, name)
+
+
+def keep_prepared(
+        workspace: Workspace, files: PreparedFiles, folder: str
+) -> PreparedFiles:
+    """
+    Move the files that a task of prep wrote (files, as it returned
+    them) into a folder, each as keep_data keeps it, with the record
+    of how they were prepared (see gbkfit.tasks.prep.Preparation)
+    following them, and return their paths.
+    """
+    data = files['file_d']
+    preparation = read_preparation(
+        data if isinstance(data, str)
+        else next(file for file in data if file is not None))
+    moved = {}
+
+    def keep(path: str) -> str:
+        relative = keep_data(workspace, path, folder)
+        moved[os.path.abspath(path)] = workspace.path(relative)
+        return relative
+    kept = with_files(files, PreparedFiles, keep)
+    if preparation is not None:
+        write_preparation(
+            preparation.with_paths(lambda path: moved.get(path, path)))
+    return kept
+
+
+def keep_data(workspace: Workspace, filename: str, folder: str) -> str:
+    """
+    Move a new file of data (e.g. one that prep wrote) into a
+    folder, by its name, as imported files are kept (see _keep), and
+    return its path.
+
+    Raises
+    ------
+    Invalid
+        If it is not a file of data that GBKFIT reads.
+    """
+    name = Path(filename).name
+    temporary = _temporary_data(Path(folder), name)
+    os.replace(filename, temporary)
+    return _keep(workspace, temporary, name)
+
+
+def _data_folder(workspace: Workspace, project: str) -> Path:
+    """
+    Return the folder data of a project.
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    """
+    return Path(workspace.open_project(project).path, 'data')
+
+
+def _temporary_data(folder: Path, name: str) -> Path:
+    """
+    Return a temporary file of a file of data of a folder (made if
+    needed) by its name.
+
+    Raises
+    ------
+    Invalid
+        If the name is not that of a file of data that GBKFIT reads.
+    """
+    if name != Path(name).name or not name.lower().endswith(DATA_FILES):
+        raise Invalid(
+            f"'{name}' is not the name of a file of data that GBKFIT "
+            f"reads: FITS ({', '.join(DATA_FILES)})")
+    folder.mkdir(exist_ok=True)
+    return temporary_beside(folder / name)
+
+
+def _keep(workspace: Workspace, temporary: Path, name: str) -> str:
+    """
+    Keep a new file of data (a temporary file of its folder) by its
+    name, and return its path: that of the file of the name already
+    there if it is the same, or else of the name, or of the first
+    free one numbered after it (e.g. cube-2.fits).
+    """
+    try:
+        for target in _numbered(temporary.parent, name):
+            if not target.exists():
+                os.replace(temporary, target)
+                return workspace.relative(str(target))
+            if filecmp.cmp(temporary, target, shallow=False):
+                return workspace.relative(str(target))
+    finally:
+        temporary.unlink(missing_ok=True)
+    raise AssertionError("unreachable: the names are endless")
+
+
+def _numbered(folder: Path, name: str) -> Iterator[Path]:
+    """
+    Yield the files of a name of a file of data in a folder: itself,
+    then numbered (e.g. cube.fits, cube-2.fits, cube-3.fits).
+    """
+    ending = next(e for e in DATA_FILES if name.lower().endswith(e))
+    stem, ending = name[:-len(ending)], name[-len(ending):]
+    yield folder / name
+    for number in itertools.count(2):
+        yield folder / f'{stem}-{number}{ending}'

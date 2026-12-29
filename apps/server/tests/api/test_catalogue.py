@@ -1,0 +1,132 @@
+"""
+The routes of what the library and the machine offer: the fitters, the
+devices, the schema, the types of components and the lines.
+"""
+
+import pytest
+
+
+def test_the_devices_are_listed(client):
+    first = client.get('/api/v1/devices').json()[0]
+    assert first == dict(
+        driver=dict(type='host'), name='Processor', memory=None, free=None)
+
+
+def test_each_type_of_component_is_given_with_its_parts(client):
+    types = client.get('/api/v1/components').json()
+    assert list(types)[:3] == [
+        'line_thin_disk', 'line_thick_disk', 'line_cone']
+    assert len(types) == 18 and 'dust_spheroid' in types
+    # Each of a role and a shape, with their titles
+    dust = types['dust_cone']
+    assert (dust['role'], dust['role_title'], dust['shape'],
+            dust['shape_title']) == ('dust', 'Dust', 'cone', 'Cone')
+    # In the order people read them, with the heights of its traits,
+    # and the options of its role in their places
+    parts = [
+        (part['option'], part['heights'])
+        for part in types['line_thick_disk']['parts']]
+    assert parts[:3] == [
+        ('rnodes', None), ('rptraits', 'rhtraits'), ('vptraits', 'vhtraits')]
+    assert ('lines', None) in parts and ('self_absorption', None) in parts
+    assert [part['option'] for part in types['dust_cone']['parts']] == [
+        'rnodes', 'rptraits', 'sptraits', 'law']
+    # A type without traits takes none (a point: its kinematics and its
+    # light)
+    assert [part['option'] for part in types['continuum_point']['parts']] \
+        == ['kinematics', 'bands']
+    assert types['continuum_point']['traits'] == {}
+    assert types['continuum_point']['directions'] == []
+
+
+def test_the_traits_each_type_of_component_takes_are_given(client):
+    takes = client.get('/api/v1/components').json()
+    # A cone takes only some density traits, and flows out or around
+    assert 'spiral' in takes['line_thin_disk']['traits']['rpt']
+    assert 'spiral' not in takes['line_cone']['traits']['rpt']
+    # A thin disk has no heights but the vertical equilibrium that it
+    # does not draw, warps out of its plane, or speeds away from it; a
+    # thick one has them; the equilibrium of the dispersion is no trait,
+    # but the option equilibrium of a thick disk
+    assert takes['line_thin_disk']['traits']['rht'] == ['equilibrium']
+    assert 'equilibrium' in takes['line_thick_disk']['traits']['rht']
+    assert 'equilibrium' not in takes['line_thick_disk']['traits']['dpt']
+    for kind in ('vht', 'dht', 'zpt'):
+        assert takes['line_thin_disk']['traits'][kind] == []
+        assert takes['line_thick_disk']['traits'][kind]
+    assert 'away' not in takes['line_thin_disk']['directions']
+    assert 'away' in takes['line_thick_disk']['directions']
+    assert set(takes['line_cone']['directions']) == {'tan', 'out'}
+    assert takes['line_cone']['dispersion_directions'] == ['iso']
+    assert 'mass' not in takes['continuum_spheroid']['traits']['vpt']
+
+
+def test_the_schema_of_the_configurations_is_served(client):
+    schema = client.get('/api/v1/schema').json()
+    assert {'psf', 'lsf'} <= set(schema['$defs'])
+
+
+def test_the_kinds_of_fitters_say_what_they_are_and_give(client):
+    kinds = {k['type']: k for k in client.get('/api/v1/fitters').json()}
+    emcee = kinds['emcee']
+    assert (emcee['family'], emcee['family_title'], emcee['gives']) == (
+        'mcmc', 'MCMC', ['posterior'])
+    assert emcee['batches'] is True
+    assert {'prior', 'width'} <= set(emcee['properties'])
+    assert kinds['scipy.least_squares']['needs'] == ['residuals']
+    assert kinds['nautilus']['min_free'] == 2
+    # Multi-start takes the properties of the optimizer it runs
+    assert kinds['multistart']['properties'] is None
+    # By family, the quickest first
+    families = [k['family'] for k in kinds.values()]
+    assert families.index('least_squares') < families.index('nested')
+
+
+def test_a_fitter_is_described(client):
+    def problems(fitter):
+        return client.post('/api/v1/fitters/describe', json=dict(
+            project='study', fitter=fitter)).json()
+    assert problems(dict(type='emcee', nwalkers=32, nsteps=100)) == []
+    [problem] = problems(dict(type='emcee', nsteps=0))
+    assert (problem['severity'], problem['path']) == ('error', ['nsteps'])
+    # A problem of two options, at the one that fixes it
+    [problem] = problems(dict(type='emcee', nsteps=100, burnin=200))
+    assert problem['path'] == ['burnin']
+    assert problem['message'].endswith('must be below nsteps (100); it is 200')
+
+
+def test_the_folders_of_pieces_are_served_with_their_families(client):
+    folders = {
+        folder['name']: folder['family']
+        for folder in client.get('/api/v1/piece-folders').json()}
+    assert folders['psfs'] == 'psf'
+    assert folders['galaxies'] is None
+    assert 'setups' in folders
+
+
+def test_the_lines_of_the_catalogue_are_served(client):
+    lines = {line['name']: line for line in client.get(
+        '/api/v1/lines').json()}
+    assert lines['halpha']['rest'] == '6564.61 Angstrom'
+    assert lines['hi21']['rest'] == '1.420406 GHz'
+    assert lines['paalpha']['rest'] == '1.87561 um'
+    assert lines['halpha']['value'] is None
+
+    def asked(**query):
+        return {line['name']: line for line in client.get(
+            '/api/v1/lines', params=query).json()}
+    # In the unit of an axis, in vacuum and in air: Halpha is at 6562.80
+    # Angstrom in air; lines of the other kind have none
+    assert asked(unit='nm')['halpha']['value'] == pytest.approx(656.461)
+    air = asked(unit='Angstrom', medium='air')
+    assert air['halpha']['value'] == pytest.approx(6562.797, abs=1e-3)
+    assert air['hi21']['value'] is None
+    assert asked(unit='MHz')['hi21']['value'] == pytest.approx(
+        1420.405751768)
+    # Their velocities from a rest, in its convention: [NII] 6583 is
+    # some 940 km/s (optical) from Halpha
+    near = asked(unit='Angstrom', near='6564.61 Angstrom')
+    assert near['halpha']['velocity'] == pytest.approx(0, abs=1e-6)
+    assert near['nii6583']['velocity'] == pytest.approx(940, abs=10)
+    assert client.get('/api/v1/lines', params=dict(
+        unit='km/s')).status_code == 400

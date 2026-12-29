@@ -1,0 +1,168 @@
+"""The routes of the workspace, its projects and their files of text."""
+
+import os
+import pathlib
+
+import pytest
+
+from gbkfit_server.errors import Invalid
+from gbkfit_server.workspace.projects import (
+    delete_project,
+    migrate_project,
+    rename_project,
+)
+from gbkfit_server.workspace.workspace import Workspace
+
+from builders import make_older, write_data, write_run
+
+
+def test_a_project_gives_the_links_of_its_pieces(client):
+    # Each piece or setup that names a piece, and whether that is
+    # missing: the setup names its galaxy, observation and params; once
+    # a piece is deleted, its name stays, missing
+    def link(folder, name, missing=False):
+        return dict(
+            source=dict(folder='setups', name='disk'),
+            target=dict(folder=folder, name=name), missing=missing)
+    assert client.get('/api/v1/projects/study').json()['links'] == [
+        link('galaxies', 'disk'), link('observations', 'image'),
+        link('params', 'disk')]
+    client.delete('/api/v1/pieces/study/observations/image.yaml')
+    assert link('observations', 'image', True) in client.get(
+        '/api/v1/projects/study').json()['links']
+
+
+def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
+        client, root, setup):
+    # A setup pairs its observations with datasets of the project by
+    # position, in its section datasets: the setup names them, and
+    # follows them as they are renamed
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
+        datasets=['map']))
+    assert dict(
+        source=dict(folder='setups', name='disk'),
+        target=dict(folder='datasets', name='map'), missing=False) \
+        in client.get('/api/v1/projects/study').json()['links']
+    assert client.get('/api/v1/references/study/datasets/map.yaml') \
+        .json() == [dict(folder='setups', name='disk')]
+    client.patch('/api/v1/pieces/study/datasets/map.yaml',
+                 json=dict(name='hi'))
+    assert client.get(f'/api/v1/pieces/{setup}').json()['datasets'] == \
+        ['hi']
+
+
+def test_files_are_written_and_can_be_emptied(client):
+    # E.g. notes cleared: no text writes an empty file
+    path = 'study/README.md'
+    headers = {'content-type': 'text/plain'}
+    assert client.put(
+        f'/api/v1/files/{path}', content='# notes\n',
+        headers=headers).status_code == 204
+    assert client.get(f'/api/v1/files/{path}').text == '# notes\n'
+    assert client.put(
+        f'/api/v1/files/{path}', content='', headers=headers).status_code \
+        == 204
+    assert client.get(f'/api/v1/files/{path}').text == ''
+
+
+def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
+    def files(folder):
+        return {
+            path.relative_to(folder): path.read_bytes()
+            for path in folder.rglob('*') if path.is_file()}
+
+    def problems(project):
+        galaxy = client.get(f'/api/v1/pieces/{project}/galaxies/cloudy.yaml') \
+            .json()
+        return client.post('/api/v1/parameters', json=dict(
+            project=project, galaxy=galaxy)).json()['problems']
+
+    def migrated():
+        return client.post('/api/v1/migrations', json=dict(path='study'))
+
+    make_older(root)
+    study = pathlib.Path(root, 'study')
+    write_data(root)
+    before = files(study)
+    assert client.get('/api/v1/projects/study').json()['older']
+    assert problems('study')
+    assert migrated().json() == 'study_old'
+    assert files(pathlib.Path(root, 'study_old')) == before
+    assert not client.get('/api/v1/projects/study').json()['older']
+    assert not problems('study')
+    # Its copy is a project as it was, and is never written over
+    assert client.get('/api/v1/projects').json() == ['study', 'study_old']
+    assert client.get('/api/v1/projects/study_old').json()['older']
+    assert migrated().status_code == 400
+    make_older(root)
+    assert migrated().json() == 'study_old_2'
+    assert files(pathlib.Path(root, 'study_old')) == before
+    # A workspace that is a project has its copy beside it too
+    make_older(root)
+    assert migrate_project(Workspace(str(study)), '.') == '../study_old_3'
+
+
+def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
+        client, root, setup):
+    write_data(root)
+    write_run(root, 'disk/1')
+    make_older(root)
+    study = pathlib.Path(root, 'study')
+    before = sorted(study.rglob('*'))
+    piece = '/api/v1/pieces/study/galaxies/disk.yaml'
+    responses = [
+        client.post('/api/v1/pieces', json=dict(
+            project='study', folder='galaxies', name='new', content={})),
+        client.put(piece, json=dict(components=[])),
+        client.patch(piece, json=dict(name='new')),
+        client.delete(piece),
+        client.post('/api/v1/copies', json=dict(
+            path='study/galaxies/disk.yaml')),
+        client.put('/api/v1/files/study/README.md', content='notes'),
+        client.post('/api/v1/uploads', params=dict(
+            project='study', name='new.fits'), content=b'data'),
+        client.delete('/api/v1/data/study/data/map.fits'),
+        client.delete('/api/v1/runs/study/runs/disk/1'),
+        client.post('/api/v1/jobs', json=dict(
+            task='fit', options=dict(config=setup)))]
+    for response in responses:
+        assert response.status_code == 400, response.url
+        assert 'older GBKFIT: update it first' in response.json()['detail']
+    assert sorted(study.rglob('*')) == before
+
+
+def test_a_project_that_cannot_be_updated_is_left_as_it_was(client, root):
+    make_older(root)
+    broken = pathlib.Path(root, 'study/setups/broken.yaml')
+    broken.write_text('galaxies: [', encoding='utf-8')
+    response = client.post('/api/v1/migrations', json=dict(path='study'))
+    assert response.status_code == 400
+    assert 'broken.yaml' in response.json()['detail']
+    assert client.get('/api/v1/projects/study').json()['older']
+    # (without a copy of it: it is as it was)
+    assert os.listdir(root) == ['study']
+
+
+def test_projects_are_renamed_and_deleted(client, root):
+    response = client.patch('/api/v1/projects/study', json=dict(
+        path='studies/ngc1313'))
+    assert response.status_code == 200
+    assert response.json()['pieces']['galaxies'] == ['disk']
+    assert client.get('/api/v1/projects').json() == ['studies/ngc1313']
+    client.post('/api/v1/projects', json=dict(path='other'))
+    for path in ('other', 'other/inner', '.', '../out'):
+        assert client.patch('/api/v1/projects/studies/ngc1313', json=dict(
+            path=path)).status_code == 400, path
+    assert client.patch('/api/v1/projects/nothing', json=dict(
+        path='x')).status_code == 404
+    # A workspace that is a project stays
+    inner = Workspace(os.path.join(root, 'studies/ngc1313'))
+    with pytest.raises(Invalid):
+        delete_project(inner, '.')
+    with pytest.raises(Invalid):
+        rename_project(inner, '.', 'x')
+    assert client.delete('/api/v1/projects/other').status_code == 204
+    assert not os.path.exists(os.path.join(root, 'other'))
+    assert client.get('/api/v1/projects').json() == ['studies/ngc1313']

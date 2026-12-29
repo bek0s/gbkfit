@@ -1,0 +1,274 @@
+"""
+The routes of the files of data of projects: described, imported, sent,
+prepared and deleted.
+"""
+
+import pathlib
+
+import numpy as np
+import pytest
+from astropy.io import fits
+
+from gbkfit_server.processes import frames
+
+from builders import SKY_REFERENCES
+
+
+def test_folders_are_listed_and_files_of_data_described(client, root):
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=10, CDELT1=-1 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--TAN', CRVAL2=-30, CDELT2=1 / 3600, CUNIT2='deg',
+        CTYPE3='VRAD', CRVAL3=0, CDELT3=10000, CUNIT3='m/s',
+        CRPIX1=1, CRPIX2=1, CRPIX3=1,
+        BUNIT='Jy/beam', BMAJ=3 / 3600, BMIN=2 / 3600, BPA=30, RMS=0.002))
+    fits.writeto(
+        pathlib.Path(root, 'study/data/cube.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    pathlib.Path(root, 'study/data/notes.txt').write_text(
+        'a cube', encoding='utf-8')
+    folder = client.get('/api/v1/folders/study/data').json()
+    assert folder['folders'] == []
+    assert [(f['name'], f['data']) for f in folder['files']] == [
+        ('cube.fits', True), ('notes.txt', False)]
+    assert client.get('/api/v1/folders/study/none').status_code == 404
+    (array,) = client.get('/api/v1/describe/study/data/cube.fits').json()
+    assert array['shape'] == [2, 3, 4]
+    assert array['axes'] == ['RA---TAN', 'DEC--TAN', 'VRAD']
+    assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
+    assert array['beam'] == pytest.approx(dict(bmaj=3, bmin=2, bpa=30))
+    assert array['rms'] == 0.002
+    assert array['problems'] == []
+    assert client.get(
+        '/api/v1/describe/study/setups/disk.yaml').status_code == 400
+    # The header as it is in the file, of each HDU
+    cards = client.get('/api/v1/header/study/data/cube.fits').json()['cards']
+    assert any(card.startswith("BUNIT   = 'Jy/beam") for card in cards)
+    assert client.get(
+        '/api/v1/header/study/data/cube.fits?hdu=3').status_code == 404
+    # Of velocities of no convention, the size of its pixels on the sky
+    # alone, until one is given
+    header['CTYPE3'] = 'VELO-HEL'
+    fits.writeto(
+        pathlib.Path(root, 'study/data/velo.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    (array,) = client.get('/api/v1/describe/study/data/velo.fits').json()
+    assert array['ambiguous_velocity']
+    assert [abs(step) for step in array['step']] == pytest.approx([1, 1])
+    (array,) = client.get(
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='radio')).json()
+    assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
+    # (the library says which conventions it takes, at the option)
+    (array,) = client.get(
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='relativistic')).json()
+    assert [problem['path'] for problem in array['problems']] == [
+        ['spectral', 'convention']]
+    # A medium given against the one the header states, at its option
+    header['CTYPE3'] = 'VOPT'
+    header['AIRORVAC'] = 'vac'
+    fits.writeto(
+        pathlib.Path(root, 'study/data/vopt.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    (array,) = client.get(
+        '/api/v1/describe/study/data/vopt.fits',
+        params=dict(spectral_medium='air')).json()
+    assert [problem['path'] for problem in array['problems']] == [
+        ['spectral', 'medium']]
+
+
+def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
+    table = fits.BinTableHDU.from_columns([
+        fits.Column(name='v', format='E', array=np.ones(3))])
+    fits.HDUList([fits.PrimaryHDU(), table]).writeto(
+        pathlib.Path(root, 'study/data/table.fits'))
+    response = client.get('/api/v1/describe/study/data/table.fits')
+    assert response.status_code == 400
+    assert response.json()['detail'] == 'no image or cube in it'
+
+
+def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
+        client, root):
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-0.2 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--TAN', CDELT2=0.2 / 3600, CUNIT2='deg',
+        CTYPE3='AWAV', CRVAL3=6600, CDELT3=1.25, CUNIT3='Angstrom',
+        CRPIX3=1) | SKY_REFERENCES)
+    fits.writeto(
+        pathlib.Path(root, 'study/data/ifu.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    # Without a rest, the size of its pixels on the sky alone, and the
+    # problem of its axis
+    (array,) = client.get('/api/v1/describe/study/data/ifu.fits').json()
+    assert array['step'] == pytest.approx([0.2, 0.2])
+    assert array['problems'] == [dict(
+        severity='error', path=['spectral', 'rest'],
+        message='AWAV axis: rest missing')]
+    assert array['rest'] is None
+    (array,) = client.get(
+        '/api/v1/describe/study/data/ifu.fits',
+        params=dict(spectral_rest='6562.8 Angstrom')).json()
+    assert array['problems'] == [] and array['rest'] == '6562.8 Angstrom'
+    assert [abs(step) for step in array['step']] == pytest.approx(
+        [0.2, 0.2, 299792.458 * 1.25 / 6562.8], rel=1e-3)
+    # An axis of a type FITS does not define, as CALIFA writes: what it
+    # is is said, never taken from its name
+    header['CTYPE3'] = 'WAVELENGTH'
+    fits.writeto(
+        pathlib.Path(root, 'study/data/califa.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    rest = dict(spectral_rest='6562.8 Angstrom')
+    (array,) = client.get(
+        '/api/v1/describe/study/data/califa.fits', params=rest).json()
+    assert array['problems'] == [dict(
+        severity='error', path=['spectral', 'kind'],
+        message="CTYPE3 'WAVELENGTH' not FITS")]
+    (array,) = client.get(
+        '/api/v1/describe/study/data/califa.fits',
+        params=rest | dict(spectral_kind='air_wavelength')).json()
+    assert array['problems'] == []
+    assert abs(array['step'][2]) == pytest.approx(
+        299792.458 * 1.25 / 6562.8, rel=1e-3)
+    assert client.get(
+        '/api/v1/describe/study/data/califa.fits',
+        params=dict(spectral_kind='WAVELENGTH')).status_code == 422
+    # The rest of a header, as a radio cube of velocities states it
+    radio = fits.Header(dict(
+        CTYPE1='RA---SIN', CDELT1=-2 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--SIN', CDELT2=2 / 3600, CUNIT2='deg',
+        CTYPE3='VRAD', CRVAL3=1000, CDELT3=4000, CUNIT3='m/s', CRPIX3=1,
+        RESTFRQ=1.420405752e9, SPECSYS='BARYCENT') | SKY_REFERENCES)
+    fits.writeto(
+        pathlib.Path(root, 'study/data/radio.fits'),
+        np.zeros((4, 3, 2), np.float32), radio)
+    (array,) = client.get('/api/v1/describe/study/data/radio.fits').json()
+    assert array['rest'] == '1.420406 GHz'
+
+
+def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
+    # By default, the first with data: here the extension after an
+    # empty primary HDU
+    fits.HDUList([
+        fits.PrimaryHDU(), fits.ImageHDU(
+            np.zeros((2, 2), np.float32), fits.Header(dict(BUNIT='K')),
+            name='SCI')]).writeto(pathlib.Path(root, 'study/data/ext.fits'))
+
+    def cards(**params):
+        return client.get(
+            '/api/v1/header/study/data/ext.fits', params=params)
+    assert "EXTNAME = 'SCI     '" in ' '.join(cards().json()['cards'])
+    assert cards(hdu='SCI').json() == cards().json() == cards(hdu=1).json()
+    assert cards(hdu=0).json()['cards'][0].startswith('SIMPLE')
+    assert cards(hdu='ERR').status_code == 404
+    assert client.get('/api/v1/header/../outside.fits').status_code in (
+        400, 404)
+    assert client.get(
+        '/api/v1/header/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
+    ).status_code == 400
+
+
+def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(
+        client, root):
+    # A BUNIT that is not a unit, as LVHIS writes it, and no CRPIXn
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=10, CDELT1=-1 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--TAN', CRVAL2=-30, CDELT2=1 / 3600, CUNIT2='deg',
+        BUNIT='JY/BEAM', BMAJ=3 / 3600, BMIN=2 / 3600, BPA=30))
+    fits.writeto(
+        pathlib.Path(root, 'study/data/map.fits'),
+        np.zeros((3, 2), np.float32), header)
+
+    def problems(**params):
+        (array,) = client.get(
+            '/api/v1/describe/study/data/map.fits', params=params).json()
+        return [(p['path'], p['message']) for p in array['problems']]
+    assert problems() == [
+        (['rpix'], 'CRPIX1 missing'), (['rpix'], 'CRPIX2 missing'),
+        (['unit'], "BUNIT 'JY/BEAM' invalid")]
+    assert problems(unit='Jy/beam', stated=['rpix', 'rval']) == []
+    assert problems(unit='Jy/bm', stated=['rpix', 'rval']) == [
+        (['unit'], "unit 'Jy/bm' invalid")]
+
+
+def test_files_of_data_are_deleted_unless_the_project_names_them(
+        client, root):
+    folder = pathlib.Path(root, 'study/data')
+    fits.writeto(folder / 'used.fits', np.ones((3, 4), np.float32))
+    fits.writeto(folder / 'free.fits', np.ones((3, 4), np.float32))
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='datasets', name='image', content=dict(
+            type='pixel_brightness', data='data/used.fits')))
+    response = client.delete('/api/v1/data/study/data/used.fits')
+    assert response.status_code == 400
+    assert 'datasets/image.yaml' in response.json()['detail']
+    assert client.delete(
+        '/api/v1/data/study/data/free.fits').status_code == 204
+    assert not (folder / 'free.fits').exists()
+    assert client.delete(
+        '/api/v1/data/study/data/free.fits').status_code == 404
+    # Only files of data of the folder data of a project
+    assert client.delete(
+        '/api/v1/data/study/datasets/image.yaml').status_code == 400
+
+
+def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
+    survey = pathlib.Path(root, 'survey')
+    for name, value in (('cube.fits', 0), ('other/cube.fits', 1)):
+        (survey / name).parent.mkdir(parents=True, exist_ok=True)
+        fits.writeto(survey / name, np.full((2, 2, 2), value, np.float32))
+
+    def imported(path):
+        return client.post('/api/v1/imports', json=dict(
+            project='study', path=path)).json()
+
+    assert imported('survey/cube.fits') == 'study/data/cube.fits'
+    assert pathlib.Path(root, 'study/data/cube.fits').read_bytes() \
+        == (survey / 'cube.fits').read_bytes()
+    # The same file again is the copy it has; another of its name gets
+    # a number, and a file of the project stays where it is
+    assert imported('survey/cube.fits') == 'study/data/cube.fits'
+    assert imported('survey/other/cube.fits') == 'study/data/cube-2.fits'
+    assert imported('study/data/cube-2.fits') == 'study/data/cube-2.fits'
+
+    def uploaded(name, content):
+        return client.post(
+            '/api/v1/uploads', params=dict(project='study', name=name),
+            content=content)
+
+    assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
+    assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
+    assert uploaded('sent.fits', b'OTHER').json() == 'study/data/sent-2.fits'
+    assert uploaded('../sent.fits', b'').status_code == 400
+
+
+def test_one_map_of_an_array_of_several_is_described_and_viewed(
+        client, root):
+    # Maps of three lines in one array, named by the header, as MaNGA
+    # writes them
+    values = np.arange(36, dtype=np.float32).reshape(3, 3, 4)
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600, C1='OII-3727', C2='Ha-6564', BUNIT='km/s'
+    ) | SKY_REFERENCES)
+    fits.writeto(pathlib.Path(root, 'study/data/lines.fits'), values, header)
+    path = 'study/data/lines.fits'
+    [array] = client.get(f'/api/v1/describe/{path}').json()
+    assert array['planes'] == ['OII-3727', 'Ha-6564', '']
+    assert array['shape'] == [4, 3, 3] and array['problems']
+    # One of them: a map
+    [array] = client.get(
+        f'/api/v1/describe/{path}', params=dict(plane=1)).json()
+    assert array['shape'] == [4, 3] and array['problems'] == []
+    assert array['planes'] == ['OII-3727', 'Ha-6564', '']
+    for plane in (1, 2):
+        header, data = frames.decode(client.get(
+            f'/api/v1/views/channel/{path}',
+            params=dict(hdu=0, channel=0, plane=plane)).content)
+        np.testing.assert_array_equal(
+            frames.arrays(header, data)[0], values[plane])
+    # A dataset of it
+    assert client.post('/api/v1/datasets/check', json=dict(
+        project='study', dataset=dict(
+            type='pixel_moments', moment1=dict(
+                data=dict(file='data/lines.fits', plane=1),
+                error=1)))).json() == []

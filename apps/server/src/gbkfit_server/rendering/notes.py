@@ -1,0 +1,32 @@
+"""The warnings of the library during a render, as its notes."""
+
+import logging
+import threading
+
+
+__all__ = [
+    'NotedWarnings'
+]
+
+
+class NotedWarnings(logging.Handler):
+    """
+    Keep the warnings that the library logs in this thread while in it,
+    as notes (e.g. of an observation, as it is set up).
+    """
+
+    def __init__(self, notes: list[str]):
+        super().__init__(logging.WARNING)
+        self._notes = notes
+        self._thread = threading.get_ident()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Note a warning, if it is of this thread."""
+        if record.thread == self._thread:
+            self._notes.append(record.getMessage())
+
+    def __enter__(self) -> None:
+        logging.getLogger('gbkfit').addHandler(self)
+
+    def __exit__(self, *_: object) -> None:
+        logging.getLogger('gbkfit').removeHandler(self)

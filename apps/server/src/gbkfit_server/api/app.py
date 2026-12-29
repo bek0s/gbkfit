@@ -1,41 +1,36 @@
 """
 The app of the server: its API, under /api/v1 (see routes), behind a
-token, with the responses to the errors of the services; and its pages
+token (see security), with the responses to its errors; and its pages
 (see pages).
 """
 
 import contextlib
-import secrets
 from collections.abc import AsyncGenerator, Callable, Mapping
 from importlib.metadata import version
 
-from fastapi import (
-    Depends,
-    FastAPI,
-    HTTPException,
-    Request,
-    status,
-)
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from gbkfit.config import error_message
-from gbkfit_server.services.errors import (
+from gbkfit_server.errors import (
     Cancelled,
     Failed,
     Gone,
     Invalid,
     NotFound,
 )
-from gbkfit_server.services.server import Server
+from gbkfit_server.server import Server
 
-from .models import ServerInfo
 from .pages import installed_pages
 from .routes import router
+from .security import authorize
 
 
 __all__ = [
     'API',
+    'ServerInfo',
     'create_app',
     'openapi'
 ]
@@ -44,13 +39,24 @@ __all__ = [
 # The path of the API, of its version (that of its contract)
 API = '/api/v1'
 
-# The responses to the errors of the services
+# The responses to the errors of the requests (see errors)
 _ERRORS = {
     NotFound: status.HTTP_404_NOT_FOUND,
     Gone: status.HTTP_410_GONE,
     Invalid: status.HTTP_400_BAD_REQUEST,
     Failed: status.HTTP_500_INTERNAL_SERVER_ERROR,
     Cancelled: status.HTTP_409_CONFLICT}
+
+
+class ServerInfo(BaseModel):
+    """
+    The server: its name and version, the path of its API, and the names
+    of the pages it serves (at /<name>/).
+    """
+    name: str
+    version: str
+    api: str
+    pages: list[str]
 
 
 def create_app(
@@ -95,7 +101,7 @@ def create_app(
     app = FastAPI(title="GBKFIT server", version='1', lifespan=lifespan)
     app.state.server = server
     app.include_router(
-        router, prefix=API, dependencies=[Depends(_authorize(token))])
+        router, prefix=API, dependencies=[Depends(authorize(token))])
 
     pages = installed_pages() if pages is None else dict(pages)
 
@@ -134,22 +140,6 @@ def openapi() -> dict:
     """
     contract = create_app(None, '', {}).openapi()
     return contract | dict(paths=dict(sorted(contract['paths'].items())))
-
-
-def _authorize(token: str) -> Callable[[Request], None]:
-    """Return the dependency that checks the token of a request."""
-    def authorize(request: Request) -> None:
-        given = request.query_params.get('token')
-        scheme, _, value = request.headers.get('authorization', '') \
-            .partition(' ')
-        if scheme.lower() in ('bearer', 'token'):
-            given = value
-        if given is None \
-                or not secrets.compare_digest(given.encode(), token.encode()):
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, "a valid token is needed",
-                headers={'WWW-Authenticate': 'Bearer'})
-    return authorize
 
 
 def _responder(

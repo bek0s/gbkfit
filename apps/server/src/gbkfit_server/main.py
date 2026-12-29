@@ -24,9 +24,9 @@ from importlib.metadata import version
 import uvicorn
 
 from gbkfit_server.api import create_app
-from gbkfit_server.services.events import Events
-from gbkfit_server.services.executors import LocalExecutor
-from gbkfit_server.services.server import Server
+from gbkfit_server.events import Events
+from gbkfit_server.runs.executor import LocalExecutor
+from gbkfit_server.server import Server
 
 
 def _make_parser() -> argparse.ArgumentParser:

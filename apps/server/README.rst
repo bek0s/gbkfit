@@ -10,7 +10,21 @@ Run it with ``gbkfit-server [FOLDER]``; it prints the link to connect
 with. Its API is versioned (``/api/v1``), and its contract is
 ``openapi.json`` (``python -m gbkfit_server.api > openapi.json``).
 
-The code is in two layers: ``services`` (plain Python, no web framework)
-and ``api`` (FastAPI routes, thin over the services).
+The code is in layers, each over those after it:
+
+- ``api``: the routes (FastAPI), thin over the rest, which is plain Python
+  without the web framework;
+- ``server``: what works for the clients as long as the server runs;
+- ``runs`` (the jobs, the runs that are running, the recipes) and
+  ``rendering`` (the renders, in processes of their own);
+- ``describe`` (what the library says of the options of the pieces) and
+  ``views`` (cubes, datasets, instruments and lenses, to look at them);
+- ``scene`` (where the light of a model is for an observation) and
+  ``preferences`` (of the user of the pages);
+- ``workspace``: the projects of the folder, with their files;
+- ``processes`` (frames, memory, output), ``errors``, ``events`` and
+  ``background``.
+
+``lint-imports`` checks them (see ``pyproject.toml``).
 
 Install it from this directory with ``pip install .`` (it needs gbkfit).

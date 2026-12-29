@@ -37,7 +37,11 @@ check = [{ include-group = 'test' }, 'import-linter', 'pyright']
 [tool.pytest.ini_options]
 minversion = '8.0'
 testpaths = ['tests']
-addopts = ['-ra', '--strict-markers', '--strict-config']
+# The folders of the tests have files of the same names, and modules
+# that they share (e.g. builders)
+addopts = [
+    '-ra', '--strict-markers', '--strict-config', '--import-mode=importlib']
+pythonpath = ['tests']
 xfail_strict = true
 markers = ['cuda: needs the cuda driver and a CUDA GPU']
 
@@ -59,12 +63,13 @@ max-doc-length = 72
 
 [tool.ruff.lint.isort]
 known-first-party = ['gbkfit', 'gbkfit_server']
+known-local-folder = ['builders', 'stand_ins', 'waiting']
 lines-after-imports = 2
 
 [tool.ruff.lint.flake8-bugbear]
 # Values that never change, which can be defaults
 extend-immutable-calls = [
-    'gbkfit.io.SpectralReading', 'gbkfit_server.services.views.Reading']
+    'gbkfit.io.SpectralReading', 'gbkfit_server.views.cube.Reading']
 
 [tool.ruff.lint.extend-per-file-ignores]
 # Fixtures and stand-ins take what they do not use; tests may block
@@ -80,41 +85,50 @@ typeCheckingMode = 'standard'
 reportDeprecated = 'error'
 
 # The layers of the server, which lint-imports (import-linter) checks:
-# each module imports only from the layers below its own, and those of a
-# layer (between |) do not import each other. A new module has to be
-# placed in one.
+# each package imports only from the layers below its own, and those of a
+# layer (between |) do not import each other. A new one has to be placed
+# in one.
 [tool.importlinter]
 root_packages = ['gbkfit_server']
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = 'The command, the API and the services, in layers'
+name = 'The server, in layers'
 type = 'layers'
 containers = ['gbkfit_server']
-layers = ['__main__', 'main', 'api', 'services']
-exhaustive = true
-
-[[tool.importlinter.contracts]]
-name = 'The services, in layers'
-type = 'layers'
-containers = ['gbkfit_server.services']
 layers = [
-    # What is started: the server, and the processes it starts
-    'server | render_worker',
-    'renders | setups | lenses | comparisons | recipes | fitters | render_pool | run_watch',
-    'placement | parts | galaxies | responses | jobs',
-    'observations',
-    'datasets',
-    'views',
+    '__main__',
+    'main',
+    'api',
+    'server',
+    'rendering | runs',
+    'views | describe',
+    'scene | preferences',
     'workspace',
-    'runs | preferences',
-    'errors | text_files | reports | background | events | executors | frames | changes | devices | memory']
+    'errors | events | background | processes']
 exhaustive = true
 
 [[tool.importlinter.contracts]]
-name = 'The services do not use the web framework'
+name = 'The modules of a package do not import each other in circles'
+type = 'acyclic_siblings'
+ancestors = ['gbkfit_server']
+
+[[tool.importlinter.contracts]]
+name = 'Only the API and the command use the web framework'
 type = 'forbidden'
-source_modules = ['gbkfit_server.services']
+source_modules = [
+    'gbkfit_server.server',
+    'gbkfit_server.rendering',
+    'gbkfit_server.runs',
+    'gbkfit_server.views',
+    'gbkfit_server.describe',
+    'gbkfit_server.scene',
+    'gbkfit_server.preferences',
+    'gbkfit_server.workspace',
+    'gbkfit_server.errors',
+    'gbkfit_server.events',
+    'gbkfit_server.background',
+    'gbkfit_server.processes']
 forbidden_modules = ['fastapi', 'starlette', 'uvicorn']
 
 # The version of the repository (that of gbkfit too)
