@@ -1,0 +1,99 @@
+@layer screens {
+  .table {
+    min-width: 0;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Its title, and what each row is of, stay as the rest scrolls sideways */
+  .table > figcaption {
+    position: sticky;
+    left: 0;
+    width: fit-content;
+  }
+
+  /* Each column is as wide in every table, so that those of a result line up */
+  .table table {
+    --what: clamp(110px, 13vw, 200px);
+    --result: clamp(150px, 12vw, 200px);
+    table-layout: fixed;
+    width: calc(var(--what) + var(--results) * var(--result));
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .table :is(th, td) {
+    height: 30px;
+    padding: 5px 0 5px 20px;
+    border-bottom: 1px solid var(--line);
+    color: var(--fg);
+    font: var(--text-body);
+    text-align: right;
+    overflow-wrap: break-word;
+  }
+  .table thead th {
+    border-color: var(--line2);
+    vertical-align: top;
+    color: var(--fg2);
+    font: var(--text-label);
+  }
+  .table thead small,
+  .merits th small {
+    display: block;
+    color: var(--muted);
+    font: var(--text-caption);
+  }
+  .table :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    width: var(--what);
+    padding: 5px 8px 5px 0;
+    background: var(--bg);
+    color: var(--fg2);
+    text-align: left;
+  }
+  .table small {
+    color: var(--muted);
+    font-size: inherit;
+  }
+  .table .group > * {
+    border-color: var(--line2);
+  }
+  .table tbody:not(:first-of-type) .group > * {
+    padding-top: 16px;
+  }
+  .table .group th {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .table [data-hidden] {
+    opacity: 0.5;
+  }
+  .merits table {
+    table-layout: auto;
+    width: auto;
+  }
+  .merits :is(th, td):not(:first-child) {
+    padding-left: 16px;
+  }
+  .merits :is(td, tbody th) {
+    white-space: nowrap;
+  }
+  .merits th:first-child {
+    width: auto;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .value {
+    padding: 1px 4px;
+    margin-right: -4px;
+    border-radius: 4px;
+  }
+  .value[data-differs] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent);
+  }
+  .limit {
+    color: var(--warn);
+  }
+}

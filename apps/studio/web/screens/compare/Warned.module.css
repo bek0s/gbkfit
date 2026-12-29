@@ -1,0 +1,5 @@
+@layer screens {
+  .warned {
+    color: var(--warn);
+  }
+}

@@ -22,6 +22,7 @@ import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
 import { Note } from '@/shared/ui/state/Note';
 import { useItemOptions } from './draft/RecipeTab';
+import styles from './SetupMap.module.css';
 
 // A line of the picture: from a piece to another (by the keys of their
 // boxes), with what it says (e.g. the components seen), dashed or not
@@ -181,7 +182,7 @@ export function SetupMap({
   return (
     <Lines links={links}>
       {columns.map((column) => (
-        <div key={column.key} className="fit-map-column">
+        <div key={column.key} className={styles.column}>
           <h2>{column.title}</h2>
           {column.boxes.length ? column.boxes : <Note inline>None</Note>}
         </div>
@@ -207,7 +208,7 @@ function Box({
   return (
     <button
       type="button"
-      className="fit-map-box"
+      className={styles.box}
       data-box={id}
       data-none={none || undefined}
       disabled={!onOpen}
@@ -266,8 +267,8 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the links change, not their list
   }, [key]);
   return (
-    <div ref={area} className="fit-map-area">
-      <svg className="fit-map-lines" aria-hidden="true">
+    <div ref={area} className={styles.map}>
+      <svg className={styles.lines} aria-hidden="true">
         {paths.map((p, i) => (
           <path key={i} d={p.d} data-dashed={p.dashed || undefined} />
         ))}
@@ -275,7 +276,7 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
       {children}
       {paths.map((p, i) =>
         p.label ? (
-          <span key={i} className="fit-map-label" style={{ left: p.x, top: p.y }}>
+          <span key={i} className={styles.label} style={{ left: p.x, top: p.y }}>
             {p.label}
           </span>
         ) : null,

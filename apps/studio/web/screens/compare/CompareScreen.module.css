@@ -1,0 +1,39 @@
+@layer screens {
+  /* A result in the sheet: its colour, what it is, and what can be done with
+     it */
+  .result {
+    display: grid;
+    grid-template-columns: 9px minmax(0, 1fr) auto auto;
+    gap: 0 8px;
+    padding: 9px calc(var(--in) - 6px) 9px var(--in);
+    border-top: 1px solid var(--line);
+  }
+  .dot {
+    margin-top: 6px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+  .result[data-hidden] :is(.text, .dot) {
+    opacity: 0.4;
+  }
+  .text {
+    gap: 1px;
+    color: var(--fg2);
+    font: var(--text-body);
+    display: grid;
+    min-width: 0;
+  }
+  .text > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .result b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .gone {
+    color: var(--err);
+  }
+}

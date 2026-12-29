@@ -51,6 +51,7 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { CompareBoard } from './CompareBoard';
+import styles from './CompareScreen.module.css';
 import type { CompareResult } from './results';
 import { Warned } from './Warned';
 
@@ -362,9 +363,9 @@ function ResultLine({
   const title = titleOfResult(result);
   const behind = bic === null || peers.length < 2 ? null : bic - Math.min(...peers);
   return (
-    <div className="compare-result" data-hidden={isHidden || undefined}>
-      <i className="compare-dot" style={{ background: result.colour }} aria-hidden="true" />
-      <div className="compare-text">
+    <div className={styles.result} data-hidden={isHidden || undefined}>
+      <i className={styles.dot} style={{ background: result.colour }} aria-hidden="true" />
+      <div className={styles.text}>
         <b>{title}</b>
         {run && several && (
           <span>{datasetNames([run]).join(' + ') || 'Its data are not known'}</span>
@@ -387,7 +388,7 @@ function ResultLine({
           </span>
         )}
         {run === null ? (
-          <span className="compare-gone">The project has no such run</span>
+          <span className={styles.gone}>The project has no such run</span>
         ) : (
           <span>
             {[fit && titleOf(defs, 'fitter', fit.fitter), createdOf(run) && when(createdOf(run))]

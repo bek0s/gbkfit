@@ -4,6 +4,7 @@
 // And their best values with their errors, a column each result, marked
 // where one differs from the best of them by more than their errors, and
 // where one ended at a limit of its range. Export saves each as a file.
+import clsx from 'clsx';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   errorsText,
@@ -40,6 +41,7 @@ import {
   type CompareResult,
   type Known,
 } from './results';
+import styles from './tables.module.css';
 import { Warned } from './Warned';
 
 interface TableProps {
@@ -86,7 +88,7 @@ function ResultTable({
 }) {
   const groups = [...new Set(rows.map((row) => row.group))];
   return (
-    <section className="compare-table">
+    <section className={styles.table}>
       <FigureTitle title={title} about={about} />
       <table style={{ '--results': results.length } as CSSProperties}>
         <thead>
@@ -102,7 +104,7 @@ function ResultTable({
         {groups.map((group) => (
           <tbody key={group ?? ''}>
             {group !== undefined && (
-              <tr className="compare-group">
+              <tr className={styles.group}>
                 <th scope="rowgroup">{group}</th>
                 <td colSpan={results.length} />
               </tr>
@@ -178,7 +180,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   ];
   return (
     <Tables name={`${name}-merits`} table={table}>
-      <section className="compare-table compare-merits">
+      <section className={clsx(styles.table, styles.merits)}>
         <FigureTitle title="Merits" />
         <table>
           <thead>
@@ -361,9 +363,9 @@ function ValueCell({
     theirs !== null && theirs !== value && theirs.state === 'free' && apart(value, theirs);
   return (
     <>
-      {value.limit && <span className="compare-warned">at its {value.limit} </span>}
+      {value.limit && <span className={styles.limit}>at its {value.limit} </span>}
       <span
-        className="compare-value"
+        className={styles.value}
         data-differs={differs || undefined}
         title={
           differs ? `Differs from ${reference!.result.short} by more than their errors` : undefined

@@ -82,6 +82,7 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { BootstrapBlock } from './Bootstrap';
 import { GalaxyPicture } from './pictures';
+import styles from './RecipeTab.module.css';
 
 type Description = NonNullable<ReturnType<typeof useSetupDescription>['data']>;
 
@@ -139,35 +140,33 @@ export function RecipeTab({
   const items = { ...block, params, valued, galaxies };
   return (
     <OptionsContext value={defs ? { defs, blocks } : null}>
-      <div className="recipe">
-        {shared && (
-          <RecipeHead
-            title="Same in every run"
-            action={<Button onClick={onNewFit}>Change in new fit</Button>}
-          >
-            {shared.changed.length > 0 && (
-              <p className="recipe-changed">
-                Changed since {shared.since}: {shared.changed.join(', ')}
-              </p>
-            )}
-          </RecipeHead>
-        )}
-        <DatasetsBlock {...block} all={blocks.datasets ?? []} samplings={samplings} />
-        <ItemsBlock {...items} section="galaxies" all={blocks.galaxies ?? []} />
-        <ItemsBlock {...items} section="lenses" all={blocks.lenses ?? []} />
-        <ObservationsBlock
-          {...block}
-          all={blocks.observations ?? []}
-          valued={valued}
-          galaxies={galaxies}
-          samplings={samplings}
-          errors={description?.errors ?? []}
-        />
-        <LikelihoodBlock {...block} />
-        {shared && <RecipeHead title="Can differ between runs" />}
-        {defs && <FitterBlock project={project} setup={setup} draft={draft} defs={defs} />}
-        {defs && <BootstrapBlock setup={setup} draft={draft} blocks={blocks} defs={defs} />}
-      </div>
+      {shared && (
+        <RecipeHead
+          title="Same in every run"
+          action={<Button onClick={onNewFit}>Change in new fit</Button>}
+        >
+          {shared.changed.length > 0 && (
+            <p className={styles.changed}>
+              Changed since {shared.since}: {shared.changed.join(', ')}
+            </p>
+          )}
+        </RecipeHead>
+      )}
+      <DatasetsBlock {...block} all={blocks.datasets ?? []} samplings={samplings} />
+      <ItemsBlock {...items} section="galaxies" all={blocks.galaxies ?? []} />
+      <ItemsBlock {...items} section="lenses" all={blocks.lenses ?? []} />
+      <ObservationsBlock
+        {...block}
+        all={blocks.observations ?? []}
+        valued={valued}
+        galaxies={galaxies}
+        samplings={samplings}
+        errors={description?.errors ?? []}
+      />
+      <LikelihoodBlock {...block} />
+      {shared && <RecipeHead title="Can differ between runs" />}
+      {defs && <FitterBlock project={project} setup={setup} draft={draft} defs={defs} />}
+      {defs && <BootstrapBlock setup={setup} draft={draft} blocks={blocks} defs={defs} />}
     </OptionsContext>
   );
 }
@@ -184,7 +183,7 @@ function RecipeHead({
   children?: ReactNode;
 }) {
   return (
-    <div className="recipe-head">
+    <div className={styles.head}>
       <h2>{title}</h2>
       {action}
       {children}
@@ -237,7 +236,7 @@ function RecipePiece({
           kind={kind}
           name={name}
           type={type}
-          picture={<span className="recipe-mark">{picture ?? BLOCK_ICONS[folder]}</span>}
+          picture={<span className={styles.mark}>{picture ?? BLOCK_ICONS[folder]}</span>}
           open={isOpen}
           onFold={() => setIsOpen(!isOpen)}
           onRename={isFixed ? undefined : onRename}
@@ -269,7 +268,7 @@ function RecipePiece({
 // Rows that are only read: their boxes take nothing, and look so
 function Fixed({ isFixed, children }: { isFixed: boolean; children: ReactNode }) {
   return isFixed ? (
-    <fieldset className="recipe-fixed" disabled>
+    <fieldset className={styles.fixed} disabled>
       {children}
     </fieldset>
   ) : (
