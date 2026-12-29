@@ -2143,7 +2143,7 @@
           "projects"
         ],
         "summary": "List Projects",
-        "description": "Return the projects of the workspace, by their paths.",
+        "description": "Return the projects of the workspace, by their paths. A link to one\nelsewhere is one too.",
         "operationId": "list_projects",
         "responses": {
           "200": {
@@ -2335,7 +2335,7 @@
           "projects"
         ],
         "summary": "Delete Project",
-        "description": "Delete a project and all its files (its data and runs too); not\nwhile a run or a preparation of it waits or is running.",
+        "description": "Delete a project and all its files (its data and runs too), or the\nlink to one elsewhere, which stays there; not while a run or a\npreparation of it waits or is running.",
         "operationId": "delete_project",
         "parameters": [
           {

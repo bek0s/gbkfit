@@ -144,8 +144,8 @@ def create_project(workspace: Workspace, relative: str) -> None:
 def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     """
     Move a project to another folder of the workspace (its pieces
-    and setups name their files relative to it, so they follow), and
-    return its path there.
+    and setups name their files relative to it, so they follow), or the
+    link to one elsewhere, and return its path there.
 
     Raises
     ------
@@ -174,14 +174,19 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
             raise Invalid(
                 f"'{to}' is in the project '{workspace.relative(outer.path)}'")
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        os.rename(project.path, target)
+        if os.path.islink(project.path):
+            os.symlink(os.path.realpath(project.path), target)
+            os.unlink(project.path)
+        else:
+            os.rename(project.path, target)
         workspace.tell(target, moved_from=project.path)
         return workspace.relative(target)
 
 
 def delete_project(workspace: Workspace, relative: str) -> None:
     """
-    Delete a project, and all its files: its data and runs too.
+    Delete a project, and all its files: its data and runs too. Of one
+    elsewhere, only the link to it is deleted.
 
     Raises
     ------
@@ -194,7 +199,10 @@ def delete_project(workspace: Workspace, relative: str) -> None:
         project = workspace.open_project(relative)
         if project.path == workspace.root:
             raise Invalid("the workspace itself cannot be deleted")
-        shutil.rmtree(project.path)
+        if os.path.islink(project.path):
+            os.unlink(project.path)
+        else:
+            shutil.rmtree(project.path)
 
 
 def migrate_project(workspace: Workspace, relative: str) -> Migration:

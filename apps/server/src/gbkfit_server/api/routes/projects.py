@@ -30,7 +30,10 @@ router = APIRouter()
 
 @router.get('/projects')
 def list_projects(server: ServerDep) -> tuple[ProjectName, ...]:
-    """Return the projects of the workspace, by their paths."""
+    """
+    Return the projects of the workspace, by their paths. A link to one
+    elsewhere is one too.
+    """
     return project_folders.list_projects(server.workspace)
 
 
@@ -75,8 +78,9 @@ def rename_project(
     response_class=Response)
 def delete_project(server: ServerDep, project: str) -> None:
     """
-    Delete a project and all its files (its data and runs too); not
-    while a run or a preparation of it waits or is running.
+    Delete a project and all its files (its data and runs too), or the
+    link to one elsewhere, which stays there; not while a run or a
+    preparation of it waits or is running.
     """
     with server.jobs.idle(project):
         project_folders.delete_project(server.workspace, project)

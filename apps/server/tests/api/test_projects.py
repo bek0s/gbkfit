@@ -2,10 +2,12 @@
 
 import os
 import pathlib
+import shutil
 
 import pytest
 from fastapi.testclient import TestClient
 
+import gbkfit.project
 from gbkfit_server.api import create_app
 from gbkfit_server.errors import Invalid
 from gbkfit_server.runs.executor import LocalExecutor
@@ -228,6 +230,28 @@ def test_a_project_is_found_under_any_name_that_it_can_have(client):
             assert response.status_code == 422
             assert path in response.json()['detail']
     assert paths(client) == ['data', 'runs/data', 'runs/first']
+
+
+def test_a_link_to_a_project_is_a_project(client, root, tmp_path_factory):
+    # One on another disk; not one that leads to any other folder, or to
+    # a project of the workspace, which has its name
+    disk = tmp_path_factory.mktemp('disk')
+    shutil.copytree(os.path.join(root, 'study'), disk / 'ngc')
+    links = dict(
+        far=os.path.relpath(disk / 'ngc', root), folder=disk, circle=root,
+        again=os.path.join(root, 'study'))
+    for name, target in links.items():
+        os.symlink(target, os.path.join(root, name))
+    assert paths(client) == ['far', 'study']
+    assert names_in(
+        client.get('/api/v1/projects/far').json(), 'galaxies') == ['disk']
+    # The link moves, and is deleted; the project stays where it is
+    client.patch('/api/v1/projects/far', json=dict(
+        path='nearby/ngc')).raise_for_status()
+    assert paths(client) == ['nearby/ngc', 'study']
+    client.delete('/api/v1/projects/nearby/ngc').raise_for_status()
+    assert paths(client) == ['study']
+    assert gbkfit.project.open(str(disk / 'ngc')).names('galaxies')
 
 
 def test_a_workspace_that_is_a_project_is_named_by_a_dot(root, token):

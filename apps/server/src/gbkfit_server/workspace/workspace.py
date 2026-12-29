@@ -114,15 +114,26 @@ class Workspace:
         return Path(os.path.relpath(path, self._root)).as_posix()
 
     def projects(self) -> list[str]:
-        """Return the paths of the projects in the workspace."""
+        """
+        Return the paths of the projects in the workspace. A link to a
+        project elsewhere is one too; no other link is followed.
+        """
         found = []
         for folder, folders, files in os.walk(self._root):
             if gbkfit.project.MARKER in files:
                 found.append(self.relative(folder))
                 folders.clear()
                 continue
-            folders[:] = sorted(filter(is_searched, folders))
+            folders[:] = filter(is_searched, folders)
+            paths = (os.path.join(folder, name) for name in folders)
+            found += map(self.relative, filter(self._is_linked, paths))
         return sorted(found)
+
+    def _is_linked(self, folder: str) -> bool:
+        """Check whether a folder is a link to a project elsewhere."""
+        return os.path.islink(folder) \
+            and os.path.isfile(os.path.join(folder, gbkfit.project.MARKER)) \
+            and not Path(os.path.realpath(folder)).is_relative_to(self._root)
 
     def open_project(self, relative: str) -> gbkfit.project.Project:
         """
