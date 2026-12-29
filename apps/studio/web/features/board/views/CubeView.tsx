@@ -8,7 +8,7 @@ import { short } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { MapFigure } from '@/shared/map/MapFigure';
-import { Contour, Crosshair, Marks } from '@/shared/map/Marks';
+import { Contour, Crosshair, Marks, PixelMark } from '@/shared/map/Marks';
 import { type Pixel } from '@/shared/map/pixels';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { Stepper } from '@/shared/ui/view/ToolBar';
@@ -134,15 +134,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                     {contours.map(({ key, ...contour }) => (
                       <Contour key={key} {...contour} />
                     ))}
-                    {pixel && (
-                      <rect
-                        className="ob-picked"
-                        x={pixel[0]}
-                        y={ny - 1 - pixel[1]}
-                        width={1}
-                        height={1}
-                      />
-                    )}
+                    {pixel && <PixelMark at={pixel} />}
                     <Crosshair at={cursor} />
                   </Marks>
                   {isFirst && <FieldSky observed={observed} frame={field.frame} />}

@@ -2184,10 +2184,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 /* (its FWHM: the contour at half its peak on the map, that level on the
    cuts, and their key, on a chip, as the map under it may not be dark) */
-.psf-half {
-  stroke: var(--fg);
-  stroke-width: 1.3;
-}
 .fwhm-key {
   position: absolute;
   top: 6px;
@@ -3178,9 +3174,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   stroke: var(--accent);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-}
-.ob-picked {
-  stroke: var(--accent);
 }
 .ob-centre {
   fill: var(--bg);

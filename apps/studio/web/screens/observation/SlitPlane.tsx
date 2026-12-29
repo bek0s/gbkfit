@@ -10,7 +10,7 @@ import { readable } from '@/shared/lib/format';
 import { edgesOf } from '@/shared/lib/series';
 import { CutAxes } from '@/shared/map/CutAxes';
 import { MapFigure } from '@/shared/map/MapFigure';
-import { Crosshair, Marks } from '@/shared/map/Marks';
+import { BoxMark, Crosshair, Marks } from '@/shared/map/Marks';
 import { type Pixel } from '@/shared/map/pixels';
 import type { Stretching } from '@/shared/map/stretch';
 import { InPlace } from '@/shared/ui/slots';
@@ -62,9 +62,7 @@ export function SlitPlane({
         }
       >
         <Marks>
-          {picked !== null && (
-            <rect className="ob-picked" x={picked} y={0} width={1} height={nchannels} />
-          )}
+          {picked !== null && <BoxMark box={[picked, picked, 0, nchannels - 1]} />}
           <Crosshair at={hover} />
         </Marks>
       </MapFigure>

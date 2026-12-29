@@ -45,7 +45,7 @@ import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapView } from '@/shared/map/MapView';
-import { Marks, PixelMark } from '@/shared/map/Marks';
+import { Contour, Marks, PixelMark } from '@/shared/map/Marks';
 import { useStretch } from '@/shared/map/stretch';
 import { LevelWidth } from '@/shared/plot/ChannelMarks';
 import { CutPlot, type CutKind } from '@/shared/plot/CutPlot';
@@ -885,7 +885,7 @@ function PsfFigure({
                 label="The PSF"
               >
                 <Marks>
-                  {half && <path className="psf-half" d={half} />}
+                  {half && <Contour path={half} />}
                   {pinned && <PixelMark at={pinned} />}
                 </Marks>
               </MapView>
