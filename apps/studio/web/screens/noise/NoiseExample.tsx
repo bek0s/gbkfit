@@ -160,7 +160,6 @@ function Distribution({
         values={counts}
         spectral={middles}
         unit="in the unit of the data"
-        channel={null}
         curve={curve}
         limits={[0, Math.max(...counts, gaussian(0))]}
       />

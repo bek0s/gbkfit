@@ -1,10 +1,8 @@
 // How a viewer of a cube says where its channels are.
 import { channelCoordinate, readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import type { Band } from '@/shared/plot/channels';
 import type { CubeSpectrum } from '../reads';
-
-// The first and the last of some channels
-export type Band = [first: number, last: number];
 
 export interface ChannelTexts {
   // The coordinate of a channel, e.g. '1420 km/s' (undefined: not known)

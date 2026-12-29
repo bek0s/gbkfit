@@ -16,10 +16,12 @@ import { unitText } from '@/shared/lib/units';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { paintRaster } from '@/shared/map/paint';
 import type { Scale } from '@/shared/map/scale';
+import { AxisText, BottomAxis, ValueAxis } from '@/shared/plot/Axes';
 import { INSET } from '@/shared/plot/frame';
 import { pathThrough } from '@/shared/plot/path';
-import { ticks, tickText } from '@/shared/plot/ticks';
+import { ticks } from '@/shared/plot/ticks';
 import { InPlace } from '@/shared/ui/slots';
+import styles from './PV.module.css';
 import { lightOn } from './light';
 
 export function PVPlot({
@@ -84,18 +86,19 @@ export function PVPlot({
     value: pv.values[at.j * npositions + at.i],
   };
   return (
-    <div className="gx-plot">
-      <div className="gx-plot-area" ref={ref}>
+    <div className={styles.plot}>
+      <div className={styles.area} ref={ref}>
         {/* (always there, so that it is drawn as the diagram comes) */}
         <canvas
           ref={canvas}
           data-drawing
-          className="gx-pv"
+          className={styles.diagram}
           style={{ left: INSET.left, top: INSET.top, width: plotW, height: plotH }}
         />
         {width > 0 && height > 0 && (
           <svg
-            className="gx-pv-over"
+            className={styles.over}
+            data-drawing
             width={width}
             height={height}
             onPointerMove={(event) => {
@@ -109,40 +112,26 @@ export function PVPlot({
             }}
             onPointerLeave={() => setAt(null)}
           >
-            <text className="gx-tick" x={0} y={INSET.top - 8}>
-              {unitText(pv.unit)}
-            </text>
-            {ticks(vLow, vHigh, 4).map((t, _, all) => (
-              <text
-                key={`v${t}`}
-                className="gx-tick"
-                x={INSET.left - 6}
-                y={y(t) + 4}
-                textAnchor="end"
-              >
-                {tickText(t, all)}
-              </text>
-            ))}
-            {ticks(pLow, pHigh, Math.max(2, Math.floor(plotW / 70))).map((t) => (
-              <text
-                key={`p${t}`}
-                className="gx-tick"
-                x={x(t)}
-                y={INSET.top + plotH + 15}
-                textAnchor="middle"
-              >
-                {readable(t, 3)}
-              </text>
-            ))}
-            <text
-              className="gx-tick"
-              x={INSET.left + plotW / 2}
-              y={INSET.top + plotH + 30}
-              textAnchor="middle"
-            >
-              along the axis, {unit}
-            </text>
-            {modelPath && <path className="gx-pv-model" d={modelPath} />}
+            <g transform={`translate(${INSET.left} ${INSET.top})`}>
+              <AxisText x={-INSET.left} y={-8}>
+                {unitText(pv.unit)}
+              </AxisText>
+              <ValueAxis
+                ticks={ticks(vLow, vHigh, 4)}
+                yOf={(v) => y(v) - INSET.top}
+                width={plotW}
+                hasLines={false}
+              />
+              <BottomAxis
+                ticks={ticks(pLow, pHigh, Math.max(2, Math.floor(plotW / 70)))}
+                xOf={(p) => x(p) - INSET.left}
+                size={[plotW, plotH]}
+                textOf={(p) => readable(p, 3)}
+                title={`along the axis, ${unit}`}
+                keepsIn="none"
+              />
+            </g>
+            {modelPath && <path className={styles.model} d={modelPath} />}
           </svg>
         )}
       </div>

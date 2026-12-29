@@ -1,0 +1,62 @@
+@layer parts {
+  .place {
+    position: relative;
+    height: 100%;
+    user-select: none;
+  }
+  .plot {
+    display: block;
+    overflow: visible;
+    cursor: default;
+    touch-action: none;
+  }
+  .plot[data-picks] {
+    cursor: crosshair;
+  }
+  .ground {
+    fill: transparent;
+  }
+
+  /* The data */
+  .errors {
+    fill: var(--fg);
+    fill-opacity: 0.14;
+  }
+  .steps {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.4;
+  }
+  .error {
+    stroke: var(--fg);
+    stroke-opacity: 0.45;
+  }
+  .dot {
+    fill: var(--fg);
+  }
+
+  /* The models, and what each leaves */
+  .line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .residual {
+    fill: none;
+    stroke: var(--fg2);
+    stroke-width: 1.3;
+  }
+  .zero {
+    stroke: var(--line2);
+  }
+
+  .name {
+    font: var(--text-tick);
+    fill: var(--fg2);
+  }
+  .name {
+    stroke: var(--bg);
+    stroke-width: 3;
+    paint-order: stroke;
+  }
+}

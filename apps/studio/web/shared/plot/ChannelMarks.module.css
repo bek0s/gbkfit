@@ -1,0 +1,80 @@
+@layer parts {
+  .out {
+    fill: var(--bg);
+    opacity: 0.6;
+  }
+  .edge {
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+  .width,
+  .now {
+    stroke: var(--fg);
+    stroke-width: 1.4;
+  }
+
+  /* A thin tab at the top of the line, the rest of which a drag takes too */
+  .grip {
+    position: absolute;
+    top: 0;
+    width: 14px;
+    margin-left: -7px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .grip::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    width: 8px;
+    height: 14px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--fg);
+    transition: background 0.12s;
+  }
+  .grip:is(:hover, :active)::before {
+    background: var(--accent);
+  }
+  .bubble {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--hint-bg);
+    color: var(--hint-fg);
+    font: var(--text-data-small);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .beyond {
+    position: absolute;
+    width: 20px;
+    height: 28px;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    padding: 0 0 2px;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--fg2);
+    font: 600 15px/1 var(--sans);
+    cursor: pointer;
+  }
+  .beyond:hover {
+    color: var(--fg);
+    border-color: var(--muted);
+  }
+  .beyond[data-side='left'] {
+    left: 4px;
+  }
+  .beyond[data-side='right'] {
+    right: 4px;
+  }
+}

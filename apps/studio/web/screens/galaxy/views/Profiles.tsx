@@ -13,7 +13,8 @@ import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { motionsOf, parseCurve } from '@/entities/galaxy/curves';
 import type { Options } from '@/entities/library/schema';
 import type { GalaxyRender } from '@/shared/api/queries';
-import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
+import { CurvePlot } from '@/shared/plot/CurvePlot';
+import type { Curve } from '@/shared/plot/curves';
 
 export type ProfileQuantity = 'speed' | 'dispersion' | 'density' | 'orientation';
 
@@ -134,7 +135,7 @@ export function Profiles({
       rings={rings}
       unit={unit}
       empty={render ? empty[quantity] : 'Rendering…'}
-      log={quantity === 'density'}
+      isLog={quantity === 'density'}
     />
   );
 }

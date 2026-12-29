@@ -2,7 +2,7 @@
 // /views/galaxy), by their names: which component and which direction each
 // is of, and those of the circular speeds of its mass.
 import type { GalaxyRender } from '@/shared/api/queries';
-import type { Curve } from '@/shared/plot/CurvePlot';
+import type { Curve } from '@/shared/plot/curves';
 
 // The circular speeds of the mass of a render: in all (and in Newtonian
 // gravity, if it differs), of each mass component (in its colour: see

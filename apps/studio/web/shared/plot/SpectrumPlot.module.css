@@ -1,0 +1,29 @@
+@layer parts {
+  /* The numbers of the plot hang out of it */
+  .place {
+    position: relative;
+    height: var(--plot-height, 164px);
+    user-select: none;
+  }
+
+  .plot {
+    display: block;
+    overflow: visible;
+    cursor: default;
+    touch-action: none;
+  }
+  .plot[data-picks] {
+    cursor: crosshair;
+  }
+
+  .values,
+  .curve {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+  .curve {
+    stroke: var(--cat5);
+  }
+}

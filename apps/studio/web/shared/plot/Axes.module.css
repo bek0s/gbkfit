@@ -1,0 +1,12 @@
+@layer parts {
+  .number {
+    font: var(--text-tick);
+    fill: var(--fg2);
+  }
+  .line {
+    stroke: var(--line);
+  }
+  .strong {
+    stroke: var(--line2);
+  }
+}

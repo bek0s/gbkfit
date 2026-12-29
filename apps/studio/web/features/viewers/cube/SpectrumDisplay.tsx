@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { significant } from '@/shared/lib/format';
 import { valueRange } from '@/shared/plot/SpectrumPlot';
+import type { Band } from '@/shared/plot/channels';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
-import type { Band } from './channels';
 import styles from './SpectrumDisplay.module.css';
 
 type Texts = [low: string, high: string];

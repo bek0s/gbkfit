@@ -2,7 +2,7 @@
 // one, or of several side by side, and curves along the radius. The first
 // row has the titles of the columns, with their units.
 import type { Cell } from '@/shared/lib/csv';
-import type { Curve } from '@/shared/plot/CurvePlot';
+import type { Curve } from '@/shared/plot/curves';
 import type { ComparedValue, ResultValue } from './resultValues';
 
 // The values of a result, a row each

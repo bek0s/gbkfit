@@ -6,7 +6,8 @@
 import type { ReactNode } from 'react';
 import { curvesTable } from '@/entities/fit/resultTables';
 import { saveCsv } from '@/shared/lib/save';
-import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
+import { CurvePlot } from '@/shared/plot/CurvePlot';
+import type { Curve } from '@/shared/plot/curves';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Figure } from '@/shared/ui/view/Figure';
 import styles from './CurvesView.module.css';
@@ -87,7 +88,7 @@ export function CurvesView({
                 height={height}
               >
                 <div className={styles.curves}>
-                  <CurvePlot curves={curves} radius={radius} unit={unit} log={log} empty="" />
+                  <CurvePlot curves={curves} radius={radius} unit={unit} isLog={log} empty="" />
                 </div>
               </Figure>
             ));

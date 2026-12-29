@@ -66,7 +66,7 @@ import { useLast } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { robustRange } from '@/shared/map/range';
 import { useStretch } from '@/shared/map/stretch';
-import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
+import { SpectrumPlace, SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
@@ -789,11 +789,10 @@ function SpectrumFigure({
           values={strip.values}
           spectral={strip.velocities}
           unit="km/s"
-          channel={null}
-          curve={curve}
+          curve={curve ?? undefined}
         />
       ) : (
-        <div className="spectrum" />
+        <SpectrumPlace />
       )}
       <PlotKey
         items={[

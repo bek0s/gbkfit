@@ -1,103 +1,108 @@
-// A cut through a map (e.g. a PSF): the values of a row or a column of its
-// pixels, as steps, each pixel as wide as on the map, so that a cut beside
-// the map (over it, or at its side, vertical) lines up with it. It shows a
-// window of the pixels (first and last, inclusive), as the map does, over a
-// range of values, round ones of which hang about it: lines of several
-// kinds (e.g. through the peak, and through a pixel), and marks at pixels
-// (e.g. where the other cut of a pixel crosses it), and its width at a
-// level (e.g. at half the peak of the cut through it: its FWHM). A vertical
-// cut runs up, as the rows of a map do.
+// A cut through a map (e.g. a PSF): the values of a row or a column of its pixels,
+// as steps, each pixel as wide as on the map, so that a cut beside the map (over
+// it, or at its side, vertical) lines up with it. It shows the pixels that the map
+// does, over a range of values, round ones of which hang about it. A vertical cut
+// runs up, as the rows of a map do.
 import type { Width } from '@/shared/lib/contour';
 import { readable } from '@/shared/lib/format';
+import { AxisText } from './Axes';
+import styles from './CutPlot.module.css';
 import { stepPath } from './path';
 
-// (the room left above the top of its range, a fraction of the plot, so
-// that a peak does not touch its edge)
+// The room left above the top of its range, a fraction of the plot, so that a
+// peak does not touch its edge
 const HEADROOM = 0.08;
 
-// A line of a cut, of a kind (e.g. through the peak, or through a pixel
-// clicked or under the pointer), which its colour and weight say
-type CutLine = { values: (number | null)[]; kind: string };
+// What a cut is through: the peak of the map, a pixel clicked, or the one under
+// the pointer; the stronger the more it stays
+export type CutKind = 'peak' | 'pinned' | 'hover';
+
+type Point = [x: number, y: number];
 
 export function CutPlot({
   lines,
-  window: [i0, i1],
+  shown: [first, last],
   limits: [low, high],
-  size: [w, h],
+  size: [width, height],
   numbers,
   marks = [],
-  width = null,
-  vertical = false,
+  level = null,
+  isVertical = false,
   label,
 }: {
   // (drawn in their order, the last on top)
-  lines: CutLine[];
-  window: [number, number];
-  limits: [number, number];
-  // How wide and tall it is (px), and the values with a number
-  size: [number, number];
+  lines: { values: (number | null)[]; kind: CutKind }[];
+  // The first and the last of its pixels
+  shown: [first: number, last: number];
+  limits: [low: number, high: number];
+  // (px)
+  size: [width: number, height: number];
+  // The values with a number
   numbers: number[];
-  // The pixels marked, each of a kind (e.g. where the other cut of a pixel
-  // crosses this one)
-  marks?: { at: number; kind: string }[];
-  width?: Width | null;
-  vertical?: boolean;
+  // The pixels marked, e.g. where the other cut of a pixel crosses this one
+  marks?: { at: number; kind: CutKind }[];
+  // Its width at a level, e.g. at half its peak
+  level?: Width | null;
+  isVertical?: boolean;
   label: string;
 }) {
-  const n = i1 - i0 + 1;
-  // (where a pixel and a value are on the plot, along it and across it; a
-  // point of it, and a line from one to another)
-  const along = (i: number) => ((i - i0) / n) * (vertical ? h : w);
+  const [length, depth] = isVertical ? [height, width] : [width, height];
+  const along = (pixel: number) => ((pixel - first) / (last - first + 1)) * length;
   const across = (value: number) =>
-    (1 - HEADROOM) *
-    Math.min(1, Math.max(0, (value - low) / (high - low || 1))) *
-    (vertical ? w : h);
-  const point = (u: number, v: number): [number, number] => (vertical ? [v, h - u] : [u, h - v]);
-  const segment = (a: [number, number], b: [number, number]) => ({
-    x1: a[0],
-    y1: a[1],
-    x2: b[0],
-    y2: b[1],
-  });
-  const steps = (values: (number | null)[]) =>
-    stepPath(
-      values.map((value, i) => (i >= i0 && i <= i1 ? value : null)),
-      (value, i) => [point(along(i), across(value)), point(along(i + 1), across(value))],
-    );
+    (1 - HEADROOM) * Math.min(1, Math.max(0, (value - low) / (high - low || 1))) * depth;
+  const point = (u: number, v: number): Point => (isVertical ? [v, height - u] : [u, height - v]);
+  const segment = ([x1, y1]: Point, [x2, y2]: Point) => ({ x1, y1, x2, y2 });
   return (
-    <svg className="cut" width={w} height={h} role="img" aria-label={label}>
-      <line className="axis" {...segment(point(0, 0), point(vertical ? h : w, 0))} />
-      {numbers.map((value) =>
-        vertical ? (
-          <text key={value} x={across(value)} y={h + 16} textAnchor="middle">
+    <svg
+      className={styles.cut}
+      width={width}
+      height={height}
+      role="img"
+      aria-label={label}
+      data-drawing
+    >
+      <line className={styles.axis} {...segment(point(0, 0), point(length, 0))} />
+      {numbers.map((value) => {
+        const [x, y] = point(0, across(value));
+        return isVertical ? (
+          <AxisText key={value} x={x} y={y + 16} textAnchor="middle">
             {readable(value, 3)}
-          </text>
+          </AxisText>
         ) : (
-          <text key={value} x={-6} y={h - across(value) + 4} textAnchor="end">
+          <AxisText key={value} x={x - 6} y={y + 4} textAnchor="end">
             {readable(value, 3)}
-          </text>
-        ),
-      )}
+          </AxisText>
+        );
+      })}
       {marks
-        .filter(({ at }) => at >= i0 && at <= i1)
+        .filter(({ at }) => at >= first && at <= last)
         .map(({ at, kind }) => (
           <line
             key={kind}
-            className={`mark ${kind}`}
-            {...segment(point(along(at + 0.5), 0), point(along(at + 0.5), vertical ? w : h))}
+            className={styles.mark}
+            data-kind={kind}
+            {...segment(point(along(at + 0.5), 0), point(along(at + 0.5), depth))}
           />
         ))}
-      {width !== null && (
+      {level && (
         <line
-          className="width"
+          className={styles.level}
           {...segment(
-            point(along(width.from + 0.5), across(width.level)),
-            point(along(width.to + 0.5), across(width.level)),
+            point(along(level.from + 0.5), across(level.level)),
+            point(along(level.to + 0.5), across(level.level)),
           )}
         />
       )}
       {lines.map(({ values, kind }) => (
-        <path key={kind} className={`line ${kind}`} d={steps(values)} />
+        <path
+          key={kind}
+          className={styles.line}
+          data-kind={kind}
+          d={stepPath(
+            values.map((value, i) => (i >= first && i <= last ? value : null)),
+            (value, i) => [point(along(i), across(value)), point(along(i + 1), across(value))],
+          )}
+        />
       ))}
     </svg>
   );

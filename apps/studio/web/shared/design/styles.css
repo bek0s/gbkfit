@@ -626,54 +626,9 @@
 .fit-run[data-bad] {
   color: var(--err);
 }
-/* (what is drawn of before an error, see Picture: maps and curves, not the
-   marks and the handles over them) */
-[data-stale] :is(.spectrum, .cut, .gx-plot-area > svg) {
-  opacity: 0.35;
-}
 
 .fit-progress {
   margin-left: 42px;
-}
-.spectrum.board-profile {
-  height: 100%;
-}
-.board-profile svg[data-picks] {
-  cursor: default;
-}
-.board-ground {
-  fill: transparent;
-}
-.board-errors {
-  fill: var(--fg);
-  fill-opacity: 0.14;
-}
-.board-steps {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.4;
-}
-.board-line {
-  fill: none;
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-.board-left {
-  fill: none;
-  stroke: var(--fg2);
-  stroke-width: 1.3;
-}
-.board-error {
-  stroke: var(--fg);
-  stroke-opacity: 0.45;
-}
-.board-point {
-  fill: var(--fg);
-}
-.spectrum .board-named {
-  stroke: var(--bg);
-  stroke-width: 3;
-  paint-order: stroke;
 }
 
 /* the page of a fit: over its body, its runs */
@@ -1853,127 +1808,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin: 0 -3px 0 0;
 }
 
-.spectrum-figure {
-  flex: none;
-  min-width: 0;
-}
-/* (a spectrum: the plot from edge to edge, its numbers hung about it) */
-.spectrum {
-  position: relative;
-  height: 164px;
-  user-select: none;
-}
-.spectrum svg {
-  display: block;
-  overflow: visible;
-  cursor: crosshair;
-  touch-action: none;
-}
-.spectrum text {
-  font: var(--text-tick);
-  fill: var(--fg2);
-}
-.spectrum .grid {
-  stroke: var(--line);
-}
-.spectrum svg[data-still] {
-  cursor: default;
-}
-.spectrum .line {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-}
-.spectrum .curve {
-  stroke: var(--cat5);
-}
-.spectrum .width {
-  stroke: var(--fg);
-  stroke-width: 1.4;
-}
-.spectrum .out {
-  fill: var(--bg);
-  opacity: 0.6;
-}
-.spectrum .marked {
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
-}
-.spectrum .zero {
-  stroke: var(--line2);
-}
-.spectrum .now {
-  stroke: var(--fg);
-  stroke-width: 1.4;
-}
-/* (the grip of the line of the channel shown: a thin tab at its top, the
-   line itself the rest of what a drag takes; and, the channel out of the
-   window, an arrow at the edge it is beyond) */
-.spectrum-grip {
-  position: absolute;
-  top: 0;
-  width: 14px;
-  margin-left: -7px;
-  cursor: ew-resize;
-  touch-action: none;
-}
-.spectrum-grip::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -4px;
-  width: 8px;
-  height: 14px;
-  transform: translateX(-50%);
-  border-radius: 2px;
-  background: var(--fg);
-  transition: background 0.12s;
-}
-.spectrum-grip:hover::before,
-.spectrum-grip:active::before {
-  background: var(--accent);
-}
-.spectrum-bubble {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--hint-bg);
-  color: var(--hint-fg);
-  font: var(--text-data-small);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.spectrum-off {
-  position: absolute;
-  width: 20px;
-  height: 28px;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  padding: 0 0 2px;
-  border: 1px solid var(--line2);
-  border-radius: 5px;
-  background: var(--panel);
-  color: var(--fg2);
-  font: 600 15px/1 var(--sans);
-  cursor: pointer;
-}
-.spectrum-off:hover {
-  color: var(--fg);
-  border-color: var(--muted);
-}
-.spectrum-off[data-side='left'] {
-  left: 4px;
-}
-.spectrum-off[data-side='right'] {
-  right: 4px;
-}
-
 /* home: what was opened last and the notes, beside the fits, and the four
    steps to a first one */
 .home-sheet {
@@ -2348,53 +2182,9 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .psf-grid > [data-part='colour-bar'] {
   margin-top: 11px;
 }
-/* (the cuts: through the peak, the strongest; through the pixel clicked,
-   which stays, a neutral; through that under the pointer, which follows
-   it, the faintest; their marks dashed, in their colours) */
-.cut {
-  display: block;
-  overflow: visible;
-}
-.cut text {
-  font: var(--text-tick);
-  fill: var(--fg2);
-}
-.cut .axis {
-  stroke: var(--line2);
-}
-.cut .line {
-  fill: none;
-}
-.cut .line.peak {
-  stroke: var(--accent);
-  stroke-width: 1.5;
-}
-.cut .line.pinned {
-  stroke: var(--fg2);
-  stroke-width: 1.25;
-}
-.cut .line.hover {
-  stroke: var(--muted);
-  opacity: 0.7;
-}
-.cut .mark {
-  stroke-dasharray: 3 3;
-}
-.cut .mark.pinned {
-  stroke: var(--fg2);
-  opacity: 0.6;
-}
-.cut .mark.hover {
-  stroke: var(--muted);
-  opacity: 0.7;
-}
 /* (its FWHM: the contour at half its peak on the map, that level on the
    cuts, and their key, on a chip, as the map under it may not be dark) */
 .psf-half {
-  stroke: var(--fg);
-  stroke-width: 1.3;
-}
-.cut .width {
   stroke: var(--fg);
   stroke-width: 1.3;
 }
@@ -2417,7 +2207,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   background: var(--fg);
 }
 /* (an LSF, as tall as its place) */
-[data-part='picture-body'] > .spectrum {
+[data-part='picture-body'] > [data-part='spectrum'] {
   flex: 1;
   min-height: 160px;
 }
@@ -2438,9 +2228,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   flex: 1;
   min-width: 0;
   margin: 0;
-}
-.nz-values .spectrum {
-  height: calc(var(--side) + 12px);
+  --plot-height: calc(var(--side) + 12px);
 }
 @container picture (max-width: 620px) {
   .nz-body {
@@ -2451,9 +2239,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   }
   .nz-values {
     flex: none;
-  }
-  .nz-values .spectrum {
-    height: 230px;
+    --plot-height: 230px;
   }
 }
 
@@ -2510,138 +2296,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   bottom: 12px;
   width: max-content;
   transform: translateX(-50%);
-}
-
-/* a plot of curves (see shared/plot/CurvePlot): its area, its key under
-   it, and what is read where the mouse is; and of positions and
-   velocities */
-.gx-plot {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-}
-.gx-plot svg {
-  display: block;
-  touch-action: none;
-}
-.gx-plot:has(> .gx-plot-area) {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.gx-plot-area {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-.gx-grid {
-  stroke: var(--line);
-}
-.gx-axis {
-  stroke: var(--line2);
-}
-.gx-tick {
-  fill: var(--fg2);
-  font: var(--text-tick);
-}
-.gx-ring {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-.gx-cursor line {
-  stroke: var(--muted);
-  stroke-dasharray: 3 3;
-}
-.gx-cursor circle {
-  stroke: var(--bg);
-  stroke-width: 1.5;
-}
-.gx-curves-read {
-  position: absolute;
-  top: 36px;
-  z-index: 2;
-  display: grid;
-  gap: 2px;
-  min-width: 170px;
-  padding: 7px 9px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  background: var(--raise);
-  box-shadow: 0 10px 30px -12px var(--shadow);
-  font: var(--text-caption);
-  color: var(--fg2);
-  pointer-events: none;
-}
-.gx-curves-read b {
-  font: var(--text-data-small);
-  font-weight: 600;
-  color: var(--fg);
-}
-.gx-curves-read span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.gx-curves-read span i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-.gx-curves-read em {
-  margin-left: auto;
-  padding-left: 10px;
-  font: var(--text-data-small);
-  font-style: normal;
-  color: var(--fg);
-}
-.gx-curves-read small {
-  color: var(--muted);
-  font: var(--text-data-small);
-}
-.gx-band {
-  fill-opacity: 0.18;
-  stroke: none;
-}
-.gx-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 14px;
-  padding: 0 4px 0 44px;
-  font: var(--text-label);
-  color: var(--fg2);
-}
-.gx-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-.gx-key i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.gx-key svg {
-  flex: none;
-  width: 22px;
-  height: 8px;
-}
-.gx-pv {
-  position: absolute;
-  image-rendering: pixelated;
-}
-.gx-pv-over {
-  position: absolute;
-  inset: 0;
-}
-.gx-pv-model {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.4;
-  stroke-dasharray: 5 3;
-  opacity: 0.85;
 }
 
 /* the slices of the light, side by side, and the light in three
@@ -3466,9 +3120,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .ob-spectrum {
   grid-column: 1;
-}
-.ob-spectrum .spectrum {
-  height: 184px;
+  --plot-height: 184px;
 }
 .ob-spectrum > ul {
   padding-top: 2px;
@@ -3581,11 +3233,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 /* (a cube in a view too low for its map over its spectrum: side by side;
    too narrow for that too: its map as wide as the view, scrolled) */
-@container picture (max-height: 480px) and (min-width: 440px) {
-  [data-part='picture-body'] > .spectrum-figure {
-    flex: 1;
-  }
-}
 .obs-notes {
   margin: 0;
   padding: 6px 9px 6px 24px;

@@ -1,6 +1,6 @@
 // The channels of a spectrum that are shown, and how they change.
 import { useState } from 'react';
-import type { Band } from './channels';
+import type { Band } from '@/shared/plot/channels';
 
 // The fewest channels shown
 const LEAST = 8;

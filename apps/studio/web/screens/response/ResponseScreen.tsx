@@ -47,7 +47,8 @@ import { ColourBar } from '@/shared/map/ColourBar';
 import { MapView } from '@/shared/map/MapView';
 import { Marks, PixelMark } from '@/shared/map/Marks';
 import { useStretch } from '@/shared/map/stretch';
-import { CutPlot } from '@/shared/plot/CutPlot';
+import { LevelWidth } from '@/shared/plot/ChannelMarks';
+import { CutPlot, type CutKind } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { ticks } from '@/shared/plot/ticks';
 import { IconButton } from '@/shared/ui/button/IconButton';
@@ -816,9 +817,9 @@ function PsfFigure({
       peak,
       scale,
     );
-  const through = (p: [number, number] | null, kind: string) => (p === null ? [] : [{ p, kind }]);
+  const through = (p: [number, number] | null, kind: CutKind) => (p === null ? [] : [{ p, kind }]);
   const cuts = [
-    { p: [cx, cy] as [number, number], kind: 'peak' },
+    { p: [cx, cy] as [number, number], kind: 'peak' as const },
     ...through(pinned, 'pinned'),
     ...through(shownHover, 'hover'),
   ];
@@ -855,12 +856,12 @@ function PsfFigure({
           >
             <CutPlot
               lines={cuts.map(({ p, kind }) => ({ values: rowOf(p[1]), kind }))}
-              window={[window[0], window[1]]}
+              shown={[window[0], window[1]]}
               limits={range}
               size={[w, cut]}
               numbers={NUMBERS[scale]}
               marks={marks(0)}
-              width={widthOn(data.values[cy] ?? [])}
+              level={widthOn(data.values[cy] ?? [])}
               label="The cuts along x"
             />
             <div
@@ -910,13 +911,13 @@ function PsfFigure({
             </div>
             <CutPlot
               lines={cuts.map(({ p, kind }) => ({ values: columnOf(p[0]), kind }))}
-              window={[window[2], window[3]]}
+              shown={[window[2], window[3]]}
               limits={range}
               size={[cut, h]}
               numbers={NUMBERS[scale]}
               marks={marks(1)}
-              width={widthOn(data.values.map((row) => row[cx]))}
-              vertical
+              level={widthOn(data.values.map((row) => row[cx]))}
+              isVertical
               label="The cuts along y"
             />
             <ColourBar range={range} unit="" {...stretching} />
@@ -1007,19 +1008,19 @@ function LsfPlot({
       values={scaled(values, peak, scale)}
       spectral={values.map((_, i) => (i - centre) * step)}
       unit={unitText(unit)}
-      channel={null}
-      window={[Math.max(0, centre - reach - 1), Math.min(values.length - 1, centre + reach + 1)]}
+      shown={[Math.max(0, centre - reach - 1), Math.min(values.length - 1, centre + reach + 1)]}
       limits={LIMITS[scale]}
-      zero={scale === 'linear'}
-      width={
-        fwhm !== null && width
-          ? {
-              level: HALF[scale],
-              from: width[0],
-              to: width[1],
-              label: `FWHM ${significant(fwhm, 3)} ${unitText(unit)}`,
-            }
-          : null
+      hasZero={scale === 'linear'}
+      marks={
+        fwhm !== null &&
+        width && (
+          <LevelWidth
+            level={HALF[scale]}
+            from={width[0]}
+            to={width[1]}
+            label={`FWHM ${significant(fwhm, 3)} ${unitText(unit)}`}
+          />
+        )
       }
     />
   );

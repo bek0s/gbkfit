@@ -1,22 +1,23 @@
-// A profile of the data with those of the models of it: the data as
-// steps (each channel a bin), with a band of ± their error, or as dots with
-// bars of ± their error (each a point, e.g. a pixel along a cut), each
-// model as a line in its colour, and under them a strip of the data minus
-// each model. It is drawn as the spectra of the Studio are (see
-// SpectrumPlot): from edge to edge of its place, its numbers hung about it.
-// A line can mark the channel shown elsewhere, which a grip moves; a click
-// picks a point, and the one under the pointer is given as it moves.
+// A profile of the data with those of the models of it: the data as steps, each
+// channel a bin, with a band of ± their error, or as dots with bars of it, each
+// a point, e.g. a pixel along a cut; each model as a line in its colour; and
+// under them a strip of the data minus each model. It is drawn as a spectrum is
+// (see SpectrumPlot), as tall as its place. A line can mark the channel shown
+// elsewhere, which a grip moves; a click picks a point, and the one under the
+// pointer is given as it moves.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
 import { niceBelow, short } from '@/shared/lib/format';
 import { extentOf, isKnown, nearestIndex, type Value } from '@/shared/lib/series';
+import { AxisText, BottomAxis, ValueAxis } from './Axes';
+import { Grip, NowLine } from './ChannelMarks';
 import { FOOT, HANG } from './frame';
 import { bandPath, linePath, stepPath } from './path';
-import { Grip } from './SpectrumPlot';
+import styles from './ProfilePlot.module.css';
 import { ticks, tickText } from './ticks';
 
-// The share of the height of the strip of the residuals, the most of it,
-// and the gap over it (px)
+// The share of the height of the strip of the residuals, the most of it, and the
+// gap over it (px)
 const STRIP = 0.22;
 const STRIP_MOST = 62;
 const STRIP_GAP = 14;
@@ -25,18 +26,19 @@ const STRIP_GAP = 14;
 // colours the pictures beside it have too (px)
 const NAMED = 320;
 
-// The width of a digit of the numbers of the axis up (px)
-const NUMBER_WIDTH = 7;
+// The least room of a number, across and up, and the width of its digits (px)
+const ACROSS = 90;
+const UP = 44;
+const DIGIT = 7;
 
 type Values = readonly Value[];
 
-// A model of a profile: its name, its colour and its values, and whether
-// it is a part of a model alone, which leaves no residuals
 export interface ProfileLine {
   key: string;
   name: string;
   colour: string;
   values: Values;
+  // Whether it is of a part of a model alone, which leaves no residuals
   part?: boolean;
 }
 
@@ -56,13 +58,13 @@ export function ProfilePlot({
   // Where its points are (e.g. their velocities), and the unit of that
   x: number[];
   unit: string;
-  // (none: of an observation without data)
+  // (null: of an observation without data)
   data: Values | null;
   error?: Values | null;
   dots?: boolean;
   lines: ProfileLine[];
-  // Whether 0 is among the values shown (as of a spectrum, not of values
-  // along a cut, e.g. velocities)
+  // Whether 0 is among the values shown, as of a spectrum, not of values along a
+  // cut, e.g. velocities
   isFromZero?: boolean;
   // The point marked (by its index), and what picks another
   channel?: number | null;
@@ -70,38 +72,34 @@ export function ProfilePlot({
   onHover: (index: number | null) => void;
   label: string;
 }) {
-  const { ref, width, height } = useElementSize();
+  const { ref, width, height: whole } = useElementSize();
   const svg = useRef<SVGSVGElement>(null);
-  const plotted = Math.max(0, height - FOOT);
+  const height = Math.max(0, whole - FOOT);
   const residuals = data
     ? lines
         .filter((line) => !line.part)
         .map((line) => ({ ...line, values: data.map((d, i) => sum(d, line.values[i], -1)) }))
     : [];
-  const strip = residuals.length ? Math.min(STRIP_MOST, plotted * STRIP) : 0;
-  const main = strip ? plotted - strip - STRIP_GAP : plotted;
+  const strip = residuals.length ? Math.min(STRIP_MOST, height * STRIP) : 0;
+  const main = strip ? height - strip - STRIP_GAP : height;
+
   // (the axis from the outer edges of its first and last points)
   const step = x.length > 1 ? (x[x.length - 1] - x[0]) / (x.length - 1) : 1;
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...x) - half, Math.max(...x) + half];
   const X = (value: number) => ((value - x0) / (x1 - x0 || 1)) * width;
+  const pointAt = (clientX: number) => {
+    const box = svg.current!.getBoundingClientRect();
+    return nearestIndex(x, x0 + ((clientX - box.left) / box.width) * (x1 - x0)) ?? 0;
+  };
+
   // The data less and plus their error, where both are known
   const bound = (sign: 1 | -1) => (data ?? []).map((d, i) => sum(d, error?.[i], sign));
   const [lower, upper] = [bound(-1), bound(1)];
-  const shown = [
-    isFromZero ? [0] : [],
-    data ?? [],
-    lower,
-    upper,
-    ...lines.map(({ values }) => values),
-  ];
-  const [low, high] = padded(extentOf(shown.flat()) ?? [0, 1]);
+  const all = [isFromZero ? [0] : [], data ?? [], lower, upper, ...lines.map((l) => l.values)];
+  const [low, high] = padded(extentOf(all.flat()) ?? [0, 1]);
   const Y = (value: number) => ((high - value) / (high - low)) * main;
-  const most =
-    Math.max(0, ...residuals.flatMap(({ values }) => values.filter(isKnown).map(Math.abs))) * 1.1 ||
-    1;
-  const zero = main + STRIP_GAP + strip / 2;
-  const R = (value: number) => zero - (value / most) * (strip / 2);
+
   const stepsOf = (values: Values, y: (value: number) => number) =>
     stepPath(values, (value, i) => [
       [X(x[i] - step / 2), y(value)],
@@ -109,56 +107,46 @@ export function ProfilePlot({
     ]);
   const lineOf = (values: Values, y: (value: number) => number) =>
     linePath(values, (value, i) => [X(x[i]), y(value)]);
-  const pointAt = (clientX: number) => {
-    const box = svg.current!.getBoundingClientRect();
-    return nearestIndex(x, x0 + ((clientX - box.left) / box.width) * (x1 - x0)) ?? 0;
-  };
-  const across = ticks(x0, x1, Math.max(2, Math.floor(width / 90)));
-  const up = ticks(low, high, Math.max(2, Math.floor(main / 44)));
-  const mark = niceBelow(most);
-  // (its numbers are in the space beside it, which long ones need more of)
-  const longest = Math.max(...up.map((value) => tickText(value, up).length)) * NUMBER_WIDTH + 6;
+
+  const across = ticks(x0, x1, Math.max(2, Math.floor(width / ACROSS)));
+  const up = ticks(low, high, Math.max(2, Math.floor(main / UP)));
+  // (long numbers need more room than there is beside it)
+  const longest = Math.max(...up.map((value) => tickText(value, up).length)) * DIGIT + 6;
+  const marked = channel === null || x[channel] === undefined ? null : X(x[channel]);
   return (
     <div
-      className="spectrum board-profile"
+      className={styles.place}
       ref={ref}
       style={{ marginLeft: Math.max(0, longest - HANG) }}
+      data-drawing
     >
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- the arrow keys step through its channels */}
       <svg
         ref={svg}
+        className={styles.plot}
         width={width}
-        height={plotted}
+        height={height}
         role="img"
         aria-label={label}
-        data-picks={onPick ? undefined : 'no'}
+        data-picks={onPick ? true : undefined}
         onPointerMove={(event) => onHover(pointAt(event.clientX))}
         onPointerLeave={() => onHover(null)}
         onClick={onPick && ((event) => onPick(pointAt(event.clientX)))}
       >
-        {/* (what the pointer is over, all of its box) */}
-        <rect className="board-ground" width={width} height={plotted} />
-        {up.map((value) => (
-          <g key={value}>
-            <line
-              className={value === 0 ? 'zero' : 'grid'}
-              x1={0}
-              x2={width}
-              y1={Y(value)}
-              y2={Y(value)}
-            />
-            <text x={-6} y={Y(value) + 4} textAnchor="end">
-              {tickText(value, up)}
-            </text>
-          </g>
-        ))}
-        {data && error && !dots && (
-          <path
-            className="board-errors"
-            d={bandPath(lower, upper, (value, i) => [X(x[i]), Y(value)])}
-          />
+        {/* (all of its box is under the pointer) */}
+        <rect className={styles.ground} width={width} height={height} />
+        <ValueAxis ticks={up} yOf={Y} width={width} />
+        {data && !dots && (
+          <>
+            {error && (
+              <path
+                className={styles.errors}
+                d={bandPath(lower, upper, (value, i) => [X(x[i]), Y(value)])}
+              />
+            )}
+            <path className={styles.steps} d={stepsOf(data, Y)} />
+          </>
         )}
-        {data && !dots && <path className="board-steps" d={stepsOf(data, Y)} />}
         {data &&
           dots &&
           data.map((d, i) =>
@@ -166,80 +154,50 @@ export function ProfilePlot({
               <g key={i}>
                 {isKnown(error?.[i]) && (
                   <line
-                    className="board-error"
+                    className={styles.error}
                     x1={X(x[i])}
                     x2={X(x[i])}
                     y1={Y(d - error![i]!)}
                     y2={Y(d + error![i]!)}
                   />
                 )}
-                <circle className="board-point" cx={X(x[i])} cy={Y(d)} r={2.4} />
+                <circle className={styles.dot} cx={X(x[i])} cy={Y(d)} r={2.4} />
               </g>
             ) : null,
           )}
         {lines.map(({ key, colour, values }) => (
-          <path key={key} className="board-line" style={{ stroke: colour }} d={lineOf(values, Y)} />
+          <path
+            key={key}
+            className={styles.line}
+            style={{ stroke: colour }}
+            d={lineOf(values, Y)}
+          />
         ))}
         {strip > 0 && (
-          <>
-            <line className="zero" x1={0} x2={width} y1={zero} y2={zero} />
-            {[mark, -mark].map((value) => (
-              <text key={value} x={-6} y={R(value) + 4} textAnchor="end">
-                {short(value)}
-              </text>
-            ))}
-            {residuals.map(({ key, colour, values }) => (
-              <path
-                key={key}
-                className="board-left"
-                style={residuals.length > 1 ? { stroke: colour } : undefined}
-                d={dots ? lineOf(values, R) : stepsOf(values, R)}
-              />
-            ))}
-            <text className="board-named" x={width - 8} y={main + STRIP_GAP + 6} textAnchor="end">
-              residual
-            </text>
-          </>
+          <Residuals
+            lines={residuals}
+            pathOf={dots ? lineOf : stepsOf}
+            top={main + STRIP_GAP}
+            width={width}
+            height={strip}
+          />
         )}
-        {width >= NAMED &&
-          [
-            ...(data
-              ? [{ key: 'data', name: error ? 'data ± σ' : 'data', colour: undefined }]
-              : []),
-            ...lines,
-          ].map(({ key, name, colour }, i) => (
-            <text
-              key={key}
-              className="board-named"
-              x={width - 8}
-              y={14 + 15 * i}
-              textAnchor="end"
-              style={colour ? { fill: colour } : { fill: 'var(--fg)' }}
-            >
-              {name}
-            </text>
-          ))}
-        {channel !== null && x[channel] !== undefined && (
-          <line className="now" x1={X(x[channel])} x2={X(x[channel])} y1={0} y2={plotted} />
+        {width >= NAMED && (
+          <Names lines={lines} data={data && (error ? 'data ± σ' : 'data')} right={width - 8} />
         )}
-        {across.map((value) => (
-          <text
-            key={value}
-            x={X(value)}
-            y={plotted + 15}
-            textAnchor={X(value) < 12 ? 'start' : X(value) > width - 12 ? 'end' : 'middle'}
-          >
-            {tickText(value, across)}
-          </text>
-        ))}
-        <text x={width / 2} y={plotted + 30} textAnchor="middle">
-          {unit}
-        </text>
+        {marked !== null && <NowLine x={marked} height={height} />}
+        <BottomAxis
+          ticks={across}
+          xOf={X}
+          size={[width, height]}
+          textOf={(value) => tickText(value, across)}
+          title={unit}
+        />
       </svg>
-      {onPick && channel !== null && x[channel] !== undefined && (
+      {onPick && channel !== null && marked !== null && (
         <Grip
-          left={X(x[channel])}
-          height={plotted}
+          left={marked}
+          height={height}
           text={`${short(x[channel])} ${unit}`}
           onAt={(clientX) => {
             const now = pointAt(clientX);
@@ -251,11 +209,79 @@ export function ProfilePlot({
   );
 }
 
+// The strip of the data minus each model, about 0
+function Residuals({
+  lines,
+  pathOf,
+  top,
+  width,
+  height,
+}: {
+  lines: ProfileLine[];
+  pathOf: (values: Values, y: (value: number) => number) => string;
+  top: number;
+  width: number;
+  height: number;
+}) {
+  const largest = lines.flatMap(({ values }) => values.filter(isKnown).map(Math.abs));
+  const most = Math.max(0, ...largest) * 1.1 || 1;
+  const zero = top + height / 2;
+  const yOf = (value: number) => zero - (value / most) * (height / 2);
+  const mark = niceBelow(most);
+  return (
+    <>
+      <line className={styles.zero} x2={width} y1={zero} y2={zero} />
+      {[mark, -mark].map((value) => (
+        <AxisText key={value} x={-6} y={yOf(value) + 4} textAnchor="end">
+          {short(value)}
+        </AxisText>
+      ))}
+      {lines.map(({ key, colour, values }) => (
+        <path
+          key={key}
+          className={styles.residual}
+          style={lines.length > 1 ? { stroke: colour } : undefined}
+          d={pathOf(values, yOf)}
+        />
+      ))}
+      <text className={styles.name} x={width - 8} y={top + 6} textAnchor="end">
+        residual
+      </text>
+    </>
+  );
+}
+
+// What the lines are, one under the other from the top, at the right
+function Names({
+  lines,
+  data,
+  right,
+}: {
+  lines: ProfileLine[];
+  // Of the data (null: there are none)
+  data: string | null;
+  right: number;
+}) {
+  const named = [...(data ? [{ key: 'data', name: data, colour: 'var(--fg)' }] : []), ...lines];
+  return named.map(({ key, name, colour }, i) => (
+    <text
+      key={key}
+      className={styles.name}
+      x={right}
+      y={14 + 15 * i}
+      textAnchor="end"
+      style={{ fill: colour }}
+    >
+      {name}
+    </text>
+  ));
+}
+
 // The sum of two values, or their difference, where both are known
 const sum = (a: Value, b: Value, sign: 1 | -1) => (isKnown(a) && isKnown(b) ? a + sign * b : null);
 
-// (a little room over a range and under it, so that no peak touches the
-// edge of the plot)
+// (a little room over a range and under it, so that no peak touches the edge of
+// the plot)
 function padded([low, high]: [number, number]): [number, number] {
   const room = (high - low) * 0.08 || 1;
   return [low - (low < 0 ? room : room / 2), high + room];

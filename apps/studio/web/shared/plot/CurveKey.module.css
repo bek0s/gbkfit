@@ -1,0 +1,23 @@
+@layer parts {
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    padding: 0 4px 0 44px;
+    font: var(--text-label);
+    color: var(--fg2);
+  }
+  .key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .line {
+    flex: none;
+    width: 22px;
+    height: 8px;
+  }
+}

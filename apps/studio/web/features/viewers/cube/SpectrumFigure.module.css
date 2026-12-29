@@ -1,0 +1,11 @@
+@layer screens {
+  .figure {
+    flex: none;
+  }
+  /* Beside its map, in a picture too low for it under the map */
+  @container picture (max-height: 480px) and (min-width: 440px) {
+    .figure {
+      flex: 1;
+    }
+  }
+}

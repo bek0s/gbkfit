@@ -11,7 +11,7 @@ import { withBands, type FitCurves } from '@/features/board/fitCurves';
 import { itemArrays, kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState } from '@/features/board/state';
 import { useRunCurves } from '@/shared/api/queries';
-import type { Curve } from '@/shared/plot/CurvePlot';
+import type { Curve } from '@/shared/plot/curves';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
 import {
   chi2On,

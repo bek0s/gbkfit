@@ -2,8 +2,8 @@
   .dot {
     flex: none;
     display: inline-block;
-    width: 8px;
-    height: 8px;
+    width: var(--dot-size, 8px);
+    height: var(--dot-size, 8px);
     margin-right: var(--dot-gap, 6px);
     border-radius: 50%;
   }
