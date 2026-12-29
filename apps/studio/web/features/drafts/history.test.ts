@@ -43,13 +43,13 @@ test('edits are undone one by one, and done again', () => {
 });
 
 test('the edits of one gesture are one step', () => {
-  const history = edited(['a'], ['b1', 1, 0], ['b2', 1, 500], ['b3', 1, 1000]);
+  const history = edited(['a'], ['b1', 1, 0], ['b2', 1, 1000], ['b3', 1, 2000]);
   expect(history.shown).toBe('b3');
   expect(allUndone(history)).toEqual(['a', SAVED]);
 });
 
 test('a pause, or another gesture, begins another step', () => {
-  expect(allUndone(edited(['a', 1, 0], ['b', 1, 600]))).toEqual(['a', SAVED]);
+  expect(allUndone(edited(['a', 1, 0], ['b', 1, 1200]))).toEqual(['a', SAVED]);
   expect(allUndone(edited(['a', 1, 0], ['b', 2, 10]))).toEqual(['a', SAVED]);
 });
 
@@ -73,10 +73,10 @@ test('a revert is a step, undone like any other', () => {
   expect(reverted(history)).toBe(history);
 });
 
-test('a hundred steps are kept', () => {
-  const history = edited(...Array.from({ length: 150 }, (_, i): [string] => [`${i}`]));
-  expect(history.past).toHaveLength(100);
-  expect(history.past.at(-1)).toBe('148');
+test('two hundred steps are kept', () => {
+  const history = edited(...Array.from({ length: 250 }, (_, i): [string] => [`${i}`]));
+  expect(history.past).toHaveLength(200);
+  expect(history.past.at(-1)).toBe('248');
 });
 
 test('what is filled in is no step, and no edit of a value as saved', () => {

@@ -24,8 +24,8 @@ export interface Step {
 
 // The time within which the edits of one gesture are one step (ms: a number
 // as it is typed, a slider as it is dragged), and the steps kept
-const SAME_STEP = 600;
-const STEPS = 100;
+const SAME_STEP = 1200;
+const STEPS = 200;
 
 export const NO_HISTORY: History<never> = {
   past: [],

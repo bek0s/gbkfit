@@ -1,5 +1,6 @@
 // The history of a value that a screen edits (see history.ts).
 import { useMemo, useRef, useState } from 'react';
+import { gestureNow } from '@/shared/lib/gesture';
 import {
   NO_HISTORY,
   redone,
@@ -42,7 +43,7 @@ export function useHistory<T>(saved: T | undefined): Edits<T> {
     };
     return {
       edit: (edit: (value: T) => T) => {
-        const step = { gesture: 0, at: Date.now() };
+        const step = { gesture: gestureNow(), at: Date.now() };
         change((history, saved) => withEdit(history, saved, edit(history.shown ?? saved), step));
       },
       fill: (fill: (value: T) => T) => change((history, saved) => withFill(history, saved, fill)),
