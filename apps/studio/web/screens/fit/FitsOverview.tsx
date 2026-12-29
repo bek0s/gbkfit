@@ -17,6 +17,7 @@
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useChangeTexts, useSharedChanges } from '@/entities/fit/changedSince';
+import { useFitterDescription } from '@/entities/fit/queries';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
@@ -43,7 +44,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import { fitterOptionsText } from '@/features/options/fitterOptions';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
-import { useFitterProblems, useSetupDescription } from '@/shared/api/queries';
+import { useSetupDescription } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { IconButton } from '@/shared/ui/button/IconButton';
@@ -439,8 +440,8 @@ function FitterRow({
   modified: string | null;
 } & TableRow) {
   const options = usePiece(project, 'fitters', name).data?.content;
-  const described = useFitterProblems(project, options);
-  const problems = problemsOf(described);
+  const described = useFitterDescription(options ? { project, content: options } : null);
+  const problems = problemsOf({ ...described, data: described.data?.problems });
   const uses =
     useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
   const type = typeof options?.type === 'string' ? options.type : null;

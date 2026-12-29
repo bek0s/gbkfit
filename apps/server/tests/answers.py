@@ -23,6 +23,17 @@ def read_arrays(response):
         ).reshape(entry['shape']) for entry in header['arrays']}
 
 
+def described(client, kind, content, **more):
+    """
+    Return what a client of the API is told of a piece of the project
+    'study', of its options (or its name).
+    """
+    response = client.post(f'/api/v1/descriptions/{kind}', json=dict(
+        project='study', content=content) | more)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def names_in(project, folder):
     """Return the names of the pieces of a folder, of a project."""
     return [

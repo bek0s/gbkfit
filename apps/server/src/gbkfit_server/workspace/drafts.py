@@ -7,6 +7,7 @@ from gbkfit_server.model import Model, Options
 
 
 __all__ = [
+    'Draft',
     'GalaxyDraft',
     'PieceOrOptions',
     'SetupDraft'
@@ -15,6 +16,12 @@ __all__ = [
 
 # A piece of a project by its name, or the options of one
 type PieceOrOptions = str | Options
+
+
+class Draft(Model):
+    """A piece of a project, by its options."""
+    project: str
+    content: Options
 
 
 class GalaxyDraft(Model):

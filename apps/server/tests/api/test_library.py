@@ -5,6 +5,8 @@ types of components and the lines.
 
 import pytest
 
+from answers import described
+
 
 def test_each_type_of_component_is_given_with_its_parts(client):
     types = client.get('/api/v1/library').json()['component_types']
@@ -92,8 +94,7 @@ def test_the_kinds_of_fitters_say_what_they_are_and_give(client):
 
 def test_a_fitter_is_described(client):
     def problems(fitter):
-        return client.post('/api/v1/fitters/describe', json=dict(
-            project='study', fitter=fitter)).json()
+        return described(client, 'fitter', fitter)['problems']
     assert problems(dict(type='emcee', nwalkers=32, nsteps=100)) == []
     [problem] = problems(dict(type='emcee', nsteps=0))
     assert (problem['severity'], problem['path']) == ('error', ['nsteps'])

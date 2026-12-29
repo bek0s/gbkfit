@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from gbkfit_server.background import Repeated
-from gbkfit_server.describe.fitters import Fitters
+from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.galaxies import Galaxies
 from gbkfit_server.describe.lenses import Lenses
 from gbkfit_server.describe.observations import Observations
@@ -142,7 +142,7 @@ class Server:
     control : RunControl
     details : Details
     responses : Responses
-    fitters : Fitters
+    descriptions : Descriptions
     datasets : Datasets
     galaxies : Galaxies
     lenses : Lenses
@@ -181,7 +181,7 @@ class Server:
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.responses = Responses(self.workspace)
-        self.fitters = Fitters(self.workspace)
+        self.descriptions = Descriptions(self.workspace)
         self.datasets = Datasets(self.workspace)
         lines = SetupLines()
         self.galaxies = Galaxies(self.workspace, lines)

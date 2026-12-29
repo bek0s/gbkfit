@@ -71,19 +71,6 @@ export function useSetupCurves(
   });
 }
 
-// The problems of a fitter of options of a piece of a project (see the
-// server's /fitters/describe), each at the path of its option
-export function useFitterProblems(project: string, fitter: Record<string, unknown> | undefined) {
-  return useQuery({
-    queryKey: keys.view('fitter-describe', project, JSON.stringify(fitter ?? null)),
-    enabled: fitter !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/fitters/describe', { signal, body: { project, fitter: fitter ?? {} } }),
-  });
-}
-
 // A PSF of options of a block of a project drawn on pixels of a size
 // (arcsec; null: of its own scale), with its width; the last drawn stays
 // while the next comes

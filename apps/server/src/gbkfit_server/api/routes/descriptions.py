@@ -18,8 +18,9 @@ from gbkfit_server.describe.observations import (
 )
 from gbkfit_server.describe.setups import SetupInfo
 from gbkfit_server.describe.shared_parts import PartInfo
-from gbkfit_server.model import Problem
+from gbkfit_server.model import Problem, Problems
 from gbkfit_server.scene.sampling import SamplingInfo
+from gbkfit_server.workspace.drafts import Draft
 
 
 __all__ = [
@@ -87,15 +88,6 @@ class PartRequest(BaseModel):
     project: str
     family: Literal['psf', 'lsf', 'noise']
     part: dict[str, Any]
-
-
-class FitterRequest(BaseModel):
-    """
-    A fitter to describe: the project of its piece and its options (its
-    files relative to the project).
-    """
-    project: str
-    fitter: dict[str, Any]
 
 
 class SetupRequest(BaseModel):
@@ -201,15 +193,10 @@ def describe_part(server: ServerDep, request: PartRequest) -> PartInfo:
         from_attributes=True)
 
 
-@router.post('/fitters/describe')
-def fitter_problems(
-        server: ServerDep, request: FitterRequest) -> list[Problem]:
-    """
-    Describe a fitter of the options of a piece of a project: its
-    problems, each at the path of its option.
-    """
-    return server.fitters.describe(
-        request.project, request.fitter)
+@router.post('/descriptions/fitter')
+def describe_fitter(server: ServerDep, body: Draft) -> Problems:
+    """Return the problems of a fitter."""
+    return server.descriptions.fitter(body)
 
 
 @router.post('/setups/describe')

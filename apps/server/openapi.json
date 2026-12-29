@@ -300,6 +300,45 @@
         }
       }
     },
+    "/descriptions/fitter": {
+      "post": {
+        "summary": "Describe Fitter",
+        "description": "Return the problems of a fitter.",
+        "operationId": "describe_fitter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/devices": {
       "get": {
         "summary": "Devices",
@@ -550,49 +589,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Export"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/fitters/describe": {
-      "post": {
-        "summary": "Fitter Problems",
-        "description": "Describe a fitter of the options of a piece of a project: its\nproblems, each at the path of its option.",
-        "operationId": "fitter_problems",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FitterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Fitter Problems"
                 }
               }
             }
@@ -4137,6 +4133,25 @@
         "title": "DopplerConvention",
         "description": "The velocity conventions of spectral axes (see VelocityConvention)."
       },
+      "Draft": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "Draft",
+        "description": "A piece of a project, by its options."
+      },
       "EndedRun": {
         "properties": {
           "run": {
@@ -5676,26 +5691,6 @@
         ],
         "title": "FitterKind",
         "description": "A kind of fitter, as it declares itself (see its FitterInfo)."
-      },
-      "FitterRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "fitter": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Fitter"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "fitter"
-        ],
-        "title": "FitterRequest",
-        "description": "A fitter to describe: the project of its piece and its options (its\nfiles relative to the project)."
       },
       "Folder": {
         "properties": {
@@ -9253,6 +9248,24 @@
         ],
         "title": "Problem",
         "description": "What is wrong with options, as the library says it."
+      },
+      "Problems": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems"
+        ],
+        "title": "Problems",
+        "description": "What is described, with what is wrong with it."
       },
       "ProfilesRequest": {
         "properties": {

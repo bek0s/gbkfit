@@ -10,6 +10,7 @@
 // their options. Its edits are written to its file when saved (also
 // Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
+import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
 import {
   retyped,
@@ -26,7 +27,6 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
 import type { FitterKind } from '@/shared/api/contract';
-import { useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
@@ -50,8 +50,8 @@ export function FitterScreen({ name }: { name: string }) {
   const defs = edited.defs;
   // (its problems, as its options settle)
   const [settled] = useDebouncedValue(options, 300);
-  const described = useFitterProblems(project, settled);
-  const problems: Problem[] = described.data ?? [];
+  const described = useFitterDescription(settled ? { project, content: settled } : null);
+  const problems: Problem[] = described.data?.problems ?? [];
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
