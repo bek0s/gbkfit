@@ -255,6 +255,14 @@ def test_moment_maps_have_the_units_of_their_items(client, root):
     assert {item['name']: item['unit'] for item in info['items']} == dict(
         moment0='Jy km s-1', moment1='km s-1')
     assert set(info['items'][0]['kinds']) == {'model', 'data', 'error'}
+    # Without data, that which the observation gives, but of the powers
+    # of the velocities
+    info, _ = evaluated(client, through(dict(
+        type='pixel_moments', size=[16, 12], orders=[0, 1, 2, 3, 4],
+        unit='mJy', spectral=dict(size=24, step=10, convention='radio')),
+        GAS))
+    assert [item['unit'] for item in info['items']] == [
+        'mJy', 'km s-1', 'km s-1', 'km3 s-3', 'km4 s-4']
 
 
 def test_an_observation_with_offsets_is_seen_without_them(client):

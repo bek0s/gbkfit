@@ -21,7 +21,6 @@ from gbkfit.outputs import Output
 from gbkfit.units import format_unit
 from gbkfit_server.model import Model, Point, Problem, Unit, finite
 from gbkfit_server.scene.axes import (
-    KMS,
     ChannelVelocities,
     PSFWidth,
     SkyFrame,
@@ -289,13 +288,15 @@ def items_of(
                 or not 1 <= values.ndim <= 3:
             continue
         kind = cast(ArrayKind, output.kind)
-        if record is not None and record.unit is None \
-                and kind != 'wresidual':
-            record = record._replace(unit=observation.model_unit(name)[0])
+        unit = None if kind == 'wresidual' \
+            else observation.model_unit(name)[0]
+        if record is not None and record.unit is None:
+            record = record._replace(unit=unit)
         values = np.asarray(values, dtype=np.float32)
         items.setdefault(name, {})[kind] = Cube(
             values,
-            '' if kind == 'wresidual' else _item_unit(observation, name),
+            '' if kind == 'wresidual'
+            else None if unit is None else format_unit(unit),
             axis if values.ndim == 3 else None,
             'sigma' if kind == 'error' else None,
             # Of the same values, which are then not kept twice
@@ -340,15 +341,6 @@ def statistics_of(
                 label=group.observation_label(i),
                 chi2_per_point=finite(each.get(i)))
             for i in range(group.nobservations())))
-
-
-def _item_unit(observation: Any, item: str) -> Unit:
-    """Return the unit of the values of an item of an observation."""
-    if item in ('moment1', 'moment2'):
-        return KMS
-    light = observation.data_unit()
-    unit = getattr(light, 'unit', light)
-    return None if unit is None else format_unit(unit)
 
 
 def _described(
