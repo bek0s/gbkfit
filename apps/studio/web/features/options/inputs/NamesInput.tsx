@@ -29,7 +29,11 @@ export function NamesInput({
       text={<span data-default={!names.length || undefined}>{names.join(', ') || none}</span>}
       title={about}
       entries={[
-        { label: `All (${none})`, current: names.length === 0, onClick: () => set([]) },
+        {
+          label: none === 'all' ? 'All' : `All (${none})`,
+          current: names.length === 0,
+          onClick: () => set([]),
+        },
         ...[...new Set([...known, ...names])].map((name) => ({
           label: name,
           current: names.includes(name),
