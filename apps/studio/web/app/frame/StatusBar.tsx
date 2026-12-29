@@ -242,8 +242,11 @@ function ActivityLine({
   );
 }
 
-function nameOfPreparation({ task, options }: Preparation): string {
-  return `${task} ${Object.values(options).find((value) => typeof value === 'string') ?? ''}`;
+// How a preparation is called: by its file of data, or the first of its maps
+function nameOfPreparation({ options }: Preparation): string {
+  const [data] = [options.file_d].flat() as (string | { file: string })[];
+  const file = typeof data === 'string' ? data : data.file;
+  return `Prepare ${file.split('/').pop()}`;
 }
 
 // The run of a job: that it makes, or that it resumes (null: none yet)
