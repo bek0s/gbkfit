@@ -24,9 +24,9 @@ import {
   useSetupObserved,
   type SetupObserved,
 } from '@/shared/api/queries';
-import { csvText } from '@/shared/lib/csv';
+import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
-import { save } from '@/shared/lib/save';
+import { saveCsv } from '@/shared/lib/save';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
 import { useProblemList } from '@/shared/ui/state/Problems';
@@ -355,7 +355,7 @@ export interface RunShown {
   free: NamedValue[];
   name: string;
   texts: PictureText[];
-  table: () => Parameters<typeof csvText>[0];
+  table: () => Cell[][];
 }
 
 // What shows of a recipe that the library cannot make a model of: why, as
@@ -475,8 +475,7 @@ export function FitBoard({
           ? [
               {
                 label: 'Values as CSV',
-                onClick: () =>
-                  save(new Blob([csvText(table())], { type: 'text/csv' }), `${name}-values.csv`),
+                onClick: () => saveCsv(table(), `${name}-values`),
               },
             ]
           : []

@@ -5,8 +5,7 @@
 // is among the parameters.
 import type { ReactNode } from 'react';
 import { curvesTable } from '@/entities/fit/resultTables';
-import { csvText } from '@/shared/lib/csv';
-import { save } from '@/shared/lib/save';
+import { saveCsv } from '@/shared/lib/save';
 import { PictureName } from '@/shared/map/MapPanel';
 import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
 import { GAP, OVER } from './layout';
@@ -54,11 +53,7 @@ export function CurvesView({
   children?: ReactNode;
 }) {
   const shown = plots.filter(({ curves }) => curves.length > 0);
-  const asTable = () =>
-    save(
-      new Blob([csvText(curvesTable(shown, radius))], { type: 'text/csv' }),
-      `${name.replace(/[^\w.-]+/g, '_')}.csv`,
-    );
+  const asTable = () => saveCsv(curvesTable(shown, radius), name);
   return (
     <>
       <BoardBar

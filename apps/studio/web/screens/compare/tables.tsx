@@ -22,9 +22,9 @@ import {
 } from '@/entities/fit/resultValues';
 import { keyName } from '@/entities/parameter/params';
 import { BoardBar, BoardBody } from '@/features/board/parts';
-import { csvText, type Cell } from '@/shared/lib/csv';
+import type { Cell } from '@/shared/lib/csv';
 import { duration, grouped, readable, significant } from '@/shared/lib/format';
-import { save } from '@/shared/lib/save';
+import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 import { useDifferences } from './recipes';
@@ -134,11 +134,7 @@ function Tables({
   table: () => Cell[][];
   children: ReactNode;
 }) {
-  const asTable = () =>
-    save(
-      new Blob([csvText(table())], { type: 'text/csv' }),
-      `${name.replace(/[^\w.-]+/g, '_')}.csv`,
-    );
+  const asTable = () => saveCsv(table(), name);
   return (
     <>
       <BoardBar ofObservation={false} more={[{ label: 'Table as CSV', onClick: asTable }]} />

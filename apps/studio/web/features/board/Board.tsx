@@ -16,6 +16,7 @@
 // records them (FITS), and what its screen adds.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useReadModel } from '@/shared/api/queries';
+import { fileNameOf, save } from '@/shared/lib/save';
 import { pixelRatio } from '@/shared/lib/sky';
 import { useZoom } from '@/shared/map/useZoom';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -124,11 +125,6 @@ export function Board({
   const change = (next: Partial<BoardState>) => onState((s) => ({ ...s, ...next }));
   const onMarks = (next: Partial<Marks>) =>
     onState((s) => ({ ...s, marks: { ...s.marks, [of]: { ...marksOf(s, of), ...next } } }));
-  const fileName = (...parts: (string | null | undefined)[]) =>
-    [name, ...parts]
-      .filter(Boolean)
-      .join('-')
-      .replace(/[^\w.-]+/g, '_');
   const saving = (what: () => Promise<void>) => () => {
     setFailed(null);
     what().catch((error) => setFailed(error instanceof Error ? error.message : String(error)));
@@ -137,17 +133,17 @@ export function Board({
   const picture = (format: 'png' | 'pdf') =>
     saving(async () => {
       const { savePdf, savePng } = await import('@/shared/figure/save');
-      if (body.current) await (format === 'png' ? savePng : savePdf)(body.current, fileName(view));
+      if (body.current)
+        await (format === 'png' ? savePng : savePdf)(body.current, fileNameOf(name, view));
     });
   const readModel = useReadModel();
   // (the model of each item of each model, as the observation records it)
   const saveModels = saving(async () => {
-    const { save } = await import('@/shared/lib/save');
     for (const model of models) {
       for (const item of model.items) {
         save(
           await readModel(item.model.path),
-          `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`,
+          `${fileNameOf(name, models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`,
         );
       }
     }
