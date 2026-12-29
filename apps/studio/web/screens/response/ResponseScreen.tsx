@@ -71,6 +71,9 @@ import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolBar, ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
+import drawnOn from './DrawnOn.module.css';
+import lsfStyles from './LsfFigure.module.css';
+import psfStyles from './PsfFigure.module.css';
 
 type Family = 'psf' | 'lsf';
 
@@ -381,7 +384,7 @@ function DrawnOn({
         }));
   return (
     <>
-      <ToolText className="rs-size">
+      <ToolText className={drawnOn.size}>
         {what}
         <SizeField
           value={x}
@@ -841,10 +844,10 @@ function PsfFigure({
   return (
     <PictureBody stale={error !== null}>
       {name}
-      <div className="psf-place" ref={place.ref}>
+      <div className={psfStyles.place} ref={place.ref}>
         {w > 0 && h > 0 && (
           <div
-            className="psf-grid"
+            className={psfStyles.grid}
             style={{ gridTemplateColumns: `${w}px ${cut}px`, gridTemplateRows: `${cut}px ${h}px` }}
           >
             <CutPlot
@@ -858,7 +861,7 @@ function PsfFigure({
               label="The cuts along x"
             />
             <div
-              className="psf-map"
+              className={psfStyles.map}
               title="A click keeps the cuts through a pixel; another, or Esc, lets it go"
             >
               <MapView
@@ -884,7 +887,7 @@ function PsfFigure({
               </MapView>
               {half && (
                 <span
-                  className="fwhm-key"
+                  className={psfStyles.key}
                   title="The contour at half the peak, and the widths at half the peak of the cuts through it"
                 >
                   <i />
@@ -892,12 +895,12 @@ function PsfFigure({
                 </span>
               )}
               {offsets(window[0], window[1], cx, data.step[0], w).map(({ v, at }) => (
-                <span key={v} className="psf-x" style={{ left: `${at * 100}%` }}>
+                <span key={v} className={psfStyles.x} style={{ left: `${at * 100}%` }}>
                   {readable(v, 3)}″
                 </span>
               ))}
               {offsets(window[2], window[3], cy, data.step[1], h).map(({ v, at }) => (
-                <span key={v} className="psf-y" style={{ bottom: `${at * 100}%` }}>
+                <span key={v} className={psfStyles.y} style={{ bottom: `${at * 100}%` }}>
                   {readable(v, 3)}″
                 </span>
               ))}
@@ -913,7 +916,9 @@ function PsfFigure({
               isVertical
               label="The cuts along y"
             />
-            <ColourBar range={range} unit="" {...stretching} />
+            <div className={psfStyles.bar}>
+              <ColourBar range={range} unit="" {...stretching} />
+            </div>
           </div>
         )}
         {read !== null && (
@@ -968,7 +973,13 @@ function LsfFigure({
         problem={problem}
         error={data ? error : null}
       />
-      {data ? <LsfPlot {...data} scale={scale} /> : <Undrawn error={error} text={lsf.wanting} />}
+      {data ? (
+        <div className={lsfStyles.plot}>
+          <LsfPlot {...data} scale={scale} />
+        </div>
+      ) : (
+        <Undrawn error={error} text={lsf.wanting} />
+      )}
     </PictureBody>
   );
 }

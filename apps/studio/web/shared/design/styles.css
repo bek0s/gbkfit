@@ -1957,69 +1957,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font-family: var(--mono);
 }
 
-/* The drawn response of an instrument (see ResponseScreen): the size of
-   what it is drawn on, among the tools; and what is wrong with it, in
-   its place */
-.rs-size > [data-box] {
-  width: 62px;
-  height: 28px;
-}
-/* (a PSF: its map, the cuts along x over it and along y at its side, the
-   offsets from its centre hung about it, and its colour bar) */
-.psf-place {
-  flex: 1;
-  min-height: 0;
-}
-.psf-grid {
-  display: grid;
-  gap: 9px;
-}
-.psf-map {
-  position: relative;
-  grid-column: 1;
-}
-.psf-map > :is(.psf-x, .psf-y) {
-  position: absolute;
-  font: var(--text-tick);
-  color: var(--fg2);
-  white-space: nowrap;
-}
-.psf-map > .psf-x {
-  top: calc(100% + 6px);
-  transform: translateX(-50%);
-}
-.psf-map > .psf-y {
-  right: calc(100% + 6px);
-  transform: translateY(50%);
-}
-.psf-grid > [data-part='colour-bar'] {
-  margin-top: 11px;
-}
-/* (the key of its FWHM, the contour at half its peak and the lines at that
-   level on the cuts, on a chip, as the map under it may not be dark) */
-.fwhm-key {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  font: var(--text-caption);
-  color: var(--fg2);
-}
-.fwhm-key i {
-  width: 16px;
-  height: 1.5px;
-  background: var(--fg);
-}
-/* (an LSF, as tall as its place) */
-[data-part='picture-body'] > [data-part='spectrum'] {
-  flex: 1;
-  min-height: 160px;
-}
 /* (a noise model: an example of it, and the distribution of its values, as
    tall, beside it, or under it in a narrow window) */
 .nz-body {
