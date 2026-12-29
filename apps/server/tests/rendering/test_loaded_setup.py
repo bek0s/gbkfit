@@ -11,11 +11,14 @@ import pytest
 import ruamel.yaml
 
 from gbkfit_server.errors import Invalid, input_errors
-from gbkfit_server.rendering.fitted import evaluate_setup
+from gbkfit_server.rendering.evaluated_setup import evaluate_setup
 from gbkfit_server.rendering.kept import KeptModels
-from gbkfit_server.rendering.loaded_setup import LoadedSetup
+from gbkfit_server.rendering.loaded_setup import (
+    LoadedSetup,
+    load_setup,
+    setup_key,
+)
 from gbkfit_server.rendering.setup_source import SetupSource
-from gbkfit_server.rendering.setups import load_setup, setup_key
 from gbkfit_server.workspace.workspace import Workspace
 
 from builders import write_data

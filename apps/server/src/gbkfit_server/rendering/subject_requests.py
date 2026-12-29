@@ -19,13 +19,13 @@ from gbkfit_server.workspace.subjects import (
     Subject,
 )
 
+from .alone import evaluate_alone
 from .context import RenderContext
-from .cube import evaluate_alone
 from .evaluated import Evaluated, EvaluatedCubes, Evaluation
-from .fitted import evaluate_setup
+from .evaluated_setup import evaluate_setup
 from .kept import LoadedModel
+from .loaded_setup import load_run, load_setup, run_key, setup_key
 from .request import galaxy_title
-from .setups import load_run, load_setup, run_key, setup_key
 from .through import evaluate_through, load_through, through_key
 
 

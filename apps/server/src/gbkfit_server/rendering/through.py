@@ -38,7 +38,7 @@ from .context import RenderContext
 from .evaluated import Evaluated, Items, evaluated_through, items_of
 from .field import field_width, galaxy_centre
 from .kept import LoadedModel
-from .notes import Made
+from .library_warnings import Made
 from .request import key_of
 
 
@@ -46,7 +46,6 @@ __all__ = [
     'LoadedThrough',
     'evaluate_through',
     'load_through',
-    'shifted',
     'through_key'
 ]
 
@@ -232,7 +231,7 @@ def evaluate_through(
         values = param_values(loaded.group, subject.values)
         shift = _shift_into(seen, galaxy, values) \
             if subject.shift == 'into-field' else subject.shift
-        values = shifted(galaxy, values, shift)
+        values = _shifted(galaxy, values, shift)
         items = loaded.evaluate(context, values, subject.with_mock, notes)
     # They call an observation without a name by its position
     if isinstance(subject.observation, str):
@@ -264,7 +263,7 @@ def _shift_into(
     return (0, 0) if is_seen else (x, y)
 
 
-def shifted(
+def _shifted(
         galaxy: Galaxy, values: Mapping[str, Any], shift: Point
 ) -> dict[str, Any]:
     """

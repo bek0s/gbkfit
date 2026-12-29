@@ -10,7 +10,7 @@ import pytest
 
 from gbkfit_server.errors import Invalid
 from gbkfit_server.rendering.kept import KeptModels
-from gbkfit_server.rendering.subjects import SubjectRequest
+from gbkfit_server.rendering.subject_requests import SubjectRequest
 from gbkfit_server.rendering.through import load_through, through_key
 from gbkfit_server.workspace.subjects import GalaxyThrough
 from gbkfit_server.workspace.workspace import Workspace

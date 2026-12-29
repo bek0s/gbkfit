@@ -6,8 +6,8 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.light import Light, light_of
 
 from .context import RenderContext
-from .fitted import check_observation
-from .setups import load_run, run_key
+from .evaluated_setup import check_observation
+from .loaded_setup import load_run, run_key
 
 
 __all__ = [

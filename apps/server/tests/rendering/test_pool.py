@@ -21,7 +21,7 @@ from gbkfit_server.events import Events
 from gbkfit_server.rendering.maps import GalaxyMapsRequest, draw_maps
 from gbkfit_server.rendering.pool import RenderPool
 from gbkfit_server.rendering.request import RenderTask
-from gbkfit_server.rendering.subjects import SubjectRequest
+from gbkfit_server.rendering.subject_requests import SubjectRequest
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.subjects import GalaxyAlone

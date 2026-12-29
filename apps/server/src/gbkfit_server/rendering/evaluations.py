@@ -38,7 +38,7 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from .evaluated import EvaluatedCubes, Evaluation
 from .pool import Renderer
-from .subjects import SubjectRequest, SubjectViewsRequest
+from .subject_requests import SubjectRequest, SubjectViewsRequest
 
 
 __all__ = [

@@ -24,7 +24,7 @@ from gbkfit_server.rendering.evaluations import (
     FitsRequest,
     ViewsRequest,
 )
-from gbkfit_server.rendering.setups import load_setup
+from gbkfit_server.rendering.loaded_setup import load_setup
 from gbkfit_server.scene.light import light_of
 from gbkfit_server.workspace.workspace import Workspace
 

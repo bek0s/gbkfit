@@ -11,7 +11,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.outputs
-import gbkfit_server.rendering.subjects
+import gbkfit_server.rendering.subject_requests
 from gbkfit.config import FORMAT_VERSION
 
 from answers import evaluated, viewed
@@ -606,7 +606,7 @@ def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
 def test_a_model_is_evaluated_once_for_all_its_views(
         client, server, disk, monkeypatch):
     rendered, render = [], server.renders.render
-    subjects = gbkfit_server.rendering.subjects
+    subjects = gbkfit_server.rendering.subject_requests
 
     async def counted(request, gone=None):
         rendered.append(request.title)

@@ -1,6 +1,6 @@
 """
-The cube of a galaxy, of its components that emit lines, through an
-ideal cube of channels that hold their light (see evaluate_alone).
+A galaxy evaluated alone (see evaluate_alone): its components that emit
+lines, through an ideal cube of channels that hold their light.
 """
 
 import dataclasses
@@ -37,7 +37,6 @@ from .orientation import oriented_values
 
 
 __all__ = [
-    'CubeAxis',
     'evaluate_alone'
 ]
 
@@ -143,7 +142,7 @@ def _velocity_range(
 
 
 @dataclasses.dataclass(frozen=True)
-class CubeAxis:
+class _CubeAxis:
     """
     How the velocities of a galaxy (its systemic velocity and its
     motions, km/s) land on the spectral axis of a cube rendered of it
@@ -163,7 +162,7 @@ class CubeAxis:
             self.shift * doppler(np.asarray(velocities, dtype=float)))
 
 
-def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
+def _cube_axis(redshift: float, components: list[Any]) -> _CubeAxis:
     """
     Return how the velocities of a galaxy land on the spectral axis of
     its cube (see lines_cube_options), as its lines are placed
@@ -175,8 +174,8 @@ def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
     """
     rests = _line_rests(components)
     if not rests:
-        return CubeAxis(VelocityConvention(), 1.0)
-    return CubeAxis(VelocityConvention(rests[0]), 1 + redshift)
+        return _CubeAxis(VelocityConvention(), 1.0)
+    return _CubeAxis(VelocityConvention(rests[0]), 1 + redshift)
 
 
 def _line_offsets(components: list[Any]) -> list[float]:
