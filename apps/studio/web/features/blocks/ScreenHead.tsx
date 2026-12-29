@@ -13,6 +13,7 @@ import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
 import { InPlace } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
 import { ProblemCounter } from '@/shared/ui/state/ProblemCounter';
+import styles from './ScreenHead.module.css';
 
 export function ScreenHead({
   title,
@@ -42,7 +43,7 @@ export function ScreenHead({
         <Slash />
         {title}
         {(dirty || (saving?.dirty && lacking === 0)) && (
-          <span className="bar-dirty" role="status" title="Not saved" aria-label="Not saved" />
+          <span className={styles.unsaved} role="status" title="Not saved" aria-label="Not saved" />
         )}
       </InPlace>
       <InPlace name="actions">
@@ -55,7 +56,7 @@ export function ScreenHead({
               : []
           }
         />
-        <span className="bar-divider" />
+        <span className={styles.divider} />
         {saving && <SaveControls saving={saving} />}
         {children}
         {menu}
@@ -72,7 +73,7 @@ export function ScreenHead({
 // Between two steps of the path
 export function Slash() {
   return (
-    <i className="bar-slash" aria-hidden="true">
+    <i className={styles.slash} aria-hidden="true">
       /
     </i>
   );
@@ -122,7 +123,7 @@ export function SaveButton({
   onClick: () => void;
 }) {
   return (
-    <span className="bar-save">
+    <span className={styles.save}>
       <Button kind="primary" disabled={disabled || saving} title={title} onClick={onClick}>
         {saving ? 'Saving…' : 'Save'}
       </Button>
@@ -150,7 +151,7 @@ export function UndoRedo({
     return true;
   });
   return (
-    <div className="bar-history" role="group" aria-label="History">
+    <div className={styles.history} role="group" aria-label="History">
       <IconButton onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" label="Undo">
         <UndoIcon />
       </IconButton>

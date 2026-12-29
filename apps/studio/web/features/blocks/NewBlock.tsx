@@ -23,6 +23,7 @@ import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Failure } from '@/shared/ui/state/Note';
 import { BLOCK_ICONS } from './blockIcons';
+import styles from './NewBlock.module.css';
 
 // The folders of the new blocks the menu makes: the data, how they are
 // seen, the models, and what puts them together
@@ -70,7 +71,7 @@ export function NewMenu() {
       label="New"
       entries={entries}
       target={
-        <Button kind="framed" className="bar-new" title="New">
+        <Button kind="framed" className={styles.new} title="New">
           <PlusIcon />
           <span>New</span>
           <Caret />

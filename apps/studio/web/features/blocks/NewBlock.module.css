@@ -1,0 +1,6 @@
+@layer screens {
+  .new {
+    gap: 5px;
+    padding: 0 9px;
+  }
+}
