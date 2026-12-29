@@ -1,14 +1,11 @@
-// A response of an instrument, a block of the project: a PSF (how it
-// spreads the light of a point on the sky) or an LSF (along the spectrum).
-// Its options are a form of the schema of the library (see SchemaForm),
-// numbers with sliders, and it is drawn as they change, by the server: at
-// its own scale, or on pixels (channels) of a size given or of a dataset of
-// the project (an LSF of widths of wavelength or frequency, at the rest of
-// a line), as a fraction of its peak, linear or logarithmic (its wings),
-// as large as its place allows; with what it amounts to (its widths along
-// its axes, the solid angle of its beam, its resolving power) and the
-// blocks that name it. Its edits are written to its file when saved (also
-// Ctrl+S).
+// A response of an instrument, a block of the project: a PSF, how it spreads the
+// light of a point on the sky, or an LSF, along the spectrum. Its options have a
+// row each, with sliders, and it is drawn by the server as they change: at its
+// own scale, or on pixels or channels of a size given or of a dataset of the
+// project (an LSF of widths of wavelength or frequency, at the rest of a line),
+// as a fraction of its peak, linear or logarithmic, which shows its wings. With
+// it are what it amounts to, e.g. its widths, the solid angle of its beam or its
+// resolving power, and the blocks that name it.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { kept } from '@/entities/dataset/arrays';
@@ -24,7 +21,9 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import { SchemaForm } from '@/features/options/SchemaForm';
+import { BlockOptions } from '@/features/options/BlockOptions';
+import { OptionsContext } from '@/features/options/context';
+import { SPEED } from '@/features/options/sliders';
 import type { Medium } from '@/shared/api/contract';
 import {
   useDescription,
@@ -67,17 +66,12 @@ import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure, Note } from '@/shared/ui/state/Note';
-import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { ToolBar, ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
 
 type Family = 'psf' | 'lsf';
-
-// The type a new PSF or LSF starts as (e.g. one added to a sum; its
-// options are the library's start of it)
-const FIRST_TYPES: Record<string, string> = { psf: 'gauss', lsf: 'gauss' };
 
 const UNITS: Record<Family, { what: string; of: string }> = {
   psf: { what: 'Pixel size', of: 'pixels' },
@@ -160,13 +154,12 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const project = useProjectPath();
   const folder = `${family}s` as const;
   const edited = useEditedBlock(project, folder, name);
-  const { options } = edited;
+  const { options, defs } = edited;
   const [drawn, setDrawn] = useState<Drawn>({ source: 'own' });
   // (drawn as they settle while they change)
   const [settled] = useDebouncedValue(options, 120);
   // (the options drawn: as they settle, or as they are until they first do)
   const shown = settled ?? options;
-  const defs = edited.defs ?? {};
   // (what it is drawn on, of an observation or a dataset)
   const of = drawn.source === 'dataset' || drawn.source === 'observation' ? drawn : null;
   const onData = useGridOf(project, family, of);
@@ -194,7 +187,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
   // unit of wavelength or frequency); or else, of its own, in the unit of
   // its widths, which needs no rest. Its widths as the library gives them
   // (none while they are not known)
-  const kinds = useMemo(() => unitKinds(edited.defs ?? {}), [edited.defs]);
+  const kinds = useMemo(() => unitKinds(defs ?? {}), [defs]);
   const known = !described.isPlaceholderData;
   const widths = family === 'lsf' ? (described.data?.widths ?? null) : null;
   const byRest = (widths ?? []).filter((width) => BY_REST.includes(width.kind ?? ''));
@@ -276,7 +269,9 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
       <section className="screen response-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {options !== undefined && shown !== undefined && (
+        {options === undefined || shown === undefined || defs === undefined ? (
+          !edited.error && <Note className="screen-error">Reading the {family.toUpperCase()}…</Note>
+        ) : (
           <SheetLayout
             picture={
               <Preview
@@ -300,35 +295,26 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
               />
             }
             sheet={
-              <Sheet label={`The ${family.toUpperCase()}`}>
-                <Section id={`${family}-options`} title={family.toUpperCase()}>
-                  {edited.defs ? (
-                    <ProblemField path={[]} label="Options">
-                      <SchemaForm
-                        defs={defs}
-                        def={family}
-                        project={project}
-                        value={options}
-                        onChange={edited.set}
-                        path={[]}
-                        firstTypes={FIRST_TYPES}
-                        typeTitle="Shape"
-                        sliders
-                      />
-                    </ProblemField>
+              <OptionsContext
+                value={{ defs, blocks: edited.blocks, units: [SPEED], hasSliders: true }}
+              >
+                <Sheet label={`The ${family.toUpperCase()}`}>
+                  <Section id={`${family}-options`} title={family.toUpperCase()}>
+                    <BlockOptions
+                      family={family}
+                      typeTitle="Shape"
+                      value={options}
+                      onChange={edited.set}
+                    />
+                  </Section>
+                  {family === 'psf' ? (
+                    <PsfProperties project={project} options={shown} step={step} />
                   ) : (
-                    <Note>Reading the options of the library…</Note>
-                  )}
-                </Section>
-                {family === 'psf' ? (
-                  <PsfProperties project={project} options={shown} step={step} />
-                ) : (
-                  edited.defs && (
                     <LsfProperties project={project} name={name} options={shown} units={units} />
-                  )
-                )}
-                <UsedBy project={project} folder={folder} name={name} />
-              </Sheet>
+                  )}
+                  <UsedBy project={project} folder={folder} name={name} />
+                </Sheet>
+              </OptionsContext>
             }
           />
         )}

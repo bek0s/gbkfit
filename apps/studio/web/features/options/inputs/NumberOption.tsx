@@ -1,27 +1,44 @@
-import { withinBounds } from '@/entities/library/schema';
+import { rangeOfNumber, withinBounds } from '@/entities/library/schema';
+import { rangeText } from '@/shared/lib/values';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useOptionsScope } from '../context';
 import type { InputProps } from '../option';
+import type { SliderSpan } from '../sliders';
+import { NumberSlider } from './NumberSlider';
 
-// A number, in a box that says what it is while it is not given
+// A number, in a box that says what it is while it is not given, and its slider,
+// if it has one
 export function NumberOption({
   option: { title, fallback, isRequired, unset, source },
   reading: { takes },
   value,
   onChange,
-}: InputProps<'number'>) {
+  slider,
+}: InputProps<'number'> & { slider?: SliderSpan | null }) {
   const { emptyNumber = 'none' } = useOptionsScope();
-  const byDefault = typeof fallback === 'number' ? String(fallback) : null;
-  const number: unknown = Array.isArray(value) ? value[0] : value;
+  const byDefault = typeof fallback === 'number' ? fallback : undefined;
+  const given: unknown = Array.isArray(value) ? value[0] : value;
+  const number = typeof given === 'number' ? given : undefined;
+  const set = (next: number) => onChange(next === byDefault ? undefined : next);
   return (
-    <NumberInput
-      value={typeof number === 'number' ? number : undefined}
-      label={title}
-      placeholder={source ?? byDefault ?? (isRequired ? 'required' : unset ? 'auto' : emptyNumber)}
-      valid={(typed) => withinBounds(typed, takes)}
-      wide={source !== undefined}
-      onChange={(next) => onChange(next === fallback ? undefined : next)}
-      onClear={() => onChange(undefined)}
-    />
+    <>
+      <NumberInput
+        value={number}
+        label={title}
+        placeholder={
+          source ??
+          byDefault?.toString() ??
+          (isRequired ? 'required' : unset ? 'auto' : emptyNumber)
+        }
+        valid={(typed) => withinBounds(typed, takes)}
+        allowed={rangeText(rangeOfNumber(takes[0]))}
+        wide={source !== undefined}
+        onChange={set}
+        onClear={() => onChange(undefined)}
+      />
+      {slider && (
+        <NumberSlider span={slider} label={title} value={number ?? byDefault} onChange={set} />
+      )}
+    </>
   );
 }

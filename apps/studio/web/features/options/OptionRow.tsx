@@ -31,6 +31,7 @@ import { TextOption } from './inputs/TextOption';
 import { optionOf, type RowsProps } from './option';
 import { OptionLine } from './OptionLine';
 import { readingOf } from './reading';
+import { sliderOf } from './sliders';
 
 export function OptionRow({
   name,
@@ -56,7 +57,7 @@ export function OptionRow({
   // Of names: what none of them means, and those there are to choose from
   names?: { none: string; known?: string[] };
 }) {
-  const { defs, fromData } = useOptionsScope();
+  const { defs, fromData, hasSliders } = useOptionsScope();
   const reading = readingOf(node, value, defs);
   const option = optionOf({ name, node, value, path, reading, fromData, ...said });
   const given = { value, onChange };
@@ -66,8 +67,15 @@ export function OptionRow({
       return <OptionLine option={option} control={<ChoiceInput {...set} reading={reading} />} />;
     case 'switch':
       return <OptionLine option={option} control={<SwitchInput {...set} />} />;
-    case 'number':
-      return <OptionLine option={option} control={<NumberOption {...set} reading={reading} />} />;
+    case 'number': {
+      const slider = hasSliders ? sliderOf(name, node, reading.takes[0]) : null;
+      return (
+        <OptionLine
+          option={option}
+          control={<NumberOption {...set} reading={reading} slider={slider} />}
+        />
+      );
+    }
     case 'axes':
       return <OptionLine option={option} control={<AxesInput {...set} reading={reading} />} />;
     case 'numbers':

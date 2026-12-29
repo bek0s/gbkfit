@@ -12,15 +12,13 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import { MemberOptions } from '@/features/options/OptionRow';
-import { TypeRow } from '@/features/options/TypeRow';
+import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
 import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Failure, Note } from '@/shared/ui/state/Note';
-import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { NoiseExample } from './NoiseExample';
 
@@ -52,22 +50,12 @@ export function NoiseScreen({ name }: { name: string }) {
               <OptionsContext value={{ defs, blocks: edited.blocks }}>
                 <Sheet label="The noise model">
                   <Section id="noise-options" title="Noise model" note="in the unit of the data">
-                    <ProblemField path={[]} label="Options">
-                      <TypeRow
-                        title="Kind"
-                        label="The kind of the noise"
-                        family="noise"
-                        value={options}
-                        onChange={edited.set}
-                        path={[]}
-                      />
-                      <MemberOptions
-                        family="noise"
-                        path={[]}
-                        value={options}
-                        onChange={edited.set}
-                      />
-                    </ProblemField>
+                    <BlockOptions
+                      family="noise"
+                      typeTitle="Kind"
+                      value={options}
+                      onChange={edited.set}
+                    />
                   </Section>
                   <UsedBy project={project} folder="noise" name={name} />
                 </Sheet>

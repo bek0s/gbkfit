@@ -18,6 +18,8 @@ export interface OptionsScope {
   // The units that a quantity starts in, before the first that it takes, e.g.
   // that of the channels of an observation
   units?: string[];
+  // Whether its numbers have sliders too, where they can (see sliderOf)
+  hasSliders?: boolean;
 }
 
 export const OptionsContext = createContext<OptionsScope | null>(null);

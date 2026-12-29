@@ -4,7 +4,10 @@
 // their members (each of a type: its title, what it is, what a new one
 // starts with), the options of a member, the choices and bounds of an
 // option; and options as plain data (see Options). The forms made from it
-// are in SchemaForm, the rows of a sheet in OptionRows.
+// are in features/options.
+
+import type { RangeInfo } from '@/shared/api/contract';
+import { isValid } from '@/shared/lib/values';
 
 export type Schema = { [key: string]: unknown };
 export type Defs = Record<string, Schema>;
@@ -105,19 +108,12 @@ export function typesOf(
   only?: string[] | null,
 ): TypeChoice[] {
   if (!defs) return [];
-  return typesAmong(familyMembers(defs, family), family).filter(
-    (t) => !only || only.includes(t.value),
-  );
-}
-
-// The types of some members of a family (see typesOf)
-export function typesAmong(members: Schema[], family: string): TypeChoice[] {
-  // (each type once: a family can have two members of one type, e.g. of
-  // options or of a file)
+  // Each type once: a family can have two members of one, e.g. of options or
+  // of a file
   const types = new Map<string, TypeChoice>();
-  for (const m of members) {
+  for (const m of familyMembers(defs, family)) {
     const type = typeOf(m)!;
-    if (types.has(type)) continue;
+    if (types.has(type) || (only && !only.includes(type))) continue;
     types.set(type, {
       value: type,
       label: typeof m.title === 'string' ? m.title : type.replaceAll('_', ' '),
@@ -193,19 +189,24 @@ export function choicesOf(node: Schema | undefined): { value: unknown; title: st
   }));
 }
 
-// Whether a number is one an option takes, as its schema bounds it (of
-// any of its branches given)
-export function withinBounds(value: number, nodes: Schema[]): boolean {
-  if (!Number.isFinite(value)) return false;
-  return nodes.some((n) => {
-    if (n.type === 'integer' && !Number.isInteger(value)) return false;
-    if (typeof n.minimum === 'number' && value < n.minimum) return false;
-    if (typeof n.exclusiveMinimum === 'number' && value <= n.exclusiveMinimum) return false;
-    if (typeof n.maximum === 'number' && value > n.maximum) return false;
-    if (typeof n.exclusiveMaximum === 'number' && value >= n.exclusiveMaximum) return false;
-    return true;
-  });
+// The range of a number, as its schema bounds it
+export function rangeOfNumber(node: Schema): RangeInfo {
+  const bound = (key: string) => (typeof node[key] === 'number' ? node[key] : null);
+  return {
+    min: bound('exclusiveMinimum') ?? bound('minimum'),
+    max: bound('exclusiveMaximum') ?? bound('maximum'),
+    min_exclusive: bound('exclusiveMinimum') !== null,
+    max_exclusive: bound('exclusiveMaximum') !== null,
+  };
 }
+
+// Whether a number is one that an option takes, of any of its forms given
+export const withinBounds = (value: number, forms: Schema[]) =>
+  forms.some(
+    (form) =>
+      (form.type !== 'integer' || Number.isInteger(value)) &&
+      isValid(value, { range: rangeOfNumber(form) }),
+  );
 
 // A form of a member among the forms of its type, by the titles of what
 // sets it apart: the options it requires that not all of them do (e.g.
@@ -413,7 +414,7 @@ export function retyped(
 // the item all has (e.g. a Moffat PSF by its alpha), else of that which
 // the start is of (e.g. one by its FWHM); its own that the form has too,
 // and else, of those it requires, those of the start
-export function retypedAs(forms: Schema[], old: Options, start: Options): Options {
+function retypedAs(forms: Schema[], old: Options, start: Options): Options {
   const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
   const form =
     forms.find((m) => needs(m).length > 0 && needs(m).every((key) => key in old)) ??

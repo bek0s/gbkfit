@@ -127,6 +127,9 @@ export function inSentence(name: string): string {
     : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
+// What one of several is called, of the title of them all, e.g. 'PSF' of 'PSFs'
+export const singularOf = (title: string) => title.replace(/s$/, '');
+
 // The round number (1, 2 or 5 times a power of 10) at or below a positive
 // number
 export function niceBelow(x: number): number {

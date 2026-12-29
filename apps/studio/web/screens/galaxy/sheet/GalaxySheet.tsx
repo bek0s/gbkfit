@@ -82,7 +82,7 @@ import { OptionsContext } from '@/features/options/context';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { MassScales } from '@/features/parameters/MassScales';
 import { ofWorkspace } from '@/shared/api/workspace';
-import { inSentence, significant } from '@/shared/lib/format';
+import { inSentence, significant, singularOf } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -1403,8 +1403,7 @@ function AddTyped({
 
 // An item of a part within a sentence (e.g. 'selection', of 'Selections')
 function itemWord(part: PartInfo): string {
-  const title = inSentence(part.title);
-  return part.many ? title.replace(/s$/, '') : title;
+  return inSentence(part.many ? singularOf(part.title) : part.title);
 }
 
 // The start of a part of options of its own (e.g. the clouds of a disk): its
