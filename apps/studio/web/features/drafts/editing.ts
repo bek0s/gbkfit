@@ -3,11 +3,11 @@
 // useSaveBlocks) or reverted, as the head of its screen does (see
 // SaveControls).
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { isObject, type Defs, type Options } from '@/entities/library/schema';
 import { areSeveral, usersOf } from '@/entities/project/links';
 import { freeName } from '@/entities/project/names';
-import { useStudio, type SharedAnswer } from '@/entities/project/studio';
+import { useStudio } from '@/entities/project/studio';
 import {
   keys,
   useBlockPath,
@@ -18,7 +18,9 @@ import {
   useSchema,
   useUpdateBlock,
 } from '@/shared/api/queries';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { useEdits } from './history';
+import { changedElsewhere, sharedBlock, type SharedAnswer } from './questions';
 
 // The saving of the edits of a screen
 export interface Saving {
@@ -99,14 +101,14 @@ export function useEditedBlock(project: string, folder: string, name: string): E
 // started (edited), the user is asked first: to write over it, or to open
 // the screen again as they are now; it is not saved unless written over.
 // If several others use them, the user is asked where the edits go first
-// (see drafts/SharedBlockDialog): saved as new blocks, under a free
+// (see SharedBlockDialog): saved as new blocks, under a free
 // name to be typed, their screen opens in the place of this one.
 export function useSaveBlocks(
   project: string,
   blocks: { folder: string; name: string; saved: Options | undefined }[],
   edited: boolean,
 ) {
-  const { askChanged, askShared, goToNew, reopen, setUnnamed } = useStudio();
+  const { goToNew, reopen, setUnnamed } = useStudio();
   const info = useProject(project).data;
   const client = useQueryClient();
   const read = useReadBlocks(project);
@@ -125,7 +127,7 @@ export function useSaveBlocks(
     const users = usersOf(blocks, info?.links ?? []);
     if (!edited || !areSeveral(users)) return 'all';
     // (the runs of a fit can differ in their fitter, and in their values)
-    return askShared({ folder, name, users, locksRuns: isChanged && folder !== 'fitters' });
+    return sharedBlock.ask({ folder, name, users, locksRuns: isChanged && folder !== 'fitters' });
   };
 
   const saveHere = async (contents: (Options | undefined)[]) => {
@@ -135,7 +137,7 @@ export function useSaveBlocks(
         (file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]),
       )
     ) {
-      const answer = await askChanged();
+      const answer = await changedElsewhere.ask(null);
       if (answer === 'reload') {
         // (one that is gone is not shown as it was)
         for (const file of files)
@@ -189,19 +191,3 @@ export function useSaveBlocks(
 // Whether two contents are the same, whatever the order of their options
 export const same = (a: Options | undefined, b: Options | undefined) =>
   hashKey([a]) === hashKey([b]);
-
-// Whether a screen has edits not saved: leaving it (another screen, or
-// the page) asks first
-export function useUnsaved(unsaved: boolean) {
-  const { setUnsaved } = useStudio();
-  useEffect(() => {
-    setUnsaved(unsaved);
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      setUnsaved(false);
-    };
-  }, [unsaved, setUnsaved]);
-}

@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import { isObject, type Defs, type Options } from '@/entities/library/schema';
 import { lackingOf, withDefaults } from '@/entities/parameter/params';
-import { same, useSaveBlocks, useUnsaved } from '@/features/drafts/editing';
+import { same, useSaveBlocks } from '@/features/drafts/editing';
 import { useEdits } from '@/features/drafts/history';
 import {
   useBlockPath,
@@ -17,6 +17,7 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import { hasError } from '@/shared/lib/problems';
+import { useUnsaved } from '@/shared/lib/unsaved';
 
 interface LensState {
   options: Options;

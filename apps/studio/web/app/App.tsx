@@ -8,7 +8,7 @@ import { overviewOf, type Screen } from '@/entities/project/navigation';
 import { groupOf, kindOf } from '@/entities/project/sections';
 import { useStudio } from '@/entities/project/studio';
 import { Adding } from '@/features/blocks/NewBlock';
-import { AskShared } from '@/features/drafts/SharedBlockDialog';
+import { SaveQuestions } from '@/features/drafts/SaveQuestions';
 import { CompareOverview } from '@/screens/compare/CompareOverview';
 import { CompareScreen } from '@/screens/compare/CompareScreen';
 import { Dataset, NewDataset } from '@/screens/dataset/DatasetScreen';
@@ -71,7 +71,7 @@ function Layout() {
         </main>
         <StatusBar connection={connection} />
         <Adding />
-        <AskShared />
+        {project !== null && <SaveQuestions project={project} />}
         <GoTo onSettings={openSettings} />
         {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       </div>

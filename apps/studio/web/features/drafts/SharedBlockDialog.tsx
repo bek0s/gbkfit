@@ -5,21 +5,21 @@
 import { isGoing, runsOf } from '@/entities/fit/runs';
 import type { Block } from '@/entities/project/links';
 import { countsText, kindOf } from '@/entities/project/sections';
-import { useStudio, type Sharing } from '@/entities/project/studio';
 import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { Button, Named } from '@/shared/ui/button/buttons';
 import { Dialog, DialogList } from '@/shared/ui/overlay/overlays';
+import type { SharedAnswer, SharedBlock } from './questions';
 
-export function AskShared() {
-  const { project, sharing } = useStudio();
-  return (
-    project !== null && sharing !== null && <SharedDialog project={project} sharing={sharing} />
-  );
-}
-
-function SharedDialog({ project, sharing }: { project: string; sharing: Sharing }) {
-  const { folder, name, users, locksRuns, answer } = sharing;
+export function SharedBlockDialog({
+  project,
+  block: { folder, name, users, locksRuns },
+  onAnswer,
+}: {
+  project: string;
+  block: SharedBlock;
+  onAnswer: (answer: SharedAnswer | null) => void;
+}) {
   const kind = inSentence(kindOf(folder));
   const stateOf = useFitStates(project, users, locksRuns);
   return (
@@ -29,7 +29,7 @@ function SharedDialog({ project, sharing }: { project: string; sharing: Sharing 
           <Named>{name}</Named> is used by {countsText(users)}
         </>
       }
-      onClose={() => answer(null)}
+      onClose={() => onAnswer(null)}
     >
       <div className="dialog-form">
         <p>
@@ -45,9 +45,9 @@ function SharedDialog({ project, sharing }: { project: string; sharing: Sharing 
           }))}
         />
         <div className="dialog-actions">
-          <Button onClick={() => answer(null)}>Cancel</Button>
-          <Button onClick={() => answer('new')}>Save as new {kind}</Button>
-          <Button kind="primary" onClick={() => answer('all')}>
+          <Button onClick={() => onAnswer(null)}>Cancel</Button>
+          <Button onClick={() => onAnswer('new')}>Save as new {kind}</Button>
+          <Button kind="primary" onClick={() => onAnswer('all')}>
             Save in all {users.length}
           </Button>
         </div>

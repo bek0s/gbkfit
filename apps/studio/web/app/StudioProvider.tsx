@@ -1,8 +1,7 @@
 // What keeps the state that the parts of the Studio share (see
 // project/studio). The address follows the project and the screen (see
 // project/navigation), and opens them. Leaving a screen whose edits are
-// not saved asks first, in a dialog; so does saving over what changed
-// elsewhere.
+// not saved asks first, in a dialog.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   blockNow,
@@ -17,17 +16,10 @@ import {
 } from '@/entities/project/memory';
 import { changeMemory, memoryNow, useMemory } from '@/entities/project/memoryStore';
 import { address, parseAddress, sameScreen, type Screen } from '@/entities/project/navigation';
-import {
-  StudioContext,
-  type ChangedAnswer,
-  type Searched,
-  type SharedAnswer,
-  type SharedBlock,
-  type Sharing,
-  type Studio,
-} from '@/entities/project/studio';
+import { StudioContext, type Searched, type Studio } from '@/entities/project/studio';
 import { useProjects } from '@/shared/api/queries';
 import { workspace } from '@/shared/api/workspace';
+import { forgetUnsaved, hasUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/buttons';
 import { forgetRefused, refusedNow } from '@/shared/ui/field/refused';
 import { Dialog } from '@/shared/ui/overlay/overlays';
@@ -62,15 +54,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // (the screen has edits not saved, or numbers typed that no field can
   // take: what leaves it is asked first, and done once the user leaves)
-  const unsaved = useRef(false);
-  const loses = () => unsaved.current || refusedNow().length > 0;
+  const loses = () => hasUnsaved() || refusedNow().length > 0;
   const lose = () => {
-    unsaved.current = false;
+    forgetUnsaved();
     forgetRefused();
   };
-  const setUnsaved = useCallback((value: boolean) => {
-    unsaved.current = value;
-  }, []);
   const [asking, setAsking] = useState<{ leave: () => void } | null>(null);
   const leaving = useCallback((leave: () => void) => {
     if (!loses()) leave();
@@ -81,32 +69,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     lose();
     setScreenKey((key) => key + 1);
   }, []);
-
-  const [changed, setChanged] = useState<{ answer: (answer: ChangedAnswer | null) => void } | null>(
-    null,
-  );
-  const askChanged = useCallback(
-    () => new Promise<ChangedAnswer | null>((answer) => setChanged({ answer })),
-    [],
-  );
-  const answerChanged = (answer: ChangedAnswer | null) => {
-    setChanged(null);
-    changed?.answer(answer);
-  };
-  const [sharing, setSharing] = useState<Sharing | null>(null);
-  const askShared = useCallback(
-    (block: SharedBlock) =>
-      new Promise<SharedAnswer | null>((resolve) =>
-        setSharing({
-          ...block,
-          answer: (answer) => {
-            setSharing(null);
-            resolve(answer);
-          },
-        }),
-      ),
-    [],
-  );
 
   // (back and forward ask first too: until the user leaves, the address
   // goes back to the screen, an entry after the one asked for; leaving
@@ -282,10 +244,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       movedProject,
       movedBlock,
       renamedTo,
-      setUnsaved,
-      askChanged,
-      askShared,
-      sharing,
       reopen,
     }),
     [
@@ -308,10 +266,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       movedProject,
       movedBlock,
       renamedTo,
-      setUnsaved,
-      askChanged,
-      askShared,
-      sharing,
       reopen,
     ],
   );
@@ -332,23 +286,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
                 }}
               >
                 Leave
-              </Button>
-            </div>
-          </div>
-        </Dialog>
-      )}
-      {changed && (
-        <Dialog title="Changed elsewhere" onClose={() => answerChanged(null)}>
-          <div className="dialog-form">
-            <p>
-              It was changed in another tab or program after you opened it. Reload drops your edits;
-              Overwrite drops the other changes.
-            </p>
-            <div className="dialog-actions">
-              <Button onClick={() => answerChanged(null)}>Cancel</Button>
-              <Button onClick={() => answerChanged('reload')}>Reload</Button>
-              <Button kind="danger" onClick={() => answerChanged('overwrite')}>
-                Overwrite
               </Button>
             </div>
           </div>

@@ -16,7 +16,6 @@ import { forRender } from '@/entities/parameter/params';
 import { useStudio } from '@/entities/project/studio';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { useUnsaved } from '@/features/drafts/editing';
 import {
   RenderLabel,
   useComponentTypes,
@@ -27,6 +26,7 @@ import {
 import { ofWorkspace } from '@/shared/api/workspace';
 import { problemText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { Tabs } from '@/shared/ui/view/views';

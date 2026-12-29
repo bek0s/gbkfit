@@ -4,7 +4,6 @@
 // blocks/NewBlock), and what is being searched (see
 // frame/GoTo). What keeps it is app/StudioProvider.
 import { createContext, useContext } from 'react';
-import type { Block } from './links';
 import type { Opened } from './memory';
 import type { Screen } from './navigation';
 import type { SectionKey } from './sections';
@@ -64,35 +63,9 @@ export interface Studio {
   // The name that a block no longer among those of its folder (names) has
   // now, if it was renamed (null: it was not, or is gone)
   renamedTo: (folder: string, name: string, names: string[]) => string | null;
-  // Whether the screen has edits not saved, which leaving it asks about
-  // (see useUnsaved)
-  setUnsaved: (unsaved: boolean) => void;
-  // Ask what to do with edits whose block changed elsewhere since they
-  // started (null: nothing, the dialog was closed)
-  askChanged: () => Promise<ChangedAnswer | null>;
-  // Ask where to save the edits of a block that several others use (see
-  // drafts/SharedBlockDialog; null: nowhere, the dialog was closed); and
-  // what is asked now (null: nothing)
-  askShared: (block: SharedBlock) => Promise<SharedAnswer | null>;
-  sharing: Sharing | null;
   // Open the screen again, without its edits
   reopen: () => void;
 }
-
-export type ChangedAnswer = 'reload' | 'overwrite';
-
-// A block that is saved, what uses it, and whether the save changes the data
-// or the model of their fits, which those with results then cannot run
-// again
-export interface SharedBlock extends Block {
-  users: Block[];
-  locksRuns: boolean;
-}
-
-// (in all that use it, or as a new block)
-export type SharedAnswer = 'all' | 'new';
-
-export type Sharing = SharedBlock & { answer: (answer: SharedAnswer | null) => void };
 
 export const StudioContext = createContext<Studio | null>(null);
 

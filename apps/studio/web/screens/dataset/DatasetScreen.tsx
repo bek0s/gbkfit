@@ -43,11 +43,12 @@ import {
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { typesOf, type Defs } from '@/entities/library/schema';
-import { useStudio, type SharedAnswer } from '@/entities/project/studio';
+import { useStudio } from '@/entities/project/studio';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
-import { useSaveBlocks, useUnsaved } from '@/features/drafts/editing';
+import { useSaveBlocks } from '@/features/drafts/editing';
+import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import {
   useBlockPath,
@@ -61,6 +62,7 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
+import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import type { Region } from '@/shared/map/MapView';
 import { BarButton, Button } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';
@@ -104,7 +106,7 @@ const NOTHING: Draft = { items: {}, spectral: NO_SPECTRAL, edits: NO_EDITS };
 // A new dataset
 
 export function NewDataset() {
-  const { project, go, setUnsaved } = useStudio();
+  const { project, go } = useStudio();
   const root = project ?? '.';
   const taken = useProject(project).data?.pieces.datasets ?? [];
   const older = useOlder();
@@ -123,7 +125,7 @@ export function NewDataset() {
   const trimmed = name.trim();
   const commit = useCommit(root, editor, async (content) => {
     await create.mutateAsync({ folder: 'datasets', name: trimmed, content });
-    setUnsaved(false);
+    forgetUnsaved();
     go({ kind: 'block', folder: 'datasets', name: trimmed });
   });
   const nameProblems: Problem[] =
