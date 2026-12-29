@@ -14,15 +14,18 @@ export function significant(value: number, digits: number): string {
   return String(Number(value.toPrecision(digits)));
 }
 
-// The same to be read, not typed: with a minus sign as wide as a digit
+// The text of a number with a minus sign as wide as a digit
+const withMinus = (text: string) => text.replace(/^-/, '−');
+
+// The same to be read, not typed
 export function readable(value: number, digits: number): string {
-  return significant(value, digits).replace(/^-/, '−');
+  return withMinus(significant(value, digits));
 }
 
 // The same to 3 digits, or whole from 1000: for a readout of several
 export function short(value: number): string {
   const size = Math.abs(value);
-  return size >= 1000 && size < 1e6 ? value.toFixed(0) : readable(value, 3);
+  return size >= 1000 && size < 1e6 ? withMinus(value.toFixed(0)) : readable(value, 3);
 }
 
 // The numbers of a few axes: one, if all are the same, e.g. '6', or each, e.g.

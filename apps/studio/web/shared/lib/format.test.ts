@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axesText, channelCoordinate, fitted, significant } from './format';
+import { axesText, channelCoordinate, fitted, short, significant } from './format';
 
 describe('numbers to a few significant digits', () => {
   it('are written plainly, or with an exponent when very small or large', () => {
@@ -9,6 +9,15 @@ describe('numbers to a few significant digits', () => {
     expect(significant(-0.0005, 3)).toBe('-5e-4');
     expect(significant(2.5e7, 3)).toBe('2.5e7');
     expect(significant(0, 3)).toBe('0');
+  });
+});
+
+describe('a number of a readout', () => {
+  it('has 3 digits, or is whole from 1000, with one minus sign', () => {
+    expect(short(0.0123456)).toBe('0.0123');
+    expect(short(1234.5)).toBe('1235');
+    expect(short(-12.345)).toBe('−12.3');
+    expect(short(-1234.4)).toBe('−1234');
   });
 });
 
