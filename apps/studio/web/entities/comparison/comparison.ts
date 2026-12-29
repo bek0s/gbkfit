@@ -2,9 +2,10 @@
 // the results of fits side by side, of one dataset or of several. Its
 // options: runs, the runs whose best fits it compares, by their folders
 // relative to the project (e.g. 'runs/disk/2'). The data that each fitted
-// are those of its run (see the server's /fitted).
+// are those of its run (see EndedRun).
 import { isObject, type Options } from '@/entities/library/schema';
-import { blockPath, usePieces, useProject, type useFittedRuns } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
+import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 
 // The runs of the options of a comparison (none yet: nothing)
 export function comparedRuns(options: unknown): string[] {
@@ -74,13 +75,11 @@ export function runFileName(setup: string, number: number): string {
   return `${setup.replace(/\//g, '-')}-run${number}`;
 }
 
-// A run of a fit of a project, as the server says it (see /fitted)
-export type FittedRun = NonNullable<ReturnType<typeof useFittedRuns>['data']>[number];
-
 // The datasets that a run fitted, by name (one in place, in its setup, by
-// that of the setup), each with the index of its observation
-export function datasetsOf(run: FittedRun): { observation: number; name: string }[] {
-  return run.datasets.map(({ observation, name }) => ({
+// that of the setup), each with the index of its observation (none of one
+// that has not ended)
+export function datasetsOf(run: AnyRun): { observation: number; name: string }[] {
+  return ('datasets' in run ? run.datasets : []).map(({ observation, name }) => ({
     observation,
     name: name ?? `the data of ${run.setup}`,
   }));
@@ -88,12 +87,13 @@ export function datasetsOf(run: FittedRun): { observation: number; name: string 
 
 // The dataset that a run fitted alone (null: a joint fit of several): the
 // χ² and the BIC of two runs compare if it is the same
-export function onlyDataset(run: FittedRun): string | null {
-  return run.datasets.length === 1 ? datasetsOf(run)[0].name : null;
+export function onlyDataset(run: AnyRun): string | null {
+  const datasets = datasetsOf(run);
+  return datasets.length === 1 ? datasets[0].name : null;
 }
 
 // The names of the datasets that runs fitted, once each
-export function datasetNames(runs: FittedRun[]): string[] {
+export function datasetNames(runs: AnyRun[]): string[] {
   return [...new Set(runs.flatMap((run) => datasetsOf(run).map(({ name }) => name)))];
 }
 

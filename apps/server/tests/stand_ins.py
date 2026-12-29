@@ -1,7 +1,7 @@
 """
 Stand-ins for what is slow or cannot be told when to end: what renders,
-in the process of the tests, and what runs the jobs, whose processes end
-when a test says so.
+in the process of the tests, and what runs the fits and the
+preparations, whose processes end when a test says so.
 """
 
 import asyncio

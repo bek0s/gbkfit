@@ -2,10 +2,9 @@
 // of several fits): to change it in all of them, or to save it as a new
 // one, which leaves them as they are. They are listed, with what becomes
 // of the runs of the fits.
-import { isGoing, runsOf } from '@/entities/fit/runs';
 import { countsText, kindOf } from '@/entities/project/blockKinds';
-import type { Reference } from '@/entities/project/links';
-import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '@/shared/api/queries';
+import { useRuns } from '@/entities/run/queries';
+import { hasResult, isGoing } from '@/entities/run/states';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
@@ -23,7 +22,7 @@ export function SharedBlockDialog({
   onAnswer: (answer: SharedAnswer | null) => void;
 }) {
   const kind = inSentence(kindOf(folder).one);
-  const stateOf = useFitStates(project, users, locksRuns);
+  const stateOf = useFitStates(project, locksRuns);
   return (
     <FormDialog
       title={
@@ -52,31 +51,16 @@ export function SharedBlockDialog({
   );
 }
 
-// Whether each of the fits among the users has results, in words ('' until
-// known), and if the save locks its runs, that it cannot run again (see
-// useSharedChanges: its runs share their data and their model)
-function useFitStates(
-  project: string,
-  users: Reference[],
-  locksRuns: boolean,
-): (fit: string) => string {
-  const info = useProject(project).data;
-  const jobs = useJobs().data ?? [];
-  const running = useRunningPaths();
-  const fits = users
-    .filter((user) => user.folder === 'setups')
-    .map(({ name }) => ({
-      name,
-      runs: runsOf(info?.runs ?? [], jobs, running, name, info?.files?.setups?.[name] ?? ''),
-    }));
-  const results = useRunsWithResults(
-    fits.flatMap(({ runs }) => runs.flatMap(({ run }) => run ?? [])),
-  );
+// Whether a fit has results, in words ('' until known), and if the save
+// locks its runs, that it cannot run again (see useSharedChanges: its runs
+// share their data and their model)
+function useFitStates(project: string, locksRuns: boolean): (fit: string) => string {
+  const all = useRuns(project);
   return (name) => {
-    const runs = fits.find((fit) => fit.name === name)?.runs ?? [];
+    if (all === undefined) return '';
+    const runs = all.filter((run) => run.setup === name);
     const going = runs.some(isGoing);
-    const known = runs.map(({ run }) => (run === null ? false : results.get(run)));
-    if (!going && !known.includes(true)) return known.includes(undefined) ? '' : 'no results yet';
+    if (!going && !runs.some(hasResult)) return 'no results yet';
     return `${going ? 'running' : 'has results'}${locksRuns ? ': cannot run again' : ''}`;
   };
 }

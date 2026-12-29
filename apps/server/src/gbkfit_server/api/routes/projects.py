@@ -49,21 +49,17 @@ def create_project(server: ServerDep, request: ProjectRequest) -> ProjectInfo:
 
 @router.get('/projects/{path:path}')
 def project(server: ServerDep, path: str) -> ProjectInfo:
-    """
-    Return a project: its pieces, setups and runs, which are followed
-    from then on (see events).
-    """
-    overview = project_overview(server.workspace, path)
-    server.watch.watch(path)
-    return ProjectInfo.model_validate(overview, from_attributes=True)
+    """Return a project: its pieces and setups."""
+    return ProjectInfo.model_validate(
+        project_overview(server.workspace, path), from_attributes=True)
 
 
 @router.patch('/projects/{path:path}')
 def rename_project(
         server: ServerDep, path: str, request: ProjectRename) -> ProjectInfo:
     """
-    Move a project to another folder of the workspace; not while jobs of
-    it are queued, or a run of it is running.
+    Move a project to another folder of the workspace; not while a run
+    or a preparation of it waits or is running.
     """
     with idle(server, path):
         renamed = project_folders.rename_project(
@@ -75,7 +71,7 @@ def rename_project(
 def delete_project(server: ServerDep, path: str) -> None:
     """
     Delete a project and all its files (its data and runs too); not
-    while jobs of it are queued, or a run of it is running.
+    while a run or a preparation of it waits or is running.
     """
     with idle(server, path):
         project_folders.delete_project(server.workspace, path)
@@ -86,7 +82,7 @@ def migrate_project(server: ServerDep, request: ProjectRequest) -> str:
     """
     Update a project made with an older GBKFIT to the current format, in
     place; return the path of a copy of it as it was, made beside it.
-    Not while jobs of it are queued, or a run of it is running.
+    Not while a run or a preparation of it waits or is running.
     """
     with idle(server, request.path):
         return project_folders.migrate_project(

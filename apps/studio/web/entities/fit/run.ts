@@ -3,11 +3,12 @@
 // data.
 import { useMemo } from 'react';
 import { isObject } from '@/entities/library/schema';
-import { useFileText, usePiece, useRun } from '@/shared/api/queries';
+import { isGoing, signOf, type Signed } from '@/entities/run/states';
+import type { AnyRun } from '@/shared/api/contract';
+import { useFileText, usePiece, useManifest } from '@/shared/api/queries';
 import { useReports, type Report } from './progress';
 import { itemsOf, type Options } from './recipe';
 import type { FitResult } from './result';
-import { runState, useResultGlance, type RunEntry } from './runs';
 import { stoppedText } from './time';
 
 // An observation of a fit: its name (that in the fit, else that of its
@@ -18,15 +19,13 @@ export interface FitObservation {
 }
 
 export interface FitRun {
-  entry: RunEntry;
-  // (its folder; null: it waits)
-  run: string | null;
-  state: ReturnType<typeof runState>;
+  // It among the runs of its fit, and its folder
+  entry: AnyRun;
+  run: string;
+  state: Signed;
   isRunning: boolean;
   // (its files on their way, so that what it has is not known yet)
   isReading: boolean;
-  created: string | null;
-  updated: string | null;
   // (changes as its files do)
   version: string;
   products: Product[];
@@ -47,7 +46,7 @@ export interface FitRun {
   stopped: string | null;
 }
 
-type Product = NonNullable<ReturnType<typeof useRun>['data']>['products'][number];
+type Product = NonNullable<ReturnType<typeof useManifest>['data']>['products'][number];
 
 // The recipe of a run that starts at its best fit, the solution of its
 // result (fit/restart.yaml); of one that is still to write it, at the
@@ -65,19 +64,17 @@ export function observationType(options: Options | null | undefined): string | n
   return typeof options?.type === 'string' ? options.type : null;
 }
 
-export function useFitRun(entry: RunEntry | null): FitRun | null {
+export function useFitRun(entry: AnyRun | null): FitRun | null {
   const run = entry?.run ?? null;
-  const manifest = useRun(run).data;
-  const glance = useResultGlance(run);
+  const manifest = useManifest(run).data;
   const products = manifest?.products ?? [];
   const pathOf = (kind: string) => {
     const product = products.find((p) => p.kind === kind);
     return product ? `${run}/${String(product.path)}` : null;
   };
   const version = manifest?.updated ?? '';
-  const state = entry && runState(entry, manifest?.status, glance);
-  const isRunning = state?.state === 'running' || state?.state === 'queued';
-  const isStopped = state !== null && ['stopped', 'interrupted', 'paused'].includes(state.state);
+  const isRunning = entry !== null && isGoing(entry);
+  const isStopped = entry?.state === 'stopped' || entry?.state === 'paused';
   const text = useFileText(isRunning ? null : pathOf('fit_result'), false, version);
   const result = useMemo(
     () => (text.data ? (JSON.parse(text.data) as FitResult) : null),
@@ -93,18 +90,15 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
     version,
   );
   const observations = useObservations(run, pathOf('setup'), best);
-  if (!entry || !state) return null;
+  if (entry === null || run === null) return null;
   return {
     entry,
     run,
-    state,
+    state: signOf(entry),
     isRunning,
     isReading:
       !isRunning &&
-      run !== null &&
       (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
-    created: manifest?.created ?? entry.job?.created ?? null,
-    updated: manifest?.updated ?? null,
     version,
     products,
     pathOf,

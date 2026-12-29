@@ -4,8 +4,6 @@ parts of its model.
 """
 
 import io
-import pathlib
-import time
 
 import numpy as np
 import pytest
@@ -13,7 +11,7 @@ from astropy.io import fits
 
 from gbkfit.config import FORMAT_VERSION
 
-from builders import write_data, write_pair
+from builders import write_data, write_pair, write_run_of
 
 
 def test_a_setup_is_observed_with_the_notes_of_its_evaluation(
@@ -202,22 +200,11 @@ def test_a_setup_is_observed_as_its_file_has_it(client, setup):
     assert [a['kind'] for a in observed['arrays']] == ['model']
 
 
-def test_an_older_file_is_observed_in_the_current_format(client, root, setup):
+def test_an_older_file_is_observed_in_the_current_format(client, root):
     # E.g. the best fit of an older run, of a version before the
     # project: a whole configuration, migrated as it is read
-    job = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
-        mode='model', config=setup, profile_iters=0))).json()
-    for _ in range(600):
-        job = client.get(f"/api/v1/jobs/{job['id']}").json()
-        if job['state'] not in ('queued', 'running'):
-            break
-        time.sleep(0.1)
-    assert job['state'] == 'complete', job['output']
-    config = pathlib.Path(root, job['run'], 'config.yaml')
-    older = config.read_text(encoding='utf-8').replace(
-        f'version: {FORMAT_VERSION}', f'version: {FORMAT_VERSION - 1}', 1)
-    config.write_text(older, encoding='utf-8')
+    run = write_run_of(root, 'disk', 1, version=FORMAT_VERSION - 1)
     observed = client.post('/api/v1/views/setup-observed', json=dict(
-        path=f"{job['run']}/config.yaml", observation=0))
+        path=f'{run}/config.yaml', observation=0))
     assert observed.status_code == 200, observed.text
     assert [a['kind'] for a in observed.json()['arrays']] == ['model']

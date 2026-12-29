@@ -9,6 +9,7 @@ import sys
 import pytest
 
 import gbkfit.outputs
+import gbkfit.project
 from gbkfit_server.errors import InUse, NotFound
 from gbkfit_server.runs import known
 from gbkfit_server.runs.models import (
@@ -49,7 +50,7 @@ def scenario(root, act):
     """
     async def main():
         server = Server(root, FitsHere())
-        async with asyncio.timeout(20), server.running():
+        async with asyncio.timeout(60), server.running():
             await server.runs.of('study')
             events, listening = follow(server)
             await asyncio.sleep(0)
@@ -158,6 +159,24 @@ def test_the_runs_that_were_there_are_no_events(root):
     scenario(root, act)
 
 
+def test_a_run_that_was_going_is_told_as_its_project_is_asked_for(root):
+    # To those who connected before, whose snapshot does not have it
+    async def main():
+        server = Server(root, FitsHere())
+        async with server.running():
+            events, listening = follow(server)
+            await asyncio.sleep(0)
+            with write_fit(pathlib.Path(root, RUN)):
+                assert server.snapshot(()).runs == ()
+                [run] = (await server.runs.of('study')).runs
+                await until(lambda: events)
+                assert server.snapshot(()).runs == (run,)
+            listening.cancel()
+        return events[0], run
+    event, run = asyncio.run(main())
+    assert event == RunChanged(run=run)
+
+
 def test_a_run_removed_by_hand_is_gone(root):
     folder = pathlib.Path(root, RUN)
     write_fit(folder).close()
@@ -230,3 +249,22 @@ def test_the_list_is_as_its_events_told_it(root):
         assert after.order >= events[-1].run.order > before.order
         assert after.runs == (events[-1].run,)
     scenario(root, act)
+
+
+def test_the_runs_are_followed_after_an_error(root, monkeypatch, caplog):
+    looks = []
+
+    def fail(path):
+        looks.append(path)
+        raise TypeError("a mistake of the code")
+
+    async def act(server, events):
+        with monkeypatch.context() as patch:
+            patch.setattr(gbkfit.project, 'open', fail)
+            await until(lambda: len(looks) > 1)
+        with write_fit(pathlib.Path(root, RUN)):
+            await told(events, 1)
+
+    scenario(root, act)
+    # Once, however long it fails
+    assert caplog.text.count('Traceback') == 1

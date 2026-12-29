@@ -81,8 +81,8 @@ export function RunStatistics({
     ['Time', result ? duration(result.time) : null],
     ['Errors', result && errorsFrom(result)],
     ['Fitter', fitter],
-    ['Started', run.created && when(run.created)],
-    ['Ended', run.updated && !run.isRunning ? when(run.updated) : null],
+    ['Started', 'created' in run.entry ? when(run.entry.created) : null],
+    ['Ended', 'updated' in run.entry ? when(run.entry.updated) : null],
     ['Folder', run.run],
   ];
   const note = result && errorsNote(result, isStopped);

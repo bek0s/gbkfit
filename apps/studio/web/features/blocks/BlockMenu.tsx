@@ -7,17 +7,18 @@
 // too). The head of the screen of a block has its name, which a click
 // renames, and its menu, of an icon at the end of the actions of the
 // screen.
+import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
 import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
 import { blockMoved, go, usePlace } from '@/entities/project/place';
+import { fitMoved, useRunsOf } from '@/entities/run/queries';
 import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import {
   useBlockPath,
   useCopyBlock,
   useDeleteBlock,
-  useProject,
   useReferences,
   useRenameBlock,
 } from '@/shared/api/queries';
@@ -246,6 +247,7 @@ export function NameInput(props: RenameProps) {
 // The state of a name being renamed: as typed, the error of the rename
 // (if any), and the props of its input
 function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
+  const client = useQueryClient();
   const rename = useRenameBlock(project);
   const [typed, setTyped] = useState(name);
   // (let go by Escape, or kept: not kept again by the blur that follows)
@@ -272,6 +274,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
         onSuccess: () => {
           dropped.current = true;
           onDone();
+          if (folder === 'setups') fitMoved(client, project, name, next);
           blockMoved({ folder, name }, next);
         },
       },
@@ -317,6 +320,7 @@ export function NamedList({ names }: { names: string[] }) {
 }
 
 function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
+  const client = useQueryClient();
   const remove = useDeleteBlock(project);
   const references = useReferences(path);
   // (not the comparisons of its fits, whose runs keep what they fitted)
@@ -324,16 +328,17 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const isMixed = named.some((block) => block.folder !== named[0].folder);
   const what = inSentence(BLOCK_KINDS[folder].one);
   // (of a fit: its runs, by their folders, which it asks about)
-  const allRuns = useProject(project).data?.runs ?? [];
-  const runs =
-    folder === 'setups' ? allRuns.filter((run) => run.setup === name).map((run) => run.path) : [];
+  const isFit = folder === 'setups';
+  const ofFit = useRunsOf(project, name);
+  const runs = isFit ? (ofFit ?? []).map(({ run }) => run) : [];
   const comparing = useComparing(project, runs);
-  const deleteWith = (gone: string[]) =>
+  const deleteIt = (withRuns: boolean) =>
     remove.mutate(
-      { path, runs: gone },
+      { path, runs: withRuns },
       {
         onSuccess: () => {
           onClose();
+          if (withRuns) fitMoved(client, project, name, null);
           blockMoved({ folder, name }, null);
         },
       },
@@ -347,16 +352,16 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
       }
       action={runs.length > 0 ? 'Delete with runs' : 'Delete'}
       kind="danger"
-      disabled={references.isPending || remove.isPending}
+      disabled={references.isPending || (isFit && ofFit === undefined) || remove.isPending}
       error={remove.error}
       others={
         runs.length > 0 && (
-          <Button disabled={remove.isPending} onClick={() => deleteWith([])}>
+          <Button disabled={remove.isPending} onClick={() => deleteIt(false)}>
             Delete, keep runs
           </Button>
         )
       }
-      onSubmit={() => deleteWith(runs)}
+      onSubmit={() => deleteIt(runs.length > 0)}
       onClose={onClose}
     >
       {named.length > 0 && (

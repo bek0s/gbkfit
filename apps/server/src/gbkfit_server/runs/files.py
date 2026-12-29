@@ -268,9 +268,11 @@ def _data_revision(recipe: Mapping[str, Any] | None) -> str | None:
     """Return the revision of the data of a recipe (see EndedRun)."""
     if recipe is None:
         return None
-    text = json.dumps(
-        [recipe.get('datasets'), recipe.get('likelihoods')],
-        sort_keys=True, default=str)
+    # One piece alone is the same as a list of it
+    sections = [
+        section if isinstance(section, list) else [section]
+        for section in (recipe.get('datasets'), recipe.get('likelihoods'))]
+    text = json.dumps(sections, sort_keys=True, default=str)
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 

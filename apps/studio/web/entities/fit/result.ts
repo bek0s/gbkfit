@@ -3,6 +3,7 @@
 // the limits that they ended at, and what is said of them in words.
 import { isObject } from '@/entities/library/schema';
 import { elementAt, keyName } from '@/entities/parameter/params';
+import type { FitWarning } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 
 interface Solution {
@@ -27,14 +28,6 @@ interface Solution {
     scaled?: boolean;
     raw_std?: Record<string, number | null>;
   } | null;
-}
-
-// Something wrong with a result, in a line, and the free parameters that
-// it is about, if of some (see the library's FitWarning)
-export interface FitWarning {
-  kind: 'no_light' | 'not_converged' | 'not_minimum' | 'unconstrained' | 'limits';
-  message: string;
-  elements: string[];
 }
 
 export interface FitResult {
@@ -126,7 +119,7 @@ export function warningsOf(result: FitResult): FitWarning[] {
       ? []
       : [
           {
-            kind: 'not_converged' as const,
+            kind: 'not_converged',
             message: `it did not converge: ${result.message}`,
             elements: [],
           },
@@ -135,7 +128,7 @@ export function warningsOf(result: FitResult): FitWarning[] {
       ? []
       : [
           {
-            kind: 'unconstrained' as const,
+            kind: 'unconstrained',
             message: `the data do not constrain ${unconstrained.join(', ')}`,
             elements: unconstrained,
           },
@@ -144,28 +137,13 @@ export function warningsOf(result: FitResult): FitWarning[] {
       ? []
       : [
           {
-            kind: 'limits' as const,
+            kind: 'limits',
             message: `at a limit: ${at_bounds.join(', ')}`,
             elements: at_bounds,
           },
         ]),
   ];
 }
-
-// The worst of what is wrong with a result, in a few words, and how much
-// more is (null: nothing)
-export function warnedText(warnings: FitWarning[]): string | null {
-  if (warnings.length === 0) return null;
-  return `${WARNED[warnings[0].kind]}${warnings.length > 1 ? ` +${warnings.length - 1}` : ''}`;
-}
-
-const WARNED: Record<FitWarning['kind'], string> = {
-  no_light: 'no light on the data',
-  not_converged: 'not converged',
-  not_minimum: 'not at a minimum',
-  unconstrained: 'not constrained',
-  limits: 'at a limit',
-};
 
 // The value that a free parameter of a result started from (null: it had
 // none, or its fitter, a sampler, does not start from it)

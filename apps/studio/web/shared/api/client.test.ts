@@ -58,17 +58,17 @@ test('an error of the server has its type and its message', async () => {
       headers: { 'Content-Type': 'application/problem+json' },
     }),
   );
-  const error = await call('get', '/jobs').catch((reason: unknown) => reason);
+  const error = await call('get', '/projects').catch((reason: unknown) => reason);
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ message: 'it runs', info });
 });
 
 test('an error of what stands before the server has its status', async () => {
   answering(new Response('<html>', { status: 502, statusText: 'Bad Gateway' }));
-  await expect(call('get', '/jobs')).rejects.toThrow('502 Bad Gateway');
+  await expect(call('get', '/projects')).rejects.toThrow('502 Bad Gateway');
 });
 
 test('no answer is said in words of the page', async () => {
   answering(new TypeError('Failed to fetch'));
-  await expect(call('get', '/jobs')).rejects.toThrow('Not connected to the server');
+  await expect(call('get', '/projects')).rejects.toThrow('Not connected to the server');
 });

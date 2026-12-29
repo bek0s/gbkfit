@@ -1,23 +1,20 @@
 """
-What a project has: its pieces, setups and runs, and how they name each
-other (see ProjectOverview).
+What a project has: its pieces and setups, and how they name each other
+(see ProjectOverview).
 """
 
 import dataclasses
 import datetime
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
-import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
 
 from .comparisons import comparison_links
 from .piece_files import STUDIO_PIECES, PieceReference, piece_names, piece_path
-from .run_folders import run_status
 from .text_files import read_yaml_quietly
 from .workspace import Workspace
 
@@ -26,7 +23,6 @@ __all__ = [
     'PieceLink',
     'ProjectInfo',
     'ProjectOverview',
-    'ProjectRun',
     'SetupPair',
     'project_overview'
 ]
@@ -52,42 +48,26 @@ class SetupPair(BaseModel):
     dataset: str
 
 
-class ProjectRun(BaseModel):
-    """
-    A run of a setup of a project (see gbkfit.project.Project.runs): the
-    name of the setup, the number of the run, and its folder (relative
-    to the workspace).
-    """
-    setup: str
-    number: int
-    path: str
-
-
 class ProjectInfo(BaseModel):
     """
     A project: its path, the names of its pieces and setups by folder
-    (e.g. 'galaxies'), its runs (see ProjectRun), and its links: each
-    piece or setup that names a piece, with the piece it names
-    (see PieceLink). Also whether it has notes (its README.md), the file
-    of each piece (YAML or JSON; relative to the workspace), the type
-    of each piece that has one (its option 'type'), and when the file of
-    each piece last changed (ISO 8601, UTC), by folder and name, the
-    observations paired with a dataset in a setup (see SetupPair), and
-    the status of the latest run of each setup that has run ('running',
-    'complete', 'failed', 'interrupted' or 'paused'; see RunInfo), by
-    name; and whether it was made with an older GBKFIT: nothing is
-    written in it before it is migrated.
+    (e.g. 'galaxies'), and its links: each piece or setup that names a
+    piece, with the piece it names (see PieceLink). Also whether it has
+    notes (its README.md), the file of each piece (YAML or JSON;
+    relative to the workspace), the type of each piece that has one (its
+    option 'type'), and when the file of each piece last changed (ISO
+    8601, UTC), by folder and name, the observations paired with a
+    dataset in a setup (see SetupPair), and whether it was made with an
+    older GBKFIT: nothing is written in it before it is migrated.
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[ProjectRun]
     links: list[PieceLink]
     notes: bool = False
     files: dict[str, dict[str, str]] = {}
     types: dict[str, dict[str, str]] = {}
     modified: dict[str, dict[str, str]] = {}
     pairs: list[SetupPair] = []
-    latest: dict[str, str] = {}
     older: bool = False
 
 
@@ -95,25 +75,21 @@ class ProjectInfo(BaseModel):
 class ProjectOverview:
     """
     A project: its path, the names of its pieces and setups by folder
-    (and of the pieces of the Studio, e.g. its comparisons), its runs
-    ({setup, number, path}, the path relative to the workspace;
-    see gbkfit.project.Project.runs), and its links: each piece or setup
-    that names a piece, with the piece it names and whether that piece
-    is missing ({source: {folder, name}, target: {folder, name},
-    missing}; see gbkfit.project.Project.links). Also: whether it has
-    notes (its README.md), the file of each piece (YAML or JSON;
-    relative to the workspace), the type of each piece that has one (its
-    option 'type'), and when the file of each piece last changed (ISO
-    8601, UTC), by folder and name; the observations paired with a
-    dataset in a setup, both by name ({setup, observation, dataset}; see
-    _pairs); the status of the latest run of each setup that has run
-    (see run_status), by name; and whether it is of an older version of
-    the format: nothing is written in it before it is migrated (see
+    (and of the pieces of the Studio, e.g. its comparisons), and its
+    links: each piece or setup that names a piece, with the piece it
+    names and whether that piece is missing ({source: {folder, name},
+    target: {folder, name}, missing}; see gbkfit.project.Project.links).
+    Also: whether it has notes (its README.md), the file of each piece
+    (YAML or JSON; relative to the workspace), the type of each piece
+    that has one (its option 'type'), and when the file of each piece
+    last changed (ISO 8601, UTC), by folder and name; the observations
+    paired with a dataset in a setup, both by name ({setup, observation,
+    dataset}; see _pairs); and whether it is of an older version of the
+    format: nothing is written in it before it is migrated (see
     migrate_project).
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[dict[str, Any]]
     links: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     notes: bool = False
     files: dict[str, dict[str, str]] = dataclasses.field(
@@ -122,7 +98,6 @@ class ProjectOverview:
     modified: dict[str, dict[str, str]] = dataclasses.field(
         default_factory=dict)
     pairs: list[dict[str, str]] = dataclasses.field(default_factory=list)
-    latest: dict[str, str] = dataclasses.field(default_factory=dict)
     older: bool = False
 
 
@@ -144,7 +119,6 @@ def project_overview(workspace: Workspace, relative: str) -> ProjectOverview:
             name: file for name in names
             if (file := piece_path(target, folder, name)) is not None}
         for folder, names in pieces.items()}
-    runs = target.runs()
     links = [
         dict(source=dict(folder=source[0], name=source[1]),
              target=dict(folder=folder, name=name),
@@ -152,10 +126,7 @@ def project_overview(workspace: Workspace, relative: str) -> ProjectOverview:
         for source, (folder, name)
         in [*target.links(), *comparison_links(target)]]
     return ProjectOverview(
-        workspace.relative(target.path), pieces,
-        [dict(setup=run.setup, number=run.number,
-              path=workspace.relative(run.path)) for run in runs],
-        links,
+        workspace.relative(target.path), pieces, links,
         notes=Path(target.path, 'README.md').is_file(),
         files={
             folder: {
@@ -165,7 +136,6 @@ def project_overview(workspace: Workspace, relative: str) -> ProjectOverview:
         types=_types(files),
         modified=_modified(files),
         pairs=_pairs(files.get('setups', {})),
-        latest=_latest_runs(runs),
         older=target.version() < FORMAT_VERSION)
 
 
@@ -227,20 +197,3 @@ def _modified(
                 path.stat().st_mtime, datetime.UTC).isoformat()
             for name, path in paths.items()}
         for folder, paths in files.items() if paths}
-
-
-def _latest_runs(runs: Sequence[gbkfit.project.RunRef]) -> dict[str, str]:
-    """
-    Return the status of the latest run of each setup that has run, by
-    name, of the runs of a project in their order (see
-    gbkfit.project.Project.runs); none of one whose manifest cannot be
-    read (e.g. as it is made).
-    """
-    latest = {run.setup: run for run in runs}
-    statuses = {}
-    for name, run in latest.items():
-        try:
-            statuses[name] = run_status(gbkfit.outputs.open(run.path))
-        except (ValueError, KeyError):
-            continue
-    return statuses

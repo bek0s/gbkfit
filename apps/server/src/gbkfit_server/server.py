@@ -35,7 +35,6 @@ from gbkfit_server.rendering.pool import (
 )
 from gbkfit_server.runs.control import RunControl
 from gbkfit_server.runs.executor import Executor
-from gbkfit_server.runs.jobs import JobChanged, Jobs
 from gbkfit_server.runs.known import KnownRuns
 from gbkfit_server.runs.models import (
     ProgressChanged,
@@ -49,16 +48,10 @@ from gbkfit_server.runs.preparations import (
     Preparations,
 )
 from gbkfit_server.runs.recipes import Recipes
-from gbkfit_server.runs.watch import (
-    RunReported,
-    RunStatusChanged,
-    RunWatch,
-)
 from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.views.store import Views
-from gbkfit_server.workspace.comparisons import Comparisons
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -108,8 +101,7 @@ class Snapshot(Model):
 
 
 type ServerEvent = Annotated[
-    Snapshot | RenderChanged | PreparationChanged | JobChanged
-    | RunStatusChanged | RunReported | RunChanged | RunDeleted
+    Snapshot | RenderChanged | PreparationChanged | RunChanged | RunDeleted
     | ProgressChanged | PreferencesChanged,
     Field(discriminator='type')]
 
@@ -124,7 +116,7 @@ class Server:
     root : str
         The folder (see Workspace).
     executor : Executor
-        What runs the jobs and the preparations.
+        What runs the fits and the preparations.
     preferences : PreferencesFile, optional
         The preferences of the user; by default those in their folder
         (see PreferencesFile).
@@ -138,16 +130,13 @@ class Server:
     ----------
     workspace : Workspace
     events : Events
-    jobs : Jobs
     preparations : Preparations
     runs : KnownRuns
     control : RunControl
-    watch : RunWatch
     views : Views
     responses : Responses
     fitters : Fitters
     datasets : Datasets
-    comparisons : Comparisons
     galaxies : Galaxies
     lenses : Lenses
     observations : Observations
@@ -167,17 +156,14 @@ class Server:
         self._instance = uuid.uuid4().hex
         self.workspace = Workspace(root)
         self.events = Events()
-        self.jobs = Jobs(self.workspace, executor, self.events)
         self.preparations = Preparations(
             self.workspace, executor, self.events)
-        self.watch = RunWatch(self.workspace, self.jobs, self.events)
         self.runs = KnownRuns(self.workspace, self.events)
         self.control = RunControl(self.workspace, executor, self.runs)
         self.views = Views(self.workspace, limits.cube_bytes)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
         self.datasets = Datasets(self.workspace)
-        self.comparisons = Comparisons(self.workspace)
         self.galaxies = Galaxies(self.workspace)
         self.lenses = Lenses(self.workspace)
         self.observations = Observations(self.workspace)
@@ -236,14 +222,14 @@ class Server:
     async def running(self) -> AsyncGenerator[None]:
         """
         In the block, run what works beside the requests: what renders,
-        the jobs, the preparations, what follows the runs, and what
+        what follows the runs, the runs, the preparations, and what
         releases what nothing uses. Each ends with the block, the last
         first, even if another fails to.
         """
         async with contextlib.AsyncExitStack() as stack:
             for part in (
-                    self.renders, self.watch, self.runs, self.control,
-                    self.preparations, self.jobs,
+                    self.renders, self.runs, self.control,
+                    self.preparations,
                     Repeated(
                         self._release, self._limits.look,
                         "releasing what nothing uses")):

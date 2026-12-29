@@ -25,15 +25,18 @@ import {
 import { valuesTable } from '@/entities/fit/resultTables';
 import { freeValues } from '@/entities/fit/resultValues';
 import { observationType, useFitRun } from '@/entities/fit/run';
-import { useFitRuns, useSharedChanges, type RunEntry } from '@/entities/fit/runs';
+import { useSharedChanges } from '@/entities/fit/changedSince';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useDevices } from '@/entities/library/queries';
+import { useRunsOf, useStartRun } from '@/entities/run/queries';
+import { isGoing } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
-import { useSetupDescription, useSetupObserved, useSubmitJob } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
+import { useSetupDescription, useSetupObserved } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
@@ -50,6 +53,7 @@ import { LogText, RecipeText } from './run/Texts';
 import { SetupMap } from './SetupMap';
 
 const NO_PARAMS: SetupParam[] = [];
+const NO_RUNS: AnyRun[] = [];
 
 export function FitScreen({ name }: { name: string }) {
   const project = useProjectPath();
@@ -57,28 +61,13 @@ export function FitScreen({ name }: { name: string }) {
   const draft = useEditedBlock(project, 'setups', name);
   const { path } = draft;
   const number = (screen.kind === 'block' ? screen.run : undefined) ?? null;
-  const entries = useFitRuns(project, name, path);
-  // (the run waited for, by the id of its job, once it is queued: it has no
-  // number yet, which the address shows it by)
-  const [awaited, setAwaited] = useState<string | null>(null);
-  const current =
-    entries.find((entry) =>
-      number !== null ? entry.number === number : awaited !== null && entry.job?.id === awaited,
-    ) ?? null;
-  const show = (entry: RunEntry | null) => {
-    setAwaited(entry?.number === null ? (entry.job?.id ?? null) : null);
-    showRun(entry?.number ?? null);
-  };
-  // (the run waited for has its number: the address takes it)
-  const arrived = number === null ? (current?.number ?? null) : null;
-  useEffect(() => {
-    if (arrived === null) return;
-    setAwaited(null);
-    showRun(arrived, true);
-  }, [arrived]);
-  const [deleting, setDeleting] = useState<(RunEntry & { run: string }) | null>(null);
+  const known = useRunsOf(project, name);
+  const entries = known ?? NO_RUNS;
+  const current = entries.find((entry) => entry.number === number) ?? null;
+  const show = (entry: AnyRun | null) => showRun(entry?.number ?? null);
+  const [deleting, setDeleting] = useState<AnyRun | null>(null);
   const run = useFitRun(current);
-  const deletable = current?.run && !run?.isRunning ? { ...current, run: current.run } : null;
+  const deletable = current !== null && !isGoing(current) ? current : null;
   const head = useBlockHead(project, 'setups', name, {
     draft,
     more: deletable
@@ -137,16 +126,11 @@ export function FitScreen({ name }: { name: string }) {
   const places = useMemo(() => placesOf(settled ?? {}), [settled]);
   // (the machine: null if it has the device that the recipe names)
   const noDevice = deviceRefusal(draft.options ?? {}, useDevices().data);
-  const submit = useSubmitJob();
-  // (fails as the errors of the draft and of the job say)
+  const submit = useStartRun(project);
+  // (fails as the errors of the draft and of the run say)
   const start = async () => {
     await draft.save();
-    const job = await submit.mutateAsync({
-      task: 'fit',
-      options: { config: path },
-    });
-    setAwaited(job.id);
-    showRun(null);
+    show(await submit.mutateAsync(name));
   };
   // (with the parameters and the fitter that a recipe of a run has)
   const startFrom = (recipe: Options) => {
@@ -199,7 +183,7 @@ export function FitScreen({ name }: { name: string }) {
     run,
     galaxies: galaxiesOf(run.best),
     free: freeValues(result.values, result.groups),
-    name: run.entry.number === null ? name : runFileName(name, run.entry.number),
+    name: runFileName(name, run.entry.number),
     texts: [
       { key: 'recipe', title: 'Recipe', content: <RecipeText run={run} /> },
       { key: 'log', title: 'Log', content: <LogText run={run} /> },
@@ -216,7 +200,7 @@ export function FitScreen({ name }: { name: string }) {
           menu={head.menu}
         />
         {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
-        {!setup ? (
+        {!setup || known === undefined ? (
           !draft.error && <Note className="screen-error">Reading the fit…</Note>
         ) : (
           <>

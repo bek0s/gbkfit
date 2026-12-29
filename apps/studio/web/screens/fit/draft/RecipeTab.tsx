@@ -14,6 +14,7 @@
 // stay in the file (see recipe.ts).
 import { useQueries } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
 import {
   datasetOf,
@@ -39,7 +40,6 @@ import {
   type Options,
   type Section,
 } from '@/entities/fit/recipe';
-import type { SharedChanges } from '@/entities/fit/runs';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { useLibrary } from '@/entities/library/queries';

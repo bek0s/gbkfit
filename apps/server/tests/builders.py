@@ -11,6 +11,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.outputs
+import gbkfit.setup
 from gbkfit.config import FORMAT_VERSION
 
 
@@ -71,6 +72,23 @@ def write_run(root, name, datasets=()):
         writer.write('fit/best.yaml', 'best_config', dict(root=f'../{up}'))
         writer.write('setup.json', 'setup', dict(
             project=up, file='setups/disk.yaml', datasets=list(datasets)))
+    return path
+
+
+def write_run_of(root, setup, number, **changes):
+    """
+    Write a run of a fit of a setup of the project, as the setup is
+    saved now, with changes of its configuration; return its folder,
+    relative to the workspace.
+    """
+    path = f'study/runs/{setup}/{number}'
+    folder = pathlib.Path(root, path)
+    config = gbkfit.setup.read_config(
+        str(pathlib.Path(root, f'study/setups/{setup}.yaml'))).config
+    study = os.path.relpath(pathlib.Path(root, 'study'), folder)
+    with gbkfit.outputs.create(str(folder), 'fit') as writer:
+        writer.write('config.yaml', 'config', config | dict(
+            version=FORMAT_VERSION, root=study) | changes)
     return path
 
 

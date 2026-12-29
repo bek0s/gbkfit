@@ -9,7 +9,7 @@ import asyncio
 import dataclasses
 import datetime
 import os
-import time
+from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple
 
 import gbkfit.project
@@ -123,14 +123,15 @@ class Place(NamedTuple):
 class Launch:
     """
     How this server starts a run, or started it: its setup (its file,
-    absolute), its task, whether the run is new or goes on, when its
-    manifest was written before (ns; None: there was none), when it was
-    asked for and when it ended, and what its process said as it failed
-    (None: it did not).
+    absolute); of a new run, the texts of the setup and its pieces as it
+    was asked for (None: it goes on); its task, when its manifest was
+    written before (ns; None: there was none), when it was asked for and
+    when it ended, and what its process said as it failed (None: it did
+    not).
     """
     setup_file: str
+    texts: Mapping[str, str] | None
     execution: Execution
-    is_new: bool
     before: int | None
     asked: datetime.datetime
     ended: datetime.datetime | None = None
@@ -230,19 +231,22 @@ class KnownRuns:
         self._events = events
         self._runs: dict[str, KnownRun] = {}
         self._projects: set[str] = set()
-        self._looked = time.monotonic()
         # The runs that ended while they were known, the last at the end
         self._ended: list[str] = []
         self.reading = asyncio.Lock()
-        self._following = Repeated(self._follow, _READ, "following the runs")
+        self._repeated = (
+            Repeated(self._read_going, _READ, "reading the runs that go"),
+            Repeated(self._look_again, _LOOK, "looking for new runs"))
 
     async def __aenter__(self) -> KnownRuns:
-        await self._following.__aenter__()
+        for one in self._repeated:
+            await one.__aenter__()
         return self
 
     async def __aexit__(self, *error: object) -> None:
         # The runs that others started go on
-        await self._following.__aexit__(*error)
+        for one in self._repeated:
+            await one.__aexit__(*error)
 
     async def of(self, project: str) -> Runs:
         """
@@ -341,6 +345,17 @@ class KnownRuns:
             known for known in self._runs.values()
             if known.launch is not None and known.launch.is_active]
 
+    def launch_of(self, run: str) -> Launch | None:
+        """
+        Return how this server starts a new run, by its folder; None if
+        the run has ended, goes on, or is not of this server.
+        """
+        launch = None if (known := self._runs.get(run)) is None \
+            else known.launch
+        is_new = launch is not None and launch.is_active \
+            and launch.texts is not None
+        return launch if is_new else None
+
     def busy(self, relative: str) -> int:
         """
         Return how many runs that this server starts, or has a process
@@ -380,27 +395,28 @@ class KnownRuns:
             self._workspace.relative(path),
             self._workspace.relative(project.path), setup, int(number), path)
 
-    async def _follow(self) -> None:
-        """Read once what can have changed, and tell it."""
-        if time.monotonic() - self._looked >= _LOOK:
-            self._looked = time.monotonic()
-            for project in list(self._projects):
-                async with self.reading:
-                    try:
-                        await self._look(project)
-                    except (NotFound, OSError):
-                        # Moved or deleted (see _look), or not reached
-                        # now (e.g. a network disk)
-                        continue
+    async def _read_going(self) -> None:
+        """Read the runs that are going, and tell what changed."""
         for known in list(self._runs.values()):
             if known.is_going:
                 async with self.reading:
                     await self._read(known)
 
+    async def _look_again(self) -> None:
+        """Look at the projects whose runs were asked for."""
+        for project in list(self._projects):
+            async with self.reading:
+                try:
+                    await self._look(project)
+                except (NotFound, OSError):
+                    # Moved or deleted (see _look), or not reached now
+                    # (e.g. a network disk)
+                    continue
+
     async def _look(self, project: str) -> None:
         """
         Read the runs of a project, and tell what changed; of a project
-        that was not looked at before, nothing is told.
+        that was not looked at before, only the runs that are going.
 
         Raises
         ------
@@ -422,7 +438,8 @@ class KnownRuns:
                 self.forget(known)
         for one in read:
             known = self._runs.setdefault(one.place.run, KnownRun(one.place))
-            self._take(known, one, is_told=not is_first)
+            is_going = one.files is not None and one.files.state == 'running'
+            self._take(known, one, is_told=is_going or not is_first)
 
     async def _read(self, known: KnownRun) -> None:
         """Read a run again, and tell what changed."""

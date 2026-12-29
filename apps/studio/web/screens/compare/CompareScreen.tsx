@@ -22,18 +22,19 @@ import {
   runInProject,
   runTitle,
   shortTitles,
-  type FittedRun,
 } from '@/entities/comparison/comparison';
-import { useResultGlances, type FitResultGlance } from '@/entities/fit/runs';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
 import { go, useProjectPath } from '@/entities/project/place';
+import { useRuns } from '@/entities/run/queries';
+import { hasResult, signOf } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
-import { blockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
+import { blockPath, usePiece, useProject } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';
@@ -59,8 +60,7 @@ import { Warned } from './Warned';
 interface Result {
   run: string;
   colour: string;
-  fitted: FittedRun | null;
-  glance: FitResultGlance | null | undefined;
+  fitted: AnyRun | null;
 }
 
 export function CompareScreen({ name }: { name: string }) {
@@ -69,16 +69,13 @@ export function CompareScreen({ name }: { name: string }) {
   const head = useBlockHead(project, 'comparisons', name);
   const defs = useDefs();
   const runs = comparedRuns(edited.options);
-  const fitted = useFittedRuns(project).data;
+  const known = useRuns(project);
   // (the results hidden from the pictures, by run: of the screen, not saved)
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const ofRuns = runs.map((run) => fitted?.find((f) => f.run === joinPath(project, run)) ?? null);
-  const glances = useResultGlances(ofRuns.map((run) => run?.run ?? ''));
   const results = runs.map((run, i): Result => ({
     run,
     colour: resultColour(i),
-    fitted: ofRuns[i],
-    glance: glances[i],
+    fitted: known?.find((one) => one.run === joinPath(project, run)) ?? null,
   }));
   const found = results.flatMap((r) => (r.fitted ? [{ ...r, fitted: r.fitted }] : []));
   const datasets = datasetNames(found.map((r) => r.fitted));
@@ -93,16 +90,16 @@ export function CompareScreen({ name }: { name: string }) {
     isHidden: hidden.has(run),
   }));
   // (at its line: that a run is gone, and what is wrong with a result)
-  const isRead = fitted !== undefined;
+  const isRead = known !== undefined;
   const resultsKey = JSON.stringify(results);
   const problems = useMemo(
     () =>
-      results.flatMap(({ fitted: run, glance }, i): Problem[] =>
+      results.flatMap(({ fitted: run }, i): Problem[] =>
         run === null
           ? isRead
             ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }]
             : []
-          : (glance?.warnings ?? []).map(({ message }) => ({
+          : (hasResult(run) ? run.warnings : []).map(({ message }) => ({
               severity: 'warning',
               path: ['runs', i],
               message,
@@ -116,7 +113,7 @@ export function CompareScreen({ name }: { name: string }) {
       <section className="screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!edited.options || !fitted ? (
+        {!edited.options || known === undefined ? (
           <Note className="screen-error">Reading the comparison…</Note>
         ) : (
           <SheetLayout
@@ -133,7 +130,7 @@ export function CompareScreen({ name }: { name: string }) {
                   project={project}
                   results={results}
                   several={datasets.length > 1}
-                  fitted={fitted}
+                  known={known}
                   hidden={hidden}
                   defs={defs}
                   onHide={(run) =>
@@ -171,7 +168,7 @@ function DatasetsBlock({
   project: string;
   datasets: string[];
   pieces: string[];
-  runs: FittedRun[];
+  runs: AnyRun[];
   defs: Defs | undefined;
 }) {
   return (
@@ -249,7 +246,7 @@ function ResultsBlock({
   project,
   results,
   several,
-  fitted,
+  known,
   hidden,
   defs,
   onHide,
@@ -260,7 +257,7 @@ function ResultsBlock({
   // Whether they are of several datasets
   several: boolean;
   // The runs of the project, which can be added
-  fitted: FittedRun[];
+  known: AnyRun[];
   hidden: Set<string>;
   defs: Defs | undefined;
   onHide: (run: string) => void;
@@ -269,16 +266,18 @@ function ResultsBlock({
   const runs = results.map((r) => r.run);
   // (the BICs that compare with that of a result: of those that fitted the
   // same dataset alone, its own among them; none of a joint fit)
-  const peers = (run: FittedRun | null) => {
+  const peers = (run: AnyRun | null) => {
     const dataset = run && onlyDataset(run);
     return dataset === null
       ? []
-      : results.flatMap(({ fitted: other, glance }) =>
-          other && onlyDataset(other) === dataset && glance?.bic != null ? [glance.bic] : [],
+      : results.flatMap(({ fitted: other }) =>
+          other && onlyDataset(other) === dataset ? (bicOf(other) ?? []) : [],
         );
   };
   // (the runs that can be added, by fit: those with a result, the others greyed)
-  const left = fitted.filter((run) => !runs.includes(runInProject(project, run.run)));
+  const left = known
+    .filter((run) => !runs.includes(runInProject(project, run.run)))
+    .sort((a, b) => createdOf(b).localeCompare(createdOf(a)));
   const adds = [...new Set(left.map((run) => run.setup))].flatMap((setup) =>
     left
       .filter((run) => run.setup === setup)
@@ -286,12 +285,16 @@ function ResultsBlock({
         label: runTitle(setup, run.number),
         description: [
           datasetNames([run]).join(' + '),
-          when(run.created),
-          run.status === 'complete' ? null : run.has_result ? 'stopped before its end' : run.status,
+          createdOf(run) && when(createdOf(run)),
+          run.state === 'complete'
+            ? null
+            : hasResult(run)
+              ? 'stopped before its end'
+              : signOf(run).word.toLowerCase(),
         ]
           .filter(Boolean)
           .join(', '),
-        disabled: !run.has_result,
+        disabled: !hasResult(run),
         onClick: () => onChange([...runs, runInProject(project, run.run)]),
       })),
   );
@@ -306,7 +309,7 @@ function ResultsBlock({
           entries={
             adds.length
               ? adds
-              : nothingToAdd(fitted.length ? 'Every run of the project is in it' : 'No runs yet')
+              : nothingToAdd(known.length ? 'Every run of the project is in it' : 'No runs yet')
           }
         />
       }
@@ -327,6 +330,11 @@ function ResultsBlock({
     </PieceBlock>
   );
 }
+
+// When a run was made ('': it does not say)
+const createdOf = (run: AnyRun) => ('created' in run ? run.created : '');
+
+const bicOf = (run: AnyRun | null) => (run && hasResult(run) ? run.statistics.bic : null);
 
 // (of a run that is gone, its folder)
 function titleOfResult({ run, fitted }: Result): string {
@@ -350,41 +358,42 @@ function ResultLine({
   onHide: () => void;
   onRemove: () => void;
 }) {
-  const { fitted: run, glance } = result;
+  const { fitted: run } = result;
+  const fit = run && hasResult(run) ? run : null;
+  const chi2 = fit?.statistics.reduced_chi2 ?? null;
+  const bic = bicOf(run);
   const title = titleOfResult(result);
-  const behind = glance?.bic == null || peers.length < 2 ? null : glance.bic - Math.min(...peers);
+  const behind = bic === null || peers.length < 2 ? null : bic - Math.min(...peers);
   return (
     <div className="compare-result" data-hidden={isHidden || undefined}>
       <i className="compare-dot" style={{ background: result.colour }} aria-hidden="true" />
       <div className="compare-text">
         <b>{title}</b>
         {run && several && (
-          <span>
-            {run.datasets.length ? datasetNames([run]).join(' + ') : 'Its data are not known'}
-          </span>
+          <span>{datasetNames([run]).join(' + ') || 'Its data are not known'}</span>
         )}
-        {run && glance === null && (
-          <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>
+        {run && !fit && (
+          <span>No result{run.state !== 'complete' && `, ${signOf(run).word.toLowerCase()}`}</span>
         )}
-        {glance && (
+        {fit && (
           <span
             title={
               behind === null
                 ? undefined
-                : `ΔBIC: of the results that fitted ${onlyDataset(run!)} alone`
+                : `ΔBIC: of the results that fitted ${onlyDataset(fit)} alone`
             }
           >
-            {glance.chi2 !== null && `χ²ᵣ ${significant(glance.chi2, 4)}, `}
+            {chi2 !== null && `χ²ᵣ ${significant(chi2, 4)}, `}
             {behind !== null &&
               (Math.round(behind) === 0 ? 'best, ' : `ΔBIC +${grouped(behind)}, `)}
-            {glance.warnings.length ? <Warned warnings={glance.warnings} /> : 'converged'}
+            {fit.warnings.length ? <Warned warnings={fit.warnings} /> : 'converged'}
           </span>
         )}
         {run === null ? (
           <span className="compare-gone">The project has no such run</span>
         ) : (
           <span>
-            {[glance?.fitter && titleOf(defs, 'fitter', glance.fitter), when(run.created)]
+            {[fit && titleOf(defs, 'fitter', fit.fitter), createdOf(run) && when(createdOf(run))]
               .filter(Boolean)
               .join(', ')}
           </span>

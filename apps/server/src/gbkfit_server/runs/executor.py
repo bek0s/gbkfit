@@ -1,7 +1,7 @@
 """
-The executors of the jobs: they start the tasks of the library
-(see gbkfit.tasks) in processes of their own, on this machine
-(LocalExecutor) or elsewhere (e.g. a cluster, later).
+The executors of the runs and the preparations: they start the tasks of
+the library (see gbkfit.tasks) in processes of their own, on this
+machine (LocalExecutor) or elsewhere (e.g. a cluster, later).
 """
 
 import asyncio

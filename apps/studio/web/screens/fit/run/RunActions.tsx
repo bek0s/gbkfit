@@ -1,25 +1,16 @@
 // A run of a fit on the page: the sign of its state, what stops it, what
 // resumes one that stopped, and what deletes it.
-import { useEffect } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
-import { isGoing, type RunEntry, type runState } from '@/entities/fit/runs';
-import { useLibrary } from '@/entities/library/queries';
-import { isObject } from '@/entities/library/schema';
+import { useDeleteRun, useResumeRun, useStopRun } from '@/entities/run/queries';
+import { isGoing, type Signed } from '@/entities/run/states';
 import { NamedList } from '@/features/blocks/BlockMenu';
-import { useOlder } from '@/features/projects/OlderProject';
-import { useDeleteRun, usePiece, useStopJob, useStopRun, useSubmitJob } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 
 // The sign of the state of a run, in its colour, with what it says on
 // hover: its word (or what is wrong with it) and what is said of it
-export function RunSign({
-  word,
-  sign,
-  state,
-  warning,
-  note,
-}: ReturnType<typeof runState> & { note?: string | null }) {
+export function RunSign({ word, sign, state, warning, note }: Signed & { note?: string | null }) {
   return (
     <span
       className="run-state-sign"
@@ -33,66 +24,33 @@ export function RunSign({
   );
 }
 
-type Products = { kind?: unknown; path?: unknown }[];
-
-// Whether a run (null: none) that ends before it is done can go on from
-// there, by the log of its evaluations. That of a least-squares fit cannot
-// take the place of its evaluations: only its bootstrap goes on.
-export function useCanGoOn(run: string | null, products: Products): boolean {
-  const older = useOlder();
-  const of = (kind: string) => products.find((p) => p.kind === kind);
-  const logged = run !== null && !older && of('evaluations') !== undefined;
-  const config = of('config');
-  const recipe = usePiece(logged && config ? `${run}/${String(config.path)}` : null).data;
-  const kinds = useLibrary().data?.fitter_kinds;
-  if (!logged || kinds === undefined || !isObject(recipe) || !isObject(recipe.fitter)) return false;
-  const { fitter } = recipe;
-  // (of a fitter that runs another, that of the other)
-  const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
-  const residuals = kinds.some(
-    (kind) => types.includes(kind.type) && kind.needs.includes('residuals'),
-  );
-  return !residuals || of('bootstrap_log') !== undefined;
-}
-
 // What stops a run, or pauses it (null: it does not wait or run), and
-// whether it was asked to; of one that is not running yet, its job
+// whether it was asked to
 export function useStop(
-  entry: RunEntry | null,
+  run: AnyRun | null,
 ): { onStop: (pause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
-  const run = useStopRun();
-  const job = useStopJob();
-  const isRunning = entry?.isRunning === true;
-  const { reset } = run;
-  // (once it stopped, it can go on, and be stopped again)
-  useEffect(() => {
-    if (!isRunning) reset();
-  }, [isRunning, reset]);
-  if (entry === null || !isGoing(entry)) return null;
-  const { isIdle, error } = isRunning ? run : job;
+  const stop = useStopRun();
+  if (run === null || !isGoing(run)) return null;
+  // (what is said of another run is not of this one)
+  const isOfIt = stop.variables?.run === run.run;
   return {
-    onStop: (pause = false) =>
-      isRunning ? run.mutate({ run: entry.run!, pause }) : job.mutate(entry.job!.id),
-    isAsked: !isIdle && error === null,
-    error,
+    onStop: (pause = false) => stop.mutate({ run: run.run, pause }),
+    isAsked: run.state === 'stopping' || (isOfIt && stop.isPending),
+    error: isOfIt ? stop.error : null,
   };
 }
 
 // What resumes a run that was paused, stopped before its end or failed
-// (null: it cannot, or is not one)
+// (null: it cannot go on, or has not ended)
 export function useResume(
-  run: string | null,
-  state: string,
-  products: Products,
+  run: AnyRun | null,
 ): { onResume: () => void; isPending: boolean; error: Error | null } | null {
-  const submit = useSubmitJob();
-  const ended = ['paused', 'stopped', 'interrupted', 'failed'].includes(state);
-  const canGoOn = useCanGoOn(ended ? run : null, products);
-  if (!canGoOn || run === null) return null;
+  const resume = useResumeRun();
+  if (run === null || isGoing(run) || !('can_resume' in run) || !run.can_resume) return null;
   return {
-    onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run } }),
-    isPending: submit.isPending,
-    error: submit.error,
+    onResume: () => resume.mutate(run.run),
+    isPending: resume.isPending,
+    error: resume.error,
   };
 }
 
@@ -105,11 +63,11 @@ export function DeleteRunDialog({
   onDeleted,
 }: {
   project: string;
-  entry: RunEntry & { run: string };
+  entry: AnyRun;
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  const remove = useDeleteRun(project);
+  const remove = useDeleteRun();
   const comparing = useComparing(project, [entry.run]);
   return (
     <FormDialog

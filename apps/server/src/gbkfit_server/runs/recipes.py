@@ -176,10 +176,10 @@ class Recipes:
         Return what changed from a recipe (since) to another (path), see
         recipe_changes: each that of a setup (its file as saved, with
         the pieces it names in place; the first, if given, of texts in
-        place of the files, e.g. of a job that waits, see Job), or that
-        of a run, as it ran (their paths relative to the workspace);
-        None if either cannot be read (e.g. the setup has an error, or
-        the run kept no configuration).
+        place of the files, e.g. of a run that waits, see Launch), or
+        that of a run, as it ran (their paths relative to the
+        workspace); None if either cannot be read (e.g. the setup has an
+        error, or the run kept no configuration).
         """
         try:
             return recipe_changes(

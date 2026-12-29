@@ -142,8 +142,8 @@ def test_a_setup_is_copied_without_runs(client, root):
     # (the runs kept of a setup deleted before)
     write_run(root, 'disk_copy/1')
     assert copied(client, 'setups/disk.yaml') == 'disk_copy_2'
-    runs = client.get('/api/v1/projects/study').json()['runs']
-    assert [run['setup'] for run in runs] == ['disk', 'disk_copy']
+    runs = client.get('/api/v1/runs', params=dict(project='study')).json()
+    assert [run['setup'] for run in runs['runs']] == ['disk', 'disk_copy']
 
 
 def test_a_dataset_and_its_copy_do_not_lose_the_files_of_the_other(

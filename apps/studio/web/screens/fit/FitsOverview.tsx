@@ -16,22 +16,22 @@
 // together), as the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
+import { useChangeTexts, useSharedChanges } from '@/entities/fit/changedSince';
 import { datasetOf, IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe';
-import {
-  hasConverged,
-  runState,
-  useChangeTexts,
-  useFitRuns,
-  useResultGlances,
-  useSharedChanges,
-  type FitResultGlance,
-  type RunEntry,
-} from '@/entities/fit/runs';
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
+import {
+  hasConverged,
+  hasResult,
+  isGoing,
+  nameOf,
+  signOf,
+  type FittedRun,
+} from '@/entities/run/states';
 import {
   BlockLink,
   BlockRow,
@@ -46,19 +46,14 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { fitterOptionsText } from '@/features/options/fitterOptions';
+import type { AnyRun, FitProgress } from '@/shared/api/contract';
 import {
   useBlockPath,
   useFitterProblems,
-  useEndPause,
   usePiece,
   useProject,
-  useRecipeChangesSince,
   useReferences,
-  useRun,
-  useRunProgress,
   useSetupDescription,
-  useSubmitJob,
-  type FitReport,
 } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
@@ -69,7 +64,7 @@ import { Cut } from '@/shared/ui/text/Cut';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import { deviceRefusal } from './draft/DeviceMenu';
-import { RunSign, useCanGoOn, useResume, useStop } from './run/RunActions';
+import { RunSign, useResume, useStop } from './run/RunActions';
 
 // The folders of the section, a tab each
 type Folder = 'setups' | 'fitters';
@@ -148,6 +143,8 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
   );
 }
 
+const NO_RUNS: AnyRun[] = [];
+
 // The longest list of the galaxies or the data of a fit shown whole
 // (characters)
 const LIST_CAP = 26;
@@ -166,49 +163,27 @@ function FitRow({
   const setup = isObject(piece) ? piece : undefined;
   const described = useSetupDescription(path, setup);
   const problems = (described.data?.problems ?? []) as Problem[];
-  const entries = useFitRuns(project, name, path);
-  const latest = entries.at(-1) ?? null;
-  const manifest = useRun(latest?.run ?? null).data;
-  const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
-  const state = latest ? runState(latest, manifest?.status, results.at(-1) ?? null) : null;
-  const running = state?.state === 'running' || state?.state === 'queued';
-  // (its runs compared: the last with a result, and of those that could be
-  // better the ones that fit the same data the same way)
-  const last = results.findLastIndex((result) => result != null);
-  const better = betterThan(results, last);
-  const changesSince = useRecipeChangesSince(
-    entries[last]?.run ?? null,
-    better.map((i) => entries[i].run ?? ''),
-  );
-  const alike = better.filter((_, i) =>
-    changesSince[i]?.every((change) => !DATA_SECTIONS.has(change.path[0])),
-  );
+  const known = useRunsOf(project, name);
+  const runs = known ?? NO_RUNS;
+  const latest = runs.at(-1) ?? null;
+  // (its runs compared: the last with a result, and the others that fit the
+  // same data the same way)
+  const fitted = runs.filter(hasResult);
+  const last = fitted.at(-1) ?? null;
   const compared = comparedRuns(
-    (last < 0 ? [] : [last, ...alike]).map((i) => ({
-      entry: entries[i],
-      result: results[i]!,
-      converged: hasConverged(results[i]!),
-    })),
-  );
-  const lowest = { chi2: lowestOf(compared, 'chi2'), bic: lowestOf(compared, 'bic') };
-  const isFinding = results.includes(undefined) || changesSince.includes(undefined);
-  // (how it ended is known once its result is read too)
-  const isRead =
-    running || latest?.run == null || (manifest !== undefined && results.at(-1) !== undefined);
+    fitted
+      .filter((run) => run === last || isAlike(run, last))
+      .map((run) => ({ run, converged: hasConverged(run) })),
+  ).map(({ run }) => run);
+  const lowest = { chi2: lowestOf(compared, 'reduced_chi2'), bic: lowestOf(compared, 'bic') };
   const none = <NoValue reading={setup === undefined} />;
-  const progress = useRunProgress(latest?.run ?? null);
-  const ended = latest?.run && !running ? latest.run : null;
-  const changes = useChangeTexts(path, ended, version);
+  const changes = useChangeTexts(path, latest && !isGoing(latest) ? latest.run : null, version);
   // (its runs share their data and their model)
-  const shared = useSharedChanges(project, path, entries);
-  const submit = useSubmitJob();
+  const shared = useSharedChanges(project, path, runs);
+  const submit = useStartRun(project);
   const stop = useStop(latest);
-  const endPause = useEndPause();
-  // (a run that runs, if it can go on once it is paused, and one paused)
-  const products = manifest?.products ?? [];
-  const canPause = useCanGoOn(latest?.isRunning ? latest.run : null, products);
-  const paused = state?.state === 'paused' ? (latest?.run ?? null) : null;
-  const resume = useResume(paused, 'paused', products);
+  const resume = useResume(latest);
+  const endPause = useStopRun();
   const devices = useDevices().data;
 
   const options = setup ?? {};
@@ -228,28 +203,19 @@ function FitRow({
         : null;
   const fitterSort =
     typeof fitter === 'string' ? fitter : fitterType ? titleOf(defs, 'fitter', fitterType) : null;
-  const created = manifest?.created ?? latest?.job?.created ?? null;
+  const created = latest !== null && 'created' in latest ? latest.created : null;
   const row = useMemo<RowValues>(
     () => ({
       name,
       galaxies,
       data,
       fitter: fitterSort,
-      runs: entries.length,
+      runs: runs.length,
       latest: timeOf(created),
       chi2: lowest.chi2?.value ?? null,
       bic: lowest.bic?.value ?? null,
     }),
-    [
-      name,
-      galaxies,
-      data,
-      fitterSort,
-      entries.length,
-      created,
-      lowest.chi2?.value,
-      lowest.bic?.value,
-    ],
+    [name, galaxies, data, fitterSort, runs.length, created, lowest.chi2?.value, lowest.bic?.value],
   );
   useReportRow(name, row, onValues);
   const errors = hasError(problems);
@@ -259,15 +225,14 @@ function FitRow({
       ? `its data or its model changed since ${shared.since}`
       : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
   const failed = (submit.error ?? stop?.error ?? resume?.error ?? endPause.error)?.message;
-  const number = (merit: Merit, text: (v: number) => string) => {
-    const least = lowest[merit];
-    if (least === null || isFinding) return <NoValue reading={isFinding} />;
-    const ofLast = results[last]?.[merit] ?? null;
+  const number = (least: Lowest | null, merit: Merit, text: (v: number) => string) => {
+    if (least === null) return <NoValue reading={known === undefined} />;
+    const ofLast = last?.statistics[merit] ?? null;
     const note =
-      least.entry === entries[last] || ofLast === null
+      last === null || least.run === last || ofLast === null
         ? ''
-        : `\nThe latest, ${runName(entries[last])}: ${text(ofLast)}`;
-    return <span title={`${upperFirst(runName(least.entry))}${note}`}>{text(least.value)}</span>;
+        : `\nThe latest, ${runName(last)}: ${text(ofLast)}`;
+    return <span title={`${nameOf(least.run)}${note}`}>{text(least.value)}</span>;
   };
   return (
     <BlockRow
@@ -281,7 +246,7 @@ function FitRow({
         <span className="fits-keys">
           {latest && stop ? (
             <>
-              {canPause ? (
+              {'progress' in latest && latest.can_resume ? (
                 <IconButton
                   label={`Pause ${runName(latest)}`}
                   title={failed}
@@ -301,7 +266,7 @@ function FitRow({
                 <StopIcon />
               </IconButton>
             </>
-          ) : latest && paused !== null && resume ? (
+          ) : latest?.state === 'paused' && resume ? (
             <>
               <IconButton
                 label={`Resume ${runName(latest)}`}
@@ -315,7 +280,7 @@ function FitRow({
                 label={`Stop ${runName(latest)}`}
                 title={failed}
                 disabled={endPause.isPending}
-                onClick={() => endPause.mutate(paused)}
+                onClick={() => endPause.mutate({ run: latest.run })}
               >
                 <StopIcon />
               </IconButton>
@@ -333,7 +298,7 @@ function FitRow({
               }
               bad={failed !== undefined}
               disabled={errors || refusal !== null || described.isPending || submit.isPending}
-              onClick={() => submit.mutate({ task: 'fit', options: { config: path } })}
+              onClick={() => submit.mutate(name)}
             >
               <PlayIcon />
             </IconButton>
@@ -352,21 +317,22 @@ function FitRow({
           none
         )}
       </td>
-      <NumberCell>{entries.length}</NumberCell>
-      <NumberCell>{number('chi2', (v) => significant(v, 4))}</NumberCell>
-      <NumberCell>{number('bic', grouped)}</NumberCell>
+      <NumberCell>{runs.length}</NumberCell>
+      <NumberCell>{number(lowest.chi2, 'reduced_chi2', (v) => significant(v, 4))}</NumberCell>
+      <NumberCell>{number(lowest.bic, 'bic', grouped)}</NumberCell>
       <td className="fits-latest">
-        {latest && state && isRead ? (
+        {latest ? (
           <span className="run-state">
             <span className="fits-when">{created && when(created)}</span>
-            {state.state === 'running' ? (
-              <Progress report={progress} />
+            {'progress' in latest || latest.state === 'starting' ? (
+              <Progress report={'progress' in latest ? latest.progress : null} />
             ) : (
               <RunSign
-                {...state}
+                {...signOf(latest)}
                 note={
-                  manifest &&
-                  duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)
+                  'updated' in latest
+                    ? duration((Date.parse(latest.updated) - Date.parse(latest.created)) / 1000)
+                    : null
                 }
               />
             )}
@@ -382,50 +348,38 @@ function FitRow({
             )}
           </span>
         ) : (
-          <NoValue reading={!isRead} />
+          <NoValue reading={known === undefined} />
         )}
       </td>
     </BlockRow>
   );
 }
 
-// A run in a sentence (one that waits for its turn has no number yet)
-const runName = ({ number }: RunEntry) => (number === null ? 'the waiting run' : `run ${number}`);
+// A run in a sentence
+const runName = (run: Pick<AnyRun, 'number'>) => nameOf(run).toLowerCase();
 
-// The sections of a recipe that say what a model is compared with, and how
-const DATA_SECTIONS = new Set<string | number>(['datasets', 'likelihoods']);
+type Merit = 'reduced_chi2' | 'bic';
+type Lowest = { run: FittedRun; value: number };
 
-type Merit = 'chi2' | 'bic';
-
-// The places of the results of the runs of a fit that could be better than
-// one (its place; -1: none), over as many data values: of a lower χ² or
-// BIC, or converged if it is not
-function betterThan(results: (FitResultGlance | null | undefined)[], place: number): number[] {
-  const one = results[place];
-  if (!one) return [];
-  const isLower = (a: number | null, b: number | null) => a !== null && (b === null || a < b);
-  return results.flatMap((result, i) =>
-    result &&
-    result.ndata === one.ndata &&
-    (isLower(result.chi2, one.chi2) ||
-      isLower(result.bic, one.bic) ||
-      (hasConverged(result) && !hasConverged(one)))
-      ? [i]
-      : [],
+// Whether two runs fitted the same data the same way, over as many of
+// their values, so that their merits can be compared
+function isAlike(run: FittedRun, other: FittedRun | null): boolean {
+  return (
+    other !== null &&
+    run.data_revision !== null &&
+    run.data_revision === other.data_revision &&
+    run.statistics.npoints === other.statistics.npoints
   );
 }
 
-// The lowest of a number of the results of runs, and the run that it is of
-// (null: none has it)
-function lowestOf(
-  runs: { entry: RunEntry; result: FitResultGlance }[],
-  merit: Merit,
-): { entry: RunEntry; value: number } | null {
-  const having = runs.flatMap(({ entry, result }) =>
-    result[merit] === null ? [] : [{ entry, value: result[merit] }],
-  );
-  return having.reduce<(typeof having)[number] | null>(
-    (least, run) => (least === null || run.value < least.value ? run : least),
+// The run with the lowest of a merit (null: none has it)
+function lowestOf(runs: FittedRun[], merit: Merit): Lowest | null {
+  const having = runs.flatMap((run) => {
+    const value = run.statistics[merit];
+    return value === null ? [] : [{ run, value }];
+  });
+  return having.reduce<Lowest | null>(
+    (least, one) => (least === null || one.value < least.value ? one : least),
     null,
   );
 }
@@ -434,7 +388,7 @@ function lowestOf(
 // fixed length, else a moving bar (of a fitter that stops at a tolerance,
 // and of the uncertainty after it); in numbers on hover, with its time so
 // far
-function Progress({ report }: { report: FitReport | null }) {
+function Progress({ report }: { report: FitProgress | null }) {
   const fixed =
     report !== null && report.total !== null && report.done !== null && report.total > 0;
   const percent = fixed ? Math.floor((100 * report.done!) / report.total!) : 0;

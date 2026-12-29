@@ -3,9 +3,9 @@
 // parameters the fit frees and where it starts, or why it cannot run, with
 // where it runs and what runs it (see DraftFoot).
 import { useCallback } from 'react';
+import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
 import type { Options } from '@/entities/fit/recipe';
-import type { SharedChanges } from '@/entities/fit/runs';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import type { useSetupDescription } from '@/shared/api/queries';
 import { useRemembered } from '@/shared/lib/remember';

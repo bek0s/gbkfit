@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Render, Snapshot } from '@/shared/api/contract';
+import type { EndedRun, Render, Run, RunningRun, Snapshot } from '@/shared/api/contract';
 import { after } from './snapshot';
 
 const render = (id: string, order: number, more: Partial<Render> = {}): Render => ({
@@ -28,6 +28,34 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
   ...more,
 });
 
+const place = (number: number) => ({
+  run: `project/runs/disk/${number}`,
+  project: 'project',
+  setup: 'disk',
+  number,
+  created: '2026-01-01T12:00:00Z',
+  order: number,
+});
+const running = (number: number): RunningRun => ({
+  ...place(number),
+  state: 'running',
+  progress: null,
+  can_resume: false,
+});
+const complete = (number: number): EndedRun => ({
+  ...place(number),
+  state: 'complete',
+  updated: '2026-01-01T13:00:00Z',
+  datasets: [],
+  fitter: 'emcee',
+  statistics: null,
+  warnings: [],
+  can_resume: false,
+  has_posterior: false,
+  data_revision: null,
+  problem: null,
+});
+
 describe('a snapshot after an event', () => {
   it('is the last one told', () => {
     const next = snapshot({ renders: [render('a', 1)] });
@@ -52,5 +80,39 @@ describe('a snapshot after an event', () => {
     const begun = after(reached, { type: 'render', render: render('c', 4) });
     const ended = after(begun, { type: 'render', render: render('a', 5, { state: 'complete' }) });
     expect(ended?.renders.map(({ id }) => id)).toEqual(['b', 'c']);
+  });
+
+  const runsAfter = (runs: Run[], ...changed: Run[]) =>
+    changed
+      .reduce<Snapshot | null>((now, run) => after(now, { type: 'run', run }), snapshot({ runs }))
+      ?.runs.map(({ number, state }) => [number, state]);
+
+  it('has the runs that are going, and the last at the end of those that ended', () => {
+    expect(runsAfter([running(1), running(2)], complete(1), running(3))).toEqual([
+      [2, 'running'],
+      [1, 'complete'],
+      [3, 'running'],
+    ]);
+    // (one that goes on is no longer among those that ended)
+    expect(runsAfter([complete(1), complete(2)], running(1), complete(1))).toEqual([
+      [2, 'complete'],
+      [1, 'complete'],
+    ]);
+  });
+
+  it('has the last 8 runs that ended, and none that ended before they were followed', () => {
+    const ended = [1, 2, 3, 4, 5, 6, 7, 8].map(complete);
+    expect(runsAfter([...ended, running(9)], complete(9))?.map(([number]) => number)).toEqual([
+      2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+    expect(runsAfter([running(1)], complete(5))).toEqual([[1, 'running']]);
+  });
+
+  it('has no run that is deleted', () => {
+    const before = snapshot({ runs: [complete(1), complete(2)] });
+    const { run, project } = place(1);
+    expect(after(before, { type: 'run-deleted', project, run, order: 9 })?.runs).toEqual([
+      complete(2),
+    ]);
   });
 });

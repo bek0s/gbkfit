@@ -128,12 +128,12 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
 
 function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const stop = useStop(run.entry);
-  const resume = useResume(run.run, run.state.state, run.products);
+  const resume = useResume(run.entry);
   const { state } = run;
   const progress = run.isRunning ? progressText(run.reports) : null;
   const { config, best, result } = run;
   const first =
-    state.state === 'queued'
+    run.entry.state === 'queued'
       ? 'Waiting for a free place'
       : progress
         ? upperFirst(progress.doing)

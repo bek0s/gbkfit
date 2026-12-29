@@ -3,8 +3,8 @@ gbkfit-server
 
 The server of GBKFIT: it serves the projects of a folder (see
 ``gbkfit.project``) over HTTP, to the Studio and other clients: their
-files and runs, jobs (eval and fit, run by ``python -m gbkfit.tasks``),
-and their events.
+files, their fits and preparations of data (run by ``python -m
+gbkfit.tasks``), and their events.
 
 Run it with ``gbkfit-server [FOLDER]``; it prints the link to connect
 with. Its API is versioned (``/api/v1``), and its contract is
@@ -15,7 +15,7 @@ The code is in layers, each over those after it:
 - ``api``: the routes (FastAPI), thin over the rest, which is plain Python
   without the web framework;
 - ``server``: what works for the clients as long as the server runs;
-- ``runs`` (the jobs, the runs that are running, the recipes) and
+- ``runs`` (the runs of fits, the preparations of data, the recipes) and
   ``rendering`` (the renders, in processes of their own);
 - ``describe`` (what the library says of the options of the pieces) and
   ``views`` (cubes, datasets, instruments and lenses, to look at them);

@@ -10,10 +10,11 @@ import { BLOCK_KINDS, foldersOf, type BlockFolder } from '@/entities/project/blo
 import { overviewOf, sectionOf } from '@/entities/project/navigation';
 import { SECTIONS } from '@/entities/project/sections';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { useRuns } from '@/entities/run/queries';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
-import type { ProjectInfo } from '@/shared/api/contract';
+import type { AnyRun, ProjectInfo } from '@/shared/api/contract';
 import { useProject } from '@/shared/api/queries';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
@@ -97,6 +98,7 @@ function SectionTitle() {
 function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
+  const runs = useRuns(project);
   const defs = useDefs();
   const family = useLibrary().data?.piece_folders.find((each) => each.name === folder)?.family;
   const { many } = BLOCK_KINDS[folder];
@@ -111,7 +113,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
     ...names.map((each) => ({
       label: each,
       current: each === name,
-      picture: info && detailOf(folder, each, info, defs, family),
+      picture: info && detailOf(folder, each, info, defs, family, runs),
       onClick: () => go({ kind: 'block', folder, name: each }),
     })),
   ];
@@ -140,24 +142,28 @@ function detailOf(
   info: ProjectInfo,
   defs: Defs | undefined,
   family: string | null | undefined,
+  runs: AnyRun[] | undefined,
 ): ReactNode {
   const type = info.types?.[folder]?.[name];
   if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {
-    const status = info.latest?.[name];
-    if (status === undefined) return null;
-    const said =
-      {
-        complete: 'done',
-        interrupted: '■ stopped',
-        stopped: '■ stopped',
-        running: '● running',
-        failed: '✕ failed',
-      }[status] ?? status;
-    return detail(said, status);
+    const latest = runs?.findLast(({ setup, state }) => setup === name && state in LATEST);
+    return latest ? detail(...LATEST[latest.state]!) : null;
   }
   return null;
 }
+
+// How the latest run of a fit went, in a word, and how it looks (of one
+// that waits, or cannot be read, nothing is said: the one before it is)
+const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
+  complete: ['done', 'complete'],
+  paused: ['■ stopped', 'stopped'],
+  stopped: ['■ stopped', 'stopped'],
+  starting: ['● running', 'running'],
+  running: ['● running', 'running'],
+  stopping: ['● running', 'running'],
+  failed: ['✕ failed', 'failed'],
+};
 
 function detail(text: string | null, state?: string): ReactNode {
   return text ? (

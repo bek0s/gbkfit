@@ -216,8 +216,8 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
 }
 
 // The data of the items of a draft (the file, the array and the plane of
-// each), as a key: what its jobs of prep and the selections of its view
-// are of
+// each), as a key: what its preparations and the selections of its view are
+// of
 export function dataKey(items: Record<string, Item>): string {
   return JSON.stringify(
     Object.entries(items).map(([key, item]) => [

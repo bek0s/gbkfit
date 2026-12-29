@@ -132,8 +132,8 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
             project='study', name='new.fits'), content=b'data'),
         client.delete('/api/v1/data/study/data/map.fits'),
         client.delete('/api/v1/runs/study/runs/disk/1'),
-        client.post('/api/v1/jobs', json=dict(
-            task='fit', options=dict(config=setup)))]
+        client.post('/api/v1/runs', json=dict(
+            request_id='one', project='study', setup='disk'))]
     for response in responses:
         assert response.json()['type'] == 'other-format', response.url
         assert 'older GBKFIT: update it first' in response.json()['detail']

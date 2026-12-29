@@ -1,15 +1,6 @@
 // What is wrong with the results of fits, as the page says it.
 import { expect, test } from 'vitest';
-import {
-  limitOf,
-  rawErrorOf,
-  unmovedOf,
-  valueText,
-  warnedText,
-  warningsOf,
-  type FitResult,
-  type FitWarning,
-} from './result';
+import { limitOf, rawErrorOf, unmovedOf, valueText, warningsOf, type FitResult } from './result';
 
 function resultOf(
   own: Partial<FitResult>,
@@ -44,17 +35,17 @@ function resultOf(
 }
 
 test('what is wrong is what the library says', () => {
-  const limits: FitWarning = { kind: 'limits', message: 'at a limit: b (min)', elements: ['b'] };
+  const limits = { kind: 'limits', message: 'at a limit: b (min)', elements: ['b'] };
   const result = resultOf({
     warnings: [
       { kind: 'not_minimum', message: 'it stopped before a minimum', elements: [] },
       limits,
     ],
   });
-  expect(warnedText(warningsOf(result))).toBe('not at a minimum +1');
+  expect(warningsOf(result).map(({ kind }) => kind)).toEqual(['not_minimum', 'limits']);
   // (of a range of one limit too)
   expect([limitOf(result, 'a'), limitOf(result, 'b')]).toEqual([null, 'min']);
-  expect(warnedText(warningsOf(resultOf({ warnings: [] })))).toBe(null);
+  expect(warningsOf(resultOf({ warnings: [] }))).toEqual([]);
 });
 
 test('the error of independent pixels is told where it is another', () => {

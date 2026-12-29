@@ -15,10 +15,8 @@ import type {
   ArrayInfo,
   DopplerConvention,
   GalaxyRenderInfo,
-  JobRequest,
   Medium,
   ProjectInfo,
-  RunningInfo,
   operations,
 } from './contract';
 import { triedAgain } from './madeCubes';
@@ -31,8 +29,6 @@ export const keys = {
   description: (path: string, reading: string) => ['description', path, reading],
   preparation: (path: string) => ['preparation', path],
   view: (...parts: (string | number)[]) => ['view', ...parts],
-  jobs: ['jobs'],
-  running: ['running'] as const,
 };
 
 // The paths of the projects of the workspace
@@ -52,7 +48,7 @@ export function useOptionalPiece(path: string, exists: boolean | undefined) {
   };
 }
 
-// A project: its blocks by folder (their names), and its runs
+// A project: its blocks by folder (their names)
 export function useProject(path: string | null) {
   return useQuery(projectQuery(path));
 }
@@ -536,26 +532,24 @@ function momentsQuery(
   };
 }
 
-// A run of a project (see the server's /runs): its manifest (its task,
-// status, times and products), asked again as the server says it changed
-export function useRun(path: string | null) {
-  return useQuery(runQuery(path));
+// The manifest of a run of a project (see the server's /runs): its task, its
+// times and products), asked again as the server says it changed
+export function useManifest(run: string | null) {
+  return useQuery(manifestQuery(run));
 }
 
-// The manifests of several runs (as useRun), in their order (undefined
-// until read)
-export function useRuns(paths: string[]) {
-  return useQueries({ queries: keyed(paths.map(runQuery)) }).map((result) => result.data);
+// The manifests of several runs, in their order (undefined until read)
+export function useManifests(runs: string[]) {
+  return useQueries({ queries: keyed(runs.map(manifestQuery)) }).map((result) => result.data);
 }
 
-// The query of the manifest of a run (none: of no path)
-function runQuery(path: string | null) {
+function manifestQuery(run: string | null) {
   return {
-    queryKey: ['run', path ?? ''],
-    enabled: path !== null,
+    queryKey: ['run', run ?? ''],
+    enabled: run !== null,
     // (a run just made has no manifest yet: its event asks again)
     retry: false,
-    queryFn: () => call('get', '/runs/{run}', { path: { run: path ?? '' } }),
+    queryFn: () => call('get', '/runs/{run}', { path: { run: run ?? '' } }),
   };
 }
 
@@ -617,11 +611,11 @@ export function useSetupCurves(
 
 // The texts of the products of a kind of runs, in their order (e.g. the
 // result of each of their fits; null of a run without one, undefined until
-// read), read again as each run's manifest changes (see useRun)
+// read), read again as each run's manifest changes
 export function useRunProductTexts(runs: string[], kind: string): (string | null | undefined)[] {
   const manifests = useQueries({
     // (none of a run not known: '')
-    queries: keyed(runs.map((run) => runQuery(run === '' ? null : run))),
+    queries: keyed(runs.map((run) => manifestQuery(run === '' ? null : run))),
   });
   const paths = runs.map((run, i) => {
     const product = manifests[i]?.data?.products.find((p) => p.kind === kind);
@@ -640,99 +634,6 @@ export function useRunProductTexts(runs: string[], kind: string): (string | null
   }).map((result, i) => {
     const isKnown = runs[i] === '' || manifests[i].data !== undefined || manifests[i].isError;
     return (isKnown && paths[i] === null) || result.isError ? null : result.data;
-  });
-}
-
-// Whether each of some runs of fits has a result, by their folders
-// (undefined until known)
-export function useRunsWithResults(runs: string[]): Map<string, boolean | undefined> {
-  const manifests = useQueries({ queries: keyed(runs.map(runQuery)) });
-  return new Map(
-    runs.map((run, i) => [
-      run,
-      manifests[i]?.isError
-        ? false
-        : manifests[i]?.data?.products.some((product) => product.kind === 'fit_result'),
-    ]),
-  );
-}
-
-export function useJobs() {
-  return useQuery({ queryKey: keys.jobs, queryFn: () => call('get', '/jobs') });
-}
-
-// Stop a job (that runs, or waits)
-export function useStopJob() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => call('post', '/jobs/{id_}/stop', { path: { id_: id } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
-  });
-}
-
-// The runs that are running, the oldest first, whoever started them (jobs
-// of the server, the command line), each with the last report of its
-// progress (kept by the events of the server)
-export type RunningRun = Omit<RunningInfo, 'report'> & {
-  report: FitReport | null;
-};
-
-function runningQuery<T>(select: (runs: RunningRun[]) => T) {
-  return {
-    queryKey: keys.running,
-    queryFn: async () => (await call('get', '/running')) as RunningRun[],
-    select,
-  };
-}
-
-export function useRunning(): RunningRun[] {
-  return useQuery(runningQuery((runs) => runs)).data ?? [];
-}
-
-// Their folders alone (the same ones while they report their progress)
-export function useRunningPaths(): string[] {
-  return useQuery(runningQuery(pathsOf)).data ?? NONE;
-}
-
-const NONE: string[] = [];
-const pathsOf = (runs: RunningRun[]) => runs.map(({ run }) => run);
-
-// The last report of the progress of a run that is running (null: none yet,
-// or it is not running)
-export function useRunProgress(run: string | null): FitReport | null {
-  return (
-    useQuery(runningQuery((runs) => runs.find((one) => one.run === run)?.report ?? null)).data ??
-    null
-  );
-}
-
-// Stop a run that is running (its folder), or pause it, which a job that
-// resumes it goes on with
-export function useStopRun() {
-  return useMutation({
-    mutationFn: async ({ run, pause = false }: { run: string; pause?: boolean }) => {
-      await call('post', '/running/{path}/stop', { path: { path: run }, query: { pause } });
-    },
-  });
-}
-
-// End the pause of a run (its folder): it is then stopped
-export function useEndPause() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (run: string) => {
-      await call('delete', '/pauses/{path}', { path: { path: run } });
-    },
-    onSuccess: (_, run) => client.invalidateQueries({ queryKey: ['run', run] }),
-  });
-}
-
-// Run a task of the library as a job of the server; resolves to the job
-export function useSubmitJob() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (job: JobRequest) => call('post', '/jobs', { body: job }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
 
@@ -868,14 +769,9 @@ export function useRenameBlock(project: string) {
     onSuccess: (renamed, { path, folder, from, to }) => {
       // (the block is known by its new name at once, as it was by its old,
       // while the project is read again: what shows it neither shows its
-      // old name again nor reads it again; so are the params block of a
-      // galaxy or a lens, and the runs of a fit, which the server renames
-      // with it)
+      // old name again nor reads it again; so is the params block of a
+      // galaxy or a lens, which the server renames with it)
       const info = client.getQueryData<ProjectInfo>(keys.project(project));
-      const oldRuns =
-        folder === 'setups'
-          ? (info?.runs ?? []).filter((run) => run.setup === from).map((run) => run.path)
-          : [];
       const oldParams =
         info && VALUED.includes(folder) && info.pieces.params?.includes(from)
           ? blockPath(project, info, 'params', from)
@@ -892,11 +788,12 @@ export function useRenameBlock(project: string) {
         return named && newParams ? withRenamed(named, 'params', from, to, newParams) : named;
       });
       client.invalidateQueries({ queryKey: keys.project(project) });
-      forgetRuns(client, project, oldRuns);
-      // (but of their old paths, which name nothing now)
+      // (but of their old paths, which name nothing now, and of runs, which
+      // stay as they ran)
       const gone = [path, oldParams];
-      const named = (query: { queryKey: readonly unknown[] }) =>
-        !gone.includes(query.queryKey[1] as string);
+      const runs = project === '.' ? 'runs/' : `${project}/runs/`;
+      const named = ({ queryKey: [, read] }: { queryKey: readonly unknown[] }) =>
+        !gone.includes(read as string) && !String(read).startsWith(runs);
       client.invalidateQueries({ queryKey: ['piece'], predicate: named });
       client.invalidateQueries({ queryKey: ['references'], predicate: named });
     },
@@ -916,8 +813,8 @@ function renamedFile(file: string, from: string, to: string): string {
 }
 
 // A project as it is once a block of a folder of it is renamed, as far as
-// its lists say (its blocks, their files, types and times, and the runs of
-// a fit; the rest is as it is read again)
+// its lists say (its blocks, their files, types and times; the rest is as it
+// is read again)
 function withRenamed(
   info: ProjectInfo,
   folder: string,
@@ -930,14 +827,8 @@ function withRenamed(
     const { [from]: value, ...others } = byFolder[folder] ?? {};
     return value === undefined ? byFolder : { ...byFolder, [folder]: { ...others, [to]: value } };
   };
-  const runs = info.runs.map((run) => {
-    if (folder !== 'setups' || run.setup !== from) return run;
-    const tail = `${from}/${run.number}`;
-    return { ...run, setup: to, path: `${run.path.slice(0, -tail.length)}${to}/${run.number}` };
-  });
   return {
     ...info,
-    runs,
     pieces: {
       ...info.pieces,
       [folder]: (info.pieces[folder] ?? []).map((name) => (name === from ? to : name)),
@@ -948,18 +839,17 @@ function withRenamed(
   };
 }
 
-// Delete a block of a project (by its path); a fit with its runs, given,
-// or without them
+// Delete a block of a project (by its path); a fit with its runs or without
+// them
 export function useDeleteBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ path, runs }: { path: string; runs: string[] }) => {
-      await call('delete', '/pieces/{path}', { path: { path }, query: { runs: runs.length > 0 } });
+    mutationFn: async ({ path, runs }: { path: string; runs: boolean }) => {
+      await call('delete', '/pieces/{path}', { path: { path }, query: { runs } });
     },
-    onSuccess: (_, { path, runs }) => {
+    onSuccess: (_, { path }) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
       client.removeQueries({ queryKey: keys.piece(path) });
-      forgetRuns(client, project, runs);
       renewSetups(client, path);
       // (but of the piece, which names nothing now)
       client.invalidateQueries({
@@ -968,37 +858,6 @@ export function useDeleteBlock(project: string) {
       });
     },
   });
-}
-
-// Delete a run of a fit of a project (by its folder)
-export function useDeleteRun(project: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (run: string) => {
-      await call('delete', '/runs/{run}', { path: { run } });
-    },
-    onSuccess: (_, run) => forgetRuns(client, project, [run]),
-  });
-}
-
-// Runs of a project are gone from their folders (deleted, or moved as their
-// fit is renamed): what was read of them goes (the next run of a fit takes
-// the number of a last one deleted), and the comparisons are read again
-function forgetRuns(client: QueryClient, project: string, runs: string[]) {
-  if (runs.length === 0) return;
-  client.setQueryData<ProjectInfo>(
-    keys.project(project),
-    (info) => info && { ...info, runs: info.runs.filter((run) => !runs.includes(run.path)) },
-  );
-  const gone = (part: unknown) =>
-    typeof part === 'string' && runs.some((run) => part === run || part.startsWith(`${run}/`));
-  client.removeQueries({ predicate: (query) => query.queryKey.some(gone) });
-  client.invalidateQueries({ queryKey: keys.project(project) });
-  client.invalidateQueries({
-    queryKey: ['piece'],
-    predicate: (query) => String(query.queryKey[1]).includes('comparisons/'),
-  });
-  client.invalidateQueries({ queryKey: ['fitted', project] });
 }
 
 // The problems of a fitter of options of a piece of a project (see the
@@ -1672,20 +1531,11 @@ export function useGalaxyCurves(
 
 // What changed in the recipe of a setup (its file as saved, with the
 // pieces it names in place), or of a run (as it ran), since a run (its
-// folder, or the id of its job while it waits; see the server's
-// /setups/changes; null: either cannot be read); that of a setup
-// asked again as the pieces of its project change (version: e.g. their
-// times)
+// folder; see the server's /setups/changes; null: either cannot be read);
+// that of a setup asked again as the pieces of its project change (version:
+// e.g. their times)
 export function useRecipeChanges(path: string | null, since: string | null, version = '') {
   return useQuery(recipeChangesQuery(path, since, version));
-}
-
-// What changed in the recipe of a run since each of others, in their
-// order (see useRecipeChanges; undefined until read, null if it cannot be)
-export function useRecipeChangesSince(run: string | null, others: string[]) {
-  return useQueries({
-    queries: keyed(others.map((other) => recipeChangesQuery(run, other, ''))),
-  }).map((query) => (query.isError ? null : query.data));
 }
 
 function recipeChangesQuery(path: string | null, since: string | null, version: string) {
@@ -1698,7 +1548,7 @@ function recipeChangesQuery(path: string | null, since: string | null, version: 
   };
 }
 
-// The progress of a fit, as its job reports it (see the library's
+// The progress of a fit, as its run reports it (see the library's
 // FitProgress): how far the fitter is (done of total, in its unit, of a
 // fitter of a fixed length; else null), what it is doing, the evaluations
 // and the time so far
@@ -2024,15 +1874,6 @@ export function useObservationSampling(
 
 // The sampling of an observation (see useObservationSampling)
 export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSampling>['data']>;
-
-// The runs of the fits of a project, newest first, each with the datasets
-// that it fitted (see the server's /fitted): what a comparison can compare
-export function useFittedRuns(project: string) {
-  return useQuery({
-    queryKey: ['fitted', project],
-    queryFn: ({ signal }) => call('get', '/fitted/{project}', { signal, path: { project } }),
-  });
-}
 
 // A dataset of a project drawn small (see the server's /datasets/picture):
 // of a cube, its light summed over its channels; of maps, its velocities

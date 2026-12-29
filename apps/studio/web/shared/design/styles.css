@@ -356,7 +356,7 @@
   align-items: center;
   gap: 6px;
 }
-.activity-job {
+.activity-name {
   flex: 1;
   min-width: 0;
   display: grid;
@@ -371,31 +371,31 @@
   font: var(--text-body);
   text-align: left;
 }
-.activity-job:hover:not(:disabled) {
+.activity-name:hover:not(:disabled) {
   background: var(--panel2);
 }
-.activity-job b {
+.activity-name b {
   font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.activity-job small {
+.activity-name small {
   grid-column: 3;
   font: var(--text-label);
   color: var(--muted);
   text-align: right;
   white-space: nowrap;
 }
-.activity-job em {
+.activity-name em {
   font-style: normal;
   color: var(--fg2);
 }
-.activity-job em[data-state='failed'] {
+.activity-name em[data-state='failed'] {
   color: var(--err);
 }
-.activity-job em[data-state='stopped'],
-.activity-job em[data-state='cancelled'] {
+.activity-name em[data-state='stopped'],
+.activity-name em[data-state='cancelled'] {
   color: var(--warn);
 }
 
@@ -693,10 +693,10 @@
   font-size: 13px;
   font-weight: 700;
 }
-.fit-run i:is([data-state='warned'], [data-state='stopped'], [data-state='interrupted']) {
+.fit-run i:is([data-state='warned'], [data-state='stopped']) {
   color: var(--warn);
 }
-.fit-run i:is([data-state='failed'], [data-state='cancelled']) {
+.fit-run i[data-state='failed'] {
   color: var(--err);
 }
 .fit-new {
@@ -1211,10 +1211,10 @@ tr[data-limit] .fit-line i:not([data-start]) {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.fit-state :is([data-state='failed'], [data-state='cancelled']) {
+.fit-state [data-state='failed'] {
   color: var(--err);
 }
-.fit-state :is([data-state='warned'], [data-state='stopped'], [data-state='interrupted']) {
+.fit-state :is([data-state='warned'], [data-state='stopped']) {
   color: var(--warn);
 }
 .fit-foot-end {
@@ -1327,12 +1327,10 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font-size: 13px;
   font-weight: 700;
 }
-.run-state-sign[data-state='stopped'],
-.run-state-sign[data-state='interrupted'] {
+.run-state-sign[data-state='stopped'] {
   color: var(--warn);
 }
-.run-state-sign[data-state='failed'],
-.run-state-sign[data-state='cancelled'] {
+.run-state-sign[data-state='failed'] {
   color: var(--err);
 }
 .run-state-sign[data-state='queued'] {

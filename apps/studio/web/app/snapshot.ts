@@ -1,7 +1,8 @@
 // What the worker of the events of the server (see stream.worker.ts) tells
 // the tabs of Studio; and all that the events change, as they tell it: the
 // snapshot that every connection begins with, and what each changes in it.
-import type { ServerEvent, Snapshot } from '@/shared/api/contract';
+import { isGoing, withProgress } from '@/entities/run/states';
+import type { Run, ServerEvent, Snapshot } from '@/shared/api/contract';
 
 // How the connection is: connected; disconnected, if the server cannot be
 // reached; or refused, if it does not take the token (it started again,
@@ -22,10 +23,14 @@ export function after(now: Snapshot | null, event: ServerEvent): Snapshot | null
       };
     case 'preparation':
       return { ...now, preparations: withOne(now.preparations, event.preparation, true) };
+    case 'run':
+      return { ...now, runs: withRun(now.runs, event.run) };
+    case 'run-deleted':
+      return { ...now, runs: now.runs.filter(({ run }) => run !== event.run) };
+    case 'progress':
+      return { ...now, runs: withProgress(now.runs, event) };
     case 'preferences':
       return { ...now, preferences: event.preferences };
-    default:
-      return now;
   }
 }
 
@@ -36,4 +41,20 @@ function withOne<T extends { id: string }>(all: T[], one: T, isKept: boolean): T
   return all.some(({ id }) => id === one.id)
     ? all.map((other) => (other.id === one.id ? one : other))
     : [...all, one];
+}
+
+// How many of the runs that ended stay, as many as in a new snapshot
+const ENDED = 8;
+
+// The runs with one of them as it is now: in its place, or at the end if it
+// is new, began again, or ended, of which the oldest then goes
+function withRun(runs: Run[], run: Run): Run[] {
+  const before = runs.find((one) => one.run === run.run);
+  // (one of long ago, whose files changed)
+  if (before === undefined && !isGoing(run)) return runs;
+  if (before !== undefined && isGoing(before) === isGoing(run))
+    return runs.map((one) => (one === before ? run : one));
+  const all = [...runs.filter((one) => one !== before), run];
+  const gone = all.filter((one) => !isGoing(one)).slice(0, -ENDED);
+  return all.filter((one) => !gone.includes(one));
 }

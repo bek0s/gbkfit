@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from gbkfit_server.runs.models import StartRun
 from gbkfit_server.runs.preparations import PreparationRequest
 from gbkfit_server.server import Server
 
@@ -23,14 +24,17 @@ def states(server):
     return [one.state for one in server.preparations.all()]
 
 
-def test_they_run_one_at_a_time_beside_a_fit(root, setup):
+def test_they_run_one_at_a_time_beside_a_fit(root):
     async def main():
         server = Server(root, HeldExecutor())
         async with server.running():
-            fit = server.jobs.submit('fit', dict(config=setup))
+            await server.control.start(StartRun(
+                request_id='fit', project='study', setup='disk'))
             one, two, _ = (
                 server.preparations.start(asked(name)) for name in 'abc')
-            await until(lambda: fit.state == 'running')
+            await until(lambda: states(server)[0] == 'running')
+            [fit] = server.runs.launched()
+            assert fit.state == 'starting'
             assert states(server) == ['running', 'queued', 'queued']
             assert server.preparations.busy('study') == 3
             # One that waits is cancelled at once, and the next starts
@@ -40,9 +44,9 @@ def test_they_run_one_at_a_time_beside_a_fit(root, setup):
             server.preparations.stop(one.id)
             await until(lambda: states(server) == [
                 'cancelled', 'cancelled', 'running'])
-        return states(server), fit.state
+        return states(server)
 
-    assert asyncio.run(main()) == (['cancelled'] * 3, 'stopped')
+    assert asyncio.run(main()) == ['cancelled'] * 3
 
 
 def test_one_asked_for_twice_runs_once(root):

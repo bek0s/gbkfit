@@ -199,9 +199,9 @@ class RunControl:
                 config=setup, output_dir=path, if_exists='overwrite',
                 texts=texts)
             known = KnownRun(place, launch=Launch(
-                setup, Execution(
+                setup, texts, Execution(
                     self._executor, 'fit', options, workspace.root),
-                is_new=True, before=None, asked=_now()))
+                before=None, asked=_now()))
             # Before another can write in the project: a setup that has
             # runs which wait is not renamed
             self._runs.add(known)
@@ -215,10 +215,10 @@ class RunControl:
                 raise NotFound(f"no run {place.number} of {place.setup}")
             project = workspace.open_project(place.project)
             known.launch = Launch(
-                project.piece_file('setups', place.setup), Execution(
+                project.piece_file('setups', place.setup), None, Execution(
                     self._executor, 'resume', dict(output_dir=place.path),
                     workspace.root),
-                is_new=False, before=manifest_time(place.path), asked=_now())
+                before=manifest_time(place.path), asked=_now())
 
     def _begin(self, known: KnownRun) -> None:
         """Let a run that was launched wait for its turn."""
@@ -261,7 +261,7 @@ class RunControl:
         Undo a launch that has written nothing: a new run is gone, and
         one that was to go on is as it was.
         """
-        if not launch.is_new:
+        if launch.texts is None:
             known.launch, known.is_stopping = None, False
             self._runs.tell(known)
             return

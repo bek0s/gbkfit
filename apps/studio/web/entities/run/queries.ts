@@ -1,0 +1,150 @@
+// The runs of the fits of a project, as the events of the server keep them
+// (see app/stream.ts), and what is done with them. An answer and an event
+// can cross: so each list has an order, of the count of the server, and an
+// event that is not newer than the list changes nothing.
+import { queryOptions, useMutation, useQuery, type QueryClient } from '@tanstack/react-query';
+import { call } from '@/shared/api/client';
+import type { AnyRun, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
+import { newId } from '@/shared/lib/ids';
+import { isGoing, withProgress } from './states';
+
+/** The highest order that an event has told, by project. */
+const heard = new Map<string, number>();
+
+/** How often a list older than what the events told is asked for again. */
+const TRIES = 5;
+
+export const runsQuery = (project: string) =>
+  queryOptions({
+    queryKey: ['runs', project] as const,
+    queryFn: async ({ signal }): Promise<Runs> => {
+      for (let tried = 1; ; tried++) {
+        const runs = await call('get', '/runs', { query: { project }, signal });
+        if (runs.order >= (heard.get(project) ?? 0) || tried === TRIES) return runs;
+      }
+    },
+  });
+
+/** The runs of a project, by fit and number (undefined: not known yet). */
+export function useRuns(project: string): AnyRun[] | undefined {
+  return useQuery(runsQuery(project)).data?.runs;
+}
+
+/** The runs of a fit of a project, the oldest first (undefined: not known yet). */
+export function useRunsOf(project: string, setup: string): AnyRun[] | undefined {
+  return useRuns(project)?.filter((run) => run.setup === setup);
+}
+
+/**
+ * A run that changed, or is new: it is so in the list of its project, and
+ * its manifest is asked for again; and, once it has ended, its files and
+ * what is made of them (one that went on wrote them again).
+ */
+export function runChanged(client: QueryClient, run: Run): void {
+  change(client, run.project, run.order, (runs) =>
+    runs.some((one) => one.run === run.run)
+      ? runs.map((one) => (one.run === run.run ? run : one))
+      : [...runs, run].sort(byNumber),
+  );
+  void client.invalidateQueries(
+    isGoing(run) ? { queryKey: ['run', run.run] } : { predicate: naming(run.run) },
+  );
+}
+
+/**
+ * A run that is gone: what was read of it goes too (the next run of its fit
+ * can have its number), and the comparisons, which it left, are read again.
+ */
+export function runDeleted(client: QueryClient, { project, run, order }: RunDeleted): void {
+  change(client, project, order, (runs) => runs.filter((one) => one.run !== run));
+  client.removeQueries({ predicate: naming(run) });
+  void client.invalidateQueries({
+    queryKey: ['piece'],
+    predicate: ({ queryKey }) => String(queryKey[1]).includes('comparisons/'),
+  });
+}
+
+// Whether what was read is of a run, or of a file of it
+const naming =
+  (run: string) =>
+  ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey.some(
+      (part) => typeof part === 'string' && (part === run || part.startsWith(`${run}/`)),
+    );
+
+/**
+ * A fit has another name, and its runs with it, or is deleted with them
+ * (to: null): so they are at once, and are asked for again.
+ */
+export function fitMoved(
+  client: QueryClient,
+  project: string,
+  from: string,
+  to: string | null,
+): void {
+  const { queryKey } = runsQuery(project);
+  const moved = (run: AnyRun): AnyRun[] => {
+    if (run.setup !== from) return [run];
+    if (to === null) return [];
+    const folder = run.run.slice(0, -`${from}/${run.number}`.length);
+    return [{ ...run, setup: to, run: `${folder}${to}/${run.number}` }];
+  };
+  client.setQueryData(queryKey, (list) => list && { ...list, runs: list.runs.flatMap(moved) });
+  void client.invalidateQueries({ queryKey });
+}
+
+/** A report of a run that runs: it is no change of the list. */
+export function runProgressed(client: QueryClient, event: ProgressChanged): void {
+  client.setQueryData(
+    runsQuery(event.project).queryKey,
+    (list) => list && { ...list, runs: withProgress(list.runs, event) },
+  );
+}
+
+function change(
+  client: QueryClient,
+  project: string,
+  order: number,
+  changed: (runs: AnyRun[]) => AnyRun[],
+): void {
+  heard.set(project, Math.max(order, heard.get(project) ?? 0));
+  client.setQueryData(runsQuery(project).queryKey, (list) =>
+    list && order > list.order ? { order, runs: changed(list.runs) } : list,
+  );
+}
+
+const byNumber = (a: AnyRun, b: AnyRun) =>
+  a.setup === b.setup ? a.number - b.number : a.setup < b.setup ? -1 : 1;
+
+/** Run a fit as it is saved now; resolves to its run, which waits for its turn. */
+export function useStartRun(project: string) {
+  return useMutation({
+    mutationFn: (setup: string) =>
+      call('post', '/runs', { body: { request_id: newId(), project, setup } }),
+  });
+}
+
+/** Stop a run that waits or runs, or pause it; or end the pause of one. */
+export function useStopRun() {
+  return useMutation({
+    mutationFn: async ({ run, pause = false }: { run: string; pause?: boolean }) => {
+      await call('post', '/runs/{run}/stop', { path: { run }, body: { pause } });
+    },
+  });
+}
+
+/** Go on with a run that ended before its fit did. */
+export function useResumeRun() {
+  return useMutation({
+    mutationFn: (run: string) => call('post', '/runs/{run}/resume', { path: { run } }),
+  });
+}
+
+/** Delete a run that has ended, with its files. */
+export function useDeleteRun() {
+  return useMutation({
+    mutationFn: async (run: string) => {
+      await call('delete', '/runs/{run}', { path: { run } });
+    },
+  });
+}

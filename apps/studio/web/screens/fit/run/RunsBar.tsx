@@ -5,15 +5,9 @@
 // end, what compares them.
 import { useViewportSize } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
-import {
-  hasConverged,
-  nameOf,
-  runState,
-  useResultGlances,
-  type RunEntry,
-} from '@/entities/fit/runs';
 import { shownRuns } from '@/entities/fit/shownRuns';
-import { useRunProgress, useRuns } from '@/shared/api/queries';
+import { hasConverged, hasResult, isGoing, nameOf, signOf } from '@/entities/run/states';
+import type { AnyRun, FitProgress } from '@/shared/api/contract';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
@@ -33,54 +27,42 @@ export function RunsBar({
   onShow,
 }: {
   project: string;
-  entries: RunEntry[];
-  current: RunEntry | null;
-  onShow: (entry: RunEntry | null) => void;
+  entries: AnyRun[];
+  current: AnyRun | null;
+  onShow: (entry: AnyRun | null) => void;
 }) {
   const { width } = useViewportSize();
-  const folders = entries.map((entry) => entry.run ?? '');
-  const manifests = useRuns(folders.filter(Boolean));
-  const glances = useResultGlances(folders);
-  const runs = entries.map((entry, i) => {
-    const manifest =
-      entry.run === null ? undefined : manifests[folders.filter(Boolean).indexOf(entry.run)];
-    const result = glances[i];
-    const state = runState(entry, manifest?.status, result);
-    const isGoing = state.state === 'running' || state.state === 'queued';
-    const chi2 = isGoing ? null : (result?.chi2 ?? null);
+  const runs = entries.map((entry) => {
+    const chi2 = hasResult(entry) ? entry.statistics.reduced_chi2 : null;
     return {
-      key: entry.key,
+      key: entry.run,
       entry,
-      state,
-      isGoing,
-      created: manifest?.created ?? entry.job?.created ?? null,
+      state: signOf(entry),
+      created: 'created' in entry ? entry.created : null,
       chi2: chi2 === null ? null : significant(chi2, 4),
       value: chi2,
-      isRead: result !== undefined,
-      converged: !!result && hasConverged(result),
+      converged: hasResult(entry) && hasConverged(entry),
     };
   });
   // (the last shown of those that the row leaves out)
   const [older, setOlder] = useState<string | null>(null);
   const isOlder =
-    current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.key);
+    current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.run);
   useEffect(() => {
-    if (isOlder) setOlder(current.key);
+    if (isOlder) setOlder(current.run);
   }, [isOlder, current]);
   const { shown, lowest, isLowestSaid } = shownRuns(
     runs,
     roomOf(width),
-    current?.key ?? null,
+    current?.run ?? null,
     older,
   );
   const textOf = (run: (typeof runs)[number]) =>
     run.chi2 !== null
       ? `χ²ᵣ ${run.chi2}`
-      : run.isGoing
+      : isGoing(run.entry)
         ? run.state.word.toLowerCase()
-        : run.isRead
-          ? 'no result'
-          : '…';
+        : 'no result';
   const ofKey = (key: string) => runs.find((run) => run.key === key)!;
   const fitted = runs.filter((run) => run.value !== null).map((run) => run.entry);
   return (
@@ -100,11 +82,11 @@ export function RunsBar({
           key={run.key}
           type="button"
           className="fit-run"
-          aria-pressed={run.key === current?.key}
+          aria-pressed={run.key === current?.run}
           title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')}
           onClick={() => onShow(run.entry)}
         >
-          {/* (its sign, unless it is done with nothing wrong, or not read) */}
+          {/* (its sign, unless it is done with nothing wrong, or not known) */}
           {!['complete', 'unknown'].includes(run.state.state) && (
             <i data-state={run.state.state} aria-hidden="true">
               {run.state.sign}
@@ -113,7 +95,7 @@ export function RunsBar({
           <b>{nameOf(run.entry)}</b>
           <span>
             {textOf(run)}
-            {run.entry.isRunning && <Progress run={run.entry.run} />}
+            {'progress' in run.entry && percentOf(run.entry.progress)}
           </span>
           {isLowestSaid && run.key === lowest && <small>lowest</small>}
         </button>
@@ -132,7 +114,7 @@ export function RunsBar({
             ]
               .filter(Boolean)
               .join(', '),
-            current: run.key === current?.key,
+            current: run.key === current?.run,
             onClick: () => onShow(run.entry),
           }))}
           target={
@@ -157,7 +139,6 @@ export function RunsBar({
 }
 
 // How far a running run is, once its length is known (e.g. ', 40%')
-function Progress({ run }: { run: string | null }) {
-  const report = useRunProgress(run);
+function percentOf(report: FitProgress | null): string | null {
   return report?.total ? `, ${Math.floor((100 * (report.done ?? 0)) / report.total)}%` : null;
 }

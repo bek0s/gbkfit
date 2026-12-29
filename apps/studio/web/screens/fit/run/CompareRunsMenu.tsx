@@ -9,11 +9,12 @@ import {
   runInProject,
   useComparisons,
 } from '@/entities/comparison/comparison';
-import type { RunEntry } from '@/entities/fit/runs';
 import { go } from '@/entities/project/place';
+import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
 import { joinPath } from '@/features/data-files/FilePicker';
-import { useFittedRuns, useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
+import { useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
 import { CompareIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
@@ -24,15 +25,15 @@ export function CompareRunsMenu({
   runs,
 }: {
   project: string;
-  run: RunEntry | null;
-  runs: RunEntry[];
+  run: AnyRun | null;
+  runs: AnyRun[];
 }) {
   const make = useMake();
   const update = useUpdateBlock();
   const read = useReadBlocks(project);
   const comparisons = useComparisons(project);
-  const fitted = useFittedRuns(project).data ?? [];
-  const folderOf = (entry: RunEntry) => runInProject(project, entry.run!);
+  const fitted = useRuns(project) ?? [];
+  const folderOf = (entry: AnyRun) => runInProject(project, entry.run);
   // (how many results a comparison has, and of which datasets)
   const about = (compared: string[]) => {
     const datasets = datasetNames(
@@ -50,7 +51,7 @@ export function CompareRunsMenu({
       go({ kind: 'block', folder: 'comparisons', name });
     },
   });
-  const compare = (entries: RunEntry[]) => () =>
+  const compare = (entries: AnyRun[]) => () =>
     make('comparisons', comparisonOf(entries.map(folderOf)), runs[0].setup);
   const entries: MenuEntry[] = [
     { section: 'New comparison' },

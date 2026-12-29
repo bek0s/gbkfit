@@ -13,8 +13,9 @@ import {
   onlyDataset,
   runTitle,
 } from '@/entities/comparison/comparison';
-import { useResultGlances } from '@/entities/fit/runs';
 import { useProjectPath } from '@/entities/project/place';
+import { useRuns } from '@/entities/run/queries';
+import { hasResult } from '@/entities/run/states';
 import {
   BlockRow,
   BlockTable,
@@ -27,7 +28,7 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { joinPath } from '@/features/data-files/FilePicker';
-import { useBlockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
+import { useBlockPath, usePiece, useProject } from '@/shared/api/queries';
 import { grouped } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Warned } from './Warned';
@@ -74,26 +75,25 @@ function ComparisonRow({
 }: { project: string; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
   const runs = comparedRuns(piece);
-  const known = useFittedRuns(project).data;
-  const fitted = known ?? [];
-  const found = runs.flatMap((run) => fitted.find((f) => f.run === joinPath(project, run)) ?? []);
+  const known = useRuns(project);
+  const found = runs.flatMap(
+    (run) => known?.find((one) => one.run === joinPath(project, run)) ?? [],
+  );
   const datasets = datasetNames(found).join(', ');
   // (the results that fitted a dataset alone, if all of them the same)
   const alone = found.filter((run) => onlyDataset(run) !== null);
   const comparable = datasetNames(alone).length === 1 ? alone : [];
-  const glances = useResultGlances(comparable.map((run) => run.run));
   const ranked = comparable
-    .map((run, i) => ({
+    .filter(hasResult)
+    .map((run) => ({
       title: runTitle(run.setup, run.number),
-      bic: glances[i]?.bic ?? null,
-      warnings: glances[i]?.warnings ?? [],
+      bic: run.statistics.bic,
+      warnings: run.warnings,
     }))
     .filter((r) => r.bic !== null)
     .sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
-  const none = (
-    <NoValue reading={piece === undefined || known === undefined || glances.includes(undefined)} />
-  );
+  const none = <NoValue reading={piece === undefined || known === undefined} />;
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
   const time = timeOf(modified);
   const row = useMemo<RowValues>(

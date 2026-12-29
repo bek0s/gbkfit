@@ -14,6 +14,7 @@ const FOLDERS = {
     'lens',
     'dataset',
     'observation',
+    'run',
     'fit',
     'comparison',
   ],

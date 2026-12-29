@@ -1,7 +1,4 @@
-"""
-The routes of the runs of projects: what they were, those running, and
-the recipes of their setups.
-"""
+"""The routes of the runs of projects, and of the recipes of setups."""
 
 import tempfile
 import urllib.parse
@@ -17,9 +14,7 @@ from gbkfit_server.api.paths import RUN
 from gbkfit_server.runs.changes import ChangeInfo
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.recipes import RecipeInfo
-from gbkfit_server.runs.watch import RunningInfo
 from gbkfit_server.workspace import project_runs
-from gbkfit_server.workspace.comparisons import FittedRunInfo
 from gbkfit_server.workspace.project_runs import RunInfo
 
 
@@ -35,23 +30,10 @@ class ChangesRequest(BaseModel):
     """
     The recipe of a fit (the path of a setup, or the folder of a run,
     relative to the workspace), and the run that it is compared with,
-    by its folder, or while it waits for one, by the id of its job
-    (see Setups.changes).
+    by its folder (see Recipes.changes).
     """
     path: str
     since: str
-
-
-@router.get('/fitted/{project:path}')
-def fitted_runs(server: ServerDep, project: str) -> list[FittedRunInfo]:
-    """
-    Return the runs of the fits of a project, newest first, each with
-    the datasets that it fitted (see Comparisons.fitted): what a
-    comparison can compare.
-    """
-    return [
-        FittedRunInfo.model_validate(run, from_attributes=True)
-        for run in server.comparisons.fitted(project)]
 
 
 @router.post('/setups/changes')
@@ -61,14 +43,13 @@ def setup_changes(
     """
     Return what changed in the recipe of a setup (its file as saved,
     with the pieces it names in place), or of a run (as it ran), since
-    another run (one that waits: as its job was submitted); null if
-    either cannot be read.
+    a run (one that waits: as it is to run); null if either cannot be
+    read.
     """
-    waiting = next(
-        (job for job in server.jobs.all() if job.id == request.since), None)
+    launch = server.runs.launch_of(request.since)
     changes = server.recipes.changes(request.path, request.since) \
-        if waiting is None else server.recipes.changes(
-            request.path, waiting.options['config'], waiting.texts)
+        if launch is None else server.recipes.changes(
+            request.path, launch.setup_file, launch.texts)
     return None if changes is None else [
         ChangeInfo.model_validate(change, from_attributes=True)
         for change in changes]
@@ -150,7 +131,7 @@ async def delete_run(server: ServerDep, run: str) -> None:
 
 
 @router.post(f'/runs/{RUN}/stop', status_code=status.HTTP_204_NO_CONTENT)
-async def stop_a_run(server: ServerDep, run: str, how: RunStop) -> None:
+async def stop_run(server: ServerDep, run: str, how: RunStop) -> None:
     """
     Stop a run, whoever started it: it ends with its best so far, and is
     stopped, or paused if it is to go on. One that waits, or has not
@@ -166,34 +147,3 @@ async def resume_run(server: ServerDep, run: str) -> Run:
     room. It can be sent twice.
     """
     return await server.control.resume(run)
-
-
-@router.get('/running')
-async def running(server: ServerDep) -> list[RunningInfo]:
-    """
-    List the runs that are running, the oldest first, whoever started
-    them: those of the jobs, and those of the projects asked for since
-    the server started (e.g. started from the command line).
-    """
-    return [
-        RunningInfo.model_validate(run, from_attributes=True)
-        for run in server.watch.running()]
-
-
-@router.post(
-    '/running/{path:path}/stop', status_code=status.HTTP_204_NO_CONTENT)
-async def stop_run(
-        server: ServerDep, path: str, pause: bool = False) -> None:
-    """
-    Interrupt a run that is running, whoever started it, as Ctrl-C does
-    (e.g. a fit ends with its best so far). With pause, it is then
-    paused (see RunInfo), until it is resumed or its pause ends
-    (DELETE /pauses/{run}).
-    """
-    server.watch.stop(path, pause)
-
-
-@router.delete('/pauses/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
-async def end_pause(server: ServerDep, path: str) -> None:
-    """End the pause of a run: it is then stopped."""
-    server.watch.end_pause(path)

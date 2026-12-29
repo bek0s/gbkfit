@@ -1,24 +1,23 @@
 // The bar at the foot of the Studio: at its left what is running, which
 // opens it, with what stops it (the renders that run long, see the server's
-// RenderPool; the runs, whoever started them, see its RunWatch; the jobs
-// without a run yet; and the preparations of data), and what ended last; at
-// its right the selection of a map and what is under the pointer (put there
-// by the picture they are on, see InPlace). Previews of preparations that
-// were not kept are left out.
+// RenderPool; the runs of fits, whoever started them; and the preparations
+// of data), and what ended last; at its right the selection of a map and
+// what is under the pointer (put there by the picture they are on, see
+// InPlace). Previews of preparations that were not kept are left out.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { go, usePlace } from '@/entities/project/place';
+import { useStopRun } from '@/entities/run/queries';
+import { isGoing } from '@/entities/run/states';
 import { call } from '@/shared/api/client';
-import type { JobInfo, Preparation } from '@/shared/api/contract';
-import { useJobs, useProject, useRunning, useStopJob, useStopRun } from '@/shared/api/queries';
-import { preparationsQuery, rendersQuery } from '@/shared/api/streamed';
+import type { Preparation, Run } from '@/shared/api/contract';
+import { useProject } from '@/shared/api/queries';
+import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import { Place } from '@/shared/ui/slots';
 import type { Connection } from '../snapshot';
-
-type Job = JobInfo;
 
 // How many of what ended it lists
 const ENDED = 8;
@@ -26,35 +25,47 @@ const ENDED = 8;
 export function StatusBar({ connection }: { connection: Connection | null }) {
   const renders = useQuery(rendersQuery).data ?? [];
   const preparations = (useQuery(preparationsQuery).data ?? []).filter((one) => !one.is_preview);
-  const jobs = useJobs().data ?? [];
-  const runs = useRunning();
+  const runs = useQuery(recentRunsQuery).data ?? [];
   const stopRender = useMutation({
     mutationFn: (id: string) => call('post', '/renders/{id}/stop', { path: { id } }),
   });
   const stopPreparation = useMutation({
     mutationFn: (id: string) => call('post', '/preparations/{id}/stop', { path: { id } }),
   });
-  const stop = useStopJob();
   const stopRun = useStopRun();
-  const { nameOf, runName, openerOf } = useJobTexts();
-  const starting = jobs.filter(
-    (job) => job.state === 'running' && !runs.some(({ run }) => run === job.run),
-  );
-  const waiting = jobs.filter((job) => job.state === 'queued');
+  const openerOf = useRunOpener();
+  const running = runs
+    .filter((run) => isGoing(run) && run.state !== 'queued')
+    .sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+  const waiting = runs.filter(({ state }) => state === 'queued').sort((a, b) => a.order - b.order);
   const preparing = preparations.filter(({ state }) => state === 'running');
   const toPrepare = preparations.filter(({ state }) => state === 'queued');
   const ended = [
-    ...jobs.map((job) => ({ ...job, name: nameOf(job), run: runOf(job) })),
-    ...preparations.map((one) => ({ ...one, name: nameOfPreparation(one), run: null })),
+    ...runs.flatMap((run) =>
+      'updated' in run
+        ? [{ key: run.run, name: nameOf(run), state: run.state, ended: run.updated, run }]
+        : [],
+    ),
+    ...preparations.flatMap((one) =>
+      one.ended === null
+        ? []
+        : [
+            {
+              key: one.id,
+              name: nameOfPreparation(one),
+              state: one.state,
+              ended: one.ended,
+              run: null,
+            },
+          ],
+    ),
   ]
-    .filter((one) => one.ended !== null)
-    .sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!))
+    .sort((a, b) => Date.parse(b.ended) - Date.parse(a.ended))
     .slice(0, ENDED);
   const off = connection === 'disconnected' || connection === 'refused';
-  // (a render that has not started waits, as a job does)
+  // (a render that has not started waits, as a run does)
   const active =
-    runs.length +
-    starting.length +
+    running.length +
     preparing.length +
     renders.filter((render) => render.stage !== 'waiting').length;
   const queued =
@@ -64,11 +75,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const counts = [active && `${active} running`, queued && `${queued} waiting`]
     .filter(Boolean)
     .join(', ');
-  const [only] = [
-    ...runs.map(({ run }) => runName(run)),
-    ...starting.map(nameOf),
-    ...preparing.map(nameOfPreparation),
-  ];
+  const [only] = [...running.map(nameOf), ...preparing.map(nameOfPreparation)];
   const text = off
     ? 'not connected'
     : active + queued === 1 && only
@@ -89,8 +96,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
         }
       >
         {(close) => {
-          const open = (run: string | null) => {
-            const opener = openerOf(run);
+          const open = (run: Run | null) => {
+            const opener = run && openerOf(run);
             return (
               opener &&
               (() => {
@@ -99,6 +106,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
               })
             );
           };
+          const failed = (run: Run) =>
+            stopRun.error && stopRun.variables.run === run.run ? stopRun.error.message : null;
           return (
             <>
               <ActivityList title="Running" empty={active + queued === 0}>
@@ -111,28 +120,14 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                     onAct={() => stopRender.mutate(render.id)}
                   />
                 ))}
-                {runs.map(({ run, created }) => (
+                {running.map((run) => (
                   <ActivityLine
-                    key={run}
-                    name={runName(run)}
-                    when={
-                      stopRun.error && stopRun.variables.run === run
-                        ? stopRun.error.message
-                        : `since ${when(created)}`
-                    }
+                    key={run.run}
+                    name={nameOf(run)}
+                    when={failed(run) ?? `since ${when(run.created)}`}
                     onOpen={open(run)}
                     act="Stop"
-                    onAct={() => stopRun.mutate({ run })}
-                  />
-                ))}
-                {starting.map((job) => (
-                  <ActivityLine
-                    key={job.id}
-                    name={nameOf(job)}
-                    when={`since ${when(job.started!)}`}
-                    onOpen={open(runOf(job))}
-                    act="Stop"
-                    onAct={() => stop.mutate(job.id)}
+                    onAct={() => stopRun.mutate({ run: run.run })}
                   />
                 ))}
                 {preparing.map((one) => (
@@ -144,14 +139,14 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                     onAct={() => stopPreparation.mutate(one.id)}
                   />
                 ))}
-                {waiting.map((job) => (
+                {waiting.map((run) => (
                   <ActivityLine
-                    key={job.id}
-                    name={nameOf(job)}
-                    when="waiting"
-                    onOpen={open(runOf(job))}
+                    key={run.run}
+                    name={nameOf(run)}
+                    when={failed(run) ?? 'waiting'}
+                    onOpen={open(run)}
                     act="Remove"
-                    onAct={() => stop.mutate(job.id)}
+                    onAct={() => stopRun.mutate({ run: run.run })}
                   />
                 ))}
                 {toPrepare.map((one) => (
@@ -166,12 +161,12 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
               </ActivityList>
               {ended.length > 0 && (
                 <ActivityList title="Ended">
-                  {ended.map(({ id, name, state, ended: at, run }) => (
+                  {ended.map(({ key, name, state, ended: at, run }) => (
                     <ActivityLine
-                      key={id}
+                      key={key}
                       name={name}
-                      state={state}
-                      when={when(at!)}
+                      state={state === 'paused' ? 'stopped' : state}
+                      when={when(at)}
                       onOpen={open(run)}
                     />
                   ))}
@@ -215,7 +210,7 @@ function ActivityLine({
   onAct,
 }: {
   name: string;
-  state?: Job['state'];
+  state?: Run['state'] | Preparation['state'];
   when: string;
   onOpen?: (() => void) | null;
   act?: string;
@@ -225,7 +220,7 @@ function ActivityLine({
     <li>
       <button
         type="button"
-        className="activity-job"
+        className="activity-name"
         disabled={!onOpen}
         onClick={onOpen ?? undefined}
       >
@@ -249,34 +244,17 @@ function nameOfPreparation({ options }: Preparation): string {
   return `Prepare ${file.split('/').pop()}`;
 }
 
-// The run of a job: that it makes, or that it resumes (null: none yet)
-function runOf(job: Job): string | null {
-  return job.run ?? (job.task === 'resume' ? (job.options.output_dir as string) : null);
+// How a run is called: by its fit and its number
+function nameOf({ setup, number }: Run): string {
+  return `${setup}, run ${number}`;
 }
 
-// How a run is called (by its fit and its number), and a job (by its run,
-// once it has one; else by its task and its fit), and what opens a run
-// (null: one of no fit of the open project)
-function useJobTexts() {
+// What opens a run (null: one of no fit of the open project)
+function useRunOpener(): (run: Run) => (() => void) | null {
   const { project } = usePlace();
-  const info = useProject(project).data;
-  // (its folder: that of the runs of its project, its fit, its number)
-  const runName = (run: string) =>
-    run.replace(/^(.*\/)?runs\//, '').replace(/\/(\d+)$/, ', run $1');
-  const nameOf = (job: Job): string => {
-    const run = runOf(job);
-    if (run !== null) return runName(run);
-    // (a block by its name, which can have folders)
-    const name = (job.options.config as string)
-      .replace(/^(.*\/)?setups\//, '')
-      .replace(/\.(yaml|json)$/, '');
-    return job.task === 'fit' ? name : `Evaluate ${name}`;
-  };
-  const openerOf = (path: string | null): (() => void) | null => {
-    const run = info?.runs.find((one) => one.path === path);
-    return run && info?.pieces.setups?.includes(run.setup)
+  const setups = useProject(project).data?.pieces.setups;
+  return (run) =>
+    run.project === project && setups?.includes(run.setup)
       ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number })
       : null;
-  };
-  return { nameOf, runName, openerOf };
 }

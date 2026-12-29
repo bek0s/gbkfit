@@ -54,8 +54,8 @@ def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
         try:
             state = gbkfit.outputs.open(run.path).state
         except ValueError:
-            # Without a manifest it is not running, or it is a job of
-            # the server that starts, which the jobs know
+            # Without a manifest it is not running, or this server
+            # starts it, which knows (see KnownRuns.busy)
             continue
         if state == 'running':
             raise InUse(

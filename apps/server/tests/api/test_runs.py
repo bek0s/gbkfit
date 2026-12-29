@@ -6,102 +6,65 @@ import time
 from concurrent import futures
 
 import ruamel.yaml
+from fastapi.testclient import TestClient
 
 import gbkfit.outputs
+from gbkfit_server.api import create_app
 from gbkfit_server.api.dependencies import idle
+from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import rename_piece
 
-from builders import write_data, write_run
-from stand_ins import write_fit
+from builders import write_data, write_run, write_run_of
+from stand_ins import HeldExecutor, RendersHere, write_fit
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
 
 
-def test_a_recipe_says_what_changed_since_a_run_that_waits(client, setup):
-    # By the id of its job, as it has no folder yet: one runs before it
-    options = dict(mode='model', config=setup, profile_iters=0)
-    _, waiting = [
-        client.post('/api/v1/jobs', json=dict(
-            task='eval', options=options)).json() for _ in range(2)]
-    assert (waiting['state'], waiting['run']) == ('queued', None)
+def changes(client, path, since):
+    """Return what changed in a recipe since a run."""
+    return client.post(
+        '/api/v1/setups/changes', json=dict(path=path, since=since)).json()
 
-    def changes():
-        return client.post('/api/v1/setups/changes', json=dict(
-            path=setup, since=waiting['id'])).json()
-    assert changes() == []
+
+def turn(client, posa):
+    """Give the galaxy of the setup of the project another angle."""
     url = '/api/v1/pieces/study/params/disk.yaml'
     params = client.get(url).json()
-    params['properties']['posa'] = 31
+    params['properties']['posa'] = posa
     client.put(url, json=params)
-    [change] = changes()
-    assert (change['before'], change['after']) == (30, 31)
 
 
-def test_a_recipe_says_what_changed_since_a_run(client, setup):
+def test_a_recipe_says_what_changed_since_a_run_that_waits(
+        root, token, setup):
+    # One starts before it; neither has written a file yet
+    server = Server(root, HeldExecutor(), renders=RendersHere(root))
+    with TestClient(
+            create_app(server, token, {}),
+            headers=dict(authorization=f'Bearer {token}')) as client:
+        runs = [start(client, name).json()['run'] for name in 'ab']
+        assert runs_of(client)[runs[1]]['state'] == 'queued'
+        assert [changes(client, setup, run) for run in runs] == [[], []]
+        turn(client, 31)
+        for run in runs:
+            [change] = changes(client, setup, run)
+            assert (change['before'], change['after']) == (30, 31)
+
+
+def test_a_recipe_says_what_changed_since_a_run(client, root, setup):
     # Nothing as it ran; then a value of a piece that it names; the same
     # of a later run; a run that is not one cannot say
-    def ran():
-        job = client.post('/api/v1/jobs', json=dict(
-            task='eval', options=dict(
-                mode='model', config=setup, profile_iters=0))).json()
-        for _ in range(600):
-            job = client.get(f"/api/v1/jobs/{job['id']}").json()
-            if job['state'] not in ('queued', 'running'):
-                break
-            time.sleep(0.1)
-        assert job['state'] == 'complete', job['output']
-        return job['run']
-
-    def changes(path, since):
-        return client.post('/api/v1/setups/changes', json=dict(
-            path=path, since=since)).json()
-
-    first = ran()
-    assert changes(setup, first) == []
-    url = '/api/v1/pieces/study/params/disk.yaml'
-    params = client.get(url).json()
-    params['properties']['posa'] = 31
-    client.put(url, json=params)
+    first = write_run_of(root, 'disk', 1)
+    assert changes(client, setup, first) == []
+    turn(client, 31)
     posa = dict(
         path=['params', 'properties', 'posa'], owners=[None] * 3, before=30,
         after=31)
-    assert changes(setup, first) == [posa]
-    assert changes(ran(), first) == [posa]
-    assert changes('study/nothing', first) is None
-    assert changes(setup, 'study/nothing') is None
-
-
-def test_the_runs_of_fits_say_the_datasets_they_fitted(client, root):
-    # As their sources say: a run of a fit of each of two setups, one of
-    # them joint, of an observation without data, a dataset of the
-    # project and one in place; an eval run is not a fit
-    def run(path, task, datasets):
-        with gbkfit.outputs.create(str(root / path), task) as writer:
-            writer.write('setup.json', 'setup', dict(
-                project='../../..', file='setups/disk.yaml',
-                datasets=datasets))
-
-    root = pathlib.Path(root, 'study')
-    run('runs/disk/1', 'fit', ['datasets/map.yaml'])
-    run('runs/discs/joint/2', 'fit', [
-        None, 'datasets/map.yaml', 'setups/disk.yaml'])
-    run('runs/disk/2', 'eval', ['datasets/map.yaml'])
-    fitted = client.get('/api/v1/fitted/study').json()
-    found = {(r['setup'], r['number']): [
-        (d['observation'], d['name']) for d in r['datasets']] for r in fitted}
-    assert found == {
-        ('disk', 1): [(0, 'map')],
-        ('discs/joint', 2): [(1, 'map'), (2, None)]}
-    assert all(r['run'].startswith('study/runs/') for r in fitted)
-    # A run says the datasets it fitted, by name
-    joint = client.get('/api/v1/runs/study/runs/discs/joint/2').json()
-    assert joint['datasets'] == [None, 'map', None]
-    # The project lists its runs by setup and number
-    runs = client.get('/api/v1/projects/study').json()['runs']
-    assert [(r['setup'], r['number']) for r in runs] == [
-        ('discs/joint', 2), ('disk', 1), ('disk', 2)]
-    assert runs[0]['path'] == 'study/runs/discs/joint/2'
+    assert changes(client, setup, first) == [posa]
+    later = write_run_of(root, 'disk', 2)
+    assert changes(client, later, first) == [posa]
+    assert changes(client, 'study/nothing', first) is None
+    assert changes(client, setup, 'study/nothing') is None
 
 
 def runs_of(client, project='study'):
@@ -165,9 +128,20 @@ def test_the_list_says_what_each_run_is(client, root):
     write_data(root)
     write_run(root, 'disk/1', datasets=['datasets/map.yaml', None])
     pathlib.Path(root, 'study/runs/disk/2').mkdir()
+    # Not a run: its name is not a number
+    pathlib.Path(root, 'study/runs/disk/old').mkdir()
     broken = write_run(root, 'thin/disk/1') / 'gbkfit.json'
     broken.write_text('{')
-    first, second, third = runs_of(client).values()
+    write_run(root, 'discs/joint/2', datasets=[
+        None, 'datasets/map.yaml', 'setups/disk.yaml'])
+    joint, first, second, third = runs_of(client).values()
+    # Of a joint fit: of an observation without data, a dataset of the
+    # project, and one in place
+    assert joint['datasets'] == [
+        dict(observation=1, name='map'), dict(observation=2, name=None)]
+    # The files of a run say them too
+    assert client.get('/api/v1/runs/study/runs/discs/joint/2').json()[
+        'datasets'] == [None, 'map', None]
     assert first['state'] == 'complete'
     assert first['datasets'] == [dict(observation=0, name='map')]
     assert first['statistics'] is None and first['warnings'] == []
@@ -177,6 +151,21 @@ def test_the_list_says_what_each_run_is(client, root):
         problem="it never started, or failed before it wrote anything")
     assert third['state'] == 'unreadable' and third['setup'] == 'thin/disk'
     assert root not in third['problem']
+
+
+def test_runs_of_the_same_data_say_so(client, root):
+    # One dataset alone is the same as a list of it
+    data = dict(type='pixel_brightness', data='data/map.fits')
+    for number, changes in enumerate((
+            dict(datasets=data), dict(datasets=[data]),
+            dict(datasets=[data], fitter=dict(type='emcee')),
+            dict(datasets=[data | dict(error=0.1)]),
+            dict(datasets=[data], likelihoods=dict(noise='poisson'))), 1):
+        write_run_of(root, 'disk', number, **changes)
+    alone, listed, fitted, errors, noise = (
+        run['data_revision'] for run in runs_of(client).values())
+    assert alone == listed == fitted
+    assert len({alone, errors, noise}) == 3
 
 
 def compared_runs(client):
@@ -237,8 +226,7 @@ def test_a_setup_is_renamed_with_its_runs(client, root, setup):
             runs=['runs/disk/3', 'runs/disk/thick/1'])))
     assert client.patch(f'/api/v1/pieces/{setup}', json=dict(
         name='old/thin/disk')).status_code == 200
-    runs = client.get('/api/v1/projects/study').json()['runs']
-    assert [run['path'] for run in runs] == [
+    assert list(runs_of(client)) == [
         'study/runs/disk/thick/1', 'study/runs/old/thin/disk/1',
         'study/runs/old/thin/disk/3']
     assert compared_runs(client) == [
@@ -273,7 +261,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
         ).status_code == 409
     # As it was
     info = client.get('/api/v1/projects/study').json()
-    assert info['pieces']['setups'] == ['disk'] and len(info['runs']) == 3
+    assert info['pieces']['setups'] == ['disk'] and len(runs_of(client)) == 3
 
 
 def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
@@ -298,11 +286,11 @@ def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root, setup):
     write_run(root, 'disk/1')
     content = client.get(f'/api/v1/pieces/{setup}').json()
     assert client.delete(f'/api/v1/pieces/{setup}').status_code == 204
-    assert len(client.get('/api/v1/projects/study').json()['runs']) == 1
+    assert len(runs_of(client)) == 1
     # A setup made anew of its name has them again
     client.post('/api/v1/pieces', json=dict(
         project='study', folder='setups', name='disk', content=content))
     assert client.delete(
         f'/api/v1/pieces/{setup}', params=dict(runs=True)).status_code == 204
     info = client.get('/api/v1/projects/study').json()
-    assert info['pieces']['setups'] == [] and info['runs'] == []
+    assert info['pieces']['setups'] == [] and runs_of(client) == {}

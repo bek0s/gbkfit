@@ -2,9 +2,11 @@
 // frees, and the reduced χ² where it starts, beside that of the last run;
 // or, of one that cannot run, why; then where it runs, and Run.
 import { lowerFirst } from '@mantine/hooks';
+import type { SharedChanges } from '@/entities/fit/changedSince';
 import { countsText, type SetupParam } from '@/entities/fit/groups';
 import { datasetOf, itemsOf, type Options } from '@/entities/fit/recipe';
-import { nameOf, useFitRuns, useResultGlances, type SharedChanges } from '@/entities/fit/runs';
+import { useRunsOf } from '@/entities/run/queries';
+import { hasResult, nameOf } from '@/entities/run/states';
 import { useSetupStartChi2 } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
@@ -53,7 +55,7 @@ export function DraftFoot({
     shared !== null && shared.changed.length > 0 ? `Changed since ${shared.since}` : null;
   const reason = failed ?? errors[0]?.problem.message ?? lacks ?? change ?? refusal;
   const chi2 = useSetupStartChi2(path, setup);
-  const last = useLastResult(project, name, path);
+  const last = useLastResult(project, name);
   const starts =
     chi2 === null
       ? ''
@@ -108,13 +110,8 @@ function lackOf(setup: Options): string | null {
 
 // The last run of a fit that has a result, and the reduced χ² of its best
 // fit (null: no run has one)
-function useLastResult(
-  project: string,
-  name: string,
-  path: string,
-): { name: string; chi2: number } | null {
-  const entries = useFitRuns(project, name, path);
-  const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
-  const i = results.findLastIndex((result) => result?.chi2 != null);
-  return i < 0 ? null : { name: lowerFirst(nameOf(entries[i])), chi2: results[i]!.chi2! };
+function useLastResult(project: string, name: string): { name: string; chi2: number } | null {
+  const fitted = (useRunsOf(project, name) ?? []).filter(hasResult);
+  const last = fitted.findLast((run) => run.statistics.reduced_chi2 !== null);
+  return last ? { name: lowerFirst(nameOf(last)), chi2: last.statistics.reduced_chi2! } : null;
 }

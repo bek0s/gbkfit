@@ -22,8 +22,8 @@ async def follow_events(
         server: ServerDep, pages: PagesDep) -> AsyncIterator[ServerEvent]:
     """
     Follow the events of the server: a snapshot of all that they change
-    first, then each change. Those of the runs are of the jobs, and of
-    the projects asked for since the server started.
+    first, then each change. Those of the runs are of the runs that this
+    server started, and of the projects whose runs were asked for.
     """
     with server.events.subscribed() as events:
         # Nothing is awaited before the snapshot: it misses no event,

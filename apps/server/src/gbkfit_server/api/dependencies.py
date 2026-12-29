@@ -87,11 +87,10 @@ ReadingDep = Annotated[Reading, Depends(_reading)]
 
 def busy_in(server: Server, path: str) -> int:
     """
-    Return how many jobs, runs and preparations of a folder, or of a
-    file, are queued or running.
+    Return how many runs and preparations of a folder, or of a file, are
+    queued or running.
     """
-    return (len(server.jobs.busy(path)) + server.runs.busy(path)
-            + server.preparations.busy(path))
+    return server.runs.busy(path) + server.preparations.busy(path)
 
 
 @contextlib.contextmanager

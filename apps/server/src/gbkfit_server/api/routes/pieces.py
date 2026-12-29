@@ -70,7 +70,7 @@ def rename_piece(server: ServerDep, path: str, request: PieceRename) -> str:
     """
     Rename a piece (or a setup) of a project, and the pieces and setups
     that name it with it, and a setup with its runs; return its new
-    path. Not while jobs of a setup are queued or running.
+    path. Not while a run of a setup waits or is running.
     """
     with idle(server, path):
         return pieces.rename_piece(server.workspace, path, request.name)
@@ -106,7 +106,7 @@ def delete_piece(server: ServerDep, path: str, runs: bool = False) -> None:
     Delete a piece (or a setup) of a project; the pieces and setups that
     name it still do (see references), and its files of data stay, as do
     the runs of a setup, unless they are to go with it (runs). Not while
-    jobs of a setup are queued or running.
+    a run of a setup waits or is running.
     """
     with idle(server, path):
         pieces.delete_piece(server.workspace, path, runs)
