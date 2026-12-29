@@ -26,9 +26,8 @@ from .curves import (
     finite_list,
     mass_scales_of,
 )
-from .fitted import described_setup
 from .request import file_title
-from .setup import current_texts, setup_texts
+from .setup import current_texts, described_setup, setup_texts
 
 
 __all__ = [

@@ -11,8 +11,12 @@ A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
 it comes, but a render that has run longer than the moment is stopped.
 
-A worker that renders nothing for a while is ended (see release): it
-holds memory, also of the GPU, as long as it lives.
+A worker keeps the models that it loaded last for the next renders of
+them, which are given to it if it is free. It closes them once it has
+rendered nothing for a minute, and as a fit starts (see close_models),
+which needs the memory. One that renders nothing for longer is ended
+(see release): it holds some memory, also of the GPU, as long as it
+lives.
 """
 
 import asyncio
@@ -25,13 +29,24 @@ import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Literal, Protocol, Self
 
-from gbkfit_server.errors import Cancelled, Failed, NotFound, ServiceError
+from gbkfit_server.errors import (
+    Cancelled,
+    Failed,
+    NotFound,
+    ServiceError,
+    Unavailable,
+)
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model, Time
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.workspace.workspace import Workspace
 
-from .request import RenderRequest
+from .request import (
+    CloseModels,
+    LoadedRenderRequest,
+    Rendered,
+    RenderRequest,
+)
 
 
 __all__ = [
@@ -90,6 +105,9 @@ class Renderer(Protocol):
     def stop(self, id_: str) -> None:
         """Stop a render."""
 
+    def close_models(self) -> None:
+        """Give back the memory of the models that are kept."""
+
     async def release(self, unused: float) -> None:
         """Release what was not used for a time (s)."""
 
@@ -108,7 +126,13 @@ class _Asked:
     started: Time = dataclasses.field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC))
     known: Render | None = None
-    worker: WorkerProcess | None = None
+    worker: _Worker | None = None
+
+    @property
+    def model_key(self) -> str | None:
+        """The model that it is of, if that is kept."""
+        return self.request.model_key \
+            if isinstance(self.request, LoadedRenderRequest) else None
 
     def fail(self, error: ServiceError) -> None:
         """End it with an error, unless it has ended."""
@@ -125,6 +149,28 @@ class _Asked:
         if error is None:
             return 'complete'
         return 'cancelled' if isinstance(error, Cancelled) else 'failed'
+
+
+@dataclasses.dataclass(eq=False)
+class _Worker:
+    """
+    A worker of the pool.
+
+    Attributes
+    ----------
+    process : WorkerProcess
+        Its process.
+    keeps : tuple of str
+        The keys of the models that it kept as it answered last.
+    closes : TimerHandle or None
+        What closes these, while it is free.
+    is_to_close : bool
+        Whether it closes them as its render ends.
+    """
+    process: WorkerProcess
+    keeps: tuple[str, ...] = ()
+    closes: asyncio.TimerHandle | None = None
+    is_to_close: bool = False
 
 
 class RenderPool:
@@ -148,6 +194,9 @@ class RenderPool:
         The seconds after which a render is announced, and after which
         it is stopped when its client goes away (see the module, and
         Limits.quick).
+    model_life : float, optional
+        The seconds after which a free worker closes the models that it
+        keeps (see Limits.model_life).
     """
 
     def __init__(
@@ -156,21 +205,23 @@ class RenderPool:
             events: Events,
             driver: Callable[[], dict[str, Any] | None] = lambda: None,
             size: int = 2,
-            moment: float = 1.0
+            moment: float = 1.0,
+            model_life: float = 60.0
     ):
         self._workspace = workspace
         self._events = events
         self._driver = driver
         self._size = size
         self._moment = moment
+        self._model_life = model_life
         # The renders asked for, and those of them that wait for a
         # worker, in the order they came
         self._renders: dict[str, _Asked] = {}
         self._waiting: collections.deque[_Asked] = collections.deque()
         # The workers, and the free ones of them, each since when, the
         # one used longest ago first
-        self._workers: set[WorkerProcess] = set()
-        self._free: dict[WorkerProcess, float] = {}
+        self._workers: set[_Worker] = set()
+        self._free: dict[_Worker, float] = {}
         # The workers being started, and the renders being done
         self._starts: set[asyncio.Task[None]] = set()
         self._works: set[asyncio.Task[None]] = set()
@@ -238,6 +289,17 @@ class RenderPool:
             raise NotFound(f"no render '{id_}'")
         self._cancel(self._renders[id_], stop=True)
 
+    def close_models(self) -> None:
+        """
+        Have the workers close the models that they keep, now or as
+        their render ends, and give back their memory.
+        """
+        for worker in self._workers:
+            if worker in self._free:
+                self._close_soon(worker)
+            else:
+                worker.is_to_close = True
+
     async def release(self, unused: float) -> None:
         """
         End the workers that have rendered nothing for a time (s);
@@ -248,7 +310,7 @@ class RenderPool:
                if since <= before]
         for worker in old:
             self._forget(worker)
-        await asyncio.gather(*(worker.end() for worker in old))
+        await asyncio.gather(*(worker.process.end() for worker in old))
 
     async def __aenter__(self) -> RenderPool:
         self._closed = False
@@ -261,7 +323,10 @@ class RenderPool:
         for start in self._starts:
             start.cancel()
         await asyncio.gather(*self._starts, return_exceptions=True)
-        await asyncio.gather(*(worker.end() for worker in self._workers))
+        for worker in self._workers:
+            self._keep_models(worker)
+        await asyncio.gather(*(
+            worker.process.end() for worker in self._workers))
         await asyncio.gather(*self._works)
 
     def _cancel(self, render: _Asked, stop: bool) -> None:
@@ -276,7 +341,7 @@ class RenderPool:
             self._waiting.remove(render)
         elif render.worker is not None \
                 and (stop or render.known is not None):
-            render.worker.kill()
+            render.worker.process.kill()
 
     async def _leave(
             self, render: _Asked, gone: Callable[[], Awaitable[None]]
@@ -291,14 +356,13 @@ class RenderPool:
         is given, or if one still waits, another worker starts, if there
         is room and none is free: so the next render finds one ready.
         """
+        for worker in [w for w in self._free if w.process.has_ended]:
+            self._forget(worker)
         given = False
         while self._waiting and self._free:
-            worker = next(iter(self._free))
-            if worker.has_ended:
-                self._forget(worker)
-                continue
-            del self._free[worker]
             render = self._waiting.popleft()
+            worker = self._worker_for(render)
+            self._take(worker)
             render.worker, render.stage = worker, 'starting'
             self._do(self._works, self._work(render, worker))
             given = True
@@ -306,6 +370,37 @@ class RenderPool:
         if (given or self._waiting) and not self._free and room \
                 and not self._closed:
             self._do(self._starts, self._start())
+
+    def _worker_for(self, render: _Asked) -> _Worker:
+        """
+        Return the free worker that keeps the model of a render, or else
+        the one used longest ago.
+        """
+        key = render.model_key
+        return next(
+            (worker for worker in self._free
+             if key is not None and key in worker.keeps),
+            next(iter(self._free)))
+
+    def _take(self, worker: _Worker) -> float:
+        """Take a free worker, and return since when it was free."""
+        self._keep_models(worker)
+        return self._free.pop(worker)
+
+    def _let(self, worker: _Worker, since: float) -> None:
+        """
+        Let a worker be free, since a time: if that is not taken back
+        in a while, it closes its models.
+        """
+        self._free[worker] = since
+        worker.closes = asyncio.get_running_loop().call_later(
+            self._model_life, self._close_soon, worker)
+
+    def _keep_models(self, worker: _Worker) -> None:
+        """Do not close the models of a worker that is not free now."""
+        if worker.closes is not None:
+            worker.closes.cancel()
+            worker.closes = None
 
     def _do(
             self, tasks: set[asyncio.Task[None]],
@@ -323,12 +418,10 @@ class RenderPool:
         tasks.add(task)
         task.add_done_callback(end)
 
-    async def _work(self, render: _Asked, worker: WorkerProcess) -> None:
+    async def _work(self, render: _Asked, worker: _Worker) -> None:
         """Do a render in its worker, which is free again after it."""
         try:
-            result = await worker.ask(
-                (render.request, self._driver()),
-                lambda stage: self._reach(render, stage))
+            result = await self._rendered(render, worker)
         except WorkerEnded as e:
             self._forget(worker)
             render.fail(Failed(
@@ -341,7 +434,62 @@ class RenderPool:
                 render.result.set_result(result)
         render.worker = None
         if worker in self._workers:
-            self._free[worker] = time.monotonic()
+            self._let(worker, time.monotonic())
+            if worker.is_to_close:
+                self._close_soon(worker)
+
+    async def _rendered(self, render: _Asked, worker: _Worker) -> Any:
+        """
+        Return the result of a render in its worker. If the machine has
+        no memory left for it, it is tried again without the models that
+        the workers keep.
+        """
+        def reach(stage: str) -> None:
+            self._reach(render, stage)
+        try:
+            return await self._ask(worker, render.request, reach)
+        except Unavailable:
+            others = [other for other in self._free if other.keeps]
+            if not worker.keeps and not others:
+                raise
+        await asyncio.gather(
+            self._ask(worker, CloseModels()),
+            *(self._close(other) for other in others))
+        return await self._ask(worker, render.request, reach)
+
+    async def _ask(
+            self, worker: _Worker, request: RenderRequest[Any],
+            tell: Callable[[str], None] | None = None
+    ) -> Any:
+        """
+        Return what a worker answers, telling the stages it reaches, and
+        note what it keeps.
+        """
+        rendered: Rendered[Any] = await worker.process.ask(
+            (request, self._driver()), tell or (lambda _: None))
+        worker.keeps = rendered.keeps
+        return rendered.result
+
+    def _close_soon(self, worker: _Worker) -> None:
+        """Have a free worker close the models that it keeps."""
+        self._do(self._works, self._close(worker))
+
+    async def _close(self, worker: _Worker) -> None:
+        """
+        Close the models of a free worker, which is then as free as
+        before.
+        """
+        if worker not in self._free:
+            return
+        since = self._take(worker)
+        worker.is_to_close = False
+        try:
+            await self._ask(worker, CloseModels())
+        except (WorkerEnded, ServiceError):
+            self._forget(worker)
+            worker.process.kill()
+        else:
+            self._free[worker] = since
 
     def _reach(self, render: _Asked, stage: str) -> None:
         """Note the stage that a render reaches, and announce it."""
@@ -355,7 +503,7 @@ class RenderPool:
         the render that waits longest fails; without one, it is logged.
         """
         try:
-            worker = await WorkerProcess.start(
+            process = await WorkerProcess.start(
                 'gbkfit_server.rendering.worker', self._workspace.root,
                 cwd=self._workspace.root)
         except (OSError, WorkerEnded) as e:
@@ -365,11 +513,14 @@ class RenderPool:
             else:
                 _log.warning("%s", error)
         else:
+            worker = _Worker(process)
             self._workers.add(worker)
-            self._free[worker] = time.monotonic()
+            # Before those that keep the models of others
+            self._free = {worker: time.monotonic(), **self._free}
 
-    def _forget(self, worker: WorkerProcess) -> None:
+    def _forget(self, worker: _Worker) -> None:
         """Leave out a worker that has ended, or will."""
+        self._keep_models(worker)
         self._workers.discard(worker)
         self._free.pop(worker, None)
 

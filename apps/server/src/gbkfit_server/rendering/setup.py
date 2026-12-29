@@ -1,7 +1,4 @@
-"""
-The files of setups and of runs at their best fit, and the texts that
-they are evaluated from.
-"""
+"""The descriptions of setups, and the texts that they are read from."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -9,35 +6,40 @@ from typing import Any
 import ruamel.yaml
 
 import gbkfit.migration
+import gbkfit.setup
 from gbkfit.config import FORMAT_VERSION, config_text
-from gbkfit_server.errors import Invalid
-from gbkfit_server.workspace.run_folders import best_fit_kind
-from gbkfit_server.workspace.workspace import Workspace
+from gbkfit.observation import ObservationGroup
+from gbkfit.params import ParamSpace
+from gbkfit_server.errors import Invalid, plain_message
 
 
 __all__ = [
-    'best_fit_file',
     'current_texts',
+    'described_setup',
     'setup_texts'
 ]
 
 
-def best_fit_file(workspace: Workspace, run: str) -> str:
+def described_setup(
+        filename: str, texts: Mapping[str, str] | None
+) -> tuple[gbkfit.setup.Description, ObservationGroup, ParamSpace]:
     """
-    Return the file of the configuration of a run at its best fit (see
-    best_fit_kind).
+    Return the description of a setup (see gbkfit.setup.describe) that
+    can be evaluated, with its galaxies and observations and its
+    parameters.
 
     Raises
     ------
-    NotFound
-        If there is no such run.
     Invalid
-        If it has no best fit yet.
+        If it has an error, the first of which it is.
     """
-    record = workspace.open_run(run)
-    if (kind := best_fit_kind(record)) is None:
-        raise Invalid(f"the run '{run}' has no best fit yet")
-    return record.filename(record.product(kind))
+    description = gbkfit.setup.describe(filename, texts)
+    for problem in description.problems:
+        if problem.severity == 'error':
+            raise Invalid(plain_message(str(problem)))
+    if description.group is None or description.params is None:
+        raise Invalid("the setup has no galaxies and observations")
+    return description, description.group, description.params
 
 
 def setup_texts(

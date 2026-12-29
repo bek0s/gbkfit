@@ -1,13 +1,8 @@
 """The evaluation of a subject in a worker (see SubjectRequest)."""
 
 import dataclasses
-import os
-import time
 
-import gbkfit.outputs
 from gbkfit_server.errors import input_errors
-from gbkfit_server.workspace.file_states import FileStates
-from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.subjects import (
     GalaxyAlone,
     GalaxyThrough,
@@ -18,10 +13,10 @@ from gbkfit_server.workspace.subjects import (
 
 from .context import RenderContext
 from .cube import evaluate_alone
-from .evaluated import Evaluated
+from .evaluated import EvaluatedCubes
 from .fitted import evaluate_setup
 from .request import galaxy_title
-from .setup import best_fit_file, current_texts, setup_texts
+from .setups import load_run, load_setup, run_key, setup_key
 from .through import evaluate_through
 
 
@@ -56,7 +51,22 @@ class SubjectRequest:
             case RunModel(run=run):
                 return f"{run.split('/runs/')[-1]} at its best fit"
 
-    def render(self, context: RenderContext) -> Evaluated:
+    @property
+    def model_key(self) -> str | None:
+        match self.subject:
+            case SetupModel(project=project, name=name, content=content):
+                return setup_key(project, name, content)
+            case RunModel(run=run):
+                return run_key(run)
+            case _:
+                return None
+
+    @property
+    def cubes_key(self) -> str:
+        """What its cubes are of: all of it, but what it is called."""
+        return self.subject.model_dump_json(exclude={'title'})
+
+    def render(self, context: RenderContext) -> EvaluatedCubes:
         """
         Evaluate the subject.
 
@@ -70,40 +80,27 @@ class SubjectRequest:
         """
         match self.subject:
             case GalaxyAlone():
-                return evaluate_alone(context, self.subject)
+                evaluated = evaluate_alone(context, self.subject)
             case GalaxyThrough():
-                return evaluate_through(context, self.subject)
-            case SetupModel():
-                return _evaluate_setup(context, self.subject)
-            case RunModel():
-                return _evaluate_run(context, self.subject)
+                evaluated = evaluate_through(context, self.subject)
+            case SetupModel() | RunModel():
+                return self._of_loaded(context, self.subject)
+        return EvaluatedCubes(self.cubes_key, evaluated)
 
-
-def _evaluate_setup(context: RenderContext, subject: SetupModel) -> Evaluated:
-    """Evaluate a setup, as it is saved or as it is edited."""
-    project = context.workspace.open_project(subject.project)
-    if subject.content is None:
-        filename, texts = setup_file(project, subject.name), None
-    else:
-        with input_errors():
-            filename = str(piece_file(project, 'setups', subject.name))
-        texts = setup_texts(filename, subject.content)
-    return evaluate_setup(
-        context, filename, texts, subject.observation, subject.part)
-
-
-def _evaluate_run(context: RenderContext, subject: RunModel) -> Evaluated:
-    """
-    Evaluate a run at the solution of its result, or, before it has one,
-    at the best point that its fitter tried.
-    """
-    since = time.time_ns()
-    filename = best_fit_file(context.workspace, subject.run)
-    with input_errors():
-        texts = current_texts(filename)
-    # Its manifest says when it has a solution
-    manifest = os.path.join(
-        context.workspace.path(subject.run), gbkfit.outputs.MANIFEST)
-    return evaluate_setup(
-        context, filename, texts, subject.observation, subject.part,
-        FileStates.of([filename, manifest], since))
+    def _of_loaded(
+            self, context: RenderContext, subject: SetupModel | RunModel
+    ) -> EvaluatedCubes:
+        """Evaluate a setup or a run, unless that was done last."""
+        loaded, params = load_run(context, subject.run) \
+            if isinstance(subject, RunModel) else load_setup(
+                context, subject.project, subject.name, subject.content)
+        last = loaded.last
+        if last is None or last.of != self.cubes_key \
+                or not last.files.are_current():
+            loaded.last = None
+            with input_errors():
+                loaded.last = last = EvaluatedCubes(
+                    self.cubes_key, evaluate_setup(
+                        context, loaded, params, subject.observation,
+                        subject.part))
+        return last

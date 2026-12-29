@@ -36,7 +36,7 @@ from gbkfit_server.workspace.subjects import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
-from .evaluated import Evaluated, EvaluationFacts
+from .evaluated import EvaluatedCubes, EvaluationFacts
 from .pool import Renderer
 from .subjects import SubjectRequest
 
@@ -78,30 +78,6 @@ type Source = Annotated[
 class ViewsRequest(Model):
     of: Source
     views: tuple[AnyView, ...] = Field(min_length=1)
-
-
-class EvaluatedCubes(Cubes):
-    """
-    The cubes of an evaluation, with what is known of it.
-
-    Parameters
-    ----------
-    of : str
-        What it is of (see Cubes).
-    evaluated : Evaluated
-        The evaluation.
-
-    Attributes
-    ----------
-    facts : EvaluationFacts
-    """
-
-    def __init__(self, of: str, evaluated: Evaluated):
-        self.facts = evaluated.facts
-        sky = self.facts.sky
-        super().__init__(
-            of, evaluated.items, evaluated.files,
-            None if sky is None else sky.pixel_scale[0], evaluated.lines)
 
 
 # What is said of a view, or of those of a call, and their arrays
@@ -244,14 +220,12 @@ class Evaluations:
 
     async def _evaluated(self, subject: Subject, gone: Gone) -> EvaluatedCubes:
         """Return the cubes of a subject, evaluated unless kept."""
-        # Not by what it is called
-        key = subject.model_dump_json(exclude={'title'})
+        request = SubjectRequest(subject)
 
         async def evaluate(gone: Gone) -> Cubes:
-            return EvaluatedCubes(
-                key, await self._renders.render(SubjectRequest(subject), gone))
+            return await self._renders.render(request, gone)
 
-        cubes = await self._store.get(key, evaluate, gone)
+        cubes = await self._store.get(request.cubes_key, evaluate, gone)
         assert isinstance(cubes, EvaluatedCubes)
         return cubes
 

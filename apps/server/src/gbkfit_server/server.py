@@ -169,8 +169,15 @@ class Server:
         self.events = Events()
         self.preparations = Preparations(
             self.workspace, executor, self.events)
+        self.preferences = preferences if preferences is not None \
+            else PreferencesFile()
+        self.renders: Renderer = renders if renders is not None \
+            else RenderPool(
+                self.workspace, self.events, self._pictures_driver,
+                limits.renders, limits.quick, limits.model_life)
         self.runs = KnownRuns(self.workspace, self.events)
-        self.control = RunControl(self.workspace, executor, self.runs)
+        self.control = RunControl(
+            self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
@@ -181,12 +188,6 @@ class Server:
         self.setups = Setups(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)
-        self.preferences = preferences if preferences is not None \
-            else PreferencesFile()
-        self.renders: Renderer = renders if renders is not None \
-            else RenderPool(
-                self.workspace, self.events, self._pictures_driver,
-                limits.renders, limits.quick)
         self.evaluations = Evaluations(
             self.workspace, self.renders, limits.cube_bytes)
 

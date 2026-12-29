@@ -15,7 +15,7 @@ from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import delete_piece
 from gbkfit_server.workspace.revisions import ANY
 
-from stand_ins import FitsHere, StartingExecutor, write_fit
+from stand_ins import FitsHere, RendersHere, StartingExecutor, write_fit
 from waiting import until
 
 
@@ -94,6 +94,28 @@ def test_the_runs_run_in_the_order_they_were_asked_for(root, fits):
             await server.control.stop(SECOND)
             await reach(server, {FIRST: 'complete', third: 'starting'})
             assert len(fits.processes) == 3
+    asyncio.run(main())
+
+
+def test_the_models_kept_make_room_for_a_run_that_starts(root, fits):
+    closed = []
+
+    class Renders(RendersHere):
+        def close_models(self):
+            closed.append(len(fits.processes))
+
+    async def main():
+        server = Server(root, fits, renders=Renders(root))
+        async with server.running():
+            for name in ('one', 'two'):
+                await server.control.start(asked(name))
+            await reach(server, {FIRST: 'starting', SECOND: 'queued'})
+            # Before its process, and not before its turn
+            assert closed == [0]
+            fits.processes[0].write()
+            fits.processes[0].end('complete')
+            await reach(server, {FIRST: 'complete', SECOND: 'starting'})
+            assert closed == [0, 1]
     asyncio.run(main())
 
 

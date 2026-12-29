@@ -21,6 +21,10 @@ class Limits:
         The seconds that a quick render takes at most. One that runs
         longer is told to the clients, and stopped when its own goes
         away.
+    model_life : float
+        The seconds that a worker of the renders keeps the models that
+        it loaded last, with their memory on the GPU, for the next
+        render of them.
     cube_bytes : int
         The most bytes of the cubes kept in memory for their views, with
         what is measured of them (e.g. of 300 x 300 pixels and 100
@@ -33,6 +37,7 @@ class Limits:
     """
     renders: int = 2
     quick: float = 1.0
+    model_life: float = 60.0
     cube_bytes: int = 2 ** 32
     unused: float = 600.0
     look: float = 60.0

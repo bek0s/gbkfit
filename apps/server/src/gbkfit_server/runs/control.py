@@ -8,6 +8,7 @@ import asyncio
 import datetime
 import logging
 import os
+from collections.abc import Callable
 
 import gbkfit.outputs
 import gbkfit.project
@@ -55,13 +56,18 @@ class RunControl:
         What runs the fits.
     runs : KnownRuns
         What is known of the runs.
+    make_room : Callable, optional
+        What gives back memory that a fit can need, before it starts.
     """
 
     def __init__(
-            self, workspace: Workspace, executor: Executor, runs: KnownRuns):
+            self, workspace: Workspace, executor: Executor, runs: KnownRuns,
+            make_room: Callable[[], None] = lambda: None
+    ):
         self._workspace = workspace
         self._executor = executor
         self._runs = runs
+        self._make_room = make_room
         self._room = asyncio.Semaphore(executor.capacity)
         # The runs asked for, by their requests, and those being run
         self._asked: dict[str, asyncio.Task[KnownRun]] = {}
@@ -234,6 +240,7 @@ class RunControl:
                 return
             launch.stage = 'starts'
             self._runs.tell(known)
+            self._make_room()
             try:
                 ended = await launch.execution.run()
                 if ended.problem is not None:

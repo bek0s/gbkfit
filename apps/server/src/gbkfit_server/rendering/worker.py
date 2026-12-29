@@ -5,7 +5,8 @@ a workspace, one at a time (see gbkfit_server.processes.worker):
     python -m gbkfit_server.rendering.worker WORKSPACE
 
 What it is asked is something to render (see RenderRequest), and the
-configuration of the driver that it is on (see RenderContext).
+configuration of the driver that it is on (see RenderContext); what it
+answers has the models that it keeps for the next (see Rendered).
 """
 
 import functools
@@ -29,14 +30,23 @@ def main() -> None:
     from gbkfit_server.workspace.workspace import Workspace
 
     from .context import RenderContext
+    from .kept import KeptModels
+    from .request import Rendered, RenderRequest
 
     log = logging.getLogger('gbkfit')
     log.setLevel(logging.INFO)
     log.addHandler(log_handler())
-    workspace = Workspace(sys.argv[1])
+    workspace, models = Workspace(sys.argv[1]), KeptModels()
+
+    def rendered[Result](
+            request: RenderRequest[Result], context: RenderContext
+    ) -> Rendered[Result]:
+        return Rendered(request.render(context), models.keys)
+
     for request, driver in channel.requests():
-        with RenderContext(workspace, driver, channel.tell) as context:
-            channel.answer(functools.partial(request.render, context))
+        with RenderContext(
+                workspace, driver, channel.tell, models) as context:
+            channel.answer(functools.partial(rendered, request, context))
 
 
 if __name__ == '__main__':

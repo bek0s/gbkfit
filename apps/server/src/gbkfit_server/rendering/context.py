@@ -1,6 +1,6 @@
 """
-What a render is given (see RenderContext): the workspace, and the
-driver that it is on.
+What a render is given (see RenderContext): the workspace, the driver
+that it is on, and the models that are kept loaded.
 """
 
 import functools
@@ -9,8 +9,9 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from gbkfit.driver import Driver, DriverCuda, DriverHost
-from gbkfit_server.processes.memory import return_memory
 from gbkfit_server.workspace.workspace import Workspace
+
+from .kept import KeptModels, LoadedModel
 
 
 __all__ = [
@@ -23,10 +24,10 @@ _log = logging.getLogger(__name__)
 
 class RenderContext:
     """
-    What a worker lends to a render, which gives back the memory it used
-    as it leaves the block of its context: that of its graphics card
-    too. As large as the render, it would be kept for the next, and
-    there would be less for fits.
+    What a worker lends to a render, in its block. As it leaves it, the
+    memory that the render used is given back, that of its graphics card
+    too, but for that of the models kept (see KeptModels): as large as
+    the render, there would be less for fits.
 
     Parameters
     ----------
@@ -40,6 +41,8 @@ class RenderContext:
         card, it is on the host.
     tell : Callable
         What hears the stages that it reaches (e.g. 'evaluating').
+    models : KeptModels
+        The models that the worker keeps.
 
     Attributes
     ----------
@@ -51,22 +54,45 @@ class RenderContext:
             self,
             workspace: Workspace,
             driver: Mapping[str, Any] | None,
-            tell: Callable[[str], None]
+            tell: Callable[[str], None],
+            models: KeptModels
     ):
         self.workspace = workspace
         self.tell = tell
+        self._models = models
         config = driver or dict(type='cuda')
         self._card: int | None = \
             config.get('device', 0) if config['type'] == 'cuda' else None
+        models.be_on(self._card)
         self._used: Driver | None = None
 
     def __enter__(self) -> RenderContext:
         return self
 
     def __exit__(self, *_: object) -> None:
-        return_memory(
+        self._models.trim(
             self._used.device() if isinstance(self._used, DriverCuda)
             else None)
+
+    def loaded[M: LoadedModel](self, key: str, load: Callable[[], M]) -> M:
+        """
+        Return a loaded model, which the worker then keeps for others.
+
+        Parameters
+        ----------
+        key : str
+            What it is of (see LoadedRenderRequest).
+        load : Callable
+            What loads it, if the worker does not keep it.
+        """
+        def loading() -> M:
+            self.tell('setting up')
+            return load()
+        return self._models.get(key, loading)
+
+    def close_models(self) -> None:
+        """Close the models that the worker keeps."""
+        self._models.close()
 
     @property
     def driver(self) -> Driver:

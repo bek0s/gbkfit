@@ -6,8 +6,8 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.light import Light, light_of
 
 from .context import RenderContext
-from .fitted import evaluated_setup
-from .setup import best_fit_file, current_texts
+from .fitted import check_observation
+from .setups import load_run, run_key
 
 
 __all__ = [
@@ -35,6 +35,10 @@ class RunLightRequest:
     def title(self) -> str:
         return f"the light of {self.run.split('runs/')[-1]}"
 
+    @property
+    def model_key(self) -> str:
+        return run_key(self.run)
+
     def render(self, context: RenderContext) -> Light:
         """
         Return the light.
@@ -46,11 +50,10 @@ class RunLightRequest:
         Invalid
             If it has no best fit yet, or no such observation.
         """
-        filename = best_fit_file(context.workspace, self.run)
+        loaded, params = load_run(context, self.run)
+        check_observation(loaded.group, self.observation)
+        context.tell('evaluating')
         with input_errors():
-            texts = current_texts(filename)
-        with evaluated_setup(
-                context, filename, texts, self.observation, []) as (
-                _, loaded, evaluation):
+            evaluation = loaded.evaluate(params.space, context.driver, [])
             return light_of(
-                loaded.group_plan(), self.observation, evaluation.values)
+                loaded.plan, self.observation, evaluation.values)

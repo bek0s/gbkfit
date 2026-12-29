@@ -24,8 +24,7 @@ from gbkfit_server.rendering.evaluations import (
     FitsRequest,
     ViewsRequest,
 )
-from gbkfit_server.rendering.fitted import evaluated_setup
-from gbkfit_server.rendering.setup import setup_texts
+from gbkfit_server.rendering.setups import load_setup
 from gbkfit_server.scene.light import light_of
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -214,11 +213,9 @@ class _LightOfSetup:
 
     def render(self, context):
         """Return the light that its first observation sees."""
-        filename = context.workspace.path('study/setups/tried.yaml')
-        with evaluated_setup(
-                context, filename, setup_texts(filename, self.setup), 0,
-                []) as (_, loaded, evaluation):
-            return light_of(loaded.group_plan(), 0, evaluation.values)
+        loaded, params = load_setup(context, 'study', 'tried', self.setup)
+        evaluation = loaded.evaluate(params.space, context.driver, [])
+        return light_of(loaded.plan, 0, evaluation.values)
 
 
 def _of_dataset(dataset):

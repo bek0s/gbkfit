@@ -29,7 +29,7 @@ from gbkfit_server.scene.lines import CubeLine
 from gbkfit_server.scene.placement import Placement
 from gbkfit_server.scene.rotation import Rotation
 from gbkfit_server.scene.sampling import channel_velocities, field_of
-from gbkfit_server.views.cubes import ArrayKind, Cube
+from gbkfit_server.views.cubes import ArrayKind, Cube, Cubes
 from gbkfit_server.views.instruments import psf_axes
 from gbkfit_server.workspace.file_states import FileStates
 
@@ -37,6 +37,7 @@ from gbkfit_server.workspace.file_states import FileStates
 __all__ = [
     'AxisName',
     'Evaluated',
+    'EvaluatedCubes',
     'EvaluatedItem',
     'EvaluationFacts',
     'EvaluationStatistics',
@@ -128,6 +129,30 @@ class Evaluated:
     items: Items
     lines: tuple[CubeLine, ...]
     files: FileStates
+
+
+class EvaluatedCubes(Cubes):
+    """
+    The cubes of an evaluation, with what is known of it.
+
+    Parameters
+    ----------
+    of : str
+        What it is of (see Cubes).
+    evaluated : Evaluated
+        The evaluation.
+
+    Attributes
+    ----------
+    facts : EvaluationFacts
+    """
+
+    def __init__(self, of: str, evaluated: Evaluated):
+        self.facts = evaluated.facts
+        sky = self.facts.sky
+        super().__init__(
+            of, evaluated.items, evaluated.files,
+            None if sky is None else sky.pixel_scale[0], evaluated.lines)
 
 
 def evaluated_through(

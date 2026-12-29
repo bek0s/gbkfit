@@ -1,16 +1,37 @@
 """
-The memory that a process no longer uses, given back: its allocators
-keep what is freed, for the arrays to come.
+The memory that a process holds, and what it no longer uses of it given
+back: its allocators keep what is freed, for the arrays to come.
 """
 
 import contextlib
 import ctypes
+import os
 import sys
+from pathlib import Path
 
 
 __all__ = [
+    'memory_used',
     'return_memory'
 ]
+
+
+def memory_used(card: int | None = None) -> int:
+    """
+    Return the bytes that this process holds, with those that nothing in
+    it uses: of the machine (0 where that is not known, but on Linux),
+    and of a graphics card, as CUDA numbers them, if given, those of
+    CuPy.
+    """
+    used = 0
+    if sys.platform == 'linux':
+        pages = Path('/proc/self/statm').read_text(encoding='ascii').split()
+        used = int(pages[1]) * os.sysconf('SC_PAGE_SIZE')
+    if card is not None:
+        import cupy as cp  # pyright: ignore[reportMissingImports]
+        with cp.cuda.Device(card):
+            used += cp.get_default_memory_pool().total_bytes()
+    return used
 
 
 def return_memory(card: int | None = None) -> None:

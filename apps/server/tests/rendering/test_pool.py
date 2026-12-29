@@ -212,9 +212,9 @@ def test_a_worker_that_renders_nothing_is_ended(root):
                 return worker, disk.maps['light']
             first, light = await render()
             await pool.release(60)
-            assert not first.has_ended
+            assert not first.process.has_ended
             await pool.release(0)
-            assert first.has_ended and not pool._workers
+            assert first.process.has_ended and not pool._workers
             # Another starts for the next render, which is not ended as
             # it renders
             rendering = asyncio.create_task(render())
@@ -222,6 +222,6 @@ def test_a_worker_that_renders_nothing_is_ended(root):
                 await pool.release(0)
                 await asyncio.sleep(0.01)
             second, again = await rendering
-            assert second.pid != first.pid
+            assert second.process.pid != first.process.pid
             assert again.shape == light.shape
     asyncio.run(main())

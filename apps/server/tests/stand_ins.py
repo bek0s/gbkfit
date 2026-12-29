@@ -17,6 +17,7 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.errors import NotFound
 from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.kept import KeptModels
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -25,9 +26,13 @@ def said(message):
     return messages.read(io.BytesIO(b''.join(messages.encode(message))))
 
 
-def render_context(workspace, driver):
-    """The context of a render on a driver; its stages are not heard."""
-    return RenderContext(workspace, driver, lambda stage: None)
+def render_context(workspace, driver, models=None):
+    """
+    The context of a render on a driver, with the models that are kept,
+    if any; its stages are not heard.
+    """
+    return RenderContext(
+        workspace, driver, lambda stage: None, models or KeptModels())
 
 
 class RendersHere:
@@ -39,13 +44,16 @@ class RendersHere:
 
     def __init__(self, root):
         self._workspace = Workspace(root)
+        self._models = KeptModels()
         self._one = asyncio.Lock()
 
     async def render(self, request, gone=None):
         """Render, with what is said to and by a worker of the pool."""
         def work():
-            context = render_context(self._workspace, dict(type='host'))
-            return said(said(request).render(context))
+            with render_context(
+                    self._workspace, dict(type='host'), self._models
+            ) as context:
+                return said(said(request).render(context))
         async with self._one:
             return await asyncio.to_thread(work)
 
@@ -57,14 +65,19 @@ class RendersHere:
         """No render can be stopped."""
         raise NotFound(f"no render '{id_}'")
 
+    def close_models(self):
+        """Close the models that are kept."""
+        self._models.close()
+
     async def release(self, unused):
-        """Nothing is kept."""
+        """There is no worker to end."""
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, *error):
-        """Nothing has to end."""
+        """Close the models that are kept."""
+        self._models.close()
 
 
 class HeldProcess:
