@@ -1,0 +1,15 @@
+@layer parts {
+  .place {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .place > span {
+    display: block;
+  }
+  .place > .whole {
+    height: 0;
+    overflow: hidden;
+  }
+}

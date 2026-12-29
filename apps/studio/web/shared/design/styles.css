@@ -5,7 +5,7 @@
    the theme and scheme in use (see theme.ts): no colour is written here.
    The accent is what is chosen, set, focused or done (as text,
    --accent-text; as a fill, the one main action: see Button in
-   shared/ui/button/buttons.tsx); the warning, what is needed or doubtful. */
+   shared/ui/button/Button.tsx); the warning, what is needed or doubtful. */
 /* (the type: every text has a role, --text-<role>, e.g. font:
    var(--text-label); see fonts.ts. The only sizes written here are those
    of signs drawn as icons, e.g. a plus) */
@@ -2087,18 +2087,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin: 0 -3px 0 0;
 }
 
-/* (the components of Mantine, as the page shows them: see shared/ui) */
-/* (the ring of focus in the accent as a mark: Mantine's, its filled colour,
-   is bright by day in some themes) */
-.mantine-focus-auto:focus-visible,
-.mantine-focus-always:focus {
-  outline-color: var(--accent);
-}
-/* (the fields, sunk into the panels) */
-:root[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant='default'] {
-  --input-bg: var(--field);
-  --input-bd: var(--line2);
-}
 /* (a map panel, see MapPanel: the same on every screen; the map a square,
    as large as its place, its name over it and its colour bar under it) */
 .map-panel {
@@ -4433,27 +4421,6 @@ td.fits-latest {
   background: var(--sel);
 }
 
-.ui-cut {
-  display: inline-block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-}
-/* (text cut in its middle: as wide as all of it at most, which a line of
-   no height holds, or as its place, e.g. a flex item that grows) */
-.ui-middle-cut {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.ui-middle-cut > span {
-  display: block;
-}
-.ui-middle-cut-all {
-  height: 0;
-  overflow: hidden;
-}
 /* (a file read, as a row says it (see FileEditor): the name of the file,
    and under it, smaller, its array and how it is read, each cut; nothing,
    or the way to give one) */

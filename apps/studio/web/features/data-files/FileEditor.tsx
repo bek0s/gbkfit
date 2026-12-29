@@ -16,7 +16,7 @@ import type { Severity } from '@/shared/lib/problems';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { MiddleCut } from '@/shared/ui/text/truncate';
+import { MiddleCut } from '@/shared/ui/text/MiddleCut';
 import type { FileSource } from './FileSources';
 
 // What is read: the name of the file (all its path on hover), its array,

@@ -5,7 +5,7 @@
 // gbkfit-server --port 8765.
 import process from 'node:process';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
@@ -25,4 +25,6 @@ export default defineConfig({
   server: {
     proxy: { '/api': { target: process.env.GBKFIT_SERVER ?? 'http://127.0.0.1:8765', ws: true } },
   },
+  // The tests read the styles as they are written
+  test: { css: { include: /\.css/ } },
 });

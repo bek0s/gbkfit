@@ -1,38 +1,10 @@
-// Text cut to a width with '…', all of it on hover once it is cut: at its
-// end (e.g. a name in a cell of a table), or in its middle (e.g. the name
-// of a file, whose end tells it from others alike: 'NGC2347.V…cube.fits').
-// Text that is cut is never wrapped.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import clsx from 'clsx';
+import { useLayoutEffect, useRef, useState } from 'react';
+import styles from './MiddleCut.module.css';
 
-// Cut at its end to a width (characters of its font). What it shows is its
-// title, or else what it holds (e.g. parts of it in other colours).
-export function Cut({
-  max,
-  title,
-  className,
-  children,
-}: {
-  max: number;
-  title: string;
-  className?: string;
-  children?: ReactNode;
-}) {
-  const [cut, setCut] = useState(false);
-  return (
-    <span
-      className={['ui-cut', className].filter(Boolean).join(' ')}
-      style={{ maxWidth: `${max}ch` }}
-      title={cut ? title : undefined}
-      onMouseEnter={(event) =>
-        setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)
-      }
-    >
-      {children ?? title}
-    </span>
-  );
-}
-
-// Cut in its middle to the width its place gives it: as wide as all of it,
+// Text cut in its middle, with '…', to the width its place gives it, e.g.
+// the name of a file, whose end tells it from others alike
+// ('NGC2347.V…cube.fits'). It is never wrapped: as wide as all of it,
 // at most (e.g. a tag), or as wide as its place (e.g. the rest of a row);
 // cut again as that width changes. Its title is all of it once it is cut,
 // unless one is given (e.g. the path of a file, always).
@@ -65,12 +37,12 @@ export function MiddleCut({
   return (
     <span
       ref={ref}
-      className={['ui-middle-cut', className].filter(Boolean).join(' ')}
+      className={clsx(styles.place, className)}
       title={title ?? (shown === text ? undefined : text)}
     >
-      {/* (all of it, of no height: it makes the place as wide as all of
-          it, at most, and is what is read aloud) */}
-      <span className="ui-middle-cut-all">{text}</span>
+      {/* All of it, of no height: it makes the place as wide as all of it,
+          at most, and is what is read aloud */}
+      <span className={styles.whole}>{text}</span>
       <span aria-hidden>{shown}</span>
     </span>
   );

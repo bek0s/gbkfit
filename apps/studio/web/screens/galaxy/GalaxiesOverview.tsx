@@ -39,7 +39,7 @@ import { unitText } from '@/shared/lib/units';
 import { pieceColour } from '@/shared/ui/sheet/Piece';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
-import { Cut } from '@/shared/ui/text/truncate';
+import { Cut } from '@/shared/ui/text/Cut';
 import styles from './GalaxiesOverview.module.css';
 import { valueText } from './sheet/Numbers';
 

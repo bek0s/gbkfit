@@ -28,7 +28,7 @@ import { SortHead } from '@/shared/ui/table/SortHead';
 import { ScrolledTable } from '@/shared/ui/table/Table';
 import { sortedKeys, type Sort, type SortValue } from '@/shared/ui/table/sorting';
 import { Faint } from '@/shared/ui/text/Faint';
-import { Cut } from '@/shared/ui/text/truncate';
+import { Cut } from '@/shared/ui/text/Cut';
 import { NameInput, useBlockActions } from './BlockMenu';
 import styles from './BlockTable.module.css';
 

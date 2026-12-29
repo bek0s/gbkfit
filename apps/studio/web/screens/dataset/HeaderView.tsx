@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useHeader } from '@/shared/api/queries';
 import { Select } from '@/shared/ui/field/Select';
-import { MiddleCut } from '@/shared/ui/text/truncate';
+import { MiddleCut } from '@/shared/ui/text/MiddleCut';
 import { ToolBar } from '@/shared/ui/view/ToolBar';
 import styles from './HeaderView.module.css';
 

@@ -37,7 +37,7 @@ import { significant } from '@/shared/lib/format';
 import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
-import { Cut } from '@/shared/ui/text/truncate';
+import { Cut } from '@/shared/ui/text/Cut';
 import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 
 // The columns, by the key of the value of a row that sorts by each, and
