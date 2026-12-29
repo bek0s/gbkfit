@@ -4,6 +4,7 @@ import {
   isObject,
   optionAbout,
   propertiesOf,
+  retyped,
   typesOf,
   withKey,
   type Options,
@@ -62,7 +63,7 @@ export function TracerRows({
                 label: type.label,
                 description: type.description,
                 current: own?.type === type.value,
-                onClick: () => set({ type: type.value }),
+                onClick: () => set(retyped(defs, 'tracer', own ?? {}, type.value)),
               })),
             ]}
           />

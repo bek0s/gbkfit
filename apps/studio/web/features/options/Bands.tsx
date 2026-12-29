@@ -35,7 +35,7 @@ export function useProjectBands(project: string): Band[] {
 
 // The rows of the band of what an observation traces: its name, and its
 // wavelength once it is named (that of the band of the name of another
-// image, if there is one); one given by its name alone is of the section
+// image, if there is one, else that it had by its name before); one given by its name alone is of the section
 // bands of a setup
 export function BandRows({
   node,
@@ -68,7 +68,9 @@ export function BandRows({
             placeholder="not known"
             onChange={(text) =>
               onChange(
-                text === '' ? undefined : (known.find((k) => k.name === text) ?? { name: text }),
+                text === ''
+                  ? undefined
+                  : (known.find((k) => k.name === text) ?? { ...band, name: text }),
               )
             }
           />
