@@ -1,4 +1,5 @@
-import { withMissingResidual, type Options } from '@/entities/fit/recipe';
+import { withMissingResidual } from '@/entities/fit/recipe/likelihood';
+import type { Options } from '@/entities/library/schema';
 import { useDescribeObservation } from '@/shared/api/queries';
 import { useRecipe } from './context';
 

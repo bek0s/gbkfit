@@ -13,19 +13,15 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { runFileName } from '@/entities/comparison/comparison';
 import { inPlace, type SetupParam } from '@/entities/fit/groups';
-import {
-  itemsOf,
-  needsSolve,
-  placesOf,
-  withFitterOf,
-  withSolves,
-  withValuesOf,
-  type Options,
-} from '@/entities/fit/recipe';
 import { useEvaluation } from '@/entities/evaluation/queries';
+import { itemsOf } from '@/entities/fit/recipe/items';
+import { withFitterOf, withValuesOf } from '@/entities/fit/recipe/ofRun';
+import { placesOf } from '@/entities/fit/recipe/places';
+import { needsSolve, withSolves } from '@/entities/fit/recipe/solves';
 import { useFitRun } from '@/entities/fit/run';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { useSharedChanges } from '@/entities/fit/changedSince';
+import type { Options } from '@/entities/library/schema';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useDevices } from '@/entities/library/queries';
 import { useRunsOf, useStartRun } from '@/entities/run/queries';

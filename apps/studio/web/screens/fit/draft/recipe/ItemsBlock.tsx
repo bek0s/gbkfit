@@ -1,21 +1,16 @@
+import { depthText } from '@/entities/fit/recipe/depthOrder';
 import {
-  depthText,
-  isRenamed,
-  itemLabel,
-  itemsOf,
-  layeredPieces,
-  namesOfItems,
-  ownProperties,
   withItemName,
   withItemPlaced,
   withItems,
   withoutItem,
-  type Options,
-} from '@/entities/fit/recipe';
+} from '@/entities/fit/recipe/itemEdits';
+import { isRenamed, itemLabel, itemsOf, namesOfItems } from '@/entities/fit/recipe/items';
+import { layeredPieces, ownProperties } from '@/entities/fit/recipe/layers';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
-import { titled } from '@/entities/library/schema';
+import { titled, type Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
 import { inSentence } from '@/shared/lib/format';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';

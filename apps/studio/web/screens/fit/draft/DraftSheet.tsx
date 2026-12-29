@@ -5,8 +5,8 @@
 import { useCallback } from 'react';
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
-import type { Options } from '@/entities/fit/recipe';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
+import type { Options } from '@/entities/library/schema';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import type { useSetupDescription } from '@/shared/api/queries';
 import { useRemembered } from '@/shared/lib/remember';

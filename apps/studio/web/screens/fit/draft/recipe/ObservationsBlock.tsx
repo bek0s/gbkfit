@@ -1,17 +1,9 @@
-import {
-  isRenamed,
-  itemLabel,
-  itemsOf,
-  seenOf,
-  withItems,
-  withObservation,
-  withoutObservation,
-  withSeen,
-  type Options,
-} from '@/entities/fit/recipe';
+import { withItems, withObservation, withoutObservation } from '@/entities/fit/recipe/itemEdits';
+import { isRenamed, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
+import { seenOf, withSeen } from '@/entities/fit/recipe/seen';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
-import { isObject, titled } from '@/entities/library/schema';
+import { isObject, titled, type Options } from '@/entities/library/schema';
 import { inSentence } from '@/shared/lib/format';
 import { MultiSelect } from '@/shared/ui/field/Select';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';

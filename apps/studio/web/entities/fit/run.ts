@@ -1,5 +1,6 @@
 // A run of a fit as its page shows it: what is read of it, which can still be on
 // its way, or why it cannot be read.
+import type { Options } from '@/entities/library/schema';
 import { stoppedText } from '@/entities/run/progress';
 import { useRunDetail, useRunProgress } from '@/entities/run/queries';
 import { isGoing, signOf, type Signed } from '@/entities/run/states';
@@ -11,7 +12,6 @@ import type {
   ProgressHistory,
   RunDetail,
 } from '@/shared/api/contract';
-import type { Options } from './recipe';
 
 export interface FitRun {
   entry: AnyRun;

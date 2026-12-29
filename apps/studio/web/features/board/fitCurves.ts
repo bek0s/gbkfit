@@ -5,9 +5,9 @@
 // of its components, its speeds along each direction, its dispersion and
 // its light, in the colours that its parts have on its own screen; with
 // their bands of 1 sigma, if they have any.
-import type { Options } from '@/entities/fit/recipe';
 import { coloursOf, partsOf } from '@/entities/galaxy/colours';
 import { massCurves, motionsOf } from '@/entities/galaxy/curves';
+import type { Options } from '@/entities/library/schema';
 import type { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/curves';
 import { changes, type CurvePlotted } from './views/CurvesView';

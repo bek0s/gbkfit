@@ -1,13 +1,6 @@
-import {
-  datasetOf,
-  IN_PLACE,
-  itemLabel,
-  itemsOf,
-  withDataset,
-  withDatasetsSwapped,
-  type Options,
-} from '@/entities/fit/recipe';
-import { isObject, titled } from '@/entities/library/schema';
+import { datasetOf, withDataset, withDatasetsSwapped } from '@/entities/fit/recipe/datasets';
+import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
+import { isObject, titled, type Options } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { Select } from '@/shared/ui/field/Select';

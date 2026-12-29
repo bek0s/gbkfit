@@ -1,5 +1,5 @@
-import type { Item, Options } from '@/entities/fit/recipe';
-import { isObject } from '@/entities/library/schema';
+import type { Item } from '@/entities/fit/recipe/items';
+import { isObject, type Options } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { Thumbnail } from '@/features/viewers/Thumbnail';
 import { useGalaxyRender } from '@/shared/api/queries';

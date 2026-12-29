@@ -17,7 +17,8 @@
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useChangeTexts, useSharedChanges } from '@/entities/fit/changedSince';
-import { datasetOf, IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe';
+import { datasetOf } from '@/entities/fit/recipe/datasets';
+import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';

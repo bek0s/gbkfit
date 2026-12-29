@@ -22,10 +22,9 @@ import {
   ownProperties,
   sourceOf,
   withOwnProperty,
-  type Options,
-} from '@/entities/fit/recipe';
+} from '@/entities/fit/recipe/layers';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
-import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
+import { isObject, titled, type Defs, type Options, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
 import { usePieces } from '@/entities/piece/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';

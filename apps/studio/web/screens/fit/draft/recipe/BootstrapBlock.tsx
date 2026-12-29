@@ -1,4 +1,3 @@
-import { withoutKey, type Options } from '@/entities/fit/recipe';
 import {
   isObject,
   optionAbout,
@@ -6,7 +5,9 @@ import {
   propertiesOf,
   retyped,
   typesOf,
+  withKey,
   type Defs,
+  type Options,
 } from '@/entities/library/schema';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { MemberOptions, OptionRow, OptionRows } from '@/features/options/OptionRow';
@@ -28,8 +29,7 @@ export function BootstrapBlock({ defs }: { defs: Defs }) {
   const own = isObject(setup.bootstrap) ? setup.bootstrap : null;
   const node = defs.BootstrapOptions;
   const { scheme, ...rest } = propertiesOf(node);
-  const set = (next: Options | null) =>
-    edit((now) => (next === null ? withoutKey(now, 'bootstrap') : { ...now, bootstrap: next }));
+  const set = (next: Options | null) => edit((now) => withKey(now, 'bootstrap', next ?? undefined));
   return (
     <OptionsContext value={{ defs, blocks, emptyNumber: 'auto' }}>
       <SheetBlock>
@@ -62,9 +62,7 @@ export function BootstrapBlock({ defs }: { defs: Defs }) {
                   title={optionTitle(scheme, 'scheme')}
                   about={optionAbout(scheme, 'scheme')}
                   value={own.scheme}
-                  onChange={(next) =>
-                    set(next === undefined ? withoutKey(own, 'scheme') : { ...own, scheme: next })
-                  }
+                  onChange={(next) => set(withKey(own, 'scheme', next))}
                 />
                 <OptionRows
                   node={node}

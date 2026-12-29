@@ -4,13 +4,9 @@
 // is changed on its own screen.
 import { useMemo, useRef } from 'react';
 import { asParam, type SetupParam } from '@/entities/fit/groups';
-import {
-  currentProperties,
-  itemsOf,
-  ownProperties,
-  withOwnProperty,
-  type Options,
-} from '@/entities/fit/recipe';
+import { itemsOf } from '@/entities/fit/recipe/items';
+import { currentProperties, ownProperties, withOwnProperty } from '@/entities/fit/recipe/layers';
+import type { Options } from '@/entities/library/schema';
 import {
   settingOf,
   tiedValues,

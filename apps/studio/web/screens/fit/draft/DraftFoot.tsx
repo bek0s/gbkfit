@@ -4,7 +4,9 @@
 import { lowerFirst } from '@mantine/hooks';
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import { countsText, type SetupParam } from '@/entities/fit/groups';
-import { datasetOf, itemsOf, type Options } from '@/entities/fit/recipe';
+import { datasetOf } from '@/entities/fit/recipe/datasets';
+import { itemsOf } from '@/entities/fit/recipe/items';
+import type { Options } from '@/entities/library/schema';
 import { useRunsOf } from '@/entities/run/queries';
 import { hasResult, nameOf } from '@/entities/run/states';
 import { significant } from '@/shared/lib/format';

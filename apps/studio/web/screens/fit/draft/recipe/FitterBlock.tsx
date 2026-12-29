@@ -1,6 +1,5 @@
-import { withoutKey, type Options } from '@/entities/fit/recipe';
 import { useLibrary } from '@/entities/library/queries';
-import { isObject, typesOf, type Defs } from '@/entities/library/schema';
+import { isObject, typesOf, withKey, type Defs, type Options } from '@/entities/library/schema';
 import { usePieces } from '@/entities/piece/queries';
 import { openBlock } from '@/entities/project/place';
 import {
@@ -31,8 +30,7 @@ export function FitterBlock({ defs }: { defs: Defs }) {
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = types.find(({ value }) => value === shown?.type);
-  const set = (next: unknown) =>
-    edit((now) => (next === undefined ? withoutKey(now, 'fitter') : { ...now, fitter: next }));
+  const set = (next: unknown) => edit((now) => withKey(now, 'fitter', next));
   const textOf = (options: Options) =>
     [
       types.find(({ value }) => value === options.type)?.label ?? String(options.type ?? ''),

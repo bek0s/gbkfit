@@ -7,18 +7,13 @@
 // of its components, named on the line), each lens to every observation,
 // and each observation to its data. A click on a piece opens it.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  datasetOf,
-  IN_PLACE,
-  itemLabel,
-  itemsOf,
-  seenOf,
-  type Options,
-} from '@/entities/fit/recipe';
+import { datasetOf } from '@/entities/fit/recipe/datasets';
+import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
+import { seenOf } from '@/entities/fit/recipe/seen';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
-import { isObject, titled, type Defs } from '@/entities/library/schema';
+import { isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
 import { Note } from '@/shared/ui/state/Note';

@@ -1,5 +1,12 @@
-import { withoutKey, type Options } from '@/entities/fit/recipe';
-import { isObject, memberOf, propertiesOf, retyped, typesOf } from '@/entities/library/schema';
+import {
+  isObject,
+  memberOf,
+  propertiesOf,
+  retyped,
+  typesOf,
+  withKey,
+  type Options,
+} from '@/entities/library/schema';
 import { MemberOptions } from '@/features/options/OptionRow';
 import { Select } from '@/shared/ui/field/Select';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
@@ -26,7 +33,7 @@ export function LikelihoodBlock() {
   );
   const set = (next: Options) => {
     const isDefault = Object.keys(next).length === 1 && next.type === DEFAULT;
-    edit((now) => (isDefault ? withoutKey(now, 'likelihoods') : { ...now, likelihoods: next }));
+    edit((now) => withKey(now, 'likelihoods', isDefault ? undefined : next));
   };
   return (
     <SheetBlock>

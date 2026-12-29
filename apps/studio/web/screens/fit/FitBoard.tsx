@@ -6,12 +6,11 @@
 // is marked) stays as another run is shown, so that runs are compared by
 // going from one to the other.
 import { useState, type ReactNode } from 'react';
-import type { Options } from '@/entities/fit/recipe';
 import type { FitRun } from '@/entities/fit/run';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { isSameSubject, useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
-import { titled } from '@/entities/library/schema';
+import { titled, type Options } from '@/entities/library/schema';
 import type { NamedValue } from '@/entities/run/values';
 import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/views/CurvesView';
