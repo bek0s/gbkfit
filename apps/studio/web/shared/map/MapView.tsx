@@ -24,7 +24,7 @@ import { useTokens } from '@/shared/design/tokens';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { paintRaster } from './paint';
-import { stretchAt, UNSTRETCHED, type Stretch } from './stretch';
+import { stretchAt, UNSTRETCHED, type Stretching } from './stretch';
 import type { Region } from './useZoom';
 
 // Whether Space is held (a drag then pans, as in image editors), not as it
@@ -77,7 +77,7 @@ export function MapView({
   onWhole,
   onHover,
   label,
-}: {
+}: Partial<Stretching> & {
   values: Float32Array;
   shape: number[];
   range: [number, number];
@@ -97,9 +97,6 @@ export function MapView({
   onOutline?: (region: Region) => void;
   // (a path in its pixels, as of contourPath)
   contour?: string | null;
-  // (what a press or a drag with the right button gives)
-  stretch?: Stretch;
-  onStretch?: (stretch: Stretch) => void;
   onPick?: (x: number, y: number) => void;
   onRegion?: (region: Region) => void;
   onZoom?: (x: number, y: number, factor: number) => void;

@@ -19,7 +19,7 @@ import type { SkyFrame } from '@/shared/lib/sky';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapField } from '@/shared/map/MapPanel';
 import { MapView } from '@/shared/map/MapView';
-import { UNSTRETCHED, useStretches, type Stretch } from '@/shared/map/stretch';
+import { useStretch, type Stretching } from '@/shared/map/stretch';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
 import { HANG } from '@/shared/plot/frame';
@@ -420,18 +420,11 @@ export function layoutIn(
 
 // The stretches of the colours of a view: of its data and models, and of
 // its residuals, each kept for a key (e.g. a moment)
-export function useBoardColours(
-  key: string,
-): Record<'values' | 'residual', { stretch: Stretch; onStretch: (stretch: Stretch) => void }> {
-  const [values, setValues] = useStretches(`${key}/values`);
-  const [residual, setResidual] = useStretches(`${key}/residual`);
-  return {
-    values: { stretch: values, onStretch: setValues },
-    residual: { stretch: residual, onStretch: setResidual },
-  };
+export function useBoardColours(key: string): Record<'values' | 'residual', Stretching> {
+  return { values: useStretch(`${key}/values`), residual: useStretch(`${key}/residual`) };
 }
 
-type Colours = ReturnType<typeof useBoardColours>['values'];
+type Colours = Stretching;
 
 export function Bar({
   range,
@@ -444,15 +437,7 @@ export function Bar({
   unit: ReactNode;
   colours: Colours;
 }) {
-  return (
-    <ColourBar
-      range={range}
-      diverging={diverging}
-      unit={unit}
-      stretch={colours.stretch}
-      onReset={() => colours.onStretch(UNSTRETCHED)}
-    />
-  );
+  return <ColourBar range={range} diverging={diverging} unit={unit} {...colours} />;
 }
 
 // The bar of residuals (data: the range of the colours of the data), its

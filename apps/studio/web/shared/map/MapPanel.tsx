@@ -35,7 +35,7 @@ import { rescale, useZoom, type KeptZoom, type Region } from './useZoom';
 import { regionStats, statsText } from './regions';
 import type { Scale } from './scale';
 import { SkyMarks, type Beam } from './SkyMarks';
-import { UNSTRETCHED, useStretches } from './stretch';
+import { useStretch } from './stretch';
 
 // The heights of the name over a map, and of the numbers of its pixels and
 // its colour bar under it, each with its gap
@@ -208,7 +208,7 @@ export function MapPanel({
   // (a square, the same for every map, whatever its shape, and as it
   // zooms: see useZoom)
   const square = useSquare(UNDER + (title ? OVER : 0) + (numbers ? NUMBERS : 0));
-  const [stretch, setStretch] = useStretches(stretchKey);
+  const stretching = useStretch(stretchKey);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [saysSelection, toFront] = useSelectionPlace(selection !== null);
   const readValues = read ?? values;
@@ -267,8 +267,7 @@ export function MapPanel({
                 if (at) toFront();
                 onHover?.(at);
               }}
-              stretch={stretch}
-              onStretch={setStretch}
+              {...stretching}
               label={label}
             />
             {frame && (
@@ -287,8 +286,7 @@ export function MapPanel({
             scale={scale}
             diverging={diverging}
             unit={unit}
-            stretch={stretch}
-            onReset={() => setStretch(UNSTRETCHED)}
+            {...stretching}
           />
         </figure>
       )}

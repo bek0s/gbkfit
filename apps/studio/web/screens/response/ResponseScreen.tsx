@@ -45,7 +45,7 @@ import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapView } from '@/shared/map/MapView';
-import { UNSTRETCHED, type Stretch } from '@/shared/map/stretch';
+import { useStretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { ticks } from '@/shared/plot/ticks';
@@ -737,7 +737,7 @@ function PsfFigure({
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [pin, setPin] = useState<[number, number] | null>(null);
   // (the stretch of the colours, by the right button on the map)
-  const [stretch, setStretch] = useState<Stretch>(UNSTRETCHED);
+  const stretching = useStretch('psf');
   useEscape(pin && (() => setPin(null)));
   const data = useLast(view.data);
   const error = useLastError(view)?.message ?? null;
@@ -873,8 +873,7 @@ function PsfFigure({
                 window={nx > 1 ? window : null}
                 mark={pinned ?? undefined}
                 contour={half}
-                stretch={stretch}
-                onStretch={setStretch}
+                {...stretching}
                 onHover={setHover}
                 onPick={(px, py) =>
                   setPin(
@@ -916,13 +915,7 @@ function PsfFigure({
               vertical
               label="The cuts along y"
             />
-            <ColourBar
-              range={range}
-              diverging={false}
-              unit=""
-              stretch={stretch}
-              onReset={() => setStretch(UNSTRETCHED)}
-            />
+            <ColourBar range={range} diverging={false} unit="" {...stretching} />
           </div>
         )}
         {read !== null && (

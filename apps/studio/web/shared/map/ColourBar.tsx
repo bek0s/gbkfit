@@ -20,7 +20,7 @@ import { ticks, tickText } from '@/shared/plot/ticks';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { onScale, type Scale } from './scale';
-import { isStretched, stretched, UNSTRETCHED, type Stretch } from './stretch';
+import { isStretched, stretched, UNSTRETCHED, type Stretching } from './stretch';
 
 // The room of a value under the bar (px)
 const ROOM = 64;
@@ -63,16 +63,14 @@ export function ColourBar({
   diverging,
   unit,
   stretch = UNSTRETCHED,
-  onReset,
-}: {
+  onStretch,
+}: Partial<Stretching> & {
   // (null: not known yet, a bar without values)
   range: [number, number] | null;
   scale?: Scale;
   diverging: boolean;
   // (a text, or a menu of the units it can be in)
   unit: ReactNode;
-  stretch?: Stretch;
-  onReset?: () => void;
 }) {
   const { stops } = useRamp(diverging);
   const tokens = useTokens();
@@ -87,7 +85,9 @@ export function ColourBar({
       : stops,
   );
   const entries: MenuEntry[] = [
-    ...(onReset && isStretched(stretch) ? [{ label: 'Reset stretch', onClick: onReset }] : []),
+    ...(onStretch && isStretched(stretch)
+      ? [{ label: 'Reset stretch', onClick: () => onStretch(UNSTRETCHED) }]
+      : []),
     ...(diverging
       ? []
       : [

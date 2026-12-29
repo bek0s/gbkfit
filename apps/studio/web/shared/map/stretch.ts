@@ -39,12 +39,18 @@ export function stretchAt(x: number, y: number): Stretch | null {
   return { middle: x, width: 2 * (1 - y) };
 }
 
-// The stretch of what a viewer shows, e.g. a channel or a moment, by its
-// key. Each keeps its own while the viewer shows another.
-export function useStretches(key: string): [Stretch, (stretch: Stretch) => void] {
+// A stretch and what changes it, as a map and its colour bar take them
+export interface Stretching {
+  stretch: Stretch;
+  onStretch: (stretch: Stretch) => void;
+}
+
+// That of what a viewer shows, e.g. a channel or a moment, by its key. Each
+// keeps its own while the viewer shows another.
+export function useStretch(key: string): Stretching {
   const [stretches, setStretches] = useState<Record<string, Stretch>>({});
-  return [
-    stretches[key] ?? UNSTRETCHED,
-    (stretch) => setStretches((all) => ({ ...all, [key]: stretch })),
-  ];
+  return {
+    stretch: stretches[key] ?? UNSTRETCHED,
+    onStretch: (stretch) => setStretches((all) => ({ ...all, [key]: stretch })),
+  };
 }
