@@ -16,7 +16,10 @@ test('a step goes from one end of its bin to the other', () => {
   expect(stepPath([1, 2, null], ends)).toBe('M0.0,1.0L10.0,1.0L10.0,2.0L20.0,2.0');
 });
 
-test('a band closes over its two lines, where both are known', () => {
-  expect(bandPath([1, null, 1], [2, 2, 3], at)).toBe('M0.0,2.0L20.0,3.0L20.0,1.0L0.0,1.0Z');
-  expect(bandPath([1], [2], at)).toBe('');
+test('a band closes over its two lines, and breaks where either is not known', () => {
+  expect(bandPath([1, 1], [2, 3], at)).toBe('M0.0,2.0L10.0,3.0L10.0,1.0L0.0,1.0Z');
+  expect(bandPath([1, 1, null, 1, 1, 1], [2, 3, 3, 4, 5, NaN], at)).toBe(
+    'M0.0,2.0L10.0,3.0L10.0,1.0L0.0,1.0ZM30.0,4.0L40.0,5.0L40.0,1.0L30.0,1.0Z',
+  );
+  expect(bandPath([1, null, 1], [2, 2, 3], at)).toBe('');
 });

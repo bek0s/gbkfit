@@ -35,13 +35,25 @@ export function stepPath(
   return broken(values, endsOf);
 }
 
-// The area between two lines, where both are known
+// The area between two lines, broken where either is not known
 export function bandPath(
   low: readonly Value[],
   high: readonly Value[],
   pointOf: (value: number, i: number) => Point,
 ): string {
-  const both = low.flatMap((value, i) => (isKnown(value) && isKnown(high[i]) ? [i] : []));
-  const line = (values: readonly Value[]) => both.map((i) => pointOf(values[i]!, i));
-  return both.length > 1 ? `${pathThrough([...line(high), ...line(low).reverse()])}Z` : '';
+  // Those in a row where both are known
+  const runs: number[][] = [];
+  low.forEach((value, i) => {
+    if (!isKnown(value) || !isKnown(high[i])) return;
+    if (runs.at(-1)?.at(-1) === i - 1) runs.at(-1)!.push(i);
+    else runs.push([i]);
+  });
+  const area = (run: number[]) => {
+    const line = (values: readonly Value[]) => run.map((i) => pointOf(values[i]!, i));
+    return `${pathThrough([...line(high), ...line(low).reverse()])}Z`;
+  };
+  return runs
+    .filter((run) => run.length > 1)
+    .map(area)
+    .join('');
 }
