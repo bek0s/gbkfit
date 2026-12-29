@@ -14,9 +14,9 @@ import {
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
-import { openBlock } from '@/entities/project/place';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
-import { OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { OptionsContext, useOptionsScope } from '@/features/options/context';
+import { OptionRow, OptionRows } from '@/features/options/OptionRows';
 import { ReadBox } from '@/shared/ui/field/Box';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';
@@ -25,13 +25,11 @@ import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 
 export function BootstrapBlock({
-  project,
   setup,
   draft,
   blocks,
   defs,
 }: {
-  project: string;
   setup: Options;
   draft: EditedBlock;
   blocks: Record<string, string[]>;
@@ -42,65 +40,57 @@ export function BootstrapBlock({
   const { scheme, ...rest } = propertiesOf(node);
   const set = (next: Options | null) =>
     draft.edit((s) => (next === null ? withoutKey(s, 'bootstrap') : { ...s, bootstrap: next }));
-  const ctx: RowsContext = {
-    defs,
-    project,
-    blocks,
-    none: 'auto',
-    openBlock,
-  };
   const about =
     'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';
   return (
-    <SheetBlock>
-      <ProblemField path={['bootstrap']} label="The bootstrap">
-        <Rows>
-          <Row
-            heading
-            label="Bootstrap"
-            about={about}
-            control={
-              <OnOff
-                label="Bootstrap"
-                title={about}
-                on={own !== null}
-                onChange={(on) => set(on ? { nsamples: rest.nsamples.default } : null)}
-              />
-            }
-          />
-          {own && (
-            <>
-              {/* (always written, so that the file says it) */}
-              <OptionRow
-                ctx={ctx}
-                name="nsamples"
-                node={rest.nsamples}
-                value={own.nsamples}
-                path={['bootstrap', 'nsamples']}
-                onChange={(next) => set({ ...own, nsamples: next ?? rest.nsamples.default })}
-              />
-              <SchemeRows
-                ctx={ctx}
-                title={optionTitle(scheme, 'scheme')}
-                about={optionAbout(scheme, 'scheme')}
-                value={own.scheme}
-                onChange={(next) =>
-                  set(next === undefined ? withoutKey(own, 'scheme') : { ...own, scheme: next })
-                }
-              />
-              <OptionRows
-                ctx={ctx}
-                node={node}
-                keys={Object.keys(rest).filter((key) => key !== 'nsamples')}
-                value={own}
-                path={['bootstrap']}
-                onChange={set}
-              />
-            </>
-          )}
-        </Rows>
-      </ProblemField>
-    </SheetBlock>
+    <OptionsContext value={{ defs, blocks, emptyNumber: 'auto' }}>
+      <SheetBlock>
+        <ProblemField path={['bootstrap']} label="The bootstrap">
+          <Rows>
+            <Row
+              heading
+              label="Bootstrap"
+              about={about}
+              control={
+                <OnOff
+                  label="Bootstrap"
+                  title={about}
+                  on={own !== null}
+                  onChange={(on) => set(on ? { nsamples: rest.nsamples.default } : null)}
+                />
+              }
+            />
+            {own && (
+              <>
+                {/* (always written, so that the file says it) */}
+                <OptionRow
+                  name="nsamples"
+                  node={rest.nsamples}
+                  value={own.nsamples}
+                  path={['bootstrap', 'nsamples']}
+                  onChange={(next) => set({ ...own, nsamples: next ?? rest.nsamples.default })}
+                />
+                <SchemeRows
+                  title={optionTitle(scheme, 'scheme')}
+                  about={optionAbout(scheme, 'scheme')}
+                  value={own.scheme}
+                  onChange={(next) =>
+                    set(next === undefined ? withoutKey(own, 'scheme') : { ...own, scheme: next })
+                  }
+                />
+                <OptionRows
+                  node={node}
+                  keys={Object.keys(rest).filter((key) => key !== 'nsamples')}
+                  value={own}
+                  path={['bootstrap']}
+                  onChange={set}
+                />
+              </>
+            )}
+          </Rows>
+        </ProblemField>
+      </SheetBlock>
+    </OptionsContext>
   );
 }
 
@@ -108,18 +98,17 @@ export function BootstrapBlock({
 // options, or the library's own (auto); or schemes by observation, as the
 // file gives them
 function SchemeRows({
-  ctx,
   title,
   about,
   value,
   onChange,
 }: {
-  ctx: RowsContext;
   title: string;
   about: string;
   value: unknown;
   onChange: (value: Options | undefined) => void;
 }) {
+  const ctx = useOptionsScope();
   const path = ['bootstrap', 'scheme'];
   const own = isObject(value) && typeof value.type === 'string' ? value : null;
   const member = own && memberOf(ctx.defs, 'bootstrap_scheme', own.type);
@@ -157,7 +146,6 @@ function SchemeRows({
       )}
       {own && member && (
         <OptionRows
-          ctx={ctx}
           node={member}
           keys={Object.keys(propertiesOf(member)).filter((key) => key !== 'type')}
           value={own}

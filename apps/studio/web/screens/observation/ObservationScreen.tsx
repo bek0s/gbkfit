@@ -30,12 +30,12 @@ import {
   withSampling,
 } from '@/entities/observation/observationOptions';
 import { usePiece } from '@/entities/piece/queries';
-import { go, openBlock, useProjectPath } from '@/entities/project/place';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import type { RowsContext } from '@/features/options/OptionRows';
+import { OptionsContext } from '@/features/options/context';
 import type { Piece } from '@/shared/api/contract';
 import {
   useLsfView,
@@ -188,16 +188,6 @@ export function ObservationScreen({ name }: { name: string }) {
   // (a quantity of an observation with channels starts in their unit:
   // e.g. the width of its LSF in km/s)
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;
-  const ctx: RowsContext | null = defs
-    ? {
-        defs,
-        project,
-        blocks,
-        openBlock,
-        units: channelUnit ? [channelUnit] : [],
-        fromData,
-      }
-    : null;
   const datasets = blocks.datasets ?? [];
   const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes);
   const widths = {
@@ -222,51 +212,52 @@ export function ObservationScreen({ name }: { name: string }) {
       <section className="screen ob-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !ctx ? (
+        {!options || !defs ? (
           <Note className="screen-error">Reading the observation…</Note>
         ) : (
           <SheetLayout
             sheet={
-              <Sheet label="The observation">
-                <KindBlock ctx={ctx} options={options} member={member} onChange={set} />
-                {member && (
-                  <>
-                    <SamplingSections
-                      ctx={ctx}
-                      options={options}
-                      member={member}
-                      sampling={sampling.data}
-                      onChange={set}
-                      datasets={datasets.map((name) => ({
-                        name,
-                        kind: title('dataset', info?.pieceOf('datasets', name)?.type),
-                      }))}
-                      onCopy={copyDataset}
-                    />
-                    {hasOption(member, 'instrument') && (
-                      <InstrumentSections
-                        ctx={ctx}
+              <OptionsContext
+                value={{ defs, blocks, fromData, units: channelUnit ? [channelUnit] : [] }}
+              >
+                <Sheet label="The observation">
+                  <KindBlock options={options} member={member} onChange={set} />
+                  {member && (
+                    <>
+                      <SamplingSections
                         options={options}
-                        takes={instrumentParts(member, defs)}
+                        member={member}
+                        sampling={sampling.data}
                         onChange={set}
-                        shared={{ psf: readOf(psfQuery), lsf: readOf(lsfQuery) }}
-                        widths={widths}
-                        datasets={datasets}
-                        onCopyBeam={copyBeam}
-                        hidden={hidden}
-                        onHide={hide}
+                        datasets={datasets.map((name) => ({
+                          name,
+                          kind: title('dataset', info?.pieceOf('datasets', name)?.type),
+                        }))}
+                        onCopy={copyDataset}
                       />
-                    )}
-                    <LightSection
-                      ctx={ctx}
-                      options={options}
-                      member={member}
-                      noise={readOf(noiseQuery)}
-                      onChange={set}
-                    />
-                  </>
-                )}
-              </Sheet>
+                      {hasOption(member, 'instrument') && (
+                        <InstrumentSections
+                          options={options}
+                          takes={instrumentParts(member, defs)}
+                          onChange={set}
+                          shared={{ psf: readOf(psfQuery), lsf: readOf(lsfQuery) }}
+                          widths={widths}
+                          datasets={datasets}
+                          onCopyBeam={copyBeam}
+                          hidden={hidden}
+                          onHide={hide}
+                        />
+                      )}
+                      <LightSection
+                        options={options}
+                        member={member}
+                        noise={readOf(noiseQuery)}
+                        onChange={set}
+                      />
+                    </>
+                  )}
+                </Sheet>
+              </OptionsContext>
             }
             picture={
               <ObservationPicture

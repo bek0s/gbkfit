@@ -38,7 +38,8 @@ import {
   withPath,
 } from '@/entities/observation/observationOptions';
 import { BandRows } from '@/features/options/Bands';
-import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { useOptionsScope } from '@/features/options/context';
+import { FROM_DATA, OptionRow, OptionRows } from '@/features/options/OptionRows';
 import type { ObservationSampling } from '@/shared/api/queries';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
@@ -56,16 +57,15 @@ import { PartPick, PartRows, type PartOf } from './Instrument';
 // The kind
 
 export function KindBlock({
-  ctx,
   options,
   member,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   member: Schema | undefined;
   onChange: (options: Options) => void;
 }) {
+  const ctx = useOptionsScope();
   const kinds = kindsOf(ctx.defs);
   const current = kinds.find((k) => k.type === options.type);
   return (
@@ -115,7 +115,6 @@ const FIRST_KEYS = ['size', 'step'];
 // velocities of the channels). The first of the sections has the menu that
 // copies a dataset: its kind, its sampling and its beam.
 export function SamplingSections({
-  ctx,
   options,
   member,
   sampling,
@@ -123,7 +122,6 @@ export function SamplingSections({
   datasets,
   onCopy,
 }: {
-  ctx: RowsContext;
   options: Options;
   member: Schema;
   sampling: ObservationSampling | undefined;
@@ -131,6 +129,7 @@ export function SamplingSections({
   datasets: { name: string; kind: string }[];
   onCopy: (dataset: string) => void;
 }) {
+  const ctx = useOptionsScope();
   const properties = propertiesOf(member);
   const all = samplingKeys(member);
   const own = OWN_SECTIONS.map((section) => ({
@@ -191,14 +190,7 @@ export function SamplingSections({
     <>
       {own.map(({ id, title, keys }, i) => {
         const rows = (
-          <OptionRows
-            ctx={ctx}
-            node={member}
-            keys={keys}
-            value={options}
-            path={[]}
-            onChange={onChange}
-          />
+          <OptionRows node={member} keys={keys} value={options} path={[]} onChange={onChange} />
         );
         return (
           <Section key={id} id={`ob-${id}`} title={title} actions={copyInOwn && i === 0 && copy}>
@@ -222,7 +214,6 @@ export function SamplingSections({
                 key === 'spectral' ? (
                   <ChannelRows
                     key={key}
-                    ctx={ctx}
                     node={properties.spectral}
                     value={objectAt(options, 'spectral')}
                     onChange={(value) =>
@@ -232,7 +223,6 @@ export function SamplingSections({
                 ) : (
                   <OptionRow
                     key={key}
-                    ctx={ctx}
                     name={key}
                     node={properties[key]}
                     value={options[key]}
@@ -248,7 +238,6 @@ export function SamplingSections({
                   summary={countText(givenCount(options, placed))}
                 >
                   <OptionRows
-                    ctx={ctx}
                     node={member}
                     keys={placed}
                     value={options}
@@ -292,16 +281,15 @@ function samplingText(sampling: ObservationSampling | undefined, isFromData: boo
 // velocity of the reference one, and their convention), and its other
 // options, shown as asked
 function ChannelRows({
-  ctx,
   node,
   value,
   onChange,
 }: {
-  ctx: RowsContext;
   node: Schema;
   value: Options;
   onChange: (value: Options) => void;
 }) {
+  const ctx = useOptionsScope();
   const axis = (((resolve(node, ctx.defs).anyOf ?? []) as Schema[])
     .map((n) => resolve(n, ctx.defs))
     .find((n) => n.properties) ?? resolve(node, ctx.defs)) as Schema;
@@ -309,7 +297,6 @@ function ChannelRows({
   return (
     <ProblemField path={['spectral']} label="Channels">
       <OptionRows
-        ctx={ctx}
         node={axis}
         keys={CHANNEL_KEYS}
         value={value}
@@ -321,14 +308,7 @@ function ChannelRows({
         title="More of the channels"
         summary={countText(givenCount(value, more))}
       >
-        <OptionRows
-          ctx={ctx}
-          node={axis}
-          keys={more}
-          value={value}
-          path={['spectral']}
-          onChange={onChange}
-        />
+        <OptionRows node={axis} keys={more} value={value} path={['spectral']} onChange={onChange} />
       </MoreRows>
     </ProblemField>
   );
@@ -338,13 +318,11 @@ function ChannelRows({
 // Its light and its noise
 
 export function LightSection({
-  ctx,
   options,
   member,
   noise,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   member: Schema;
   // The options of the noise model of the project it names, as read (see
@@ -356,7 +334,7 @@ export function LightSection({
   return (
     <Section id="ob-light" title={hasOption(member, 'tracer') ? 'Light and noise' : 'Noise'}>
       {hasOption(member, 'tracer') && (
-        <TracerRows ctx={ctx} options={options} member={member} onChange={onChange} />
+        <TracerRows options={options} member={member} onChange={onChange} />
       )}
       {hasOption(member, 'noise') && (
         <ProblemField path={['noise']} label="Noise">
@@ -365,7 +343,6 @@ export function LightSection({
             about={optionAbout(properties.noise, 'noise')}
             control={
               <PartPick
-                ctx={ctx}
                 part={NOISE}
                 value={options.noise}
                 onChange={(next) => onChange(withKey(options, 'noise', next))}
@@ -375,7 +352,6 @@ export function LightSection({
           {options.noise != null && (
             <div className="ob-group">
               <PartRows
-                ctx={ctx}
                 part={NOISE}
                 path={['noise']}
                 value={options.noise}
@@ -386,8 +362,8 @@ export function LightSection({
           )}
         </ProblemField>
       )}
-      <MatchingRows ctx={ctx} options={options} properties={properties} onChange={onChange} />
-      <AccuracyRows ctx={ctx} options={options} member={member} onChange={onChange} />
+      <MatchingRows options={options} properties={properties} onChange={onChange} />
+      <AccuracyRows options={options} member={member} onChange={onChange} />
     </Section>
   );
 }
@@ -407,16 +383,15 @@ const NOISE: PartOf = {
 // kind, and the options of its type (the lines of the catalogue to choose
 // from; none: all of them); the band of an image also by default
 function TracerRows({
-  ctx,
   options,
   member,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   member: Schema;
   onChange: (options: Options) => void;
 }) {
+  const ctx = useOptionsScope();
   const catalogue = useLines().data ?? [];
   const value = options.tracer;
   const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
@@ -457,7 +432,6 @@ function TracerRows({
         <div className="ob-group">
           {properties.band && (
             <BandRows
-              ctx={ctx}
               node={properties.band}
               value={used.band}
               path={['tracer', 'band']}
@@ -467,7 +441,6 @@ function TracerRows({
           {rows.map((key) => (
             <OptionRow
               key={key}
-              ctx={ctx}
               name={key}
               node={properties[key]}
               value={own?.[key]}
@@ -500,12 +473,10 @@ const OFFSETS = [
 // How its model is matched to the data a fit pairs it with: its unit is
 // said while the rest is not shown
 function MatchingRows({
-  ctx,
   options,
   properties,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   properties: Record<string, Schema>;
   onChange: (options: Options) => void;
@@ -533,7 +504,6 @@ function MatchingRows({
               (offset) => (
                 <OptionRow
                   key={offset.key}
-                  ctx={ctx}
                   name={offset.key}
                   title={offset.title}
                   node={{ type: 'boolean', default: false, description: offset.description }}
@@ -547,7 +517,6 @@ function MatchingRows({
         ) : (
           <OptionRow
             key={key}
-            ctx={ctx}
             name={key}
             node={properties[key]}
             value={options[key]}
@@ -562,12 +531,10 @@ function MatchingRows({
 
 // How accurately and fast its model is made
 function AccuracyRows({
-  ctx,
   options,
   member,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   member: Schema;
   onChange: (options: Options) => void;
@@ -580,14 +547,7 @@ function AccuracyRows({
       title="Accuracy and speed"
       summary={countText(givenCount(options, keys))}
     >
-      <OptionRows
-        ctx={ctx}
-        node={member}
-        keys={keys}
-        value={options}
-        path={[]}
-        onChange={onChange}
-      />
+      <OptionRows node={member} keys={keys} value={options} path={[]} onChange={onChange} />
     </MoreRows>
   );
 }

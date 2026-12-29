@@ -15,10 +15,13 @@ import {
   retyped,
   typesOf,
   withKey,
+  type Defs,
   type Options,
 } from '@/entities/library/schema';
 import { objectAt, type Ellipse } from '@/entities/observation/observationOptions';
-import { pairText, type RowsContext } from '@/features/options/OptionRows';
+import { openBlock } from '@/entities/project/place';
+import { useOptionsScope } from '@/features/options/context';
+import { pairText } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
@@ -76,7 +79,6 @@ const PARTS: PartOf[] = [
 ];
 
 export function InstrumentSections({
-  ctx,
   options,
   takes,
   onChange,
@@ -87,7 +89,6 @@ export function InstrumentSections({
   hidden,
   onHide,
 }: {
-  ctx: RowsContext;
   options: Options;
   // The parts its kind takes (see instrumentParts)
   takes: string[];
@@ -118,7 +119,6 @@ export function InstrumentSections({
         const path = ['instrument', key];
         const pick = (
           <PartPick
-            ctx={ctx}
             part={part}
             value={value}
             beams={
@@ -162,7 +162,6 @@ export function InstrumentSections({
             <ProblemField path={path} label={title}>
               <Row label="Shape" control={pick} />
               <PartRows
-                ctx={ctx}
                 part={part}
                 path={path}
                 value={value}
@@ -180,19 +179,17 @@ export function InstrumentSections({
 // What a part is, a menu: none, of its own of a type, one of the project
 // shared by name, or (a PSF) the beam of a dataset
 export function PartPick({
-  ctx,
   part,
   value,
   beams = [],
   onChange,
 }: {
-  ctx: RowsContext;
   part: PartOf;
   value: unknown;
   beams?: MenuEntry[];
   onChange: (value: unknown) => void;
 }) {
-  const { defs, blocks } = ctx;
+  const { defs, blocks } = useOptionsScope();
   const named = typeof value === 'string' ? value : null;
   const own = isObject(value) ? value : null;
   const types = typesOf(defs, part.key);
@@ -250,32 +247,30 @@ export function PartPick({
 // it names, as they are there, with what opens it and what makes it its
 // own
 export function PartRows({
-  ctx,
   part,
   path,
   value,
   shared,
   onChange,
 }: {
-  ctx: RowsContext;
   part: PartOf;
   path: (string | number)[];
   value: unknown;
   shared: Options | null | undefined;
   onChange: (value: unknown) => void;
 }) {
+  const ctx = useOptionsScope();
   if (isObject(value))
-    return <OwnRows ctx={ctx} family={part.key} path={path} value={value} onChange={onChange} />;
+    return <OwnRows family={part.key} path={path} value={value} onChange={onChange} />;
   if (typeof value !== 'string') return null;
   const { folder } = part;
-  const canOpen =
-    folder !== null && ctx.openBlock !== undefined && (ctx.blocks[folder] ?? []).includes(value);
+  const canOpen = folder !== null && (ctx.blocks[folder] ?? []).includes(value);
   return (
     <>
       <SharedRows defs={ctx.defs} family={part.key} name={value} options={shared} />
       <div className="ob-part-acts">
         {canOpen && (
-          <Button kind="small" onClick={() => ctx.openBlock?.(folder, value)}>
+          <Button kind="small" onClick={() => openBlock(folder, value)}>
             Open {value}
           </Button>
         )}
@@ -296,7 +291,7 @@ function SharedRows({
   name,
   options,
 }: {
-  defs: RowsContext['defs'];
+  defs: Defs;
   family: string;
   name: string;
   options: Options | null | undefined;

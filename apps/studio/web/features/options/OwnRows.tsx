@@ -11,7 +11,8 @@ import {
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
-import { OptionRow, type RowsContext } from './OptionRows';
+import { useOptionsScope } from './context';
+import { OptionRow } from './OptionRows';
 
 // The rows of a part of its own: the form of its type (if it has several,
 // e.g. a Gaussian by its dispersion, its FWHM, the axes of a beam, or a
@@ -21,19 +22,17 @@ import { OptionRow, type RowsContext } from './OptionRows';
 // (e.g. the error map of a noise, in the form of an RMS) has a row only
 // once it is given; its problems are at the option that makes this one.
 export function OwnRows({
-  ctx,
   family,
   path,
   value,
   onChange,
 }: {
-  ctx: RowsContext;
   family: string;
   path: (string | number)[];
   value: Options;
   onChange: (value: Options) => void;
 }) {
-  const { defs } = ctx;
+  const { defs } = useOptionsScope();
   const { form, forms } = formsOf(defs, family, value);
   const properties = form ? propertiesOf(form) : {};
   const others = forms.filter((m) => m !== form);
@@ -49,7 +48,6 @@ export function OwnRows({
   const row = (key: string) => (
     <OptionRow
       key={key}
-      ctx={ctx}
       name={key}
       node={properties[key]}
       value={value[key]}

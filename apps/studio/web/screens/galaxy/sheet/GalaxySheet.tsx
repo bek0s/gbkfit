@@ -78,7 +78,8 @@ import {
 } from '@/entities/library/schema';
 import { ownedBy, settingOf, type OwnerMap, type Param } from '@/entities/parameter/params';
 import { useProjectBands } from '@/features/options/Bands';
-import { NamePicker, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { OptionsContext } from '@/features/options/context';
+import { NamePicker, OptionRow, OptionRows } from '@/features/options/OptionRows';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import { MassScales } from '@/features/parameters/MassScales';
 import { ofWorkspace } from '@/shared/api/workspace';
@@ -129,10 +130,6 @@ interface Ctx extends NumbersContext {
   // is open
   row: string | null;
   onRow: (name: string) => void;
-  // The context of the rows of options (see OptionRows): the names of
-  // the components and of the parts of the mass, which options name, and
-  // 'auto' of a number left at none; null until the schema is read
-  rows: RowsContext | null;
 }
 
 // The items of the pieces that are open, by the key of their owner (a
@@ -253,11 +250,11 @@ export function Model({
     keep,
     row,
     onRow: (name) => setRow((r) => (r === name ? null : name)),
-    // (the options of a galaxy name no blocks of the project)
-    rows: draft.defs
-      ? { defs: draft.defs, project, blocks: {}, parts: namesOf(options), none: 'auto' }
-      : null,
   };
+  // The options of a galaxy name its own parts, and no blocks of the project
+  const scope = draft.defs
+    ? { defs: draft.defs, blocks: {}, parts: namesOf(options), emptyNumber: 'auto' }
+    : null;
   // (a piece folded or unfolded, kept where it is)
   const fold = (key: string, line: HTMLElement) => {
     keep(line);
@@ -314,100 +311,102 @@ export function Model({
     />
   );
   return (
-    <div className="gm">
-      <GalaxyBlock ctx={ctx} />
+    <OptionsContext value={scope}>
+      <div className="gm">
+        <GalaxyBlock ctx={ctx} />
 
-      <SheetBlock>
-        <ProblemField path={['mass']} label="Mass">
-          <SheetHead
-            note={mass.length > 0 && mass.length}
-            actions={
-              <>
-                {foldAll('part of the mass', massKeys)}
-                <AddMenu
-                  label="Add a part of the mass"
-                  width={320}
-                  entries={massTypes.map((t) => ({
-                    label: t.label,
-                    description: t.description,
-                    onClick: () => addMass(t.value),
-                  }))}
+        <SheetBlock>
+          <ProblemField path={['mass']} label="Mass">
+            <SheetHead
+              note={mass.length > 0 && mass.length}
+              actions={
+                <>
+                  {foldAll('part of the mass', massKeys)}
+                  <AddMenu
+                    label="Add a part of the mass"
+                    width={320}
+                    entries={massTypes.map((t) => ({
+                      label: t.label,
+                      description: t.description,
+                      onClick: () => addMass(t.value),
+                    }))}
+                  />
+                </>
+              }
+            >
+              Mass
+            </SheetHead>
+          </ProblemField>
+          <GravityRows ctx={ctx} />
+          {mass.length > 0 && components.length > 0 && (
+            <MovedByMass draft={draft} components={components} />
+          )}
+          {mass.length === 0 ? (
+            <Note small>No mass yet</Note>
+          ) : (
+            <Pieces>
+              {mass.map((item, i) => (
+                <MassPiece
+                  key={i}
+                  ctx={ctx}
+                  index={i}
+                  item={item}
+                  colour={massColours[i]}
+                  components={components}
+                  open={open.includes(massKeys[i])}
+                  onFold={(line) => fold(massKeys[i], line)}
+                  onRekey={rekey}
                 />
-              </>
-            }
-          >
-            Mass
-          </SheetHead>
-        </ProblemField>
-        <GravityRows ctx={ctx} />
-        {mass.length > 0 && components.length > 0 && (
-          <MovedByMass draft={draft} components={components} />
-        )}
-        {mass.length === 0 ? (
-          <Note small>No mass yet</Note>
-        ) : (
-          <Pieces>
-            {mass.map((item, i) => (
-              <MassPiece
-                key={i}
-                ctx={ctx}
-                index={i}
-                item={item}
-                colour={massColours[i]}
-                components={components}
-                open={open.includes(massKeys[i])}
-                onFold={(line) => fold(massKeys[i], line)}
-                onRekey={rekey}
-              />
-            ))}
-          </Pieces>
-        )}
-      </SheetBlock>
+              ))}
+            </Pieces>
+          )}
+        </SheetBlock>
 
-      <SheetBlock>
-        <ProblemField path={['components']} label="Components">
-          <SheetHead
-            note={components.length > 0 && components.length}
-            actions={
-              <>
-                {foldAll('component', componentKeys)}
-                <AddMenu
-                  label="Add a component"
-                  width={320}
-                  entries={componentEntries}
-                  search="by-section"
+        <SheetBlock>
+          <ProblemField path={['components']} label="Components">
+            <SheetHead
+              note={components.length > 0 && components.length}
+              actions={
+                <>
+                  {foldAll('component', componentKeys)}
+                  <AddMenu
+                    label="Add a component"
+                    width={320}
+                    entries={componentEntries}
+                    search="by-section"
+                  />
+                </>
+              }
+            >
+              Components
+            </SheetHead>
+          </ProblemField>
+          {components.length === 0 ? (
+            <Note small>No components yet</Note>
+          ) : (
+            <Pieces>
+              {components.map((component, i) => (
+                <ComponentPiece
+                  key={i}
+                  ctx={ctx}
+                  index={i}
+                  component={component}
+                  colour={colours[i]}
+                  open={open.includes(componentKeys[i])}
+                  onFold={(line) => fold(componentKeys[i], line)}
+                  onRekey={rekey}
+                  onShow={show}
+                  isolated={isolated === componentKeys[i]}
+                  onIsolate={onIsolate}
                 />
-              </>
-            }
-          >
-            Components
-          </SheetHead>
-        </ProblemField>
-        {components.length === 0 ? (
-          <Note small>No components yet</Note>
-        ) : (
-          <Pieces>
-            {components.map((component, i) => (
-              <ComponentPiece
-                key={i}
-                ctx={ctx}
-                index={i}
-                component={component}
-                colour={colours[i]}
-                open={open.includes(componentKeys[i])}
-                onFold={(line) => fold(componentKeys[i], line)}
-                onRekey={rekey}
-                onShow={show}
-                isolated={isolated === componentKeys[i]}
-                onIsolate={onIsolate}
-              />
-            ))}
-          </Pieces>
-        )}
-      </SheetBlock>
+              ))}
+            </Pieces>
+          )}
+        </SheetBlock>
 
-      <div ref={room} aria-hidden />
-    </div>
+        <div ref={room} aria-hidden />
+      </div>
+    </OptionsContext>
   );
 }
 
@@ -1525,11 +1524,10 @@ function OptionLine({
   option: string;
   note?: ReactNode;
 }) {
-  if (!ctx.rows) return null;
+  if (!ctx.defs) return null;
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
   return (
     <OptionRow
-      ctx={ctx.rows}
       name={option}
       node={node}
       value={owner[option]}
@@ -1590,9 +1588,8 @@ function SingleLine({
     );
     if (item && part.def && defs?.[part.def]) {
       const node = defs[part.def];
-      rows = ctx.rows && (
+      rows = ctx.defs && (
         <OptionRows
-          ctx={ctx.rows}
           node={node}
           keys={optionsOf(defs, node, new Set())}
           path={path}
@@ -1618,9 +1615,8 @@ function SingleLine({
     );
     const member = memberOf(defs, family, item?.type);
     if (item) {
-      rows = ctx.rows && member && (
+      rows = ctx.defs && member && (
         <OptionRows
-          ctx={ctx.rows}
           node={member}
           keys={optionsOf(defs, member, new Set(['type']))}
           path={path}
@@ -1897,9 +1893,8 @@ function ItemLine({
           }
         />
       )}
-      {ctx.rows && (
+      {ctx.defs && (
         <OptionRows
-          ctx={ctx.rows}
           node={{ properties }}
           keys={optionsOf(defs, member, without)}
           path={path}
@@ -1965,9 +1960,8 @@ function HeightLine({
           />
         }
       />
-      {item && ctx.rows && (
+      {item && ctx.defs && (
         <OptionRows
-          ctx={ctx.rows}
           node={{ properties: heightProperties(member) }}
           keys={optionsOf(defs, member, new Set(['type']))}
           path={path}

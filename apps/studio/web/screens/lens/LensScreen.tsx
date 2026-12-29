@@ -26,11 +26,12 @@ import {
   type Options,
 } from '@/entities/library/schema';
 import { naturalSpan, settingOf, withValues } from '@/entities/parameter/params';
-import { openBlock, useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { OptionsContext, useOptionsScope } from '@/features/options/context';
+import { OptionRows } from '@/features/options/OptionRows';
 import { ParamRow } from '@/features/parameters/ParamRow';
 import type { LensParamInfo } from '@/shared/api/contract';
 import { useLensDescription, useLensView, type LensFrame } from '@/shared/api/queries';
@@ -356,17 +357,7 @@ function PiecesBlock({
   const types = typesOf(defs, 'lens_piece');
   const project = useProjectPath();
   const blocks = useProject(project).data?.names;
-  // (of the rows of the options of the pieces: e.g. the galaxies of the
-  // project, of the mass of one)
-  const ctx: RowsContext | null =
-    defs && project !== null && blocks
-      ? {
-          defs,
-          project,
-          blocks,
-          openBlock,
-        }
-      : null;
+  const scope = defs && blocks ? { defs, blocks } : null;
   const names = pieces.map(pieceName);
   const open = ui.open ?? firstOpen(pieces);
   const freeName = (base: string, more: (k: number) => string) => {
@@ -465,145 +456,145 @@ function PiecesBlock({
     names.length > 1 && !ui.hidden.has(name) && names.every((n) => n === name || ui.hidden.has(n));
   const lensSource = typeof options.source_redshift === 'number' ? options.source_redshift : null;
   return (
-    <SheetBlock>
-      <ProblemField path={['pieces']} label="Pieces">
-        <SheetHead
-          note={pieces.length}
-          actions={
-            <>
-              <FoldAll
-                what="piece"
-                canUnfold={!names.every((n) => open.has(n))}
-                canFold={!names.every((n) => !open.has(n))}
-                onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
-                onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
-              />
-              <AddMenu
-                label="Add a piece"
-                entries={types.map((t) => ({
-                  label: t.label,
-                  description: t.description,
-                  onClick: () => add(t.value),
-                }))}
-              />
-            </>
-          }
-        >
-          Pieces
-        </SheetHead>
-      </ProblemField>
-      {pieces.length === 0 && <Note small>No pieces yet</Note>}
-      <Pieces>
-        {pieces.map((piece, i) => {
-          const name = names[i];
-          const own = byPiece.get(name) ?? [];
-          const isOpen = open.has(name);
-          const isHidden = ui.hidden.has(name);
-          const zs = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
-          return (
-            <Piece key={i} colour={pieceColour(i)}>
-              <ProblemField path={['pieces', i]} label={name}>
-                <PieceHead
-                  kind="piece"
-                  name={name}
-                  type={typeWords(defs, piece)}
-                  about={valuesText(own, properties)}
-                  badge={zs !== null && `source at z ${zText(zs)}`}
-                  badgeTitle="Its own source redshift, not that of the lens"
-                  open={isOpen}
-                  selected={name === ui.selected}
-                  hidden={isHidden}
-                  onFold={() =>
-                    onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))
-                  }
-                  onSelect={() =>
-                    // (selected, and unfolded; or, if it was, folded and
-                    // selected no longer)
-                    onUi((u) => {
-                      const open = u.open ?? firstOpen(pieces);
-                      return u.selected === name
-                        ? {
-                            ...u,
-                            selected: null,
-                            open: new Set([...open].filter((n) => n !== name)),
-                          }
-                        : { ...u, selected: name, open: new Set([...open, name]) };
-                    })
-                  }
-                  onRename={(to) => rename(name, to)}
-                  eye={
-                    <EyeButton
-                      what="the piece"
-                      isHidden={isHidden}
-                      onClick={() => onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }))}
-                    />
-                  }
-                  menu={[
-                    {
-                      label: alone(name)
-                        ? 'Show all in the picture'
-                        : 'Show it alone in the picture',
-                      onClick: () =>
-                        onUi((u) => ({
-                          ...u,
-                          hidden: alone(name)
-                            ? new Set()
-                            : new Set(names.filter((n) => n !== name)),
-                        })),
-                    },
-                    { label: 'Duplicate', onClick: () => duplicate(name) },
-                    { label: 'Remove', onClick: () => remove(name) },
-                  ]}
-                  menuTitle="Rename, show alone, duplicate, remove"
+    <OptionsContext value={scope}>
+      <SheetBlock>
+        <ProblemField path={['pieces']} label="Pieces">
+          <SheetHead
+            note={pieces.length}
+            actions={
+              <>
+                <FoldAll
+                  what="piece"
+                  canUnfold={!names.every((n) => open.has(n))}
+                  canFold={!names.every((n) => !open.has(n))}
+                  onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
+                  onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
                 />
-              </ProblemField>
-              {isOpen && (
-                <PieceBody>
-                  {ctx && (
-                    <PieceOptions
-                      ctx={ctx}
-                      piece={piece}
-                      path={['pieces', i]}
-                      needed
-                      onChange={(next) => setPiece(name, next)}
-                    />
-                  )}
-                  {piece.type === 'mass' && (
-                    <Note small>Its parameters are those of its galaxy</Note>
-                  )}
-                  {own.map((p) => (
-                    <ParamRow
-                      key={p.name}
-                      param={p}
-                      title={p.title ?? p.key}
-                      value={numberOf(p, properties)}
-                      field={field}
-                      onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))}
-                    />
-                  ))}
-                  {canBeQuoted(defs, String(piece.type)) && (
-                    <SourceOption
-                      own={zs}
-                      lens={lensSource}
-                      onChange={(v) => setPiece(name, withKey(piece, 'source_redshift', v))}
-                    />
-                  )}
-                  {ctx && (
-                    <PieceOptions
-                      ctx={ctx}
-                      piece={piece}
-                      path={['pieces', i]}
-                      needed={false}
-                      onChange={(next) => setPiece(name, next)}
-                    />
-                  )}
-                </PieceBody>
-              )}
-            </Piece>
-          );
-        })}
-      </Pieces>
-    </SheetBlock>
+                <AddMenu
+                  label="Add a piece"
+                  entries={types.map((t) => ({
+                    label: t.label,
+                    description: t.description,
+                    onClick: () => add(t.value),
+                  }))}
+                />
+              </>
+            }
+          >
+            Pieces
+          </SheetHead>
+        </ProblemField>
+        {pieces.length === 0 && <Note small>No pieces yet</Note>}
+        <Pieces>
+          {pieces.map((piece, i) => {
+            const name = names[i];
+            const own = byPiece.get(name) ?? [];
+            const isOpen = open.has(name);
+            const isHidden = ui.hidden.has(name);
+            const zs = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
+            return (
+              <Piece key={i} colour={pieceColour(i)}>
+                <ProblemField path={['pieces', i]} label={name}>
+                  <PieceHead
+                    kind="piece"
+                    name={name}
+                    type={typeWords(defs, piece)}
+                    about={valuesText(own, properties)}
+                    badge={zs !== null && `source at z ${zText(zs)}`}
+                    badgeTitle="Its own source redshift, not that of the lens"
+                    open={isOpen}
+                    selected={name === ui.selected}
+                    hidden={isHidden}
+                    onFold={() =>
+                      onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))
+                    }
+                    onSelect={() =>
+                      // (selected, and unfolded; or, if it was, folded and
+                      // selected no longer)
+                      onUi((u) => {
+                        const open = u.open ?? firstOpen(pieces);
+                        return u.selected === name
+                          ? {
+                              ...u,
+                              selected: null,
+                              open: new Set([...open].filter((n) => n !== name)),
+                            }
+                          : { ...u, selected: name, open: new Set([...open, name]) };
+                      })
+                    }
+                    onRename={(to) => rename(name, to)}
+                    eye={
+                      <EyeButton
+                        what="the piece"
+                        isHidden={isHidden}
+                        onClick={() => onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }))}
+                      />
+                    }
+                    menu={[
+                      {
+                        label: alone(name)
+                          ? 'Show all in the picture'
+                          : 'Show it alone in the picture',
+                        onClick: () =>
+                          onUi((u) => ({
+                            ...u,
+                            hidden: alone(name)
+                              ? new Set()
+                              : new Set(names.filter((n) => n !== name)),
+                          })),
+                      },
+                      { label: 'Duplicate', onClick: () => duplicate(name) },
+                      { label: 'Remove', onClick: () => remove(name) },
+                    ]}
+                    menuTitle="Rename, show alone, duplicate, remove"
+                  />
+                </ProblemField>
+                {isOpen && (
+                  <PieceBody>
+                    {scope && (
+                      <PieceOptions
+                        piece={piece}
+                        path={['pieces', i]}
+                        needed
+                        onChange={(next) => setPiece(name, next)}
+                      />
+                    )}
+                    {piece.type === 'mass' && (
+                      <Note small>Its parameters are those of its galaxy</Note>
+                    )}
+                    {own.map((p) => (
+                      <ParamRow
+                        key={p.name}
+                        param={p}
+                        title={p.title ?? p.key}
+                        value={numberOf(p, properties)}
+                        field={field}
+                        onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))}
+                      />
+                    ))}
+                    {canBeQuoted(defs, String(piece.type)) && (
+                      <SourceOption
+                        own={zs}
+                        lens={lensSource}
+                        onChange={(v) => setPiece(name, withKey(piece, 'source_redshift', v))}
+                      />
+                    )}
+                    {scope && (
+                      <PieceOptions
+                        piece={piece}
+                        path={['pieces', i]}
+                        needed={false}
+                        onChange={(next) => setPiece(name, next)}
+                      />
+                    )}
+                  </PieceBody>
+                )}
+              </Piece>
+            );
+          })}
+        </Pieces>
+      </SheetBlock>
+    </OptionsContext>
   );
 }
 
@@ -613,27 +604,24 @@ function PiecesBlock({
 // (e.g. the orders of multipoles), after them. Its name (its line) and its
 // source redshift (see SourceOption) are apart.
 function PieceOptions({
-  ctx,
   piece,
   path,
   needed,
   onChange,
 }: {
-  ctx: RowsContext;
   piece: Options;
   path: (string | number)[];
   needed: boolean;
   onChange: (piece: Options) => void;
 }) {
+  const ctx = useOptionsScope();
   const { form } = formsOf(ctx.defs, 'lens_piece', piece);
   if (!form) return null;
   const required = new Set(Array.isArray(form.required) ? form.required : []);
   const keys = Object.keys(propertiesOf(form)).filter(
     (key) => !APART.has(key) && required.has(key) === needed,
   );
-  return (
-    <OptionRows ctx={ctx} node={form} keys={keys} value={piece} path={path} onChange={onChange} />
-  );
+  return <OptionRows node={form} keys={keys} value={piece} path={path} onChange={onChange} />;
 }
 
 // The options of a piece shown elsewhere than its rows of options

@@ -18,13 +18,13 @@ import {
   type Options,
   type TypeChoice,
 } from '@/entities/library/schema';
-import { openBlock, useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { OptionsContext } from '@/features/options/context';
 import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
-import type { RowsContext } from '@/features/options/OptionRows';
 import type { FitterKind } from '@/shared/api/contract';
 import { useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
@@ -54,37 +54,31 @@ export function FitterScreen({ name }: { name: string }) {
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
-  const ctx: RowsContext | null = defs
-    ? {
-        defs,
-        project,
-        blocks: edited.blocks,
-        openBlock,
-      }
-    : null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ft-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !ctx || !defs ? (
+        {!options || !defs ? (
           <Note className="screen-error">Reading the fitter…</Note>
         ) : (
           <SheetLayout
             sheet={
-              <Sheet label="The fitter">
-                <TypeRow
-                  options={options}
-                  types={types}
-                  kinds={kinds}
-                  defs={defs}
-                  onChange={edited.set}
-                />
-                <Section id="ft-options" title="Options">
-                  <FitterOptionRows ctx={ctx} options={options} path={[]} onChange={edited.set} />
-                </Section>
-                <UsedBy project={project} folder="fitters" name={name} />
-              </Sheet>
+              <OptionsContext value={{ defs, blocks: edited.blocks }}>
+                <Sheet label="The fitter">
+                  <TypeRow
+                    options={options}
+                    types={types}
+                    kinds={kinds}
+                    defs={defs}
+                    onChange={edited.set}
+                  />
+                  <Section id="ft-options" title="Options">
+                    <FitterOptionRows options={options} path={[]} onChange={edited.set} />
+                  </Section>
+                  <UsedBy project={project} folder="fitters" name={name} />
+                </Sheet>
+              </OptionsContext>
             }
             picture={
               <FitterKinds

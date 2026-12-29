@@ -33,6 +33,7 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
+import { openBlock, useProjectPath } from '@/entities/project/place';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
@@ -49,30 +50,9 @@ import { Menu } from '@/shared/ui/overlay/Menu';
 import { Row, RowLabel } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { FileBox, SchemaOption } from './SchemaForm';
+import { useOptionsScope } from './context';
 
-// What the rows of options share: the schema, the project (the files of a
-// form are its own), its blocks by folder and how one opens
-export interface RowsContext {
-  defs: Defs;
-  project: string;
-  blocks: Record<string, string[]>;
-  openBlock?: (folder: string, name: string) => void;
-  // The names of the parts of the piece that its options can name, by
-  // what they name (e.g. the components of a galaxy, which a disk
-  // follows; see the library's config_references)
-  parts?: Record<string, string[]>;
-  // What a number left at none reads as (by default 'none'; e.g. 'auto'
-  // of the options of a galaxy, which the library then works out)
-  none?: string;
-  // The options of the piece (by name) that the data of a fit give while
-  // they are not: what is empty of them says so, not what it is by default
-  fromData?: string[];
-  // The units a quantity starts in while none is given, before the first
-  // it takes (e.g. that of the channels of the observation, km/s)
-  units?: string[];
-}
-
-// What an option that the data of a fit give reads as (see RowsContext),
+// What an option that the data of a fit give reads as (see OptionsScope),
 // and the shapes whose box says it, as wide as its column (of the others,
 // the line under the title)
 export const FROM_DATA = 'From the data';
@@ -304,7 +284,6 @@ function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
 // across'; kept as a line while it can be, so that the row keeps its
 // height as it comes and goes: hold)
 export function OptionRow({
-  ctx,
   name,
   node,
   value,
@@ -317,7 +296,6 @@ export function OptionRow({
   choices,
   none = 'all',
 }: {
-  ctx: RowsContext;
   name: string;
   node: Schema;
   value: unknown;
@@ -332,7 +310,9 @@ export function OptionRow({
   choices?: string[];
   none?: string;
 }) {
+  const ctx = useOptionsScope();
   const { defs } = ctx;
+  const project = useProjectPath();
   const shape = shapeOf(node, defs, value);
   const all = alternatives(node, defs);
   const heading = title ?? optionTitle(node, name);
@@ -464,7 +444,7 @@ export function OptionRow({
               ? 'required'
               : unset
                 ? 'auto'
-                : (ctx.none ?? 'none'))
+                : (ctx.emptyNumber ?? 'none'))
         }
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
         wide={from !== undefined}
@@ -507,7 +487,7 @@ export function OptionRow({
       <ListInput
         value={value}
         label={heading}
-        none={from ?? ctx.none}
+        none={from ?? ctx.emptyNumber}
         valid={valid}
         onChange={onChange}
       />,
@@ -621,7 +601,6 @@ export function OptionRow({
       const given = isObject(value) ? value : {};
       return (
         <OptionRow
-          ctx={ctx}
           name={key}
           node={propertiesOf(record)[key]}
           value={given[key]}
@@ -639,7 +618,6 @@ export function OptionRow({
         <RowLabel label={heading} about={about} note={line} />
         <div className="ob-group">
           <OptionRows
-            ctx={ctx}
             node={record}
             keys={Object.keys(propertiesOf(record))}
             value={isObject(value) ? value : {}}
@@ -661,7 +639,6 @@ export function OptionRow({
           {items.map((item, i) => (
             <RecordItem
               key={i}
-              ctx={ctx}
               record={record}
               heading={`${i + 1}`}
               label={`${heading} ${i + 1}`}
@@ -682,7 +659,6 @@ export function OptionRow({
     const part = written(node).find((n) => !choicesOf(n))!;
     return (
       <TypedRows
-        ctx={ctx}
         family={familyOf(part, defs)!}
         named={namedOf(node)}
         heading={heading}
@@ -708,7 +684,6 @@ export function OptionRow({
           {items.map((item, i) => (
             <TypedRows
               key={i}
-              ctx={ctx}
               family={family}
               heading={`${i + 1}`}
               label={`${heading} ${i + 1}`}
@@ -732,7 +707,7 @@ export function OptionRow({
     );
   }
   if (shape === 'file') {
-    return row(<FileBox project={ctx.project} value={value} onChange={onChange} />);
+    return row(<FileBox project={project} value={value} onChange={onChange} />);
   }
   if (shape === 'text') {
     return row(
@@ -753,11 +728,11 @@ export function OptionRow({
         node={node}
         title={heading}
         sub={line}
-        project={ctx.project}
+        project={project}
         value={value}
         onChange={onChange}
         blocks={ctx.blocks}
-        openBlock={ctx.openBlock}
+        openBlock={openBlock}
       />
     </ProblemField>
   );
@@ -823,7 +798,6 @@ function QuantityRow({
 // The rows of options of an object (e.g. the PSF of an instrument): each
 // of its keys given, of its schema
 export function OptionRows({
-  ctx,
   node,
   keys,
   value,
@@ -831,7 +805,6 @@ export function OptionRows({
   path,
   subs = {},
 }: {
-  ctx: RowsContext;
   // The schema of the object (its properties)
   node: Schema;
   keys: string[];
@@ -840,6 +813,7 @@ export function OptionRows({
   path: (string | number)[];
   subs?: Record<string, ReactNode>;
 }) {
+  const ctx = useOptionsScope();
   const properties = (resolve(node, ctx.defs).properties ?? {}) as Record<string, Schema>;
   return (
     <>
@@ -848,7 +822,6 @@ export function OptionRows({
         .map((key) => (
           <OptionRow
             key={key}
-            ctx={ctx}
             name={key}
             node={properties[key]}
             value={value[key]}
@@ -866,7 +839,7 @@ export function OptionRows({
 }
 
 // An option that gives names (of blocks of the project, or of parts of
-// the piece; see RowsContext), one or several as its schema takes them: a
+// the piece; see OptionsScope), one or several as its schema takes them: a
 // menu of those it can give, each chosen (of one) or in or out (of
 // several); what none is, if it can be none (e.g. "The disks that follow
 // it", by default), and what the menu says if there are none to give
@@ -1181,7 +1154,6 @@ function ChoiceValueRow({
 // none too, if it is optional), and its options, rows under it; of a
 // list, a button that removes it
 function TypedRows({
-  ctx,
   family,
   named = [],
   heading,
@@ -1194,7 +1166,6 @@ function TypedRows({
   onChange,
   onRemove,
 }: {
-  ctx: RowsContext;
   family: string;
   // (choices beside its types, by their values: e.g. 'instrument')
   named?: { value: unknown; title: string }[];
@@ -1208,6 +1179,7 @@ function TypedRows({
   onChange: (value: unknown) => void;
   onRemove?: () => void;
 }) {
+  const ctx = useOptionsScope();
   const own = isObject(value) ? value : null;
   const chosen = named.find((choice) => choice.value === value);
   const types = typesOf(ctx.defs, family);
@@ -1266,7 +1238,6 @@ function TypedRows({
       {own && form && (
         <div className="ob-group">
           <OptionRows
-            ctx={ctx}
             node={form}
             keys={Object.keys(propertiesOf(form)).filter((key) => key !== 'type')}
             value={own}
@@ -1282,7 +1253,6 @@ function TypedRows({
 // A group of options of a list (e.g. an exposure): its number, what
 // removes it, and its options, rows under it
 function RecordItem({
-  ctx,
   record,
   heading,
   label,
@@ -1291,7 +1261,6 @@ function RecordItem({
   onChange,
   onRemove,
 }: {
-  ctx: RowsContext;
   record: Schema;
   heading: string;
   label: string;
@@ -1317,7 +1286,6 @@ function RecordItem({
       />
       <div className="ob-group">
         <OptionRows
-          ctx={ctx}
           node={record}
           keys={Object.keys(propertiesOf(record))}
           value={value}

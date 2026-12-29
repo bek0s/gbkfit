@@ -55,7 +55,7 @@ import { keyName } from '@/entities/parameter/params';
 import { usePiece, usePieces } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
-import { go, openBlock } from '@/entities/project/place';
+import { go } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import {
@@ -64,7 +64,8 @@ import {
   fitterTypeEntries,
   useFitterOptions,
 } from '@/features/options/fitterOptions';
-import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { OptionsContext } from '@/features/options/context';
+import { OptionRows } from '@/features/options/OptionRows';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
@@ -137,37 +138,37 @@ export function RecipeTab({
   const samplings = description?.observations ?? [];
   const items = { ...block, params, valued, galaxies };
   return (
-    <div className="recipe">
-      {shared && (
-        <RecipeHead
-          title="Same in every run"
-          action={<Button onClick={onNewFit}>Change in new fit</Button>}
-        >
-          {shared.changed.length > 0 && (
-            <p className="recipe-changed">
-              Changed since {shared.since}: {shared.changed.join(', ')}
-            </p>
-          )}
-        </RecipeHead>
-      )}
-      <DatasetsBlock {...block} all={blocks.datasets ?? []} samplings={samplings} />
-      <ItemsBlock {...items} section="galaxies" all={blocks.galaxies ?? []} />
-      <ItemsBlock {...items} section="lenses" all={blocks.lenses ?? []} />
-      <ObservationsBlock
-        {...block}
-        all={blocks.observations ?? []}
-        valued={valued}
-        galaxies={galaxies}
-        samplings={samplings}
-        errors={description?.errors ?? []}
-      />
-      <LikelihoodBlock {...block} />
-      {shared && <RecipeHead title="Can differ between runs" />}
-      {defs && <FitterBlock project={project} setup={setup} draft={draft} defs={defs} />}
-      {defs && (
-        <BootstrapBlock project={project} setup={setup} draft={draft} blocks={blocks} defs={defs} />
-      )}
-    </div>
+    <OptionsContext value={defs ? { defs, blocks } : null}>
+      <div className="recipe">
+        {shared && (
+          <RecipeHead
+            title="Same in every run"
+            action={<Button onClick={onNewFit}>Change in new fit</Button>}
+          >
+            {shared.changed.length > 0 && (
+              <p className="recipe-changed">
+                Changed since {shared.since}: {shared.changed.join(', ')}
+              </p>
+            )}
+          </RecipeHead>
+        )}
+        <DatasetsBlock {...block} all={blocks.datasets ?? []} samplings={samplings} />
+        <ItemsBlock {...items} section="galaxies" all={blocks.galaxies ?? []} />
+        <ItemsBlock {...items} section="lenses" all={blocks.lenses ?? []} />
+        <ObservationsBlock
+          {...block}
+          all={blocks.observations ?? []}
+          valued={valued}
+          galaxies={galaxies}
+          samplings={samplings}
+          errors={description?.errors ?? []}
+        />
+        <LikelihoodBlock {...block} />
+        {shared && <RecipeHead title="Can differ between runs" />}
+        {defs && <FitterBlock project={project} setup={setup} draft={draft} defs={defs} />}
+        {defs && <BootstrapBlock setup={setup} draft={draft} blocks={blocks} defs={defs} />}
+      </div>
+    </OptionsContext>
   );
 }
 
@@ -743,7 +744,7 @@ function ObservationsBlock({
 // given (its type a choice, a new type keeping the options it shares with
 // the old; its options rows under it), or likelihoods by observation, as
 // the file gives them; the home of their problems
-function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
+function LikelihoodBlock({ setup, draft, defs, isFixed }: BlockProps) {
   const likelihoods = setup.likelihoods;
   const own = isObject(likelihoods) && typeof likelihoods.type === 'string' ? likelihoods : null;
   const type = own ? String(own.type) : 'gauss';
@@ -790,12 +791,6 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
               >
                 <Fixed isFixed={isFixed}>
                   <OptionRows
-                    ctx={{
-                      defs,
-                      project,
-                      blocks: draft.blocks,
-                      openBlock,
-                    }}
                     node={member}
                     keys={optionKeys}
                     value={own ?? { type }}
@@ -912,12 +907,6 @@ function FitterBlock({
       : []),
     ...fitterTypeEntries(kinds, types, defs, own, setFitter),
   ];
-  const ctx: RowsContext = {
-    defs,
-    project,
-    blocks: draft.blocks,
-    openBlock,
-  };
   return (
     <SheetBlock>
       <ProblemField path={['fitter']} label="The fitter">
@@ -936,7 +925,7 @@ function FitterBlock({
             />
           }
         />
-        {own && <FitterOptionRows ctx={ctx} options={own} path={['fitter']} onChange={setFitter} />}
+        {own && <FitterOptionRows options={own} path={['fitter']} onChange={setFitter} />}
       </ProblemField>
       {named && (
         <>

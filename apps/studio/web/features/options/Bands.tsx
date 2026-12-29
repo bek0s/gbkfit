@@ -4,10 +4,12 @@
 // that emits in some bands only names them, from those of the images.
 import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
 import { usePiecesOf } from '@/entities/piece/queries';
+import { useProjectPath } from '@/entities/project/place';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
-import { OptionRow, type RowsContext } from './OptionRows';
+import { useOptionsScope } from './context';
+import { OptionRow } from './OptionRows';
 
 interface Band {
   name: string;
@@ -36,19 +38,18 @@ export function useProjectBands(project: string): Band[] {
 // image, if there is one); one given by its name alone is of the section
 // bands of a setup
 export function BandRows({
-  ctx,
   node,
   value,
   path,
   onChange,
 }: {
-  ctx: RowsContext;
   node: Schema;
   value: unknown;
   path: (string | number)[];
   onChange: (value: unknown) => void;
 }) {
-  const known = useProjectBands(ctx.project);
+  const ctx = useOptionsScope();
+  const known = useProjectBands(useProjectPath());
   const form = ((node.anyOf ?? []) as Schema[])
     .map((n) => resolve(n, ctx.defs))
     .find((n) => n.properties);
@@ -75,7 +76,6 @@ export function BandRows({
       />
       {name !== '' && wavelength && (
         <OptionRow
-          ctx={ctx}
           name="wavelength"
           node={wavelength}
           value={band?.wavelength}

@@ -8,13 +8,13 @@
 // are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { retyped, typesOf, type Options } from '@/entities/library/schema';
-import { openBlock, useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import type { RowsContext } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
+import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Select } from '@/shared/ui/field/Select';
@@ -41,39 +41,27 @@ export function NoiseScreen({ name }: { name: string }) {
       ? [{ severity: 'error' as const, path: [], message: described.error.message }]
       : []),
   ];
-  const ctx: RowsContext | null = defs
-    ? {
-        defs,
-        project,
-        blocks: edited.blocks,
-        openBlock,
-      }
-    : null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen nz-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !ctx ? (
+        {!options || !defs ? (
           <Note className="screen-error">Reading the noise model…</Note>
         ) : (
           <SheetLayout
             sheet={
-              <Sheet label="The noise model">
-                <Section id="noise-options" title="Noise model" note="in the unit of the data">
-                  <ProblemField path={[]} label="Options">
-                    <TypeRow ctx={ctx} value={options} onChange={edited.set} />
-                    <OwnRows
-                      ctx={ctx}
-                      family="noise"
-                      path={[]}
-                      value={options}
-                      onChange={edited.set}
-                    />
-                  </ProblemField>
-                </Section>
-                <UsedBy project={project} folder="noise" name={name} />
-              </Sheet>
+              <OptionsContext value={{ defs, blocks: edited.blocks }}>
+                <Sheet label="The noise model">
+                  <Section id="noise-options" title="Noise model" note="in the unit of the data">
+                    <ProblemField path={[]} label="Options">
+                      <TypeRow value={options} onChange={edited.set} />
+                      <OwnRows family="noise" path={[]} value={options} onChange={edited.set} />
+                    </ProblemField>
+                  </Section>
+                  <UsedBy project={project} folder="noise" name={name} />
+                </Sheet>
+              </OptionsContext>
             }
             // (its options as they settle)
             picture={
@@ -96,15 +84,8 @@ export function NoiseScreen({ name }: { name: string }) {
 
 // Its kind, a choice of the noises of the library (the options of the new
 // one the library's start of it, those it shares with the old kept)
-function TypeRow({
-  ctx,
-  value,
-  onChange,
-}: {
-  ctx: RowsContext;
-  value: Options;
-  onChange: (value: Options) => void;
-}) {
+function TypeRow({ value, onChange }: { value: Options; onChange: (value: Options) => void }) {
+  const ctx = useOptionsScope();
   const types = typesOf(ctx.defs, 'noise');
   const type = types.find((t) => t.value === value.type);
   return (

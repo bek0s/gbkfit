@@ -22,7 +22,8 @@ import { usePiece } from '@/entities/piece/queries';
 import type { FitterKind } from '@/shared/api/contract';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
-import { bareNode, OptionRows, type RowsContext } from './OptionRows';
+import { useOptionsScope } from './context';
+import { bareNode, OptionRows } from './OptionRows';
 
 // The options of a fitter as a fit (or a fitter that runs another) gives
 // it: written there, or, by its name, of the project (undefined: not read
@@ -157,16 +158,15 @@ const SELDOM = new Set([
 // after them; those seldom set under a line that shows them; none of a
 // type the library has not
 export function FitterOptionRows({
-  ctx,
   options,
   path,
   onChange,
 }: {
-  ctx: RowsContext;
   options: Options;
   path: Path;
   onChange: (options: Options) => void;
 }) {
+  const ctx = useOptionsScope();
   const member = memberOf(ctx.defs, 'fitter', options.type);
   if (!member) return null;
   // (its options, and those of its groups, e.g. of its uncertainty, which
@@ -206,7 +206,6 @@ export function FitterOptionRows({
     parts.map((part) => (
       <OptionRows
         key={part.path.join('.')}
-        ctx={ctx}
         node={part.node}
         keys={part.keys.filter((key) => SELDOM.has(key) === seldom)}
         value={part.value}
