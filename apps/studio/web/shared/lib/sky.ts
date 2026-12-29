@@ -3,12 +3,19 @@
 // pixel (x, y; 0-based), and their rotation, the position angle of their
 // y axis (degrees, from +y towards -x).
 
+import type { SkyFrame as SkyPixels } from '@/shared/api/contract';
 import { readable, significant } from './format';
 
 export interface SkyFrame {
   step: [number, number];
   rpix: [number, number];
   rota: number;
+}
+
+// That of the pixels of an observation, as the server gives it (null: it has
+// none)
+export function skyFrameOf(sky: SkyPixels | null): SkyFrame | null {
+  return sky && { step: sky.pixel_scale, rpix: sky.reference_pixel, rota: sky.rotation };
 }
 
 // The frame of an array of the server (its step, reference pixel and

@@ -20,6 +20,7 @@ import {
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import type {
   DataArray,
+  DataFileSource,
   DopplerConvention,
   LineRest,
   Medium,
@@ -30,7 +31,7 @@ import type {
   SpectralKind,
   SpectralReading,
 } from '@/shared/api/contract';
-import type { ErrorKind, MapSource } from '@/shared/api/queries';
+import type { ErrorKind } from '@/shared/api/queries';
 import { grouped, significant } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
@@ -414,10 +415,22 @@ function toChoose(file: FileArray | undefined, inFile: DataArray[] | undefined):
   );
 }
 
-// The map of the data of an item, to read it (its array found)
-export function dataMap(item: Item, arrays: Arrays): MapSource {
-  const { file, plane } = item.files.data!;
-  return { path: file, hdu: arrays.found.data!.index, plane };
+// An array of an item to look at, found in its file, read so (null: as its
+// header says)
+export function sourceOf(
+  item: Item,
+  arrays: Arrays,
+  role: Role,
+  reading: Reading | null,
+): DataFileSource {
+  const { file, plane } = item.files[role]!;
+  return {
+    kind: 'data-file',
+    file,
+    array: arrays.found[role]!.index,
+    reading: { spectral: {}, ...reading, plane: plane ?? null },
+    error_kind: role === 'error' ? (errorKindOf(item, arrays) ?? 'sigma') : null,
+  };
 }
 
 // Whether the image of the array of a file (found), of several, is still

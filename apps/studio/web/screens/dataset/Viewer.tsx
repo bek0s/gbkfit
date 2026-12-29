@@ -8,8 +8,6 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import {
   cropRegion,
-  dataMap,
-  errorKindOf,
   hasEdits,
   keptValues,
   KINDS,
@@ -18,16 +16,18 @@ import {
   rangeOf,
   ROLES,
   slotName,
+  sourceOf,
   type Arrays,
   type Edits,
   type Item,
   type Resolved,
 } from '@/entities/dataset/dataset';
+import { useMapsOfFiles } from '@/entities/dataset/queries';
+import { ofData } from '@/entities/evaluation/queries';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
-import type { DataArray } from '@/shared/api/contract';
-import { useMaps, type DatasetOf } from '@/shared/api/queries';
+import type { DataArray, DatasetSource, Reading } from '@/shared/api/contract';
 import { frameOf } from '@/shared/lib/sky';
 import { type Region } from '@/shared/map/pixels';
 import { Empty } from '@/shared/ui/state/Empty';
@@ -51,7 +51,7 @@ export function DatasetViewer({
   resolved: Resolved;
   // The dataset as it stands, whose maps are of its values as a fit has
   // them (null: it has an error, or is being read; of its files, then)
-  dataset: DatasetOf | null;
+  dataset: DatasetSource | null;
   // The edits to show over the data (none: the data as they are)
   edits: Edits | null;
   // Sets their crop on the map (none: it is not set here)
@@ -103,7 +103,7 @@ export function DatasetViewer({
     return (
       <CubeViewer
         key={`${draft.items[key].files.data!.file}:${arrays[key].found.data!.index}`}
-        layers={layersOf(draft.items[key], arrays[key])}
+        layers={layersOf(draft.items[key], arrays[key], resolved.reading)}
         frame={frameOn(arrays[key].found.data)}
         shape={shape}
         selection={selection.region}
@@ -117,7 +117,6 @@ export function DatasetViewer({
         beam={arrays[key].found.data}
         texts={texts}
         tools={tools}
-        reading={resolved.reading}
         dataset={dataset}
       />
     );
@@ -126,13 +125,13 @@ export function DatasetViewer({
     key: slot.key,
     title: slotName(slot),
     colours: slot.colours,
-    layers: layersOf(draft.items[slot.key], arrays[slot.key]),
+    layers: layersOf(draft.items[slot.key], arrays[slot.key], null),
   }));
   const first = arrays[fitting[0].key]?.found.data;
   return (
     <MapsViewer
       frame={frameOn(first)}
-      key={maps.map((map) => `${map.key}:${map.layers[0].path}`).join()}
+      key={maps.map(({ key }) => `${key}:${draft.items[key].files.data!.file}`).join()}
       maps={maps}
       shape={shape as [number, number]}
       selection={selection.region}
@@ -150,8 +149,8 @@ export function DatasetViewer({
 }
 
 // The arrays of an item to look at: its data, and its errors and mask of
-// files (once described)
-function layersOf(item: Item, arrays: Arrays): Layer[] {
+// files (once described), read so (null: as their headers say)
+function layersOf(item: Item, arrays: Arrays, reading: Reading | null): Layer[] {
   return ROLES.flatMap(({ role, title }) => {
     const chosen = item.files[role];
     const array = arrays.found[role];
@@ -160,11 +159,10 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
       {
         key: role,
         title,
-        path: chosen.file,
-        hdu: array.index,
-        plane: chosen.plane,
         unit: array.unit,
-        ...(role === 'error' ? { errors: errorKindOf(item, arrays) ?? 'sigma' } : {}),
+        viewed: ofData(sourceOf(item, arrays, role, reading)),
+        item: null,
+        kind: 'data',
       },
     ];
   });
@@ -179,8 +177,9 @@ function useLeftOut(
   keys: string[],
   edits: Edits | null,
 ): Uint8Array | null {
-  const maps = kind === 'cube' ? [] : keys.map((key) => dataMap(draft.items[key], arrays[key]));
-  const values = useSame(useMaps(maps));
+  const maps =
+    kind === 'cube' ? [] : keys.map((key) => sourceOf(draft.items[key], arrays[key], 'data', null));
+  const values = useSame(useMapsOfFiles(maps));
   return useMemo(() => {
     if (
       edits === null ||

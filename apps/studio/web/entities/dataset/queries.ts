@@ -1,7 +1,9 @@
 // What the server makes of the datasets of a project.
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { ofData, useViews } from '@/entities/evaluation/queries';
 import { useProject } from '@/entities/project/queries';
 import { call } from '@/shared/api/client';
+import type { DataFileSource } from '@/shared/api/contract';
 import { keys } from '@/shared/api/queries';
 
 // A dataset of a project drawn small (see the server's /datasets/picture):
@@ -67,4 +69,13 @@ export function useGivenByDataset(project: string, dataset: string | null, type:
         body: { project, dataset: dataset ?? '', type },
       }),
   });
+}
+
+// The values of maps of files, in their order (undefined until read)
+export function useMapsOfFiles(maps: DataFileSource[]): (Float32Array | undefined)[] {
+  const view = { view: 'planes', item: null, kinds: ['data'], channel: 0 } as const;
+  return useViews<'planes'>(
+    maps.map((map) => ({ viewed: ofData(map), view: { ...view, kinds: ['data'] } })),
+    JSON.stringify(maps),
+  ).views.map((shown) => shown?.of.data?.values);
 }

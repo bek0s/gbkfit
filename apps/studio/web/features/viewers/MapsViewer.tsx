@@ -7,7 +7,7 @@
 // pixels the edits leave out are blank on the data.
 import { useMemo, useState, type ReactNode } from 'react';
 import { beamAt, type ArrayBeam } from '@/entities/dataset/arrays';
-import type { DatasetOf } from '@/shared/api/queries';
+import type { DatasetSource } from '@/shared/api/contract';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapPanel } from '@/shared/map/MapPanel';
@@ -71,7 +71,7 @@ export function MapsViewer({
   beam?: ArrayBeam | null;
   // The dataset they are of, whose data show as a fit has them: blank where
   // it leaves them out (none: as they are in their files)
-  dataset?: DatasetOf | null;
+  dataset?: DatasetSource | null;
 }) {
   const [nx, ny] = shape;
   const [mapKey, setMapKey] = useState(start ?? maps[0]?.key);

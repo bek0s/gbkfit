@@ -5,9 +5,9 @@
 // of the signal, and has a PSF, for one that the instrument correlates. It
 // has no channels: what correlates them is not in the example.
 import { useMemo } from 'react';
+import { useEvaluation, useView } from '@/entities/evaluation/queries';
 import { withKey, type Options } from '@/entities/library/schema';
 import { testGalaxy } from '@/entities/observation/testGalaxy';
-import { useMaps, useObserved } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
 import { MapPanel } from '@/shared/map/MapPanel';
@@ -56,30 +56,36 @@ export function NoiseExample({
     instrument: { psf: { type: 'gauss', fwhm: FWHM } },
     noise: withKey(options, 'spectral_correlation', undefined),
   };
-  const observed = useObserved(
-    project,
-    canDraw === true ? EVEN : undefined,
-    LIT,
-    observation,
-    null,
-    'an example of the noise',
-    null,
-    null,
-    true,
+  const observed = useEvaluation(
+    canDraw === true
+      ? {
+          kind: 'galaxy-through',
+          project,
+          content: EVEN,
+          values: LIT,
+          title: 'an example of the noise',
+          observation,
+          dataset: null,
+          shift: [0, 0],
+          with_mock: true,
+        }
+      : null,
   );
-  const pathOf = (kind: string) => observed.data?.arrays.find((array) => array.kind === kind)?.path;
-  const [model, mock] = [pathOf('model'), pathOf('mock')];
-  const [without, withNoise] = useMaps(
-    model && mock ? [model, mock].map((path) => ({ path, hdu: 0 })) : [],
-  );
+  const image = useView(observed.data ?? null, {
+    view: 'planes',
+    item: null,
+    kinds: ['model', 'mock'],
+    channel: 0,
+  });
+  const { model, mock } = image.data?.of ?? {};
   const drawn = useMemo(
-    () => (without && withNoise ? withNoise.map((value, i) => value - without[i]) : undefined),
-    [without, withNoise],
+    () => (model && mock ? mock.values.map((value, i) => value - model.values[i]) : undefined),
+    [model, mock],
   );
   const values = useLast(drawn);
   const look = useMapLook([SIZE, SIZE], null);
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
-  const error = observed.error?.message ?? null;
+  const error = (observed.error ?? image.error)?.message ?? null;
   if (!values) {
     return (
       <Picture label="An example of the noise">

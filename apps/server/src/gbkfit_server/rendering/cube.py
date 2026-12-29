@@ -1,6 +1,6 @@
 """
 The cube of a galaxy, of its components that emit lines, through an
-ideal cube of channels that hold their light (see GalaxyCube).
+ideal cube of channels that hold their light (see evaluate_alone).
 """
 
 import dataclasses
@@ -11,7 +11,6 @@ from typing import Any
 import astropy.units
 import numpy as np
 import numpy.typing as npt
-from pydantic import BaseModel
 
 from gbkfit.grid import VelocityConvention, doppler
 from gbkfit.model import Extras
@@ -22,13 +21,10 @@ from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.lines import moving_lines
 from gbkfit_server.scene.placement import (
-    Placement,
-    PlacementInfo,
     galaxy_values,
     placement_of,
 )
-from gbkfit_server.scene.rotation import Rotation, RotationInfo, major_rotation
-from gbkfit_server.views.cube import Cube
+from gbkfit_server.scene.rotation import major_rotation
 from gbkfit_server.workspace.reader import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyAlone
 
@@ -36,16 +32,12 @@ from .context import RenderContext
 from .evaluated import Evaluated, evaluated_through, items_of
 from .field import galaxy_centre, load_galaxy, reference_pixel
 from .ideal import component_names, lines_cube_options
-from .maps import GalaxyRenderRequest, component_maps
+from .maps import component_maps
 from .orientation import oriented_values
-from .request import galaxy_title
 
 
 __all__ = [
     'CubeAxis',
-    'CubeRenderInfo',
-    'GalaxyCube',
-    'GalaxyCubeRequest',
     'evaluate_alone'
 ]
 
@@ -56,66 +48,6 @@ __all__ = [
 _NCHANNELS = 128
 _SIGMAS = 4
 _NO_VELOCITIES = (-300.0, 300.0)
-
-
-class CubeRenderInfo(BaseModel):
-    """
-    The cube of a galaxy rendered (see Renders.cube): the path the views
-    of cubes take it at (its array 0; kept for a while, see Views.put),
-    its shape in the order of the model (nx, ny, nchannels), the unit of
-    the coordinates of its channels (km/s), the size of its pixels
-    (arcsec), where the galaxy is for it, and its rotation along its
-    major axis (null if it has none), as of a setup's observation (see
-    ObservedInfo).
-    """
-    path: str
-    shape: list[int]
-    unit: str
-    step: float
-    placement: PlacementInfo
-    rotation: RotationInfo | None = None
-
-
-@dataclasses.dataclass
-class GalaxyCube:
-    """
-    The cube of a galaxy rendered (see GalaxyCubeRequest): the cube,
-    where the galaxy is for it (see Placement), and its rotation along
-    its major axis (see Rotation; None if it has none), as a setup's
-    observation of a cube gives them (see SetupObservedRequest).
-    """
-    cube: Cube
-    placement: Placement
-    rotation: Rotation | None
-
-
-@dataclasses.dataclass(frozen=True)
-class GalaxyCubeRequest:
-    """
-    The cube of a galaxy to render, asked for as its maps are: over a
-    field about it, as wide as it.
-    """
-    galaxy: GalaxyRenderRequest
-
-    @property
-    def title(self) -> str:
-        return f"{galaxy_title(self.galaxy.label)}, cube {self.galaxy.view}"
-
-    def render(self, context: RenderContext) -> GalaxyCube:
-        """Render the cube (see evaluate_alone)."""
-        asked = self.galaxy
-        evaluated = evaluate_alone(context, GalaxyAlone(
-            project=asked.project, content=asked.galaxy,
-            values=asked.properties, view=asked.view, size=asked.size))
-        facts = evaluated.facts
-        assert facts.sky is not None and facts.spectral_axis is not None
-        assert facts.placement is not None
-        return GalaxyCube(
-            Cube.of(
-                evaluated.items['spectra']['model'].array,
-                np.array(facts.spectral_axis.values), 'km/s',
-                facts.sky.pixel_scale[0]),
-            facts.placement, facts.rotation)
 
 
 def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:

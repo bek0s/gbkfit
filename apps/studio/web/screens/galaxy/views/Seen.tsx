@@ -1,5 +1,5 @@
 // The galaxy as an observation of the project sees it ("Seen by", in the
-// viewer of the galaxy; see the server's /views/observed): its model on the
+// viewer of the galaxy; see the server's GalaxyThrough): its model on the
 // grid of the observation, through its instrument, at the values of its
 // parameters as they are set (as the edits settle, not as saved); its
 // field moved to the galaxy, if the galaxy is out of it; in the viewer of
@@ -10,14 +10,17 @@
 // observation cannot see the galaxy, if it cannot (e.g. a band of an
 // image that none of its components emits in).
 import { useDebouncedValue } from '@mantine/hooks';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { momentOfItem } from '@/entities/dataset/moments';
+import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
+import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { Options } from '@/entities/library/schema';
-import { usePiece } from '@/entities/piece/queries';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
+import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
-import { useObserved, type GalaxyRender } from '@/shared/api/queries';
-import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '@/shared/lib/sky';
+import type { EvaluatedItem } from '@/shared/api/contract';
+import { RenderLabel } from '@/shared/api/queries';
+import { pixelOf, skyFrameOf } from '@/shared/lib/sky';
 import { type Region } from '@/shared/map/pixels';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
@@ -37,46 +40,42 @@ interface SeenViewProps {
   galaxy: Options;
   properties: Record<string, unknown>;
   observation: string;
-  // The galaxy itself, rendered: where it is on the sky
-  render: GalaxyRender | undefined;
 }
 
-export function SeenView({ project, galaxy, properties, observation, render }: SeenViewProps) {
+export function SeenView({ project, galaxy, properties, observation }: SeenViewProps) {
   // (a key of text, so that the same galaxy, settled, is not asked again)
   const [settledKey] = useDebouncedValue(JSON.stringify([galaxy, properties]), SETTLE_MS);
   const [settledGalaxy, settledProperties] = useMemo(
     () => JSON.parse(settledKey) as [Options, Record<string, unknown>],
     [settledKey],
   );
-  const seen = usePiece(project, 'observations', observation).data?.content;
-  const placed = useObserved(project, settledGalaxy, settledProperties, observation, seen);
-  const shift = useMemo(
-    () => (placed.data && render ? shiftInto(placed.data, render) : null),
-    [placed.data, render],
-  );
-  const moved = useObserved(
+  const observed = useEvaluation({
+    kind: 'galaxy-through',
     project,
-    shift ? settledGalaxy : undefined,
-    settledProperties,
+    content: settledGalaxy,
+    values: settledProperties,
+    title: useContext(RenderLabel),
     observation,
-    seen,
-    undefined,
-    null,
-    shift,
-  );
-  const observed = shift ? moved : placed;
+    dataset: null,
+    shift: 'into-field',
+    with_mock: false,
+  });
+  const problems = observed.data?.problems ?? [];
   // (a galaxy out of the channels too has no light in the field it is moved
   // to: the library's note says it all)
-  const isMoved = shift !== null && observed.data?.placement?.in_channels !== false;
+  const isMoved =
+    observed.data !== undefined &&
+    isShifted(observed.data) &&
+    observed.data.placement?.is_in_channels !== false;
   return (
     <div className={styles.seen} data-fills>
-      {observed.data && (isMoved || observed.data.notes.length > 0) && (
+      {(isMoved || problems.length > 0) && (
         <ul className={styles.notes} aria-label="Notes of the observation">
           {isMoved && (
             <li>The galaxy is out of the field of {observation}: the field is moved to it</li>
           )}
-          {observed.data.notes.map((note, i) => (
-            <li key={i}>{note}</li>
+          {problems.map(({ message }, i) => (
+            <li key={i}>{message}</li>
           ))}
         </ul>
       )}
@@ -91,75 +90,68 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
       {!observed.error && !observed.data && <Waiting />}
       {!observed.error && observed.data && (
         <Picture label={`The galaxy as ${observation} sees it`} className={styles.picture}>
-          <Shown key={observation} observed={observed.data} shift={shift} />
+          <Shown key={observation} model={observed.data} />
         </Picture>
       )}
     </div>
   );
 }
 
-type Observed = NonNullable<ReturnType<typeof useObserved>['data']>;
-
-// How far a galaxy moves to the middle of the field of an observation (x,
-// y; arcsec), if it is all out of it
-function shiftInto(observed: Observed, render: GalaxyRender): [number, number] | null {
-  const [array] = observed.arrays;
-  const frame = frameOf(array?.step, array?.rpix, observed.rota);
-  if (!frame) return null;
-  const field = fieldOf(frame, [array.shape[0], array.shape[1]]);
-  const shape: [number, number] = [render.size, render.size];
-  const galaxy = fieldOf(frameAbout(render.centre, render.step, shape), shape);
-  return overlap(field, galaxy)
-    ? null
-    : [field.centre[0] - galaxy.centre[0], field.centre[1] - galaxy.centre[1]];
-}
+const isShifted = ({ shift: [x, y] }: Evaluated) => x !== 0 || y !== 0;
 
 // The model as observed, in the viewer of its kind; its positions on the
 // sky those of the galaxy where it is, if it is moved into the field
-function Shown({ observed, shift }: { observed: Observed; shift: [number, number] | null }) {
+function Shown({ model }: { model: Evaluated }) {
   const [selection, setSelection] = useState<Region | null>(null);
   const [band, setBand] = useState<[number, number] | null>(null);
-  const models = observed.arrays.filter((array) => array.kind === 'model');
-  if (!SHOWN.includes(observed.type) || models.length === 0) {
-    return <Empty>Not drawn yet: {observed.type.replaceAll('_', ' ')}</Empty>;
+  const { observation_type: type, items, placement } = model;
+  if (!SHOWN.includes(type) || items.length === 0) {
+    return <Empty>Not drawn yet: {type.replaceAll('_', ' ')}</Empty>;
   }
-  const [model] = models;
-  const kept = frameOf(model.step, model.rpix, observed.rota);
-  const frame: SkyFrame | null = kept && shift ? { ...kept, rpix: pixelOf(shift, kept) } : kept;
-  if (observed.type === 'pixel_spectra') {
+  const [first] = items;
+  const layerOf = ({ name, unit }: EvaluatedItem): Layer => ({
+    key: 'data',
+    title: 'Model',
+    unit,
+    viewed: model,
+    item: name,
+    kind: 'model',
+  });
+  const kept = skyFrameOf(model.sky);
+  const frame = kept && isShifted(model) ? { ...kept, rpix: pixelOf(model.shift, kept) } : kept;
+  const [nx, ny] = pixelsOf(first);
+  if (type === 'pixel_spectra') {
+    const nchannels = channelsOf(first);
     return (
       <CubeViewer
-        key={model.path}
-        layers={[
-          { key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null },
-        ]}
-        shape={model.shape}
+        key={model.source}
+        layers={[layerOf(first)]}
+        shape={[nx, ny, nchannels]}
         selection={selection}
-        band={band !== null && band[1] < model.shape[2] ? band : null}
+        band={band !== null && band[1] < nchannels ? band : null}
         onSelection={setSelection}
         onBand={setBand}
         noiseless
         frame={frame}
-        lines={observed.lines}
-        vsys={observed.placement?.velocity}
+        lines={model.lines}
+        vsys={placement?.systemic_velocity}
       />
     );
   }
-  const maps: MapItem[] = models.map((model) => ({
-    key: model.item,
-    title: itemTitle(model.item),
+  const maps: MapItem[] = items.map((item) => ({
+    key: item.name,
+    title: itemTitle(item.name),
     colours:
-      model.item === 'moment1'
-        ? (observed.placement?.velocity ?? 'median')
-        : /^(moment[3-9]|h[34])$/.test(model.item)
+      item.name === 'moment1'
+        ? (placement?.systemic_velocity ?? 'median')
+        : /^(moment[3-9]|h[34])$/.test(item.name)
           ? 'zero'
           : 'sequential',
-    layers: [{ key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null }],
+    layers: [layerOf(item)],
   }));
-  const [nx, ny] = model.shape;
   return (
     <MapsViewer
-      key={maps.map((map) => map.layers[0].path).join()}
+      key={model.source}
       maps={maps}
       shape={[nx, ny]}
       selection={selection}

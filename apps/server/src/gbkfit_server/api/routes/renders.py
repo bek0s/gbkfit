@@ -8,7 +8,6 @@ from fastapi import APIRouter, Path, Response, status
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.processes.arrays import encode_arrays
-from gbkfit_server.rendering.cube import CubeRenderInfo, GalaxyCubeRequest
 from gbkfit_server.rendering.extra import GalaxyExtraInfo, GalaxyExtraRequest
 from gbkfit_server.rendering.fit_curves import (
     FitCurvesInfo,
@@ -22,7 +21,6 @@ from gbkfit_server.rendering.observed import (
     Observed,
     ObservedArrayInfo,
     ObservedInfo,
-    ObservedRequest,
 )
 from gbkfit_server.rendering.setup import (
     SetupObservedRequest,
@@ -96,50 +94,6 @@ async def view_galaxy_extra(
     return ArraysResponse(encode_arrays(
         GalaxyExtraInfo.model_validate(extra, from_attributes=True),
         {extra.name: extra.values}))
-
-
-@router.post('/views/galaxy-cube')
-async def view_galaxy_cube(
-        server: ServerDep, request: GalaxyRenderRequest,
-        gone: GoneDep) -> CubeRenderInfo:
-    """
-    Render the cube of a galaxy (see Renders.cube), of its components
-    that emit lines, and keep it for the views of cubes (channel,
-    spectrum and moments) at the path returned; with where the galaxy
-    is for it and its rotation along its major axis. The render is
-    cancelled if the client goes away (see RenderPool).
-    """
-    rendered = await server.renders.render(
-        GalaxyCubeRequest(request), gone)
-    cube = rendered.cube
-    # Known, of a cube that is rendered
-    assert cube.step is not None
-    nchannels, ny, nx = cube.values.shape
-    rotation = None if rendered.rotation is None \
-        else RotationInfo.model_validate(
-            rendered.rotation, from_attributes=True)
-    return CubeRenderInfo(
-        path=server.views.put(cube), shape=[nx, ny, nchannels],
-        unit=cube.unit or '', step=cube.step,
-        placement=PlacementInfo.of(rendered.placement),
-        rotation=rotation)
-
-
-@router.post('/views/observed')
-async def view_observed(
-        server: ServerDep, request: ObservedRequest,
-        gone: GoneDep) -> ObservedInfo:
-    """
-    Evaluate a galaxy through an observation of its project (by name, or
-    its options), paired with a dataset if given (see Renders.observed),
-    and keep its arrays (the model of each item, and the data and errors
-    of the dataset, if any) for the views of cubes (channel, spectrum
-    and moments), each at the path returned; with where the galaxy is
-    for the observation. The render is cancelled if the client goes away
-    (see RenderPool).
-    """
-    observed = await server.renders.render(request, gone)
-    return _observed_info(server, observed)
 
 
 @router.post('/views/run-curves')

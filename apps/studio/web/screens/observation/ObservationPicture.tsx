@@ -22,6 +22,8 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lineShown, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
+import { pixelsOf } from '@/entities/evaluation/items';
+import { useEvaluation, useView, type Evaluated } from '@/entities/evaluation/queries';
 import type { Options } from '@/entities/library/schema';
 import type { Ellipse } from '@/entities/observation/observationOptions';
 import {
@@ -48,18 +50,10 @@ import { usePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import { LinePick } from '@/features/viewers/LinePick';
-import type { MomentName } from '@/shared/api/contract';
-import {
-  useGalaxyRender,
-  useMaps,
-  useMoments,
-  useObserved,
-  useSpectrum,
-  type ObservationSampling,
-  type Observed,
-} from '@/shared/api/queries';
+import type { EvaluatedItem, MomentName, Placement } from '@/shared/api/contract';
+import { useGalaxyRender, type ObservationSampling } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
-import { frameAbout, nextField, offsetText, type SkyFrame, skyOf } from '@/shared/lib/sky';
+import { frameAbout, nextField, offsetText, skyFrameOf, skyOf } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
@@ -268,18 +262,20 @@ export function ObservationPicture({
       },
     [askedKey],
   );
-  const observed = useObserved(
-    project,
+  const observed = useEvaluation(
     asked.galaxy && asked.canDraw === true && DRAWN.includes(String(asked.options.type))
-      ? asked.galaxy.options
-      : undefined,
-    asked.galaxy?.properties ?? {},
-    asked.options,
-    null,
-    asked.galaxy?.label,
-    null,
-    asked.moved,
-    noisy,
+      ? {
+          kind: 'galaxy-through',
+          project,
+          content: asked.galaxy.options,
+          values: asked.galaxy.properties,
+          title: asked.galaxy.label,
+          observation: asked.options,
+          dataset: null,
+          shift: asked.moved ?? [0, 0],
+          with_mock: noisy,
+        }
+      : null,
   );
   // (whether it could be drawn, as last known; and the fields of the
   // errors that keep it from being drawn)
@@ -291,13 +287,8 @@ export function ObservationPicture({
         .map((p) => [p.label, p]),
     ).values(),
   ];
-  // (the last galaxy observed as it is, which it is, and how far it was
-  // moved)
-  const current =
-    observed.data && !observed.isPlaceholderData
-      ? { ...observed.data, label: asked.galaxy?.label, moved: asked.moved }
-      : undefined;
-  const lastObserved = useLast(current);
+  // (the last galaxy observed as it is)
+  const lastObserved = useLast(observed.isPlaceholderData ? undefined : observed.data);
   const spectra = useSpectra(observed.data, noisy);
   const maps = useObservedMaps(observed.data, noisy, shownQuantity, line, inRegions, spectra);
   const lastMap = useLast(maps.map);
@@ -315,7 +306,7 @@ export function ObservationPicture({
   // its view sets: the test galaxy at the centre of the field; a galaxy
   // of the project where its parameters place it, once known)
   const placed =
-    lastObserved?.label === picked && lastObserved?.placement?.centre
+    lastObserved && nameOf(lastObserved) === picked && lastObserved.placement?.centre
       ? lastObserved.placement.centre
       : null;
   const home: [number, number] | null =
@@ -324,7 +315,7 @@ export function ObservationPicture({
         ? [field.centre[0], field.centre[1]]
         : null
       : placed
-        ? [placed[0] - (lastObserved?.moved?.[0] ?? 0), placed[1] - (lastObserved?.moved?.[1] ?? 0)]
+        ? [placed[0] - lastObserved!.shift[0], placed[1] - lastObserved!.shift[1]]
         : null;
   const galaxyCentre: [number, number] | null = home ? [home[0] + dx, home[1] + dy] : null;
   const drag = (at: [number, number]) => home && setShift([at[0] - home[0], at[1] - home[1]]);
@@ -346,7 +337,7 @@ export function ObservationPicture({
   // (the velocities and dispersions of both views in the colours of the
   // main one, to compare them, of a galaxy in the field; of regions, which
   // can be a few, in those of both)
-  const inField = lastObserved?.placement?.in_field === true;
+  const inField = lastObserved?.placement?.is_in_field === true;
   const sharedRange = useMemo(
     () =>
       drawn && inField && shownQuantity !== 'intensity'
@@ -383,21 +374,19 @@ export function ObservationPicture({
   }, [isSlit, slit, inRegions, field, frame]);
 
   // The spectrum of the pixel picked (by default, the middle one)
-  const nx = cube?.shape[0] ?? 0;
-  const ny = cube?.shape[1] ?? 0;
+  const [nx, ny] = cube ? pixelsOf(cube) : [0, 0];
   const at: [number, number] | null = cube
     ? pixel && pixel[0] < nx && pixel[1] < ny
       ? pixel
       : [Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)]
     : null;
-  const spectrum = useSpectrum(
-    cube?.path ?? '',
-    0,
-    at,
-    null,
-    null,
-    cube !== undefined && at !== null,
-  );
+  const spectrum = useView(at && observed.data ? observed.data : null, {
+    view: 'spectra',
+    item: cube?.name ?? null,
+    kinds: [maps.kind],
+    region: { kind: 'pixel', x: at?.[0] ?? 0, y: at?.[1] ?? 0 },
+  }).data;
+  const ofPixel = spectrum?.of[maps.kind];
   // (of a position of a slit, or of a region)
   const place = isSlit
     ? middleOr(pixel?.[0], alongSlit?.positions.length ?? 0)
@@ -406,10 +395,10 @@ export function ObservationPicture({
       : null;
   const strip = useLast(
     cube
-      ? spectrum.data?.spectral
+      ? ofPixel && spectrum.answer.spectral_axis
         ? {
-            values: spectrum.data.values,
-            velocities: spectrum.data.spectral,
+            values: ofPixel.values,
+            velocities: spectrum.answer.spectral_axis.values,
             of: at && `of pixel ${at[0]}, ${at[1]}`,
             pixel: at,
           }
@@ -446,9 +435,12 @@ export function ObservationPicture({
   const galaxyStale = render.isError || failed !== null;
   // (what the picture says of the observation and the galaxy, if it is of
   // them as they are)
-  const fresh = !stale && lastObserved?.label === asked.galaxy?.label ? lastObserved : undefined;
+  const fresh =
+    !stale && lastObserved && nameOf(lastObserved) === asked.galaxy?.label
+      ? lastObserved
+      : undefined;
   const outside = fresh?.placement ? outsideText(fresh.placement) : null;
-  const notesKey = JSON.stringify(fresh?.notes ?? []);
+  const notesKey = JSON.stringify(fresh?.problems.map(({ message }) => message) ?? []);
   useEffect(() => onNotes(JSON.parse(notesKey) as string[]), [notesKey, onNotes]);
   useEffect(() => () => onNotes([]), [onNotes]);
 
@@ -799,10 +791,10 @@ function GalaxyFacts({
   moved,
 }: {
   params: string | null;
-  placement: Observed['placement'] | null;
+  placement: Placement | null;
   moved: boolean;
 }) {
-  const { centre = null, velocity = null } = placement ?? {};
+  const { centre = null, systemic_velocity: velocity = null } = placement ?? {};
   return (
     <>
       <Fact label="Parameters">{params ?? 'by default'}</Fact>
@@ -830,31 +822,49 @@ interface Spectra {
   floors: Float32Array | null;
 }
 
-function useSpectra(observed: Observed | undefined, noisy: boolean): Spectra | undefined {
-  const isSeen = observed?.type === 'slit_spectra' || observed?.type === 'region_spectra';
-  const of = (kind: string) =>
-    isSeen ? observed.arrays.find((a) => a.kind === kind && a.item === 'spectra') : undefined;
-  const model = of('model');
-  const mock = noisy ? of('mock') : undefined;
-  const [values, noisyValues] = useMaps(
-    [model, mock].flatMap((a) => (a ? [{ path: a.path, hdu: 0 }] : [])),
-  );
-  const velocities = observed?.velocities;
+function useSpectra(observed: Evaluated | undefined, noisy: boolean): Spectra | undefined {
+  const type = observed?.observation_type;
+  const item =
+    type === 'slit_spectra' || type === 'region_spectra' ? itemOf(observed, 'spectra') : undefined;
+  const model = useValues(observed, item, 'model');
+  const mock = useValues(observed, noisy ? item : undefined, 'mock');
+  const isNoisy = noisy && item?.kinds.includes('mock') === true;
+  const velocities = observed?.spectral_axis?.values;
   return useMemo(() => {
-    if (!model || !velocities || !values) return undefined;
-    const seen = { velocities, unit: model.unit };
-    if (!mock) return { ...seen, values, floors: null };
+    if (!item || !velocities || !model) return undefined;
+    const seen = { velocities, unit: item.unit ?? '' };
+    if (!isNoisy) return { ...seen, values: model, floors: null };
     return (
-      noisyValues && {
+      mock && {
         ...seen,
-        values: noisyValues,
-        floors: noiseOfRegions(noisyValues, values, model.shape[0]).map(
-          (noise) => MOMENTS_SNR * noise,
-        ),
+        values: mock,
+        floors: noiseOfRegions(mock, model, item.shape.at(-1)!).map((noise) => MOMENTS_SNR * noise),
       }
     );
-  }, [model, mock, velocities, values, noisyValues]);
+  }, [item, velocities, model, mock, isNoisy]);
 }
+
+// The values of an item of a galaxy observed (undefined: of none, or not read
+// yet), with its noise (mock) or without
+function useValues(
+  observed: Evaluated | undefined,
+  item: EvaluatedItem | undefined,
+  kind: 'model' | 'mock',
+): Float32Array | undefined {
+  const { data, isPlaceholderData } = useView((item && observed) ?? null, {
+    view: 'planes',
+    item: item?.name ?? null,
+    kinds: ['model', 'mock'],
+    channel: 0,
+  });
+  return isPlaceholderData ? undefined : data?.of[kind]?.values;
+}
+
+// What a galaxy observed is called
+const nameOf = ({ of }: Evaluated) => ('title' in of ? of.title : undefined);
+
+const itemOf = (observed: Evaluated | undefined, name: string) =>
+  observed?.items.find((item) => item.name === name);
 
 // The spectrum of one of them
 function spectrumOf({ values, velocities }: Spectra, place: number): (number | null)[] {
@@ -903,7 +913,7 @@ function middleOr(place: number | undefined, n: number): number | null {
 // signal above it. Moment maps can be without that of the quantity (it is
 // then lacking), if its order is not among those observed.
 function useObservedMaps(
-  observed: Observed | undefined,
+  observed: Evaluated | undefined,
   noisy: boolean,
   quantity: Quantity,
   line: string | null,
@@ -911,45 +921,47 @@ function useObservedMaps(
   spectra: Spectra | undefined,
 ): {
   map: SkyMap | undefined;
-  cube: Observed['arrays'][number] | undefined;
+  cube: EvaluatedItem | undefined;
+  // Which of the arrays they are of
+  kind: 'model' | 'mock';
   pending: boolean;
   lacking: boolean;
 } {
-  const hasNoise = noisy && observed?.arrays.some((a) => a.kind === 'mock') === true;
-  const models = observed?.arrays.filter((a) => a.kind === (hasNoise ? 'mock' : 'model')) ?? [];
-  const type = observed?.type;
-  const cube = type === 'pixel_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
-  const moments = useMoments(
-    cube?.path ?? '',
-    0,
-    hasNoise ? MOMENTS_SNR : 0,
-    cube !== undefined,
-    'moments',
-    null,
-    lineShown(observed?.lines ?? [], line),
-  );
+  const hasNoise = noisy && observed?.items.some(({ kinds }) => kinds.includes('mock')) === true;
+  const kind = hasNoise ? 'mock' : 'model';
+  const type = observed?.observation_type;
+  const cube = type === 'pixel_spectra' ? itemOf(observed, 'spectra') : undefined;
+  const moments = useView((cube && observed) ?? null, {
+    view: 'moments',
+    item: 'spectra',
+    kinds: [kind],
+    maps: Object.values(MOMENT_OF),
+    seed_snr: hasNoise ? MOMENTS_SNR : 0,
+    line: lineShown(observed?.lines ?? [], line),
+    channels: null,
+  });
   const ofMoments = type === 'pixel_moments' || type === 'region_moments';
   const item = ofMoments
-    ? models.find((a) => a.item === MOMENT_OF[quantity])
+    ? itemOf(observed, MOMENT_OF[quantity])
     : type === 'pixel_brightness' && quantity === 'intensity'
-      ? models.find((a) => a.item === 'brightness')
+      ? itemOf(observed, 'brightness')
       : undefined;
-  const light = ofMoments ? models.find((a) => a.item === 'moment0') : undefined;
-  const [itemValues, lightValues] = useMaps([
-    ...(item ? [{ path: item.path, hdu: 0 }] : []),
-    ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : []),
-  ]);
+  const light = ofMoments ? itemOf(observed, 'moment0') : undefined;
+  const itemValues = useValues(observed, item, kind);
+  const lightValues = useValues(observed, light, kind);
+  const ofCube = moments.isPlaceholderData ? undefined : moments.data?.of[kind];
   const pending = moments.isFetching;
   const lacking = ofMoments && item === undefined;
-  const seen = type === 'region_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
+  const seen = type === 'region_spectra' ? itemOf(observed, 'spectra') : undefined;
   const map = useMemo(() => {
     const source = cube ?? item ?? seen;
-    if (!source) return undefined;
+    const frame = skyFrameOf(observed?.sky ?? null);
+    if (!source || !frame) return undefined;
     let values: Float32Array | undefined;
     let intensity: Float32Array | undefined;
     if (cube) {
-      values = moments.data?.get(MOMENT_OF[quantity]);
-      intensity = moments.data?.get('moment0');
+      values = ofCube?.get(MOMENT_OF[quantity]);
+      intensity = ofCube?.get('moment0');
     } else if (seen) {
       const moments =
         spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);
@@ -957,7 +969,7 @@ function useObservedMaps(
       intensity = moments?.intensity;
     } else {
       values = itemValues;
-      intensity = light === item ? itemValues : lightValues;
+      intensity = lightValues;
     }
     if (!values) return undefined;
     const unit =
@@ -966,11 +978,6 @@ function useObservedMaps(
           ? unitOfMoment('moment0', (cube ?? seen)!.unit)
           : unitText(item?.unit)
         : 'km/s';
-    const frame: SkyFrame = {
-      step: [source.step[0], source.step[1]],
-      rpix: [source.rpix[0], source.rpix[1]],
-      rota: observed?.rota ?? 0,
-    };
     const isOfRegions = seen !== undefined || type === 'region_moments';
     const own =
       quantity === 'intensity' || (!item && hasNoise)
@@ -979,19 +986,15 @@ function useObservedMaps(
     const about = {
       colours:
         quantity === 'velocity'
-          ? (observed?.placement?.velocity ?? ('median' as const))
+          ? (observed?.placement?.systemic_velocity ?? ('median' as const))
           : ('sequential' as const),
       zero: quantity === 'intensity',
       unit,
     };
-    if (!isOfRegions)
-      return {
-        values: own,
-        nx: source.shape[0],
-        ny: source.shape[1],
-        frame,
-        ...about,
-      } satisfies SkyMap;
+    if (!isOfRegions) {
+      const [nx, ny] = pixelsOf(source);
+      return { values: own, nx, ny, frame, ...about } satisfies SkyMap;
+    }
     // (those of regions, on the pixels of their map)
     if (!inRegions) return undefined;
     const [nx, ny] = inRegions.pixels;
@@ -1007,8 +1010,7 @@ function useObservedMaps(
     item,
     seen,
     type,
-    light,
-    moments.data,
+    ofCube,
     itemValues,
     lightValues,
     quantity,
@@ -1017,7 +1019,7 @@ function useObservedMaps(
     inRegions,
     spectra,
   ]);
-  return { map, cube, pending, lacking };
+  return { map, cube, kind, pending, lacking };
 }
 
 // The values of a map where the light is above a fraction of the brightest
@@ -1057,10 +1059,10 @@ function galaxyMapOf(
 
 // Why the galaxy is not all in the observation, if it is not
 function outsideText({
-  in_field: inField,
-  in_channels: inChannels,
-  velocity,
-}: NonNullable<Observed['placement']>): string | null {
+  is_in_field: inField,
+  is_in_channels: inChannels,
+  systemic_velocity: velocity,
+}: Placement): string | null {
   if (inField === false) return 'its centre is outside the field';
   if (inChannels === false && velocity !== null)
     return `its velocity, ${readable(velocity, 4)} km/s, is outside the channels`;

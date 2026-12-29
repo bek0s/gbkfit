@@ -25,16 +25,16 @@ import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { coloursOf, type Part } from '@/entities/galaxy/colours';
 import { componentsOf } from '@/entities/galaxy/components';
 import { massCurves } from '@/entities/galaxy/curves';
+import { useEvaluation, useView } from '@/entities/evaluation/queries';
 import { useLibrary } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
 import { preference, setPreference } from '@/shared/api/preferences';
 import type { ExtraOutputInfo } from '@/shared/api/contract';
 import {
-  useGalaxyCube,
   useGalaxyCurves,
   useGalaxyExtra,
+  RenderLabel,
   useGalaxyVolume,
-  usePV,
   type GalaxyRender,
 } from '@/shared/api/queries';
 import { extentOf } from '@/shared/lib/series';
@@ -174,6 +174,9 @@ function panelId(): string {
   return `view-${Date.now().toString(36)}-${panelCount}`;
 }
 
+// What the views ask for, by the first word of its key
+const DRAWN = new Set<unknown>(['view', 'evaluation', 'view-of']);
+
 const PRESETS = ['1', '2', '4'] as const;
 type Preset = (typeof PRESETS)[number];
 
@@ -264,7 +267,7 @@ export function Views(props: ViewsProps) {
   const api = useRef<DockviewApi | null>(null);
   // (how many views there are)
   const [count, setCount] = useState(0);
-  const isRendering = useIsFetching({ queryKey: ['view'] }) > 0;
+  const isRendering = useIsFetching({ predicate: ({ queryKey: [what] }) => DRAWN.has(what) }) > 0;
   // (the galaxy is shown through the observation chosen: by the views that
   // are, or else by the first of it on the sky)
   const pick = (observation: string | null) => {
@@ -700,7 +703,6 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
             galaxy={galaxy}
             properties={data.properties}
             observation={data.seenBy}
-            render={data.render}
           />
         )
       );
@@ -770,18 +772,33 @@ function PVView({
   galaxy: Options;
   axis: 'major' | 'minor';
 }) {
-  const cube = useGalaxyCube(data.project, galaxy, data.properties, 'sky', 128);
-  const pa = (cube.data?.placement.posa ?? 0) + (axis === 'minor' ? 90 : 0);
-  // (through the middle of the cube, which is about the galaxy)
-  const pv = usePV(cube.data?.path, 0, pa, null);
+  const cube = useEvaluation({
+    kind: 'galaxy',
+    project: data.project,
+    content: galaxy,
+    values: data.properties,
+    title: useContext(RenderLabel),
+    view: 'sky',
+    size: 128,
+  });
+  const pv = useView(cube.data ?? null, {
+    view: 'pv',
+    item: null,
+    kinds: ['model'],
+    position_angle: (cube.data?.placement?.position_angle ?? 0) + (axis === 'minor' ? 90 : 0),
+    // (the middle of the cube, which is about the galaxy)
+    centre_pixel: null,
+    width: 1,
+  });
   const error = cube.error ?? pv.error;
   if (error) return <ViewError message={error.message} />;
-  if (!pv.data) return <Waiting />;
+  const diagram = pv.data?.of.model;
+  if (!diagram) return <Waiting />;
   const rotation = axis === 'major' ? cube.data?.rotation : null;
   const model = rotation
     ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] }))
     : null;
-  return <PVPlot pv={pv.data} model={model} scale={data.scale} />;
+  return <PVPlot pv={diagram} model={model} scale={data.scale} />;
 }
 
 const ORIGIN: [number, number] = [0, 0];

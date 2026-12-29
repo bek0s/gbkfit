@@ -9,21 +9,22 @@ import { Fragment, type ReactNode } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import {
   clampRange,
-  dataMap,
   errorsMadeFrom,
   keptValues,
   NO_VALUE_EDITS,
   planeToChoose,
   rangeOf,
   slotName,
+  sourceOf,
   type Edits,
   type Range,
   type Resolved,
   type Slot,
   type ValueEdits,
 } from '@/entities/dataset/dataset';
-import type { Reading } from '@/shared/api/contract';
-import { useMaps, useSpectrum } from '@/shared/api/queries';
+import { useMapsOfFiles } from '@/entities/dataset/queries';
+import { ofData, useView } from '@/entities/evaluation/queries';
+import type { DataFileSource } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
@@ -98,10 +99,8 @@ export function PrepareForm({
           title="Channels"
           sub={
             <ChannelSpan
-              path={cube.file}
-              hdu={first.index}
+              cube={sourceOf(item, arrays[slots[0].key], 'data', resolved.reading)}
               channels={rangeOf(edits.channels, nz) ?? [0, nz - 1]}
-              reading={resolved.reading}
             />
           }
           range={edits.channels}
@@ -371,23 +370,19 @@ function valueRange(values: Float32Array | undefined): [number, number] | null {
 
 // What a range of channels spans along the spectral axis (e.g. in km/s),
 // from the total spectrum of the cube (that of its view), read so
-function ChannelSpan({
-  path,
-  hdu,
-  channels,
-  reading,
-}: {
-  path: string;
-  hdu: number;
-  channels: [number, number];
-  reading: Reading;
-}) {
-  const spectrum = useSpectrum(path, hdu, null, null, reading).data;
-  const [a, b] = channels.map((channel) => spectrum?.spectral?.[channel]);
+function ChannelSpan({ cube, channels }: { cube: DataFileSource; channels: [number, number] }) {
+  const { data } = useView(ofData(cube), {
+    view: 'spectra',
+    item: null,
+    kinds: ['data'],
+    region: { kind: 'field' },
+  });
+  const axis = data?.answer.spectral_axis;
+  const [a, b] = channels.map((channel) => axis?.values[channel]);
   if (a == null || b == null) return null;
   return (
     <>
-      {readable(Math.min(a, b), 4)} to {readable(Math.max(a, b), 4)} {unitText(spectrum?.unit)}
+      {readable(Math.min(a, b), 4)} to {readable(Math.max(a, b), 4)} {unitText(axis?.unit)}
     </>
   );
 }
@@ -407,6 +402,8 @@ function useMapRanges({
     kind === 'cube'
       ? []
       : found.filter((key) => !planeToChoose(draft.items[key].files.data, arrays[key].found.data));
-  const values = useMaps(keys.map((key) => dataMap(draft.items[key], arrays[key])));
+  const values = useMapsOfFiles(
+    keys.map((key) => sourceOf(draft.items[key], arrays[key], 'data', null)),
+  );
   return Object.fromEntries(keys.map((key, i) => [key, valueRange(values[i])]));
 }

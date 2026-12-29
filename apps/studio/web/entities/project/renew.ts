@@ -2,6 +2,7 @@
 // it: the index of the project is read again, and what it says that changed
 // is asked for again. With the keys of the cache that this is about.
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
+import { renewEvaluations } from '@/entities/evaluation/queries';
 import { call } from '@/shared/api/client';
 import type {
   Piece,
@@ -58,8 +59,10 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
   for (const { folder, name } of changed)
     if (folder === 'params')
       for (const each of BLOCK_FOLDERS) if (hasValues(each)) ask(pieceKey(project, each, name));
-  for (const folder of new Set(changed.map((piece) => piece.folder)))
+  for (const folder of new Set(changed.map((piece) => piece.folder))) {
     ask(piecesKey(project, folder));
+    renewEvaluations(client, project, folder);
+  }
   if (changed.some(({ folder }) => folder !== 'setups' && folder !== 'comparisons'))
     renewSetups(client);
   // (the runs of a fit renamed are of its new name)

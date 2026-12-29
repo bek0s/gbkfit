@@ -54,7 +54,7 @@ import { useSaveBlock } from '@/features/drafts/useSaveBlock';
 import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { call } from '@/shared/api/client';
-import type { Piece, PreparationRecord, PreparedFiles } from '@/shared/api/contract';
+import type { DatasetSource, Piece, PreparationRecord, PreparedFiles } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { type Region } from '@/shared/map/pixels';
@@ -272,7 +272,9 @@ export function Dataset({ name }: { name: string }) {
                 <DatasetViewer
                   resolved={resolved}
                   dataset={
-                    hasErrors(datasetProblems) || isReading(resolved) ? null : { project, options }
+                    hasErrors(datasetProblems) || isReading(resolved)
+                      ? null
+                      : { kind: 'dataset', project, dataset: options }
                   }
                   edits={null}
                   selection={selection}
@@ -564,7 +566,9 @@ function EditorBody({
   );
   const isShownRead =
     view === 'prepared' ? !isReading(shown) : !editor.reading && !hasErrors(editor.problems);
-  const datasetShown = isShownRead ? { project, options: datasetOptions(shown, project) } : null;
+  const datasetShown: DatasetSource | null = isShownRead
+    ? { kind: 'dataset', project, dataset: datasetOptions(shown, project) }
+    : null;
   const isEdited = hasEdits(
     draft.edits,
     resolved.slots.map((slot) => slot.key),

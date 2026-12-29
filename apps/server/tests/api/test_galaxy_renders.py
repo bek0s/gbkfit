@@ -1,6 +1,6 @@
 """
 The routes that render galaxies through ideal observations: their maps,
-their curves, their masses, their light in 3d and their cubes.
+their curves, their masses and their light in 3d.
 """
 
 import copy
@@ -8,7 +8,7 @@ import copy
 import numpy as np
 import pytest
 
-from answers import read_arrays
+from answers import evaluated, read_arrays
 from builders import RENDERED
 
 
@@ -304,8 +304,8 @@ def test_a_warped_disk_keeps_its_warp_face_on_and_edge_on(client):
 
 
 def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
-    # Its maps, its light in 3d, its extra outputs and its cube are
-    # those of one at the origin
+    # Its maps, its light in 3d and its extra outputs are those of one
+    # at the origin, and so is its cube
     thick = dict(
         RENDERED['components'][0], type='line_thick_disk',
         rhtraits=dict(type='sech2', zmax=4))
@@ -327,11 +327,12 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
             header, arrays = read_arrays(response)
             views.extend(arrays.values())
         assert header['centre'] == [x, y]
-        cube = client.post('/api/v1/views/galaxy-cube', json=request).json()
+        cube, _ = evaluated(client, dict(
+            kind='galaxy', project='study', size=32,
+            content=request['galaxy'], values=request['properties']), dict(
+            view='spectra', kinds=['model'], region=dict(kind='field')))
         assert cube['placement']['centre'] == [x, y]
-        views.append(np.array(client.get(
-            f"/api/v1/views/spectrum/{cube['path']}", params=dict(hdu=0)
-        ).json()['values']))
+        views.append(np.array(cube['views'][0]['spectra'][0]['values']))
         seen[x] = views
     for origin, away in zip(seen[0], seen[343], strict=True):
         assert np.nanmax(origin) > 0
@@ -359,89 +360,6 @@ def test_a_galaxy_is_rendered_over_a_field_given(client):
     light = np.nan_to_num(maps['light'])
     assert np.unravel_index(light.argmax(), light.shape) in (
         (15, 15), (15, 16), (16, 15), (16, 16))
-
-
-def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
-    info = client.post('/api/v1/views/galaxy-cube', json=dict(
-        project='study', galaxy=RENDERED,
-        properties=dict(gas_vpt_vt=200, gas_posa=0), size=48)).json()
-    nx, ny, nchannels = info['shape']
-    assert (nx, ny) == (48, 48) and 2 < nchannels <= 128
-    assert info['unit'] == 'km/s'
-    # Its channels hold the light of the gas: none at their ends, and
-    # its total spectrum of two horns about 0
-    spectrum = client.get(
-        f"/api/v1/views/spectrum/{info['path']}", params=dict(hdu=0)).json()
-    values = np.array(spectrum['values'])
-    velocities = np.array(spectrum['spectral'])
-    assert values[0] < 1e-3 * values.max() and values[-1] < 1e-3 * values.max()
-    assert velocities[0] < -200 < 200 < velocities[-1]
-    # Each horn the brightest channel on its side of 0
-    below, above = velocities < 0, velocities > 0
-    np.testing.assert_allclose(
-        velocities[below][np.argmax(values[below])],
-        -velocities[above][np.argmax(values[above])],
-        atol=2 * (velocities[1] - velocities[0]))
-    # Its channels and moments, as those of a cube of a file
-    response = client.get(
-        f"/api/v1/views/channel/{info['path']}",
-        params=dict(hdu=0, channel=nchannels // 2))
-    assert response.status_code == 200
-    response = client.get(
-        f"/api/v1/views/moments/{info['path']}", params=dict(hdu=0, snr=0))
-    assert response.status_code == 200
-    # Its position-velocity diagram along its major axis: the light of
-    # the receding side (towards its position angle) at positive
-    # velocities, that of the other at negative ones
-    response = client.get(
-        f"/api/v1/views/pv/{info['path']}", params=dict(hdu=0, pa=0))
-    header, arrays = read_arrays(response)
-    pv = arrays['pv']
-    positions = np.array(header['positions'])
-    spectral = np.array(header['spectral'])
-    assert pv.shape == (nchannels, len(positions))
-    assert header['unit'] == 'km/s' and header['step'] == info['step'] > 0
-    far = np.argmin(np.abs(positions - 12)), np.argmin(np.abs(positions + 12))
-    assert spectral[np.nanargmax(pv[:, far[0]])] > 50
-    assert spectral[np.nanargmax(pv[:, far[1]])] < -50
-    # Where the galaxy is for it, and its rotation along that axis,
-    # projected: as the light, positive on the receding side
-    placement, rotation = info['placement'], info['rotation']
-    assert placement['centre'] == [0, 0] and placement['posa'] == 0
-    positions, velocities = (
-        np.array(rotation[key]) for key in ('positions', 'velocities'))
-    np.testing.assert_allclose(positions, -positions[::-1])
-    assert velocities[-1] > 50 and velocities[0] < -50
-    # At a redshift, its light is in its channels all the same: at the
-    # velocities where its lines land (here of a frequency, radio ones)
-    for line in (None, 'hi21'):
-        gas = dict(RENDERED['components'][0])
-        if line:
-            gas['lines'] = line
-        info = client.post('/api/v1/views/galaxy-cube', json=dict(
-            project='study', galaxy=dict(components=[gas], redshift=0.002),
-            properties=dict(gas_vpt_vt=200, gas_posa=0), size=32)).json()
-        spectrum = client.get(
-            f"/api/v1/views/spectrum/{info['path']}", params=dict(hdu=0)
-        ).json()
-        values, velocities = (
-            np.array(spectrum[key]) for key in ('values', 'spectral'))
-        assert max(values[0], values[-1]) < 1e-3 * values.max()
-        # Its rotation lands where its light is: about the middle of
-        # its spectrum, as its systemic velocity does
-        middle = np.sum(values * velocities) / np.sum(values)
-        width = velocities[1] - velocities[0]
-        assert abs(np.mean(info['rotation']['velocities']) - middle) < width
-        assert abs(info['placement']['velocity'] - middle) < width
-    # A galaxy without lines has no cube
-    stars = dict(components=[RENDERED['components'][1]])
-    response = client.post('/api/v1/views/galaxy-cube', json=dict(
-        project='study', galaxy=stars))
-    assert response.status_code == 422 and 'emits lines' in response.text
-    # A cube no longer kept is asked for again
-    response = client.get(
-        '/api/v1/views/spectrum/@render/999', params=dict(hdu=0))
-    assert response.status_code == 410 and 'try again' in response.text
 
 
 @pytest.mark.parametrize('galaxy, request_, message', [

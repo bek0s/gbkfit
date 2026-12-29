@@ -1,15 +1,8 @@
 // What the viewers ask the server for. What they draw takes the values.
-import type { Moment } from '@/entities/dataset/moments';
-import type { Reading } from '@/shared/api/contract';
-import {
-  useChannel,
-  useDatasetMap,
-  useDatasetMoments,
-  useMap,
-  useMoments,
-  useSpectrum,
-  type DatasetOf,
-} from '@/shared/api/queries';
+import { useMemo } from 'react';
+import { MOMENTS, type Moment } from '@/entities/dataset/moments';
+import { ofData, useView } from '@/entities/evaluation/queries';
+import type { DatasetSource } from '@/shared/api/contract';
 import { type Pixel, type Region } from '@/shared/map/pixels';
 import type { Layer } from './layers';
 
@@ -20,52 +13,53 @@ interface MapRead {
   error: Error | null;
 }
 
-interface CubeRead {
-  layer: Layer;
-  // How the spectral axis is read
-  reading: Reading | null;
-}
+const partOf = ({ item, kind }: Layer) => ({ item, kinds: [kind] });
 
 export function useCubeChannel(
-  { layer, reading }: CubeRead,
+  layer: Layer,
   channel: number,
 ): MapRead & { range?: [number, number] } {
-  const { data, isPending, error } = useChannel(layer.path, layer.hdu, channel, reading);
-  return { values: data?.values, range: data?.range, isPending, error };
+  const { data, isPending, error } = useView(layer.viewed, {
+    view: 'planes',
+    ...partOf(layer),
+    channel,
+  });
+  const plane = data?.of[layer.kind];
+  return { values: plane?.values, range: plane?.display_range ?? undefined, isPending, error };
 }
 
 // The map of a moment of the data (undefined: none is asked for), of the values
-// of their dataset as a fit has them, or without one, of the cube as it is in
-// its file
+// of their dataset as a fit has them, or without one, of the cube as it is
 export function useCubeMoment(
-  { layer, reading }: CubeRead,
-  dataset: DatasetOf | null,
+  layer: Layer,
+  dataset: DatasetSource | null,
   moment: Moment | undefined,
   { snr, line, channels }: { snr: number; line: string | null; channels: [number, number] | null },
 ): MapRead & {
   // Whether the dataset is its signal alone, which snr then says nothing of
   isSignalAlone: boolean;
 } {
-  const isAsked = moment !== undefined;
+  const kind = dataset ? 'data' : layer.kind;
   const method = moment?.method ?? 'moments';
-  const ofFile = useMoments(
-    layer.path,
-    layer.hdu,
-    snr,
-    isAsked && dataset === null,
-    method,
-    reading,
-    line,
-    channels,
+  const { data, isPending, error } = useView(
+    moment ? (dataset ? ofData(dataset) : layer.viewed) : null,
+    {
+      view: 'moments',
+      item: dataset ? null : layer.item,
+      kinds: [kind],
+      // Those measured together, so that going from one to the other is at once
+      maps: MOMENTS.filter((each) => each.method === method).map(({ key }) => key),
+      seed_snr: snr,
+      line,
+      // A line has its own
+      channels: line === null ? channels : null,
+    },
   );
-  const ofDataset = useDatasetMoments(isAsked ? dataset : null, snr, method, channels);
-  const { isPending, error } = dataset ? ofDataset : ofFile;
-  const maps = dataset ? ofDataset.data?.maps : ofFile.data;
   return {
-    values: moment && maps?.get(moment.key),
+    values: moment && data?.of[kind]?.get(moment.key),
     isPending,
     error,
-    isSignalAlone: dataset !== null && ofDataset.data?.isSignalAlone === true,
+    isSignalAlone: dataset !== null && data?.answer.mask === 'data',
   };
 }
 
@@ -77,22 +71,31 @@ export interface CubeSpectrum {
 }
 
 // The spectrum of a pixel, or without one, the sum of those of a selection, or
-// of all of them
+// of all of them; of errors, the error of that sum
 export function useCubeSpectrum(
-  { layer, reading }: CubeRead,
+  layer: Layer,
   pixel: Pixel | null,
   selection: Region | null,
 ): { spectrum?: CubeSpectrum; error: Error | null } {
-  const { data, error } = useSpectrum(
-    layer.path,
-    layer.hdu,
-    pixel,
-    selection,
-    reading,
-    true,
-    layer.errors ?? null,
+  const { data, error } = useView(layer.viewed, {
+    view: 'spectra',
+    ...partOf(layer),
+    region: regionOf(pixel, selection),
+  });
+  const values = data?.of[layer.kind]?.values;
+  const axis = data?.answer.spectral_axis;
+  const spectrum = useMemo(
+    () => values && { values, spectral: axis?.values ?? null, unit: axis?.unit ?? null },
+    [values, axis],
   );
-  return { spectrum: data, error };
+  return { spectrum, error };
+}
+
+function regionOf(pixel: Pixel | null, selection: Region | null) {
+  if (pixel) return { kind: 'pixel' as const, x: pixel[0], y: pixel[1] };
+  if (!selection) return { kind: 'field' as const };
+  const [x0, x1, y0, y1] = selection;
+  return { kind: 'box' as const, x0, x1, y0, y1 };
 }
 
 // A map of a dataset, as a fit has it, or without a dataset, as it is in its
@@ -100,14 +103,20 @@ export function useCubeSpectrum(
 export function useMapLayer(
   item: string,
   layer: Layer,
-  dataset: DatasetOf | null,
+  dataset: DatasetSource | null,
 ): { values?: Float32Array; unit: string | null; isFitted: boolean; error: Error | null } {
-  const ofFile = useMap(layer);
-  const ofDataset = useDatasetMap(layer.key === 'data' ? dataset : null, item).data;
-  const isFitted = layer.key === 'data' && dataset !== null && ofDataset !== undefined;
+  const ofFile = useCubeChannel(layer, 0);
+  const isOfDataset = layer.key === 'data' && dataset !== null;
+  const fitted = useView(isOfDataset ? ofData(dataset) : null, {
+    view: 'planes',
+    item,
+    kinds: ['data'],
+    channel: 0,
+  }).data?.of.data;
+  const isFitted = isOfDataset && fitted !== undefined;
   return {
-    values: isFitted ? ofDataset.values : ofFile.data?.values,
-    unit: isFitted ? ofDataset.unit : layer.unit,
+    values: isFitted ? fitted.values : ofFile.values,
+    unit: isFitted ? fitted.unit : layer.unit,
     isFitted,
     error: ofFile.error,
   };

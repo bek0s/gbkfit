@@ -20,8 +20,7 @@ import {
   unitOfMoment,
   type Moment,
 } from '@/entities/dataset/moments';
-import type { MomentName, Reading } from '@/shared/api/contract';
-import type { DatasetOf } from '@/shared/api/queries';
+import type { DatasetSource, MomentName } from '@/shared/api/contract';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapPanel } from '@/shared/map/MapPanel';
@@ -68,7 +67,6 @@ export function CubeViewer({
   beam = null,
   noiseless = false,
   moments: which = 'all',
-  reading = null,
   dataset = null,
   lines = [],
   vsys = null,
@@ -101,10 +99,8 @@ export function CubeViewer({
   // Which of its moments can be shown: all, those above the dispersion alone
   // (where the others are shown another way), or none
   moments?: 'all' | 'higher' | 'none';
-  // How its spectral axis is read (null: as its file says)
-  reading?: Reading | null;
   // The dataset it is of, whose moments are of its values as a fit has them
-  dataset?: DatasetOf | null;
+  dataset?: DatasetSource | null;
   // The lines in it, if they are known
   lines?: string[];
   // The systemic velocity of its galaxy, if known (km/s): the middle of the
@@ -129,7 +125,7 @@ export function CubeViewer({
   const [picked, pick] = useState<Pixel | null>(null);
   const [hover, setHover] = useThrottledState<Pixel | null>(null, HOVER_MS);
   const pixel = hover ?? picked;
-  const { spectrum, error: noSpectrum } = useCubeSpectrum({ layer, reading }, pixel, selection);
+  const { spectrum, error: noSpectrum } = useCubeSpectrum(layer, pixel, selection);
 
   const window = useSpectrumWindow(nchannels);
   const range = useSpectrumRange(spectrum?.values, window.shown);
@@ -156,8 +152,8 @@ export function CubeViewer({
   const [snr, setSnr] = useState(noiseless ? 0 : MOMENTS_SNR);
   const [line, setLine] = useState<string | null>(null);
   const channels = band ?? cropChannels;
-  const plane = useCubeChannel({ layer, reading }, channel);
-  const measured = useCubeMoment({ layer: data, reading }, dataset, moment, {
+  const plane = useCubeChannel(layer, channel);
+  const measured = useCubeMoment(data, dataset, moment, {
     snr,
     line: lineShown(lines, line),
     channels,

@@ -18,11 +18,12 @@ from gbkfit_server.api import create_app
 from gbkfit_server.describe.devices import find_devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
-from gbkfit_server.rendering.cube import GalaxyCubeRequest
 from gbkfit_server.rendering.maps import GalaxyRenderRequest
 from gbkfit_server.rendering.pool import RenderPool
+from gbkfit_server.rendering.subjects import SubjectRequest
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.workspace.subjects import GalaxyAlone
 from gbkfit_server.workspace.workspace import Workspace
 
 from answers import read_arrays
@@ -188,16 +189,17 @@ def test_the_maps_of_a_card_are_those_of_the_processor(
 
 
 @pytest.mark.cuda
-def test_a_worker_renders_a_cube_on_a_card(root, card, on_processor):
+def test_a_worker_evaluates_a_cube_on_a_card(root, card, on_processor):
+    request = SubjectRequest(GalaxyAlone(
+        project='study', content=DISK, values=DISK_VALUES))
+
     async def main():
         async with RenderPool(Workspace(root), Events(), lambda: card) as pool:
-            return await pool.render(
-                GalaxyCubeRequest(maps_of(DISK, DISK_VALUES)))
-    cube = asyncio.run(main()).cube
-    expected = GalaxyCubeRequest(
-        maps_of(DISK, DISK_VALUES)).render(on_processor).cube
-    np.testing.assert_allclose(
-        cube.values, expected.values, atol=1e-3 * expected.values.max())
+            return await pool.render(request)
+    cube, expected = (
+        evaluated.items['spectra']['model'].array
+        for evaluated in (asyncio.run(main()), request.render(on_processor)))
+    np.testing.assert_allclose(cube, expected, atol=1e-3 * expected.max())
 
 
 def test_a_worker_that_renders_nothing_is_ended(root):

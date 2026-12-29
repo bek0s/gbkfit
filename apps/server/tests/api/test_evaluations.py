@@ -48,6 +48,17 @@ def disk(root):
     return yaml.load(path.read_text(encoding='utf-8'))
 
 
+# The total spectrum of a model
+TOTAL = dict(view='spectra', kinds=['model'], region=dict(kind='field'))
+
+
+def total(evaluation):
+    """The values and the velocities of the view TOTAL, the first."""
+    view = evaluation['views'][0]
+    return np.array(view['spectra'][0]['values']), np.array(
+        view['spectral_axis']['values'])
+
+
 def kinds_of(evaluation):
     """The kinds of the arrays of the only item of an evaluation."""
     [item] = evaluation['items']
@@ -288,6 +299,46 @@ def test_the_ideal_cube_of_a_galaxy_is_about_it(client):
     assert 'no component that emits lines' in response.json()['detail']
 
 
+def test_the_light_of_a_galaxy_is_all_in_the_channels_of_its_cube(client):
+    # Of two horns about 0, none of it at the ends
+    of = dict(
+        kind='galaxy', project='study', size=48, content=GAS,
+        values=dict(vpt_vt=200, posa=0))
+    info, arrays = evaluated(client, of, TOTAL, dict(
+        view='pv', kinds=['model'], position_angle=0))
+    values, velocities = total(info)
+    assert max(values[0], values[-1]) < 1e-3 * values.max()
+    below, above = velocities < 0, velocities > 0
+    np.testing.assert_allclose(
+        velocities[below][np.argmax(values[below])],
+        -velocities[above][np.argmax(values[above])],
+        atol=2 * (velocities[1] - velocities[0]))
+    # Along its major axis, the light of the receding side (towards its
+    # position angle) is at positive velocities, as its rotation is
+    positions = np.array(info['views'][1]['positions'])
+    for position, sign in ((12, 1), (-12, -1)):
+        side = arrays['1/model'][:, np.argmin(np.abs(positions - position))]
+        assert sign * velocities[np.nanargmax(side)] > 50
+    rotation = info['rotation']['velocities']
+    assert rotation[-1] > 50 and rotation[0] < -50
+
+
+@pytest.mark.parametrize('lines', [{}, dict(lines='hi21')])
+def test_a_galaxy_at_a_redshift_is_in_the_channels_of_its_cube(client, lines):
+    # At the velocities where its lines land (of a frequency, radio
+    # ones), where its rotation and its systemic velocity are too
+    info, _ = evaluated(client, dict(
+        kind='galaxy', project='study', size=32, content=dict(
+            components=[GAS['components'][0] | lines], redshift=0.002),
+        values=dict(vpt_vt=200, posa=0)), TOTAL)
+    values, velocities = total(info)
+    assert max(values[0], values[-1]) < 1e-3 * values.max()
+    middle = np.sum(values * velocities) / np.sum(values)
+    width = velocities[1] - velocities[0]
+    assert abs(np.mean(info['rotation']['velocities']) - middle) < width
+    assert abs(info['placement']['systemic_velocity'] - middle) < width
+
+
 @pytest.mark.parametrize('posa, middle, ends', [
     # The first ring of a fit of NGC 3198, of next to no light, is 11
     # deg off the others: the cut along it missed the galaxy
@@ -304,6 +355,23 @@ def test_a_warp_is_cut_along_the_middle_of_its_rings(
     assert info['placement']['position_angle'] == pytest.approx(middle)
     assert info['placement']['position_angle_range'] == (
         None if ends is None else pytest.approx(ends))
+
+
+def test_a_galaxy_is_seen_with_the_data_it_is_paired_with(client, root):
+    # By name, or in place: they win, their grid replacing that of the
+    # observation
+    write_data(root)
+    for dataset in ('map', dict(
+            type='pixel_brightness', data='data/map.fits', error=0.1)):
+        info, _ = evaluated(client, through('image', 'disk', dataset=dataset))
+        assert set(kinds_of(info)) == {'model', 'data', 'error'}
+        assert info['items'][0]['shape'] == [5, 6]
+    # Data of another kind are refused
+    response = client.post('/api/v1/evaluations', json=dict(of=through(
+        'image', 'disk', dataset=dict(
+            type='pixel_moments', moment0=dict(data='data/map.fits')))))
+    assert response.status_code == 422
+    assert 'needs pixel brightness' in response.json()['detail']
 
 
 def test_a_setup_is_evaluated_at_its_starts(client, disk):

@@ -58,27 +58,6 @@ function readingKey(reading: Reading | null): string {
   return JSON.stringify(readingQuery(reading));
 }
 
-// A channel of a cube (an array of a file of data, its spectral axis read
-// so): its values (ny, nx), the number of channels of the cube, the
-// coordinate of the channel along its spectral axis and its unit (null if
-// unknown), and the range of the values of the cube for colours.
-// The channel shown before stays while the next one comes; without a
-// path, none.
-export function useChannel(
-  path: string | null,
-  hdu: number,
-  channel: number,
-  reading: Reading | null = null,
-) {
-  return useQuery({
-    queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(reading)),
-    enabled: path !== null,
-    placeholderData: keepPreviousData,
-    retry: triedAgain(1),
-    queryFn: () => readChannel(path ?? '', hdu, channel, reading),
-  });
-}
-
 // The data of the queries of a picture, in their order (undefined until
 // read), those before staying until all of the next have come, so that it
 // changes at once; but not those of something else (of: what they are of,
@@ -121,11 +100,6 @@ export function useChannelsOf(
   return paths.map((_, i) => shown.slice(i * channels.length, (i + 1) * channels.length));
 }
 
-// A map (see useChannel, of its one channel)
-export function useMap(map: MapSource) {
-  return useChannel(map.path, map.hdu, 0, mapReading(map));
-}
-
 // The values of maps, in their order (undefined until read; of: of those of
 // a picture, see useTogether)
 export function useMaps(maps: MapSource[], of: string | null = null) {
@@ -150,23 +124,6 @@ async function readChannel(path: string, hdu: number, channel: number, reading: 
 
 // What the values of errors are
 export type ErrorKind = NonNullable<DataArray['error_kind']>;
-
-// The spectrum of a pixel of a cube, or (none) its total spectrum: the sum
-// of its pixels in each channel, of all of them or of a region (x0, x1,
-// y0, y1, inclusive), or, of a cube of errors of a kind, the error of that
-// sum; and the coordinates of its channels along its spectral axis, read
-// so, with their unit
-export function useSpectrum(
-  path: string,
-  hdu: number,
-  pixel: [number, number] | null,
-  region: [number, number, number, number] | null,
-  reading: Reading | null = null,
-  enabled = true,
-  errors: ErrorKind | null = null,
-) {
-  return useQuery(spectrumQuery(path, hdu, pixel, region, reading, enabled, errors));
-}
 
 // The spectra of cubes (as useSpectrum: each its cube, of array 0, none
 // without one), of a pixel, or the sum of all of them (null), in their
@@ -220,28 +177,6 @@ function spectrumQuery(
     retry: triedAgain(1),
     queryFn: () => call('get', '/views/spectrum/{path}', { path: { path }, query }),
   };
-}
-
-// The quick moment maps of a cube, by name, of the voxels where the cube,
-// smoothed, is above a signal-to-noise ratio (0: all of them): measured
-// as moments, its flux, velocity, dispersion, skewness and kurtosis; or
-// of a Gauss-Hermite series fitted to each spectrum, its h3 and h4; its
-// spectral axis read so (its channels must be velocities), of a range of
-// its channels, if given (the first and the last, inclusive); of a cube
-// of an observation, about one of its lines, if given (see Observed)
-export function useMoments(
-  path: string,
-  hdu: number,
-  snr: number,
-  enabled: boolean,
-  method: 'moments' | 'gauss_hermite' = 'moments',
-  reading: Reading | null = null,
-  line: string | null = null,
-  channels: [number, number] | null = null,
-) {
-  return useQuery(
-    momentsQuery(path, hdu, snr, enabled, method, reading, null, line, null, channels),
-  );
 }
 
 // The quick moment maps of several cubes (as useMoments: each its cube, of
@@ -496,65 +431,6 @@ export function useDatasetValuesCheck(
     retry: false,
     queryFn: ({ signal }) =>
       call('post', '/datasets/check-values', { signal, body: { project, dataset: dataset ?? {} } }),
-  });
-}
-
-// A dataset of a project to look at as a fit has it: its options, its files
-// relative to the project
-export interface DatasetOf {
-  project: string;
-  options: Record<string, unknown>;
-}
-
-// The quick moment maps of a dataset of a cube (as useMoments, but of its
-// values as a fit has them, in its mask, over its errors; see the server's
-// dataset_moments), and whether they are of all the voxels it keeps,
-// whatever the signal-to-noise ratio, as these are its signal alone (e.g.
-// by the mask of its light); none without a dataset
-export function useDatasetMoments(
-  dataset: DatasetOf | null,
-  snr: number,
-  method: 'moments' | 'gauss_hermite',
-  channels: [number, number] | null,
-) {
-  return useQuery({
-    queryKey: keys.view(
-      'dataset-moments',
-      dataset?.project ?? '',
-      JSON.stringify(dataset?.options ?? null),
-      snr,
-      method,
-      channels?.join() ?? '',
-    ),
-    enabled: dataset !== null,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const body = { project: dataset!.project, dataset: dataset!.options, snr, method, channels };
-      const { header, arrays } = await call('post', '/datasets/moments', { signal, body });
-      return { maps: arrays, isSignalAlone: header.is_signal_alone };
-    },
-  });
-}
-
-// A map of a dataset as a fit has it (see the server's dataset_map): NaN
-// where a value is left out, and its unit there; none without a dataset
-export function useDatasetMap(dataset: DatasetOf | null, item: string) {
-  return useQuery({
-    queryKey: keys.view(
-      'dataset-map',
-      dataset?.project ?? '',
-      JSON.stringify(dataset?.options ?? null),
-      item,
-    ),
-    enabled: dataset !== null,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const body = { project: dataset!.project, dataset: dataset!.options, item };
-      const { header, arrays } = await call('post', '/datasets/map', { signal, body });
-      return { values: arrays.get(item)!, unit: header.unit };
-    },
   });
 }
 
@@ -832,16 +708,6 @@ export interface PVDiagram {
   step: number | null;
 }
 
-export function usePV(
-  path: string | undefined,
-  hdu: number,
-  pa: number,
-  centre: [number, number] | null,
-  width = 1,
-) {
-  return useQuery(pvQuery(path, hdu, pa, centre, width));
-}
-
 // The position-velocity diagrams of several cubes (as usePV: each its
 // cube, of array 0, and its slit; none: none), in their order, with what
 // failed (of: see useTogether)
@@ -878,39 +744,6 @@ function pvQuery(
       return { values: arrays.get('pv')!, positions, spectral, unit, step };
     },
   };
-}
-
-// The cube of a galaxy rendered (see the server's /views/galaxy-cube): the
-// path the views of cubes take it at, its shape (x, y, channels) and the
-// unit of its channels; made again as the galaxy or its values change
-export function useGalaxyCube(
-  project: string,
-  galaxy: Record<string, unknown> | undefined,
-  properties: Record<string, unknown>,
-  view: 'sky' | 'face-on' | 'edge-on',
-  size = 160,
-) {
-  const label = useContext(RenderLabel);
-  return useQuery({
-    queryKey: keys.view(
-      'galaxy-cube',
-      project,
-      JSON.stringify(galaxy ?? null),
-      JSON.stringify(properties),
-      view,
-      size,
-    ),
-    enabled: galaxy !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    // (a cube is kept by the server for a while only)
-    gcTime: 0,
-    queryFn: ({ signal }) =>
-      call('post', '/views/galaxy-cube', {
-        signal,
-        body: { project, galaxy: galaxy ?? {}, properties, view, size, label },
-      }),
-  });
 }
 
 // (over a field of a width and centre, if given, see GalaxyField; else
@@ -1132,71 +965,6 @@ function readProfiles(
     query: { data: cube, model, snr, ...(error ? { error } : {}) },
   });
 }
-
-// A galaxy as an observation of its project sees it (see the server's
-// /views/observed): the observation by name, or its options (e.g. as it
-// is edited), paired with a dataset of the project if given (the data
-// win: their grid is that of the model): its model of each item (and the
-// data, if any), each kept by the server for the views of cubes; the type
-// of the observation; what the library noted; and where the galaxy is for
-// it. Asked again as the galaxy, its values, the observation or the
-// dataset change.
-export function useObserved(
-  project: string,
-  galaxy: Record<string, unknown> | undefined,
-  properties: Record<string, unknown>,
-  observation: string | Record<string, unknown> | null,
-  // (the options of the observation, and of the dataset, so that it is
-  // asked again as they change)
-  seen: unknown,
-  // (what it is of, for the Activity drawer: else as the screen says)
-  of?: string,
-  // (the dataset of the project it is paired with, by name; none: none)
-  dataset: string | null = null,
-  // (the galaxy moved on the sky, x and y, arcsec: e.g. as it is dragged
-  // in a picture; none: none)
-  shift: [number, number] | null = null,
-  // (whether its model comes with the noise of the observation too)
-  noise = false,
-) {
-  const screen = useContext(RenderLabel);
-  const label = of ?? screen;
-  return useQuery({
-    queryKey: keys.view(
-      'observed',
-      project,
-      JSON.stringify(galaxy ?? null),
-      JSON.stringify(properties),
-      JSON.stringify(observation),
-      dataset ?? '',
-      JSON.stringify(seen ?? null),
-      JSON.stringify(shift),
-      String(noise),
-    ),
-    enabled: galaxy !== undefined && observation !== null,
-    placeholderData: keepPreviousData,
-    retry: false,
-    // (its arrays are kept by the server for a while only)
-    gcTime: 0,
-    queryFn: ({ signal }) =>
-      call('post', '/views/observed', {
-        signal,
-        body: {
-          project,
-          galaxy: galaxy ?? {},
-          properties,
-          observation: observation ?? '',
-          dataset,
-          shift,
-          noise,
-          label,
-        },
-      }),
-  });
-}
-
-// A galaxy as an observation sees it (see useObserved)
-export type Observed = NonNullable<ReturnType<typeof useObserved>['data']>;
 
 // The field of a render of a galaxy: its width and its centre (x, y;
 // arcsec, as the model measures positions)

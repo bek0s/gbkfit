@@ -1,4 +1,4 @@
-// A position-velocity diagram of a galaxy (see the server's /views/pv): the
+// A position-velocity diagram of a galaxy (see the server's PVView): the
 // light of its cube along a slit through its centre, at each position
 // (arcsec along the slit, positive towards its position angle: its
 // receding side) and velocity, on the scale of the light of all the views,
@@ -8,7 +8,7 @@
 // the pointer is over shows in the bar at the foot of the page.
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PVDiagram } from '@/shared/api/queries';
+import type { PVDiagram } from '@/entities/evaluation/views';
 import { useRamp } from '@/shared/design/ramp';
 import { readable } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';

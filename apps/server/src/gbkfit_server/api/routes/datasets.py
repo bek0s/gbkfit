@@ -1,20 +1,14 @@
 """The routes of the datasets of projects: checked and drawn."""
 
-from typing import Any, Literal
+from typing import Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.describe import datasets
 from gbkfit_server.model import Problem
-from gbkfit_server.processes.arrays import encode_arrays
-from gbkfit_server.views.datasets import (
-    DatasetMapInfo,
-    DatasetMomentsInfo,
-    DatasetPictureInfo,
-)
+from gbkfit_server.views.datasets import DatasetPictureInfo
 
 
 __all__ = [
@@ -34,33 +28,6 @@ class DatasetPictureRequest(BaseModel):
     project: str
     dataset: str | dict[str, Any]
     size: int = Field(64, ge=2, le=256)
-
-
-class DatasetMapRequest(BaseModel):
-    """
-    A map of a dataset of a project to look at (see Datasets.map): the
-    project, the dataset (a piece of the project by name, or its
-    options) and the name of its item (e.g. 'moment1').
-    """
-    project: str
-    dataset: str | dict[str, Any]
-    item: str
-
-
-class DatasetMomentsRequest(BaseModel):
-    """
-    A dataset of a cube of a project to measure the quick moment maps of
-    (see Datasets.moments): the project, the dataset (a piece of the
-    project by name, or its options), the signal-to-noise ratio of the
-    seeds of the mask of its signal (0: all its voxels), the method, and
-    the range of its channels (the first and the last, inclusive; null:
-    all).
-    """
-    project: str
-    dataset: str | dict[str, Any]
-    snr: float = 5
-    method: Literal['moments', 'gauss_hermite'] = 'moments'
-    channels: tuple[int, int] | None = None
 
 
 class DatasetRequest(BaseModel):
@@ -110,36 +77,3 @@ def dataset_picture(
         server.datasets.picture(
             request.project, request.dataset, request.size),
         from_attributes=True)
-
-
-@router.post(
-    '/datasets/map', response_class=ArraysResponse,
-    responses=arrays_of(DatasetMapInfo))
-def dataset_map(server: ServerDep, request: DatasetMapRequest) -> Response:
-    """
-    Return a map of a dataset of a project as a fit has it (see
-    Datasets.map), NaN where a value is left out.
-    """
-    values, unit = server.datasets.map(
-        request.project, request.dataset, request.item)
-    return ArraysResponse(encode_arrays(
-        DatasetMapInfo(unit=unit), {request.item: values}))
-
-
-@router.post(
-    '/datasets/moments', response_class=ArraysResponse,
-    responses=arrays_of(DatasetMomentsInfo))
-def dataset_moments(
-        server: ServerDep, request: DatasetMomentsRequest) -> Response:
-    """
-    Return the quick moment maps of a dataset of a cube of a project, as
-    a fit has it (see Datasets.moments), and whether they are of all the
-    voxels it keeps, whatever the signal-to-noise ratio, as these are
-    its signal alone (e.g. by the mask of its light).
-    """
-    moments = server.datasets.moments(
-        request.project, request.dataset, request.snr, request.method,
-        request.channels)
-    return ArraysResponse(encode_arrays(
-        DatasetMomentsInfo(is_signal_alone=moments.is_signal_alone),
-        moments.maps))
