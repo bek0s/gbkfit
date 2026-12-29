@@ -1,0 +1,130 @@
+@layer screens {
+  .bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 12px 0 5px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--fg2);
+    font: var(--text-label);
+    min-width: 0;
+  }
+  .activity {
+    height: 21px;
+    gap: 7px;
+    padding: 0 7px;
+    color: inherit;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--ok-fill);
+  }
+  .dot[data-state='run'] {
+    background: var(--accent);
+  }
+  .dot[data-state='off'] {
+    background: var(--err-fill);
+  }
+
+  /* The selection stays in its place as the numbers of the pointer change */
+  .selection {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    --icon-size: 14px;
+  }
+  .selection > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .selection:not(:empty) + .readout {
+    flex: 0 0 300px;
+    text-align: right;
+  }
+  .readout {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .list {
+    max-height: 60vh;
+    overflow: auto;
+    padding: 5px;
+  }
+  .list h3 {
+    margin: 0;
+    padding: 7px 9px 3px;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .list p {
+    margin: 0;
+    padding: 4px 9px 6px;
+    font: var(--text-body);
+    color: var(--fg2);
+  }
+  .list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .list li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .line {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(92px, auto);
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--fg);
+    font: var(--text-body);
+    text-align: left;
+  }
+  .line:hover:not(:disabled) {
+    background: var(--panel2);
+  }
+  .line b {
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .line small {
+    grid-column: 3;
+    font: var(--text-label);
+    color: var(--muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .line em {
+    font-style: normal;
+    color: var(--fg2);
+  }
+  .line em[data-state='failed'] {
+    color: var(--err);
+  }
+  .line em[data-state='stopped'],
+  .line em[data-state='cancelled'] {
+    color: var(--warn);
+  }
+}

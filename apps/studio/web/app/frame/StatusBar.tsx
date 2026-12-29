@@ -18,6 +18,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import { Place } from '@/shared/ui/slots';
 import type { Connection } from '../snapshot';
+import styles from './StatusBar.module.css';
 
 // How many of what ended it lists
 const ENDED = 8;
@@ -82,15 +83,15 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
       ? `${only}: running`
       : counts || 'nothing running';
   return (
-    <footer className="status-bar">
+    <footer className={styles.bar}>
       <DropPanel
         label="What is running"
         position="top-start"
         width={400}
-        className="activity"
+        className={styles.list}
         target={
-          <Button kind="bare" className="status-activity" title="What is running">
-            <span className="dot" data-state={off ? 'off' : active ? 'run' : 'ok'} />
+          <Button kind="bare" className={styles.activity} title="What is running">
+            <span className={styles.dot} data-state={off ? 'off' : active ? 'run' : 'ok'} />
             {text}
           </Button>
         }
@@ -176,8 +177,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
           );
         }}
       </DropPanel>
-      <Place name="selection" className="status-selection" />
-      <Place name="readout" className="status-readout" />
+      <Place name="selection" className={styles.selection} />
+      <Place name="readout" className={styles.readout} />
     </footer>
   );
 }
@@ -220,7 +221,7 @@ function ActivityLine({
     <li>
       <button
         type="button"
-        className="activity-name"
+        className={styles.line}
         disabled={!onOpen}
         onClick={onOpen ?? undefined}
       >
