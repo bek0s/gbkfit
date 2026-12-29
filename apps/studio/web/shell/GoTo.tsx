@@ -6,7 +6,7 @@
 // project), what was opened last, or the projects of the workspace. The ×
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePieceFolders, useProject, useProjects, useSchema } from '../api/queries';
 import { inSentence, when } from '../components/format';
 import { FindIcon, SettingsIcon } from '../components/icons';
@@ -16,7 +16,6 @@ import { BLOCK_ICONS, SECTION_ICONS } from './blockIcons';
 import { useStart } from './Making';
 import { projectName } from './ProjectMenu';
 import { useOpenSection } from './Rail';
-import { useCtrlKey } from './SectionList';
 import { sectionNamed, sectionOf, SECTIONS } from './sections';
 
 interface Found {
@@ -44,7 +43,16 @@ const SHOWN = 40;
 export function GoToButton() {
   const { project, screen, search } = useStudio();
   const start = useCallback(() => search(project === null ? 'projects' : tagOf(sectionOf(screen))), [project, screen, search]);
-  useCtrlKey('k', start);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        start();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [start]);
   const text = project === null ? 'Find a project' : 'Go to anything';
   return (
     <button type="button" className="goto" title={`${text} (Ctrl+K)`} onClick={start}>

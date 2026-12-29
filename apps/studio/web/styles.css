@@ -23,13 +23,11 @@ input { font: inherit; color: inherit; }
 h1 { margin: 2px 0 0; font: var(--text-title); text-wrap: balance; }
 h2 { margin: 0; font: var(--text-heading); }
 
-/* the frame: the bar over the rail, the list of the section (if the user
-   asks for it) and the stage, and the bar at the foot; the bars and the
-   rail of one shade, a step from that of the window. Narrower windows
-   first lose words, then room: the width of the search, the words of the
-   buttons, those of the rail */
+/* the frame: the bar over the rail and the stage, and the bar at the foot;
+   the bars and the rail of one shade, a step from that of the window.
+   Narrower windows first lose words, then room: the width of the search,
+   the words of the buttons, those of the rail */
 .app { --rail: 84px; --sheet: 470px; --search: 400px; height: 100%; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: 44px auto minmax(0, 1fr) 26px; }
-.app[data-list] { grid-template-columns: var(--rail) var(--list) minmax(0, 1fr); }
 @media (max-width: 1499px) { .app { --sheet: 434px; --search: 230px; } }
 @media (max-width: 1259px) { .app { --search: 160px; } }
 @media (max-width: 1179px) { .app { --sheet: 400px; } }
@@ -120,32 +118,12 @@ h2 { margin: 0; font: var(--text-heading); }
 .app-notice .problem-sign { width: 14px; height: 14px; color: var(--err); }
 .app-notice[data-severity="warning"] .problem-sign { color: var(--warn); }
 
-/* the list of a section */
-.list { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
-.list-head { display: flex; align-items: center; gap: 4px; padding: 10px 8px 4px 14px; }
-.list-head b, .list-title { margin-right: auto; font: var(--text-subtitle); }
-/* (its title opens the overview of the section) */
-.list-title { padding: 0; border: 0; background: none; color: var(--fg); cursor: pointer; }
-.list-title:hover, .list-title[aria-current="page"] { color: var(--accent-text); }
-/* (a word on what a block is: quiet, and coloured only by how a run went) */
-.list-detail { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: var(--text-caption); }
-/* (whole in a menu, which has the room; the name is cut, if need be) */
-.ui-menu .list-detail { flex: none; max-width: none; }
-.list-detail[data-state="none"] { font-style: italic; }
-.list-detail[data-state="running"] { color: var(--accent-text); }
-.list-detail[data-state="failed"] { color: var(--err); }
-/* (its edge: dragged to make it wider) */
-.list-edge { position: absolute; top: 0; right: -3px; bottom: 0; z-index: 5; width: 6px; cursor: col-resize; }
-.list-edge:hover, .list-edge:focus-visible, body[data-resizing] .list-edge { outline: none; background: color-mix(in srgb, var(--accent) 50%, transparent); }
-body[data-resizing] { cursor: col-resize; user-select: none; }
-.list-find { padding: 4px 10px 6px; }
-.list-groups { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 12px; }
-.list-group { padding-top: 6px; }
-.list-group-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 4px 8px; font: var(--text-caption); color: var(--muted); }
-.list-item .ui-nav { padding: 4px 8px; }
-.list-more { padding: 2px 8px 4px; }
-.list-note { margin: 0; padding: 4px 8px 8px; color: var(--muted); font: var(--text-label); }
-.list .error { padding: 4px 8px; }
+/* a word on what a block of the menu of a section is: quiet, and coloured
+   only by how a run went; whole (the name is cut, if need be) */
+.sibling-detail { flex: none; color: var(--muted); font: var(--text-caption); white-space: nowrap; }
+.sibling-detail[data-state="running"] { color: var(--accent-text); }
+.sibling-detail[data-state="failed"] { color: var(--err); }
+
 /* making and finding: the naming dialog, Go to */
 .naming { display: grid; gap: 10px; }
 .goto-scrim { position: fixed; inset: 0; z-index: 200; background: var(--dim); }

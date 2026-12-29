@@ -4,10 +4,11 @@
 // its name (put there by its screen, see ScreenHead); in the middle back
 // and forward, Go to and New; at the right the actions of the screen.
 import type { ReactNode } from 'react';
+import type { components } from '../api/schema';
 import { usePieceFolders, useProject, useSchema } from '../api/queries';
 import { inSentence } from '../components/format';
 import { BackIcon, ForwardIcon, Logo } from '../components/icons';
-import type { Defs } from '../components/schema';
+import { titleOf, type Defs } from '../components/schema';
 import { Caret } from '../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { Place } from '../components/ui/places';
@@ -17,8 +18,9 @@ import { GoToButton } from './GoTo';
 import { NewMenu } from './Making';
 import { overviewOf } from './navigation';
 import { ProjectMenu } from './ProjectMenu';
-import { detailOf } from './SectionList';
 import { groupOf, sectionNamed, sectionOf } from './sections';
+
+type ProjectInfo = components['schemas']['ProjectInfo'];
 
 export function Bar() {
   const { project, screen, go, canGoBack, canGoForward } = useStudio();
@@ -88,7 +90,7 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
     ...names.map((each) => ({
       label: each,
       current: each === name,
-      picture: info && (detailOf(folder, each, info, defs, family) as ReactNode),
+      picture: info && detailOf(folder, each, info, defs, family),
       onClick: () => go({ kind: 'block', folder, name: each }),
     })),
   ];
@@ -106,4 +108,27 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
       }
     />
   );
+}
+
+// What a block of the menu is, in a word or two (none where its name says
+// enough): a member of a family (e.g. a PSF; see usePieceFolders) its
+// type, a fit how its latest run went
+function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined, family: string | null | undefined): ReactNode {
+  const type = info.types?.[folder]?.[name];
+  if (family) return detail(type ? titleOf(defs, family, type) : null);
+  if (folder === 'setups') {
+    const status = info.latest?.[name];
+    if (status === undefined) return null;
+    const said = { complete: 'done', interrupted: '■ stopped', stopped: '■ stopped', running: '● running', failed: '✕ failed' }[status] ?? status;
+    return detail(said, status);
+  }
+  return null;
+}
+
+function detail(text: string | null, state?: string): ReactNode {
+  return text ? (
+    <span className="sibling-detail" data-state={state}>
+      {text}
+    </span>
+  ) : null;
 }

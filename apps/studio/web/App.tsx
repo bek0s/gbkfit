@@ -1,10 +1,9 @@
 // The Studio: the bar (the project, the path to what is shown, Go to in
 // the middle, New, and the actions of the screen), the lines under it,
-// the rail of its sections down the left, the list of a section (beside
-// the rail, if the user asks for it, as wide as its edge is dragged), the
-// stage, with one screen at a time, and the bar at the foot (what the
-// server does, and what is under the pointer).
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+// the rail of its sections down the left, the stage, with one screen at a
+// time, and the bar at the foot (what the server does, and what is under
+// the pointer).
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServerEvents } from './api/events';
 import { useProject } from './api/queries';
 import { inSentence } from './components/format';
@@ -28,7 +27,6 @@ import { PendingBlock } from './screens/Pending';
 import { AskShared } from './screens/Shared';
 import { NoiseScreen } from './screens/observation/NoiseScreen';
 import { ResponseScreen } from './screens/observation/Response';
-import { useRemembered } from './components/remember';
 import { Welcome } from './screens/Welcome';
 import { Bar } from './shell/Bar';
 import { GoTo } from './shell/GoTo';
@@ -36,8 +34,7 @@ import { Adding } from './shell/Making';
 import { overviewOf, type Screen } from './shell/navigation';
 import { Notices } from './shell/Notices';
 import { Rail } from './shell/Rail';
-import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
-import { groupOf, kindOf, sectionOf } from './shell/sections';
+import { groupOf, kindOf } from './shell/sections';
 import { SettingsDialog, useTabMark } from './shell/Settings';
 import { StatusBar } from './shell/StatusBar';
 import { StudioProvider, useStudio } from './studio';
@@ -53,21 +50,15 @@ export function App() {
 function Layout() {
   const { project, screen, screenKey } = useStudio();
   const connection = useServerEvents();
-  const [listing, setListing] = useRemembered('list-pinned', false);
-  const [width, setWidth] = useRemembered('list-width', LIST_WIDTHS.start);
   const [settings, setSettings] = useState(false);
   const openSettings = useCallback(() => setSettings(true), []);
-  const section = sectionOf(screen);
-  const listed = project !== null && listing && hasList(section);
   useTabMark();
-  useCtrlKey('b', useCallback(() => setListing((was) => !was), [setListing]));
   return (
     <PlacesProvider>
-      <div className="app" data-list={listed || undefined} style={{ '--list': `${width}px` } as CSSProperties}>
+      <div className="app">
         <Bar />
         <Notices connection={connection} />
         <Rail onSettings={openSettings} />
-        {listed && <SectionList section={section} width={width} onWidth={setWidth} onHide={() => setListing(false)} />}
         <main className="stage">{project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}</main>
         <StatusBar connection={connection} />
         <Adding />
