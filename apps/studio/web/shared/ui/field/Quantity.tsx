@@ -5,9 +5,9 @@
 // configurations hold.
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
-import { Caret } from '../button/buttons';
 import { DropMenu } from '../overlay/overlays';
 import { splitQuantity } from './inputs';
+import { Caret } from '../icons/signs';
 
 // The number and the unit of a quantity of a text (none: undefined), and
 // what sets each. The unit picked while there is no number is that of the

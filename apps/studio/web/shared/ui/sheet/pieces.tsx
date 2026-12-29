@@ -4,6 +4,14 @@
 // folds them all and what adds one; see FoldAll, AddMenu), each a line
 // that unfolds into its body (see PieceHead).
 import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
+import {
+  Chevron,
+  DotsSign,
+  FoldAllSign,
+  HiddenSign,
+  ShownSign,
+  UnfoldAllSign,
+} from '../icons/signs';
 import { DropMenu, type MenuEntry } from '../overlay/overlays';
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
@@ -103,9 +111,7 @@ export function PieceHead({
             onFold(event.currentTarget.parentElement!);
           }}
         >
-          <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 4l4 4-4 4" />
-          </svg>
+          <Chevron open={open} />
         </button>
       ) : (
         <span className="sh-fold" aria-hidden="true" />
@@ -147,11 +153,7 @@ export function PieceHead({
             entries={entries}
             target={
               <button type="button" className="sh-icon" title={menuTitle} aria-label="Its actions">
-                <svg viewBox="0 0 16 16">
-                  <circle cx="3.5" cy="8" r=".9" />
-                  <circle cx="8" cy="8" r=".9" />
-                  <circle cx="12.5" cy="8" r=".9" />
-                </svg>
+                <DotsSign />
               </button>
             }
           />
@@ -187,17 +189,7 @@ export function EyeButton({
         onClick();
       }}
     >
-      {isHidden ? (
-        <svg viewBox="0 0 16 16">
-          <path d="M2 2l12 12" />
-          <path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 16 16">
-          <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
-          <circle cx="8" cy="8" r="1.8" />
-        </svg>
-      )}
+      {isHidden ? <HiddenSign /> : <ShownSign />}
     </button>
   );
 }
@@ -272,9 +264,7 @@ export function FoldAll({
       aria-label={title}
       onClick={canUnfold ? onUnfold : onFold}
     >
-      <svg viewBox="0 0 16 16">
-        <path d={canUnfold ? 'M4 6l4-4 4 4M4 10l4 4 4-4' : 'M4 2l4 4 4-4M4 14l4-4 4 4'} />
-      </svg>
+      {canUnfold ? <UnfoldAllSign /> : <FoldAllSign />}
     </button>
   );
 }

@@ -13,7 +13,8 @@ import { search } from '@/entities/project/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useDeleteProject, useProjects, useRenameProject } from '@/shared/api/queries';
 import { workspace } from '@/shared/api/workspace';
-import { Button, Caret, Named, TextField } from '@/shared/ui/button/buttons';
+import { Button, Named, TextField } from '@/shared/ui/button/buttons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 
 export function ProjectMenu() {

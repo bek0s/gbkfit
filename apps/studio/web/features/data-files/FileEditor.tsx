@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import type { ArrayInfo } from '@/shared/api/contract';
 import type { Severity } from '@/shared/lib/problems';
-import { Caret } from '@/shared/ui/button/buttons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { MiddleCut } from '@/shared/ui/text/truncate';
 import type { FileSource } from './FileSources';

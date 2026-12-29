@@ -1,9 +1,10 @@
 // The icons of the page (strokes in the current colour).
 import type { ReactNode } from 'react';
+import styles from './icons.module.css';
 
 function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
       {children}
     </svg>
   );
@@ -237,7 +238,7 @@ export const UnlinkIcon = () => (
 );
 
 export const Logo = () => (
-  <svg className="logo-mark" viewBox="0 0 24 24" aria-hidden="true">
+  <svg className={styles.logo} viewBox="0 0 24 24" aria-hidden="true">
     <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-30 12 12)" />
     <circle cx="12" cy="12" r="2.2" />
   </svg>

@@ -45,10 +45,10 @@ import type { Scale } from '@/shared/map/scale';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
-import { Caret } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';
 import { ClearIcon } from '@/shared/ui/icons/icons';
+import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddButton } from '@/shared/ui/sheet/pieces';
 import {
@@ -655,15 +655,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
           pressed={isMaximized || undefined}
           onClick={() => (isMaximized ? props.api.exitMaximized() : props.api.maximize())}
         >
-          <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d={
-                isMaximized
-                  ? 'M13.5 2.5L9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M3 9.5h3.5V13'
-                  : 'M9.5 6.5l4-4M10 2.5h3.5V6M6.5 9.5l-4 4M2.5 10v3.5H6'
-              }
-            />
-          </svg>
+          {isMaximized ? <RestoreSign /> : <MaximizeSign />}
         </ToolButton>
         <ToolButton label="Close it" onClick={() => props.api.close()}>
           <ClearIcon />

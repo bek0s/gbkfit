@@ -12,8 +12,8 @@ import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { useCreateBlock, useDevices, useProject, useSchema } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { createStore, useStore } from '@/shared/lib/store';
-import { Caret } from '@/shared/ui/button/buttons';
 import { PlusIcon } from '@/shared/ui/icons/icons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { BLOCK_ICONS } from './blockIcons';
 

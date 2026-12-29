@@ -1,0 +1,59 @@
+/* What holds an icon says its size (--icon-size, or --sign-size), and its
+   colour where it is not that of the text (--icon-color). */
+@layer parts {
+  .icon,
+  .sign,
+  .chevron,
+  .caret {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* on a grid of 24 */
+  .icon {
+    width: var(--icon-size, 19px);
+    height: var(--icon-size, 19px);
+    color: var(--icon-color, inherit);
+    stroke-width: 1.5;
+  }
+
+  /* on a grid of 16 */
+  .sign {
+    width: var(--sign-size, 16px);
+    height: var(--sign-size, 16px);
+    stroke-width: 1.5;
+  }
+
+  .chevron,
+  .caret {
+    width: 12px;
+    height: 12px;
+    stroke: var(--sign-color, var(--fg2));
+  }
+  .chevron {
+    stroke-width: 1.6;
+    transition: transform 0.12s;
+  }
+  .chevron[data-open] {
+    transform: rotate(90deg);
+  }
+  .caret {
+    stroke-width: 1.4;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
+  }
+
+  .logo {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.7;
+  }
+}

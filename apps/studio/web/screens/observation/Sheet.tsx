@@ -41,8 +41,8 @@ import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '@/features/o
 import { useLines, type ObservationSampling } from '@/shared/api/queries';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { Caret } from '@/shared/ui/button/buttons';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu } from '@/shared/ui/overlay/overlays';
 import { countText, MoreRows } from '@/shared/ui/sheet/more';
 import { Section } from '@/shared/ui/sheet/section';

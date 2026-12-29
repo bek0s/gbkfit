@@ -14,7 +14,8 @@ import {
 } from '@/entities/library/devices';
 import { setPreference } from '@/shared/api/preferences';
 import { useDevices } from '@/shared/api/queries';
-import { Button, Caret } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/buttons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu } from '@/shared/ui/overlay/overlays';
 
 const PROCESSOR: Options = { type: 'host' };

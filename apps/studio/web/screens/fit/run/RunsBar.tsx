@@ -15,8 +15,8 @@ import {
 import { shownRuns } from '@/entities/fit/shownRuns';
 import { useRunProgress, useRuns } from '@/shared/api/queries';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
-import { Caret } from '@/shared/ui/button/buttons';
 import { PlusIcon } from '@/shared/ui/icons/icons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu } from '@/shared/ui/overlay/overlays';
 import { CompareRunsMenu } from './CompareRunsMenu';
 

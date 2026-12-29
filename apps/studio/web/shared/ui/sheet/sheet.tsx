@@ -8,6 +8,7 @@
 // fails leaves the sheet, and its edits, as they are.
 import { useState, type ReactNode } from 'react';
 import { setPreference, usePreference } from '@/shared/api/preferences';
+import { PanelSign } from '../icons/signs';
 import { ErrorBoundary } from '../state/ErrorBoundary';
 import { Picture } from '../view/views';
 
@@ -46,9 +47,7 @@ export function SheetLayout({
         aria-expanded={!folded}
         onClick={() => setFolded(!folded)}
       >
-        <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
-          <path d={`M2.5 3h11v10h-11zM${side === 'left' ? 6.5 : 9.5} 3v10`} />
-        </svg>
+        <PanelSign side={side} />
       </button>
       <ErrorBoundary failed={(message) => <FailedPicture message={message} />}>
         {picture}

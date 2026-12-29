@@ -35,9 +35,9 @@ import {
 } from '@/entities/library/schema';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { Caret } from '@/shared/ui/button/buttons';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
+import { Caret, LinkedSign, RemoveSign, UnlinkedSign } from '@/shared/ui/icons/signs';
 import { DropMenu } from '@/shared/ui/overlay/overlays';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { FileBox, SchemaOption } from './SchemaForm';
@@ -1040,19 +1040,7 @@ function AxesInput({
           }
           onClick={link}
         >
-          {tied ? (
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M6.6 9.4l2.8-2.8" />
-              <path d="M7.3 4.6l1.1-1.1a2.7 2.7 0 013.8 3.8l-1.1 1.1" />
-              <path d="M8.7 11.4l-1.1 1.1a2.7 2.7 0 01-3.8-3.8l1.1-1.1" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M7.3 4.6l1.1-1.1a2.7 2.7 0 013.8 3.8l-1.1 1.1" />
-              <path d="M8.7 11.4l-1.1 1.1a2.7 2.7 0 01-3.8-3.8l1.1-1.1" />
-              <path d="M5.2 2.6v1.6M2.6 5.2h1.6M10.8 13.4v-1.6M13.4 10.8h-1.6" />
-            </svg>
-          )}
+          {tied ? <LinkedSign /> : <UnlinkedSign />}
         </button>
       ) : (
         <span />
@@ -1285,9 +1273,7 @@ function TypedRows({
               aria-label={`Remove ${label.toLowerCase()}`}
               onClick={onRemove}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-              </svg>
+              <RemoveSign />
             </button>
           )
         }
@@ -1341,9 +1327,7 @@ function RecordItem({
             aria-label={`Remove ${label.toLowerCase()}`}
             onClick={onRemove}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-            </svg>
+            <RemoveSign />
           </button>
         }
       />

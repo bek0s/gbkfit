@@ -56,6 +56,7 @@ import { unitText } from '@/shared/lib/units';
 import { isValid } from '@/shared/lib/values';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '@/shared/ui/field/fields';
 import { isOwnClick } from '@/shared/ui/hooks/clicks';
+import { Chevron } from '@/shared/ui/icons/signs';
 import { useProblemsAt } from '@/shared/ui/state/Problems';
 
 // The characters that the boxes of a row show, at most
@@ -129,9 +130,7 @@ export function FitRow(props: FitRowProps) {
       }}
     >
       <div className="fit-param-title">
-        <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 4l4 4-4 4" />
-        </svg>
+        <Chevron open={open} className="fit-param-chevron" />
         <b title={[param.desc, param.name].filter(Boolean).join('\n')}>
           {name}
           {unit && <i>{unit}</i>}

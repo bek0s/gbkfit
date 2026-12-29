@@ -87,6 +87,7 @@ import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/map/SkyMarks';
 import { Chip, Close, Tag } from '@/shared/ui/button/buttons';
 import { ChoiceBox, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
+import { Chevron } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -860,9 +861,7 @@ function Group({
       title={[!fold.open && (values || summary), 'Alt: every item'].filter(Boolean).join('\n')}
       onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}
     >
-      <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M6 4l4 4-4 4" />
-      </svg>
+      <Chevron open={fold.open} />
       <b title={[description, keys].filter(Boolean).join('\n') || undefined}>{title}</b>
       <span className="gm-item-sum">{summary}</span>
     </button>

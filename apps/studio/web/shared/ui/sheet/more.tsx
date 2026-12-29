@@ -5,6 +5,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useSeverityWithin } from '../state/Problems';
 import { FoldScope } from './fold';
+import { Chevron } from '../icons/signs';
 
 export function MoreRows({
   id,
@@ -35,9 +36,7 @@ export function MoreRows({
         title={about}
         onClick={() => setOpen(!open)}
       >
-        <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 4l4 4-4 4" />
-        </svg>
+        <Chevron open={open} />
         <b>{title}</b>
         <span>{summary}</span>
       </button>

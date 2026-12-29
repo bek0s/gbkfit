@@ -6,8 +6,8 @@
 // (see FieldTool) and what is done with the picture (see ToolMenu).
 import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Caret } from '../button/buttons';
 import { ZoomWholeIcon } from '../icons/icons';
+import { AfterSign, BeforeSign, Caret, MinusSign, PlusSign } from '../icons/signs';
 import { DropMenu, type MenuEntry } from '../overlay/overlays';
 
 // (isStale: whether what it draws is of before an error, and dimmed; of a
@@ -325,12 +325,6 @@ export function ToolMenu({
   );
 }
 
-const StepSign = ({ path }: { path: string }) => (
-  <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
-    <path d={path} />
-  </svg>
-);
-
 // One of many in a row (e.g. a channel), with what steps to the one before
 // and the one after
 export function Stepper({
@@ -349,11 +343,11 @@ export function Stepper({
   return (
     <span className="stepper">
       <ToolButton label={before} disabled={!onBefore} onClick={() => onBefore?.()}>
-        <StepSign path="M10 4L6 8l4 4" />
+        <BeforeSign />
       </ToolButton>
       <span className="stepper-text">{text}</span>
       <ToolButton label={after} disabled={!onAfter} onClick={() => onAfter?.()}>
-        <StepSign path="M6 4l4 4-4 4" />
+        <AfterSign />
       </ToolButton>
     </span>
   );
@@ -379,11 +373,11 @@ export function FieldTool({
       <span className="field-steps">
         <span className="field-name">Field</span>
         <ToolButton label="Zoom out" disabled={!onWider} onClick={() => onWider?.()}>
-          <StepSign path="M4.5 8h7" />
+          <MinusSign />
         </ToolButton>
         <span className="field-text">{text}</span>
         <ToolButton label="Zoom in" disabled={!onNarrower} onClick={() => onNarrower?.()}>
-          <StepSign path="M4.5 8h7M8 4.5v7" />
+          <PlusSign />
         </ToolButton>
       </span>
       <ToolButton label={whole} disabled={!onWhole} onClick={() => onWhole?.()}>

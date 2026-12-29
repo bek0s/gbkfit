@@ -15,9 +15,9 @@ import { fitted, significant } from '@/shared/lib/format';
 import { snap } from '@/shared/lib/values';
 import { isOwnClick } from '../hooks/clicks';
 import { handleProps } from '../hooks/drag';
-import { Caret } from '../button/buttons';
 import { DropMenu, type MenuEntry } from '../overlay/overlays';
 import { useRefusal } from './refused';
+import { Caret, Chevron } from '../icons/signs';
 
 // A row: what it is (its title, its unit after it, or a menu of its units,
 // and a line under it), its box, and what is beside the box (e.g. a
@@ -83,9 +83,7 @@ export function Row({
           aria-label={open ? 'Fold' : 'Unfold'}
           onClick={onOpen}
         >
-          <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 4l4 4-4 4" />
-          </svg>
+          <Chevron open={open} />
         </button>
       )}
       <div className="sh-title">

@@ -37,11 +37,12 @@ import { MapField, MapPanel, PictureName, SelectTools, useMapLook } from '@/shar
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
-import { Caret, IconButton } from '@/shared/ui/button/buttons';
+import { IconButton } from '@/shared/ui/button/buttons';
 import { NumberInput } from '@/shared/ui/field/fields';
 import { Check, NumberField, Segments } from '@/shared/ui/field/inputs';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
+import { Caret } from '@/shared/ui/icons/signs';
 import { DropPanel } from '@/shared/ui/overlay/overlays';
 import {
   Stepper,
