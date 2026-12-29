@@ -1,14 +1,14 @@
 """
 What views are cut from (see cut): the cubes of one thing, e.g. of a
-file of data or of a model evaluated, with what was measured of them.
+file of data or of a model evaluated, each with what was measured of it.
 """
 
 import concurrent.futures
 import dataclasses
 import hashlib
 import threading
-from collections.abc import Callable, Hashable, Mapping
-from typing import Any, Literal, cast
+from collections.abc import Callable, Hashable, Iterator, Mapping
+from typing import Any, Literal
 
 import numpy as np
 
@@ -23,12 +23,90 @@ from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 __all__ = [
     'ArrayKind',
     'Cube',
-    'Cubes'
+    'Cubes',
+    'Measures'
 ]
 
 
 type ArrayKind = Literal[
     'data', 'error', 'model', 'mock', 'residual', 'wresidual']
+
+
+class Measures:
+    """
+    What was measured of a cube (e.g. the mask of its signal), each once
+    as long as it is kept (see forget), also by several threads. They
+    stay in their process: a cube that is sent to another has none.
+
+    Attributes
+    ----------
+    cube_id : object
+        What tells the cube from any other, for what is measured of
+        another with it (e.g. by its mask).
+    """
+
+    def __init__(self) -> None:
+        self.cube_id = object()
+        # The first measured first
+        self._found: dict[Hashable, concurrent.futures.Future[Any]] = {}
+        self._lock = threading.Lock()
+
+    def __reduce__(self) -> tuple[type[Measures], tuple[()]]:
+        return Measures, ()
+
+    def get[T](self, what: Hashable, measure: Callable[[], T]) -> T:
+        """
+        Return what is measured of the cube.
+
+        Parameters
+        ----------
+        what : Hashable
+            What it is.
+        measure : Callable
+            What measures it.
+        """
+        with self._lock:
+            found = self._found.get(what)
+            is_new = found is None
+            if found is None:
+                found = self._found[what] = concurrent.futures.Future()
+        if not is_new:
+            return found.result()
+        try:
+            value = measure()
+        except BaseException as e:
+            with self._lock:
+                self._found.pop(what, None)
+            found.set_exception(e)
+            raise
+        found.set_result(value)
+        return value
+
+    def forget(self) -> bool:
+        """
+        Forget what was measured first, and return whether there was
+        anything to forget.
+        """
+        with self._lock:
+            for what, found in self._found.items():
+                if found.done():
+                    del self._found[what]
+                    return True
+        return False
+
+    def nbytes(self) -> int:
+        """Return the bytes of the arrays that were measured."""
+        with self._lock:
+            return sum(
+                _nbytes(found.result()) for found in self._found.values()
+                if found.done() and found.exception() is None)
+
+
+def _nbytes(value: Any) -> int:
+    """Return the bytes of an array, or of several by name."""
+    if isinstance(value, Mapping):
+        return sum(map(_nbytes, value.values()))
+    return value.nbytes if isinstance(value, np.ndarray) else 0
 
 
 @dataclasses.dataclass(eq=False)
@@ -50,21 +128,20 @@ class Cube:
     record : Any
         The value of the library that it is of, which can be written as
         a file, if there is one (see gbkfit.outputs.write_fits).
+    measures : Measures
+        What was measured of it.
     """
     array: np.ndarray
     unit: Unit = None
     spectral_axis: SpectralAxis | None = None
     error_kind: ErrorKind | None = None
     record: Any = None
+    measures: Measures = dataclasses.field(default_factory=Measures)
 
     @property
     def values(self) -> np.ndarray:
         """Its values as a cube (channels, ny, nx)."""
         return self.array[(np.newaxis,) * (3 - self.array.ndim)]
-
-
-# What is measured of cubes: a mask, or maps by name
-type Measure = np.ndarray | Mapping[str, np.ndarray]
 
 
 class Cubes:
@@ -107,11 +184,6 @@ class Cubes:
         self.files = files
         self.pixel_scale = pixel_scale
         self.lines = lines
-        # The first measured first
-        self._measures: dict[
-            Hashable, concurrent.futures.Future[Measure]] = {}
-        # Views are cut in threads
-        self._lock = threading.Lock()
 
     @property
     def source(self) -> str:
@@ -139,64 +211,22 @@ class Cubes:
             raise Invalid(f"no item '{name}', only {', '.join(self.items)}")
         return name
 
-    def measured[M: Measure](
-            self, what: Hashable, measure: Callable[[], M]) -> M:
-        """
-        Return what is measured of the cubes, which is measured once, as
-        long as it is kept (see forget_measure).
-
-        Parameters
-        ----------
-        what : Hashable
-            What it is.
-        measure : Callable
-            What measures it.
-        """
-        with self._lock:
-            measured = self._measures.get(what)
-            is_new = measured is None
-            if measured is None:
-                measured = self._measures[what] = concurrent.futures.Future()
-        if not is_new:
-            return cast(M, measured.result())
-        try:
-            value = measure()
-        except BaseException as e:
-            with self._lock:
-                self._measures.pop(what, None)
-            measured.set_exception(e)
-            raise
-        measured.set_result(value)
-        return value
-
     def forget_measure(self) -> bool:
         """
-        Forget what was measured first, and return whether there was
-        anything to forget.
+        Forget something that was measured of them, and return whether
+        there was anything to forget.
         """
-        with self._lock:
-            for what, measured in self._measures.items():
-                if measured.done():
-                    del self._measures[what]
-                    return True
-        return False
+        return any(cube.measures.forget() for cube in self._all())
 
     def nbytes(self) -> int:
         """
         Return the bytes that they take, with what was measured of them.
         """
-        with self._lock:
-            measures = [
-                measured.result() for measured in self._measures.values()
-                if measured.done() and measured.exception() is None]
         return sum(
-            cube.array.nbytes
-            for kinds in self.items.values() for cube in kinds.values()
-        ) + sum(map(_nbytes, measures))
+            cube.array.nbytes + cube.measures.nbytes()
+            for cube in self._all())
 
-
-def _nbytes(measure: Measure) -> int:
-    """Return the bytes of what was measured."""
-    if isinstance(measure, np.ndarray):
-        return measure.nbytes
-    return sum(array.nbytes for array in measure.values())
+    def _all(self) -> Iterator[Cube]:
+        """Yield every cube."""
+        for kinds in self.items.values():
+            yield from kinds.values()

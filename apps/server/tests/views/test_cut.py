@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from pydantic import TypeAdapter
 
+import gbkfit_server.views.cut
 from gbkfit_server.scene.axes import SpectralAxis, velocity_axis
 from gbkfit_server.scene.lines import CubeLine
 from gbkfit_server.views.cubes import Cube, Cubes
@@ -188,3 +189,26 @@ def test_moments_need_velocities(data):
     cubes = Cubes('tried', {'array': {'data': Cube(data, 'Jy', axis)}})
     view, _ = seen(cubes, view='moments', maps=['moment0'])
     assert view.view == 'refused' and 'velocities' in view.problem
+
+
+def test_what_is_measured_of_data_serves_other_models_of_them(
+        data, monkeypatch):
+    # Each of these is an evaluation of a model of the same data
+    grown = []
+    measure = gbkfit_server.views.cut.grown_signal
+
+    def counted(*args):
+        grown.append(1)
+        return measure(*args)
+    monkeypatch.setattr(gbkfit_server.views.cut, 'grown_signal', counted)
+    first = cubes_of(data=data, model=np.ones((9, 5, 6)))
+    kept = first.items['spectra']['data']
+    second = Cubes('tried', {'spectra': {
+        'data': kept, 'model': cubes_of(model=data).items['spectra']['model']}})
+    moments = dict(
+        view='moments', kinds=['data', 'model'], maps=['moment0'], seed_snr=5)
+    _, one = seen(first, **moments)
+    _, two = seen(second, **moments)
+    assert len(grown) == 1
+    np.testing.assert_array_equal(one['data/moment0'], two['data/moment0'])
+    assert not np.array_equal(one['model/moment0'], two['model/moment0'])

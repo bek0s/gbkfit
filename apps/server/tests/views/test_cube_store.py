@@ -68,7 +68,7 @@ def test_what_is_measured_takes_room_with_the_cubes():
             def work():
                 measured.append(what)
                 return np.zeros(4, bool)
-            return cubes.measured(what, work)
+            return cubes.items['array']['data'].measures.get(what, work)
         old, new = await get('old'), await get('new')
         # Measured once, as long as there is room
         measure(old, 'mask')

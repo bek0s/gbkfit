@@ -171,9 +171,10 @@ def evaluated_through(
         sky=_sky_of(observation),
         slit_positions=_slit_positions_of(observation),
         spectral_axis=_spectral_axis_of(observation),
-        central_channel=None if cube is None else _central_channel(
-            cube['data'].array,
-            cube['error'].array if 'error' in cube else None),
+        central_channel=None if cube is None else cube['data'].measures.get(
+            'central_channel', lambda: _central_channel(
+                cube['data'].array,
+                cube['error'].array if 'error' in cube else None)),
         psf=_psf_of(observation), lines=tuple(line.name for line in lines),
         shift=shift, placement=placement, rotation=rotation,
         statistics=statistics, parts=parts,

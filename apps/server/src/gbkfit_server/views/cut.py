@@ -5,7 +5,7 @@ said of each (see answers), with its arrays.
 
 import dataclasses
 import math
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from typing import Literal
 
 import numpy as np
@@ -121,15 +121,12 @@ class _Seen:
     ----------
     cubes : Cubes
         The cubes that it is cut from.
-    item : str
-        The item that it is of.
     kinds : dict
         The cubes of the kinds that it asks for and that are there.
     prefix : str
         What the names of its arrays begin with.
     """
     cubes: Cubes
-    item: str
     kinds: dict[ArrayKind, Cube]
     prefix: str
 
@@ -146,14 +143,13 @@ class _Seen:
         Invalid
             If there is no such item, or none of the kinds.
         """
-        name = cubes.item_name(item)
-        there = cubes.items[name]
+        there = cubes.items[cubes.item_name(item)]
         kinds: dict[ArrayKind, Cube] = {
             kind: there[kind] for kind in asked if kind in there}
         if not kinds:
             raise Invalid(
                 f"no {' nor '.join(asked)} here, only {', '.join(there)}")
-        return cls(cubes, name, kinds, prefix)
+        return cls(cubes, kinds, prefix)
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -183,10 +179,8 @@ class _Signal:
     """
 
     def __init__(self, cubes: Cubes, item: str | None, seed_snr: float):
-        self._cubes = cubes
-        self._item = cubes.item_name(item)
         self._seed_snr = seed_snr
-        kinds = cubes.items[self._item]
+        kinds = cubes.items[cubes.item_name(item)]
         self._data = next(
             kinds[kind] for kind in ('data', 'mock', 'model')
             if kind in kinds)
@@ -194,8 +188,8 @@ class _Signal:
 
     @property
     def key(self) -> Hashable:
-        """What it is of, for what is measured with it."""
-        return self._cubes.source, self._item, self._seed_snr
+        """What it is, for what is measured with it."""
+        return self._data.measures.cube_id, self._seed_snr
 
     @property
     def is_masked(self) -> bool:
@@ -205,9 +199,9 @@ class _Signal:
     @property
     def is_alone(self) -> bool:
         """Whether the data have nothing but their signal."""
-        return bool(self._cubes.measured(
-            ('is_signal_alone', self._item), lambda: np.array(
-                is_signal_alone(self._data.values, self._errors))))
+        return self._data.measures.get(
+            'is_signal_alone',
+            lambda: is_signal_alone(self._data.values, self._errors))
 
     def is_of(self, cube: Cube) -> bool:
         """Check whether it is the signal of a cube itself."""
@@ -231,8 +225,8 @@ class _Signal:
             return np.ones(cube.values.shape, bool)
         self._check_shape(cube)
         values = self._data.values
-        return self._cubes.measured(
-            ('signal', self._item, self._seed_snr),
+        return self._data.measures.get(
+            ('signal', self._seed_snr),
             lambda: np.isfinite(values) if self.is_alone
             else grown_signal(values, self._seed_snr, self._errors))
 
@@ -273,28 +267,19 @@ def _planes(seen: _Seen, request: PlanesRequest) -> _View:
     for kind, cube in seen.kinds.items():
         name = f'{seen.prefix}{kind}'
         arrays[name] = cube.values[channel]
-        extent = _range(seen, kind, 'data_range', cube_extent)
+        extent = cube.measures.get(
+            'data_range', lambda cube=cube: cube_extent(cube.values))
         planes.append(Plane(
             kind=kind, array=name, unit=cube.unit, data_range=extent,
             display_range=None if extent is None or kind not in _LIGHT
-            else _range(seen, kind, 'display_range', cube_range)))
+            else cube.measures.get(
+                'display_range', lambda cube=cube: cube_range(cube.values))))
     axis = seen.spectral_axis
     return PlanesView(
         channel=channel, nchannels=nchannels,
         position=None if axis is None
         else Quantity(value=axis.values[channel], unit=axis.unit),
         planes=tuple(planes)), arrays
-
-
-def _range(
-        seen: _Seen, kind: ArrayKind, name: str,
-        measure: Callable[[np.ndarray], tuple[float, float] | None]
-) -> tuple[float, float] | None:
-    """Return a range of the values of a cube, measured once."""
-    found = seen.cubes.measured(
-        (name, seen.item, kind),
-        lambda: np.array(measure(seen.kinds[kind].values) or ()))
-    return (float(found[0]), float(found[1])) if found.size else None
 
 
 def _spectra(seen: _Seen, request: SpectraRequest) -> _View:
@@ -454,9 +439,8 @@ def _moments_of(
                 signal.noise(cube)[part], method)
         return moments_of(values, channels.velocities, mask, method)
 
-    return seen.cubes.measured((
-        'moments', seen.item, kind, signal.key, channels.key, method),
-        measure)
+    return cube.measures.get(
+        ('moments', signal.key, channels.key, method), measure)
 
 
 def _is_compared(kind: ArrayKind, cube: Cube, signal: _Signal) -> bool:
