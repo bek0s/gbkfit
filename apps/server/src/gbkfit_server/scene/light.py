@@ -229,7 +229,7 @@ class _Measure:
             widths, width_unit = _channel_widths(observation, unit)
             self._factor = self._factor * widths
             unit = unit * width_unit
-        self.unit = str(unit)
+        self.unit = gbkfit.units.format_unit(unit)
 
     def __call__(self, model: HostModelData) -> float:
         """Return the flux of a model (0 of pixels without a value)."""

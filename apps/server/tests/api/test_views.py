@@ -67,6 +67,8 @@ def test_the_views_of_a_call_are_answered_in_their_order(client, root):
     assert whole['spectra'][0]['values'] == [0, 0, 12, 0, 0]
     assert [x['array'] for x in maps['maps']] == [
         '4/data/moment0', '4/data/moment1']
+    assert [x['unit'] for x in maps['maps']] == [
+        'Jy km beam-1 s-1', 'km s-1']
     np.testing.assert_allclose(arrays['4/data/moment0'], 10)
     np.testing.assert_allclose(arrays['4/data/moment1'], 20)
     assert arrays[cut['diagrams'][0]['array']].shape == (

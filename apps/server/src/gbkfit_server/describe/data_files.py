@@ -237,7 +237,7 @@ def _array(
             FileAxis(ctype=ctype, cunit=cunit)
             for ctype, cunit in zip(
                 hdu.axes[::-1], hdu.axis_units[::-1], strict=True)),
-        unit=_readable_unit(hdu.unit),
+        unit=None if hdu.unit is None else _readable_unit(hdu.unit),
         pixel_scale=pixel_scale,
         sky=None if coords is None or pixel_scale is None else SkyFrame(
             reference_pixel=(coords.rpix[0], coords.rpix[1]),
@@ -284,18 +284,18 @@ def _spectral(
     Return what the spectral axis of an array is, or what velocities are
     in one without (see DataArray).
     """
+    def unit() -> str:
+        return _readable_unit(reading.spectral.unit or hdu.axis_units[-1])
     known = None if hdu.coords is None else hdu.coords.spectral
     if hdu.spectral_quantity in ('wavelength', 'frequency'):
         return SpectralCoordinates(
-            quantity=hdu.spectral_quantity, convention=None,
-            unit=reading.spectral.unit or hdu.axis_units[-1],
+            quantity=hdu.spectral_quantity, convention=None, unit=unit(),
             medium=hdu.spectral_medium,
             frame=None if known is None else known.frame,
             rest=None if known is None or known.rest is None
             else readable_rest(known.rest))
     if hdu.spectral_quantity == 'velocity':
-        return velocities_of(
-            known, reading.spectral.unit or hdu.axis_units[-1])
+        return velocities_of(known, unit())
     return None if known is None else velocities_of(known)
 
 
@@ -350,14 +350,12 @@ def _description(
         path, spectral=spectral, unit=unit, stated=stated, plane=plane)
 
 
-def _readable_unit(text: str | None) -> str | None:
+def _readable_unit(text: str) -> str:
     """
-    Return the unit of the values of an array (BUNIT, as its header
-    writes it, e.g. Jy/beam.km/s) as gbkfit writes it (e.g. Jy km
-    beam-1 s-1), or as written if it is not a unit.
+    Return a unit that a header writes (e.g. Jy/beam.km/s) as gbkfit
+    writes it (e.g. Jy km beam-1 s-1), or as written if it is not a
+    unit.
     """
-    if text is None:
-        return None
     try:
         return gbkfit.units.format_unit(gbkfit.units.parse_unit(text))
     except ValueError:

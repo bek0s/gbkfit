@@ -11,6 +11,7 @@ import numpy as np
 
 from gbkfit import prep
 from gbkfit.analysis import pv_diagram
+from gbkfit.units import format_unit, parse_unit
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Quantity, Series, Unit
 from gbkfit_server.scene.axes import KMS, SpectralAxis
@@ -465,7 +466,8 @@ def _is_compared(kind: ArrayKind, cube: Cube, signal: _Signal) -> bool:
 def _moment_unit(name: MomentName, unit: Unit) -> Unit:
     """Return the unit of a moment map of a cube of values of a unit."""
     if name == 'moment0':
-        return None if unit is None else f'{unit} {KMS}'.lstrip()
+        return None if unit is None \
+            else format_unit(parse_unit(f'{unit} {KMS}'))
     return KMS if name in ('moment1', 'moment2') else ''
 
 

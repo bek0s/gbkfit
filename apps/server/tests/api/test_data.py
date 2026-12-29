@@ -52,6 +52,8 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert [axis['ctype'] for axis in array['axes']] == [
         'VRAD', 'DEC--TAN', 'RA---TAN']
     assert array['pixel_scale'] == pytest.approx([1, 1])
+    # The unit of its axis, m/s, as every unit is written
+    assert array['spectral']['unit'] == 'm s-1'
     assert array['velocities']['width'] == pytest.approx(10)
     assert array['beam'] == pytest.approx(dict(bmaj=3, bmin=2, bpa=30))
     assert array['rms'] == 0.002

@@ -159,8 +159,8 @@ def test_a_flux_has_the_unit_of_the_light(observation, expected, unit):
     [data] = [item.data for item in plan.model_h(values)[0].values()]
     assert result.total == pytest.approx(
         data.sum(dtype=float) * expected, rel=1e-6)
-    assert gbkfit.units.parse_unit(result.unit) \
-        == gbkfit.units.parse_unit(unit)
+    assert result.unit == gbkfit.units.format_unit(
+        gbkfit.units.parse_unit(unit))
     [part] = result.parts
     assert part.flux == pytest.approx(result.total)
     assert part.unattenuated_flux is None

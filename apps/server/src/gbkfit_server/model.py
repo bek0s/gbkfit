@@ -48,7 +48,8 @@ type OptionPath = tuple[str | int, ...]
 
 type Time = AwareDatetime
 
-# A unit: '' of a number without one, null if it is not known
+# A unit, as gbkfit.units.format_unit writes it: '' of a number without
+# one, null if it is not known
 type Unit = str | None
 
 # Numbers in a row, null where there is none

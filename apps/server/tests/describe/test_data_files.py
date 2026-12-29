@@ -83,7 +83,7 @@ def test_an_array_is_in_the_order_of_numpy_with_its_axes(root):
         == pytest.approx((100, 124, 4))
     assert velocities.nchannels == 7
     # What the header writes, in its unit
-    assert array.spectral.unit == 'm/s'
+    assert array.spectral.unit == 'm s-1'
     assert array.header_range == pytest.approx((1e5, 1.24e5))
 
 
