@@ -3,10 +3,7 @@ The logs of the runs, which the tasks of the library write (see
 gbkfit.tasks), read as they grow.
 """
 
-import datetime
 import re
-
-from pydantic import NaiveDatetime
 
 from gbkfit_server.model import Model
 
@@ -27,10 +24,11 @@ _HEAD = re.compile(
 
 class LogLine(Model):
     """A message of a log, which can be of several lines."""
-    time: NaiveDatetime | None
+    time: str | None
     """
-    As the clock of the machine that ran it said; null: it goes on with
-    the message before it, or is of no log.
+    By the clock of the machine that ran it, whose zone the log does not
+    tell: `2026-12-28 17:48:48`; null: it goes on with the message
+    before it, or is of no log.
     """
     level: str
     """E.g. 'warning'; empty without a time."""
@@ -85,5 +83,5 @@ def _line_of(text: str) -> LogLine:
         return LogLine(time=None, level='', message=text, source='')
     time, process, level, place, message = head.groups()
     return LogLine(
-        time=datetime.datetime.fromisoformat(time), level=level.lower(),
+        time=time, level=level.lower(),
         message=message + newline + rest, source=f'{process} · {place}')

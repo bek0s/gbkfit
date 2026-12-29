@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { LogLine } from '@/shared/api/contract';
 import { joined, timesOf } from './log';
 
-const line = (message: string, time: string | null = '2026-12-28T21:21:06'): LogLine => ({
+const line = (message: string, time: string | null = '2026-12-28 21:21:06'): LogLine => ({
   time,
   level: time === null ? '' : 'info',
   message,

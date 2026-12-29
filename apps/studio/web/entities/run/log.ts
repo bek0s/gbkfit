@@ -13,6 +13,5 @@ export function joined(before: Log, next: Log): Log {
 
 /** When a line was written, in full and by the hour ('' of one that does not say). */
 export function timesOf({ time }: LogLine): { full: string; hour: string } {
-  const [day, hour] = (time ?? '').split('T');
-  return hour === undefined ? { full: '', hour: '' } : { full: `${day} ${hour}`, hour };
+  return { full: time ?? '', hour: time?.split(' ')[1] ?? '' };
 }

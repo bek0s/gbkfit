@@ -194,7 +194,7 @@ def test_a_log_is_read_as_it_grows(client, root):
         first = get(client, what='/log').json()
         [line] = first['lines']
         assert line == dict(
-            time='2026-12-28T21:21:06', level='info',
+            time='2026-12-28 21:21:06', level='info',
             message='result:\nchi2: 12',
             source='Main(3):Thread(4) · gbkfit.fit:fit:50')
         with file.open('a', encoding='utf-8') as log:
@@ -204,7 +204,7 @@ def test_a_log_is_read_as_it_grows(client, root):
         assert [(line['time'], line['level'], line['message'])
                 for line in second['lines']] == [
             (None, '', '  incl: 40'),
-            ('2026-12-28T21:21:06', 'warning', 'slow\n')]
+            ('2026-12-28 21:21:06', 'warning', 'slow\n')]
         assert get(client, what='/log', after=second['end']).json() == dict(
             lines=[], end=second['end'])
     whole = get(client, what='/log').json()

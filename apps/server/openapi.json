@@ -7317,15 +7317,14 @@
           "time": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Time",
-            "description": "As the clock of the machine that ran it said; null: it goes on with\nthe message before it, or is of no log."
+            "description": "By the clock of the machine that ran it, whose zone the log does not\ntell: `2026-12-28 17:48:48`; null: it goes on with the message\nbefore it, or is of no log."
           },
           "level": {
             "type": "string",
