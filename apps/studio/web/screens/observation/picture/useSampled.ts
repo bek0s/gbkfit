@@ -15,15 +15,21 @@ export interface Sampled {
 }
 
 export function useSampled(sampling: ObservationSampling | undefined): Sampled {
-  const field = useLast(useMemo(() => fieldOf(sampling), [sampling])) ?? null;
-  const inRegions = useLast(useMemo(() => inRegionsOf(sampling), [sampling])) ?? null;
-  const slit = useLast(sampling?.slit ?? undefined) ?? null;
-  const channels = useLast(sampling?.channels ?? undefined) ?? null;
-  return useMemo(() => ({ field, slit, inRegions, channels }), [field, slit, inRegions, channels]);
+  const isKnown = sampling !== undefined && fieldOf(sampling) !== null;
+  const last = useLast(isKnown ? sampling : undefined);
+  return useMemo(
+    () => ({
+      field: fieldOf(last),
+      slit: last?.slit ?? null,
+      inRegions: inRegionsOf(last) ?? null,
+      channels: last?.channels ?? null,
+    }),
+    [last],
+  );
 }
 
-function fieldOf(sampling: ObservationSampling | undefined): Sampled['field'] | undefined {
+function fieldOf(sampling: ObservationSampling | undefined): Sampled['field'] {
   const { field, slit } = sampling ?? {};
   if (field) return field;
-  return slit ? { centre: slit.centre, size: [slit.length, slit.length], pixels: null } : undefined;
+  return slit ? { centre: slit.centre, size: [slit.length, slit.length], pixels: null } : null;
 }
