@@ -1,7 +1,9 @@
 // The view of the spectra of the regions of an observation on a board (see
-// Board): a plot of each, some at a time if they are many.
+// Board): a plot of each, some at a time if they are many, from the one
+// whose number is typed.
 import { useState } from 'react';
 import { PictureName } from '../../components/MapPanel';
+import { NumberInput } from '../../components/ui/rows';
 import { Stepper } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useArrays } from './MapViews';
@@ -23,7 +25,8 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
   const velocities = models[0].observed.velocities ?? null;
   const [data, error, ...values] = useArrays([first.data, first.error, ...items.map((item) => item.model)], picturedOf(models));
   const [hover, setHover] = useState<{ region: number; channel: number } | null>(null);
-  const start = Math.min(marks.region, Math.floor((nregions - 1) / MOST) * MOST);
+  const start = Math.min(marks.region, nregions - 1);
+  const showFrom = (region: number) => onMarks({ region: Math.min(Math.max(region, 0), nregions - 1) });
   const shown = Array.from({ length: Math.min(nregions - start, MOST) }, (_, k) => start + k);
   const spectrumOf = (array: Float32Array, region: number) => Array.from({ length: nchannels }, (_, c) => (Number.isFinite(array[c * nregions + region]) ? array[c * nregions + region] : null));
   const at = (array: Float32Array | undefined) => (array && hover ? array[hover.channel * nregions + hover.region] : undefined);
@@ -33,11 +36,17 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
       <BoardBar>
         {nregions > MOST && (
           <Stepper
-            text={`Regions ${start + 1}–${start + shown.length} of ${nregions}`}
+            text={
+              <label className="tool-value">
+                Regions
+                <NumberInput value={start + 1} label="The number of the first region shown" settled onChange={(number) => showFrom(Math.round(number) - 1)} />
+                to {start + shown.length} of {nregions}
+              </label>
+            }
             before="The regions before"
             after="The regions after"
-            onBefore={start > 0 ? () => onMarks({ region: start - MOST }) : undefined}
-            onAfter={start + MOST < nregions ? () => onMarks({ region: start + MOST }) : undefined}
+            onBefore={start > 0 ? () => showFrom(start - MOST) : undefined}
+            onAfter={start + MOST < nregions ? () => showFrom(start + MOST) : undefined}
           />
         )}
       </BoardBar>

@@ -241,7 +241,7 @@ const StepSign = ({ path }: { path: string }) => (
 
 // One of many in a row (e.g. a channel), with what steps to the one before
 // and the one after
-export function Stepper({ text, before, after, onBefore, onAfter }: { text: string; before: string; after: string; onBefore?: () => void; onAfter?: () => void }) {
+export function Stepper({ text, before, after, onBefore, onAfter }: { text: ReactNode; before: string; after: string; onBefore?: () => void; onAfter?: () => void }) {
   return (
     <span className="stepper">
       <ToolButton label={before} disabled={!onBefore} onClick={() => onBefore?.()}>
