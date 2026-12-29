@@ -128,6 +128,7 @@ export function LensScreen({ name }: { name: string }) {
               <LensPicture
                 view={view}
                 note={drawing.note}
+                isLate={drawing.isLate}
                 onZoom={drawing.zoom}
                 onFit={drawing.fit}
                 source={drawing.source}

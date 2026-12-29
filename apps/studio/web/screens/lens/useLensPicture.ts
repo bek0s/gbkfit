@@ -1,4 +1,3 @@
-import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import type { Source } from '@/entities/lens/deflection';
 import type { DescribedLens } from '@/entities/lens/params';
@@ -9,8 +8,6 @@ import type { Point } from '@/shared/api/contract';
 import { nextField } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import type { PictureNote } from './picture/LensPicture';
-
-const SETTLE_MS = 80;
 
 // The points across the field that the lens is worked out at
 const SIZE = 96;
@@ -67,18 +64,17 @@ export function useLensPicture({
       hidden: piecesOf(of).flatMap((piece, i) => (hidden.has(pieceName(piece)) ? [i] : [])),
     };
   }, [described, isBare, properties, hidden]);
-  const [asked] = useDebouncedValue(shown, SETTLE_MS);
   const drawing = useLensDrawing(
-    asked && {
+    shown && {
       project,
-      ...asked,
+      ...shown,
       size: SIZE,
       ...(frame && { half_width: frame.half, centre: frame.centre }),
     },
   );
   // The last one stays while the next comes, and while the lens cannot be drawn
   const { data: last, error } = useLastAnswer(drawing);
-  const view = useLast(bare ?? (asked ? last : undefined));
+  const view = useLast(bare ?? (shown ? last : undefined));
 
   // The field fitted is kept, and the source is brought into its source plane
   const fitted = frame === null && drawing.data ? drawing.data : null;
@@ -109,6 +105,7 @@ export function useLensPicture({
   return {
     view,
     note: note(),
+    isLate: shown !== null && drawing.isLate,
     source,
     setSource,
     // How far it reaches from the origin, arcsec

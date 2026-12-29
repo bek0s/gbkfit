@@ -34,6 +34,7 @@ export interface PictureNote {
 export function LensPicture({
   view,
   note,
+  isLate,
   onZoom,
   onFit,
   source,
@@ -48,6 +49,8 @@ export function LensPicture({
   // What it draws; undefined: nothing yet
   view: LensDrawing | undefined;
   note: PictureNote | null;
+  // Whether it is seen to be behind the lens as it is
+  isLate: boolean;
   onZoom: (isWider: boolean) => void;
   // Fits the field to the lens again
   onFit: () => void;
@@ -71,7 +74,7 @@ export function LensPicture({
     if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) onClearPick();
   });
   return (
-    <Picture label="The picture of the lens" stale={note?.isBad}>
+    <Picture label="The picture of the lens" stale={note?.isBad || isLate}>
       <ViewTabs label="What the image plane shows" items={MODES} value={mode} onChange={setMode} />
       <ToolBar
         end={
