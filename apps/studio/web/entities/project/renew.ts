@@ -66,26 +66,34 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
     renewDrafts(client, project, folder);
   }
   if (changed.some(({ folder }) => folder !== 'setups' && folder !== 'comparisons'))
-    renewSetups(client);
+    renewSetupCurves(client);
   // (the runs of a fit renamed are of its new name)
   if (gone.some(({ folder }) => folder === 'setups')) ask(runsKey(project));
 }
 
-// The setups described anew, and their curves, as a piece that they may name
-// changed: their keys have their options alone, not those of their pieces.
-// Those on the screen are asked again, the others forgotten, so that none
-// shows the old values first
-function renewSetups(client: QueryClient): void {
-  for (const view of ['setup', 'setup-curves']) {
-    const queryKey = keys.view(view);
-    client.removeQueries({ queryKey, type: 'inactive' });
-    void client.invalidateQueries({ queryKey });
-  }
+// The curves of setups drawn anew, as a piece that they may name changed: their
+// keys have their options alone, not those of their pieces. Those on the screen
+// are asked again, the others forgotten, so that none shows the old values first
+function renewSetupCurves(client: QueryClient): void {
+  const queryKey = keys.view('setup-curves');
+  client.removeQueries({ queryKey, type: 'inactive' });
+  void client.invalidateQueries({ queryKey });
 }
 
 // The folders of the pieces that what the server works out of a draft reads (see
 // draftQuery), by its path, if it reads any: those that the draft names, itself by
 // its name, and the setups for the lines that they declare
+const OF_SETUP: PieceFolder[] = [
+  'galaxies',
+  'lenses',
+  'observations',
+  'psfs',
+  'lsfs',
+  'noise',
+  'datasets',
+  'fitters',
+  'params',
+];
 const OF_OBSERVATION: PieceFolder[] = [
   'observations',
   'psfs',
@@ -95,8 +103,11 @@ const OF_OBSERVATION: PieceFolder[] = [
   'setups',
 ];
 const READ: Partial<Record<DraftPath, PieceFolder[]>> = {
+  '/descriptions/setup': OF_SETUP,
   '/descriptions/observation': OF_OBSERVATION,
   '/renders/regions': OF_OBSERVATION,
+  '/descriptions/galaxy': ['setups'],
+  '/descriptions/galaxy-values': ['setups'],
   '/descriptions/dataset-sampling': ['datasets'],
   '/renders/dataset-thumbnail': ['datasets'],
 };

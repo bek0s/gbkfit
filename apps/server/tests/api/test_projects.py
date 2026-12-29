@@ -14,7 +14,7 @@ from gbkfit_server.workspace.projects import (
 from gbkfit_server.workspace.workspace import Workspace
 
 import pieces
-from answers import names_in
+from answers import described, names_in
 from builders import make_older, write_data, write_run
 
 
@@ -104,8 +104,8 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     def problems(project):
         galaxy = pieces.read(
             client, 'galaxies', 'cloudy', project).json()['content']
-        return client.post('/api/v1/parameters', json=dict(
-            project=project, galaxy=galaxy)).json()['problems']
+        return described(
+            client, 'galaxy', galaxy, project=project)['problems']
 
     def migrated():
         return client.post('/api/v1/migrations', json=dict(project='study'))

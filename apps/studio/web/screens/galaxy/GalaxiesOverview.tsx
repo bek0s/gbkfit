@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { distanceOf } from '@/entities/galaxy/distance';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
+import { useGalaxyDescription } from '@/entities/galaxy/queries';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';
@@ -30,8 +31,6 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { useGalaxyParameters } from '@/shared/api/queries';
-import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { pieceColour } from '@/shared/ui/sheet/Piece';
 import { NumberCell } from '@/shared/ui/table/Table';
@@ -99,10 +98,10 @@ function GalaxyRow({
   const types = useLibrary().data?.component_types;
   const options = piece?.content;
   const properties = piece?.values ?? {};
-  const description = useGalaxyParameters(project, options);
+  const description = useGalaxyDescription(options ? { project, content: options } : null);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;
-  const problems = described ? (description.data.problems as Problem[]) : [];
+  const problems = described ? description.data.problems : [];
   const none = <NoValue reading={options === undefined} />;
   // (of what the library says: while it is to come; none if it failed)
   const later = <NoValue reading={!description.isError} />;

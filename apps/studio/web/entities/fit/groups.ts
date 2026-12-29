@@ -6,14 +6,13 @@ import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { asList, titled, type Defs, type Options } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
 import { settingOf, type Setting } from '@/entities/parameter/setting';
-import type { ResultValue, SetupParamInfo } from '@/shared/api/contract';
+import type { ResultValue, SetupParameter } from '@/shared/api/contract';
 import { inSentence } from '@/shared/lib/format';
 import { itemsOf } from './recipe/items';
 
-// A parameter of the setup, as the server describes it (see SetupInfo):
-// owner, the option of the setup that makes it (e.g. ['galaxies', 0,
-// 'components', 1])
-export type SetupParam = SetupParamInfo;
+// A parameter of the setup, as the server describes it: owner, the option
+// of the setup that makes it (e.g. ['galaxies', 0, 'components', 1])
+export type SetupParam = SetupParameter;
 
 // A group of parameters, or of their values: what makes them (e.g. a
 // component of a galaxy), by its name and what it is

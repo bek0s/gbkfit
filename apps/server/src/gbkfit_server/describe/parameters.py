@@ -7,70 +7,68 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from pydantic import BaseModel
-
 from gbkfit.config import ConfigError
 from gbkfit.model import Galaxy
 from gbkfit.observation import ObservationGroup
 from gbkfit.params import ParamDesc, ParamSpace
+from gbkfit.units import format_unit
+from gbkfit_server.model import Model, OptionPath, Unit
 
 
 __all__ = [
-    'ParamInfo',
-    'RangeInfo',
-    'param_info',
-    'param_values'
+    'Parameter',
+    'ValidRange',
+    'param_values',
+    'parameter_of'
 ]
 
 
-class RangeInfo(BaseModel):
-    """
-    The valid range of a parameter (see gbkfit's ValidRange): its ends
-    (none where it has none) and whether each is out of it (exclusive).
-    """
+class ValidRange(Model):
+    """The values that a parameter can have."""
     min: float | None
+    """null: no limit."""
     max: float | None
+    """null: no limit."""
     min_exclusive: bool
+    """Whether it cannot have the least itself."""
     max_exclusive: bool
 
 
-class ParamInfo(BaseModel):
-    """
-    A parameter of a piece (see gbkfit's ParamDesc): its name, its title
-    and description, its number of elements, default, unit, valid range
-    and period, and the option of the piece that makes it, as a path
-    (e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners).
-    """
+class Parameter(Model):
+    """A parameter of a galaxy, a lens or a setup."""
     name: str
     title: str | None
-    desc: str | None
+    description: str | None
     size: int
+    """Its number of elements."""
     default: float | None
-    unit: str | None
-    range: RangeInfo
+    """Of each element; null: none."""
+    unit: Unit
+    valid_range: ValidRange
     period: float | None
-    owner: list[str | int]
+    """null: its values do not repeat."""
+    owner: OptionPath
+    """The option that makes it."""
 
 
-def param_info(
-        name: str, desc: ParamDesc, owner: Sequence[str | int]
-) -> dict[str, Any]:
+def parameter_of(
+        name: str, description: ParamDesc, owner: Sequence[str | int]
+) -> Parameter:
     """
-    Return a parameter of a piece as the API gives it (see ParamInfo):
-    by its name, its description and the option of the piece that makes
-    it.
+    Return a parameter by its name, of its description by the library
+    and the option that makes it.
     """
-    valid = desc.valid_range()
-    return dict(
-        name=name, title=desc.title(), desc=desc.desc(), size=desc.size(),
-        default=desc.default(),
-        unit=None if desc.unit() is None else str(desc.unit()),
-        range=dict(
+    valid, unit = description.valid_range(), description.unit()
+    return Parameter(
+        name=name, title=description.title(), description=description.desc(),
+        size=description.size(), default=description.default(),
+        unit=None if unit is None else format_unit(unit),
+        valid_range=ValidRange(
             min=valid.min if math.isfinite(valid.min) else None,
             max=valid.max if math.isfinite(valid.max) else None,
             min_exclusive=valid.min_exclusive,
             max_exclusive=valid.max_exclusive),
-        period=desc.period(), owner=list(owner))
+        period=description.period(), owner=tuple(owner))
 
 
 def param_values(

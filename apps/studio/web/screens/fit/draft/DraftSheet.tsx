@@ -8,7 +8,7 @@ import type { SetupParam } from '@/entities/fit/groups';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import type { Options } from '@/entities/library/schema';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
-import type { useSetupDescription } from '@/shared/api/queries';
+import type { SetupDescription } from '@/shared/api/contract';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { useProblemReveal } from '@/shared/ui/state/ProblemsProvider';
@@ -38,7 +38,7 @@ export function DraftSheet({
   params: SetupParam[];
   // (as the library last described the recipe, and whether that is of the
   // recipe as it is)
-  description: ReturnType<typeof useSetupDescription>['data'];
+  description: SetupDescription | undefined;
   isDescribed: boolean;
   startChi2: number | null;
   shared: SharedChanges | null;

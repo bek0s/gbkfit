@@ -17,7 +17,7 @@
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useChangeTexts, useSharedChanges } from '@/entities/fit/changedSince';
-import { useFitterDescription } from '@/entities/fit/queries';
+import { useFitterDescription, useSetupDescription } from '@/entities/fit/queries';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
@@ -26,7 +26,7 @@ import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject, useReferences } from '@/entities/project/queries';
+import { useProject, useReferences } from '@/entities/project/queries';
 import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
 import { hasConverged, hasResult, nameOf, signOf, type FittedRun } from '@/entities/run/states';
 import {
@@ -44,7 +44,6 @@ import {
 } from '@/features/blocks/BlockTable';
 import { fitterOptionsText } from '@/features/options/fitterOptions';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
-import { useSetupDescription } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { IconButton } from '@/shared/ui/button/IconButton';
@@ -135,9 +134,8 @@ function FitRow({
   focus,
   onValues,
 }: { project: string; defs: Defs | undefined; fitters: string[] } & TableRow) {
-  const path = useBlockPath(project, 'setups', name);
   const setup = usePiece(project, 'setups', name).data?.content;
-  const described = useSetupDescription(path, setup);
+  const described = useSetupDescription(setup ? { project, name, content: setup } : null);
   const problems = (described.data?.problems ?? []) as Problem[];
   const known = useRunsOf(project, name);
   const runs = known ?? NO_RUNS;
@@ -199,7 +197,7 @@ function FitRow({
   const refusal =
     shared !== null && shared.changed.length > 0
       ? `its data or its model changed since ${shared.since}`
-      : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
+      : (described.data?.fit_problem ?? deviceRefusal(options, devices));
   const failed = (submit.error ?? stop?.error ?? resume?.error ?? endPause.error)?.message;
   const number = (least: Lowest | null, merit: Merit, text: (v: number) => string) => {
     if (least === null) return <NoValue reading={known === undefined} />;

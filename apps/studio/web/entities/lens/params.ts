@@ -1,8 +1,14 @@
 // The parameters of the pieces of a lens, as the library describes them.
 import type { Options } from '@/entities/library/schema';
 import { settingOf } from '@/entities/parameter/setting';
-import type { LensParamInfo } from '@/shared/api/contract';
+import type { LensParameter } from '@/shared/api/contract';
 import { pieceName, piecesOf } from './pieces';
+
+// The parameters of a lens, and the options that they are of
+export interface DescribedLens {
+  of: Options;
+  parameters: LensParameter[];
+}
 
 // The name of a parameter of a piece in its lens, as the library names it, e.g.
 // main_theta_e
@@ -13,8 +19,8 @@ export const paramName = (piece: string, key: string): string => `${piece}_${key
 // by name, or by place for a piece renamed since, and named for the piece as it is
 export function paramsByPiece(
   pieces: Options[],
-  described: { parameters: LensParamInfo[]; of: Options } | undefined,
-): Map<string, LensParamInfo[]> {
+  described: DescribedLens | undefined,
+): Map<string, LensParameter[]> {
   const before = piecesOf(described?.of ?? {}).map(pieceName);
   const now = pieces.map(pieceName);
   const placeBefore = (name: string, i: number) => {
@@ -31,7 +37,7 @@ export function paramsByPiece(
 }
 
 // The value of a parameter, its default if it has none
-export function valueOf(param: LensParamInfo, properties: Options): number {
+export function valueOf(param: LensParameter, properties: Options): number {
   const setting = settingOf(properties, param);
   return ('values' in setting ? setting.values[0] : undefined) ?? param.default ?? 0;
 }

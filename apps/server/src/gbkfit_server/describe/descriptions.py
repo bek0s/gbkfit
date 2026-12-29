@@ -10,13 +10,18 @@ from gbkfit.config import TypedParser
 from gbkfit.fitting import fitter_parser
 from gbkfit.model import LineCatalogue
 from gbkfit.observation import noise_parser
+from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Options, Problems
 from gbkfit_server.scene.responses import LSFChannels
 from gbkfit_server.workspace.drafts import (
     Draft,
+    GalaxyDraft,
     ObservationDraft,
     PieceOrOptions,
+    SetupDraft,
 )
+from gbkfit_server.workspace.piece_files import piece_file, setup_file
+from gbkfit_server.workspace.reader import piece_options
 from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -26,12 +31,14 @@ from .dataset_sampling import (
     dataset_sampling,
 )
 from .datasets import dataset_problems, dataset_value_problems
+from .galaxies import GalaxyDescription, describe_galaxy, galaxy_value_problems
 from .instruments import (
     LSFDescription,
     PSFDescription,
     describe_lsf,
     describe_psf,
 )
+from .lenses import LensDescription, describe_lens
 from .observations import (
     ObservationDescription,
     Regions,
@@ -39,6 +46,7 @@ from .observations import (
     draw_regions,
 )
 from .problems import loaded
+from .setups import SetupDescription, describe_setup
 
 
 __all__ = [
@@ -60,6 +68,32 @@ class Descriptions:
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
         self._lines = SetupLines()
+
+    def galaxy(self, draft: Draft) -> GalaxyDescription:
+        """Describe a galaxy."""
+        project = self._workspace.open_project(draft.project)
+        return describe_galaxy(
+            draft.content, project.path, self._lines.of(project))
+
+    def galaxy_values(self, draft: GalaxyDraft) -> Problems:
+        """
+        Return the problems of the values of a galaxy.
+
+        Raises
+        ------
+        Invalid
+            If the project has no galaxy of the name given.
+        """
+        project = self._workspace.open_project(draft.project)
+        with input_errors():
+            options = piece_options(project, 'galaxies', draft.content)
+        return galaxy_value_problems(
+            options, project.path, self._lines.of(project), draft.values)
+
+    def lens(self, draft: Draft) -> LensDescription:
+        """Describe a lens."""
+        self._workspace.open_project(draft.project)
+        return describe_lens(draft.content)
 
     def observation(self, draft: ObservationDraft) -> ObservationDescription:
         """
@@ -102,6 +136,15 @@ class Descriptions:
     def fitter(self, draft: Draft) -> Problems:
         """Return the problems of a fitter."""
         return self._problems(fitter_parser, draft)
+
+    def setup(self, draft: SetupDraft) -> SetupDescription:
+        """Describe a setup, saved or not."""
+        project = self._workspace.open_project(draft.project)
+        if draft.content is None:
+            return describe_setup(setup_file(project, draft.name))
+        with input_errors():
+            file = str(piece_file(project, 'setups', draft.name))
+        return describe_setup(file, draft.content)
 
     def dataset(self, draft: Draft) -> Problems:
         """Return the problems of the files of a dataset."""

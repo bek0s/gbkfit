@@ -15,9 +15,6 @@ from pydantic import Field
 
 from gbkfit_server.background import Repeated
 from gbkfit_server.describe.descriptions import Descriptions
-from gbkfit_server.describe.galaxies import Galaxies
-from gbkfit_server.describe.lenses import Lenses
-from gbkfit_server.describe.setups import Setups
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model
@@ -54,7 +51,6 @@ from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
-from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -139,9 +135,6 @@ class Server:
     control : RunControl
     details : Details
     descriptions : Descriptions
-    galaxies : Galaxies
-    lenses : Lenses
-    setups : Setups
     recipes : Recipes
     exports : Exports
     renders : Renderer
@@ -175,9 +168,6 @@ class Server:
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
-        self.galaxies = Galaxies(self.workspace, SetupLines())
-        self.lenses = Lenses(self.workspace)
-        self.setups = Setups(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)
         self.evaluations = Evaluations(

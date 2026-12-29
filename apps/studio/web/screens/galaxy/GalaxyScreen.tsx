@@ -11,13 +11,14 @@ import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
+import { useGalaxyValuesDescription } from '@/entities/galaxy/queries';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { RenderLabel, useGalaxyCurves, useGalaxyValuesCheck } from '@/shared/api/queries';
+import { RenderLabel, useGalaxyCurves } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
@@ -88,7 +89,9 @@ function GalaxyPage({ name }: { name: string }) {
   // values of the parameters, as people read them, and its failure to
   // describe the galaxy, if it fails)
   const [settled] = useDebouncedValue(drawnProperties, 300);
-  const ofValues = useGalaxyValuesCheck(project, drawn?.options, settled).data;
+  const ofValues = useGalaxyValuesDescription(
+    drawn ? { project, content: drawn.options, values: settled } : null,
+  ).data?.problems;
   const problems = useMemo<Problem[]>(
     () => [
       ...draft.problems,

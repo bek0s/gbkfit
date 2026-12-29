@@ -2,28 +2,26 @@
 // galaxy's): their valid ranges, a value settled as it is set (wrapped
 // into its period, kept in its valid range), and a value dragged,
 // rounded.
-import type { RangeInfo } from '@/shared/api/contract';
+import type { ValidRange } from '@/shared/api/contract';
 
-// What a value is settled by: the valid range of its parameter (see the
-// server's RangeInfo), and its period, if it has one (e.g. a position
-// angle)
+// What a value is settled by: the valid range of its parameter, and its
+// period, if it has one (e.g. a position angle)
 interface Bounds {
-  range?: RangeInfo | null;
+  valid_range?: ValidRange | null;
   period?: number | null;
 }
 
-// A valid range, as the library's ValidRange: its ends (infinite where
-// it has none), and whether each is out of it (exclusive)
-interface ValidRange {
+// The ends of a valid range (infinite where it has none), and whether each
+// is out of it (exclusive)
+interface Ends {
   min: number;
   max: number;
   minExclusive: boolean;
   maxExclusive: boolean;
 }
 
-// A valid range of the server, its ends infinite where it has none;
-// none given, the whole line
-function validRange(range: RangeInfo | null | undefined): ValidRange {
+// (none given: the whole line)
+function endsOf(range: ValidRange | null | undefined): Ends {
   return {
     min: range?.min ?? -Infinity,
     max: range?.max ?? Infinity,
@@ -32,15 +30,15 @@ function validRange(range: RangeInfo | null | undefined): ValidRange {
   };
 }
 
-// The ends of a valid range (see validRange)
-export function rangeOf(range: RangeInfo | null | undefined): [number, number] {
-  const { min, max } = validRange(range);
+// The ends of a valid range (see endsOf)
+export function rangeOf(range: ValidRange | null | undefined): [number, number] {
+  const { min, max } = endsOf(range);
   return [min, max];
 }
 
 // The values of a valid range in words (e.g. '0 or more', 'above 0, to 90')
-export function rangeText(range: RangeInfo | null | undefined): string {
-  const { min, max, minExclusive, maxExclusive } = validRange(range);
+export function rangeText(range: ValidRange | null | undefined): string {
+  const { min, max, minExclusive, maxExclusive } = endsOf(range);
   const [from, to] = [Number.isFinite(min), Number.isFinite(max)];
   if (from && to)
     return minExclusive || maxExclusive
@@ -54,7 +52,7 @@ export function rangeText(range: RangeInfo | null | undefined): string {
 // Whether a value is one a parameter can take (in its valid range, off
 // an end the range leaves out: e.g. not 0 of '(0, inf)')
 export function isValid(value: number, bounds: Bounds): boolean {
-  const { min, max, minExclusive, maxExclusive } = validRange(bounds.range);
+  const { min, max, minExclusive, maxExclusive } = endsOf(bounds.valid_range);
   const above = minExclusive ? value > min : value >= min;
   const below = maxExclusive ? value < max : value <= max;
   return Number.isFinite(value) && above && below;
@@ -66,7 +64,7 @@ export function isValid(value: number, bounds: Bounds): boolean {
 export function settled(value: number, bounds: Bounds): number | null {
   const { period } = bounds;
   const wrapped = period ? ((value % period) + period) % period : value;
-  const [lo, hi] = rangeOf(bounds.range);
+  const [lo, hi] = rangeOf(bounds.valid_range);
   const kept = Math.min(Math.max(wrapped, lo), hi);
   return isValid(kept, bounds) ? kept : null;
 }
@@ -76,7 +74,7 @@ export function settled(value: number, bounds: Bounds): number | null {
 // '(0, inf)', by a step of 0.1): every value in it is one the parameter
 // can take, and a fit can try (as its range)
 export function spanIn(span: [number, number], bounds: Bounds, step: number): [number, number] {
-  const { min, max, minExclusive, maxExclusive } = validRange(bounds.range);
+  const { min, max, minExclusive, maxExclusive } = endsOf(bounds.valid_range);
   const lo = Math.max(span[0], min);
   const hi = Math.min(span[1], max);
   return [lo === min && minExclusive ? lo + step : lo, hi === max && maxExclusive ? hi - step : hi];

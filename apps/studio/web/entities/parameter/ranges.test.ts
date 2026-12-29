@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
+import { KMS } from '@/shared/lib/units';
 import { limitedSpan, limitsOf, naturalSpan, sliderReach, validRange } from './ranges';
 import { param, whole } from './testParam';
 
 test('the ranges of sliders stay within the valid ranges', () => {
   const right = { ...whole, min: 0, max: 90 };
-  expect(validRange(param('a', [], 1, { range: right }))).toEqual([0, 90]);
+  expect(validRange(param('a', [], 1, { valid_range: right }))).toEqual([0, 90]);
   expect(validRange(param('a', []))).toEqual([-Infinity, Infinity]);
-  const incl = sliderReach(param('incl', [], 1, { unit: 'deg', range: right }), 20);
+  const incl = sliderReach(param('incl', [], 1, { unit: 'deg', valid_range: right }), 20);
   expect([incl.min, incl.max]).toEqual([0, 90]);
   // Also without a valid range; beyond it at a value there, see naturalSpan
   const free = param('incl', [], 1, { unit: 'deg' });
@@ -20,18 +21,18 @@ test('the ranges of sliders stay within the valid ranges', () => {
   expect([logm.min, logm.max]).toEqual([9, 15]);
   // An end the range leaves out, a step in
   const positive = { ...whole, min: 0, min_exclusive: true };
-  const s = sliderReach(param('s', [], 1, { range: positive, default: 5 }), 20);
+  const s = sliderReach(param('s', [], 1, { valid_range: positive, default: 5 }), 20);
   expect([s.min, s.max, s.step]).toEqual([0.1, 20, 0.1]);
 });
 
 test('the span of a slider holds its value', () => {
-  const v = param('v', [], 1, { unit: 'km / s', range: { ...whole, min: 0 } });
+  const v = param('v', [], 1, { unit: KMS, valid_range: { ...whole, min: 0 } });
   expect(naturalSpan(v, 100, 20)).toEqual([0, 400]);
   expect(naturalSpan(v, 500, 20)).toEqual([0, 1000]);
 });
 
 test('the limits of a fit are those given, else those of the description', () => {
-  const incl = param('incl', [], 1, { unit: 'deg', range: { ...whole, min: 0, max: 90 } });
+  const incl = param('incl', [], 1, { unit: 'deg', valid_range: { ...whole, min: 0, max: 90 } });
   expect(limitsOf(incl, [null, null])).toEqual([0, 90]);
   expect(limitsOf(incl, [30, null])).toEqual([30, 90]);
   expect(limitsOf(param('a', []), [null, 5])).toEqual([null, 5]);

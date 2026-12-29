@@ -1,25 +1,27 @@
 """
-The routes of what the library says of options: of galaxies, lenses,
-observations, the parts they share, fitters and setups.
+The routes of what the library says of the pieces and the setups of
+projects, saved or as they are edited.
 """
 
-from typing import Any
-
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.describe.dataset_sampling import (
     DatasetSampling,
     DatasetSamplingRequest,
 )
-from gbkfit_server.describe.galaxies import GalaxyInfo
+from gbkfit_server.describe.galaxies import GalaxyDescription
 from gbkfit_server.describe.instruments import LSFDescription, PSFDescription
-from gbkfit_server.describe.lenses import LensInfo
+from gbkfit_server.describe.lenses import LensDescription
 from gbkfit_server.describe.observations import ObservationDescription
-from gbkfit_server.describe.setups import SetupInfo
-from gbkfit_server.model import Problem, Problems
-from gbkfit_server.workspace.drafts import Draft, ObservationDraft
+from gbkfit_server.describe.setups import SetupDescription
+from gbkfit_server.model import Problems
+from gbkfit_server.workspace.drafts import (
+    Draft,
+    GalaxyDraft,
+    ObservationDraft,
+    SetupDraft,
+)
 
 
 __all__ = [
@@ -30,75 +32,30 @@ __all__ = [
 router = APIRouter()
 
 
-class GalaxyRequest(BaseModel):
+@router.post('/descriptions/galaxy')
+def describe_galaxy(server: ServerDep, body: Draft) -> GalaxyDescription:
     """
-    A galaxy to describe: the project of its piece, and its options (its
-    files relative to the project).
+    Describe a galaxy: its parameters, and its problems. Of one with an
+    error, the parameters of its parts that have none.
     """
-    project: str
-    galaxy: dict[str, Any]
+    return server.descriptions.galaxy(body)
 
 
-class GalaxyValuesRequest(GalaxyRequest):
+@router.post('/descriptions/galaxy-values')
+def describe_galaxy_values(server: ServerDep, body: GalaxyDraft) -> Problems:
     """
-    A galaxy to check at the values of its parameters (numbers, or lists
-    of them for vectors; the defaults for those not given).
+    Return the problems of the options of a galaxy at the values of its
+    parameters (e.g. a largest height that cuts the density of a disk);
+    none of a galaxy or of values that are not valid, whose errors its
+    description and its renders say.
     """
-    properties: dict[str, Any] = {}
+    return server.descriptions.galaxy_values(body)
 
 
-class LensRequest(BaseModel):
-    """
-    A lens to describe: the project of its piece, and its options (its
-    files relative to the project).
-    """
-    project: str
-    lens: dict[str, Any]
-
-
-class SetupRequest(BaseModel):
-    """
-    A setup to describe: its path (of a project, relative to the
-    workspace) and its options (e.g. as it is edited, not saved yet).
-    """
-    path: str
-    setup: dict[str, Any]
-
-
-@router.post('/parameters')
-def galaxy_parameters(server: ServerDep, request: GalaxyRequest) -> GalaxyInfo:
-    """
-    Describe a galaxy of the options of a piece of a project, as the
-    library does without devices: the parameters it has, its problems,
-    and its scale.
-    """
-    return GalaxyInfo.model_validate(
-        server.galaxies.describe(request.project, request.galaxy),
-        from_attributes=True)
-
-
-@router.post('/galaxies/check-values')
-def check_galaxy_values(
-        server: ServerDep, request: GalaxyValuesRequest) -> list[Problem]:
-    """
-    Check the options of a galaxy of a piece of a project at the values
-    of its parameters (e.g. a largest height that cuts the density of a
-    disk): its problems, each at the path of its option (see gbkfit's
-    Galaxy.value_problems).
-    """
-    return server.galaxies.check_values(
-        request.project, request.galaxy, request.properties)
-
-
-@router.post('/lenses/describe')
-def lens_parameters(server: ServerDep, request: LensRequest) -> LensInfo:
-    """
-    Describe a lens of the options of a piece of a project: its
-    parameters (by the names of the lens) and its problems.
-    """
-    return LensInfo.model_validate(
-        server.lenses.describe(request.project, request.lens),
-        from_attributes=True)
+@router.post('/descriptions/lens')
+def describe_lens(server: ServerDep, body: Draft) -> LensDescription:
+    """Describe a lens: its parameters, and its problems."""
+    return server.descriptions.lens(body)
 
 
 @router.post('/descriptions/observation')
@@ -111,34 +68,6 @@ def describe_observation(
     them).
     """
     return server.descriptions.observation(body)
-
-
-@router.post('/descriptions/dataset')
-def describe_dataset(server: ServerDep, body: Draft) -> Problems:
-    """
-    Return the problems of the files of a dataset, from their headers
-    alone (e.g. errors of another shape than their data).
-    """
-    return server.descriptions.dataset(body)
-
-
-@router.post('/descriptions/dataset-values')
-def describe_dataset_values(server: ServerDep, body: Draft) -> Problems:
-    """
-    Return the problems of the values of a dataset, which are read, of
-    one whose files have none (e.g. a cube with a continuum).
-    """
-    return server.descriptions.dataset_values(body)
-
-
-@router.post('/descriptions/dataset-sampling')
-def describe_dataset_sampling(
-        server: ServerDep, body: DatasetSamplingRequest) -> DatasetSampling:
-    """
-    Return the options of an observation that samples as a dataset does,
-    with the PSF of the beam of its data.
-    """
-    return server.descriptions.dataset_sampling(body)
 
 
 @router.post('/descriptions/psf')
@@ -169,15 +98,39 @@ def describe_fitter(server: ServerDep, body: Draft) -> Problems:
     return server.descriptions.fitter(body)
 
 
-@router.post('/setups/describe')
-def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
+@router.post('/descriptions/setup')
+def describe_setup(server: ServerDep, body: SetupDraft) -> SetupDescription:
     """
-    Describe a setup of a project of the given options (e.g. as it is
-    edited), as the library does without devices: its parameters, each
-    with the properties its layers give it and the file of the layer
-    that does, its problems, and the errors of the data of each of its
-    observations, as its fits count them.
+    Describe a setup, as it is saved or as it is edited: its parameters,
+    each with what gives it its properties, what its observations sample
+    as a fit makes them, the errors of its data, and its problems.
     """
-    return SetupInfo.model_validate(
-        server.setups.describe(request.path, request.setup),
-        from_attributes=True)
+    return server.descriptions.setup(body)
+
+
+@router.post('/descriptions/dataset')
+def describe_dataset(server: ServerDep, body: Draft) -> Problems:
+    """
+    Return the problems of the files of a dataset, from their headers
+    alone (e.g. errors of another shape than their data).
+    """
+    return server.descriptions.dataset(body)
+
+
+@router.post('/descriptions/dataset-values')
+def describe_dataset_values(server: ServerDep, body: Draft) -> Problems:
+    """
+    Return the problems of the values of a dataset, which are read, of
+    one whose files have none (e.g. a cube with a continuum).
+    """
+    return server.descriptions.dataset_values(body)
+
+
+@router.post('/descriptions/dataset-sampling')
+def describe_dataset_sampling(
+        server: ServerDep, body: DatasetSamplingRequest) -> DatasetSampling:
+    """
+    Return the options of an observation that samples as a dataset does,
+    with the PSF of the beam of its data.
+    """
+    return server.descriptions.dataset_sampling(body)

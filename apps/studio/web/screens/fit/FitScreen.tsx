@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { runFileName } from '@/entities/comparison/comparison';
 import { inPlace, type SetupParam } from '@/entities/fit/groups';
 import { useEvaluation } from '@/entities/evaluation/queries';
+import { useSetupDescription } from '@/entities/fit/queries';
 import { itemsOf } from '@/entities/fit/recipe/items';
 import { withFitterOf, withValuesOf } from '@/entities/fit/recipe/ofRun';
 import { placesOf } from '@/entities/fit/recipe/places';
@@ -34,7 +35,6 @@ import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
 import type { AnyRun, SetupModel } from '@/shared/api/contract';
-import { useSetupDescription } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
 import { useLast } from '@/shared/lib/useLast';
@@ -75,7 +75,7 @@ export function FitScreen({ name }: { name: string }) {
 
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
-  const description = useSetupDescription(path, settled);
+  const description = useSetupDescription(settled ? { project, name, content: settled } : null);
   // (of a recipe that the library cannot set up, as they were before)
   const parameters = description.data?.parameters;
   const isDescribed =
@@ -223,7 +223,7 @@ export function FitScreen({ name }: { name: string }) {
                       isPending,
                       isStarting: submit.isPending || draft.saving,
                       failed: description.error?.message ?? null,
-                      refusal: description.data?.fit_refusal ?? noDevice,
+                      refusal: description.data?.fit_problem ?? noDevice,
                       onRun: () => void start().catch(() => undefined),
                     }}
                     onNewFit={() => make('setups', draft.options, name, true)}

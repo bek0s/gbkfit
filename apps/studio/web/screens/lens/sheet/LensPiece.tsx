@@ -14,7 +14,7 @@ import {
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
 import { ParamRow } from '@/features/parameters/ParamRow';
-import type { LensParamInfo } from '@/shared/api/contract';
+import type { LensParameter } from '@/shared/api/contract';
 import { fmt, inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
@@ -27,7 +27,7 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import type { PiecesView } from '../usePiecesView';
 
 interface ValuedParam {
-  param: LensParamInfo;
+  param: LensParameter;
   value: number;
 }
 
@@ -61,7 +61,7 @@ export function LensPiece({
   lensSource: unknown;
   view: PiecesView;
   onChange: (piece: Options) => void;
-  onValue: (param: LensParamInfo, value: number) => void;
+  onValue: (param: LensParameter, value: number) => void;
   onRename: (name: string) => void;
   onDuplicate: () => void;
   onRemove: () => void;

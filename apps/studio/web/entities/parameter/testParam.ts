@@ -8,11 +8,11 @@ export const whole = { min: null, max: null, min_exclusive: false, max_exclusive
 export const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
   name,
   title: null,
-  desc: null,
+  description: null,
   size,
   default: 1,
   unit: null,
-  range: whole,
+  valid_range: whole,
   period: null,
   owner,
   ...extra,

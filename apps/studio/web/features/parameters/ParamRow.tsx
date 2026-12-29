@@ -84,7 +84,7 @@ export function ParamRow({
   return (
     <Row
       label={title ?? name}
-      about={[param.desc, param.name].filter(Boolean).join('\n')}
+      about={[param.description, param.name].filter(Boolean).join('\n')}
       unit={unitText(param.unit)}
       note={note}
       current={current}
@@ -94,7 +94,7 @@ export function ParamRow({
             value={value}
             label={name}
             valid={(v) => isValid(v, param)}
-            allowed={rangeText(param.range)}
+            allowed={rangeText(param.valid_range)}
             onChange={set}
             onText={onText}
             onDone={again}

@@ -40,15 +40,15 @@ describe('the grid of an observation', () => {
 });
 
 describe('the errors of data', () => {
-  const none = { item: 'velocity', given: false, unit: 'km/s', unit_noise: true };
+  const none = { item: 'velocity', has_errors: false, unit: KMS, is_unit_noise: true };
 
   it('are said of each item, of several', () => {
-    const given = { item: 'flux', given: true, unit: 'Jy', unit_noise: false };
+    const given = { item: 'flux', has_errors: true, unit: 'Jy', is_unit_noise: false };
     expect(errorsText([given])).toBe('Of its dataset');
     expect(errorsText([given, none])).toBe('flux: of its dataset, velocity: none: 1 km/s each');
   });
 
   it('are none where the noise is fitted', () => {
-    expect(errorsText([{ ...none, unit_noise: false }])).toBe('None: its noise is fitted');
+    expect(errorsText([{ ...none, is_unit_noise: false }])).toBe('None: its noise is fitted');
   });
 });

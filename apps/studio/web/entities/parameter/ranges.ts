@@ -1,11 +1,12 @@
 // How far the values of a parameter go: its valid range, the span of its slider, and its
 // limits in a fit.
+import { KMS } from '@/shared/lib/units';
 import { rangeOf, spanIn } from '@/shared/lib/values';
 import type { Param } from './param';
 
 // The ends of the valid range of a parameter
 export function validRange(param: Param): [number, number] {
-  return rangeOf(param.range);
+  return rangeOf(param.valid_range);
 }
 
 // Where the values of a parameter usually are, by what it is: a period, as values are
@@ -17,7 +18,7 @@ function usualReach(param: Param, field: number): [number, number] {
   const start = param.default ?? 0;
   if (param.period) return [0, param.period];
   if (param.unit === 'deg') return [0, 90];
-  if (param.unit === 'km / s') return param.name.endsWith('vsys') ? [-500, 500] : about0(400);
+  if (param.unit === KMS) return param.name.endsWith('vsys') ? [-500, 500] : about0(400);
   if (param.unit === 'arcsec') return about0(field);
   // A logarithm, as log_m: a few decades about its default
   if (/(^|_)log_/.test(param.name)) return [start - 3, start + 3];

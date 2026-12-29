@@ -43,13 +43,13 @@ it('what is worked out of a draft is anew as a piece that it may name changes', 
   const content = { instrument: { psf: 'beam' } };
   const observation = draftQuery('/descriptions/observation', { project: 'study', content });
   const elsewhere = draftQuery('/descriptions/observation', { project: 'other', content });
-  const hidden = draftQuery('/descriptions/observation', { project: 'study', content: 'image' });
-  const psf = draftQuery('/descriptions/psf', { project: 'study', content });
+  const setup = draftQuery('/descriptions/setup', { project: 'study', name: 'fit', content });
+  const galaxy = draftQuery('/descriptions/galaxy', { project: 'study', content });
   await client.fetchQuery(projectQuery('study'));
   await Promise.all([
     client.fetchQuery(elsewhere),
-    client.fetchQuery(hidden),
-    client.fetchQuery(psf),
+    client.fetchQuery(setup),
+    client.fetchQuery(galaxy),
   ]);
   const stop = new QueryObserver(client, observation).subscribe(() => {});
   await vi.waitFor(() => expect(client.getQueryData(observation.queryKey)).toBeDefined());
@@ -60,7 +60,7 @@ it('what is worked out of a draft is anew as a piece that it may name changes', 
   stop();
   // That on the screen is asked again, that which is not is forgotten
   expect(asked).toEqual(['/descriptions/observation']);
-  expect(client.getQueryData(hidden.queryKey)).toBeUndefined();
+  expect(client.getQueryData(setup.queryKey)).toBeUndefined();
   expect(client.getQueryData(elsewhere.queryKey)).toBeDefined();
-  expect(client.getQueryData(psf.queryKey)).toBeDefined();
+  expect(client.getQueryData(galaxy.queryKey)).toBeDefined();
 });

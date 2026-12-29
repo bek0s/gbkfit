@@ -6,161 +6,108 @@ make as a whole (it has a problem) is described part by part, so that a
 problem in one part does not hide the parameters of the others.
 """
 
-import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from pydantic import BaseModel
-
+import gbkfit.setup
 from gbkfit.config import ConfigProblem, config_leaves
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
-from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.errors import MISTAKES
-from gbkfit_server.model import Problem
-from gbkfit_server.workspace.setup_lines import SetupLines
-from gbkfit_server.workspace.workspace import Workspace
+from gbkfit_server.model import Options, Problems
 
-from .parameters import ParamInfo, param_info, param_values
+from .parameters import Parameter, param_values, parameter_of
 from .problems import problem_of
 
 
 __all__ = [
-    'Galaxies',
     'GalaxyDescription',
-    'GalaxyInfo'
+    'describe_galaxy',
+    'galaxy_value_problems'
 ]
 
 
-class GalaxyInfo(BaseModel):
+class GalaxyDescription(Problems):
+    """What the library says of a galaxy."""
+    parameters: tuple[Parameter, ...]
+    """In the order of the library."""
+    is_whole: bool
     """
-    A galaxy as the library describes it (see Galaxies.describe): its
-    parameters, in its order, its problems ({severity, path, message};
-    paths in the galaxy), whether it was made as a whole (else its
-    parameters are those of its parts made on their own), the length
-    (kpc) of an arcsec at it, if its distance has no parameters (e.g.
-    from its redshift; in the default cosmology), and the indices of its
-    components that its mass moves (null if not made as a whole).
+    Whether it was made as a whole; else the parameters are those of its
+    parts that could be made on their own.
     """
-    parameters: list[ParamInfo]
-    problems: list[Problem]
-    whole: bool
     kpc_per_arcsec: float | None
-    moved_by_mass: list[int] | None
-
-
-@dataclasses.dataclass
-class GalaxyDescription:
     """
-    A galaxy as the library describes it: its parameters (their names,
-    titles and descriptions for people, sizes, defaults, units, valid
-    ranges and periods, and the paths of the options that make them in
-    the galaxy, see Galaxy.param_owners; in its order), its problems
-    (their severities, paths in the galaxy and messages), whether the
-    library made it as a whole (else its parameters are those of its
-    parts made on their own; see Galaxies.describe), the length (kpc) of
-    an arcsec at it, if its distance has no parameters (e.g. from its
-    redshift; in the default cosmology, as a galaxy alone is drawn), and
-    the indices of its components that its mass moves (see
-    Galaxy.moved_by_mass; None if it was not made as a whole).
+    The length of an arcsec at it, in the default cosmology; null: it
+    has no distance, or its distance has parameters.
     """
-    parameters: list[dict[str, Any]]
-    problems: list[Problem]
-    whole: bool
-    kpc_per_arcsec: float | None
     moved_by_mass: tuple[int, ...] | None
-
-
-class Galaxies:
     """
-    The galaxies of the projects of a workspace.
-
-    Parameters
-    ----------
-    workspace : Workspace
-        The workspace.
-    lines : SetupLines
-        The lines that a galaxy may name.
+    The components that its mass moves, by index; null: it was not made
+    as a whole.
     """
 
-    def __init__(self, workspace: Workspace, lines: SetupLines):
-        self._workspace = workspace
-        self._lines = lines
 
-    def describe(
-            self, project: str, galaxy: Mapping[str, Any]
-    ) -> GalaxyDescription:
-        """
-        Describe a galaxy of the options of a piece of a project (its
-        files relative to the project): its parameters, its problems
-        (none but those of the galaxy: the values of its parameters are
-        not given), and its scale (see GalaxyDescription). Of a galaxy
-        not made as a whole, the parameters are those of its parts made
-        on their own (see _parameters_by_part).
-
-        Raises
-        ------
-        NotFound
-            If the project does not exist.
-        """
-        opened = self._workspace.open_project(project)
-        lines = self._lines.of(opened)
-        description = describe_galaxy(galaxy, opened.path, lines)
-        made = description.galaxy
-        if made is not None:
-            parameters, with_distance = _parameters(made), made
-        else:
-            parameters, with_distance = _parameters_by_part(
-                opened.path, lines, galaxy, description.problems)
-        problems = [problem_of(problem) for problem in description.problems]
-        return GalaxyDescription(
-            parameters, problems, made is not None,
-            _kpc_per_arcsec(with_distance),
-            None if made is None else made.moved_by_mass())
-
-    def check_values(
-            self, project: str, galaxy: Mapping[str, Any],
-            properties: Mapping[str, Any]
-    ) -> list[Problem]:
-        """
-        Return the problems of the options of a galaxy at the values of
-        its parameters (see Galaxy.value_problems), each at the path of
-        its option; none of a galaxy or values that are not valid, whose
-        errors its description and its renders say.
-
-        Raises
-        ------
-        NotFound
-            If the project does not exist.
-        """
-        opened = self._workspace.open_project(project)
-        made = describe_galaxy(
-            galaxy, opened.path, self._lines.of(opened)).galaxy
-        if made is None:
-            return []
-        try:
-            problems = made.value_problems(param_values(made, properties))
-        except MISTAKES:
-            return []
-        return [problem_of(problem) for problem in problems]
-
-
-def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:
+def describe_galaxy(
+        options: Options, folder: str, lines: LineCatalogue
+) -> GalaxyDescription:
     """
-    Return the parameters of a galaxy, in its order
-    (see GalaxyDescription).
+    Describe a galaxy of options, its files relative to a folder, and
+    the lines that it may name. Its problems are none of the values of
+    its parameters, which are not given.
     """
+    description = gbkfit.setup.describe_galaxy(options, folder, lines)
+    made = description.galaxy
+    if made is not None:
+        parameters, with_distance = _parameters(made), made
+    else:
+        parameters, with_distance = _parameters_by_part(
+            folder, lines, options, description.problems)
+    return GalaxyDescription(
+        problems=tuple(map(problem_of, description.problems)),
+        parameters=tuple(parameters), is_whole=made is not None,
+        kpc_per_arcsec=_kpc_per_arcsec(with_distance),
+        moved_by_mass=None if made is None else made.moved_by_mass())
+
+
+def galaxy_value_problems(
+        options: Options, folder: str, lines: LineCatalogue,
+        values: Mapping[str, Any]
+) -> Problems:
+    """
+    Return the problems of the options of a galaxy at the values of its
+    parameters (e.g. a largest height that cuts the density of a disk;
+    see Galaxy.value_problems); none of a galaxy or values that are not
+    valid, whose errors its description and its renders say.
+    """
+    made = gbkfit.setup.describe_galaxy(options, folder, lines).galaxy
+    if made is None:
+        return Problems(problems=())
+    try:
+        problems = made.value_problems(param_values(made, values))
+    except MISTAKES:
+        problems = ()
+    return Problems(problems=tuple(map(problem_of, problems)))
+
+
+def _parameters(galaxy: Galaxy) -> list[Parameter]:
+    """Return the parameters of a galaxy, in its order."""
     owners = galaxy.param_owners()
     return [
-        param_info(name, desc, owners.get(name, ()))
-        for name, desc in galaxy.pdescs().items()]
+        parameter_of(name, description, owners.get(name, ()))
+        for name, description in galaxy.pdescs().items()]
+
+
+def _owned(parameter: Parameter, *owner: str | int) -> Parameter:
+    """Return a parameter that another option makes."""
+    return parameter.model_copy(update=dict(owner=owner))
 
 
 def _kpc_per_arcsec(galaxy: Galaxy | None) -> float | None:
     """
     Return the length (kpc) of an arcsec at a galaxy, if its distance
-    has no parameters, in the default cosmology (see GalaxyDescription).
+    has no parameters, in the default cosmology.
     """
     if galaxy is None:
         return None
@@ -171,11 +118,11 @@ def _kpc_per_arcsec(galaxy: Galaxy | None) -> float | None:
 
 
 def _parameters_by_part(
-        root: str,
+        folder: str,
         lines: LineCatalogue,
         galaxy: Mapping[str, Any],
         problems: Sequence[ConfigProblem]
-) -> tuple[list[dict[str, Any]], Galaxy | None]:
+) -> tuple[list[Parameter], Galaxy | None]:
     """
     Return the parameters of the parts of a galaxy that the library does
     not make as a whole: of each of its components that it makes on its
@@ -204,12 +151,12 @@ def _parameters_by_part(
             j for j, part in enumerate(mass)
             if j not in broken and _followed(part) <= made]
 
-    parameters = []
+    parameters: list[Parameter] = []
     made = []
     # The parts of the mass made with the components they follow
     proven = set()
     for index, component in enumerate(components):
-        found = _made_part(root, lines, galaxy, [component], mass, [kept(
+        found = _made_part(folder, lines, galaxy, [component], mass, [kept(
             {names[index]})])
         if found is None:
             continue
@@ -217,26 +164,25 @@ def _parameters_by_part(
         made.append(index)
         proven.update(used)
         parameters += [
-            dict(p, owner=['components', index, *p['owner'][2:]])
-            for p in _parameters(part) if p['owner'][:1] == ['components']]
+            _owned(p, 'components', index, *p.owner[2:])
+            for p in _parameters(part) if p.owner[:1] == ('components',)]
     # The problems of a galaxy stop at its first: a part of its mass can
     # have one that is found only when it is made with its components
     indices = kept({names[i] for i in made})
     with_distance, used = _made_part(
-        root, lines, galaxy, [components[i] for i in made], mass,
+        folder, lines, galaxy, [components[i] for i in made], mass,
         [indices, [j for j in indices if j in proven]]) or (None, [])
     for p in [] if with_distance is None else _parameters(with_distance):
-        if p['owner'][:1] == ['mass']:
+        if p.owner[:1] == ('mass',):
             parameters.append(
-                dict(p, owner=['mass', used[p['owner'][1]],
-                               *p['owner'][2:]]))
-        elif p['owner'][:1] != ['components']:
+                _owned(p, 'mass', used[int(p.owner[1])], *p.owner[2:]))
+        elif p.owner[:1] != ('components',):
             parameters.append(p)
     return parameters, with_distance
 
 
 def _made_part(
-        root: str, lines: LineCatalogue, galaxy: Mapping[str, Any],
+        folder: str, lines: LineCatalogue, galaxy: Mapping[str, Any],
         components: list[dict[str, Any]], mass: list[dict[str, Any]],
         choices: list[list[int]]
 ) -> tuple[Galaxy, list[int]] | None:
@@ -255,13 +201,13 @@ def _made_part(
         if not indices or indices in tried:
             continue
         tried.append(indices)
-        made = describe_galaxy(
-            part | dict(mass=[mass[j] for j in indices]), root,
+        made = gbkfit.setup.describe_galaxy(
+            part | dict(mass=[mass[j] for j in indices]), folder,
             lines).galaxy
         if made is not None:
             return made, indices
     part.pop('gravity', None)
-    made = describe_galaxy(part, root, lines).galaxy
+    made = gbkfit.setup.describe_galaxy(part, folder, lines).galaxy
     return None if made is None else (made, [])
 
 

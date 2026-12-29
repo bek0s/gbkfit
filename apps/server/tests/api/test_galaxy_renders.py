@@ -8,7 +8,7 @@ import copy
 import numpy as np
 import pytest
 
-from answers import evaluated, read_arrays
+from answers import described, evaluated, read_arrays
 from builders import RENDERED
 
 
@@ -94,11 +94,10 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     galaxy = dict(distance=dict(type='parameter'), mass=[dict(
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))])
-    info = client.post('/api/v1/parameters', json=dict(
-        project='study', galaxy=galaxy)).json()
+    info = described(client, 'galaxy', galaxy)
     assert {p['name'] for p in info['parameters']} == {
         'distance', 'mass_disk_log_m', 'mass_disk_rd'}
-    assert info['problems'] == [] and info['whole']
+    assert info['problems'] == [] and info['is_whole']
     # Its curves, those of its mass, to 30 kpc; no maps
     header, maps = render(client, galaxy, properties=dict(
         distance=10, mass_disk_log_m=10, mass_disk_rd=3), size=64)

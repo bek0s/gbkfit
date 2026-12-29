@@ -12,13 +12,13 @@ import {
   type GalaxyDescription,
 } from '@/entities/galaxy/edited';
 import { inTurn } from '@/entities/galaxy/moves';
+import { useGalaxyDescription } from '@/entities/galaxy/queries';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import type { Properties } from '@/entities/parameter/param';
 import { withPartsBefore } from '@/entities/parameter/transition';
 import { useDraft, type DraftForm } from '@/features/drafts/useDraft';
 import { useSaving } from '@/features/drafts/useSaving';
 import { VALUED, withDefaultsOf } from '@/features/drafts/valued';
-import { useGalaxyParameters } from '@/shared/api/queries';
 import { hasError } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 
@@ -47,14 +47,14 @@ export function useGalaxyDraft(project: string, name: string) {
   // The description of the options, as they settle (the last stays while the
   // next comes)
   const [settled] = useDebouncedValue(options, 200);
-  const description = useGalaxyParameters(project, settled);
+  const description = useGalaxyDescription(settled ? { project, content: settled } : null);
   const isFresh = description.isSuccess && !description.isPlaceholderData;
   const params = useMemo(() => description.data?.parameters ?? [], [description.data]);
   const problems = description.data?.problems ?? [];
   const kpcPerArcsec = description.data?.kpc_per_arcsec ?? null;
   // (whether the library made the galaxy: as a whole, and with parameters,
   // or no components to have them)
-  const isWhole = description.data?.whole ?? true;
+  const isWhole = description.data?.is_whole ?? true;
   const isMade = isWhole && (params.length > 0 || !hasError(problems));
   const isValid = isFresh && isMade;
   useEffect(() => {

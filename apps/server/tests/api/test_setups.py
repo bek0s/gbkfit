@@ -7,6 +7,7 @@ import pytest
 import gbkfit.model
 
 import pieces
+from answers import described
 from builders import RENDERED, write_data
 
 
@@ -15,8 +16,7 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     # replaces its inclination; a parameter no layer gives has none
     content = pieces.read(client, 'setups', 'disk').json()['content']
     content['params'] = ['disk', dict(properties=dict(incl=60))]
-    info = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=content)).json()
+    info = described(client, 'setup', content, name='disk')
     assert info['problems'] == []
     by_name = {p['name']: p for p in info['parameters']}
     assert by_name['posa']['source'] == 'params/disk.yaml'
@@ -27,13 +27,12 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert by_name['rpt_s']['source'] == 'params/disk.yaml'
     # Each with its valid range and period, and the option of the setup
     # that makes it: the component of its galaxy
-    assert by_name['incl']['range'] == dict(
+    assert by_name['incl']['valid_range'] == dict(
         min=None, max=None, min_exclusive=False, max_exclusive=False)
     assert by_name['posa']['period'] == 360
     assert by_name['incl']['owner'] == ['galaxies', 0, 'components', 0]
     content['params'].append(dict(properties=dict(nothing=1)))
-    problems = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=content)).json()['problems']
+    problems = described(client, 'setup', content, name='disk')['problems']
     assert any('nothing' in p['message'] for p in problems)
 
 
@@ -46,12 +45,11 @@ def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
         spectral=dict(size=30, step=10, rval=300, convention='radio'))
 
     def warnings(**values):
-        described = client.post('/api/v1/setups/describe', json=dict(
-            path='study/setups/off.yaml', setup=dict(
-                galaxies=[galaxy], observations=[cube],
-                params=dict(properties=values)))).json()
+        info = described(client, 'setup', dict(
+            galaxies=[galaxy], observations=[cube],
+            params=dict(properties=values)), name='off')
         return {
-            p['path'][-1]: p['message'] for p in described['problems']
+            p['path'][-1]: p['message'] for p in info['problems']
             if p['severity'] == 'warning'}
     pdescs = gbkfit.model.galaxy_parser.load(copy.deepcopy(galaxy)).pdescs()
     values = {name: desc.default() for name, desc in pdescs.items()} \
@@ -72,26 +70,25 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
     content = pieces.read(client, 'setups', 'disk').json()['content']
     observation = pieces.read(client, 'observations', 'image').json()['content']
 
-    def described(properties, *datasets):
+    def solved(properties, *datasets):
         content['observations'] = [
             observation | dict(name=name, flux_scale='one')
             for name in ('a', 'b')[:len(datasets)]]
         content['datasets'] = list(datasets)
         content['fitter'] = dict(type='scipy.least_squares')
         content['params'] = ['disk', dict(properties=properties)]
-        info = client.post('/api/v1/setups/describe', json=dict(
-            path=setup, setup=content)).json()
+        info = described(client, 'setup', content, name='disk')
         return info, {p['name']: p['solve'] for p in info['parameters']}
 
     solve = dict(type='gauss', mean=1, std=0.5, min=0)
-    info, solves = described({}, 'map')
+    info, solves = solved({}, 'map')
     assert any('no value' in p['message'] for p in info['problems'])
     assert solves['a_flux_scale'] == solve
     assert solves['incl'] is None
-    assert described({}, None)[1]['a_flux_scale'] == solve
-    info, _ = described(dict(a_flux_scale=dict(solve=solve)), 'map')
-    assert info['problems'] == [] and info['fit_refusal'] is None
-    _, solves = described({}, 'map', None)
+    assert solved({}, None)[1]['a_flux_scale'] == solve
+    info, _ = solved(dict(a_flux_scale=dict(solve=solve)), 'map')
+    assert info['problems'] == [] and info['fit_problem'] is None
+    _, solves = solved({}, 'map', None)
     assert solves['a_flux_scale'] == solve
     assert solves['b_flux_scale'] is None
 
@@ -103,8 +100,7 @@ def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
     content['params'].append(dict(properties=dict(
         incl=dict(value=50, min=20, max=80),
         posa=dict(value=0, min=-90, max=90), xpos=1)))
-    info = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=content)).json()
+    info = described(client, 'setup', content, name='disk')
     scales = {p['name']: p['step_scale'] for p in info['parameters']}
     assert scales['incl'] == 50
     assert scales['posa'] == pytest.approx(1.8)
@@ -114,17 +110,16 @@ def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
 def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
     # A fit without data was a warning alone, and Run started one
     # that failed: no fitter, then no data, then it can be fitted
-    def refusal(content):
-        return client.post('/api/v1/setups/describe', json=dict(
-            path=setup, setup=content)).json()['fit_refusal']
+    def problem(content):
+        return described(client, 'setup', content, name='disk')['fit_problem']
 
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
-    assert 'needs a fitter' in refusal(content)
+    assert 'needs a fitter' in problem(content)
     content['fitter'] = dict(type='scipy.least_squares')
-    assert 'needs data' in refusal(content)
+    assert 'needs data' in problem(content)
     content['datasets'] = ['map']
-    assert refusal(content) is None
+    assert problem(content) is None
 
 
 def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
@@ -134,8 +129,7 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = ['map']
-    [observation] = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=content)).json()['observations']
+    [observation] = described(client, 'setup', content, name='disk')['observations']
     assert (observation['field']['nx'], observation['field']['ny']) == (6, 5)
     assert observation['field']['pixel_scale'] == pytest.approx([1, 1])
     assert observation['channels'] is None
@@ -149,18 +143,17 @@ def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
 
-    def described(dataset):
+    def with_data(dataset):
         content['datasets'] = [dataset]
-        return client.post('/api/v1/setups/describe', json=dict(
-            path=setup, setup=content)).json()
-    [[errors]] = described('map')['errors']
+        return described(client, 'setup', content, name='disk')
+    [[errors]] = with_data('map')['errors']
     assert errors == dict(
-        item='brightness', unit=None, given=True, unit_noise=False)
-    info = described(dict(
+        item='brightness', unit=None, has_errors=True, is_unit_noise=False)
+    info = with_data(dict(
         type='pixel_brightness', data='data/map.fits', unit='Jy/beam'))
     assert info['errors'] == [[dict(
-        item='brightness', unit='Jy / beam', given=False,
-        unit_noise=True)]]
+        item='brightness', unit='Jy beam-1', has_errors=False,
+        is_unit_noise=True)]]
     [warning] = info['problems']
     assert warning['path'] == ['datasets', 0]
     assert "each value counts with an error of 1" in warning['message']
@@ -173,11 +166,20 @@ def test_a_setup_says_what_its_layers_have_beside_its_parameters(
     options['params'] += [dict(
         derived=dict(half='rpt_s / 2', twice=dict(expr='2 * rpt_s')),
         priors=[prior])]
-    info = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=options)).json()
+    info = described(client, 'setup', options, name='disk')
     assert info['derived'] == dict(half='rpt_s / 2', twice='2 * rpt_s')
     assert info['joint_priors'] == [prior]
     options['params'] = ['disk']
-    info = client.post('/api/v1/setups/describe', json=dict(
-        path=setup, setup=options)).json()
+    info = described(client, 'setup', options, name='disk')
     assert (info['derived'], info['joint_priors']) == ({}, [])
+
+
+def test_a_setup_is_described_as_it_is_saved(client, setup):
+    # By its name alone; one that is not there is said to be missing
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    asked = dict(project='study', name='disk')
+    saved = client.post('/api/v1/descriptions/setup', json=asked)
+    assert saved.json() == described(client, 'setup', content, name='disk')
+    assert client.post(
+        '/api/v1/descriptions/setup', json=asked | dict(name='none')
+    ).status_code == 404

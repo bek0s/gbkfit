@@ -331,6 +331,123 @@
         }
       }
     },
+    "/descriptions/galaxy": {
+      "post": {
+        "summary": "Describe Galaxy",
+        "description": "Describe a galaxy: its parameters, and its problems. Of one with an\nerror, the parameters of its parts that have none.",
+        "operationId": "describe_galaxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyDescription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/galaxy-values": {
+      "post": {
+        "summary": "Describe Galaxy Values",
+        "description": "Return the problems of the options of a galaxy at the values of its\nparameters (e.g. a largest height that cuts the density of a disk);\nnone of a galaxy or of values that are not valid, whose errors its\ndescription and its renders say.",
+        "operationId": "describe_galaxy_values",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/lens": {
+      "post": {
+        "summary": "Describe Lens",
+        "description": "Describe a lens: its parameters, and its problems.",
+        "operationId": "describe_lens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LensDescription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/descriptions/lsf": {
       "post": {
         "summary": "Describe Lsf",
@@ -470,6 +587,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PSFDescription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/setup": {
+      "post": {
+        "summary": "Describe Setup",
+        "description": "Describe a setup, as it is saved or as it is edited: its parameters,\neach with what gives it its properties, what its observations sample\nas a fit makes them, the errors of its data, and its problems.",
+        "operationId": "describe_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDescription"
                 }
               }
             }
@@ -794,88 +950,6 @@
         }
       }
     },
-    "/galaxies/check-values": {
-      "post": {
-        "summary": "Check Galaxy Values",
-        "description": "Check the options of a galaxy of a piece of a project at the values\nof its parameters (e.g. a largest height that cuts the density of a\ndisk): its problems, each at the path of its option (see gbkfit's\nGalaxy.value_problems).",
-        "operationId": "check_galaxy_values",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GalaxyValuesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Check Galaxy Values"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/lenses/describe": {
-      "post": {
-        "summary": "Lens Parameters",
-        "description": "Describe a lens of the options of a piece of a project: its\nparameters (by the names of the lens) and its problems.",
-        "operationId": "lens_parameters",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LensRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LensInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/library": {
       "get": {
         "summary": "Library",
@@ -1119,45 +1193,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Notes"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/parameters": {
-      "post": {
-        "summary": "Galaxy Parameters",
-        "description": "Describe a galaxy of the options of a piece of a project, as the\nlibrary does without devices: the parameters it has, its problems,\nand its scale.",
-        "operationId": "galaxy_parameters",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GalaxyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GalaxyInfo"
                 }
               }
             }
@@ -2788,45 +2823,6 @@
         }
       }
     },
-    "/setups/describe": {
-      "post": {
-        "summary": "Setup Description",
-        "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer\nthat does, its problems, and the errors of the data of each of its\nobservations, as its fits count them.",
-        "operationId": "setup_description",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SetupInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/uploads/{name}": {
       "post": {
         "summary": "Upload Data",
@@ -3747,41 +3743,35 @@
         "title": "DataArray",
         "description": "An array of a file of data (e.g. an HDU of FITS), from its header.\nIts problems are what a dataset of it refuses (errors) or reads\nthough it may not be meant (warnings), each at the option of the\ndataset that mends it."
       },
-      "DataErrorsInfo": {
+      "DataErrors": {
         "properties": {
           "item": {
             "type": "string",
             "title": "Item"
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "$ref": "#/components/schemas/Unit"
           },
-          "given": {
+          "has_errors": {
             "type": "boolean",
-            "title": "Given"
+            "title": "Has Errors"
           },
-          "unit_noise": {
+          "is_unit_noise": {
             "type": "boolean",
-            "title": "Unit Noise"
+            "title": "Is Unit Noise",
+            "description": "Whether its values count with a noise of 1 in its unit."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "item",
           "unit",
-          "given",
-          "unit_noise"
+          "has_errors",
+          "is_unit_noise"
         ],
-        "title": "DataErrorsInfo",
-        "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), whether it has errors, and whether its values count\nwith a noise of 1 in its unit."
+        "title": "DataErrors",
+        "description": "The errors of a data item of an observation, as a fit counts them."
       },
       "DataFile": {
         "properties": {
@@ -5665,6 +5655,92 @@
         "title": "GalaxyAlone",
         "description": "The ideal cube of the lines of a galaxy, about it."
       },
+      "GalaxyDescription": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/Parameter"
+            },
+            "type": "array",
+            "title": "Parameters",
+            "description": "In the order of the library."
+          },
+          "is_whole": {
+            "type": "boolean",
+            "title": "Is Whole",
+            "description": "Whether it was made as a whole; else the parameters are those of its\nparts that could be made on their own."
+          },
+          "kpc_per_arcsec": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpc Per Arcsec",
+            "description": "The length of an arcsec at it, in the default cosmology; null: it\nhas no distance, or its distance has parameters."
+          },
+          "moved_by_mass": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved By Mass",
+            "description": "The components that its mass moves, by index; null: it was not made\nas a whole."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "parameters",
+          "is_whole",
+          "kpc_per_arcsec",
+          "moved_by_mass"
+        ],
+        "title": "GalaxyDescription",
+        "description": "What the library says of a galaxy."
+      },
+      "GalaxyDraft": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "GalaxyDraft",
+        "description": "A galaxy of a project."
+      },
       "GalaxyExtraInfo": {
         "properties": {
           "dtype": {
@@ -5808,63 +5884,6 @@
         ],
         "title": "GalaxyExtraRequest",
         "description": "An extra output of a galaxy to render (see Renders.extra): as\nGalaxyRenderRequest, with the name and the ids of the output\n(see the list of a render of the galaxy)."
-      },
-      "GalaxyInfo": {
-        "properties": {
-          "parameters": {
-            "items": {
-              "$ref": "#/components/schemas/ParamInfo"
-            },
-            "type": "array",
-            "title": "Parameters"
-          },
-          "problems": {
-            "items": {
-              "$ref": "#/components/schemas/Problem"
-            },
-            "type": "array",
-            "title": "Problems"
-          },
-          "whole": {
-            "type": "boolean",
-            "title": "Whole"
-          },
-          "kpc_per_arcsec": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kpc Per Arcsec"
-          },
-          "moved_by_mass": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Moved By Mass"
-          }
-        },
-        "type": "object",
-        "required": [
-          "parameters",
-          "problems",
-          "whole",
-          "kpc_per_arcsec",
-          "moved_by_mass"
-        ],
-        "title": "GalaxyInfo",
-        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), the length\n(kpc) of an arcsec at it, if its distance has no parameters (e.g.\nfrom its redshift; in the default cosmology), and the indices of its\ncomponents that its mass moves (null if not made as a whole)."
       },
       "GalaxyRenderInfo": {
         "properties": {
@@ -6040,26 +6059,6 @@
         "title": "GalaxyRenderRequest",
         "description": "A galaxy to render (see Renders.galaxy): the project of its piece,\nits options (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'),\nthe pixels across, and the width and the centre of its field\n(arcsec; x and y as the model measures them), if given (by default,\nabout the galaxy, and as wide as it); and what it is, for the\npages that show the renders that run long (e.g. the name of its\npiece)."
       },
-      "GalaxyRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "galaxy": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Galaxy"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "galaxy"
-        ],
-        "title": "GalaxyRequest",
-        "description": "A galaxy to describe: the project of its piece, and its options (its\nfiles relative to the project)."
-      },
       "GalaxyThrough": {
         "properties": {
           "project": {
@@ -6139,32 +6138,6 @@
         ],
         "title": "GalaxyThrough",
         "description": "A galaxy as an observation of the project would see it."
-      },
-      "GalaxyValuesRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "galaxy": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Galaxy"
-          },
-          "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties",
-            "default": {}
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "galaxy"
-        ],
-        "title": "GalaxyValuesRequest",
-        "description": "A galaxy to check at the values of its parameters (numbers, or lists\nof them for vectors; the defaults for those not given)."
       },
       "GalaxyView": {
         "type": "string",
@@ -6463,32 +6436,34 @@
         "title": "LSFView",
         "description": "An LSF drawn on channels."
       },
-      "LensInfo": {
+      "LensDescription": {
         "properties": {
-          "parameters": {
-            "items": {
-              "$ref": "#/components/schemas/LensParamInfo"
-            },
-            "type": "array",
-            "title": "Parameters"
-          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/Problem"
             },
             "type": "array",
             "title": "Problems"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/LensParameter"
+            },
+            "type": "array",
+            "title": "Parameters",
+            "description": "In the order of the library; none, if it has an error."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "parameters",
-          "problems"
+          "problems",
+          "parameters"
         ],
-        "title": "LensInfo",
-        "description": "A lens as the library describes it (see Lenses.describe): its\nparameters, by the names of the lens (their owner, their piece:\n['pieces', i]), and its problems."
+        "title": "LensDescription",
+        "description": "What the library says of a lens."
       },
-      "LensParamInfo": {
+      "LensParameter": {
         "properties": {
           "name": {
             "type": "string",
@@ -6505,7 +6480,7 @@
             ],
             "title": "Title"
           },
-          "desc": {
+          "description": {
             "anyOf": [
               {
                 "type": "string"
@@ -6514,11 +6489,12 @@
                 "type": "null"
               }
             ],
-            "title": "Desc"
+            "title": "Description"
           },
           "size": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size",
+            "description": "Its number of elements."
           },
           "default": {
             "anyOf": [
@@ -6529,21 +6505,14 @@
                 "type": "null"
               }
             ],
-            "title": "Default"
+            "title": "Default",
+            "description": "Of each element; null: none."
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "$ref": "#/components/schemas/Unit"
           },
-          "range": {
-            "$ref": "#/components/schemas/RangeInfo"
+          "valid_range": {
+            "$ref": "#/components/schemas/ValidRange"
           },
           "period": {
             "anyOf": [
@@ -6554,62 +6523,35 @@
                 "type": "null"
               }
             ],
-            "title": "Period"
+            "title": "Period",
+            "description": "null: its values do not repeat."
           },
           "owner": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Owner"
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The option that makes it."
           },
           "key": {
             "type": "string",
-            "title": "Key"
+            "title": "Key",
+            "description": "Its name in its piece (e.g. theta_e of main_theta_e)."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
           "title",
-          "desc",
+          "description",
           "size",
           "default",
           "unit",
-          "range",
+          "valid_range",
           "period",
           "owner",
           "key"
         ],
-        "title": "LensParamInfo",
-        "description": "A parameter of a lens (see ParamInfo), with its name in its piece\n(key, e.g. theta_e of main_theta_e)."
-      },
-      "LensRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "lens": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Lens"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "lens"
-        ],
-        "title": "LensRequest",
-        "description": "A lens to describe: the project of its piece, and its options (its\nfiles relative to the project)."
+        "title": "LensParameter",
+        "description": "A parameter of a lens; its owner is its piece."
       },
       "LensViewInfo": {
         "properties": {
@@ -8080,7 +8022,7 @@
         "title": "Pair",
         "description": "An observation that a setup pairs with a dataset, all by name."
       },
-      "ParamInfo": {
+      "Parameter": {
         "properties": {
           "name": {
             "type": "string",
@@ -8097,7 +8039,7 @@
             ],
             "title": "Title"
           },
-          "desc": {
+          "description": {
             "anyOf": [
               {
                 "type": "string"
@@ -8106,11 +8048,12 @@
                 "type": "null"
               }
             ],
-            "title": "Desc"
+            "title": "Description"
           },
           "size": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size",
+            "description": "Its number of elements."
           },
           "default": {
             "anyOf": [
@@ -8121,21 +8064,14 @@
                 "type": "null"
               }
             ],
-            "title": "Default"
+            "title": "Default",
+            "description": "Of each element; null: none."
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "$ref": "#/components/schemas/Unit"
           },
-          "range": {
-            "$ref": "#/components/schemas/RangeInfo"
+          "valid_range": {
+            "$ref": "#/components/schemas/ValidRange"
           },
           "period": {
             "anyOf": [
@@ -8146,37 +8082,29 @@
                 "type": "null"
               }
             ],
-            "title": "Period"
+            "title": "Period",
+            "description": "null: its values do not repeat."
           },
           "owner": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Owner"
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The option that makes it."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
           "title",
-          "desc",
+          "description",
           "size",
           "default",
           "unit",
-          "range",
+          "valid_range",
           "period",
           "owner"
         ],
-        "title": "ParamInfo",
-        "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
+        "title": "Parameter",
+        "description": "A parameter of a galaxy, a lens or a setup."
       },
       "PartLight": {
         "properties": {
@@ -9644,49 +9572,6 @@
         "title": "Quantity",
         "description": "A number and its unit."
       },
-      "RangeInfo": {
-        "properties": {
-          "min": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min"
-          },
-          "max": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max"
-          },
-          "min_exclusive": {
-            "type": "boolean",
-            "title": "Min Exclusive"
-          },
-          "max_exclusive": {
-            "type": "boolean",
-            "title": "Max Exclusive"
-          }
-        },
-        "type": "object",
-        "required": [
-          "min",
-          "max",
-          "min_exclusive",
-          "max_exclusive"
-        ],
-        "title": "RangeInfo",
-        "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
-      },
       "Reading": {
         "properties": {
           "spectral": {
@@ -10877,15 +10762,8 @@
         "title": "SetupCurvesRequest",
         "description": "A setup whose curves to give at the starts of its parameters\n(see Renders.setup_curves): as SetupRequest, with the index of its\ngalaxy whose they are."
       },
-      "SetupInfo": {
+      "SetupDescription": {
         "properties": {
-          "parameters": {
-            "items": {
-              "$ref": "#/components/schemas/SetupParamInfo"
-            },
-            "type": "array",
-            "title": "Parameters"
-          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/Problem"
@@ -10893,15 +10771,23 @@
             "type": "array",
             "title": "Problems"
           },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/SetupParameter"
+            },
+            "type": "array",
+            "title": "Parameters",
+            "description": "In the order of the library."
+          },
           "observations": {
             "items": {
               "$ref": "#/components/schemas/Sampling"
             },
             "type": "array",
             "title": "Observations",
-            "default": []
+            "description": "What each samples as a fit makes it: as its data do, if it has some."
           },
-          "fit_refusal": {
+          "fit_problem": {
             "anyOf": [
               {
                 "type": "string"
@@ -10910,14 +10796,15 @@
                 "type": "null"
               }
             ],
-            "title": "Fit Refusal"
+            "title": "Fit Problem",
+            "description": "Why it cannot be fitted (e.g. it has no data); null: it can, or it\nhas an error."
           },
           "errors": {
             "items": {
               "anyOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/DataErrorsInfo"
+                    "$ref": "#/components/schemas/DataErrors"
                   },
                   "type": "array"
                 },
@@ -10928,7 +10815,7 @@
             },
             "type": "array",
             "title": "Errors",
-            "default": []
+            "description": "Those of the data of each observation; null: it has no data, or the\nfit makes its own."
           },
           "derived": {
             "additionalProperties": {
@@ -10936,25 +10823,62 @@
             },
             "type": "object",
             "title": "Derived",
-            "default": {}
+            "description": "The expressions of its derived values, by name."
           },
           "joint_priors": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/Options"
             },
             "type": "array",
             "title": "Joint Priors",
-            "default": []
+            "description": "Its priors on several parameters."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
+          "problems",
           "parameters",
-          "problems"
+          "observations",
+          "fit_problem",
+          "errors",
+          "derived",
+          "joint_priors"
         ],
-        "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data); and the\nexpressions of its derived values, by name, and the options of its\npriors on several parameters."
+        "title": "SetupDescription",
+        "description": "What the library says of a setup."
+      },
+      "SetupDraft": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its place among the setups, whether it is saved or not."
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: as it is saved."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "name"
+        ],
+        "title": "SetupDraft",
+        "description": "A setup of a project."
       },
       "SetupModel": {
         "properties": {
@@ -11012,7 +10936,7 @@
         "title": "SetupModel",
         "description": "A setup through one of its observations, at the starts of its\nparameters."
       },
-      "SetupParamInfo": {
+      "SetupParameter": {
         "properties": {
           "name": {
             "type": "string",
@@ -11029,7 +10953,7 @@
             ],
             "title": "Title"
           },
-          "desc": {
+          "description": {
             "anyOf": [
               {
                 "type": "string"
@@ -11038,11 +10962,12 @@
                 "type": "null"
               }
             ],
-            "title": "Desc"
+            "title": "Description"
           },
           "size": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size",
+            "description": "Its number of elements."
           },
           "default": {
             "anyOf": [
@@ -11053,21 +10978,14 @@
                 "type": "null"
               }
             ],
-            "title": "Default"
+            "title": "Default",
+            "description": "Of each element; null: none."
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "$ref": "#/components/schemas/Unit"
           },
-          "range": {
-            "$ref": "#/components/schemas/RangeInfo"
+          "valid_range": {
+            "$ref": "#/components/schemas/ValidRange"
           },
           "period": {
             "anyOf": [
@@ -11078,30 +10996,21 @@
                 "type": "null"
               }
             ],
-            "title": "Period"
+            "title": "Period",
+            "description": "null: its values do not repeat."
           },
           "owner": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Owner"
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The option that makes it."
           },
           "item": {
             "type": "string",
-            "title": "Item"
+            "title": "Item",
+            "description": "The galaxy, the lens or the observation it is of, by its name; ''\nfor one galaxy without a name."
           },
           "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties"
+            "$ref": "#/components/schemas/Options",
+            "description": "Those that the layers of the setup give it, by key: its name, or\nthat of some of its elements."
           },
           "source": {
             "anyOf": [
@@ -11112,19 +11021,19 @@
                 "type": "null"
               }
             ],
-            "title": "Source"
+            "title": "Source",
+            "description": "The file of the layer that gives them, in the project; null: none\ndoes."
           },
           "solve": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Options"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Solve"
+            "description": "The property 'solve' that takes it from the data; null: it cannot be\nsolved."
           },
           "step_scale": {
             "anyOf": [
@@ -11135,18 +11044,20 @@
                 "type": "null"
               }
             ],
-            "title": "Step Scale"
+            "title": "Step Scale",
+            "description": "What the relative step of the finite differences of least squares is\na fraction of, of a free one; null: not one for all its elements."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
           "title",
-          "desc",
+          "description",
           "size",
           "default",
           "unit",
-          "range",
+          "valid_range",
           "period",
           "owner",
           "item",
@@ -11155,8 +11066,8 @@
           "solve",
           "step_scale"
         ],
-        "title": "SetupParamInfo",
-        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, the file of the layer that gives them (source; relative to\nthe project); the solve that takes it from the data (e.g. {type:\ngauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a\nflux scale that the fit can solve; else null; and what the relative\nstep of the finite differences of least squares is a fraction of, in\nits unit, of a free one (null: not one for all its elements)."
+        "title": "SetupParameter",
+        "description": "A parameter of a setup."
       },
       "SetupRecipe": {
         "properties": {
@@ -11183,26 +11094,6 @@
         ],
         "title": "SetupRecipe",
         "description": "The recipe of a setup, as it and its pieces are saved."
-      },
-      "SetupRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "setup": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Setup"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "setup"
-        ],
-        "title": "SetupRequest",
-        "description": "A setup to describe: its path (of a project, relative to the\nworkspace) and its options (e.g. as it is edited, not saved yet)."
       },
       "SkyField": {
         "properties": {
@@ -11928,6 +11819,53 @@
         ],
         "title": "UnreadableRun",
         "description": "A folder of a run that does not say what it is."
+      },
+      "ValidRange": {
+        "properties": {
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min",
+            "description": "null: no limit."
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max",
+            "description": "null: no limit."
+          },
+          "min_exclusive": {
+            "type": "boolean",
+            "title": "Min Exclusive",
+            "description": "Whether it cannot have the least itself."
+          },
+          "max_exclusive": {
+            "type": "boolean",
+            "title": "Max Exclusive"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "min_exclusive",
+          "max_exclusive"
+        ],
+        "title": "ValidRange",
+        "description": "The values that a parameter can have."
       },
       "ViewAnswer": {
         "oneOf": [

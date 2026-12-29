@@ -11,7 +11,7 @@ import { freshName, typesOf, withKey, type Options } from '@/entities/library/sc
 import { withValues } from '@/entities/parameter/setting';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
-import type { LensParamInfo } from '@/shared/api/contract';
+import type { LensParameter } from '@/shared/api/contract';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { FoldAll } from '@/shared/ui/sheet/FoldAll';
 import { pieceColour, Pieces } from '@/shared/ui/sheet/Piece';
@@ -38,7 +38,7 @@ export function PiecesBlock({
   options: Options;
   properties: Options;
   // The parameters of each piece, by its name
-  byPiece: Map<string, LensParamInfo[]>;
+  byPiece: Map<string, LensParameter[]>;
   view: PiecesView;
   // How far the picture reaches from the origin (arcsec)
   field: number;

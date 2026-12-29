@@ -12,7 +12,7 @@ import pieces
 from builders import RENDERED
 
 
-VALUES = '/api/v1/galaxies/check-values'
+VALUES = '/api/v1/descriptions/galaxy-values'
 
 
 @pytest.fixture
@@ -39,12 +39,13 @@ def test_a_request_without_the_token_is_told_which_it_needs(client):
 
 
 def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
-    response = client.post(VALUES, json=dict(project='study', galaxy=3))
+    response = client.post('/api/v1/descriptions/galaxy', json=dict(
+        project='study', content=3))
     assert response.status_code == 422
     error = response.json()
     assert error['type'] == 'invalid'
     [problem] = error['problems']
-    assert problem['path'] == ['galaxy']
+    assert problem['path'] == ['content']
     assert problem['message'] == error['detail']
 
 
@@ -85,7 +86,7 @@ def test_what_the_machine_cannot_do_now_is_unavailable(
         fail(MemoryError("no memory left on the device")))
     for response in (
             pieces.create(client, 'comparisons', 'all', {}),
-            quiet.post(VALUES, json=dict(project='study', galaxy=RENDERED))):
+            quiet.post(VALUES, json=dict(project='study', content=RENDERED))):
         assert response.status_code == 503
         assert response.json()['type'] == 'unavailable'
         assert "left on" in response.json()['detail']
@@ -100,7 +101,7 @@ def test_a_mistake_of_the_code_is_answered_and_raised(
 
     monkeypatch.setattr(
         'gbkfit_server.describe.galaxies.param_values', fail)
-    values = dict(project='study', galaxy=RENDERED)
+    values = dict(project='study', content=RENDERED)
     with pytest.raises(TypeError, match="a mistake of the code"):
         client.post(VALUES, json=values)
     response = quiet.post(VALUES, json=values)

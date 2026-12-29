@@ -4,6 +4,8 @@ import math
 
 import pytest
 
+from answers import described
+
 
 # A lens of an SIE and a shear, its strengths quoted for a source at 1.5
 LENS = dict(name='lens', redshift=0.5, source_redshift=1.5, pieces=[
@@ -16,27 +18,23 @@ LENS_PROPERTIES = dict(
 def test_the_parameters_of_a_lens_are_described(client):
     # By the names of the lens: of each piece, by its name; each with
     # its piece; a lens with a problem has none
-    info = client.post('/api/v1/lenses/describe', json=dict(
-        project='study', lens=LENS)).json()
+    info = described(client, 'lens', LENS)
     owners = {p['name']: (p['owner'], p['key']) for p in info['parameters']}
     assert owners['sie_theta_e'] == (['pieces', 0], 'theta_e')
     assert owners['shear_gamma'] == (['pieces', 1], 'gamma')
     assert info['problems'] == []
-    info = client.post('/api/v1/lenses/describe', json=dict(
-        project='study', lens=LENS | dict(source_redshift=None))).json()
+    info = described(client, 'lens', LENS | dict(source_redshift=None))
     assert info['parameters'] == []
     assert info['problems'][0]['path'] == ['source_redshift']
     # Each problem at its path, of several at once too
     lens = {key: value for key, value in LENS.items()
             if key not in ('name', 'redshift')}
-    info = client.post('/api/v1/lenses/describe', json=dict(
-        project='study', lens=lens)).json()
+    info = described(client, 'lens', lens)
     assert [(p['path'], p['severity']) for p in info['problems']] == [
         (['name'], 'error'), (['redshift'], 'error')]
     # A name the library refuses, at its piece
     lens = LENS | dict(pieces=[dict(type='sie', name='main lens')])
-    info = client.post('/api/v1/lenses/describe', json=dict(
-        project='study', lens=lens)).json()
+    info = described(client, 'lens', lens)
     assert [p['path'] for p in info['problems']] == [['pieces', 0]]
     assert 'main lens' in info['problems'][0]['message']
 

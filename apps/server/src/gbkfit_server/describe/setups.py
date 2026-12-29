@@ -1,16 +1,13 @@
 """
-The setups of the projects (the recipes of their fits), as the library
-describes them without devices (see gbkfit.setup.describe): their
-parameters, each with the file that gives it its properties, and their
-problems.
+What the library says of a setup, the recipe of a fit, without devices:
+its parameters, each with the file that gives it its properties, what
+its observations sample, the errors of its data, and its problems.
 """
 
-import dataclasses
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
-from pydantic import BaseModel
 
 import gbkfit.objective
 import gbkfit.setup
@@ -25,24 +22,23 @@ from gbkfit.params import (
     SolveGauss,
     solve_parser,
 )
-from gbkfit_server.model import Problem
+from gbkfit.units import format_unit
+from gbkfit_server.model import Model, Options, Problem, Problems, Unit
 from gbkfit_server.scene.placement import off_observations
 from gbkfit_server.scene.sampling import Sampling, sampling_of
-from gbkfit_server.workspace.workspace import Workspace
 
 from .owners import parameter_owners
-from .parameters import ParamInfo, param_info
+from .parameters import Parameter, parameter_of
 from .problems import problem_of
 
 
 __all__ = [
     'FLUX_SCALE_SOLVE',
     'DataErrors',
-    'DataErrorsInfo',
     'SetupDescription',
-    'SetupInfo',
-    'SetupParamInfo',
-    'Setups'
+    'SetupParameter',
+    'describe_setup',
+    'setup_problems'
 ]
 
 
@@ -51,198 +47,172 @@ __all__ = [
 FLUX_SCALE_SOLVE = SolveGauss(mean=1, std=0.5, min=0)
 
 
-class SetupParamInfo(ParamInfo):
-    """
-    A parameter of a setup (see ParamInfo; its owner the option of the
-    setup that makes it): the item it is of (item; '' for one galaxy
-    without a name), the properties the layers of the setup give it, by
-    key, the file of the layer that gives them (source; relative to
-    the project); the solve that takes it from the data (e.g. {type:
-    gauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a
-    flux scale that the fit can solve; else null; and what the relative
-    step of the finite differences of least squares is a fraction of, in
-    its unit, of a free one (null: not one for all its elements).
-    """
+class SetupParameter(Parameter):
+    """A parameter of a setup."""
     item: str
-    properties: dict[str, Any]
+    """
+    The galaxy, the lens or the observation it is of, by its name; ''
+    for one galaxy without a name.
+    """
+    properties: Options
+    """
+    Those that the layers of the setup give it, by key: its name, or
+    that of some of its elements.
+    """
     source: str | None
-    solve: dict[str, Any] | None
+    """
+    The file of the layer that gives them, in the project; null: none
+    does.
+    """
+    solve: Options | None
+    """
+    The property 'solve' that takes it from the data; null: it cannot be
+    solved.
+    """
     step_scale: float | None
-
-
-class DataErrorsInfo(BaseModel):
     """
-    The errors of a data item of an observation, as the fits of a setup
-    count them (see DataErrors): the name of the item, its unit (null
-    without one), whether it has errors, and whether its values count
-    with a noise of 1 in its unit.
+    What the relative step of the finite differences of least squares is
+    a fraction of, of a free one; null: not one for all its elements.
     """
-    item: str
-    unit: str | None
-    given: bool
-    unit_noise: bool
 
 
-class SetupInfo(BaseModel):
+class DataErrors(Model):
     """
-    A setup as the library describes it (see Setups.describe): its
-    parameters, in the order of the library, its problems ({severity,
-    path, message}; paths in the setup), the sampling of each of its
-    observations as a fit makes it (the data win), in their order, why
-    it cannot be fitted (no fitter, or no data), if it cannot, and the
-    errors of the data of each of its observations, in their order (null
-    for one without data, and for all of a setup of mock data); and the
-    expressions of its derived values, by name, and the options of its
-    priors on several parameters.
-    """
-    parameters: list[SetupParamInfo]
-    problems: list[Problem]
-    observations: list[Sampling] = []
-    fit_refusal: str | None = None
-    errors: list[list[DataErrorsInfo] | None] = []
-    derived: dict[str, str] = {}
-    joint_priors: list[dict[str, Any]] = []
-
-
-@dataclasses.dataclass
-class DataErrors:
-    """
-    The errors of a data item of an observation, as the fits of a setup
-    count them: the name of the item; its unit, if it has one; whether
-    it has errors; and whether its values count with a noise of 1 in its
-    unit (see Likelihood.unit_noise_items). Not their values: a
-    description reads no values of the data (e.g. a cube of hundreds of
-    MB, at each edit).
+    The errors of a data item of an observation, as a fit counts them.
     """
     item: str
-    unit: str | None
-    given: bool
-    unit_noise: bool
+    unit: Unit
+    has_errors: bool
+    is_unit_noise: bool
+    """Whether its values count with a noise of 1 in its unit."""
 
 
-@dataclasses.dataclass
-class SetupDescription:
+class SetupDescription(Problems):
+    """What the library says of a setup."""
+    parameters: tuple[SetupParameter, ...]
+    """In the order of the library."""
+    observations: tuple[Sampling, ...]
     """
-    A setup as the library describes it: its parameters (in its names:
-    their titles and descriptions for people, sizes, defaults, units,
-    valid ranges and periods; the item they are of, by its name in the
-    setup, '' for one galaxy without a name; the option of the setup
-    that makes them, as a path (e.g. ['galaxies', 0, 'components', 1]
-    for a component of its first galaxy, ['lenses', 0] for its first
-    lens; [] when it is not known); their properties as its layers merge
-    them, if any; the file of the layer that gives them, relative to the
-    project, if any: e.g. the params piece of a galaxy, or the setup
-    itself; the solve that takes it from the data, as a property has it,
-    of a flux scale that its fit can solve; else None; and of a free
-    one, what the relative step of its finite differences is a fraction
-    of, see _step_scales), in the order of the library; its problems
-    (their severities, paths in the setup and messages); and the
-    sampling of each of its observations as a fit makes it (the data
-    win: e.g. the grid of its data; see Sampling), in their order, if
-    the library could make them; why it cannot be fitted, if it cannot
-    (see Description.fit_refusal); and the errors of the data of each of
-    its observations (see DataErrors), in their order, if the library
-    could read them: None for one without data, and for all of a setup
-    of mock data, whose fits compare its mock data; and what its layers
-    say beside the properties of parameters, as they give it: its
-    derived values (their names and expressions), and its priors on
-    several parameters (their options).
+    What each samples as a fit makes it: as its data do, if it has some.
     """
-    parameters: list[dict[str, Any]]
-    problems: list[Problem]
-    observations: list[Sampling] = dataclasses.field(default_factory=list)
-    fit_refusal: str | None = None
-    errors: list[list[DataErrors] | None] = dataclasses.field(
-        default_factory=list)
-    derived: dict[str, str] = dataclasses.field(default_factory=dict)
-    joint_priors: list[dict[str, Any]] = dataclasses.field(
-        default_factory=list)
+    fit_problem: str | None
+    """
+    Why it cannot be fitted (e.g. it has no data); null: it can, or it
+    has an error.
+    """
+    errors: tuple[tuple[DataErrors, ...] | None, ...]
+    """
+    Those of the data of each observation; null: it has no data, or the
+    fit makes its own.
+    """
+    derived: dict[str, str]
+    """The expressions of its derived values, by name."""
+    joint_priors: tuple[Options, ...]
+    """Its priors on several parameters."""
 
 
-class Setups:
+def describe_setup(
+        file: str, options: Options | None = None) -> SetupDescription:
     """
-    The setups of the projects of a workspace.
+    Describe a setup, with a warning for each galaxy that starts off an
+    observation.
 
     Parameters
     ----------
-    workspace : Workspace
-        The workspace.
+    file : str
+        Its file.
+    options : dict, optional
+        Its options in place of those of the file (e.g. as it is
+        edited).
     """
-
-    def __init__(self, workspace: Workspace):
-        self._workspace = workspace
-
-    def describe(
-            self, path: str, setup: Mapping[str, Any]
-    ) -> SetupDescription:
-        """
-        Describe a setup of the given options as the file of a path (of
-        a project, relative to the workspace; e.g. as it is edited, not
-        saved yet): its parameters and its problems, with a warning for
-        each galaxy that starts off an observation
-        (see off_observations).
-        """
-        filename = self._workspace.path(path)
-        description = gbkfit.setup.describe(
-            filename, {filename: config_text(setup)})
-        problems = [problem_of(p) for p in description.problems]
-        space, group = description.params, description.group
-        if space is not None and group is not None \
-                and all(p.severity != 'error' for p in problems):
-            problems += _off_at_start(group, space)
-        pdescs = space.pdescs() if space is not None \
-            else group.pdescs() if group is not None else {}
-        params = (description.config or {}).get('params')
-        properties = params.get('properties', {}) \
-            if isinstance(params, Mapping) else {}
-        sources = (
-            description.sources and description.sources.parameters) or {}
-        owners = {} if group is None else parameter_owners(group, pdescs)
-        solvable = _solvable_scales(group, description.likelihoods) \
-            if group is not None else set()
-        scales = {} if space is None else _step_scales(space)
-        parameters = []
-        for name, desc in pdescs.items():
-            # The keys of its properties: its name, or with elements
-            keys = [
-                key for key in properties
-                if key.split('[', 1)[0].strip() == name]
-            item, option = owners[name]
-            parameters.append(param_info(name, desc, option) | dict(
-                item=item,
-                properties={key: properties[key] for key in keys},
-                source=next(
-                    (sources[key] for key in keys if key in sources), None),
-                solve=solve_parser.dump(FLUX_SCALE_SOLVE)
-                if name in solvable else None,
-                step_scale=scales.get(name)))
-        observations = [] if group is None else list(
-            map(sampling_of, group.observations()))
-        likelihoods = description.likelihoods
-        errors = [] if likelihoods is None else _errors(likelihoods)
-        return SetupDescription(
-            parameters, problems, observations, description.fit_refusal(),
-            errors, *_beside_properties(params))
+    description = gbkfit.setup.describe(
+        file, None if options is None else {file: config_text(options)})
+    group = description.group
+    params = (description.config or {}).get('params')
+    return SetupDescription(
+        problems=setup_problems(description),
+        parameters=() if group is None else _parameters(
+            description, group, params),
+        observations=() if group is None else tuple(
+            map(sampling_of, group.observations())),
+        fit_problem=description.fit_refusal(),
+        errors=() if description.likelihoods is None
+        else _errors(description.likelihoods),
+        derived=_derived(params), joint_priors=_joint_priors(params))
 
 
-def _beside_properties(
+def setup_problems(
+        description: gbkfit.setup.Description) -> tuple[Problem, ...]:
+    """
+    Return the problems of a setup; of one without errors, with its
+    galaxies that start off an observation.
+    """
+    problems = tuple(map(problem_of, description.problems))
+    group, space = description.group, description.params
+    if group is None or space is None \
+            or any(problem.severity == 'error' for problem in problems):
+        return problems
+    return (*problems, *_off_at_start(group, space))
+
+
+def _parameters(
+        description: gbkfit.setup.Description, group: ObservationGroup,
         params: Any
-) -> tuple[dict[str, str], list[dict[str, Any]]]:
+) -> tuple[SetupParameter, ...]:
     """
-    Return the derived values and the joint priors of the parameters of
-    a setup, as given (see SetupDescription); none of what is not one, a
-    problem of the setup.
+    Return the parameters of a setup, of the items of its group and its
+    option 'params', resolved.
     """
-    if not isinstance(params, Mapping):
-        return {}, []
-    derived, priors = params.get('derived'), params.get('priors')
-    return (
-        {name: str(value['expr'] if isinstance(value, Mapping) else value)
-         for name, value in derived.items()
-         if not isinstance(value, Mapping) or 'expr' in value}
-        if isinstance(derived, Mapping) else {},
-        [dict(prior) for prior in priors if isinstance(prior, Mapping)]
-        if isinstance(priors, list) else [])
+    space = description.params
+    pdescs = group.pdescs() if space is None else space.pdescs()
+    properties = params.get('properties', {}) \
+        if isinstance(params, Mapping) else {}
+    sources = (
+        description.sources and description.sources.parameters) or {}
+    owners = parameter_owners(group, pdescs)
+    solvable = _solvable_scales(group, description.likelihoods)
+    scales = {} if space is None else _step_scales(space)
+    parameters = []
+    for name, desc in pdescs.items():
+        # The keys of its properties: its name, or with elements
+        keys = [
+            key for key in properties
+            if key.split('[', 1)[0].strip() == name]
+        item, option = owners[name]
+        parameters.append(SetupParameter(
+            **dict(parameter_of(name, desc, option)), item=item,
+            properties={key: properties[key] for key in keys},
+            source=next(
+                (sources[key] for key in keys if key in sources), None),
+            solve=dict(cast(Options, solve_parser.dump(FLUX_SCALE_SOLVE)))
+            if name in solvable else None,
+            step_scale=scales.get(name)))
+    return tuple(parameters)
+
+
+def _derived(params: Any) -> dict[str, str]:
+    """
+    Return the expressions of the derived values of the option 'params'
+    of a setup, as given; none of what is not one, a problem of it.
+    """
+    derived = params.get('derived') if isinstance(params, Mapping) else None
+    if not isinstance(derived, Mapping):
+        return {}
+    return {
+        name: str(value['expr'] if isinstance(value, Mapping) else value)
+        for name, value in derived.items()
+        if not isinstance(value, Mapping) or 'expr' in value}
+
+
+def _joint_priors(params: Any) -> tuple[Options, ...]:
+    """
+    Return the priors on several parameters of the option 'params' of a
+    setup, as given; none of what is not one, a problem of it.
+    """
+    priors = params.get('priors') if isinstance(params, Mapping) else None
+    if not isinstance(priors, list):
+        return ()
+    return tuple(dict(prior) for prior in priors if isinstance(prior, Mapping))
 
 
 def _off_at_start(
@@ -303,22 +273,27 @@ def _step_scales(space: ParamSpace) -> dict[str, float]:
         if len(each) == 1}
 
 
-def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
+def _errors(
+        likelihoods: Likelihoods
+) -> tuple[tuple[DataErrors, ...] | None, ...]:
     """
-    Return the errors of the data of each observation of likelihoods,
-    in their order (see SetupDescription).
+    Return the errors of the data of each observation of a setup (see
+    SetupDescription). Not their values: a description reads none of the
+    data (e.g. a cube of hundreds of MB, at each edit).
     """
     if likelihoods.mocked():
-        return [None] * len(likelihoods.datasets())
-    errors = []
+        return (None,) * len(likelihoods.datasets())
+    errors: list[tuple[DataErrors, ...] | None] = []
     for i, data in enumerate(likelihoods.datasets()):
         if data is None:
             errors.append(None)
             continue
         unit_noise = likelihoods.of(i).unit_noise_items(data)
-        errors.append([
+        errors.append(tuple(
             DataErrors(
-                key, None if item.unit() is None else str(item.unit()),
-                item.has_error(), key in unit_noise)
-            for key, item in data.items()])
-    return errors
+                item=key,
+                unit=None if (unit := item.unit()) is None
+                else format_unit(unit),
+                has_errors=item.has_error(), is_unit_noise=key in unit_noise)
+            for key, item in data.items()))
+    return tuple(errors)

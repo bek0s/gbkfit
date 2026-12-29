@@ -1,11 +1,7 @@
 // What the library says of the observations of a recipe, in a few words.
-import type { Sampling } from '@/shared/api/contract';
+import type { DataErrors, Sampling } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import type { SetupDescription } from './context';
-
-// The errors of the data of an observation as the fit counts them, of each item
-type DataErrors = NonNullable<SetupDescription['errors'][number]>;
 
 // The pixels and their size, or the number of regions, and the channels, e.g.
 // '44 × 44 px of 8″, 40 × 12 km/s'
@@ -26,10 +22,11 @@ export function gridText({
 }
 
 // Those of the dataset, or none: each value then counts with an error of 1 in its unit,
-// of which the library warns at the dataset, unless the fit fits the noise
-export function errorsText(errors: DataErrors): string {
-  const textOf = ({ given, unit, unit_noise: isOne }: DataErrors[number]) => {
-    if (given) return 'Of its dataset';
+// of which the library warns at the dataset, unless the fit fits the noise (errors: of
+// each data item of an observation)
+export function errorsText(errors: DataErrors[]): string {
+  const textOf = ({ has_errors: isGiven, unit, is_unit_noise: isOne }: DataErrors) => {
+    if (isGiven) return 'Of its dataset';
     return isOne
       ? `None: 1${unit === null ? '' : ` ${unitText(unit)}`} each`
       : 'None: its noise is fitted';

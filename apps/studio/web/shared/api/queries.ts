@@ -62,24 +62,6 @@ export function useSetupCurves(
   });
 }
 
-// A lens of the options of a piece, as the library describes it: its
-// parameters, by the names of the lens, and its problems (see the
-// server's LensInfo)
-// (with the options it describes, as the description of earlier options
-// stays while that of the next comes)
-export function useLensDescription(project: string, lens: Record<string, unknown> | undefined) {
-  return useQuery({
-    queryKey: keys.view('lens-describe', project, JSON.stringify(lens ?? null)),
-    enabled: lens !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: async ({ signal }) => ({
-      ...(await call('post', '/lenses/describe', { signal, body: { project, lens: lens ?? {} } })),
-      of: lens ?? {},
-    }),
-  });
-}
-
 // The field of a view of a lens: its half-width and its centre (x, y;
 // arcsec)
 export type LensFrame = { half: number; centre: [number, number] };
@@ -139,46 +121,6 @@ export function useLensView(
 
 // A view of a lens (see useLensView)
 export type LensView = NonNullable<ReturnType<typeof useLensView>['data']>;
-
-// A galaxy of options of a block of a project as the library describes it:
-// the parameters it has, and its problems; the last stays while the next
-// comes
-export function useGalaxyParameters(project: string, galaxy: Record<string, unknown> | undefined) {
-  return useQuery({
-    queryKey: keys.view('parameters', project, JSON.stringify(galaxy ?? null)),
-    enabled: galaxy !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/parameters', { signal, body: { project, galaxy: galaxy ?? {} } }),
-  });
-}
-
-// The problems of the options of a galaxy at the values of its parameters
-// (e.g. a largest height that cuts the density of a disk; see the server's
-// check_galaxy_values); the last stay while the next come
-export function useGalaxyValuesCheck(
-  project: string,
-  galaxy: Record<string, unknown> | undefined,
-  properties: Record<string, unknown>,
-) {
-  return useQuery({
-    queryKey: keys.view(
-      'galaxy-values',
-      project,
-      JSON.stringify(galaxy ?? null),
-      JSON.stringify(properties),
-    ),
-    enabled: galaxy !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/galaxies/check-values', {
-        signal,
-        body: { project, galaxy: galaxy ?? {}, properties },
-      }),
-  });
-}
 
 // A render of a galaxy of options of a block of a project at values of its
 // parameters (see the server's /views/galaxy): its maps by name (light,
@@ -353,26 +295,6 @@ export function useGalaxyCurves(
   properties: Record<string, unknown>,
 ) {
   return useGalaxyRender(project, galaxy, properties, 'sky', 64);
-}
-
-// A setup of a project of the given options (e.g. as it is edited), as
-// the library describes it (see the server's /setups/describe): its
-// parameters, each with the properties its layers give it and the file of
-// the layer that does, and its problems; the last stays while the next
-// comes
-export function useSetupDescription(path: string, setup: Record<string, unknown> | undefined) {
-  return useQuery(setupDescriptionQuery(path, setup));
-}
-
-function setupDescriptionQuery(path: string, setup: Record<string, unknown> | undefined) {
-  return {
-    queryKey: keys.view('setup', path, JSON.stringify(setup ?? null)),
-    enabled: setup !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      call('post', '/setups/describe', { signal, body: { path, setup: setup ?? {} } }),
-  };
 }
 
 // The field of a render of a galaxy: its width and its centre (x, y;

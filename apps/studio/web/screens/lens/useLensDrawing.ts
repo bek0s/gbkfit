@@ -1,9 +1,9 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import type { Source } from '@/entities/lens/deflection';
+import type { DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import type { Options } from '@/entities/library/schema';
-import type { LensParamInfo } from '@/shared/api/contract';
 import { useLensView, type LensFrame, type LensView } from '@/shared/api/queries';
 import { nextField } from '@/shared/lib/sky';
 import { useLast } from '@/shared/lib/useLast';
@@ -28,7 +28,7 @@ export function useLensDrawing({
   project: string;
   pieces: Options[];
   // The lens as the library describes it; undefined: with an error, or not yet
-  described: { of: Options; parameters: LensParamInfo[] } | undefined;
+  described: DescribedLens | undefined;
   // Whether it has an error, as last described
   isFailing: boolean;
   properties: Options;

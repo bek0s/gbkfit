@@ -6,7 +6,7 @@
 // option; and options as plain data (see Options). The forms made from it
 // are in features/options.
 
-import type { RangeInfo } from '@/shared/api/contract';
+import type { ValidRange } from '@/shared/api/contract';
 import { isValid } from '@/shared/lib/values';
 
 export type Schema = { [key: string]: unknown };
@@ -190,7 +190,7 @@ export function choicesOf(node: Schema | undefined): { value: unknown; title: st
 }
 
 // The range of a number, as its schema bounds it
-export function rangeOfNumber(node: Schema): RangeInfo {
+export function rangeOfNumber(node: Schema): ValidRange {
   const bound = (key: string) => (typeof node[key] === 'number' ? node[key] : null);
   return {
     min: bound('exclusiveMinimum') ?? bound('minimum'),
@@ -205,7 +205,7 @@ export const withinBounds = (value: number, forms: Schema[]) =>
   forms.some(
     (form) =>
       (form.type !== 'integer' || Number.isInteger(value)) &&
-      isValid(value, { range: rangeOfNumber(form) }),
+      isValid(value, { valid_range: rangeOfNumber(form) }),
   );
 
 // A form of a member among the forms of its type, by the titles of what

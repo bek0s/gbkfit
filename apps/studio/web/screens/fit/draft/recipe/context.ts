@@ -2,9 +2,7 @@
 import { createContext, useContext } from 'react';
 import type { SetupParam } from '@/entities/fit/groups';
 import type { Defs, Options } from '@/entities/library/schema';
-import type { useSetupDescription } from '@/shared/api/queries';
-
-export type SetupDescription = NonNullable<ReturnType<typeof useSetupDescription>['data']>;
+import type { SetupDescription } from '@/shared/api/contract';
 
 export interface RecipeScope {
   project: string;

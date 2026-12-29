@@ -4,15 +4,15 @@
 // and parameters, whose values are those of the params block of the same name, saved with
 // it. Its picture shows what the lens makes of a source behind it.
 import { useMemo } from 'react';
-import { paramsByPiece, valueOf } from '@/entities/lens/params';
+import { paramsByPiece, valueOf, type DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
+import { useLensDescription } from '@/entities/lens/queries';
 import { withKey, type Options } from '@/entities/library/schema';
 import { naturalSpan } from '@/entities/parameter/ranges';
 import { withValues } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { useLensDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
@@ -41,9 +41,17 @@ export function LensScreen({ name }: { name: string }) {
 
   // While the description of the options as they are comes, the problems are those of the
   // options before; and while they have an error, the parameters are the last known
-  const { data, error, isPlaceholderData } = useLensDescription(project, options);
+  const { data, error, isPlaceholderData } = useLensDescription(
+    options ? { project, content: options } : null,
+  );
   const isFailing = hasError(data?.problems ?? []);
-  const described = data && !isPlaceholderData && !isFailing ? data : undefined;
+  const described = useMemo<DescribedLens | undefined>(
+    () =>
+      options && data && !isPlaceholderData && !isFailing
+        ? { of: options, parameters: data.parameters }
+        : undefined,
+    [options, data, isPlaceholderData, isFailing],
+  );
   const lastDescribed = useLast(described);
   const problems = useMemo<Problem[]>(
     () => [

@@ -70,7 +70,7 @@ export function ValuesRow({
   const atDefault = uniform && values[0] === param.default;
   const box = {
     valid: (v: number) => isValid(v, param),
-    allowed: rangeText(param.range),
+    allowed: rangeText(param.valid_range),
     settled: true,
   };
   const setAll = (value: number) => {
@@ -98,7 +98,10 @@ export function ValuesRow({
     <>
       <Row
         label={title}
-        about={[param.desc, `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`]
+        about={[
+          param.description,
+          `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`,
+        ]
           .filter(Boolean)
           .join('\n')}
         unit={unit}

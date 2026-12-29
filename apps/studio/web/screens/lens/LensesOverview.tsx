@@ -8,6 +8,7 @@
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
+import { useLensDescription } from '@/entities/lens/queries';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
@@ -24,8 +25,6 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { useLensDescription } from '@/shared/api/queries';
-import type { Problem } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
@@ -73,10 +72,10 @@ function LensRow({
   onValues,
 }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
   const options = usePiece(project, 'lenses', name).data?.content;
-  const description = useLensDescription(project, options);
+  const description = useLensDescription(options ? { project, content: options } : null);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;
-  const problems = described ? (description.data.problems as Problem[]) : [];
+  const problems = described ? description.data.problems : [];
   const none = <NoValue reading={options === undefined} />;
 
   const pieces = piecesOf(options ?? {});

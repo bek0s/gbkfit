@@ -57,7 +57,7 @@ export function FitRow(props: FitRowProps) {
     >
       <div className={styles.title}>
         <Chevron open={isOpen} className={styles.chevron} />
-        <b title={[param.desc, param.name].filter(Boolean).join('\n')}>
+        <b title={[param.description, param.name].filter(Boolean).join('\n')}>
           {nameOf(param)}
           {unit && <i>{unit}</i>}
         </b>

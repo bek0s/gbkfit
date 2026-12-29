@@ -73,7 +73,7 @@ export function ParamLine({
   }
   const row = {
     label: title,
-    about: [param.desc, param.name].filter(Boolean).join('\n'),
+    about: [param.description, param.name].filter(Boolean).join('\n'),
     unit: unitText(param.unit),
     current,
   };
