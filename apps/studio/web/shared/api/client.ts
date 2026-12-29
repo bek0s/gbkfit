@@ -39,9 +39,7 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
     : O extends { requestBody?: { content: infer C } }
       ? { body?: BodyOf<C> }
       : unknown) &
-  (O extends { parameters: { header: { 'if-match': string } } } ? { basedOn: string } : unknown) & {
-    signal?: AbortSignal;
-  };
+  (O extends { parameters: { header: { 'if-match': string } } } ? { basedOn: string } : unknown);
 
 // The same, of whatever call
 interface Parts {
@@ -49,11 +47,15 @@ interface Parts {
   query?: Record<string, unknown>;
   body?: unknown;
   basedOn?: string;
+}
+
+// What gives a call up
+interface GivenUp {
   signal?: AbortSignal;
 }
 
 // What is given to a call: nothing, if it takes nothing
-type Args<O> = object extends Given<O> ? [given?: Given<O>] : [given: Given<O>];
+type Args<O> = object extends Given<O> ? [given?: Given<O> & GivenUp] : [given: Given<O> & GivenUp];
 
 // An answer of arrays: what it says of them, and these by their names (views
 // of the bytes of the answer, not copies)
@@ -138,7 +140,7 @@ export async function call<M extends Method, P extends PathOf<M>>(
   path: P,
   ...[given]: Args<OperationOf<P, M>>
 ): Promise<Answer<OperationOf<P, M>>> {
-  const parts = (given ?? {}) as Parts;
+  const parts = (given ?? {}) as Parts & GivenUp;
   const { url, ...sent } = sentOf(path, parts);
   const response = await fetch(url, {
     method: method.toUpperCase(),
