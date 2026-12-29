@@ -2,14 +2,14 @@
 // tab of each, which the page remembers, each with how many there are. A
 // fit (a setup): what it fits (its galaxies and the data of its
 // observations) and with what (its fitter, a link to it if it is shared),
-// how many runs it has, its latest run (when it started, then its state as
-// a sign, in words on hover, with how long it took; while it runs, how far
-// it is: a bar filled to its fraction, of a fitter of a fixed length, else
-// a moving one; and a pen if its recipe changed since, how on hover), the
-// χ² reduced and the BIC of its latest result (while a run runs, of the one
-// before, marked as its), with those of its best run, if it is another;
-// what runs one, and while it runs pauses it (if it can go on) or stops it.
-// A fitter: its type and what kind of fitter that is,
+// how many runs it has, the χ² reduced and the BIC of its latest result
+// (while a run runs, of the one before, marked as its), with those of its
+// best run, if it is another; its latest run (when it started, then its
+// state as a sign, in words on hover, with how long it took; while it runs,
+// how far it is: a bar filled to its fraction, of a fitter of a fixed
+// length, else a moving one; and a pen if its recipe changed since, how on
+// hover), and beside it what runs the fit, and while it runs pauses it (if
+// it can go on) or stops it. A fitter: its type and what kind of fitter it is,
 // the options it gives, how many fits use it and when its file last
 // changed. A sign after a name says the worst of its problems, as the
 // library finds them, all of them on hover; a click on the head of a column
@@ -65,9 +65,9 @@ const FIT_COLUMNS: Column[] = [
   { key: 'data', title: 'Datasets', by: 'the datasets it fits' },
   { key: 'fitter', title: 'Fitter', by: 'its fitter' },
   { key: 'runs', title: 'Runs', by: 'the number of its runs', numeric: true },
-  { key: 'latest', title: 'Latest run', by: 'when its latest run started', downFirst: true },
   { key: 'chi2', title: 'χ²ᵣ', by: 'the χ² reduced of its latest result', numeric: true },
   { key: 'bic', title: 'BIC', by: 'the BIC of its latest result', numeric: true },
+  { key: 'latest', title: 'Latest run', by: 'when its latest run started', downFirst: true },
 ];
 
 export function FitTable({ project, fits }: { project: string; fits: string[] }) {
@@ -157,7 +157,8 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       <>
         <span className={of ? 'ov-faint' : undefined}>{text(value)}</span>
         {of}
-        {best !== null && least !== null && (
+        {/* (not the same number twice) */}
+        {best !== null && least !== null && text(least) !== text(value) && (
           <span className="fits-best" title={`Of ${runName(entries[best])}, the best of its runs of the same data (the lowest BIC)`}>
             best {text(least)}
           </span>
@@ -173,44 +174,51 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       focus={focus}
       problems={problems}
       actions={
-        running && latest?.job ? (
-          <>
-            {canPause && latest.job.state === 'running' && (
-              <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isPending || stop.variables?.id === latest.job.id} onClick={() => stop.mutate({ id: latest.job!.id, pause: true })}>
-                <PauseIcon />
+        // (Stop in the second place, never where Run was pressed)
+        <span className="fits-keys">
+          {running && latest?.job ? (
+            <>
+              {canPause && latest.job.state === 'running' ? (
+                <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isPending || stop.variables?.id === latest.job.id} onClick={() => stop.mutate({ id: latest.job!.id, pause: true })}>
+                  <PauseIcon />
+                </ToolButton>
+              ) : (
+                <span />
+              )}
+              <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.mutate({ id: latest.job!.id })}>
+                <StopIcon />
               </ToolButton>
-            )}
-            <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.mutate({ id: latest.job!.id })}>
-              <StopIcon />
-            </ToolButton>
-          </>
-        ) : latest && paused !== null && resume ? (
-          <>
-            <ToolButton label={`Resume ${runName(latest)}`} title={failed} disabled={resume.isPending} onClick={resume.onResume}>
+            </>
+          ) : latest && paused !== null && resume ? (
+            <>
+              <ToolButton label={`Resume ${runName(latest)}`} title={failed} disabled={resume.isPending} onClick={resume.onResume}>
+                <PlayIcon />
+              </ToolButton>
+              <ToolButton label={`Stop ${runName(latest)}`} title={failed} disabled={endPause.isPending} onClick={() => endPause.mutate(paused)}>
+                <StopIcon />
+              </ToolButton>
+            </>
+          ) : (
+            <ToolButton
+              label={`Run ${name}`}
+              title={failed ?? (errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server')}
+              data-bad={failed !== undefined || undefined}
+              disabled={errors || refusal !== null || described.isPending || submit.isPending}
+              onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
+            >
               <PlayIcon />
             </ToolButton>
-            <ToolButton label={`Stop ${runName(latest)}`} title={failed} disabled={endPause.isPending} onClick={() => endPause.mutate(paused)}>
-              <StopIcon />
-            </ToolButton>
-          </>
-        ) : (
-          <ToolButton
-            label={`Run ${name}`}
-            title={failed ?? (errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server')}
-            data-bad={failed !== undefined || undefined}
-            disabled={errors || refusal !== null || described.isPending || submit.isPending}
-            onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
-          >
-            <PlayIcon />
-          </ToolButton>
-        )
+          )}
+        </span>
       }
     >
       <td>{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : none}</td>
       <td>{data ? <Cut max={LIST_CAP} title={data} /> : none}</td>
       <td>{typeof fitter === 'string' ? <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} /> : fitterType ? titleOf(defs, 'fitter', fitterType) : none}</td>
       <td className="ov-num">{entries.length}</td>
-      <td>
+      <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>
+      <td className="ov-num">{number('bic', grouped)}</td>
+      <td className="fits-latest">
         {latest && state && isRead ? (
           <span className="run-state">
             <span className="fits-when">{created && when(created)}</span>
@@ -225,8 +233,6 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
           <NoValue reading={!isRead} />
         )}
       </td>
-      <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>
-      <td className="ov-num">{number('bic', grouped)}</td>
     </BlockRow>
   );
 }

@@ -1520,6 +1520,11 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    fixed length), else a stripe that moves; the numbers of the run before,
    while one runs, marked as its */
 .ov-row .run-state { min-width: 184px; gap: 6px; font: inherit; color: inherit; vertical-align: top; }
+/* (as narrow as it is, with what runs the fit right beside it: always the
+   room of two, so that nothing moves as a fit runs) */
+.fits-latest, .fits-latest + td { width: 1px; }
+.ov-table td.fits-latest { padding-right: 8px; }
+.fits-keys { display: grid; grid-template-columns: 26px 26px; gap: 2px; }
 /* (the longest of this year: the signs after them stand in a column) */
 .fits-when { min-width: 112px; }
 .fits-meter { position: relative; display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
@@ -1644,8 +1649,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ov-shared[data-missing] { background: none; color: var(--muted); cursor: default; text-decoration: none; }
 /* (what is done with a row, quiet until the row is pointed at) */
 .ov-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-/* (the room of two beside the menu, so that nothing moves as a fit runs) */
-.ov-acts:has(.tool-button) { min-width: 82px; }
 .ov-acts :is(.tool-button, .ui-item-menu-button) { width: 26px; height: 26px; color: var(--muted); opacity: 1; }
 .ov-row:is(:hover, :focus-visible) .ov-acts :is(.tool-button, .ui-item-menu-button):not(:disabled) { color: var(--fg); }
 .ov-acts .tool-button:disabled { opacity: .45; }
