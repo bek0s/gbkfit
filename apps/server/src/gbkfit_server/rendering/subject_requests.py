@@ -19,7 +19,7 @@ from gbkfit_server.workspace.subjects import (
     Subject,
 )
 
-from .alone import evaluate_alone
+from .alone import alone_key, evaluate_alone, load_alone
 from .context import RenderContext
 from .evaluated import Evaluated, EvaluatedCubes, Evaluation
 from .evaluated_setup import evaluate_setup
@@ -62,7 +62,7 @@ class SubjectRequest:
                 return f"{run.split('/runs/')[-1]} at its best fit"
 
     @property
-    def model_key(self) -> str | None:
+    def model_key(self) -> str:
         match self.subject:
             case SetupModel(project=project, setup=setup, content=content):
                 return setup_key(project, setup, content)
@@ -71,7 +71,7 @@ class SubjectRequest:
             case GalaxyThrough():
                 return through_key(self.subject)
             case GalaxyAlone():
-                return None
+                return alone_key(self.subject)
 
     @property
     def cubes_key(self) -> str:
@@ -92,8 +92,9 @@ class SubjectRequest:
         """
         match self.subject:
             case GalaxyAlone() as subject:
-                return EvaluatedCubes(
-                    self.cubes_key, evaluate_alone(context, subject))
+                alone = load_alone(context, subject)
+                return self._last_of(alone, lambda: evaluate_alone(
+                    context, alone, subject))
             case GalaxyThrough() as subject:
                 through = load_through(context, subject)
                 return self._last_of(through, lambda: evaluate_through(
@@ -144,7 +145,7 @@ class SubjectViewsRequest:
         return self.of.title
 
     @property
-    def model_key(self) -> str | None:
+    def model_key(self) -> str:
         return self.of.model_key
 
     def render(

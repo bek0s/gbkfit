@@ -1,6 +1,7 @@
 """
-Galaxies and observations that are loaded once and evaluated at any
-values (see LoadedThrough), as if they were loaded for them.
+Galaxies, alone or with an observation, that are loaded once and
+evaluated at any values (see LoadedAlone and LoadedThrough), as if they
+were loaded for them.
 """
 
 import pathlib
@@ -9,10 +10,11 @@ import numpy as np
 import pytest
 
 from gbkfit_server.errors import Invalid
+from gbkfit_server.rendering.alone import load_alone
 from gbkfit_server.rendering.kept import KeptModels
 from gbkfit_server.rendering.subject_requests import SubjectRequest
 from gbkfit_server.rendering.through import load_through, through_key
-from gbkfit_server.workspace.subjects import GalaxyThrough
+from gbkfit_server.workspace.subjects import GalaxyAlone, GalaxyThrough
 from gbkfit_server.workspace.workspace import Workspace
 
 from builders import RENDERED, age, write_data
@@ -55,7 +57,7 @@ def through(observation, content='disk', **options):
 
 
 def evaluation_of(context, subject):
-    """A galaxy through an observation, evaluated."""
+    """A galaxy, evaluated."""
     return SubjectRequest(subject).render(context)
 
 
@@ -85,6 +87,25 @@ def test_a_loaded_galaxy_is_as_one_loaded_anew(what, changes, context, root):
     assert not np.array_equal(seen[1], seen[2])
     np.testing.assert_array_equal(seen[0], seen[-1])
     assert bool(problems) is (what['observation'] is MOMENTS)
+
+
+def test_a_galaxy_alone_is_loaded_for_all_its_values_and_sides(
+        context, root):
+    def alone(**options):
+        return GalaxyAlone(
+            project='study', content=RENDERED, size=32, **options)
+    loaded = load_alone(context, alone())
+    seen = []
+    for change in (
+            {}, dict(values=WIDE), dict(values=WIDE, view='edge-on'), {}):
+        subject = alone(**change)
+        evaluated = evaluation_of(context, subject)
+        assert load_alone(context, subject) is loaded
+        assert_same(evaluated, evaluation_of(context_of(root), subject))
+        # It is there for its next views
+        assert evaluation_of(context, subject) is evaluated
+        seen.append(evaluated.facts.spectral_axis)
+    assert seen[0] != seen[1] and seen[1] != seen[2] and seen[0] == seen[3]
 
 
 def test_what_is_loaded_does_not_depend_on_values():

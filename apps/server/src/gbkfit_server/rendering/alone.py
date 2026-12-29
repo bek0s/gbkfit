@@ -1,6 +1,8 @@
 """
 A galaxy evaluated alone (see evaluate_alone): its components that emit
-lines, through an ideal cube of channels that hold their light.
+lines, through an ideal cube of channels that hold their light; and what
+of that a worker keeps for other values of its parameters (see
+LoadedAlone).
 """
 
 import dataclasses
@@ -12,10 +14,12 @@ import astropy.units
 import numpy as np
 import numpy.typing as npt
 
+from gbkfit.config import paths_relative_to
 from gbkfit.grid import VelocityConvention, doppler
-from gbkfit.model import Extras
+from gbkfit.model import Extras, galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.outputs import Output
+from gbkfit.project import Project
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.cube_lines import lines_in_cube
@@ -24,20 +28,26 @@ from gbkfit_server.scene.placement import (
     galaxy_values,
     placement_of,
 )
+from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.scene.rotation import major_rotation
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyAlone
 
 from .context import RenderContext
 from .evaluated import Evaluated, evaluated_through, items_of
-from .field import field_width, galaxy_centre, load_galaxy, reference_pixel
+from .field import field_width, galaxy_centre, reference_pixel
 from .ideal import component_names, lines_cube_options
+from .kept import LoadedModel
 from .maps import MapOf, component_maps
 from .orientation import oriented_values
+from .request import key_of
 
 
 __all__ = [
-    'evaluate_alone'
+    'LoadedAlone',
+    'alone_key',
+    'evaluate_alone',
+    'load_alone'
 ]
 
 
@@ -49,7 +59,78 @@ _SIGMAS = 4
 _NO_VELOCITIES = (-300.0, 300.0)
 
 
-def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
+class LoadedAlone(LoadedModel):
+    """
+    A galaxy loaded for any values of its parameters, from any side.
+
+    Parameters
+    ----------
+    project : Project
+        Its project.
+    subject : GalaxyAlone
+        What it is, by name or by its options.
+
+    Attributes
+    ----------
+    galaxy : Galaxy
+    radius : float
+        Its largest radius, arcsec.
+    moving : list of Component
+        Its components that emit lines and move.
+
+    Raises
+    ------
+    ConfigError
+        If the galaxy is not valid.
+    Invalid
+        If it has no component that emits lines and moves.
+    """
+
+    def __init__(self, project: Project, subject: GalaxyAlone):
+        resolved = resolve_pieces(project, dict(galaxies=[subject.content]))
+        super().__init__(resolved.files)
+        with paths_relative_to(project.path):
+            self.galaxy = galaxy_parser.load(resolved.config['galaxies'][0])
+        self.radius = largest_radius(self.galaxy)
+        self.moving = moving_lines(self.galaxy)
+        if not self.moving:
+            raise Invalid(
+                "the galaxy has no component that emits lines and "
+                "moves: a cube sees lines at their velocities")
+
+
+def alone_key(subject: GalaxyAlone) -> str:
+    """
+    Return the key of a galaxy that is evaluated alone (see
+    LoadedRenderRequest), whatever its values and its side are.
+    """
+    return key_of(
+        'alone', **subject.model_dump(
+            mode='json', include={'project', 'content'}))
+
+
+def load_alone(context: RenderContext, subject: GalaxyAlone) -> LoadedAlone:
+    """
+    Return a galaxy to evaluate alone, loaded unless the worker keeps
+    it.
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    Invalid
+        If the galaxy is not valid, or has no component that emits lines
+        and moves.
+    """
+    project = context.workspace.open_project(subject.project)
+    with input_errors():
+        return context.loaded(
+            alone_key(subject), lambda: LoadedAlone(project, subject))
+
+
+def evaluate_alone(
+        context: RenderContext, loaded: LoadedAlone, subject: GalaxyAlone
+) -> Evaluated:
     """
     Evaluate the components of a galaxy that emit lines through an ideal
     cube of the pixels of its maps, about it, whose channels of
@@ -60,27 +141,12 @@ def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
 
     Raises
     ------
-    NotFound
-        If the project does not exist.
     Invalid
-        If the galaxy is not valid, or has no component that emits lines
-        and moves.
+        If a value is not valid.
     """
-    size = subject.size
-    context.tell('setting up')
-    project = context.workspace.open_project(subject.project)
+    galaxy, moving, size = loaded.galaxy, loaded.moving, subject.size
+    step = field_width(loaded.radius) / size
     with input_errors():
-        resolved = resolve_pieces(
-            project, dict(galaxies=[subject.content]))
-    galaxy, radius = load_galaxy(
-        context, subject.project, resolved.config['galaxies'][0])
-    step = field_width(radius) / size
-    with input_errors():
-        moving = moving_lines(galaxy)
-        if not moving:
-            raise Invalid(
-                "the galaxy has no component that emits lines and "
-                "moves: a cube sees lines at their velocities")
         values = oriented_values(
             galaxy, param_values(galaxy, subject.values), subject.view)
         rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
@@ -112,7 +178,7 @@ def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
             dict(item=item))
         for item, found in data.items()}
     return evaluated_through(
-        seen, items_of(seen, outputs), resolved.files, [],
+        seen, items_of(seen, outputs), loaded.files, [],
         lines=lines_in_cube(seen, galaxy, own),
         placement=placement_of(galaxy, own, seen),
         rotation=major_rotation(galaxy, own, seen))

@@ -104,10 +104,9 @@ class Evaluations:
             self, request: EvaluationRequest, gone: Gone
     ) -> _Answer:
         """
-        Return an evaluation with views of it, and their arrays. Those
-        of a model that is kept loaded are cut where it is evaluated:
-        its cubes, which take far more, come here only once they are
-        looked at again (see views).
+        Return an evaluation with views of it, and their arrays. They
+        are cut where it is evaluated: its cubes, which take far more,
+        come here only once they are looked at again (see views).
 
         Parameters
         ----------
@@ -125,8 +124,8 @@ class Evaluations:
             If it was cancelled.
         """
         subject = SubjectRequest(request.of)
-        if subject.model_key is None or self._store.has(subject.cubes_key) \
-                or any(_mask_of(view) is not None for view in request.views):
+        if self._store.has(subject.cubes_key) or any(
+                _mask_of(view) is not None for view in request.views):
             cubes = await self._evaluated(request.of, gone)
             return cubes.with_views(
                 await self._cut(cubes, request.views, gone))

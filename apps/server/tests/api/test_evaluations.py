@@ -620,6 +620,7 @@ def test_a_model_is_evaluated_once_for_all_its_views(
             return evaluate(*args)
         monkeypatch.setattr(subjects, name, counted_too)
     monkeypatch.setattr(server.renders, 'render', counted)
+    count('evaluate_alone')
     count('evaluate_setup')
     count('evaluate_through')
     of, plane = setup_of(disk), dict(view='planes', kinds=['model'])
@@ -641,6 +642,13 @@ def test_a_model_is_evaluated_once_for_all_its_views(
     assert rendered == [
         'galaxy one through image', 'evaluated',
         'galaxy another through image']
+    rendered.clear()
+    # Also of a galaxy alone, the cube comes once it is looked at again
+    alone = dict(kind='galaxy', project='study', content=GAS, size=32)
+    evaluated(client, alone, plane)
+    viewed(client, alone, plane)
+    assert rendered == [
+        'a galaxy, cube sky', 'evaluated', 'a galaxy, cube sky']
     # A piece that it names changes
     path = pathlib.Path(server.workspace.root, 'study/params/disk.yaml')
     path.write_text(path.read_text(encoding='utf-8').replace(
