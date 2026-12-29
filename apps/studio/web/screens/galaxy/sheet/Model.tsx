@@ -83,9 +83,7 @@ import { useProjectBands } from '@/features/options/Bands';
 import { OptionsContext } from '@/features/options/context';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { MassScales } from '@/features/parameters/MassScales';
-import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant, singularOf } from '@/shared/lib/format';
-import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
@@ -97,7 +95,6 @@ import { OnOff } from '@/shared/ui/field/OnOff';
 import { ChoiceBox, Select } from '@/shared/ui/field/Select';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { useKeptInPlace } from '@/shared/ui/hooks/useKeptInPlace';
-import { Chevron } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddButton, AddMenu } from '@/shared/ui/sheet/AddMenu';
@@ -112,78 +109,10 @@ import { Tag } from '@/shared/ui/text/Tag';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { useGalaxySheet, type GalaxySheetScope } from './context';
 import styles from './Model.module.css';
+import { FoldsContext, massKey, useFolds, useModelFolds } from './folds';
+import { Adds, Item, ItemPart, PieceItems, useShowItem } from './Item';
 import { DirectionMark } from './Marks';
 import { ParamLine } from './ParamLine';
-
-interface Ctx extends GalaxySheetScope {
-  folds: Folds;
-  // What keeps a line where it is in its pane as what is around it opens
-  // or closes (see useKeptInPlace)
-  keep: (line: HTMLElement) => void;
-  // The row open (of a parameter, by its name: what sets one of several
-  // values, or a tie), one at a time; what opens a row, or closes it if it
-  // is open
-  row: string | null;
-  onRow: (name: string) => void;
-}
-
-// The items of the pieces that are open, by the key of their owner (a
-// component, or a part of the mass: see massKey) and the key of the item
-// (e.g. 'vptraits'): all folded at first, and kept as the pieces fold and
-// unfold, and as the page is reloaded (in this browser, for the galaxy)
-interface Folds {
-  isOpen: (owner: string, item: string) => boolean;
-  set: (owner: string, items: string[], open: boolean) => void;
-  rename: (from: string, to: string) => void;
-}
-
-// The key of a part of the mass, among the pieces and the folds (apart
-// from a component of the same name, whose key is its name)
-const massKey = (name: string) => `mass:${name}`;
-
-function useFolds(project: string, galaxy: string): Folds {
-  const [open, setOpen] = useRemembered<Record<string, string[]>>(
-    ofWorkspace(`galaxy-folds:${project}/${galaxy}`),
-    {},
-  );
-  return {
-    isOpen: (owner, item) => open[owner]?.includes(item) ?? false,
-    set: (owner, items, on) =>
-      setOpen((all) => {
-        const others = (all[owner] ?? []).filter((item) => !items.includes(item));
-        return { ...all, [owner]: on ? [...others, ...items] : others };
-      }),
-    rename: (from, to) =>
-      setOpen(({ [from]: moved, ...rest }) => (moved ? { ...rest, [to]: moved } : rest)),
-  };
-}
-
-// An item of a piece that folds (see Folds): whether it is open; what
-// opens or folds it, kept where it is (all: every item of its piece, as
-// it goes); what opens it (e.g. as something is added to it)
-interface Fold {
-  open: boolean;
-  toggle: (line: HTMLElement, all: boolean) => void;
-  show: () => void;
-}
-
-// The folds of the items of a piece (by its key), as they are made: each
-// item's, which folds or opens it, or (all) every item made before
-function foldsOf(ctx: Ctx, owner: string): (item: string) => Fold {
-  const items: string[] = [];
-  return (item) => {
-    items.push(item);
-    const open = ctx.folds.isOpen(owner, item);
-    return {
-      open,
-      toggle: (line, all) => {
-        ctx.keep(line);
-        ctx.folds.set(owner, all ? items : [item], !open);
-      },
-      show: () => ctx.folds.set(owner, [item], true),
-    };
-  };
-}
 
 export interface ModelProps {
   // The name of the galaxy, which what is unfolded is remembered for
@@ -197,46 +126,23 @@ export interface ModelProps {
 }
 
 export function Model({ name, open, onOpen, isolated, onIsolate }: ModelProps) {
-  const sheet = useGalaxySheet();
-  const { project, draft, options, defs, types, colours } = sheet;
+  const { project, draft, options, defs, types, colours } = useGalaxySheet();
   const components = componentsOf(options);
   const mass = asList(options.mass);
-  const folds = useFolds(project, name);
   const { room, keep } = useKeptInPlace();
-  const [row, setRow] = useState<string | null>(null);
-  const ctx: Ctx = {
-    ...sheet,
-    folds,
-    keep,
-    row,
-    onRow: (name) => setRow((r) => (r === name ? null : name)),
-  };
+  const folds = useModelFolds({ project, name, open, onOpen, keep });
   // The options of a galaxy name its own parts, and no blocks of the project
   const scope = { defs, blocks: {}, parts: namesOfPieces(options), emptyNumber: 'auto' };
-  // (a piece folded or unfolded, kept where it is)
-  const fold = (key: string, line: HTMLElement) => {
-    keep(line);
-    onOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
-  };
-  // (what the sheet shows of a piece, as its key is replaced, or gone)
-  const rekey = (from: string, to: string | null) =>
-    onOpen((o) => o.flatMap((k) => (k !== from ? [k] : to === null ? [] : [to])));
-  // (a piece added or copied: unfolded)
-  const show = (key: string) => onOpen((o) => [...o.filter((k) => k !== key), key]);
-
   const addComponent = (type: string) => {
     const { change, name, named } = withComponent(options, defs, type);
     draft.edit(() => change);
-    for (const { from, to } of named) {
-      folds.rename(from, to);
-      rekey(from, to);
-    }
-    show(name);
+    for (const { from, to } of named) folds.rename(from, to);
+    folds.show(name);
   };
   const addMass = (type: string) => {
     const { change, name } = withMass(options, defs, type);
     draft.edit(() => change);
-    show(massKey(name));
+    folds.show(massKey(name));
   };
 
   // (grouped by role: of lines, of a continuum, of dust, each with its
@@ -262,108 +168,101 @@ export function Model({ name, open, onOpen, isolated, onIsolate }: ModelProps) {
   const foldAll = (what: string, keys: string[]) => (
     <FoldAll
       what={what}
-      canUnfold={keys.some((k) => !open.includes(k))}
-      canFold={keys.some((k) => open.includes(k))}
-      onUnfold={() => onOpen((o) => [...o.filter((k) => !keys.includes(k)), ...keys])}
-      onFold={() => onOpen((o) => o.filter((k) => !keys.includes(k)))}
+      canUnfold={!keys.every(folds.isOpen)}
+      canFold={keys.some(folds.isOpen)}
+      onUnfold={() => folds.setAll(keys, true)}
+      onFold={() => folds.setAll(keys, false)}
     />
   );
   return (
     <OptionsContext value={scope}>
-      <div className={styles.model}>
-        <GalaxyBlock ctx={ctx} />
+      <FoldsContext value={folds}>
+        <div className={styles.model}>
+          <GalaxyBlock />
 
-        <SheetBlock>
-          <ProblemField path={['mass']} label="Mass">
-            <SheetHead
-              note={mass.length > 0 && mass.length}
-              actions={
-                <>
-                  {foldAll('part of the mass', massKeys)}
-                  <AddMenu
-                    label="Add a part of the mass"
-                    width={320}
-                    entries={massTypes.map((t) => ({
-                      label: t.label,
-                      description: t.description,
-                      onClick: () => addMass(t.value),
-                    }))}
+          <SheetBlock>
+            <ProblemField path={['mass']} label="Mass">
+              <SheetHead
+                note={mass.length > 0 && mass.length}
+                actions={
+                  <>
+                    {foldAll('part of the mass', massKeys)}
+                    <AddMenu
+                      label="Add a part of the mass"
+                      width={320}
+                      entries={massTypes.map((t) => ({
+                        label: t.label,
+                        description: t.description,
+                        onClick: () => addMass(t.value),
+                      }))}
+                    />
+                  </>
+                }
+              >
+                Mass
+              </SheetHead>
+            </ProblemField>
+            <GravityRows />
+            {mass.length > 0 && components.length > 0 && (
+              <MovedByMass draft={draft} components={components} />
+            )}
+            {mass.length === 0 ? (
+              <Note small>No mass yet</Note>
+            ) : (
+              <Pieces>
+                {mass.map((item, i) => (
+                  <MassPiece
+                    key={i}
+                    index={i}
+                    item={item}
+                    colour={colours.mass[i]}
+                    components={components}
                   />
-                </>
-              }
-            >
-              Mass
-            </SheetHead>
-          </ProblemField>
-          <GravityRows ctx={ctx} />
-          {mass.length > 0 && components.length > 0 && (
-            <MovedByMass draft={draft} components={components} />
-          )}
-          {mass.length === 0 ? (
-            <Note small>No mass yet</Note>
-          ) : (
-            <Pieces>
-              {mass.map((item, i) => (
-                <MassPiece
-                  key={i}
-                  ctx={ctx}
-                  index={i}
-                  item={item}
-                  colour={colours.mass[i]}
-                  components={components}
-                  open={open.includes(massKeys[i])}
-                  onFold={(line) => fold(massKeys[i], line)}
-                  onRekey={rekey}
-                />
-              ))}
-            </Pieces>
-          )}
-        </SheetBlock>
+                ))}
+              </Pieces>
+            )}
+          </SheetBlock>
 
-        <SheetBlock>
-          <ProblemField path={['components']} label="Components">
-            <SheetHead
-              note={components.length > 0 && components.length}
-              actions={
-                <>
-                  {foldAll('component', componentKeys)}
-                  <AddMenu
-                    label="Add a component"
-                    width={320}
-                    entries={componentEntries}
-                    search="by-section"
+          <SheetBlock>
+            <ProblemField path={['components']} label="Components">
+              <SheetHead
+                note={components.length > 0 && components.length}
+                actions={
+                  <>
+                    {foldAll('component', componentKeys)}
+                    <AddMenu
+                      label="Add a component"
+                      width={320}
+                      entries={componentEntries}
+                      search="by-section"
+                    />
+                  </>
+                }
+              >
+                Components
+              </SheetHead>
+            </ProblemField>
+            {components.length === 0 ? (
+              <Note small>No components yet</Note>
+            ) : (
+              <Pieces>
+                {components.map((component, i) => (
+                  <ComponentPiece
+                    key={i}
+                    index={i}
+                    component={component}
+                    colour={colours.components[i]}
+                    isolated={isolated === componentKeys[i]}
+                    onIsolate={onIsolate}
                   />
-                </>
-              }
-            >
-              Components
-            </SheetHead>
-          </ProblemField>
-          {components.length === 0 ? (
-            <Note small>No components yet</Note>
-          ) : (
-            <Pieces>
-              {components.map((component, i) => (
-                <ComponentPiece
-                  key={i}
-                  ctx={ctx}
-                  index={i}
-                  component={component}
-                  colour={colours.components[i]}
-                  open={open.includes(componentKeys[i])}
-                  onFold={(line) => fold(componentKeys[i], line)}
-                  onRekey={rekey}
-                  onShow={show}
-                  isolated={isolated === componentKeys[i]}
-                  onIsolate={onIsolate}
-                />
-              ))}
-            </Pieces>
-          )}
-        </SheetBlock>
+                ))}
+              </Pieces>
+            )}
+          </SheetBlock>
 
-        <div ref={room} aria-hidden />
-      </div>
+          <div ref={room} aria-hidden />
+        </div>
+      </FoldsContext>
     </OptionsContext>
   );
 }
@@ -374,7 +273,8 @@ export function Model({ name, open, onOpen, isolated, onIsolate }: ModelProps) {
 // The galaxy as a whole: its distance (its kind, a choice, and its
 // parameter, if it is one; the length of an arcsec there, if it is known,
 // in the head) and its redshift
-function GalaxyBlock({ ctx }: { ctx: Ctx }) {
+function GalaxyBlock() {
+  const ctx = useGalaxySheet();
   const { defs, options, params, set } = ctx;
   const distance = isObject(options.distance) ? options.distance : null;
   const distanceType = String(distance?.type ?? '');
@@ -419,7 +319,7 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
               />
             }
           />
-          <ParamRows ctx={ctx} owned={ownedBy(params, ['distance'])} />
+          <ParamRows owned={ownedBy(params, ['distance'])} />
         </ProblemField>
         <ProblemField path={['redshift']} label="Redshift">
           <Row
@@ -460,8 +360,8 @@ function MovedByMass({ draft, components }: { draft: GalaxyDraft; components: Op
 
 // The gravity of the galaxy (how its mass moves what it holds): its kind,
 // a choice, and its parameters and options (Newton's has none)
-function GravityRows({ ctx }: { ctx: Ctx }) {
-  const { defs, options, params, set } = ctx;
+function GravityRows() {
+  const { defs, options, params, set } = useGalaxySheet();
   const gravity = isObject(options.gravity) ? options.gravity : { type: 'newton' };
   const keys = Object.keys(propertiesOfType(defs, gravity.type, 'gravity')).filter(
     (key) => key !== 'type',
@@ -486,8 +386,8 @@ function GravityRows({ ctx }: { ctx: Ctx }) {
             />
           }
         />
-        <ParamRows ctx={ctx} owned={ownedBy(params, ['gravity'])} />
-        <OtherOptions ctx={ctx} owner={gravity} family="gravity" base={['gravity']} keys={keys} />
+        <ParamRows owned={ownedBy(params, ['gravity'])} />
+        <OtherOptions owner={gravity} family="gravity" base={['gravity']} keys={keys} />
       </Rows>
     </ProblemField>
   );
@@ -497,41 +397,32 @@ function GravityRows({ ctx }: { ctx: Ctx }) {
 // A component
 
 function ComponentPiece({
-  ctx,
   index,
   component,
   colour,
-  open,
-  onFold,
-  onRekey,
-  onShow,
   isolated,
   onIsolate,
 }: {
-  ctx: Ctx;
   index: number;
   component: Options;
   colour: string;
-  open: boolean;
-  onFold: (line: HTMLElement) => void;
-  // (what the sheet does as a piece is renamed or removed, or copied)
-  onRekey: (from: string, to: string | null) => void;
-  onShow: (key: string) => void;
   isolated: boolean;
   onIsolate: (name: string | null) => void;
 }) {
+  const ctx = useGalaxySheet();
   const { defs, types, draft, options, params } = ctx;
+  const folds = useFolds();
   const base: Path = ['components', index];
   const components = componentsOf(options);
   const name = componentName(component, index);
+  const open = folds.isOpen(name);
   const parts = partsOfType(defs, types, component.type);
 
   // (what refers to it by name, e.g. the mass that follows it, with it;
   // its open items, and what the sheet shows of it)
   const rename = (to: string) => {
     if (components.some((c, i) => i !== index && c.name === to)) return;
-    ctx.folds.rename(name, to);
-    onRekey(name, to);
+    folds.rename(name, to);
     if (isolated) onIsolate(to);
     draft.edit(({ options }) => withPieceNamed(options, defs, 'components', index, to));
   };
@@ -539,16 +430,13 @@ function ComponentPiece({
     if (draft.value === undefined) return;
     const { change, name: copy, own } = withComponentCopied(draft.value, index, params);
     draft.edit(() => change);
-    if (own !== component.name) {
-      ctx.folds.rename(name, own);
-      onRekey(name, own);
-    }
-    onShow(copy);
+    if (own !== component.name) folds.rename(name, own);
+    folds.show(copy);
   };
   const remove = () => {
     if (isolated) onIsolate(null);
     draft.edit(({ options }) => withoutPiece(options, 'components', index));
-    onRekey(name, null);
+    folds.forget(name);
   };
   return (
     <Piece colour={colour}>
@@ -559,7 +447,7 @@ function ComponentPiece({
           type={typeWords(defs, 'component', component.type)}
           about={glanceOf(ctx, component, parts)}
           open={open}
-          onFold={onFold}
+          onFold={(line) => folds.toggle(name, line)}
           onRename={rename}
           menu={[
             ...(components.length > 1 || isolated
@@ -577,9 +465,11 @@ function ComponentPiece({
         />
       </ProblemField>
       {open && (
-        <PieceBody>
-          <ComponentBody ctx={ctx} index={index} component={component} parts={parts} />
-        </PieceBody>
+        <PieceItems piece={name}>
+          <PieceBody>
+            <ComponentBody index={index} component={component} parts={parts} />
+          </PieceBody>
+        </PieceItems>
       )}
     </Piece>
   );
@@ -596,7 +486,7 @@ function typeWords(defs: Defs | undefined, family: string, type: unknown): strin
 
 // A component in a few words, a line each of what it has: its rings, its
 // lines or bands, and its parts
-function glanceOf(ctx: Ctx, component: Options, parts: PartInfo[]): string {
+function glanceOf(ctx: GalaxySheetScope, component: Options, parts: PartInfo[]): string {
   const names = lineList(component.lines ?? component.bands).map(lineName);
   return [
     ...(ringRadii(component.rnodes).length > 0
@@ -719,68 +609,9 @@ function about(description: unknown, key: string): string {
   return typeof description === 'string' ? `${description} (${key})` : key;
 }
 
-// An item of a piece: its line (its chevron, its title and what it has in
-// a few words; its values, if they are given, in its tooltip), which folds
-// or unfolds it; unfolded, its rows under it, and at their foot what adds
-// to it. Its line is the home of the problems of its option (its path), if
-// it has one, and of another shown in it (e.g. the heights of its traits).
-function Group({
-  title,
-  keys,
-  description,
-  add,
-  path,
-  other,
-  fold,
-  summary,
-  values,
-  children,
-}: {
-  title: string;
-  keys?: string | null;
-  description?: string;
-  add?: ReactNode;
-  path?: Path;
-  other?: Path;
-  fold: Fold;
-  summary: string;
-  values?: string;
-  children: ReactNode;
-}) {
-  const head = (
-    <button
-      type="button"
-      className={styles.itemHead}
-      aria-expanded={fold.open}
-      title={[!fold.open && (values || summary), 'Alt: every item'].filter(Boolean).join('\n')}
-      onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}
-    >
-      <Chevron open={fold.open} />
-      <b title={[description, keys].filter(Boolean).join('\n') || undefined}>{title}</b>
-      <span className={styles.summary}>{summary}</span>
-    </button>
-  );
-  return (
-    <div className={styles.item} data-open={fold.open || undefined}>
-      {path ? (
-        <ProblemField path={path} catches={other} label={title}>
-          {head}
-        </ProblemField>
-      ) : (
-        head
-      )}
-      {fold.open && (
-        <div className={styles.itemBody}>
-          {children}
-          {add && <div className={styles.adds}>{add}</div>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // Parameters of a part, a row each (see ParamLine)
-function ParamRows({ ctx, owned, limit }: { ctx: Ctx; owned: Param[]; limit?: number }) {
+function ParamRows({ owned, limit }: { owned: Param[]; limit?: number }) {
+  const { values, toggleValues } = useFolds();
   return (
     <>
       {owned.map((param) => (
@@ -788,8 +619,8 @@ function ParamRows({ ctx, owned, limit }: { ctx: Ctx; owned: Param[]; limit?: nu
           key={param.name}
           param={param}
           limit={limit}
-          open={ctx.row === param.name}
-          onOpen={() => ctx.onRow(param.name)}
+          open={values === param.name}
+          onOpen={() => toggleValues(param.name)}
         />
       ))}
     </>
@@ -797,16 +628,15 @@ function ParamRows({ ctx, owned, limit }: { ctx: Ctx; owned: Param[]; limit?: nu
 }
 
 function ComponentBody({
-  ctx,
   index,
   component,
   parts,
 }: {
-  ctx: Ctx;
   index: number;
   component: Options;
   parts: PartInfo[];
 }) {
+  const ctx = useGalaxySheet();
   const { defs, types, params } = ctx;
   const base: Path = ['components', index];
   const settings = settingsOfType(defs, types, component.type);
@@ -845,7 +675,7 @@ function ComponentBody({
   const frameOptions =
     frame.length > 0 ? ringOptions.filter((key) => FRAME_OPTIONS.includes(key)) : [];
   const ringLines = ringOptions.filter((key) => !frameOptions.includes(key));
-  const foldOf = foldsOf(ctx, componentName(component, index));
+  const show = useShowItem();
   // (the section of its light; of dust, its dust, which emits none)
   const dust = types?.[String(component.type)]?.role === 'dust';
   const sectionTitle = (s: { key: Section; title: string }) =>
@@ -858,20 +688,17 @@ function ComponentBody({
     groups.geometry.push(
       <RingsGroup
         key="rings"
-        ctx={ctx}
         component={component}
         base={base}
         option={nodesPart.option}
         title={nodesPart.title}
         keys={ringLines}
-        fold={foldOf(nodesPart.option)}
       />,
     );
   for (const key of extent) {
     groups.geometry.push(
       <OptionLine
         key={key}
-        ctx={ctx}
         owner={component}
         base={base}
         option={key}
@@ -885,19 +712,19 @@ function ComponentBody({
   }
   if (frame.length > 0) {
     groups.geometry.push(
-      <Group
+      <Item
         key="frame"
         title="Frame"
-        description="Its centre, orientation and systemic velocity, and its other parameters of its own"
-        fold={foldOf('frame')}
+        about="Its centre, orientation and systemic velocity, and its other parameters of its own"
+        id="frame"
         summary={frameText(ctx, frame)}
         values={frame.map((p) => paramText(p, ctx)).join(' · ')}
       >
-        <ParamRows ctx={ctx} owned={frame} />
+        <ParamRows owned={frame} />
         {frameOptions.map((key) => (
-          <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
+          <OptionLine key={key} owner={component} base={base} option={key} />
         ))}
-      </Group>,
+      </Item>,
     );
   }
   // (the nodes of a spheroid: a setting, not a part, which its profile
@@ -906,7 +733,6 @@ function ComponentBody({
     groups.geometry.push(
       <RingsGroup
         key="nodes"
-        ctx={ctx}
         component={component}
         base={base}
         option="rnodes"
@@ -915,7 +741,6 @@ function ComponentBody({
           'rnodes',
         )}
         keys={ringLines}
-        fold={foldOf('rnodes')}
       />,
     );
   }
@@ -924,11 +749,11 @@ function ComponentBody({
     // parameters)
     const partParams = motionParts.flatMap((part) => ownedBy(params, [...base, part.option]));
     groups.physics.push(
-      <Group
+      <Item
         key="motion"
         title="Motion"
-        description="How it moves (e.g. by the Jeans equations): the parameters and the options of its motion"
-        fold={foldOf('motion')}
+        about="How it moves (e.g. by the Jeans equations): the parameters and the options of its motion"
+        id="motion"
         summary={
           [
             ...motionParts.filter(has).map((part) => itemsText(defs, part, component)),
@@ -940,13 +765,13 @@ function ComponentBody({
         values={[...partParams, ...motion].map((p) => paramText(p, ctx)).join(' · ')}
       >
         {motionParts.map((part) => (
-          <SingleLine key={part.option} ctx={ctx} part={part} path={[...base, part.option]} />
+          <SingleLine key={part.option} part={part} path={[...base, part.option]} />
         ))}
-        <ParamRows ctx={ctx} owned={motion} />
+        <ParamRows owned={motion} />
         {motionOptions.map((key) => (
-          <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
+          <OptionLine key={key} owner={component} base={base} option={key} />
         ))}
-      </Group>,
+      </Item>,
     );
   }
   for (const part of parts) {
@@ -955,22 +780,14 @@ function ComponentBody({
     const title = subtitleOf(part, section);
     const path = [...base, part.option];
     // (added, it opens)
-    const shown = () => ctx.folds.set(componentName(component, index), [part.option], true);
+    const shown = () => show(part.option);
     if (section === 'traits') {
       if (has(part) || !part.optional)
         groups.traits.push(
-          <TraitGroup
-            key={part.option}
-            ctx={ctx}
-            part={part}
-            base={base}
-            fold={foldOf(part.option)}
-          />,
+          <TraitGroup key={part.option} id={part.option} part={part} base={base} />,
         );
       else {
-        feet.traits.push(
-          <AddPart key={part.option} ctx={ctx} part={part} base={base} onAdded={shown} />,
-        );
+        feet.traits.push(<AddPart key={part.option} part={part} base={base} onAdded={shown} />);
       }
     } else if (part.option === 'lines' || part.option === 'bands') {
       // (its lines or bands, the ratios of their fluxes under them, and
@@ -988,11 +805,10 @@ function ComponentBody({
       groups.light.push(
         <Fragment key={part.option}>
           <Row label={part.title} about={about(part.description, part.option)} control={box} />
-          <ParamRows ctx={ctx} owned={ownedBy(params, path)} />
+          <ParamRows owned={ownedBy(params, path)} />
           {lightOptions.map((key) => (
             <TextLine
               key={key}
-              ctx={ctx}
               owner={component}
               base={base}
               option={key}
@@ -1005,56 +821,51 @@ function ComponentBody({
       groups.light.push(
         <SelfAbsorption
           key={part.option}
-          ctx={ctx}
           part={part}
           parts={parts}
           base={base}
           component={component}
-          foldOf={foldOf}
         />,
       );
     } else if (section === 'geometry' && part.family !== null) {
       // (the profile and shape of a spheroid)
       const removable = part.optional && has(part);
       groups[section].push(
-        <Group
+        <Item
           key={part.option}
           title={title}
           keys={keysOf(title, [part.option])}
-          description={part.description}
+          about={part.description}
           path={path}
-          add={
-            has(part) ? undefined : <AddPart ctx={ctx} part={part} base={base} onAdded={shown} />
-          }
-          fold={foldOf(part.option)}
+          add={has(part) ? undefined : <AddPart part={part} base={base} onAdded={shown} />}
+          id={part.option}
           summary={has(part) ? itemsText(defs, part, component) : 'none'}
         >
           {has(part) && (
             <OneItem
-              ctx={ctx}
               part={part}
               path={path}
               onRemove={removable ? () => ctx.set(path, undefined) : undefined}
             />
           )}
-        </Group>,
+        </Item>,
       );
-    } else groups[section].push(<SingleLine key={part.option} ctx={ctx} part={part} path={path} />);
+    } else groups[section].push(<SingleLine key={part.option} part={part} path={path} />);
   }
-  if (shining.length > 0) groups.light.unshift(<ParamRows key="own" ctx={ctx} owned={shining} />);
+  if (shining.length > 0) groups.light.unshift(<ParamRows key="own" owned={shining} />);
   if (settings.includes('fluid'))
-    groups.physics.push(<FluidLine key="fluid" ctx={ctx} component={component} base={base} />);
+    groups.physics.push(<FluidLine key="fluid" component={component} base={base} />);
   if (others.length > 0) {
     groups.geometry.push(
-      <Group
+      <Item
         key="others"
         title="More options"
         keys={others.join(' · ')}
-        fold={foldOf('others')}
+        id="others"
         summary={optionsText(ctx, component, others)}
       >
-        <OtherOptions ctx={ctx} owner={component} base={base} keys={others} />
-      </Group>,
+        <OtherOptions owner={component} base={base} keys={others} />
+      </Item>,
     );
   }
 
@@ -1064,7 +875,7 @@ function ComponentBody({
         <section key={s.key} className={styles.section} aria-label={sectionTitle(s)}>
           <div className={styles.caption}>{sectionTitle(s)}</div>
           {groups[s.key]}
-          {feet[s.key].length > 0 && <div className={styles.adds}>{feet[s.key]}</div>}
+          {feet[s.key].length > 0 && <Adds>{feet[s.key]}</Adds>}
         </section>
       ))}
     </>
@@ -1076,7 +887,12 @@ const BY_DEFAULT = 'by default';
 
 // An option of a component (or of what else of a family) in a few words: its
 // choice (e.g. 'spheres'), or its title and its value
-function optionText(ctx: Ctx, owner: Options, key: string, family = 'component'): string {
+function optionText(
+  ctx: GalaxySheetScope,
+  owner: Options,
+  key: string,
+  family = 'component',
+): string {
   const node = propertiesOfType(ctx.defs, owner.type, family)[key];
   const value = owner[key];
   const choice = choicesOf(node)?.find((c) => c.value === value);
@@ -1087,7 +903,12 @@ function optionText(ctx: Ctx, owner: Options, key: string, family = 'component')
 }
 
 // Those of some options that are set, in a few words
-function optionsText(ctx: Ctx, owner: Options, keys: string[], family = 'component'): string {
+function optionsText(
+  ctx: GalaxySheetScope,
+  owner: Options,
+  keys: string[],
+  family = 'component',
+): string {
   return (
     keys
       .filter((key) => owner[key] !== undefined)
@@ -1098,7 +919,7 @@ function optionsText(ctx: Ctx, owner: Options, keys: string[], family = 'compone
 
 // The frame of a component in a few words: how it is turned, or, of one
 // that is not (e.g. a point), where it is
-function frameText(ctx: Ctx, params: Param[]): string {
+function frameText(ctx: GalaxySheetScope, params: Param[]): string {
   const words = (key: string, text: (value: string) => string) => {
     const param = params.find((p) => isOfKey(p, key));
     const value = param && knownText(param, ctx);
@@ -1119,23 +940,21 @@ function frameText(ctx: Ctx, params: Param[]): string {
 // Nodes a component can be without (a spheroid's: by default, 0 and its
 // largest radius) can be added and removed.
 function RingsGroup({
-  ctx,
   component,
   base,
   option,
   title,
   keys,
-  fold,
 }: {
-  ctx: Ctx;
   component: Options;
   base: Path;
   option: string;
   title: string;
   keys: string[];
-  fold: Fold;
 }) {
+  const ctx = useGalaxySheet();
   const { defs, set } = ctx;
+  const show = useShowItem();
   const path = [...base, option];
   const value = component[option];
   const given = value !== undefined && value !== null;
@@ -1143,14 +962,14 @@ function RingsGroup({
   // (added: to the largest radius of the component, in a few)
   const start = () => {
     set(path, { max: typeof component.rmax === 'number' ? component.rmax : 10, len: 5 });
-    fold.show();
+    show(option);
   };
   return (
-    <Group
+    <Item
       title={title}
       keys={option}
       path={path}
-      fold={fold}
+      id={option}
       summary={given ? ringsText(ctx, value) : 'at 0 and its largest radius'}
       add={
         !given && !required ? <AddButton what={ringUnit(component)} onClick={start} /> : undefined
@@ -1165,9 +984,9 @@ function RingsGroup({
         />
       )}
       {keys.map((key) => (
-        <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
+        <OptionLine key={key} owner={component} base={base} option={key} />
       ))}
-    </Group>
+    </Item>
   );
 }
 
@@ -1177,7 +996,6 @@ const OtherOptions = ({
   keys,
   ...item
 }: {
-  ctx: Ctx;
   owner: Options;
   family?: string;
   base: Path;
@@ -1186,17 +1004,8 @@ const OtherOptions = ({
 
 // What adds a part that a component does not have (e.g. '+ Add selection'):
 // of one type, at once; else its types to choose from
-function AddPart({
-  ctx,
-  part,
-  base,
-  onAdded,
-}: {
-  ctx: Ctx;
-  part: PartInfo;
-  base: Path;
-  onAdded?: () => void;
-}) {
+function AddPart({ part, base, onAdded }: { part: PartInfo; base: Path; onAdded?: () => void }) {
+  const ctx = useGalaxySheet();
   const { defs } = ctx;
   const title = about(part.description, part.option);
   const set = (value: unknown) => {
@@ -1278,20 +1087,19 @@ function propertiesOfType(
 // under its title, a note given. An option set to its default is left out
 // of the configuration.
 function OptionLine({
-  ctx,
   owner,
   family = 'component',
   base,
   option,
   note,
 }: {
-  ctx: Ctx;
   owner: Options;
   family?: string;
   base: Path;
   option: string;
   note?: ReactNode;
 }) {
+  const ctx = useGalaxySheet();
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
   return (
     <OptionRow
@@ -1328,8 +1136,8 @@ function optionsOf(
 // extinction law of its dust), a row of its own: its title, and in its box
 // its type (or none), its options a row each and its parameters under it;
 // of options of their own (e.g. clouds), on or off and those options
-function SingleLine({ ctx, part, path }: { ctx: Ctx; part: PartInfo; path: Path }) {
-  const { defs, options, params, set } = ctx;
+function SingleLine({ part, path }: { part: PartInfo; path: Path }) {
+  const { defs, options, params, set } = useGalaxySheet();
   const value = getAt(options, path);
   const item = isObject(value) ? value : null;
   let pick: ReactNode;
@@ -1393,7 +1201,7 @@ function SingleLine({ ctx, part, path }: { ctx: Ctx; part: PartInfo; path: Path 
         />
       </ProblemField>
       {rows}
-      {item && part.family !== null && <ParamRows ctx={ctx} owned={ownedBy(params, path)} />}
+      {item && part.family !== null && <ParamRows owned={ownedBy(params, path)} />}
     </>
   );
 }
@@ -1401,7 +1209,8 @@ function SingleLine({ ctx, part, path }: { ctx: Ctx; part: PartInfo; path: Path 
 // The gas disks of the mass whose densities the pressure support of a
 // disk takes (by default, the disks of the mass that follow it): a row of
 // its own, a menu of the parts of the mass, each in or out
-function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; base: Path }) {
+function FluidLine({ component, base }: { component: Options; base: Path }) {
+  const ctx = useGalaxySheet();
   const path = [...base, 'fluid'];
   return (
     <OptionRow
@@ -1418,17 +1227,9 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
 // A list of traits (e.g. the velocity of a disk), an item: the rows of
 // each trait, with the height paired with it (or one that they share, after
 // them), and at their foot what adds one
-function TraitGroup({
-  ctx,
-  part,
-  base,
-  fold,
-}: {
-  ctx: Ctx;
-  part: PartInfo;
-  base: Path;
-  fold: Fold;
-}) {
+function TraitGroup({ id, part, base }: { id: string; part: PartInfo; base: Path }) {
+  const ctx = useGalaxySheet();
+  const show = useShowItem();
   const { defs, draft, options } = ctx;
   const family = part.family!;
   const listPath = [...base, part.option];
@@ -1452,7 +1253,7 @@ function TraitGroup({
     // (one whose height must be given comes with it)
     const height = heights && !heights.nullable ? newHeight() : null;
     draft.edit(({ options }) => ({ options: withTrait(options, place, trait, height) }));
-    fold.show();
+    show(id);
   };
   const types = typesOf(defs, family, part.types);
   // (heights that can be none show where they are given; none given, what
@@ -1465,13 +1266,13 @@ function TraitGroup({
     hpath !== null &&
     (noHeights || (items.length > 1 && (shared || given !== undefined)));
   return (
-    <Group
+    <Item
       title={part.title}
       keys={keysOf(part.title, [part.option, ...(heights ? [heights.option] : [])])}
-      description={part.description}
+      about={part.description}
       path={listPath}
       other={hpath ?? undefined}
-      fold={fold}
+      id={id}
       summary={items.length === 0 ? 'none' : itemsText(defs, part, getAt(options, base) as Options)}
       add={
         <>
@@ -1499,49 +1300,33 @@ function TraitGroup({
       }
     >
       {items.map((item, i) => (
-        <div key={i} className={styles.trait}>
+        <ItemPart key={i}>
           <ItemLine
-            ctx={ctx}
             part={part}
             path={[...listPath, i]}
             item={item}
             onRemove={() => draft.edit(({ options }) => withoutTrait(options, place, i))}
           />
-          {shown(i) && <HeightLine ctx={ctx} part={heights!} place={place} index={i} />}
-        </div>
+          {shown(i) && <HeightLine part={heights!} place={place} index={i} />}
+        </ItemPart>
       ))}
       {heights && shared && (
-        <div className={styles.trait}>
-          <HeightLine ctx={ctx} part={heights} place={place} index={0} all />
-        </div>
+        <ItemPart>
+          <HeightLine part={heights} place={place} index={0} all />
+        </ItemPart>
       )}
-    </Group>
+    </Item>
   );
 }
 
 // One item of a family (e.g. the light of a component)
-function OneItem({
-  ctx,
-  part,
-  path,
-  onRemove,
-}: {
-  ctx: Ctx;
-  part: PartInfo;
-  path: Path;
-  onRemove?: () => void;
-}) {
+function OneItem({ part, path, onRemove }: { part: PartInfo; path: Path; onRemove?: () => void }) {
+  const ctx = useGalaxySheet();
   const item = getAt(ctx.options, path);
   return (
-    <div className={styles.trait}>
-      <ItemLine
-        ctx={ctx}
-        part={part}
-        path={path}
-        item={isObject(item) ? item : {}}
-        onRemove={onRemove}
-      />
-    </div>
+    <ItemPart>
+      <ItemLine part={part} path={path} item={isObject(item) ? item : {}} onRemove={onRemove} />
+    </ItemPart>
   );
 }
 
@@ -1555,19 +1340,17 @@ function typeTitle(family: string): string {
 // direction, and its other options, a row each; its parameters a row each
 // under them
 function ItemLine({
-  ctx,
   part,
   path,
   item,
   onRemove,
 }: {
-  ctx: Ctx;
   part: PartInfo;
   path: Path;
   item: Options;
   onRemove?: () => void;
 }) {
-  const { defs, params, set } = ctx;
+  const { defs, params, set } = useGalaxySheet();
   const family = part.family!;
   const member = memberOf(defs, family, item.type);
   const properties = (member?.properties ?? {}) as Record<string, Schema>;
@@ -1623,7 +1406,7 @@ function ItemLine({
           onChange={(next) => set(path, next, inPlace)}
         />
       }
-      <ParamRows ctx={ctx} owned={ownedBy(params, path)} />
+      <ParamRows owned={ownedBy(params, path)} />
     </>
   );
 }
@@ -1641,20 +1424,18 @@ function heightProperties(member: Schema | undefined): Record<string, Schema> {
 // The height trait paired with a trait (or the one they share): its type,
 // or none if it can be, and its parameters a row each under it
 function HeightLine({
-  ctx,
   part,
   place,
   index,
   all,
 }: {
-  ctx: Ctx;
   part: PartInfo;
   // Where the traits are, and which of them it is the height of
   place: TraitPlace;
   index: number;
   all?: boolean;
 }) {
-  const { defs, draft, options, params } = ctx;
+  const { defs, draft, options, params } = useGalaxySheet();
   const path = [...place.heights!, index];
   const value = getAt(options, path);
   const item = isObject(value) ? value : null;
@@ -1690,7 +1471,6 @@ function HeightLine({
       )}
       {item && (
         <ParamRows
-          ctx={ctx}
           owned={ownedBy(params, path)}
           limit={typeof item.zmax === 'number' ? item.zmax : undefined}
         />
@@ -1707,25 +1487,18 @@ function HeightLine({
 // row each of what it follows, of its parts of a type (e.g. the profile of
 // a halo) and of its parameters, and its other options, an item that folds
 function MassPiece({
-  ctx,
   index,
   item,
   colour,
   components,
-  open,
-  onFold,
-  onRekey,
 }: {
-  ctx: Ctx;
   index: number;
   item: Options;
   // Its colour (a token: of the component it follows, if it does)
   colour: string;
   components: Options[];
-  open: boolean;
-  onFold: (line: HTMLElement) => void;
-  onRekey: (from: string, to: string | null) => void;
 }) {
+  const ctx = useGalaxySheet();
   const { defs, options, params, set } = ctx;
   const path: Path = ['mass', index];
   const refs = referencesOf(defs, 'mass_component', item.type);
@@ -1749,6 +1522,8 @@ function MassPiece({
   );
   const name = String(item.name ?? '');
   const key = massKey(name);
+  const folds = useFolds();
+  const open = folds.isOpen(key);
   // (in a few words: its type, those of what it is made of, e.g. the
   // profile of a halo, and what it follows)
   const inner = Object.entries(item).flatMap(([option, value]) =>
@@ -1771,18 +1546,16 @@ function MassPiece({
   const choices = followable(components, item.type).map((c) =>
     componentName(c, components.indexOf(c)),
   );
-  const foldOf = foldsOf(ctx, key);
   // (what refers to it by name, e.g. a halo that responds to it, with it;
   // its open items, and what the sheet shows of it)
   const rename = (to: string) => {
     if (asList(options.mass).some((m, i) => i !== index && m.name === to)) return;
-    ctx.folds.rename(key, massKey(to));
-    onRekey(key, massKey(to));
+    folds.rename(key, massKey(to));
     ctx.draft.edit(({ options }) => withPieceNamed(options, defs, 'mass', index, to));
   };
   const remove = () => {
     ctx.draft.edit(({ options }) => withoutPiece(options, 'mass', index));
-    onRekey(key, null);
+    folds.forget(key);
   };
   return (
     <Piece colour={colour}>
@@ -1795,60 +1568,56 @@ function MassPiece({
             .map((p) => paramText(p, ctx))
             .join(' · ')}
           open={open}
-          onFold={onFold}
+          onFold={(line) => folds.toggle(key, line)}
           onRename={rename}
           menu={[{ label: 'Remove', onClick: remove }]}
           menuTitle="Rename, remove"
         />
       </ProblemField>
       {open && (
-        <PieceBody>
-          {follows.map((option) => (
-            <Row
-              key={option}
-              label="Follows"
-              about={option}
-              control={
-                choices.length > 0 || typeof item[option] === 'string' ? (
-                  <Select
-                    label="The component it follows"
-                    value={typeof item[option] === 'string' ? item[option] : null}
-                    options={[
-                      ...(typeof item[option] === 'string' && !choices.includes(item[option])
-                        ? [item[option]]
-                        : []),
-                      ...choices,
-                    ].map((choice) => ({ value: choice, label: choice }))}
-                    onChange={(choice) => set([...path, option], choice)}
-                  />
-                ) : (
-                  <Note inline>No component of its kind</Note>
-                )
-              }
-            />
-          ))}
-          {parts.map((part) => (
-            <SingleLine key={part.option} ctx={ctx} part={part} path={[...path, part.option]} />
-          ))}
-          <ParamRows ctx={ctx} owned={owned} />
-          <MassScales scales={ctx.masses.filter((scale) => scale.component === name)} />
-          {others.length > 0 && (
-            <Group
-              title="More options"
-              keys={others.join(' · ')}
-              fold={foldOf('options')}
-              summary={optionsText(ctx, item, others, 'mass_component')}
-            >
-              <OtherOptions
-                ctx={ctx}
-                owner={item}
-                family="mass_component"
-                base={path}
-                keys={others}
+        <PieceItems piece={key}>
+          <PieceBody>
+            {follows.map((option) => (
+              <Row
+                key={option}
+                label="Follows"
+                about={option}
+                control={
+                  choices.length > 0 || typeof item[option] === 'string' ? (
+                    <Select
+                      label="The component it follows"
+                      value={typeof item[option] === 'string' ? item[option] : null}
+                      options={[
+                        ...(typeof item[option] === 'string' && !choices.includes(item[option])
+                          ? [item[option]]
+                          : []),
+                        ...choices,
+                      ].map((choice) => ({ value: choice, label: choice }))}
+                      onChange={(choice) => set([...path, option], choice)}
+                    />
+                  ) : (
+                    <Note inline>No component of its kind</Note>
+                  )
+                }
               />
-            </Group>
-          )}
-        </PieceBody>
+            ))}
+            {parts.map((part) => (
+              <SingleLine key={part.option} part={part} path={[...path, part.option]} />
+            ))}
+            <ParamRows owned={owned} />
+            <MassScales scales={ctx.masses.filter((scale) => scale.component === name)} />
+            {others.length > 0 && (
+              <Item
+                title="More options"
+                keys={others.join(' · ')}
+                id="options"
+                summary={optionsText(ctx, item, others, 'mass_component')}
+              >
+                <OtherOptions owner={item} family="mass_component" base={path} keys={others} />
+              </Item>
+            )}
+          </PieceBody>
+        </PieceItems>
       )}
     </Piece>
   );
@@ -1898,7 +1667,7 @@ function RingsRows({
   };
   const positive = (v: number) => Number.isFinite(v) && v > 0;
   return (
-    <div className={styles.rings}>
+    <ItemPart>
       <Row
         label="Radii"
         control={
@@ -1967,7 +1736,7 @@ function RingsRows({
           ))}
         </div>
       )}
-    </div>
+    </ItemPart>
   );
 }
 
@@ -2017,18 +1786,17 @@ function RoleTag({ role, title }: { role: string; title: string }) {
 // An option of text of a component (e.g. the unit of its light) as a row
 // (emptied: left out)
 function TextLine({
-  ctx,
   owner,
   base,
   option,
   placeholder,
 }: {
-  ctx: Ctx;
   owner: Options;
   base: Path;
   option: string;
   placeholder: string;
 }) {
+  const ctx = useGalaxySheet();
   const node = propertiesOfType(ctx.defs, owner.type)[option];
   const title = optionTitle(node, option);
   return (
@@ -2052,20 +1820,17 @@ function TextLine({
 // traits as its density traits are (of the types it takes), a list of one
 // line without a name or one of each named line
 function SelfAbsorption({
-  ctx,
   part,
   parts,
   base,
   component,
-  foldOf,
 }: {
-  ctx: Ctx;
   part: PartInfo;
   parts: PartInfo[];
   base: Path;
   component: Options;
-  foldOf: (key: string) => Fold;
 }) {
+  const ctx = useGalaxySheet();
   const path = [...base, part.option];
   const on = isObject(component[part.option]);
   const names = lineList(component.lines).map(lineName);
@@ -2112,10 +1877,9 @@ function SelfAbsorption({
         lists.map(({ base: at, list }) => (
           <TraitGroup
             key={list.option}
-            ctx={ctx}
             part={list}
             base={at}
-            fold={foldOf(`${part.option}.${list.option}`)}
+            id={`${part.option}.${list.option}`}
           />
         ))}
     </>
@@ -2273,7 +2037,7 @@ function numberOr(value: unknown): number | undefined {
 
 // The radii of the rings (or shells) of a component in a few words: how
 // many, and how far they reach (in kpc too, if its distance is known)
-function ringsText(ctx: Ctx, value: unknown): string {
+function ringsText(ctx: GalaxySheetScope, value: unknown): string {
   const radii = ringRadii(value);
   if (radii.length === 0) return 'none';
   const [first, last] = [radii[0], radii[radii.length - 1]].map((radius) => significant(radius, 4));
