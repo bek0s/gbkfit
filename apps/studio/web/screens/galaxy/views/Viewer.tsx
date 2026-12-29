@@ -11,8 +11,6 @@ import { useGalaxyRender, type GalaxyRender } from '@/shared/api/queries';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
 import type { Scale } from '@/shared/map/scale';
-import { MapPanel } from '@/shared/map/MapPanel';
-import { SelectTools } from '@/shared/map/MapTools';
 import { Marks } from '@/shared/map/Marks';
 import { useMapPixels } from '@/shared/map/pixels';
 import { velocityRange } from '@/shared/map/range';
@@ -20,8 +18,9 @@ import { useMapLook } from '@/shared/map/useMapLook';
 import type { KeptZoom } from '@/shared/map/useZoom';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
-import { PaneTools } from './paneTools';
+import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
+import { ViewMap } from './ViewMap';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';
@@ -132,40 +131,33 @@ export function RenderMap({
   );
   const look = useMapLook([n, n], frame, undefined, zoom);
   return (
-    <div
-      className="gx-render"
+    <ViewMap
       ref={box}
-      data-stale={(render.isError && shown !== undefined) || undefined}
+      isStale={render.isError && shown !== undefined}
+      look={look}
+      map={map && { values: map.shown, read: map.values, unit }}
+      colours={{
+        range: map?.range ?? [0, 1],
+        diverging: what === 'velocity',
+        bar: map ? { range: map.bar, scale: quantity === 'light' ? scale : 'linear' } : undefined,
+        stretchKey: `galaxy/${quantity}`,
+      }}
+      kpcPerArcsec={kpcPerArcsec}
+      isRender
+      label={`The ${quantity} of the galaxy`}
+      fallback={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
     >
-      <MapPanel
-        look={look}
-        map={map && { values: map.shown, read: map.values, unit }}
-        colours={{
-          range: map?.range ?? [0, 1],
-          diverging: what === 'velocity',
-          bar: map ? { range: map.bar, scale: quantity === 'light' ? scale : 'linear' } : undefined,
-          stretchKey: `galaxy/${quantity}`,
-        }}
-        kpcPerArcsec={kpcPerArcsec}
-        isRender
-        label={`The ${quantity} of the galaxy`}
-        fallback={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
-      >
-        {arrows && shown && <Arrows render={shown} component={isolated} />}
-        {map && !map.any && (
-          <p
-            className="gx-map-note"
-            title={quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'}
-          >
-            No {quantity} here
-          </p>
-        )}
-        {render.error && shown && <ViewError message={render.error.message} over />}
-      </MapPanel>
-      <PaneTools>
-        <SelectTools look={look} />
-      </PaneTools>
-    </div>
+      {arrows && shown && <Arrows render={shown} component={isolated} />}
+      {map && !map.any && (
+        <p
+          className={styles.note}
+          title={quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'}
+        >
+          No {quantity} here
+        </p>
+      )}
+      {render.error && shown && <ViewError message={render.error.message} over />}
+    </ViewMap>
   );
 }
 
@@ -311,7 +303,7 @@ function Arrows({ render, component }: { render: GalaxyRender; component: string
           markerHeight="4"
           orient="auto"
         >
-          <path className="gx-arrow-head" d="M0,0 L6,3 L0,6 z" />
+          <path className={styles.head} d="M0,0 L6,3 L0,6 z" />
         </marker>
         <marker
           id={`${marker}-halo`}
@@ -322,11 +314,11 @@ function Arrows({ render, component }: { render: GalaxyRender; component: string
           markerHeight="3"
           orient="auto"
         >
-          <path className="gx-arrow-head" d="M0,0 L6,3 L0,6 z" />
+          <path className={styles.head} d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
       {/* (each over a dark halo, to read on light and dark alike) */}
-      <g className="gx-arrow-halo">
+      <g className={styles.halo}>
         {arrows.map((a) => (
           <line
             key={a.key}
@@ -338,7 +330,7 @@ function Arrows({ render, component }: { render: GalaxyRender; component: string
           />
         ))}
       </g>
-      <g className="gx-arrows">
+      <g className={styles.arrows}>
         {arrows.map((a) => (
           <line
             key={a.key}

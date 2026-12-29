@@ -17,6 +17,7 @@ import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
 import { ViewError } from './ViewError';
+import styles from './Volume.module.css';
 
 const Volume3D = lazy(() => import('./Volume3D'));
 
@@ -103,7 +104,7 @@ function SlicesOf({
         : lengthText(height * kpcPerArcsec);
   };
   return (
-    <div className="gx-slices">
+    <div className={styles.slices}>
       {slices.map(({ z, values, shown }) => (
         <MapPanel
           key={z}

@@ -1,0 +1,15 @@
+@layer screens {
+  .volume {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+  }
+  .canvas {
+    position: absolute;
+    inset: 0;
+  }
+  .canvas canvas {
+    display: block;
+    cursor: grab;
+  }
+}

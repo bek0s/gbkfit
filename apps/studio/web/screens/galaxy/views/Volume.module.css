@@ -1,0 +1,20 @@
+@layer screens {
+  /* The slices of the light, side by side */
+  .slices {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    height: 100%;
+    min-height: 0;
+    container: slices / size;
+  }
+
+  /* Each is as wide as its map, a square over its colour bar and under its
+     name, so that they stand together in the middle */
+  .slices > * {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    max-width: calc(100cqh - 58px);
+  }
+}

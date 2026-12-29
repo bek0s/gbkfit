@@ -17,8 +17,11 @@ const code = import.meta.glob<string>('/web/**/*.{ts,tsx}', {
 
 const rulesOf = (path: string) => modules[path].replace(/\/\*[^]*?\*\//g, '');
 
-const classesOf = (path: string) =>
-  new Set([...rulesOf(path).matchAll(/\.([a-z][\w-]*)/gi)].map(([, name]) => name));
+// But those of a library, which are global
+const classesOf = (path: string) => {
+  const own = rulesOf(path).replace(/:global\([^)]*\)/g, '');
+  return new Set([...own.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name]) => name));
+};
 
 // The classes used of each module, by the path of the module
 function classesUsed(): Map<string, Set<string>> {

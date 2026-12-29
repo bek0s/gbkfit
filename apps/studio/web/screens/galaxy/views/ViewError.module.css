@@ -1,0 +1,21 @@
+@layer screens {
+  .error {
+    flex: none;
+    max-width: min(560px, 90%);
+    margin: auto;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--err-fill) 45%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--panel) 92%, var(--err-fill));
+    color: var(--err);
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .error[data-over] {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+}

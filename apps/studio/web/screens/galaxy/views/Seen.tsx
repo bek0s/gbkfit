@@ -23,6 +23,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Picture } from '@/shared/ui/view/Picture';
+import styles from './Seen.module.css';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
 // moment maps)
@@ -68,9 +69,9 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
   // to: the library's note says it all)
   const isMoved = shift !== null && observed.data?.placement?.in_channels !== false;
   return (
-    <div className="gx-seen">
+    <div className={styles.seen} data-fills>
       {observed.data && (isMoved || observed.data.notes.length > 0) && (
-        <ul className="obs-notes" aria-label="Notes of the observation">
+        <ul className={styles.notes} aria-label="Notes of the observation">
           {isMoved && (
             <li>The galaxy is out of the field of {observation}: the field is moved to it</li>
           )}
@@ -80,7 +81,7 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
         </ul>
       )}
       {observed.error && (
-        <div className="obs-problem">
+        <div className={styles.problem}>
           <p>
             <b>{observation}</b> cannot see this galaxy
           </p>
@@ -89,7 +90,7 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
       )}
       {!observed.error && !observed.data && <Waiting />}
       {!observed.error && observed.data && (
-        <Picture label={`The galaxy as ${observation} sees it`} className="gx-seen-picture">
+        <Picture label={`The galaxy as ${observation} sees it`} className={styles.picture}>
           <Shown key={observation} observed={observed.data} shift={shift} />
         </Picture>
       )}

@@ -41,8 +41,7 @@ import { extentOf } from '@/shared/lib/series';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import type { Scale } from '@/shared/map/scale';
-import { MapPanel } from '@/shared/map/MapPanel';
-import { MapField, SelectTools } from '@/shared/map/MapTools';
+import { MapField } from '@/shared/map/MapTools';
 import { useMapLook } from '@/shared/map/useMapLook';
 import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
@@ -61,12 +60,16 @@ import { BeforeError } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { LIGHT_SCALES } from './light';
-import { PaneScope, PaneTools, PaneToolsPlace, PaneToolsProvider } from './paneTools';
+import { PaneScope, PaneToolsPlace, PaneToolsProvider } from './paneTools';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 import { PVPlot } from './PV';
 import { SeenView } from './Seen';
+import viewBody from './ViewBody.module.css';
 import { hasHeight, RenderMap, type Orientation, type Quantity } from './Viewer';
 import { ViewError } from './ViewError';
+import viewHead from './ViewHead.module.css';
+import { ViewMap } from './ViewMap';
+import styles from './Views.module.css';
 import { Slices, VolumeView } from './Volume';
 
 // What a view shows
@@ -315,9 +318,9 @@ export function Views(props: ViewsProps) {
   };
   if (galaxy === undefined) {
     return (
-      <Picture label="The views" className="gv">
+      <Picture label="The views" className={styles.views}>
         {why === 'waiting' ? (
-          <Waiting className="gv-waiting" />
+          <Waiting className={styles.waiting} />
         ) : (
           <Empty>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</Empty>
         )}
@@ -326,7 +329,7 @@ export function Views(props: ViewsProps) {
   }
   return (
     <ViewsContext.Provider value={data}>
-      <Picture label="The views" className="gv" stale={why === 'problems'}>
+      <Picture label="The views" className={styles.views} stale={why === 'problems'}>
         <ToolBar
           end={
             <>
@@ -345,8 +348,8 @@ export function Views(props: ViewsProps) {
                   })),
                 ]}
               />
-              <span className="gv-seen">
-                <span className="gv-name">Seen by</span>
+              <span className={styles.seen}>
+                <span className={styles.name}>Seen by</span>
                 <Select
                   label="The observation that sees the galaxy"
                   value={seen}
@@ -360,7 +363,7 @@ export function Views(props: ViewsProps) {
             </>
           }
         >
-          <span className="gv-name">Views</span>
+          <span className={styles.name}>Views</span>
           <Segments
             options={PRESETS.map((preset) => ({
               value: preset,
@@ -384,7 +387,7 @@ export function Views(props: ViewsProps) {
               <ClearIcon />
             </Button>
           )}
-          <span className="gv-status">
+          <span className={styles.status}>
             {why === 'problems' ? (
               <BeforeError why="The galaxy has an error" />
             ) : (
@@ -394,16 +397,16 @@ export function Views(props: ViewsProps) {
         </ToolBar>
         {/* (the dock takes the size of its own element, the margin around it
             is its frame's, which scrolls a narrow one) */}
-        <div className="gv-dock-frame" ref={room}>
+        <div className={styles.frame} ref={room}>
           {width > 0 && (
             <PaneToolsProvider>
               <div
-                className="gv-dock"
+                className={styles.dock}
                 style={narrow ? { minHeight: count * LEAST_HEIGHT } : undefined}
               >
                 <DockviewReact
                   key={layoutKey}
-                  theme={{ name: 'studio', className: 'dockview-theme-studio', gap: 8 }}
+                  theme={{ name: 'studio', className: styles.theme, gap: 8 }}
                   components={{ view: ViewBody }}
                   defaultTabComponent={ViewHead}
                   singleTabMode="fullwidth"
@@ -601,7 +604,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
   )?.label;
   return (
     <div
-      className="gv-head"
+      className={viewHead.head}
       data-max={isMaximized || undefined}
       onPointerDown={(event) =>
         (event.target as HTMLElement).closest('button, label') && event.stopPropagation()
@@ -612,7 +615,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
         width={340}
         entries={viewEntries(kind, data, choose)}
         target={
-          <button type="button" className="gv-pick">
+          <button type="button" className={viewHead.pick}>
             {title}
             <Caret />
           </button>
@@ -621,7 +624,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
       <small>{small}</small>
       {chosen !== undefined && (
         <>
-          <span className="gv-switches">
+          <span className={viewHead.switches}>
             <Segments
               size="small"
               options={choices.map(({ label }) => ({ value: label, label }))}
@@ -630,7 +633,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
               label="What of it the view shows"
             />
           </span>
-          <span className="gv-switch-menu">
+          <span className={viewHead.switchMenu}>
             <ToolMenu
               side="end"
               label="What of it the view shows"
@@ -645,7 +648,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
           </span>
         </>
       )}
-      <span className="gv-tools">
+      <span className={viewHead.tools}>
         <PaneToolsPlace pane={props.api.id} />
         <IconButton
           label={isMaximized ? 'Back to the views' : 'Maximise it'}
@@ -674,7 +677,7 @@ function ViewBody(props: IDockviewPanelProps<{ view: ViewKind }>) {
   const kind = shownKind(props.params.view, data.seenBy);
   return (
     <PaneScope pane={props.api.id}>
-      <div className="gv-body">
+      <div className={viewBody.body}>
         {data.galaxy && <ViewContent kind={kind} data={data} galaxy={data.galaxy} />}
       </div>
     </PaneScope>
@@ -894,22 +897,17 @@ function ExtraMap({
 }) {
   const look = useMapLook([map.ny, map.nx], map.frame, undefined, data.zoomOf('sky'));
   return (
-    <div className="gx-render">
-      <MapPanel
-        look={look}
-        map={map}
-        colours={{
-          range: map.range,
-          diverging: map.unit === 'km/s' && name.startsWith('v'),
-          stretchKey: `extra/${name}`,
-        }}
-        isRender
-        label={title}
-        kpcPerArcsec={data.kpcPerArcsec}
-      />
-      <PaneTools>
-        <SelectTools look={look} />
-      </PaneTools>
-    </div>
+    <ViewMap
+      look={look}
+      map={map}
+      colours={{
+        range: map.range,
+        diverging: map.unit === 'km/s' && name.startsWith('v'),
+        stretchKey: `extra/${name}`,
+      }}
+      isRender
+      label={title}
+      kpcPerArcsec={data.kpcPerArcsec}
+    />
   );
 }

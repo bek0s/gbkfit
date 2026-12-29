@@ -26,6 +26,7 @@ import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { Tabs } from '@/shared/ui/view/Tabs';
+import styles from './GalaxyScreen.module.css';
 import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';
 import { Params } from './sheet/Params';
 import { useGalaxyDraft } from './useGalaxyDraft';
@@ -124,7 +125,7 @@ function GalaxyPage({ name }: { name: string }) {
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
         <ScreenState error={draft.error?.message} />
         {!draft.isRead ? (
-          !draft.error && <Waiting className="gx-waiting" />
+          !draft.error && <Waiting className={styles.waiting} />
         ) : (
           <SheetLayout
             sheet={
