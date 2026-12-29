@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useProjectPath } from '@/entities/project/place';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import type { Problem } from '@/shared/lib/problems';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { typedStep, type DrawnOn, type Family } from './drawnOn';
 import { useGrid } from './useGrid';
@@ -27,14 +26,7 @@ export function useResponse(family: Family, name: string) {
   const draft = drawn ? { project, content: drawn } : null;
   const ofPsf = usePsfDescription(family === 'psf' ? draft : null);
   const ofLsf = useLsfDescription(family === 'lsf' ? draft : null);
-  const { data, error, isPlaceholderData } = family === 'psf' ? ofPsf : ofLsf;
-  const problems = useMemo<Problem[]>(
-    () => [
-      ...(data?.problems ?? []),
-      ...(error ? [{ severity: 'error' as const, path: [], message: error.message }] : []),
-    ],
-    [data, error],
-  );
+  const described = family === 'psf' ? ofPsf : ofLsf;
   return {
     family,
     project,
@@ -47,11 +39,11 @@ export function useResponse(family: Family, name: string) {
     of,
     grid,
     step,
-    problems,
+    problems: described.problems,
     draft,
     // The units of the widths of an LSF without an error; those of the options
     // before stand in while these are described
     units: ofLsf.data?.units ?? null,
-    isDescribed: data !== undefined && !isPlaceholderData,
+    isDescribed: described.data !== undefined && described.isCurrent,
   };
 }

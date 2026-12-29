@@ -17,10 +17,9 @@ export function useDatasetProblems(
     resolved && isWhole(resolved) ? { project, content: datasetOptions(resolved, project) } : null;
   const files = useDatasetDescription(asked);
   const own = resolved ? problemsOf(resolved) : [];
-  const ofFiles = asked ? (files.data?.problems ?? []) : [];
-  const isSound =
-    files.data !== undefined && !files.isPlaceholderData && !hasError([...own, ...ofFiles]);
+  const ofFiles = asked ? files.problems : [];
+  const isSound = files.isCurrent && !hasError([...own, ...ofFiles]);
   const values = useDatasetValuesDescription(ofValues && isSound ? asked : null);
   if (resolved === null) return [];
-  return [...own, ...libraryProblems(resolved, [...ofFiles, ...(values.data?.problems ?? [])])];
+  return [...own, ...libraryProblems(resolved, [...ofFiles, ...values.problems])];
 }

@@ -165,7 +165,8 @@ function ObservationRow({
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
 } & TableRow) {
-  const options = usePiece(project, 'observations', name).data?.content;
+  const piece = usePiece(project, 'observations', name);
+  const options = piece.data?.content;
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
   // (the block of the project that a part names; null: none, or given in
   // place)
@@ -184,7 +185,7 @@ function ObservationRow({
   const psf = psfSize(described.data?.psf);
   const lsf = lsfSize(described.data?.lsf);
 
-  const none = <NoValue reading={options === undefined} />;
+  const none = <NoValue reading={piece.isPending} />;
   const kindTitle = options ? title('observation', options.type) : null;
   // (its own; null: it gives none)
   const pixels = options?.size == null ? null : pairOf(options.size);
@@ -206,7 +207,7 @@ function ObservationRow({
     named('lsfs', instrument.lsf) !== null,
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
-  const problems = problemsOf({ ...described, data: described.data?.problems });
+  const problems = problemsOf(piece, described);
   // (a size that it has not: that of the data of a fit, or none)
   const unsized = (key: string) =>
     described.data?.from_data.includes(key) ? <Faint>{FROM_DATA}</Faint> : none;
@@ -310,7 +311,8 @@ interface PartRowProps extends TableRow {
 }
 
 function PsfRow(props: PartRowProps) {
-  const options = usePiece(props.project, 'psfs', props.name).data?.content;
+  const piece = usePiece(props.project, 'psfs', props.name);
+  const options = piece.data?.content;
   const described = usePsfDescription(
     options ? { project: props.project, content: options } : null,
   );
@@ -319,9 +321,9 @@ function PsfRow(props: PartRowProps) {
       {...props}
       folder="psfs"
       family="psf"
-      options={options}
+      piece={piece}
+      described={described}
       size={psfSize(described.data)}
-      problems={problemsOf({ ...described, data: described.data?.problems })}
     />
   );
 }
@@ -329,7 +331,8 @@ function PsfRow(props: PartRowProps) {
 // (its width as its options give it: at no rest, which one of wavelength or
 // frequency needs)
 function LsfRow(props: PartRowProps) {
-  const options = usePiece(props.project, 'lsfs', props.name).data?.content;
+  const piece = usePiece(props.project, 'lsfs', props.name);
+  const options = piece.data?.content;
   const described = useLsfDescription(
     options ? { project: props.project, content: options } : null,
   );
@@ -338,15 +341,16 @@ function LsfRow(props: PartRowProps) {
       {...props}
       folder="lsfs"
       family="lsf"
-      options={options}
+      piece={piece}
+      described={described}
       size={lsfSize(described.data)}
-      problems={problemsOf({ ...described, data: described.data?.problems })}
     />
   );
 }
 
 function NoiseRow(props: PartRowProps) {
-  const options = usePiece(props.project, 'noise', props.name).data?.content;
+  const piece = usePiece(props.project, 'noise', props.name);
+  const options = piece.data?.content;
   const described = useNoiseDescription(
     options ? { project: props.project, content: options } : null,
   );
@@ -355,9 +359,9 @@ function NoiseRow(props: PartRowProps) {
       {...props}
       folder="noise"
       family="noise"
-      options={options}
+      piece={piece}
+      described={described}
       size={noiseLevel(options)}
-      problems={problemsOf({ ...described, data: described.data?.problems })}
     />
   );
 }
@@ -373,17 +377,18 @@ function PartRow({
   modified,
   focus,
   onValues,
-  options,
+  piece,
+  described,
   size,
-  problems,
 }: {
   folder: Exclude<Folder, 'observations'>;
   family: 'psf' | 'lsf' | 'noise';
-  options: Options | undefined;
+  piece: ReturnType<typeof usePiece>;
+  described: { problems: Problem[] };
   size: Size;
-  problems: readonly Problem[];
 } & PartRowProps) {
-  const none = <NoValue reading={options === undefined} />;
+  const options = piece.data?.content;
+  const none = <NoValue reading={piece.isPending} />;
   const kindTitle =
     options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
   const time = timeOf(modified);
@@ -393,7 +398,13 @@ function PartRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
+    <BlockRow
+      project={project}
+      folder={folder}
+      name={name}
+      focus={focus}
+      problems={problemsOf(piece, described)}
+    >
       <td>{kindTitle ?? none}</td>
       <NumberCell title={size.error ?? undefined}>{size.text ?? none}</NumberCell>
       <TimeCell time={modified} />

@@ -12,10 +12,10 @@ export function useLensDraft(project: string, name: string) {
   const library = useLibrary();
   const defs = useDefs();
   const options = draft.value?.options;
-  const { data, isPlaceholderData } = useLensDescription(
+  const { data, isCurrent, problems } = useLensDescription(
     options ? { project, content: options } : null,
   );
-  const params = data && !isPlaceholderData && !hasError(data.problems) ? data.parameters : null;
+  const params = data && isCurrent && !hasError(problems) ? data.parameters : null;
   return {
     ...useSaving(draft, params && withDefaultsOf(params)),
     value: draft.value,

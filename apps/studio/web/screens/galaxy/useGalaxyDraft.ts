@@ -18,7 +18,7 @@ import { withPartsBefore } from '@/entities/parameter/transition';
 import { useDraft, type DraftForm } from '@/features/drafts/useDraft';
 import { useSaving } from '@/features/drafts/useSaving';
 import { VALUED, withDefaultsOf } from '@/features/drafts/valued';
-import { hasError } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 
@@ -31,6 +31,8 @@ const GALAXY: DraftForm<EditedGalaxy> = {
 export interface DescribedGalaxy extends GalaxyDescription {
   properties: Properties;
 }
+
+const NO_PROBLEMS: Problem[] = [];
 
 const describedOf = (galaxy: EditedGalaxy | undefined): DescribedGalaxy | undefined =>
   galaxy?.described && isInStep(galaxy)
@@ -48,15 +50,14 @@ export function useGalaxyDraft(project: string, name: string) {
   // next comes)
   const settled = useSettled(options, 200);
   const description = useGalaxyDescription(settled ? { project, content: settled } : null);
-  const isFresh = description.isSuccess && !description.isPlaceholderData;
+  const { isCurrent, problems } = description;
   const params = useMemo(() => description.data?.parameters ?? [], [description.data]);
-  const problems = description.data?.problems ?? [];
   const kpcPerArcsec = description.data?.kpc_per_arcsec ?? null;
   // (whether the library made the galaxy: as a whole, and with parameters,
   // or no components to have them)
   const isWhole = description.data?.is_whole ?? true;
   const isMade = isWhole && (params.length > 0 || !hasError(problems));
-  const isValid = isFresh && isMade;
+  const isValid = isCurrent && isMade;
   useEffect(() => {
     if (isValid && settled !== undefined && settled === options)
       fill((galaxy) => withDescription(galaxy, { options: settled, params, kpcPerArcsec }));
@@ -73,10 +74,10 @@ export function useGalaxyDraft(project: string, name: string) {
   // part with a problem stay as they are, for when it has none)
   const partial = useMemo(
     () =>
-      isFresh && !isWhole && value !== undefined && settled === value.options
+      isCurrent && !isWhole && value !== undefined && settled === value.options
         ? withPartsBefore(value.described?.params ?? [], params, inTurn(value.moves), settled)
         : null,
-    [isFresh, isWhole, settled, params, value],
+    [isCurrent, isWhole, settled, params, value],
   );
 
   return {
@@ -92,21 +93,19 @@ export function useGalaxyDraft(project: string, name: string) {
     drawn,
     // Whether the library cannot make the galaxy as it is (and as it was
     // until now, while its description comes)
-    failing: current === undefined && (!isMade || description.isError),
+    failing: current === undefined && !isMade,
     // The parameters (of the last description of the whole, or those of the
     // parts made of the options shown), and the problems of these
     params: partial ?? described?.params ?? [],
     // Whether the library has not described the galaxy yet at all
     isReading: description.isPending,
-    problems: isFresh ? problems : [],
+    problems: isCurrent ? problems : NO_PROBLEMS,
     // The length (kpc) of an arcsec at the galaxy, if its distance has no
     // parameters (e.g. from its redshift), as the library gives it
     kpcPerArcsec,
     // The indices of its components that its mass moves (null: not known, of
     // a galaxy not made as a whole, or not yet)
     movedByMass: isValid ? (description.data?.moved_by_mass ?? null) : null,
-    // (a description that failed: e.g. the server could not be reached)
-    describeError: description.error,
   };
 }
 

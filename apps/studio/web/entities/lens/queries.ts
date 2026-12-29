@@ -1,12 +1,13 @@
 // What the library says of a lens, and what a lens makes of a source behind it.
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
+import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, call, type Frame, type Header } from '@/shared/api/client';
 import type { Draft, LensRequest, LensView } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 import { useLiveQuery } from '@/shared/api/live';
 
 export const useLensDescription = (lens: Draft | null) =>
-  useQuery(draftQuery('/descriptions/lens', lens));
+  useDescribed(draftQuery('/descriptions/lens', lens));
 
 /** A lens over a field: its deflection on a grid of size by size points, the first at
     the lowest x and y, and its lines. */

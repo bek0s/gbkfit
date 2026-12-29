@@ -1,5 +1,6 @@
 // What the library says of an observation alone, without data, and of a noise.
 import { useQuery } from '@tanstack/react-query';
+import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame } from '@/shared/api/client';
 import type { Draft, ObservationDraft, Regions } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
@@ -9,7 +10,7 @@ export const observationDescriptionQuery = (observation: ObservationDraft | null
   draftQuery('/descriptions/observation', observation);
 
 export const useObservationDescription = (observation: ObservationDraft | null) =>
-  useQuery(observationDescriptionQuery(observation));
+  useDescribed(observationDescriptionQuery(observation));
 
 /** Of an observation of data in regions (null: of none). */
 export const useRegions = (observation: ObservationDraft | null) =>
@@ -25,4 +26,4 @@ function regionMapOf(drawn: Frame<Regions>): RegionMap {
 }
 
 export const useNoiseDescription = (noise: Draft | null) =>
-  useQuery(draftQuery('/descriptions/noise', noise));
+  useDescribed(draftQuery('/descriptions/noise', noise));

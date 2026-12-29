@@ -26,7 +26,6 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
 import type { FitterKind } from '@/shared/api/contract';
-import type { Problem } from '@/shared/lib/problems';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
@@ -51,12 +50,11 @@ export function FitterScreen({ name }: { name: string }) {
   // (its problems, as its options settle)
   const settled = useSettled(options, 300);
   const described = useFitterDescription(settled ? { project, content: settled } : null);
-  const problems: Problem[] = described.data?.problems ?? [];
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
   return (
-    <ProblemsProvider problems={problems}>
+    <ProblemsProvider problems={described.problems}>
       <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         <ScreenState error={edited.error?.message} reading={!(options && defs) && 'the fitter'} />

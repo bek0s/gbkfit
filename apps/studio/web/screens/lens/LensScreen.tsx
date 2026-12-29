@@ -13,7 +13,7 @@ import { settingOf, withValues } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { hasError, type Problem } from '@/shared/lib/problems';
+import { hasError } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
 import { pieceColour } from '@/shared/ui/sheet/Piece';
@@ -41,25 +41,18 @@ export function LensScreen({ name }: { name: string }) {
 
   // While the description of the options as they are comes, the problems are those of the
   // options before; and while they have an error, the parameters are the last known
-  const { data, error, isPlaceholderData } = useLensDescription(
+  const { data, isCurrent, problems } = useLensDescription(
     options ? { project, content: options } : null,
   );
-  const isFailing = hasError(data?.problems ?? []);
+  const isFailing = hasError(problems);
   const described = useMemo<DescribedLens | undefined>(
     () =>
-      options && data && !isPlaceholderData && !isFailing
+      options && data && isCurrent && !isFailing
         ? { of: options, parameters: data.parameters }
         : undefined,
-    [options, data, isPlaceholderData, isFailing],
+    [options, data, isCurrent, isFailing],
   );
   const lastDescribed = useLast(described);
-  const problems = useMemo<Problem[]>(
-    () => [
-      ...(data?.problems ?? []),
-      ...(error ? [{ severity: 'error' as const, path: [], message: error.message }] : []),
-    ],
-    [data, error],
-  );
   const byPiece = useMemo(() => paramsByPiece(pieces, lastDescribed), [pieces, lastDescribed]);
   const params = useMemo(() => [...byPiece.values()].flat(), [byPiece]);
   const drawing = useLensPicture({

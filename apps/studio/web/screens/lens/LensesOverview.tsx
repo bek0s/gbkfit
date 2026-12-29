@@ -18,6 +18,7 @@ import {
   BlockRow,
   BlockTable,
   NoValue,
+  problemsOf,
   TimeCell,
   timeOf,
   useReportRow,
@@ -71,12 +72,12 @@ function LensRow({
   focus,
   onValues,
 }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
-  const options = usePiece(project, 'lenses', name).data?.content;
-  const description = useLensDescription(options ? { project, content: options } : null);
-  const described = description.isSuccess && !description.isPlaceholderData;
-  const params = described ? description.data.parameters : null;
-  const problems = described ? description.data.problems : [];
-  const none = <NoValue reading={options === undefined} />;
+  const piece = usePiece(project, 'lenses', name);
+  const options = piece.data?.content;
+  const described = useLensDescription(options ? { project, content: options } : null);
+  const params = described.isCurrent ? described.data?.parameters : undefined;
+  const problems = problemsOf(piece, described);
+  const none = <NoValue reading={piece.isPending} />;
 
   const pieces = piecesOf(options ?? {});
   const kinds = pieces.map((p) => titleOf(defs, 'lens_piece', String(p.type)));
@@ -102,7 +103,9 @@ function LensRow({
       <td title={pieces.map((p) => pieceName(p)).join('\n') || undefined}>{kindsText ?? none}</td>
       <NumberCell>{redshift ?? none}</NumberCell>
       <NumberCell>{source ?? none}</NumberCell>
-      <NumberCell>{params?.length ?? <NoValue reading={!description.isError} />}</NumberCell>
+      <NumberCell>
+        {params?.length ?? <NoValue reading={!piece.isError && !described.isError} />}
+      </NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

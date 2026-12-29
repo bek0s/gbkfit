@@ -15,6 +15,13 @@ export interface Problem {
 
 export type Path = Problem['path'];
 
+// Why the server failed to say something of a piece, which no option of it fixes
+export const failureOf = ({ message }: Error): Problem => ({
+  severity: 'error',
+  path: [],
+  message,
+});
+
 // Whether problems have an error: of warnings alone, the piece is made
 export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolean {
   return problems.some((problem) => problem.severity === 'error');

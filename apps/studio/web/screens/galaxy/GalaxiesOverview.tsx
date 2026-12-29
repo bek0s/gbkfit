@@ -24,6 +24,7 @@ import {
   BlockRow,
   BlockTable,
   NoValue,
+  problemsOf,
   TimeCell,
   timeOf,
   useReportRow,
@@ -94,17 +95,16 @@ function GalaxyRow({
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
 } & TableRow) {
-  const piece = usePiece(project, 'galaxies', name).data;
+  const piece = usePiece(project, 'galaxies', name);
   const types = useLibrary().data?.component_types;
-  const options = piece?.content;
-  const properties = piece?.values ?? {};
-  const description = useGalaxyDescription(options ? { project, content: options } : null);
-  const described = description.isSuccess && !description.isPlaceholderData;
-  const params = described ? description.data.parameters : null;
-  const problems = described ? description.data.problems : [];
-  const none = <NoValue reading={options === undefined} />;
+  const options = piece.data?.content;
+  const properties = piece.data?.values ?? {};
+  const described = useGalaxyDescription(options ? { project, content: options } : null);
+  const params = described.isCurrent ? described.data?.parameters : undefined;
+  const problems = problemsOf(piece, described);
+  const none = <NoValue reading={piece.isPending} />;
   // (of what the library says: while it is to come; none if it failed)
-  const later = <NoValue reading={!description.isError} />;
+  const later = <NoValue reading={!piece.isError && !described.isError} />;
 
   const components = options ? componentsOf(options) : [];
   const kinds = components.map(

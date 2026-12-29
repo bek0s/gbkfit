@@ -155,7 +155,7 @@ export function ObservationScreen({ name }: { name: string }) {
     type === undefined ? '—' : titleOf(defs, family, String(type));
   const member = options ? memberOf(defs, 'observation', options.type) : undefined;
   const problems: Problem[] = [
-    ...(described.data?.problems ?? []),
+    ...described.problems,
     ...(copyProblem ? [copyProblem] : []),
     ...notes.map((note) => ({
       severity: 'warning' as const,
@@ -167,9 +167,9 @@ export function ObservationScreen({ name }: { name: string }) {
   // a sampling; null while the problems of the options as they are come,
   // or the sampling of its data)
   const canDraw =
-    !described.data || described.isPlaceholderData || (pair && givenByData.isPending)
+    !described.isCurrent || (pair && givenByData.isPending)
       ? null
-      : !hasError(described.data.problems) && (fromData.length === 0 || onData !== undefined);
+      : !hasError(described.problems) && (fromData.length === 0 || onData !== undefined);
   // (why one that takes its sampling from the data has none to be drawn on)
   const unsampled =
     fromData.length === 0 || onData || (pair && givenByData.isPending)

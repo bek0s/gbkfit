@@ -69,9 +69,10 @@ function FitterRow({
   kindOf: (type: string) => string | null;
   modified: string | null;
 } & TableRow) {
-  const options = usePiece(project, 'fitters', name).data?.content;
+  const piece = usePiece(project, 'fitters', name);
+  const options = piece.data?.content;
   const described = useFitterDescription(options ? { project, content: options } : null);
-  const problems = problemsOf({ ...described, data: described.data?.problems });
+  const problems = problemsOf(piece, described);
   const uses =
     useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
   const type = typeof options?.type === 'string' ? options.type : null;
@@ -84,7 +85,7 @@ function FitterRow({
     [name, typeTitle, kind, given, uses, time],
   );
   useReportRow(name, row, onValues);
-  const none = <NoValue reading={options === undefined} />;
+  const none = <NoValue reading={piece.isPending} />;
   return (
     <BlockRow project={project} folder="fitters" name={name} focus={focus} problems={problems}>
       <td>{typeTitle ?? none}</td>

@@ -1,15 +1,16 @@
 // What the library says of the responses of instruments, PSFs and LSFs, and
 // their drawings.
 import { useQuery } from '@tanstack/react-query';
+import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame } from '@/shared/api/client';
 import type { Draft, LsfRequest, PsfRequest, PsfView } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 
 export const usePsfDescription = (psf: Draft | null) =>
-  useQuery(draftQuery('/descriptions/psf', psf));
+  useDescribed(draftQuery('/descriptions/psf', psf));
 
 export const useLsfDescription = (lsf: Draft | null) =>
-  useQuery(draftQuery('/descriptions/lsf', lsf));
+  useDescribed(draftQuery('/descriptions/lsf', lsf));
 
 /** A PSF drawn on pixels: ny rows of nx, from the bottom. */
 export interface PsfDrawing extends PsfView {

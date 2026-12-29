@@ -22,7 +22,6 @@ import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { ofWorkspace } from '@/shared/api/workspace';
-import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { useLastAnswer } from '@/shared/lib/useLast';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
@@ -86,22 +85,12 @@ export function GalaxyScreen({ name }: { name: string }) {
   const open = unfolded ?? names.slice(0, 1);
 
   // (the problems the library finds, of the options and of them at the
-  // values of the parameters, as people read them, and its failure to
-  // describe the galaxy, if it fails)
+  // values of the parameters, as people read them)
   const settled = useSettled(drawn && drawnProperties, 300);
-  const ofValues = useGalaxyValuesDescription(
+  const { problems: ofValues } = useGalaxyValuesDescription(
     drawn && settled ? { project, content: drawn.options, values: settled } : null,
-  ).data?.problems;
-  const problems = useMemo<Problem[]>(
-    () => [
-      ...draft.problems,
-      ...(ofValues ?? []),
-      ...(draft.describeError
-        ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }]
-        : []),
-    ],
-    [draft.problems, ofValues, draft.describeError],
   );
+  const problems = useMemo(() => [...draft.problems, ...ofValues], [draft.problems, ofValues]);
 
   // The field of the view (half its width, arcsec), for the reach of the
   // sliders of lengths and positions

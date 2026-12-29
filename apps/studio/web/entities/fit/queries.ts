@@ -2,13 +2,14 @@
 // of a fitter, and the curves of the galaxies of a setup.
 import { useQuery } from '@tanstack/react-query';
 import type { CheckedFolder } from '@/entities/piece/checks';
+import { useDescribed } from '@/entities/piece/described';
 import { call } from '@/shared/api/client';
 import type { Draft, SetupCheck, SetupCurvesRequest, SetupDraft } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 import { useLiveQuery } from '@/shared/api/live';
 
 export const useFitterDescription = (fitter: Draft | null) =>
-  useQuery(draftQuery('/descriptions/fitter', fitter));
+  useDescribed(draftQuery('/descriptions/fitter', fitter));
 
 export const useSetupDescription = (setup: SetupDraft | null) =>
   useQuery(draftQuery('/descriptions/setup', setup));

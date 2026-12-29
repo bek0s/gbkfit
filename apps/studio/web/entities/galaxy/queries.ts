@@ -1,7 +1,7 @@
 // What the library says of a galaxy, and what the server draws of one: its maps,
 // its curves, its light in 3d and the extra outputs of the library.
-import { useQuery } from '@tanstack/react-query';
 import type { Options } from '@/entities/library/schema';
+import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame, type Header } from '@/shared/api/client';
 import type {
   Draft,
@@ -19,11 +19,11 @@ import { draftQuery } from '@/shared/api/drafts';
 import { useLiveQuery } from '@/shared/api/live';
 
 export const useGalaxyDescription = (galaxy: Draft | null) =>
-  useQuery(draftQuery('/descriptions/galaxy', galaxy));
+  useDescribed(draftQuery('/descriptions/galaxy', galaxy));
 
 /** Its problems at the values of its parameters. */
 export const useGalaxyValuesDescription = (galaxy: GalaxyDraft | null) =>
-  useQuery(draftQuery('/descriptions/galaxy-values', galaxy));
+  useDescribed(draftQuery('/descriptions/galaxy-values', galaxy));
 
 /** A galaxy by its options, at values of its parameters, to draw. */
 export interface GalaxyToDraw extends GalaxyModel {

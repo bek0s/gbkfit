@@ -14,7 +14,7 @@ import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
-import { hasError, type Problem } from '@/shared/lib/problems';
+import { hasError } from '@/shared/lib/problems';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
@@ -27,18 +27,11 @@ export function NoiseScreen({ name }: { name: string }) {
   const edited = useEditedBlock(project, 'noise', name);
   const head = useBlockHead(project, 'noise', name);
   const { options, defs } = edited;
-  // (its problems, as its options settle; a failure to describe them is
-  // one more, at its options)
+  // (its problems, as its options settle)
   const settled = useSettled(options, 300);
   const described = useNoiseDescription(settled ? { project, content: settled } : null);
-  const problems: Problem[] = [
-    ...(described.data?.problems ?? []),
-    ...(described.error
-      ? [{ severity: 'error' as const, path: [], message: described.error.message }]
-      : []),
-  ];
   return (
-    <ProblemsProvider problems={problems}>
+    <ProblemsProvider problems={described.problems}>
       <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         <ScreenState
@@ -67,11 +60,7 @@ export function NoiseScreen({ name }: { name: string }) {
               <NoiseExample
                 project={project}
                 options={settled ?? options}
-                canDraw={
-                  described.data === undefined || described.isPlaceholderData
-                    ? null
-                    : !hasError(problems)
-                }
+                canDraw={described.isCurrent ? !hasError(described.problems) : null}
               />
             }
           />

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ofData, useViews } from '@/entities/evaluation/queries';
 import type { CheckedFolder } from '@/entities/piece/checks';
+import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, call, type Frame } from '@/shared/api/client';
 import type {
   DataFileSource,
@@ -24,11 +25,11 @@ export const DATASET_CHECKS: CheckedFolder<DatasetCheck> = {
 
 /** How the files of a dataset fit together, from their headers alone. */
 export const useDatasetDescription = (dataset: Draft | null) =>
-  useQuery(draftQuery('/descriptions/dataset', dataset));
+  useDescribed(draftQuery('/descriptions/dataset', dataset));
 
 /** The problems of the values of a dataset, which are read. */
 export const useDatasetValuesDescription = (dataset: Draft | null) =>
-  useQuery({
+  useDescribed({
     ...draftQuery('/descriptions/dataset-values', dataset),
     placeholderData: undefined,
   });

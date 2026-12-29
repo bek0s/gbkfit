@@ -18,7 +18,7 @@ import {
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { go } from '@/entities/project/place';
 import { inSentence, when } from '@/shared/lib/format';
-import { placeText, type Problem } from '@/shared/lib/problems';
+import { failureOf, placeText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { LinkIcon } from '@/shared/ui/icons/icons';
 import { useItemMenu } from '@/shared/ui/overlay/itemMenu';
@@ -288,16 +288,11 @@ export function BlockLink({
   );
 }
 
-// The problems of a row that the library finds, once it has said them
-// (none while it is to say them, or if it cannot)
-export function problemsOf(described: {
-  data?: Problem[];
-  isSuccess: boolean;
-  isPlaceholderData: boolean;
-}): readonly Problem[] {
-  return described.isSuccess && !described.isPlaceholderData
-    ? (described.data ?? NO_PROBLEMS)
-    : NO_PROBLEMS;
+// What is wrong with the block of a row: that it cannot be read, or what the
+// library finds, once it has said it
+export function problemsOf(
+  piece: { error: Error | null },
+  described: { problems: Problem[] },
+): readonly Problem[] {
+  return piece.error ? [failureOf(piece.error)] : described.problems;
 }
-
-const NO_PROBLEMS: readonly Problem[] = [];
