@@ -36,10 +36,13 @@ import { FROM_DATA } from '@/features/options/option';
 import {
   useLsfView,
   useObservationDescription,
+  useObservationSampling,
   usePartDescription,
   usePsfView,
+  type LsfAt,
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
+import { hasError } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -180,7 +183,7 @@ function ObservationRow({
 
   // (its PSF, LSF and noise: of the project, or given in place; its LSF at
   // the rest of the observation, which its widths of wavelength or
-  // frequency need)
+  // frequency need, and of its channels, which those in channels do)
   const instrument = options ? objectAt(options, 'instrument') : {};
   const psfPiece = usePiece(project, 'psfs', named('psfs', instrument.psf)).data?.content;
   const lsfPiece = usePiece(project, 'lsfs', named('lsfs', instrument.lsf)).data?.content;
@@ -188,9 +191,14 @@ function ObservationRow({
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   const noiseOptions = isObject(options?.noise) ? options.noise : noisePiece;
+  const pieceOptions = [psfPiece, lsfPiece, noisePiece];
   const rest = textAt(objectAt(options ?? {}, 'spectral'), 'rest');
-  const psf = usePartSize(project, 'psf', psfOptions, null);
-  const lsf = usePartSize(project, 'lsf', lsfOptions, rest);
+  const channel = useObservationSampling(project, options, pieceOptions).data?.channels?.step;
+  const psf = usePartSize(project, 'psf', psfOptions);
+  const lsf = usePartSize(project, 'lsf', lsfOptions, {
+    rest,
+    channel: channel === undefined ? null : Math.abs(channel),
+  });
 
   const none = <NoValue reading={options === undefined} />;
   const kindTitle = options ? title('observation', options.type) : null;
@@ -214,7 +222,7 @@ function ObservationRow({
     named('lsfs', instrument.lsf) !== null,
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
-  const described = useObservationDescription(project, options, [psfPiece, lsfPiece, noisePiece]);
+  const described = useObservationDescription(project, options, pieceOptions);
   const problems = problemsOf({ ...described, data: described.data?.problems });
   // (a size that it has not: that of the data of a fit, or none)
   const unsized = (key: string) =>
@@ -246,14 +254,14 @@ function ObservationRow({
         value={instrument.psf}
         exists={named('psfs', instrument.psf) !== null}
         text={psfText ?? none}
-        tip={psf.error}
+        tip={hasError(problems) ? null : psf.error}
       />
       <PartCell
         folder="lsfs"
         value={instrument.lsf}
         exists={named('lsfs', instrument.lsf) !== null}
         text={lsfText ?? none}
-        tip={lsf.error}
+        tip={hasError(problems) ? null : lsf.error}
       />
       <PartCell
         folder="noise"
@@ -330,7 +338,7 @@ function PartRow({
   const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
   // (of an LSF, as its widths give it: at no rest, which those of
   // wavelength or frequency cannot be drawn at)
-  const drawn = usePartSize(project, family === 'noise' ? null : family, options, null);
+  const drawn = usePartSize(project, family === 'noise' ? null : family, options);
   const size = family === 'noise' ? noiseLevel(options) : drawn;
   const none = <NoValue reading={options === undefined} />;
   const described = usePartDescription(project, family, options);
@@ -346,7 +354,9 @@ function PartRow({
   return (
     <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
       <td>{kindTitle ?? none}</td>
-      <NumberCell title={size.error ?? undefined}>{size.text ?? none}</NumberCell>
+      <NumberCell title={(!hasError(problems) && size.error) || undefined}>
+        {size.text ?? none}
+      </NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );
@@ -367,20 +377,20 @@ interface Size {
 // The size of a PSF or an LSF of its options (none: not read yet; of a
 // family of none, nothing), as the server draws it: of a PSF, its FWHM
 // (arcsec: one number if round, else its axes; it sorts by the FWHM of
-// its area); of an LSF, its FWHM in the unit of its axis (at a rest, if
-// given)
+// its area); of an LSF, its FWHM in the unit of its axis (at a rest and
+// of channels of a width, if given)
 function usePartSize(
   project: string,
   family: 'psf' | 'lsf' | null,
   options: Options | undefined,
-  rest: string | null,
+  at: Pick<LsfAt, 'rest' | 'channel'> = { rest: null, channel: null },
 ): Size {
   const drawable = options !== undefined && typeof options.type === 'string';
   const psf = usePsfView(project, options ?? {}, null, drawable && family === 'psf');
   const lsf = useLsfView(
     project,
     options ?? {},
-    { step: null, rest, unit: null, channel: null },
+    { ...at, step: null, unit: null },
     drawable && family === 'lsf',
   );
   if (family === 'psf' && drawable) {
