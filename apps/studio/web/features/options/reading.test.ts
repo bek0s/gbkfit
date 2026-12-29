@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Defs, Schema } from '@/entities/library/schema';
+import {
+  formLabel,
+  formsOf,
+  type Defs,
+  type Options,
+  type Schema,
+} from '@/entities/library/schema';
 import { readingOf } from './reading';
 
 const member = (type: string) => ({ type: 'object', properties: { type: { const: type } } });
@@ -87,5 +93,61 @@ describe('an option is read', () => {
     expect(kindOf(NUMBER, 'many')).toBe('kept');
     expect(kindOf({ type: 'string' }, 3)).toBe('kept');
     expect(kindOf({ type: 'object' })).toBe('kept');
+  });
+});
+
+describe('a member of a type of several forms', () => {
+  const form = (type: string, required: string[], optional: string[] = []) => ({
+    type: 'object',
+    properties: {
+      type: { const: type },
+      ...Object.fromEntries([...required, ...optional].map((key) => [key, { title: key }])),
+    },
+    required: ['type', ...required],
+  });
+  const defs: Defs = {
+    psf: {
+      oneOf: [
+        form('gauss', ['sigma'], ['ratio']),
+        form('gauss', ['fwhm'], ['ratio']),
+        form('gauss', ['bmaj', 'bmin'], ['bpa']),
+        form('moffat', ['alpha', 'beta']),
+      ],
+    },
+    mass_component: {
+      oneOf: [
+        form('table', ['name', 'radii', 'velocities'], ['assumed_distance']),
+        form('table', ['name', 'file', 'radius', 'velocity'], ['assumed_distance']),
+      ],
+    },
+  };
+  const readAs = (family: string, options: Options) => {
+    const { form, forms } = formsOf(defs, family, options);
+    return form && formLabel(form, forms);
+  };
+
+  it('is of the form whose options it has', () => {
+    expect(readAs('psf', { type: 'gauss', sigma: 1 })).toBe('sigma');
+    expect(readAs('psf', { type: 'gauss', fwhm: 2, ratio: 0.9 })).toBe('fwhm');
+    expect(readAs('psf', { type: 'gauss', bmaj: 3, bmin: 2 })).toBe('bmaj, bmin');
+    const table = { type: 'table', name: 'gas' };
+    expect(readAs('mass_component', { ...table, radii: [1, 2], velocities: [50, 60] })).toBe(
+      'radii, velocities',
+    );
+    expect(
+      readAs('mass_component', { ...table, file: 'rot.txt', radius: 'r', velocity: 'v' }),
+    ).toBe('file, radius, velocity');
+  });
+
+  it('is of the one that takes the most of its options, while it is not whole', () => {
+    expect(readAs('psf', { type: 'gauss', bmin: 2 })).toBe('bmaj, bmin');
+    expect(readAs('mass_component', { type: 'table', name: 'gas', file: 'rot.txt' })).toBe(
+      'file, radius, velocity',
+    );
+    expect(readAs('mass_component', { type: 'table' })).toBe('radii, velocities');
+  });
+
+  it('is of none if no form is of its type', () => {
+    expect(formsOf(defs, 'psf', { type: 'airy' })).toEqual({ form: undefined, forms: [] });
   });
 });

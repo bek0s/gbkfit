@@ -1,15 +1,11 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { inPlace } from '@/entities/galaxy/moves';
 import { HEAD_OPTIONS, partsOfMass, referencesOf } from '@/entities/galaxy/parts';
 import { followable, withoutPiece, withPieceNamed } from '@/entities/galaxy/pieces';
-import {
-  asList,
-  memberOf,
-  propertiesOf,
-  startsWith,
-  type Options,
-} from '@/entities/library/schema';
+import { asList, formsOf, propertiesOf, startsWith, type Options } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/params';
 import { paramText } from '@/entities/parameter/text';
+import { MemberOptions } from '@/features/options/OptionRow';
 import { MassScales } from '@/features/parameters/MassScales';
 import { Select } from '@/shared/ui/field/Select';
 import { Piece, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
@@ -19,7 +15,6 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from '../context';
 import { massKey, useFolds } from './folds';
 import { Item, PieceItems } from './Item';
-import { PieceOptions } from './Member';
 import { ParamRows } from './ParamRows';
 import { Setting } from './Setting';
 import { BY_DEFAULT, massWords, optionsWords } from './words';
@@ -30,7 +25,7 @@ const FAMILY = 'mass_component';
 // e.g. the profile of a halo, its parameters, and its other options
 export function MassPiece({ index, item }: { index: number; item: Options }) {
   const galaxy = useGalaxySheet();
-  const { defs, draft, options, params, colours, masses } = galaxy;
+  const { defs, draft, options, params, colours, masses, set } = galaxy;
   const folds = useFolds();
   const name = String(item.name ?? '');
   const key = massKey(name);
@@ -41,11 +36,10 @@ export function MassPiece({ index, item }: { index: number; item: Options }) {
     .filter(([, what]) => what === 'components')
     .map(([option]) => option);
   const parts = partsOfMass(defs, item.type);
-  const others = Object.keys(propertiesOf(memberOf(defs, FAMILY, item.type))).filter(
-    (option) =>
-      !HEAD_OPTIONS.has(option) &&
-      !follows.includes(option) &&
-      !parts.some((part) => part.option === option),
+  const apart = [...HEAD_OPTIONS, ...follows, ...parts.map(({ option }) => option)];
+  const { form } = formsOf(defs, FAMILY, item);
+  const others = Object.keys({ ...propertiesOf(form), ...item }).filter(
+    (option) => !apart.includes(option),
   );
 
   // What refers to it by its name is renamed with it, e.g. a halo that responds to it
@@ -96,7 +90,13 @@ export function MassPiece({ index, item }: { index: number; item: Options }) {
                 keys={others.join(' · ')}
                 summary={optionsWords(defs, FAMILY, item, others).join(', ') || BY_DEFAULT}
               >
-                <PieceOptions family={FAMILY} path={path} keys={others} />
+                <MemberOptions
+                  family={FAMILY}
+                  path={path}
+                  value={item}
+                  onChange={(next) => set(path, next, inPlace)}
+                  apart={apart}
+                />
               </Item>
             )}
           </PieceBody>

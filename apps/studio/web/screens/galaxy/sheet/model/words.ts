@@ -5,6 +5,7 @@ import { asHeights } from '@/entities/galaxy/traits';
 import {
   asList,
   choicesOf,
+  formsOf,
   isObject,
   memberOf,
   optionTitle,
@@ -104,7 +105,7 @@ function directionWords(defs: Defs, family: string, { type, direction }: Options
 
 // The options of a member of a family that are set, of the keys given, each
 export function optionsWords(defs: Defs, family: string, value: Options, keys: string[]): string[] {
-  const properties = propertiesOf(memberOf(defs, family, value.type));
+  const properties = propertiesOf(formsOf(defs, family, value).form);
   const words = (key: string) => {
     const [node, set] = [properties[key], value[key]];
     const choice = choicesOf(node)?.find((each) => each.value === set);

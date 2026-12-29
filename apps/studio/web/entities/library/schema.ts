@@ -231,25 +231,30 @@ export function formLabel(form: Schema, forms: Schema[]): string {
   return titles(alone) || titles(own) || 'its defaults';
 }
 
+// The first of the items that a count is the highest of
+const firstOfMost = <T>(items: T[], count: (item: T) => number): T | undefined =>
+  items.reduce<T | undefined>(
+    (most, item) => (most === undefined || count(item) > count(most) ? item : most),
+    undefined,
+  );
+
 // The form of a member of a family (e.g. a Gaussian PSF by its dispersion,
 // or by the axes of a beam) that options are of: of the forms of their
 // type whose required options they have, the one that requires the most
 // (e.g. a noise of an error map, not that of an RMS, which can take an
-// error too but requires nothing), else the first of their type; and the
-// forms of their type
+// error too but requires nothing), else the one that takes the most of
+// them; and the forms of their type
 export function formsOf(
   defs: Defs,
   family: string,
   options: Options,
 ): { form: Schema | undefined; forms: Schema[] } {
   const forms = familyMembers(defs, family).filter((m) => typeOf(m) === options.type);
-  const required = (m: Schema) => requiredOf(m).filter((key) => key !== 'type');
-  const given = forms.filter((m) => required(m).every((key) => key in options));
+  const whole = forms.filter((form) => requiredOf(form).every((key) => key in options));
+  const taken = (form: Schema) => Object.keys(options).filter((key) => key in propertiesOf(form));
   const form =
-    given.reduce<Schema | undefined>(
-      (most, m) => (most === undefined || required(m).length > required(most).length ? m : most),
-      undefined,
-    ) ?? forms[0];
+    firstOfMost(whole, (form) => requiredOf(form).length) ??
+    firstOfMost(forms, (form) => taken(form).length);
   return { form, forms };
 }
 

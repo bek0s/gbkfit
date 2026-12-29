@@ -23,6 +23,8 @@ export interface MemberProps {
   value: Options;
   onChange: (value: Options) => void;
   path: Path;
+  // Its options that have their place elsewhere, e.g. the name of a piece
+  apart?: string[];
 }
 
 // The options of a member of a family, a row each: the form of its type, if it
@@ -30,14 +32,22 @@ export interface MemberProps {
 // a beam, and its options. The options that a form requires say which it is (see
 // formsOf): of a type of several forms, those that have no value are null, so
 // that the form stays as it was chosen.
-export function MemberForm({ family, value, onChange, path, Rows }: MemberProps & HasRows) {
+export function MemberForm({
+  family,
+  value,
+  onChange,
+  path,
+  apart = [],
+  Rows,
+}: MemberProps & HasRows) {
   const { defs } = useOptionsScope();
   const { form, forms } = formsOf(defs, family, value);
   if (!form) return null;
   const properties = propertiesOf(form);
   const required = needs(form);
   const others = forms.filter((each) => each !== form);
-  const keys = Object.keys(properties).filter((key) => key !== 'type');
+  const isHere = (key: string) => key !== 'type' && !apart.includes(key);
+  const keys = Object.keys(properties).filter(isHere);
   // The option that makes this form, and those that make another one, e.g. the
   // error map of a noise, in the form of an RMS: they have a row once they are
   // given, and until then their problems are at the one that makes this form
@@ -49,7 +59,7 @@ export function MemberForm({ family, value, onChange, path, Rows }: MemberProps 
       !required.includes(key) &&
       others.some((each) => needs(each).includes(key)),
   );
-  const unknown = Object.keys(value).filter((key) => key !== 'type' && !(key in properties));
+  const unknown = Object.keys(value).filter((key) => isHere(key) && !(key in properties));
   const set = (next: Options) => {
     const emptied =
       forms.length > 1 ? required.filter((key) => key in value && !(key in next)) : [];
