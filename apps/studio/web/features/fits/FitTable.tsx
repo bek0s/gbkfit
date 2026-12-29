@@ -1,14 +1,16 @@
 // The fits of a project: what each fits, its galaxies and the data of its observations,
 // and with what; how many runs it has, and the lowest χ²ᵣ and BIC of them; its latest
 // run, and what runs the fit.
+import { useInViewport } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useSharedChanges } from '@/entities/fit/changedSince';
-import { useSetupCheck } from '@/entities/fit/queries';
+import { SETUP_CHECKS } from '@/entities/fit/queries';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { deviceRefusal } from '@/entities/library/devices';
 import { useDefs, useDevices } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { useCheck } from '@/entities/piece/checks';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRunsOf } from '@/entities/run/queries';
@@ -89,7 +91,8 @@ function FitRow({
   // The names of those of the project
   fitters: string[];
 } & TableRow) {
-  const check = useSetupCheck(project, name).data;
+  const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
+  const check = useCheck(SETUP_CHECKS, project, name, inViewport);
   const problems = check?.problems ?? NO_PROBLEMS;
   const known = useRunsOf(project, name);
   const runs = known ?? NO_RUNS;
@@ -139,6 +142,7 @@ function FitRow({
   const areRunsRead = known !== undefined;
   return (
     <BlockRow
+      ref={ref}
       project={project}
       folder="setups"
       name={name}

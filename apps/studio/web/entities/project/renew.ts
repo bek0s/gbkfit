@@ -22,7 +22,7 @@ export const projectsKey = ['projects'];
 const projectKey = (project: string) => ['project', project];
 export const runsKey = (project: string) => ['runs', project] as const;
 export const notesKey = (project: string) => ['notes', project];
-export const setupChecksKey = (project: string) => ['setup-checks', project];
+export const checksKey = (project: string) => ['checks', project];
 const ofPieces = (project: string) => ['pieces', project];
 const ofPiece = (project: string) => ['piece', project];
 export const piecesKey = (project: string, folder: PieceFolder) => [...ofPieces(project), folder];
@@ -53,7 +53,7 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
   const ask = (queryKey: readonly unknown[]) => void client.invalidateQueries({ queryKey });
   if (before.revision !== now.revision) {
     ask(notesKey(project));
-    ask(setupChecksKey(project));
+    ask(checksKey(project));
   }
   for (const { folder, name } of written) ask(pieceKey(project, folder, name));
   // (of one gone, what its screen shows stays as long as it does)

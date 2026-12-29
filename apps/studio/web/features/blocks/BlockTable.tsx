@@ -4,6 +4,7 @@
 // BlockRow); and the values each row reports, by column, that the table
 // sorts by (see useReportRow): a row reads its block itself, so the table
 // knows them only as each row tells it.
+import { useMergedRef } from '@mantine/hooks';
 import {
   Fragment,
   useCallback,
@@ -12,6 +13,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { go } from '@/entities/project/place';
@@ -148,6 +150,7 @@ const sameRow = (a: RowValues | undefined, b: RowValues) =>
 // on hover); then its cells; at the end, what else is done with it, and
 // its menu.
 export function BlockRow({
+  ref,
   project,
   folder,
   name,
@@ -157,6 +160,7 @@ export function BlockRow({
   actions,
   children,
 }: {
+  ref?: Ref<HTMLTableRowElement>;
   project: string;
   folder: BlockFolder;
   name: string;
@@ -180,7 +184,7 @@ export function BlockRow({
     problems.find((problem) => problem.severity === 'error')?.severity ?? problems[0]?.severity;
   return (
     <OpenRow
-      ref={rowRef}
+      ref={useMergedRef(rowRef, ref)}
       focus={focus}
       onOpen={block.renaming ? null : () => go({ kind: 'block', folder, name })}
       className={styles.row}

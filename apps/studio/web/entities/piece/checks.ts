@@ -1,0 +1,69 @@
+// What a list of the pieces (or the setups) of a project says of each that takes the server a
+// while to find, of the files that it names. One question asks it of all of them, those on the
+// screen first, and is asked again until none is left.
+import { queryOptions, useQuery, type QueryFunctionContext } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { checksKey } from '@/entities/project/renew';
+
+interface Check {
+  name: string;
+}
+interface Checks<C> {
+  checks: C[];
+  nleft: number;
+}
+type Ask<C> = (
+  query: { project: string; first: string[] },
+  signal: AbortSignal,
+) => Promise<Checks<C>>;
+
+/** The pieces of a folder that a list shows, and how the server is asked for their checks. */
+export interface CheckedFolder<C extends Check> {
+  folder: string;
+  ask: Ask<C>;
+  /** The names of those on the screen. */
+  onScreen: Set<string>;
+}
+
+const DRAWN_MS = 50;
+
+export const checksQuery = <C extends Check>(
+  { folder, ask, onScreen }: CheckedFolder<C>,
+  project: string,
+) =>
+  queryOptions({
+    queryKey: [...checksKey(project), folder],
+    queryFn: async ({ client, queryKey, signal }: QueryFunctionContext): Promise<C[]> => {
+      // The rows on the screen are known once the list is drawn
+      if (onScreen.size === 0) await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+      for (;;) {
+        const { checks, nleft } = await ask({ project, first: [...onScreen] }, signal);
+        if (nleft === 0) return checks;
+        // Those left are as they were until they are checked
+        const names = new Set(checks.map(({ name }) => name));
+        client.setQueryData<C[]>(queryKey, (before = []) => [
+          ...checks,
+          ...before.filter(({ name }) => !names.has(name)),
+        ]);
+      }
+    },
+  });
+
+/** What was found of a piece, as it is saved (undefined: not known yet). */
+export function useCheck<C extends Check>(
+  checked: CheckedFolder<C>,
+  project: string,
+  name: string,
+  isOnScreen: boolean,
+): C | undefined {
+  const { onScreen } = checked;
+  useEffect(() => {
+    if (!isOnScreen) return;
+    onScreen.add(name);
+    return () => void onScreen.delete(name);
+  }, [onScreen, name, isOnScreen]);
+  return useQuery({
+    ...checksQuery(checked, project),
+    select: (checks) => checks.find((check) => check.name === name),
+  }).data;
+}

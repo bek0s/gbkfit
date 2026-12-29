@@ -1,7 +1,7 @@
 // What the library says of the setups of a project, as they are edited or saved, and
 // of a fitter, and the curves of the galaxies of a setup.
-import { queryOptions, useQuery } from '@tanstack/react-query';
-import { setupChecksKey } from '@/entities/project/renew';
+import { useQuery } from '@tanstack/react-query';
+import type { CheckedFolder } from '@/entities/piece/checks';
 import { call } from '@/shared/api/client';
 import type { Draft, SetupCheck, SetupCurvesRequest, SetupDraft } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
@@ -17,32 +17,9 @@ export const useSetupDescription = (setup: SetupDraft | null) =>
 export const useSetupCurves = (asked: SetupCurvesRequest | null) =>
   useLiveQuery(draftQuery('/renders/setup-curves', asked), asked?.galaxy);
 
-export const setupChecksQuery = (project: string) =>
-  queryOptions({
-    queryKey: setupChecksKey(project),
-    queryFn: async ({ client, queryKey, signal }): Promise<SetupCheck[]> => {
-      for (;;) {
-        const { checks, nleft } = await call('get', '/setup-checks', {
-          query: { project },
-          signal,
-        });
-        if (nleft === 0) return checks;
-        // Those left are as they were until they are checked
-        const names = new Set(checks.map(({ name }) => name));
-        client.setQueryData<SetupCheck[]>(queryKey, (before = []) => [
-          ...checks,
-          ...before.filter(({ name }) => !names.has(name)),
-        ]);
-      }
-    },
-  });
-
-/**
- * Whether a fit of a project can be run, as it is saved (undefined: not known yet).
- * One question asks it of all of them, and is asked again until all are checked.
- */
-export const useSetupCheck = (project: string, name: string) =>
-  useQuery({
-    ...setupChecksQuery(project),
-    select: (checks) => checks.find((check) => check.name === name),
-  });
+/** What is wrong with the fits of a project, or why each cannot be run. */
+export const SETUP_CHECKS: CheckedFolder<SetupCheck> = {
+  folder: 'setups',
+  ask: (query, signal) => call('get', '/setup-checks', { query, signal }),
+  onScreen: new Set(),
+};
