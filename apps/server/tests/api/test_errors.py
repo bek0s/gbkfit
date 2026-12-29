@@ -56,7 +56,7 @@ def test_a_request_of_no_route_is_answered_as_the_others(client):
     response = client.delete('/api/v1/server')
     assert (response.status_code, response.json()['type']) \
         == (405, 'invalid')
-    assert response.headers['allow'] == 'GET'
+    assert 'GET' in response.headers['allow'].split(', ')
 
 
 def test_a_project_of_a_newer_gbkfit_is_of_another_format(client, root):

@@ -36,7 +36,10 @@ Documentation = 'https://gbkfit.readthedocs.io'
 gbkfit-server = 'gbkfit_server.main:main'
 
 [dependency-groups]
-test = ['pytest>=8', 'pytest-xdist', 'httpx2']
+test = [
+    'pytest>=8', 'pytest-xdist', 'httpx2',
+    # For the test of the options of a fitter
+    'emcee']
 # The checkers of the server too (see their tables below, and the job of
 # CI that runs them); ruff is that of the repository
 check = [{ include-group = 'test' }, 'import-linter', 'pyright']
@@ -77,10 +80,7 @@ lines-after-imports = 2
 
 [tool.ruff.lint.flake8-bugbear]
 # Values that never change, which can be defaults
-extend-immutable-calls = [
-    'gbkfit.io.SpectralReading',
-    'gbkfit_server.settings.Limits',
-    'gbkfit_server.views.cube.Reading']
+extend-immutable-calls = ['gbkfit_server.settings.Limits']
 
 [tool.ruff.lint.extend-per-file-ignores]
 # Fixtures and stand-ins take what they do not use; tests may block

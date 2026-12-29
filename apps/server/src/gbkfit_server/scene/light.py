@@ -298,7 +298,7 @@ def _channel_widths(
     length = next(
         (base for base, power in zip(unit.bases, unit.powers, strict=True)
          if power == -1 and base.is_equivalent(u.m)), u.Angstrom)
-    return (np.abs(widths) * u.m).to_value(length), length
+    return np.abs(widths) * u.m.to(length), length
 
 
 def _channels(

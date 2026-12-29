@@ -27,8 +27,6 @@ jobs:
     # versions
     - run: pipx run --spec ruff==0.17.3 ruff check
     - run: pipx run pyright
-    # The layers of the library (see [tool.importlinter] in pyproject.toml)
-    - run: PYTHONPATH=src pipx run --spec import-linter lint-imports
 
   server:
     # The layers, the types and the tests of apps/server, with the
@@ -45,6 +43,10 @@ jobs:
       with:
         python-version: '3.14'
     - run: pip install ../.. --editable . --group check
+    # The layers of the library (see [tool.importlinter] in its
+    # pyproject.toml), here as it has all its modules once it is built
+    - run: lint-imports
+      working-directory: .
     - run: lint-imports
     - run: pyright
     - run: pytest -n auto -m "not cuda"
