@@ -5,6 +5,7 @@
 // are those of its run (see EndedRun).
 import { isObject, type Options } from '@/entities/library/schema';
 import { usePiecesOf } from '@/entities/piece/queries';
+import { inProject } from '@/entities/project/paths';
 import { useProject } from '@/entities/project/queries';
 import type { AnyRun } from '@/shared/api/contract';
 
@@ -32,16 +33,10 @@ export function useComparisons(project: string): { name: string; runs: string[] 
 // The comparisons of a project that compare any of its runs (by their
 // folders in the workspace), by name
 export function useComparing(project: string, runs: string[]): string[] {
-  const named = runs.map((run) => runInProject(project, run));
+  const named = runs.map((run) => inProject(run, project));
   return useComparisons(project)
     .filter((comparison) => comparison.runs.some((run) => named.includes(run)))
     .map(({ name }) => name);
-}
-
-// The folder of a run relative to its project, as comparisons name it
-// (from that in the workspace)
-export function runInProject(project: string, run: string): string {
-  return project === '.' ? run : run.slice(project.length + 1);
 }
 
 // A run of a fit for people: its setup and its number (e.g. 'disk, run 2')

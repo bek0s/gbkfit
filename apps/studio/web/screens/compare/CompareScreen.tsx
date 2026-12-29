@@ -19,14 +19,13 @@ import {
   onlyDataset,
   resultColour,
   runFileName,
-  runInProject,
   runTitle,
   shortTitles,
 } from '@/entities/comparison/comparison';
 import { useDefs } from '@/entities/library/queries';
 import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
-import { inWorkspace } from '@/entities/project/paths';
+import { inProject, inWorkspace } from '@/entities/project/paths';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf } from '@/entities/run/states';
@@ -274,7 +273,7 @@ function ResultsBlock({
   };
   // (the runs that can be added, by fit: those with a result, the others greyed)
   const left = known
-    .filter((run) => !runs.includes(runInProject(project, run.run)))
+    .filter((run) => !runs.includes(inProject(run.run, project)))
     .sort((a, b) => createdOf(b).localeCompare(createdOf(a)));
   const adds = [...new Set(left.map((run) => run.setup))].flatMap((setup) =>
     left
@@ -293,7 +292,7 @@ function ResultsBlock({
           .filter(Boolean)
           .join(', '),
         disabled: !hasResult(run),
-        onClick: () => onChange([...runs, runInProject(project, run.run)]),
+        onClick: () => onChange([...runs, inProject(run.run, project)]),
       })),
   );
   return (

@@ -6,11 +6,10 @@ import {
   comparedRuns,
   comparisonOf,
   datasetNames,
-  runInProject,
   useComparisons,
 } from '@/entities/comparison/comparison';
 import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
-import { inWorkspace } from '@/entities/project/paths';
+import { inProject, inWorkspace } from '@/entities/project/paths';
 import { go } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
@@ -34,7 +33,7 @@ export function CompareRunsMenu({
   const update = useUpdateBlock(project);
   const comparisons = useComparisons(project);
   const fitted = useRuns(project) ?? [];
-  const folderOf = (entry: AnyRun) => runInProject(project, entry.run);
+  const folderOf = (entry: AnyRun) => inProject(entry.run, project);
   // (how many results a comparison has, and of which datasets)
   const about = (compared: string[]) => {
     const datasets = datasetNames(
