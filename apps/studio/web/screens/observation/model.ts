@@ -72,15 +72,24 @@ export function withSampling(options: Options, sampling: Options): Options {
   return Object.entries(sampling).reduce((next, [key, value]) => withKey(next, key, value ?? undefined), options);
 }
 
-// A new observation of a dataset (see withSampling): what its kind starts
-// with, on the sampling of the data, seen with their beam, if they have
-// one. The channels of the cube that maps are measured from are not given
-// a number: they then cover the velocities of the data of a fit
-export function observationOf(given: { type: string; sampling: Options; psf: Options | null }, defs: Defs | undefined): Options {
-  const { spectral, ...start } = startOfMember(memberOf(defs, 'observation', given.type));
-  const kept = isObject(spectral) ? { ...start, spectral: withKey(spectral, 'size', undefined) } : start;
-  const seen = given.psf ? { ...kept, instrument: { ...objectAt(kept, 'instrument'), psf: given.psf } } : kept;
-  return withSampling({ type: given.type, ...seen }, given.sampling);
+// An observation like a dataset (what the data give one of their kind: see
+// the server's /observations/of-dataset): of their kind, on their
+// sampling, seen with their beam, if they have one; what else it has stays,
+// as its kind takes it
+export function likeDataset(options: Options, given: { type: string; sampling: Options; psf: Options | null }, defs: Defs | undefined): Options {
+  const next = withSampling(options.type === given.type ? options : unsampledAs(options, given.type, defs), given.sampling);
+  return given.psf ? { ...next, instrument: { ...objectAt(next, 'instrument'), psf: given.psf } } : next;
+}
+
+// An observation given another kind, its sampling that which the kind
+// starts with. The channels of the cube that maps are measured from are
+// not given a number: they then cover the velocities of the data of a fit
+function unsampledAs(options: Options, type: string, defs: Defs | undefined): Options {
+  const to = memberOf(defs, 'observation', type);
+  const { spectral, ...start } = startOfMember(to);
+  const kept = retypedObservation(options, memberOf(defs, 'observation', options.type), to, type, defs);
+  const others = Object.entries(kept).filter(([key]) => !samplingKeys(to).includes(key));
+  return { type, ...start, ...(isObject(spectral) && { spectral: withKey(spectral, 'size', undefined) }), ...Object.fromEntries(others) };
 }
 
 // Whether a kind has an option (by its schema)
@@ -115,9 +124,10 @@ export function familyTypesOf(member: Schema | undefined, key: string, defs: Def
 }
 
 // An observation given another kind (the member of each, from and to):
-// the options it has that the new kind takes alike are kept, the others
-// dropped (see kept; e.g. the two pixel counts of an image, for a slit of
-// one, or the LSF of a cube, for an image)
+// the options it has that the new kind takes alike are kept (see keptValue);
+// of those it has otherwise, or that its kind does not have, the new kind
+// has what it starts with (e.g. a slit one number of pixels, for the two of
+// an image); the others are dropped (e.g. for an image, the LSF of a cube)
 export function retypedObservation(options: Options, from: Schema | undefined, to: Schema | undefined, type: string, defs: Defs | undefined): Options {
   const before = from ? propertiesOf(from) : {};
   const after = to ? propertiesOf(to) : {};
@@ -127,7 +137,8 @@ export function retypedObservation(options: Options, from: Schema | undefined, t
     const next = keptValue(value, before[key], after[key], defs);
     if (next !== undefined) kept[key] = next;
   }
-  return { ...kept, type };
+  const begun = Object.entries(startOfMember(to)).filter(([key]) => key in options || !(key in before));
+  return { type, ...Object.fromEntries(begun), ...kept };
 }
 
 // A value of an option (of the schema node from) as one of the schema

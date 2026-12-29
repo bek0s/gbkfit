@@ -2,18 +2,18 @@
 // new block and opens it, its name to be typed in the bar (a dataset is made
 // on a screen of its own, see screens/dataset).
 import { useCallback } from 'react';
-import { useCreateBlock, useDevices, useProject } from '../api/queries';
+import { useCreateBlock, useDevices, useProject, useSchema } from '../api/queries';
 import { comparisonOf } from '../components/comparison';
 import { deviceOf, useLastFitDriver } from '../components/devices';
 import { inSentence } from '../components/format';
 import { PlusIcon } from '../components/icons';
 import { freeName } from '../components/names';
+import { startOf, type Defs } from '../components/schema';
 import { Caret } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { BLOCK_ICONS } from './blockIcons';
 import { UpdateDialog, useOlder } from './Notices';
-import { ObservationKindDialog } from './ObservationKindDialog';
 import { kindOf } from './sections';
 
 // The folders of the new blocks the menu makes: the data, how they are
@@ -52,13 +52,17 @@ export function useMake() {
   const { mutateAsync: create } = useCreateBlock(project ?? '.');
   const devices = useDevices().data;
   const driver = useLastFitDriver();
+  const defs = useSchema().data?.$defs as Defs | undefined;
   return useCallback(
     (folder: string, options?: Record<string, unknown>, like = kindOf(folder).toLowerCase(), takesEdits = false) =>
       goToNew(async () => {
         const name = freeName(like, pieces?.[folder] ?? []);
-        const start = folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver) ? { ...STARTS.setups, driver } : STARTS[folder];
+        const start = () => {
+          if (folder === 'observations') return startOf(defs, 'observation', 'pixel_spectra');
+          return folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver) ? { ...STARTS.setups, driver } : STARTS[folder];
+        };
         try {
-          await create({ folder, name, content: options ?? start });
+          await create({ folder, name, content: options ?? start() });
         } catch (error) {
           setAdding({ folder, failed: error instanceof Error ? error.message : String(error) });
           throw error;
@@ -66,13 +70,12 @@ export function useMake() {
         setUnnamed({ folder, name });
         return { kind: 'block', folder, name };
       }, takesEdits),
-    [goToNew, setUnnamed, setAdding, pieces, create, devices, driver],
+    [goToNew, setUnnamed, setAdding, pieces, create, devices, driver, defs],
   );
 }
 
 // What starts a new block of a folder, from anywhere: a dataset on a screen
-// of its own; an observation by what it is of, which a dialog asks; any
-// other, made at once
+// of its own; any other, made at once
 export function useStart() {
   const { go, setAdding } = useStudio();
   const make = useMake();
@@ -80,23 +83,21 @@ export function useStart() {
   return useCallback(
     (folder: string) => {
       if (folder === 'datasets') go({ kind: 'new-dataset' });
-      else if (older || folder === 'observations') setAdding({ folder });
+      else if (older) setAdding({ folder });
       else make(folder);
     },
     [go, setAdding, make, older],
   );
 }
 
-// The dialog of a new block (see Studio.adding): what an observation is of;
-// why one was not made; or in a project made with an older GBKFIT, what
-// updates it first
+// The dialog of a new block (see Studio.adding): why it was not made; or in
+// a project made with an older GBKFIT, what updates it first
 export function Adding() {
   const { project, adding, setAdding } = useStudio();
   const older = useOlder();
   const close = () => setAdding(null);
   if (project === null || adding === null) return null;
   if (older) return <UpdateDialog project={project} onClose={close} />;
-  if (adding.failed === undefined) return <ObservationKindDialog project={project} onClose={close} />;
   return (
     <Dialog title={`No new ${inSentence(kindOf(adding.folder))}`} onClose={close}>
       <p className="error">{adding.failed}</p>
@@ -109,5 +110,6 @@ export function Adding() {
 // by hand): a galaxy starts empty, its components and its mass added in
 // its sheet; a comparison (of the Studio: it has no template) compares
 // nothing yet; a fit, nothing yet, its pieces added in its sheet (it runs
-// where the last one was chosen to, see DeviceMenu)
+// where the last one was chosen to, see DeviceMenu). An observation starts
+// as the library starts a cube, its kind changed in its sheet (see useMake)
 const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: comparisonOf([]), setups: { galaxies: [], observations: [] } };

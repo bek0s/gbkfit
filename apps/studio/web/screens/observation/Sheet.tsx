@@ -1,7 +1,7 @@
 // The sheet of an observation (see ui/rows and ui/section): its kind first
 // (a menu of every kind, each with what it is in a line), which decides
 // the rest; what its kind alone has (e.g. its slit, its UV coverage); its
-// sampling, with a menu that copies that of a dataset; its instrument (see
+// sampling, with a menu that makes it like a dataset; its instrument (see
 // Instrument); and its light and noise: what it sees, the noise of its
 // mock data, and, shown as asked, how its model is matched to data, and
 // how accurately and fast it is made. Every option of the observation is
@@ -69,7 +69,7 @@ const FIRST_KEYS = ['size', 'step'];
 // library's grids give them, its channels, and, shown as asked, where it
 // is on the sky; what they make at its title (the field of the pixels, the
 // velocities of the channels). The first of the sections has the menu that
-// copies the sampling of a dataset.
+// copies a dataset: its kind, its sampling and its beam.
 export function SamplingSections({
   ctx,
   options,
@@ -84,7 +84,7 @@ export function SamplingSections({
   member: Schema;
   sampling: ObservationSampling | undefined;
   onChange: (options: Options) => void;
-  datasets: string[];
+  datasets: { name: string; kind: string }[];
   onCopy: (dataset: string) => void;
 }) {
   const properties = propertiesOf(member);
@@ -97,18 +97,18 @@ export function SamplingSections({
   const set = (key: string, value: unknown) => onChange(withKey(options, key, value));
   const copy = (
     <DropMenu
-      label="Copy the sampling"
+      label="Copy a dataset"
       at="end"
       width={260}
       entries={[
         ...(datasets.length > 0
-          ? [{ section: 'Datasets' }, ...datasets.map((name) => ({ label: name, onClick: () => onCopy(name) }))]
+          ? [{ section: 'Datasets' }, ...datasets.map(({ name, kind }) => ({ label: name, description: kind, onClick: () => onCopy(name) }))]
           : [{ label: 'No datasets yet', onClick: () => {}, disabled: true }]),
         { line: true },
         { label: 'By default', description: 'Removes its sampling options', onClick: () => onChange(Object.fromEntries(Object.entries(options).filter(([key]) => !all.includes(key)))) },
       ]}
       target={
-        <button type="button" className="section-menu" title="Copy the sampling of a dataset, or remove it">
+        <button type="button" className="section-menu" title="Copy the kind, sampling and beam of a dataset">
           Copy from
           <Caret />
         </button>

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useDatasetGives, useGivenByDataset, useLsfView, useObservationDescription, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
 import { hasError, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { isObject, memberOf, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
-import { hasOption, instrumentParts, objectAt, psfEllipse, textAt, withSampling } from './model';
+import { hasOption, instrumentParts, likeDataset, objectAt, psfEllipse, textAt, withSampling } from './model';
 import type { RowsContext } from '../../components/OptionRows';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -71,8 +71,9 @@ export function ObservationScreen({ name }: { name: string }) {
   const lsfAt = { step: null, rest: textAt(spectral, 'rest'), unit: null, channel: channel === null ? null : Math.abs(channel) };
   const lsfView = useLsfView(root, lsfOptions ?? {}, lsfAt, lsfOptions !== undefined && typeof lsfOptions.type === 'string');
 
-  // (a dataset copied: its sampling, or the beam of its data as its PSF;
-  // what went wrong, at the row of what was copied, until the next edit)
+  // (a dataset copied: all that it gives, or the beam of its data as the
+  // PSF; what went wrong, at the row of what was copied, until the next
+  // edit)
   const gives = useDatasetGives();
   const [copyProblem, setCopyProblem] = useState<Problem | null>(null);
   // (what the library notes as it makes the picture, warnings)
@@ -82,11 +83,10 @@ export function ObservationScreen({ name }: { name: string }) {
   useEffect(() => setCopyProblem(null), [options]);
   if (project === null) return null;
   const set = edited.set;
-  const copySampling = async (dataset: string) => {
+  const copyDataset = async (dataset: string) => {
     if (!options) return;
     try {
-      const given = await gives.mutateAsync({ project, type: String(options.type), dataset });
-      set(withSampling(options, given.sampling));
+      set(likeDataset(options, await gives.mutateAsync({ project, dataset }), defs));
     } catch (e) {
       setCopyProblem({ severity: 'error', path: ['sampling'], message: `${dataset}: ${(e as Error).message}` });
     }
@@ -149,7 +149,7 @@ export function ObservationScreen({ name }: { name: string }) {
                 <KindBlock ctx={ctx} options={options} member={member} onChange={set} />
                 {member && (
                   <>
-                    <SamplingSections ctx={ctx} options={options} member={member} sampling={sampling.data} onChange={set} datasets={datasets} onCopy={copySampling} />
+                    <SamplingSections ctx={ctx} options={options} member={member} sampling={sampling.data} onChange={set} datasets={datasets.map((name) => ({ name, kind: title('dataset', info?.types.datasets?.[name]) }))} onCopy={copyDataset} />
                     {hasOption(member, 'instrument') && (
                       <InstrumentSections
                         ctx={ctx}

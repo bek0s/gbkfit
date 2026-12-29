@@ -596,14 +596,9 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .error { margin: 0; padding: 4px 0; color: var(--err); white-space: pre-wrap; font: var(--text-data); }
 
 /* adding data, and a dataset */
-/* (what a new observation is like, or of: a list of each, side by side) */
-.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
-.kinds h3 { margin: 0 0 6px; font: var(--text-label); color: var(--fg2); }
-.kinds b { display: block; font: var(--text-body); font-weight: 600; }
-.kinds b + span { display: block; font: var(--text-caption); color: var(--muted); }
 /* (the files of the workspace: the list as tall whatever the folder has) */
 .picker-path { font: var(--text-label); color: var(--fg2); overflow-wrap: anywhere; }
-.picker-list, .kinds-list { height: min(340px, 50vh); padding: 4px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
+.picker-list { height: min(340px, 50vh); padding: 4px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
 .picker-list > .note { padding: 6px 8px; }
 /* (the name of a new block, asked for in the bar) */
 .name-input { width: 260px; max-width: 100%; min-width: 60px; height: 28px; margin-left: 4px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); font: var(--text-name); }
