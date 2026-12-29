@@ -18,6 +18,7 @@ from pydantic import BaseModel
 import gbkfit.project
 from gbkfit.config import ConfigProblem, collect_problems, start_config
 from gbkfit.dataset import Dataset
+from gbkfit.model import LineCatalogue
 from gbkfit.observation import Observation, ObservationSky, observation_parser
 from gbkfit.setup import describe_observation
 from gbkfit_server.errors import input_errors
@@ -30,7 +31,8 @@ from gbkfit_server.scene.sampling import (
     regions_of,
     slit_of,
 )
-from gbkfit_server.workspace.reader import load_dataset, setup_lines
+from gbkfit_server.workspace.reader import load_dataset
+from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 
 from .problems import problem_of
@@ -104,10 +106,20 @@ class DatasetGives:
 
 
 class Observations:
-    """The observations of the projects of a workspace."""
+    """
+    The observations of the projects of a workspace.
 
-    def __init__(self, workspace: Workspace):
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    lines : SetupLines
+        The lines that an observation may name.
+    """
+
+    def __init__(self, workspace: Workspace, lines: SetupLines):
         self._workspace = workspace
+        self._lines = lines
 
     def describe(
             self, project: str, observation: str | Mapping[str, Any]
@@ -128,7 +140,8 @@ class Observations:
         made = None
         from_data = []
         if options is not None:
-            problems, made = _made(opened, options)
+            lines = self._lines.of(opened)
+            problems, made = _made(opened, options, lines)
             needed, from_data = _taken_from_data(options)
             if from_data:
                 problems = [
@@ -136,7 +149,7 @@ class Observations:
                     if tuple(problem.path) not in needed]
                 # Its model, of the sampling that its kind starts with
                 _, made = _made(opened, options | _start_of(
-                    options['type'], from_data))
+                    options['type'], from_data), lines)
         return ObservationDescription(
             [problem_of(problem, ('observations', 0)) for problem in problems],
             from_data,
@@ -160,7 +173,8 @@ class Observations:
         """
         opened = self._workspace.open_project(project)
         _, options = _resolved(opened, observation)
-        made = None if options is None else _made(opened, options)[1]
+        made = None if options is None \
+            else _made(opened, options, self._lines.of(opened))[1]
         if made is None:
             return Sampling()
         return Sampling(
@@ -233,16 +247,15 @@ def _resolved(
 
 
 def _made(
-        project: gbkfit.project.Project, options: Mapping[str, Any]
+        project: gbkfit.project.Project, options: Mapping[str, Any],
+        lines: LineCatalogue
 ) -> tuple[list[ConfigProblem], Any]:
     """
     Return the problems of an observation of options (see _resolved)
     alone, without data, and the observation, if the library could make
-    it (see describe_observation).
+    it, with the lines that it may name (see describe_observation).
     """
-    # It may name the lines that the setups of the project declare
-    description = describe_observation(
-        options, project.path, setup_lines(project))
+    description = describe_observation(options, project.path, lines)
     return list(description.problems), description.observation
 
 

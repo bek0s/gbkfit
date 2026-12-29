@@ -15,6 +15,7 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.model import Model, Time
 
 from .comparisons import comparison_links
+from .file_states import file_state
 from .folders import PIECE_FOLDERS
 from .piece_files import PieceRef, piece_file, piece_names
 from .projects import ProjectName, project_name
@@ -158,7 +159,7 @@ class Overviews:
         before = self._facts.get(project.path, {})
         written = {
             piece: at for piece, file in files.items()
-            if (at := _written(file)) is not None}
+            if (at := file_state(file)) is not None}
         changed = {
             piece: file for piece, file in files.items()
             if piece in written
@@ -189,18 +190,6 @@ def _file_of(
 def _ref(piece: gbkfit.project.PieceRef) -> PieceRef:
     """Return a piece of the library as the contract names it."""
     return PieceRef(folder=piece.folder, name=piece.name)
-
-
-def _written(file: Path) -> tuple[int, int] | None:
-    """
-    Return when a file was last written (ns) and its size (bytes); None
-    if it is gone.
-    """
-    try:
-        stat = os.stat(file)
-    except FileNotFoundError:
-        return None
-    return stat.st_mtime_ns, stat.st_size
 
 
 def _time(ns: int) -> datetime.datetime:

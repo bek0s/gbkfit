@@ -19,7 +19,7 @@ from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.errors import MISTAKES
 from gbkfit_server.model import Problem
-from gbkfit_server.workspace.reader import setup_lines
+from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info, param_values
@@ -80,10 +80,13 @@ class Galaxies:
     ----------
     workspace : Workspace
         The workspace.
+    lines : SetupLines
+        The lines that a galaxy may name.
     """
 
-    def __init__(self, workspace: Workspace):
+    def __init__(self, workspace: Workspace, lines: SetupLines):
         self._workspace = workspace
+        self._lines = lines
 
     def describe(
             self, project: str, galaxy: Mapping[str, Any]
@@ -102,8 +105,7 @@ class Galaxies:
             If the project does not exist.
         """
         opened = self._workspace.open_project(project)
-        # It may name the lines that the setups of the project declare
-        lines = setup_lines(opened)
+        lines = self._lines.of(opened)
         description = describe_galaxy(galaxy, opened.path, lines)
         made = description.galaxy
         if made is not None:
@@ -134,7 +136,7 @@ class Galaxies:
         """
         opened = self._workspace.open_project(project)
         made = describe_galaxy(
-            galaxy, opened.path, setup_lines(opened)).galaxy
+            galaxy, opened.path, self._lines.of(opened)).galaxy
         if made is None:
             return []
         try:

@@ -11,13 +11,15 @@ from typing import Self
 
 __all__ = [
     'NO_FILES',
-    'FileStates'
+    'FileState',
+    'FileStates',
+    'file_state'
 ]
 
 
 # When a file changed last (ns) and its size (bytes); None if it is not
 # there
-type _State = tuple[int, int] | None
+type FileState = tuple[int, int] | None
 
 # That of a file that changed as it was read, which no file is in
 _UNKNOWN = -1, -1
@@ -37,7 +39,7 @@ class FileStates:
         The path of each file, and its state: when it changed last, and
         its size.
     """
-    states: tuple[tuple[str, _State], ...]
+    states: tuple[tuple[str, FileState], ...]
 
     @classmethod
     def of(cls, paths: Iterable[str], since: int) -> Self:
@@ -53,8 +55,8 @@ class FileStates:
             changed after it can have been read before, and is then not
             current.
         """
-        def read(path: str) -> _State:
-            state = _state(path)
+        def read(path: str) -> FileState:
+            state = file_state(path)
             changed = state is not None and state[0] > since - _BEHIND
             return _UNKNOWN if changed else state
 
@@ -66,14 +68,14 @@ class FileStates:
 
     def are_current(self) -> bool:
         """Check whether every file is as it was read."""
-        return all(_state(path) == state for path, state in self.states)
+        return all(file_state(path) == state for path, state in self.states)
 
 
 # Those of something made of no file, which stays current
 NO_FILES = FileStates(())
 
 
-def _state(path: str) -> _State:
+def file_state(path: str | os.PathLike) -> FileState:
     """Return the state of a file, as it is now."""
     try:
         stat = os.stat(path)

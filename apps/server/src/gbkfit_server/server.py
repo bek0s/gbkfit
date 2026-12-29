@@ -57,6 +57,7 @@ from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
+from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -182,9 +183,10 @@ class Server:
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
         self.datasets = Datasets(self.workspace)
-        self.galaxies = Galaxies(self.workspace)
+        lines = SetupLines()
+        self.galaxies = Galaxies(self.workspace, lines)
         self.lenses = Lenses(self.workspace)
-        self.observations = Observations(self.workspace)
+        self.observations = Observations(self.workspace, lines)
         self.setups = Setups(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)

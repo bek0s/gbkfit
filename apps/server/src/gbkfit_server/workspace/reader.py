@@ -1,6 +1,6 @@
 """
 What the options of the pieces of a project name, as the library reads
-it: their datasets, and the lines of the setups that name them.
+it: other pieces, and their datasets.
 """
 
 import dataclasses
@@ -9,9 +9,8 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-import gbkfit.model
 import gbkfit.project
-from gbkfit.config import ConfigError, paths_relative_to
+from gbkfit.config import paths_relative_to
 from gbkfit.dataset import Dataset, dataset_parser
 from gbkfit_server.errors import input_errors
 
@@ -24,8 +23,7 @@ __all__ = [
     'ResolvedPieces',
     'load_dataset',
     'read_dataset',
-    'resolve_pieces',
-    'setup_lines'
+    'resolve_pieces'
 ]
 
 
@@ -102,24 +100,3 @@ def load_dataset(
 ) -> Dataset:
     """Return a dataset of a project (see read_dataset)."""
     return read_dataset(project, dataset).dataset
-
-
-def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:
-    """
-    Return the lines and bands that the setups of a project declare
-    (their sections 'lines' and 'bands'), which its pieces may name.
-    A setup that cannot be read, or whose lines are not valid, adds
-    none (its own checks say why); a name declared twice is that of
-    the first setup.
-    """
-    lines, bands = {}, {}
-    for name in project.names('setups'):
-        try:
-            setup = project.piece('setups', name)
-            declared = setup.get('lines') or {}, setup.get('bands') or {}
-            gbkfit.model.LineCatalogue(*declared)
-        except (ConfigError, ValueError, TypeError, AttributeError):
-            continue
-        lines = declared[0] | lines
-        bands = declared[1] | bands
-    return gbkfit.model.LineCatalogue(lines, bands)
