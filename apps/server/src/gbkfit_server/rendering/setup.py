@@ -97,9 +97,7 @@ def observe_setup(
                         values.data, seen.model_unit(item)[0]),
                     dict(observation=label, item=item))
                 for item, values in model.items()}
-    observed = collect_observed(seen, outputs, label, notes)
-    observed.merits = merits
-    observed.parts = list(parts)
+    placement, rotation, lines = None, None, ()
     if galaxies := group.seen_galaxies(observation):
         # Its values as the observation sees them
         index = galaxies[0] if chosen is None else chosen.galaxy
@@ -108,14 +106,17 @@ def observe_setup(
         values = galaxy_values(
             group, index, group.moved(observation, evaluation.values))
         placement = placement_of(galaxy, values, seen, component)
-        observed.placement = dataclasses.replace(
+        placement = dataclasses.replace(
             placement,
             vsys=None if placement.vsys is None
             else group.mappings()[index][placement.vsys])
-        observed.lines = lines_in_cube(seen, galaxy, values)
+        lines = lines_in_cube(seen, galaxy, values)
         if component in (None, placing_component(galaxy)) \
                 and not _is_lensed(group, index):
-            observed.rotation = major_rotation(galaxy, values, seen)
+            rotation = major_rotation(galaxy, values, seen)
+    observed = collect_observed(seen, outputs, label, notes, lines)
+    observed.placement, observed.rotation = placement, rotation
+    observed.merits, observed.parts = merits, list(parts)
     return observed
 
 

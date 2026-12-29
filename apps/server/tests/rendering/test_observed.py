@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from gbkfit_server.rendering.observed import ObservedArray, _middle_channel
+from gbkfit_server.rendering.observed import _middle_channel
 
 
 def test_the_middle_of_the_light_of_data_is_of_their_line():
@@ -11,12 +11,8 @@ def test_the_middle_of_the_light_of_data_is_of_their_line():
     values = np.random.default_rng(3).normal(0, 1, (11, 12, 12))
     values[6:9, 4:8, 4:8] += 20
 
-    def middle(data, **arrays):
-        return _middle_channel([
-            ObservedArray(kind, 'spectra', array, '', None)
-            for kind, array in dict(data=data, **arrays).items()])
-    assert middle(values, error=np.ones_like(values)) == 7
-    assert middle(np.where(values > 5, values, np.nan)) == 7
+    assert _middle_channel(values, np.ones_like(values)) == 7
+    assert _middle_channel(np.where(values > 5, values, np.nan)) == 7
     # No light, or no cube
-    assert middle(np.zeros((11, 4, 4))) is None
-    assert middle(np.ones((4, 4))) is None
+    assert _middle_channel(np.zeros((11, 4, 4))) is None
+    assert _middle_channel(None) is None

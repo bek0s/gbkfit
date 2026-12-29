@@ -6,7 +6,7 @@ data it is paired with, if any.
 
 import dataclasses
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -29,6 +29,7 @@ from gbkfit_server.scene.placement import (
     placement_of,
 )
 from gbkfit_server.scene.rotation import Rotation, RotationInfo
+from gbkfit_server.views.cube import Cube
 from gbkfit_server.views.instruments import psf_axes
 
 from .context import RenderContext, quiet
@@ -140,17 +141,13 @@ class ObservedArray:
     of a setup 'residual' and 'wresidual': the data minus the model, and
     over the noise the fit counts, see
     gbkfit.setup.evaluation_outputs), its item (e.g. 'spectra',
-    'brightness', 'moment1'), its values (a cube, channels by ny by nx,
-    or a map, ny by nx), their unit ('' if none is known), and the value
-    the observation gives of it (e.g. GridData, with its world
-    coordinates; see Observation.output), to write it as the observation
-    records it.
+    'brightness', 'moment1'), the unit of its values ('' if none is
+    known), and the cube of them to look at (of a map, of one channel).
     """
     kind: str
     item: str
-    values: np.ndarray
     unit: str
-    record: Any = None
+    cube: Cube
 
 
 @dataclasses.dataclass
@@ -291,15 +288,16 @@ def observe_galaxy(
         notes = [note.replace(
             f"'{group.observation_label(0)}'", f"'{observation}'")
             for note in notes]
-    observed = collect_observed(seen[0], outputs, None, notes, (1, 2, 3))
+    lines = lines_in_cube(seen[0], galaxy, values)
+    observed = collect_observed(
+        seen[0], outputs, None, notes, lines, (1, 2, 3))
     light = seen[0].data_unit()
     observed.arrays += [] if mock is None else [
-        ObservedArray(
-            'mock', item, np.asarray(data.data(), dtype=np.float32),
-            _item_unit(item, light))
+        ObservedArray('mock', item, _item_unit(item, light), _cube_of(
+            np.asarray(data.data(), dtype=np.float32), observed.velocities,
+            lines))
         for item, data in mock.items()]
     observed.placement = placement_of(galaxy, values, seen[0])
-    observed.lines = lines_in_cube(seen[0], galaxy, values)
     return observed
 
 
@@ -320,6 +318,7 @@ def collect_observed(
         outputs: Mapping[str, Any],
         label: str | None,
         notes: list[str],
+        lines: tuple[CubeLine, ...] = (),
         ndims: tuple[int, ...] = (2, 3)
 ) -> Observed:
     """
@@ -328,10 +327,15 @@ def collect_observed(
     among the outputs (of the observation of the label, if given; else
     all of them; of the given numbers of axes: the views of a fit do not
     draw those of one, e.g. a moment of each region), the velocities of
-    its channels, the notes, its pixels, its rotation, and its PSF.
+    its channels, the notes, the lines in its cube, its pixels, its
+    rotation, and its PSF.
     """
     light = observation.data_unit()
-    arrays = []
+    spectral = observation.spectral()
+    velocities = None if spectral is None or spectral.size() is None \
+        else spectral.rval() + spectral.step() * (
+            np.arange(spectral.size()) - spectral.rpix())
+    arrays, cubes = [], {}
     for output in outputs.values():
         if label is not None and output.ids.get('observation') != label:
             continue
@@ -345,35 +349,50 @@ def collect_observed(
             values = np.asarray(data, dtype=np.float32)
             record = output.value._replace(data=values) if on_axes else None
             arrays.append(ObservedArray(
-                output.kind, item, values,
+                output.kind, item,
                 '' if output.kind == 'wresidual' else _item_unit(item, light),
-                record))
-    spectral = observation.spectral()
-    velocities = None if spectral is None or spectral.size() is None \
-        else spectral.rval() + spectral.step() * (
-            np.arange(spectral.size()) - spectral.rpix())
+                _cube_of(values, velocities, lines, record)))
+            if values.ndim == 3:
+                cubes[output.kind] = values
     step, rpix = observation.step(), observation.rpix()
     psf = observation.instrument().psf()
     return Observed(
         observation.type(), arrays, velocities, notes,
         (float(step[0]), float(step[1])), (float(rpix[0]), float(rpix[1])),
         float(observation.rota()), None if psf is None else psf_axes(psf),
-        _middle_channel(arrays))
+        _middle_channel(cubes.get('data'), cubes.get('error')), lines)
 
 
-def _middle_channel(arrays: Sequence[ObservedArray]) -> int | None:
+def _cube_of(
+        values: np.ndarray,
+        velocities: np.ndarray | None,
+        lines: tuple[CubeLine, ...],
+        record: Any = None
+) -> Cube:
     """
-    Return the channel in the middle of the light of the cube of data
-    among the arrays of an observation: that with half of the light in
-    the voxels brighter than 3 times their errors, if it has them, or
-    than 0, on each side; None without a cube, or without light.
+    Return the cube of an array of an observation, to look at it, of the
+    velocities of its channels, its lines and the value the observation
+    gives of it (see Cube); a map is one of one channel, without
+    velocities.
     """
-    cubes = {array.kind: array.values for array in arrays
-             if array.values.ndim == 3}
-    data = cubes.get('data')
+    if values.ndim < 3:
+        values, velocities = values[(np.newaxis,) * (3 - values.ndim)], None
+    return Cube.of(
+        values, velocities, None if velocities is None else 'km/s',
+        record=record, lines=lines)
+
+
+def _middle_channel(
+        data: np.ndarray | None, errors: np.ndarray | None = None
+) -> int | None:
+    """
+    Return the channel in the middle of the light of a cube of data:
+    that with half of the light in the voxels brighter than 3 times
+    their errors, if given, or than 0, on each side; None without a
+    cube, or without light.
+    """
     if data is None:
         return None
-    errors = cubes.get('error')
     light = np.sum(
         data, axis=(1, 2), dtype=float,
         where=data > (0 if errors is None else 3 * errors))

@@ -21,6 +21,7 @@ from gbkfit_server.rendering.fit_curves import FitCurvesInfo
 from gbkfit_server.rendering.observed import (
     MeritsInfo,
     ObservationMeritsInfo,
+    Observed,
     ObservedArrayInfo,
     ObservedInfo,
 )
@@ -29,7 +30,6 @@ from gbkfit_server.scene.fluxes import FluxesInfo
 from gbkfit_server.scene.placement import PlacementInfo
 from gbkfit_server.scene.rotation import RotationInfo
 from gbkfit_server.server import Server
-from gbkfit_server.views.cube import Cube
 
 
 __all__ = [
@@ -374,21 +374,17 @@ async def view_setup_fluxes(
         fluxes, from_attributes=True)
 
 
-def _observed_info(server: Server, observed: Any) -> ObservedInfo:
+def _observed_info(server: Server, observed: Observed) -> ObservedInfo:
     """
     Keep the arrays of what an observation sees (see Renders.observed)
     for the views of cubes, and return them with where they are kept.
     """
     arrays = []
     for array in observed.arrays:
-        values = array.values[(np.newaxis,) * (3 - array.values.ndim)]
-        spectral = observed.velocities if array.values.ndim == 3 else None
-        cube = Cube.of(
-            values, spectral, 'km/s' if spectral is not None else None,
-            record=array.record, lines=observed.lines)
-        nchannels, ny, nx = values.shape
+        nchannels, ny, nx = array.cube.values.shape
         arrays.append(ObservedArrayInfo(
-            kind=array.kind, item=array.item, path=server.views.put(cube),
+            kind=array.kind, item=array.item,
+            path=server.views.put(array.cube),
             shape=[nx, ny, nchannels], unit=array.unit,
             step=list(observed.step), rpix=list(observed.rpix)))
     placement = None if observed.placement is None \
