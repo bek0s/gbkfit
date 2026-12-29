@@ -1,6 +1,7 @@
 // The home of the project: what was opened last and its notes (its
 // README.md), beside the table of its fits; while it has none, what leads
 // to the first one, in four steps.
+import clsx from 'clsx';
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
 import { useNotes, useProject, useSaveNotes } from '@/entities/project/queries';
@@ -13,14 +14,14 @@ import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { FitTable } from '@/screens/fit/FitsOverview';
-import { when } from '@/shared/lib/format';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
-import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { TableHeading } from '@/shared/ui/table/Table';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
+import styles from './Home.module.css';
+import { RecentLine } from './RecentLine';
 
 export function Home() {
   const project = useProjectPath();
@@ -31,17 +32,17 @@ export function Home() {
       <SheetLayout
         sheet={
           <Sheet label="The project">
-            <div className="home-sheet">
+            <div className={styles.sheet}>
               <Recent />
               <Notes project={project} />
             </div>
           </Sheet>
         }
         picture={
-          <div className="home-fits">
+          <div className={styles.fits}>
             {fits.length > 0 ? (
               <>
-                <TableHeading title="Fits" count={fits.length} className="home-heading" />
+                <TableHeading title="Fits" count={fits.length} className={styles.heading} />
                 <FitTable project={project} fits={fits} />
               </>
             ) : (
@@ -73,12 +74,12 @@ function Steps() {
   ];
   const next = steps.findIndex((step) => !step.done);
   return (
-    <section className="home-first">
+    <section className={styles.steps}>
       <h2>First fit</h2>
       <ol>
         {steps.map((step, i) => (
           <li key={step.title} data-done={step.done || undefined}>
-            <span>{step.done ? '✓' : i + 1}</span>
+            <span className={styles.number}>{step.done ? '✓' : i + 1}</span>
             <b>{step.title}</b>
             <Button kind={i === next ? 'primary' : undefined} onClick={() => start(step.folder)}>
               {step.act}
@@ -98,29 +99,20 @@ function Recent() {
     screen.kind === 'block' ? [{ screen, at }] : [],
   );
   return (
-    <section className="home-part">
+    <section className={styles.part}>
       <h2>Recent</h2>
       {blocks.length === 0 && <Note>None</Note>}
       {blocks.slice(0, RECENT).map(({ screen, at }) => (
-        <div key={`${screen.folder}/${screen.name}`} className="ui-line" data-removable>
-          <button type="button" onClick={() => go(screen)}>
-            {BLOCK_ICONS[screen.folder]}
-            <b>{screen.name}</b>
-            <small>{when(at)}</small>
-          </button>
-          <ItemRemoveButton
-            label="Remove from Recent"
-            onClick={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
-          />
-        </div>
+        <RecentLine
+          key={`${screen.folder}/${screen.name}`}
+          icon={BLOCK_ICONS[screen.folder]}
+          name={screen.name}
+          at={at}
+          onOpen={() => go(screen)}
+          onRemove={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
+        />
       ))}
-      {blocks.length > RECENT && (
-        <div className="ui-line">
-          <button type="button" onClick={() => search('recent')}>
-            More…
-          </button>
-        </div>
-      )}
+      {blocks.length > RECENT && <RecentLine name="More…" onOpen={() => search('recent')} />}
     </section>
   );
 }
@@ -138,7 +130,7 @@ function Notes({ project }: { project: string }) {
   const saveText = () =>
     save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
   return (
-    <section className="home-part home-notes">
+    <section className={clsx(styles.part, styles.notes)}>
       <h2 title="Kept in README.md, in the folder of the project">Notes</h2>
       <textarea
         value={shown}
@@ -148,7 +140,7 @@ function Notes({ project }: { project: string }) {
       />
       {save.error && <Failure>{save.error.message}</Failure>}
       {changed && (
-        <div className="home-notes-actions">
+        <div className={styles.noteActions}>
           <Button onClick={() => setText(null)}>Revert</Button>
           <Button
             kind="primary"

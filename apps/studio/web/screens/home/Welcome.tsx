@@ -9,12 +9,12 @@ import { openProject, usePlace } from '@/entities/project/place';
 import { useProjects } from '@/entities/project/queries';
 import { search } from '@/entities/project/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
-import { when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Failure } from '@/shared/ui/state/Note';
 import { Named } from '@/shared/ui/text/Named';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
+import { RecentLine } from './RecentLine';
+import styles from './Welcome.module.css';
 
 export function Welcome() {
   const { missing } = usePlace();
@@ -26,7 +26,7 @@ export function Welcome() {
   ).slice(0, RECENT);
   return (
     <ScreenFrame>
-      <div className="welcome">
+      <div className={styles.welcome}>
         <h1>GBKFIT Studio</h1>
         {missing !== null && (
           <Failure>
@@ -37,28 +37,23 @@ export function Welcome() {
           New project…
         </Button>
         {listed.length > 0 && (
-          <div className="welcome-projects">
+          <div className={styles.projects}>
             <h2>{recent.length > 0 ? 'Recent' : 'Projects'}</h2>
             {listed.map(({ path, at }) => (
-              <div key={path} className="ui-line" data-removable>
-                <button type="button" onClick={() => openProject(path)}>
-                  <b>{projectName(path)}</b>
-                  {at && <small>{when(at)}</small>}
-                </button>
-                {at && (
-                  <ItemRemoveButton
-                    label="Remove from Recent"
-                    onClick={() => changeMemory((memory) => withoutProject(memory, path))}
-                  />
-                )}
-              </div>
+              <RecentLine
+                key={path}
+                name={projectName(path)}
+                at={at}
+                onOpen={() => openProject(path)}
+                onRemove={
+                  at === undefined
+                    ? undefined
+                    : () => changeMemory((memory) => withoutProject(memory, path))
+                }
+              />
             ))}
             {all.length > listed.length && (
-              <div className="ui-line">
-                <button type="button" onClick={() => search('projects')}>
-                  More…
-                </button>
-              </div>
+              <RecentLine name="More…" onOpen={() => search('projects')} />
             )}
           </div>
         )}

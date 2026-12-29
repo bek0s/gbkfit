@@ -541,52 +541,6 @@
   font: var(--text-body);
 }
 
-/* a line of a list of what was opened last: its icon, its name and when;
-   and, while the mouse is on it (as on an item of such a menu), the ×
-   that takes it off the list, in a place of its own at its end */
-.ui-line {
-  position: relative;
-  margin: 0 -8px;
-  --icon-size: 17px;
-  --icon-color: var(--fg2);
-}
-.ui-line > button:first-child {
-  width: 100%;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg);
-  font: var(--text-body);
-  text-align: left;
-}
-.ui-line:hover > button:first-child {
-  background: var(--panel2);
-}
-.ui-line b {
-  min-width: 0;
-  font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ui-line small {
-  flex: none;
-  margin: 0 20px 0 auto;
-  font: var(--text-body);
-  color: var(--fg2);
-  font-variant-numeric: tabular-nums;
-}
-.ui-line > [aria-label] {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-}
-
 /* the sheets of the screens: how far what they hold is from their edges, and
    the widths of the controls of their rows, and of the box of a number */
 .app {
@@ -598,9 +552,6 @@
   .app {
     --control: 190px;
   }
-}
-.home-fits > .home-first > h2 {
-  padding-left: calc(46px - var(--in));
 }
 
 /* (a menu in the head of a section, e.g. what its rows are copied from) */
@@ -1779,109 +1730,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .block-title-error {
   font: var(--text-label);
-}
-
-/* home: what was opened last and the notes, beside the fits, and the four
-   steps to a first one */
-.home-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 14px var(--in) 18px;
-}
-.home-part {
-  flex: none;
-}
-.home-part h2,
-.home-first h2,
-.welcome h2 {
-  margin-bottom: 6px;
-  font: var(--text-heading);
-}
-.home-notes {
-  flex: 0 1 auto;
-  min-height: 150px;
-  display: flex;
-  flex-direction: column;
-}
-/* (it grows with its text down to the foot of the window, then scrolls) */
-.home-notes textarea {
-  flex: 0 1 auto;
-  min-height: 84px;
-  field-sizing: content;
-  resize: none;
-  padding: 8px 10px;
-  border: 1px solid var(--line2);
-  border-radius: 6px;
-  background: var(--field);
-  color: var(--fg);
-  font: var(--text-body);
-}
-.home-notes-actions {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 8px;
-}
-.home-fits {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-.home-heading {
-  padding: 14px var(--in) 0 46px;
-}
-.home-first {
-  flex: none;
-  padding: 14px var(--in) 10px;
-}
-.home-first ol {
-  width: min(560px, 100%);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.home-first li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 0;
-}
-.home-first li > span {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line2);
-  border-radius: 50%;
-  font: var(--text-label);
-}
-.home-first li b {
-  font: var(--text-body);
-}
-.home-first li[data-done] {
-  color: var(--muted);
-}
-
-/* the start, with no project */
-.welcome {
-  width: min(380px, 100%);
-  margin: 16vh auto 0;
-  padding: 0 20px;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-}
-.welcome p {
-  margin: 0;
-}
-.welcome-projects {
-  width: 100%;
-  margin-top: 10px;
 }
 
 /* the settings: the sections at the left, the settings of one at the

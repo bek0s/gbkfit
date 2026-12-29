@@ -1,0 +1,17 @@
+@layer screens {
+  .welcome {
+    width: min(380px, 100%);
+    margin: 16vh auto 0;
+    padding: 0 20px;
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+  }
+  .projects {
+    width: 100%;
+    margin-top: 10px;
+  }
+  .projects h2 {
+    margin-bottom: 6px;
+  }
+}

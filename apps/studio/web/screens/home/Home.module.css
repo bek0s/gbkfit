@@ -1,0 +1,91 @@
+@layer screens {
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 14px var(--in) 18px;
+  }
+  .part {
+    flex: none;
+  }
+  .part h2,
+  .steps h2 {
+    margin-bottom: 6px;
+  }
+
+  /* The text grows down to the foot of the window, then scrolls */
+  .notes {
+    flex: 0 1 auto;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+  }
+  .notes textarea {
+    flex: 0 1 auto;
+    min-height: 84px;
+    field-sizing: content;
+    resize: none;
+    padding: 8px 10px;
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    background: var(--field);
+    color: var(--fg);
+    font: var(--text-body);
+  }
+  .noteActions {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  /* The table of the fits, or the steps to the first one: their heads begin
+     after the button of the sheet, at the corner */
+  .fits {
+    --after-button: 46px;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .heading {
+    padding: 14px var(--in) 0 var(--after-button);
+  }
+  .steps {
+    flex: none;
+    padding: 14px var(--in) 10px;
+  }
+  .steps h2 {
+    padding-left: calc(var(--after-button) - var(--in));
+  }
+  .steps ol {
+    width: min(560px, 100%);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+  }
+  .steps li[data-done] {
+    color: var(--muted);
+  }
+  .steps b {
+    font: var(--text-body);
+  }
+  .number {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line2);
+    border-radius: 50%;
+    font: var(--text-label);
+  }
+}
