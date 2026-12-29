@@ -73,7 +73,7 @@ export function EditDatasetScreen({
   const isEdited = !isSame(editor.state.draft, draft);
   useUnsaved(isEdited);
   const copying = useCopyConfig(savedAgain(info, saved.content, editor.options, false));
-  const problems = [...editor.problems, ...commit.problems];
+  const problems = [...editor.problems, ...editor.preview.problems, ...commit.problems];
   return (
     <DatasetFrame problems={problems}>
       <ScreenHead

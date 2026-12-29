@@ -57,7 +57,7 @@ export function NewDatasetScreen() {
   const leave = () => go({ kind: 'section', key: 'data' });
   if (isOlder) return <UpdateDialog project={project} onClose={leave} />;
   return (
-    <DatasetFrame problems={[...own, ...commit.problems]}>
+    <DatasetFrame problems={[...own, ...editor.preview.problems, ...commit.problems]}>
       <ScreenHead
         menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
         title={

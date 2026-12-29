@@ -73,13 +73,15 @@ export function useCommit(
     else if (preview.status === 'ready' && preview.preparation)
       keep.mutate(preview.preparation.id, { onSuccess: ({ files }) => finish(pressed, files) });
     else {
+      // The files that a preview could not make are tried again
+      if (preview.status === 'failed') preview.forget();
       waiting.current = pressed;
       preparing.prepare(request, false);
     }
   };
 
   const isPreparing = preparing.running || keep.isPending;
-  const failed = error ?? preparing.error ?? keep.error?.message ?? null;
+  const failed = error ?? preparing.failed?.why ?? keep.error?.message ?? null;
   return {
     commit,
     isBusy: isPreparing || isWriting,
