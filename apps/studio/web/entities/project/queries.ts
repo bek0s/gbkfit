@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 import type { ProjectName } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
+import { inWorkspace } from './paths';
 import { indexOf, type PieceFolder } from './projectIndex';
 import { notesKey, projectChanged, projectQuery, projectsKey } from './renew';
 
@@ -35,12 +36,10 @@ export function useReferences(
 }
 
 // The file of a block of a project by its folder and name: the one the
-// project lists (YAML or JSON), or the YAML file of a new one (as
-// joinPath of features/data-files)
+// project lists (YAML or JSON), or the YAML file of a new one
 export function useBlockPath(project: string, folder: string, name: string): string {
-  const file = `${folder}/${name}.yaml`;
   const listed = useProject(project).data?.pieceOf(folder, name)?.file;
-  return listed ?? (project === '.' ? file : `${project}/${file}`);
+  return listed ?? inWorkspace(`${folder}/${name}.yaml`, project);
 }
 
 // Make a project in a folder of the workspace

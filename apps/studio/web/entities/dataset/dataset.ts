@@ -17,6 +17,7 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
+import { inProject, inWorkspace } from '@/entities/project/paths';
 import type {
   ArrayInfo,
   ArrayProblem,
@@ -919,16 +920,6 @@ function arrayFile(chosen: FileArray, inFile: ArrayInfo[], array: ArrayInfo): Pr
   return inFile.length === 1 && chosen.plane === undefined
     ? chosen.file
     : { file: chosen.file, hdu: arrayRef(inFile, array), ...planeOption(chosen) };
-}
-
-// A path of the workspace relative to a project, and back
-export function inProject(path: string, project: string): string {
-  const prefix = project === '.' ? '' : `${project}/`;
-  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
-}
-
-function inWorkspace(path: string, project: string): string {
-  return project === '.' ? path : `${project}/${path}`;
 }
 
 // The options of an item in a dataset (its files, its error value, and

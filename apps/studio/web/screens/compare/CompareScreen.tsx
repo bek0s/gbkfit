@@ -26,12 +26,12 @@ import {
 import { useDefs } from '@/entities/library/queries';
 import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
+import { inWorkspace } from '@/entities/project/paths';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { joinPath } from '@/features/data-files/FilePicker';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { AnyRun } from '@/shared/api/contract';
@@ -76,7 +76,7 @@ export function CompareScreen({ name }: { name: string }) {
   const results = runs.map((run, i): Result => ({
     run,
     colour: resultColour(i),
-    fitted: known?.find((one) => one.run === joinPath(project, run)) ?? null,
+    fitted: known?.find((one) => one.run === inWorkspace(run, project)) ?? null,
   }));
   const found = results.flatMap((r) => (r.fitted ? [{ ...r, fitted: r.fitted }] : []));
   const datasets = datasetNames(found.map((r) => r.fitted));

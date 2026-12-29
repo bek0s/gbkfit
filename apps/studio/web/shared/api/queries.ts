@@ -20,7 +20,6 @@ import type {
 import { triedAgain } from './madeCubes';
 
 export const keys = {
-  folder: (path: string) => ['folder', path],
   description: (path: string, reading: string) => ['description', path, reading],
   preparation: (path: string) => ['preparation', path],
   view: (...parts: (string | number)[]) => ['view', ...parts],
@@ -34,16 +33,6 @@ export function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolea
   return queries.map((query, i) =>
     query.enabled === false ? { ...query, queryKey: ['none', i] } : query,
   );
-}
-
-// A folder of the workspace: its folders and files, asked for again each
-// time it is opened (files come to it from outside the page)
-export function useFolder(path: string) {
-  return useQuery({
-    queryKey: keys.folder(path),
-    staleTime: 0,
-    queryFn: () => call('get', '/folders/{path}', { path: { path } }),
-  });
 }
 
 // A convention of velocities (see the library's DopplerConvention): of

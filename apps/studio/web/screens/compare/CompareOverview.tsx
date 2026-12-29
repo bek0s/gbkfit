@@ -14,6 +14,7 @@ import {
   runTitle,
 } from '@/entities/comparison/comparison';
 import { usePiece } from '@/entities/piece/queries';
+import { inWorkspace } from '@/entities/project/paths';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useRuns } from '@/entities/run/queries';
@@ -29,7 +30,6 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { joinPath } from '@/features/data-files/FilePicker';
 import { grouped } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -79,7 +79,7 @@ function ComparisonRow({
   const runs = comparedRuns(piece?.content);
   const known = useRuns(project);
   const found = runs.flatMap(
-    (run) => known?.find((one) => one.run === joinPath(project, run)) ?? [],
+    (run) => known?.find((one) => one.run === inWorkspace(run, project)) ?? [],
   );
   const datasets = datasetNames(found).join(', ');
   // (the results that fitted a dataset alone, if all of them the same)

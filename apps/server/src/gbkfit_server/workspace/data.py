@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 import gbkfit.io
 import gbkfit.project
-from gbkfit.config import with_files
+from gbkfit.config import DATA_FORMATS, with_files
 from gbkfit.tasks.prep import (
     PreparedFiles,
     preparation_path,
@@ -27,11 +27,14 @@ from gbkfit_server.errors import InUse, Invalid, NotFound
 from gbkfit_server.model import Model
 
 from .names import temporary_beside
-from .workspace import DATA_FILES, Workspace
+from .workspace import Workspace
 
 
 __all__ = [
     'DataFileName',
+    'FileEntry',
+    'Folder',
+    'FolderEntry',
     'Header',
     'ImportRequest',
     'PreparationInfo',
@@ -41,9 +44,43 @@ __all__ = [
     'keep_data',
     'keep_prepared',
     'preparation_of',
+    'read_folder',
     'read_header',
     'receive_data'
 ]
+
+
+# The endings of the names of the files of data that the server reads:
+# those of FITS files
+_ENDINGS = next(
+    format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
+
+
+class FolderEntry(Model):
+    """A folder in a folder."""
+    name: str
+    path: str
+    """In the workspace."""
+
+
+class FileEntry(Model):
+    """A file in a folder."""
+    name: str
+    path: str
+    """In the workspace."""
+    size: int
+    """bytes"""
+    is_data: bool
+    """Whether it is one of data that GBKFIT reads, by its name."""
+
+
+class Folder(Model):
+    """A folder of the workspace, but what is hidden in it, by name."""
+    path: str
+    parent: str | None
+    """null: it is the workspace."""
+    folders: tuple[FolderEntry, ...]
+    files: tuple[FileEntry, ...]
 
 
 class Header(Model):
@@ -78,6 +115,38 @@ class PreparationInfo(BaseModel):
     time: str
 
 
+def read_folder(workspace: Workspace, relative: str) -> Folder:
+    """
+    Return a folder ('.': the workspace).
+
+    Raises
+    ------
+    NotFound
+        If it does not exist.
+    Invalid
+        If it is out of the workspace.
+    """
+    folder = Path(workspace.path(relative))
+    if not folder.is_dir():
+        raise NotFound(f"no folder '{relative}'")
+    entries = [
+        (entry, workspace.relative(str(entry)))
+        for entry in sorted(folder.iterdir())
+        if not entry.name.startswith('.')]
+    return Folder(
+        path=workspace.relative(str(folder)),
+        parent=None if str(folder) == workspace.root
+        else workspace.relative(str(folder.parent)),
+        folders=tuple(
+            FolderEntry(name=entry.name, path=path)
+            for entry, path in entries if entry.is_dir()),
+        files=tuple(
+            FileEntry(
+                name=entry.name, path=path, size=entry.stat().st_size,
+                is_data=entry.name.lower().endswith(_ENDINGS))
+            for entry, path in entries if entry.is_file()))
+
+
 def data_file(workspace: Workspace, relative: str) -> str:
     """
     Return the absolute path of a file of data.
@@ -90,10 +159,10 @@ def data_file(workspace: Workspace, relative: str) -> str:
         If it is not one that GBKFIT reads, by its name.
     """
     path = workspace.file(relative)
-    if not path.lower().endswith(DATA_FILES):
+    if not path.lower().endswith(_ENDINGS):
         raise Invalid(
             f"'{relative}' is not a file of data that GBKFIT reads: "
-            f"FITS ({', '.join(DATA_FILES)})")
+            f"FITS ({', '.join(_ENDINGS)})")
     return path
 
 
@@ -190,7 +259,7 @@ def delete_data(workspace: Workspace, relative: str) -> None:
     """
     with workspace.writing(relative):
         path = Path(workspace.file(relative))
-        if not path.name.lower().endswith(DATA_FILES) \
+        if not path.name.lower().endswith(_ENDINGS) \
                 or path.parent.name != 'data':
             raise Invalid(
                 f"'{relative}' is not a file of data of the folder data of "
@@ -339,10 +408,10 @@ def _temporary_data(folder: Path, name: str) -> Path:
     Invalid
         If the name is not that of a file of data that GBKFIT reads.
     """
-    if name != Path(name).name or not name.lower().endswith(DATA_FILES):
+    if name != Path(name).name or not name.lower().endswith(_ENDINGS):
         raise Invalid(
             f"'{name}' is not the name of a file of data that GBKFIT "
-            f"reads: FITS ({', '.join(DATA_FILES)})")
+            f"reads: FITS ({', '.join(_ENDINGS)})")
     folder.mkdir(exist_ok=True)
     return temporary_beside(folder / name)
 
@@ -381,7 +450,7 @@ def _numbered(folder: Path, name: str) -> Iterator[Path]:
     Yield the files of a name of a file of data in a folder: itself,
     then numbered (e.g. cube.fits, cube-2.fits, cube-3.fits).
     """
-    ending = next(e for e in DATA_FILES if name.lower().endswith(e))
+    ending = next(e for e in _ENDINGS if name.lower().endswith(e))
     stem, ending = name[:-len(ending)], name[-len(ending):]
     yield folder / name
     for number in itertools.count(2):

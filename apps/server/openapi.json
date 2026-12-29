@@ -865,19 +865,19 @@
         }
       }
     },
-    "/folders/{path}": {
+    "/folders/{folder}": {
       "get": {
         "summary": "Folder",
-        "description": "Return a folder: its folders and its files ('.': the workspace).",
+        "description": "Return a folder ('.': the workspace), to choose a file in it.",
         "operationId": "folder",
         "parameters": [
           {
-            "name": "path",
+            "name": "folder",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Folder"
             }
           }
         ],
@@ -887,7 +887,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FolderInfo"
+                  "$ref": "#/components/schemas/Folder"
                 }
               }
             }
@@ -6285,23 +6285,32 @@
             "type": "string",
             "title": "Name"
           },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "In the workspace."
+          },
           "size": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size",
+            "description": "bytes"
           },
-          "data": {
+          "is_data": {
             "type": "boolean",
-            "title": "Data"
+            "title": "Is Data",
+            "description": "Whether it is one of data that GBKFIT reads, by its name."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
+          "path",
           "size",
-          "data"
+          "is_data"
         ],
         "title": "FileEntry",
-        "description": "A file of a folder: its name, its size (bytes), and whether it is a\nfile of data that GBKFIT reads (FITS)."
+        "description": "A file in a folder."
       },
       "FitCurvesInfo": {
         "properties": {
@@ -6722,15 +6731,27 @@
         "title": "FluxesInfo",
         "description": "The fluxes of the light that an observation sees, summed over its\nfield and its channels (see Fluxes): their unit ('' if its data have\nnone), that of all of it, and those of its parts."
       },
-      "FolderInfo": {
+      "Folder": {
         "properties": {
           "path": {
             "type": "string",
             "title": "Path"
           },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "null: it is the workspace."
+          },
           "folders": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FolderEntry"
             },
             "type": "array",
             "title": "Folders"
@@ -6743,14 +6764,37 @@
             "title": "Files"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
+          "parent",
           "folders",
           "files"
         ],
-        "title": "FolderInfo",
-        "description": "A folder: its path, and its folders and files (but the hidden ones),\nby name."
+        "title": "Folder",
+        "description": "A folder of the workspace, but what is hidden in it, by name."
+      },
+      "FolderEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "In the workspace."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "path"
+        ],
+        "title": "FolderEntry",
+        "description": "A folder in a folder."
       },
       "GalaxyAlone": {
         "properties": {

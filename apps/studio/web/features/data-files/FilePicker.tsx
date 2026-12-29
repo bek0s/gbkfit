@@ -2,7 +2,7 @@
 // browsed but never above it, from the folder where one was chosen last;
 // only the files of data that GBKFIT reads are shown (as the server marks
 // them).
-import { useFolder } from '@/shared/api/queries';
+import { useFolder } from '@/entities/dataset/files';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { sizeText } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
@@ -13,15 +13,6 @@ import { Note } from '@/shared/ui/state/Note';
 import styles from './FilePicker.module.css';
 
 const WORKSPACE = '.';
-
-// A path of the workspace joined to a name in it ('.': the workspace)
-export function joinPath(folder: string, name: string): string {
-  return folder === WORKSPACE ? name : `${folder}/${name}`;
-}
-
-function parentOf(path: string): string {
-  return path.split('/').slice(0, -1).join('/') || WORKSPACE;
-}
 
 export function FilePicker({
   title,
@@ -34,7 +25,7 @@ export function FilePicker({
 }) {
   const [folder, setFolder] = useRemembered(ofWorkspace('files-folder'), WORKSPACE);
   const listing = useFolder(folder);
-  const files = (listing.data?.files ?? []).filter((file) => file.data);
+  const files = (listing.data?.files ?? []).filter((file) => file.is_data);
   return (
     <Dialog title={title} onClose={onClose}>
       <div className={styles.path}>
@@ -42,23 +33,18 @@ export function FilePicker({
       </div>
       <div className={styles.list}>
         {folder !== WORKSPACE && (
-          <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />
+          <NavItem mono label=".." onClick={() => setFolder(listing.data?.parent ?? WORKSPACE)} />
         )}
-        {listing.data?.folders.map((name) => (
-          <NavItem
-            key={name}
-            mono
-            label={`${name}/`}
-            onClick={() => setFolder(joinPath(folder, name))}
-          />
+        {listing.data?.folders.map(({ name, path }) => (
+          <NavItem key={path} mono label={`${name}/`} onClick={() => setFolder(path)} />
         ))}
         {files.map((file) => (
           <NavItem
-            key={file.name}
+            key={file.path}
             mono
             label={file.name}
             note={sizeText(file.size)}
-            onClick={() => onChoose(joinPath(folder, file.name))}
+            onClick={() => onChoose(file.path)}
           />
         ))}
         {listing.error && <Note>{listing.error.message}</Note>}

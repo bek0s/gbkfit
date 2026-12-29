@@ -27,10 +27,14 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     pathlib.Path(root, 'study/data/notes.txt').write_text(
         'a cube', encoding='utf-8')
     folder = client.get('/api/v1/folders/study/data').json()
-    assert folder['folders'] == []
-    assert [(f['name'], f['data']) for f in folder['files']] == [
-        ('cube.fits', True), ('notes.txt', False)]
+    assert (folder['path'], folder['parent'], folder['folders']) == (
+        'study/data', 'study', [])
+    assert [(f['path'], f['is_data']) for f in folder['files']] == [
+        ('study/data/cube.fits', True), ('study/data/notes.txt', False)]
     assert client.get('/api/v1/folders/study/none').status_code == 404
+    workspace = client.get('/api/v1/folders/.').json()
+    assert workspace['parent'] is None
+    assert workspace['folders'] == [dict(name='study', path='study')]
     (array,) = client.get('/api/v1/describe/study/data/cube.fits').json()
     assert array['shape'] == [2, 3, 4]
     assert array['axes'] == ['RA---TAN', 'DEC--TAN', 'VRAD']

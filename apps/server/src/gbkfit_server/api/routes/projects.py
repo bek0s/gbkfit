@@ -1,6 +1,5 @@
 """
-The routes of the workspace: its projects, its folders and its files of
-text.
+The routes of the workspace: its projects, and its files of text.
 """
 
 from fastapi import APIRouter, status
@@ -17,7 +16,6 @@ from gbkfit_server.workspace.projects import (
     ProjectName,
     ProjectPath,
 )
-from gbkfit_server.workspace.workspace import FolderInfo
 
 
 __all__ = [
@@ -99,15 +97,6 @@ def write_notes(
     """Write the notes of a project."""
     return project_folders.write_notes(
         server.workspace, project, notes.text, if_match)
-
-
-@router.get('/folders/{path:path}')
-def folder(server: ServerDep, path: str) -> FolderInfo:
-    """
-    Return a folder: its folders and its files ('.': the workspace).
-    """
-    return FolderInfo.model_validate(
-        server.workspace.folder(path), from_attributes=True)
 
 
 @router.get('/files/{path:path}', response_class=PlainTextResponse)

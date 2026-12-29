@@ -7,11 +7,11 @@ import { useState } from 'react';
 import {
   draftOfPreparation,
   editsInWords,
-  inProject,
   type KindInfo,
   type Preparation,
 } from '@/entities/dataset/dataset';
 import { useDeleteDataFile } from '@/entities/dataset/files';
+import { inProject } from '@/entities/project/paths';
 import { useDescriptions } from '@/shared/api/queries';
 import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';

@@ -1,5 +1,6 @@
 import { arrayRef } from '@/entities/dataset/arrays';
 import { isObject } from '@/entities/library/schema';
+import { inProject, inWorkspace } from '@/entities/project/paths';
 import { useProjectPath } from '@/entities/project/place';
 import {
   ArrayButton,
@@ -8,7 +9,6 @@ import {
   SourceButton,
   sourceEntries,
 } from '@/features/data-files/FileEditor';
-import { joinPath } from '@/features/data-files/FilePicker';
 import { useFileSource } from '@/features/data-files/FileSources';
 import { useDescription } from '@/shared/api/queries';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
@@ -22,12 +22,9 @@ export function FileInput({ value, onChange }: Pick<InputProps<'file'>, 'value' 
   const project = useProjectPath();
   const { file, hdu } = isObject(value) ? value : { file: value, hdu: undefined };
   const path = typeof file === 'string' ? file : null;
-  const arrays = useDescription(path === null ? null : joinPath(project, path)).data ?? [];
+  const arrays = useDescription(path === null ? null : inWorkspace(path, project)).data ?? [];
   const chosen = arrays.find((array) => array.name === hdu || array.index === hdu) ?? arrays[0];
-  const prefix = project === '.' ? '' : `${project}/`;
-  const source = useFileSource(project, (next) =>
-    onChange(next.startsWith(prefix) ? next.slice(prefix.length) : next),
-  );
+  const source = useFileSource(project, (next) => onChange(inProject(next, project)));
   return (
     <div className={styles.file}>
       <FileLines>

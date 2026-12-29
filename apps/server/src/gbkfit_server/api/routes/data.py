@@ -1,4 +1,4 @@
-"""The routes of the files of data of projects."""
+"""The routes of the files of data of the workspace and its projects."""
 
 from typing import Annotated
 
@@ -13,6 +13,7 @@ from gbkfit_server.errors import InUse
 from gbkfit_server.workspace import data
 from gbkfit_server.workspace.data import (
     DataFileName,
+    Folder,
     Header,
     ImportRequest,
     PreparationInfo,
@@ -46,6 +47,14 @@ def describe(
         for array in describe_data(
             server.workspace, path, reading.spectral, reading.unit,
             stated or (), reading.plane)]
+
+
+@router.get('/folders/{folder:path}')
+def folder(server: ServerDep, folder: str) -> Folder:
+    """
+    Return a folder ('.': the workspace), to choose a file in it.
+    """
+    return data.read_folder(server.workspace, folder)
 
 
 @router.get('/data-headers/{file:path}')

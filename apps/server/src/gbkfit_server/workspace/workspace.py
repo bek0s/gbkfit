@@ -5,19 +5,15 @@ it, and stay in it.
 """
 
 import contextlib
-import dataclasses
 import os
 import re
 import threading
 from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import Any
-
-from pydantic import BaseModel
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit.config import DATA_FORMATS, FORMAT_VERSION
+from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.errors import Invalid, NotFound, OtherFormat
 
 from .changes import ProjectChanged, RenamedPiece
@@ -25,10 +21,6 @@ from .revisions import project_revision
 
 
 __all__ = [
-    'DATA_FILES',
-    'FileEntry',
-    'Folder',
-    'FolderInfo',
     'Workspace'
 ]
 
@@ -36,43 +28,6 @@ __all__ = [
 # The folders not searched for projects: of their data and runs, and
 # hidden ones
 _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
-
-# The endings of the names of the files of data that the server reads:
-# those of FITS files
-DATA_FILES = next(
-    format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
-
-
-class FileEntry(BaseModel):
-    """
-    A file of a folder: its name, its size (bytes), and whether it is a
-    file of data that GBKFIT reads (FITS).
-    """
-    name: str
-    size: int
-    data: bool
-
-
-class FolderInfo(BaseModel):
-    """
-    A folder: its path, and its folders and files (but the hidden ones),
-    by name.
-    """
-    path: str
-    folders: list[str]
-    files: list[FileEntry]
-
-
-@dataclasses.dataclass
-class Folder:
-    """
-    A folder: its path, and the names of its folders and the names and
-    sizes (bytes) of its files, and whether each is a file of data that
-    GBKFIT reads ({name, size, data}), but the hidden ones.
-    """
-    path: str
-    folders: list[str]
-    files: list[dict[str, Any]]
 
 
 class Workspace:
@@ -325,28 +280,6 @@ class Workspace:
             return Path(self.path(relative)).read_text(encoding='utf-8')
         except (FileNotFoundError, IsADirectoryError) as e:
             raise NotFound(f"no file '{relative}'") from e
-
-    def folder(self, relative: str) -> Folder:
-        """
-        Return a folder.
-
-        Raises
-        ------
-        NotFound
-            If the folder does not exist.
-        """
-        path = Path(self.path(relative))
-        if not path.is_dir():
-            raise NotFound(f"no folder '{relative}'")
-        entries = sorted(
-            entry for entry in path.iterdir()
-            if not entry.name.startswith('.'))
-        return Folder(
-            self.relative(str(path)),
-            [entry.name for entry in entries if entry.is_dir()],
-            [dict(name=entry.name, size=entry.stat().st_size,
-                  data=entry.name.lower().endswith(DATA_FILES))
-             for entry in entries if entry.is_file()])
 
     def file(self, relative: str) -> str:
         """

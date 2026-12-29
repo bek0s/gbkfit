@@ -10,10 +10,10 @@ import {
   useComparisons,
 } from '@/entities/comparison/comparison';
 import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
+import { inWorkspace } from '@/entities/project/paths';
 import { go } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
-import { joinPath } from '@/features/data-files/FilePicker';
 import type { AnyRun } from '@/shared/api/contract';
 import { CompareIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -37,7 +37,7 @@ export function CompareRunsMenu({
   // (how many results a comparison has, and of which datasets)
   const about = (compared: string[]) => {
     const datasets = datasetNames(
-      fitted.filter((f) => compared.some((each) => f.run === joinPath(project, each))),
+      fitted.filter((f) => compared.some((each) => f.run === inWorkspace(each, project))),
     );
     return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
   };

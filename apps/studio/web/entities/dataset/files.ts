@@ -3,6 +3,18 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 
+const foldersKey = ['folder'];
+
+// A folder of the workspace, asked for again each time it is opened (files come
+// to it from outside the page)
+export function useFolder(folder: string) {
+  return useQuery({
+    queryKey: [...foldersKey, folder],
+    staleTime: 0,
+    queryFn: () => call('get', '/folders/{folder}', { path: { folder } }),
+  });
+}
+
 // The header of an array (by its index) of a file, as it is there (null: none
 // is asked for)
 export function useDataHeader(file: string | null, array: number) {
@@ -33,7 +45,7 @@ export function useDeleteDataFile() {
       await call('delete', '/data-files/{file}', { path: { file } });
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['folder'] });
+      void client.invalidateQueries({ queryKey: foldersKey });
       void client.invalidateQueries({ queryKey: ['description'] });
       void client.invalidateQueries({ queryKey: ['preparation'] });
     },
