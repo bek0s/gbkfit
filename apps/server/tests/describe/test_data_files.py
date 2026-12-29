@@ -12,11 +12,11 @@ import gbkfit.io
 from gbkfit.tasks.prep import Preparation, write_preparation
 from gbkfit_server.describe.data_files import (
     DataFileRequest,
-    describe_data,
     describe_data_file,
 )
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace
 
 from builders import write_cube, write_data
@@ -31,13 +31,14 @@ def test_a_file_is_described_again_only_once_it_changes(root, monkeypatch):
         read.append(args), describe_fits(*args, **options))[1])
     fits.writeto(path, np.zeros((3, 2)))
     for unit in (None, None, 'Jy', None):
-        (array,) = describe_data(
-            server.workspace, 'study/data/map.fits', unit=unit)
-        assert (array['shape'], array['unit']) == ([2, 3], unit)
+        (array,) = describe_data_file(server.workspace, DataFileRequest(
+            file='study/data/map.fits', reading=Reading(unit=unit))).arrays
+        assert (array.shape, array.unit) == ((3, 2), unit)
     assert len(read) == 2
     fits.writeto(path, np.zeros((5, 4)), overwrite=True)
-    (array,) = describe_data(server.workspace, 'study/data/map.fits')
-    assert array['shape'] == [4, 5]
+    (array,) = describe_data_file(
+        server.workspace, DataFileRequest(file='study/data/map.fits')).arrays
+    assert array.shape == (5, 4)
 
 
 def test_the_velocities_of_a_file_are_as_it_says(pictures, root):

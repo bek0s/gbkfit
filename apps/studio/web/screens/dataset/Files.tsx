@@ -50,7 +50,7 @@ import {
   sourceEntries,
 } from '@/features/data-files/FileEditor';
 import { useFileSource, type FileSource } from '@/features/data-files/FileSources';
-import type { ArrayInfo } from '@/shared/api/contract';
+import type { DataArray } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
@@ -77,8 +77,8 @@ type Sources = Pick<FileSource, 'fromWorkspace' | 'fromComputer'>;
 // arrays, and their own, with its plane (see FileArray)
 interface OfData {
   file: string | undefined;
-  arrays: ArrayInfo[];
-  array: ArrayInfo | undefined;
+  arrays: DataArray[];
+  array: DataArray | undefined;
   plane: number | undefined;
 }
 
@@ -286,7 +286,7 @@ function ItemRows({
   const ofData = ofDataOf(item, arrays);
   // (an array chosen for the data is on the image that the one before it
   // was on, or else on that of another map, e.g. of the same line)
-  const setDataArray = (array: ArrayInfo) => {
+  const setDataArray = (array: DataArray) => {
     const like =
       [ofData, ...others].find((of) => of.plane !== undefined && sameImages(of.array, array)) ??
       ofData;
@@ -541,15 +541,15 @@ function DataLines({
   path: Path;
   unitPath: Path;
   chosen: FileArray | undefined;
-  inFile: ArrayInfo[] | undefined;
-  found: ArrayInfo | undefined;
+  inFile: DataArray[] | undefined;
+  found: DataArray | undefined;
   unit: string;
   headerUnit: string | undefined;
   sources: Sources | null;
   others: OtherMap[];
   needed: boolean;
   onFile: (file: string) => void;
-  onArray: (array: ArrayInfo) => void;
+  onArray: (array: DataArray) => void;
   onPlane: (plane: number) => void;
   onUnit: (unit: string) => void;
 }) {
@@ -676,8 +676,8 @@ function CompanionLines({
   // One value given, of errors (null: none; undefined: none can be)
   value?: string | null;
   ofData: OfData;
-  inFile: ArrayInfo[] | undefined;
-  found: ArrayInfo | undefined;
+  inFile: DataArray[] | undefined;
+  found: DataArray | undefined;
   sources: Sources | null;
   onFile: (file: FileArray) => void;
   onPlane: (plane: number) => void;
@@ -868,8 +868,8 @@ function RowSummary({
 }: {
   path: Path;
   chosen: FileArray;
-  inFile: ArrayInfo[] | undefined;
-  found: ArrayInfo | undefined;
+  inFile: DataArray[] | undefined;
+  found: DataArray | undefined;
   fact?: string;
   factPath?: Path;
   headerFact?: string;

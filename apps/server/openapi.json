@@ -339,182 +339,6 @@
         }
       }
     },
-    "/describe/{path}": {
-      "get": {
-        "summary": "Describe",
-        "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so\n(see _reading; of a plane, each array that has it as that image of\nit); stated, the options of the grid that the dataset\nstates (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers\nneed not have.",
-        "operationId": "describe",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "stated",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Stated"
-            }
-          },
-          {
-            "name": "spectral_rest",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Rest"
-            }
-          },
-          {
-            "name": "spectral_convention",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/DopplerConvention"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Convention"
-            }
-          },
-          {
-            "name": "spectral_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SpectralKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Kind"
-            }
-          },
-          {
-            "name": "spectral_unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Unit"
-            }
-          },
-          {
-            "name": "spectral_medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Spectral Medium"
-            }
-          },
-          {
-            "name": "unit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ArrayInfo"
-                  },
-                  "title": "Response Describe"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/descriptions/data-file": {
       "post": {
         "summary": "Describe File",
@@ -2124,6 +1948,46 @@
         }
       }
     },
+    "/preparations/{id}": {
+      "get": {
+        "summary": "Preparation",
+        "description": "Return a preparation, as the events tell it when it changes.",
+        "operationId": "preparation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preparation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preparations/{id}/keep": {
       "post": {
         "summary": "Keep Preparation",
@@ -2183,54 +2047,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/preparations/{path}": {
-      "get": {
-        "summary": "Preparation",
-        "description": "Return how a file of data was prepared (see PreparationInfo); null\nif it has no record of it (e.g. a file imported as it is).",
-        "operationId": "preparation",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/PreparationInfo"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Preparation"
-                }
-              }
-            }
           },
           "default": {
             "description": "Why it was not done",
@@ -4517,245 +4333,6 @@
         "title": "ArrayEntry",
         "description": "An array of an answer."
       },
-      "ArrayInfo": {
-        "properties": {
-          "index": {
-            "type": "integer",
-            "title": "Index"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "shape": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Shape"
-          },
-          "axes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Axes"
-          },
-          "axis_units": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Axis Units"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          },
-          "step": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step"
-          },
-          "rpix": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rpix"
-          },
-          "beam": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "items": {
-                        "type": "number"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Beam"
-          },
-          "rms": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rms"
-          },
-          "ambiguous_velocity": {
-            "type": "boolean",
-            "title": "Ambiguous Velocity"
-          },
-          "problems": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayProblem"
-            },
-            "type": "array",
-            "title": "Problems"
-          },
-          "holds": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "sigma",
-                  "variance",
-                  "inverse_variance"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holds"
-          },
-          "marks": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "valid",
-                  "invalid"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Marks"
-          },
-          "rest": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rest"
-          },
-          "spectral_quantity": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "wavelength",
-                  "frequency",
-                  "velocity"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral Quantity"
-          },
-          "spectral_medium": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "vacuum",
-                  "air"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral Medium"
-          },
-          "spectral_values": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral Values"
-          },
-          "velocities": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelVelocities"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "planes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Planes",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "index",
-          "name",
-          "shape",
-          "axes",
-          "axis_units",
-          "unit",
-          "step",
-          "beam",
-          "rms",
-          "ambiguous_velocity",
-          "problems"
-        ],
-        "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what\nthose other than 0 mark as a mask ('valid' or 'invalid' values;\nsee its mask_kind), and the rest of its spectral axis\n(e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that\ngiven; none if none, or while the axis cannot be read), and what the\nvalues of its spectral axis are, as GBKFIT reads them, the medium of\nits wavelengths (see gbkfit's spectral_quantity; none without one),\nthe velocities of its channels (none while the axis cannot be read),\nthe first and the last value of its spectral axis as its header\nwrites them (see gbkfit's HDUDescription.spectral_values), and the\nnames of its images, of an array of several of which a\ndataset takes one ('' for one without; none of an array of one, or\nof a cube; see gbkfit's HDUDescription.planes)."
-      },
       "ArrayKind": {
         "type": "string",
         "enum": [
@@ -4766,35 +4343,6 @@
           "residual",
           "wresidual"
         ]
-      },
-      "ArrayProblem": {
-        "properties": {
-          "severity": {
-            "type": "string",
-            "enum": [
-              "error",
-              "warning"
-            ],
-            "title": "Severity"
-          },
-          "path": {
-            "$ref": "#/components/schemas/OptionPath",
-            "description": "That of the option that mends it; empty if no one does."
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "severity",
-          "path",
-          "message"
-        ],
-        "title": "ArrayProblem",
-        "description": "A problem of an array of a file (see gbkfit's describe_fits): an\nerror (a dataset of it refuses it) or a warning (it is read as FITS\nsays, but may not be meant), the option of a dataset of it that\nfixes it (e.g. ['spectral', 'unit']; [] if none) and its message\n(e.g. \"CUNIT3 'KMS' invalid\")."
       },
       "AxisName": {
         "type": "string",
@@ -4870,36 +4418,6 @@
         ],
         "title": "Box",
         "description": "The pixels between two corners, both in it."
-      },
-      "ChannelVelocities": {
-        "properties": {
-          "convention": {
-            "type": "string",
-            "enum": [
-              "radio",
-              "optical",
-              "relativistic",
-              "log"
-            ],
-            "title": "Convention"
-          },
-          "first": {
-            "type": "number",
-            "title": "First"
-          },
-          "last": {
-            "type": "number",
-            "title": "Last"
-          }
-        },
-        "type": "object",
-        "required": [
-          "convention",
-          "first",
-          "last"
-        ],
-        "title": "ChannelVelocities",
-        "description": "The velocities of the first and last channels of a spectral axis\n(km/s), and their convention."
       },
       "ChannelView": {
         "properties": {
@@ -10699,56 +10217,6 @@
         ],
         "title": "PreparationChanged",
         "description": "A preparation began, changed its state, or was kept."
-      },
-      "PreparationInfo": {
-        "properties": {
-          "task": {
-            "type": "string",
-            "title": "Task"
-          },
-          "options": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Options"
-          },
-          "files": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "type": "array"
-                }
-              ]
-            },
-            "type": "object",
-            "title": "Files"
-          },
-          "time": {
-            "type": "string",
-            "title": "Time"
-          }
-        },
-        "type": "object",
-        "required": [
-          "task",
-          "options",
-          "files",
-          "time"
-        ],
-        "title": "PreparationInfo",
-        "description": "How a file of data was prepared, by the server or the command line\n(see gbkfit.tasks.prep.Preparation): the task, its options (their\nfiles: a path, or {file, hdu}; of moment maps, lists), the files it\nprepared (by the options of their files), with their paths relative\nto the workspace, and when (ISO 8601, UTC)."
       },
       "PreparationRecord": {
         "properties": {

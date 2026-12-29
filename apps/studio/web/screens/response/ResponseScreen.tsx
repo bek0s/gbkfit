@@ -8,8 +8,9 @@
 // resolving power, and the blocks that name it.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { kept } from '@/entities/dataset/arrays';
+import { kept, restIn } from '@/entities/dataset/arrays';
 import { draftOfDataset, kindOfType } from '@/entities/dataset/dataset';
+import { useDataFile } from '@/entities/dataset/files';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { unitKinds, type Options } from '@/entities/library/schema';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
@@ -24,17 +25,13 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
 import { SPEED } from '@/features/options/sliders';
-import type { Medium } from '@/shared/api/contract';
+import type { DopplerConvention, Medium, Reading, SpectralKind } from '@/shared/api/contract';
 import {
-  useDescription,
   useLsfView,
   useObservationSampling,
   usePartDescription,
   usePsfView,
   type LsfAt,
-  type Reading,
-  type SpectralKindOption,
-  type Velocity,
 } from '@/shared/api/queries';
 import { contourPath, widthAt, type Width } from '@/shared/lib/contour';
 import { grouped, readable, significant } from '@/shared/lib/format';
@@ -522,19 +519,18 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const reading: Reading = {
     spectral: {
       rest: given ?? undefined,
-      convention: text('convention') as Velocity | undefined,
-      kind: text('kind') as SpectralKindOption | undefined,
+      convention: text('convention') as DopplerConvention | undefined,
+      kind: text('kind') as SpectralKind | undefined,
       unit: text('unit'),
       medium: text('medium') as Medium | undefined,
     },
-    dataUnit: null,
   };
-  const arrays = useDescription(data?.file ?? null, reading);
+  const file = useDataFile(data?.file ?? null, reading);
+  const arrays = file.data?.arrays ?? [];
   const array =
-    (arrays.data ?? []).find((a) => a.name === data?.array || a.index === data?.array) ??
-    arrays.data?.[0];
+    arrays.find((a) => a.name === data?.array || a.index === data?.array) ?? arrays.at(0);
   const pending =
-    observation.isLoading || sampling.isLoading || datasetPiece.isLoading || arrays.isLoading;
+    observation.isLoading || sampling.isLoading || datasetPiece.isLoading || file.isLoading;
   if (of === null) return { step: null, rest: null, pending: false, problem: null };
   if (pending) return { step: null, rest: null, pending, problem: `Reading ${name ?? of.name}…` };
   if (of.source === 'observation' && options === undefined)
@@ -555,20 +551,18 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
     return { step: own, rest: textAt(spectral, 'rest'), pending: false, problem };
   }
   // (of a PSF, its x and y; of an LSF, the width of its channels)
-  const step: Step = array?.step
-    ? family === 'psf'
-      ? [Math.abs(array.step[0]), Math.abs(array.step[1])]
-      : array.step.length === 3
-        ? [Math.abs(array.step[2])]
-        : null
-    : null;
+  const { pixel_scale: scale = null, velocities = null } = array ?? {};
+  const step: Step =
+    family === 'psf'
+      ? scale && [Math.abs(scale[0]), Math.abs(scale[1])]
+      : velocities && [Math.abs(velocities.width)];
   const problem =
     step !== null
       ? null
       : family === 'lsf' && array && kept(array).length < 3
         ? `${name} has no spectral axis`
-        : `The header of ${name} gives no ${UNITS[family].of}${array?.ambiguous_velocity ? ' (its velocities: radio or optical?)' : ''}`;
-  return { step, rest: array?.rest ?? given, pending: false, problem };
+        : `The header of ${name} gives no ${UNITS[family].of}${array?.is_velocity_ambiguous ? ' (its velocities: radio or optical?)' : ''}`;
+  return { step, rest: (array && restIn(array)) ?? given, pending: false, problem };
 }
 
 // The unit an LSF of widths of these units is drawn in of its own (not on

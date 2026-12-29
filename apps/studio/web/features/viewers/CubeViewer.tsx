@@ -10,7 +10,7 @@
 // the pixels where it can be set.
 import { useThrottledState } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { beamAt } from '@/entities/dataset/arrays';
+import { beamAt, type ArrayBeam } from '@/entities/dataset/arrays';
 import {
   FIRST_MOMENTS,
   lineShown,
@@ -21,8 +21,8 @@ import {
   type Moment,
   type MomentKey,
 } from '@/entities/dataset/moments';
-import type { ArrayInfo } from '@/shared/api/contract';
-import type { DatasetOf, Reading } from '@/shared/api/queries';
+import type { Reading } from '@/shared/api/contract';
+import type { DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapPanel } from '@/shared/map/MapPanel';
@@ -95,7 +95,7 @@ export function CubeViewer({
   // The pixels of the map on the sky (null: not known)
   frame?: SkyFrame | null;
   // The beam of its data, drawn on its maps
-  beam?: ArrayInfo['beam'];
+  beam?: ArrayBeam | null;
   // Whether it is a model without noise (e.g. a render of a galaxy): its
   // moments are of all its voxels at first, and are not of a dataset
   noiseless?: boolean;

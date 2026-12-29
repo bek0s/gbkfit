@@ -26,6 +26,7 @@ import {
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
+import type { DataArray } from '@/shared/api/contract';
 import { useMaps, type DatasetOf } from '@/shared/api/queries';
 import { frameOf } from '@/shared/lib/sky';
 import { type Region } from '@/shared/map/pixels';
@@ -103,7 +104,7 @@ export function DatasetViewer({
       <CubeViewer
         key={`${draft.items[key].files.data!.file}:${arrays[key].found.data!.index}`}
         layers={layersOf(draft.items[key], arrays[key])}
-        frame={frameOf(arrays[key].found.data?.step, arrays[key].found.data?.rpix)}
+        frame={frameOn(arrays[key].found.data)}
         shape={shape}
         selection={selection.region}
         band={selection.band}
@@ -113,7 +114,7 @@ export function DatasetViewer({
         onCrop={onCrop}
         cropChannels={channels}
         kept={edits ? keptValues(edits, key) : null}
-        beam={arrays[key].found.data?.beam}
+        beam={arrays[key].found.data}
         texts={texts}
         tools={tools}
         reading={resolved.reading}
@@ -127,12 +128,10 @@ export function DatasetViewer({
     colours: slot.colours,
     layers: layersOf(draft.items[slot.key], arrays[slot.key]),
   }));
+  const first = arrays[fitting[0].key]?.found.data;
   return (
     <MapsViewer
-      frame={frameOf(
-        arrays[fitting[0].key]?.found.data?.step,
-        arrays[fitting[0].key]?.found.data?.rpix,
-      )}
+      frame={frameOn(first)}
       key={maps.map((map) => `${map.key}:${map.layers[0].path}`).join()}
       maps={maps}
       shape={shape as [number, number]}
@@ -143,7 +142,7 @@ export function DatasetViewer({
       start={start}
       out={out}
       dataset={dataset}
-      beam={arrays[fitting[0].key]?.found.data?.beam}
+      beam={first}
       texts={texts}
       tools={tools}
     />
@@ -211,6 +210,10 @@ function useSame<T>(items: T[]): T[] {
     last.current = items;
   return last.current;
 }
+
+// The pixels of an array on the sky, as its map has them
+const frameOn = (array: DataArray | undefined) =>
+  frameOf(array?.sky?.pixel_scale, array?.sky?.reference_pixel);
 
 // What the view shows without data to look at
 function NoData({ resolved }: { resolved: Resolved }) {

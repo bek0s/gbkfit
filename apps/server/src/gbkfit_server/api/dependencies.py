@@ -77,7 +77,7 @@ def _reading(
     spectral_kind='air_wavelength'; unit, the unit of the values, which
     replaces that of the header (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM',
     which is not a unit); and plane, the image read of an array of
-    several (from 0; see ArrayInfo.planes).
+    several (from 0; see DataArray.planes).
     """
     return Reading(SpectralReading(
         rest=spectral_rest, convention=spectral_convention,

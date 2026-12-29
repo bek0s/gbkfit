@@ -15,7 +15,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import {
-  dataFiles,
   datasetOptions,
   draftOfDataset,
   draftOfPrepared,
@@ -28,6 +27,7 @@ import {
   newDraft,
   NO_EDITS,
   NO_SPECTRAL,
+  preparationOf,
   preparedOptions,
   prepRequest,
   savedAgain,
@@ -36,11 +36,10 @@ import {
   type Edits,
   type Kind,
   type KindInfo,
-  type Preparation,
   type PrepRequest,
   type Resolved,
 } from '@/entities/dataset/dataset';
-import { useDeleteDataFile } from '@/entities/dataset/files';
+import { dataFilesChanged, useDataFiles, useDeleteDataFile } from '@/entities/dataset/files';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { typesOf } from '@/entities/library/schema';
@@ -55,8 +54,7 @@ import { useSaveBlock } from '@/features/drafts/useSaveBlock';
 import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { call } from '@/shared/api/client';
-import type { Piece, PreparedFiles } from '@/shared/api/contract';
-import { useDescriptions, usePreparation } from '@/shared/api/queries';
+import type { Piece, PreparationRecord, PreparedFiles } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { type Region } from '@/shared/map/pixels';
@@ -222,12 +220,9 @@ export function Dataset({ name }: { name: string }) {
   );
   const resolved = useResolved(kind ?? 'cube', draft);
   const datasetProblems = useDatasetProblems(project, resolved, Boolean(info && options), true);
-  const firstData =
-    info && options ? Object.values(dataFiles(info, options, project))[0] : undefined;
-  const preparation = usePreparation(firstData ?? null);
-  const record = (preparation.data ?? null) as Preparation | null;
+  const record = preparationOf(resolved);
   const originals = record ? originalsOf(record) : [];
-  const describeOriginals = useDescriptions(originals.map((path) => ({ path })));
+  const known = useDataFiles(originals.map((file) => ({ file })));
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
   if (editing && info && piece.data) {
@@ -236,7 +231,7 @@ export function Dataset({ name }: { name: string }) {
         name={name}
         info={info}
         saved={piece.data}
-        record={record}
+        record={record ?? null}
         initial={editing}
         onDone={() => setEditing(null)}
       />
@@ -246,8 +241,7 @@ export function Dataset({ name }: { name: string }) {
   // were prepared and the originals are there; or else from its files)
   const startEditing = () => {
     if (!info || !options) return;
-    const canRedo =
-      record !== null && originals.every((original) => !describeOriginals(original).error);
+    const canRedo = record && originals.every((original) => !known(original).error);
     setEditing(canRedo ? draftOfPreparation(info, options, record, project) : draft);
   };
   // (one that cannot be read, or shown, says so in place of the screen, as
@@ -289,7 +283,7 @@ export function Dataset({ name }: { name: string }) {
             sheet={
               <Sheet label="The dataset">
                 <Section id="ds-made" title="Made from">
-                  {preparation.isLoading ? (
+                  {record === undefined ? (
                     <Note>…</Note>
                   ) : (
                     <MadeFrom project={project} info={info} dataset={options} record={record} />
@@ -328,7 +322,7 @@ function EditDataset({
   name: string;
   info: KindInfo;
   saved: Piece;
-  record: Preparation | null;
+  record: PreparationRecord | null;
   initial: Draft;
   onDone: () => void;
 }) {
@@ -354,7 +348,7 @@ function EditDataset({
       for (const file of preparedFilesOf(record))
         if (!kept.has(file)) await remove.mutateAsync(file).catch(() => undefined);
     }
-    void client.invalidateQueries({ queryKey: ['preparation'] });
+    void dataFilesChanged(client);
     onDone();
   });
   const save = async () => {

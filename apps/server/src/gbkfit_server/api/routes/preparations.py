@@ -30,6 +30,12 @@ async def start_preparation(
     return server.preparations.start(request)
 
 
+@router.get('/preparations/{id}')
+async def preparation(server: ServerDep, id_: _Id) -> Preparation:
+    """Return a preparation, as the events tell it when it changes."""
+    return server.preparations.get(id_)
+
+
 @router.post('/preparations/{id}/keep')
 async def keep_preparation(server: ServerDep, id_: _Id) -> Preparation:
     """Keep the files of a preview; return it with the files kept."""

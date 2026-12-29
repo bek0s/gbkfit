@@ -12,8 +12,6 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
 from typing import Any, cast
 
-from pydantic import BaseModel
-
 import gbkfit.io
 import gbkfit.project
 from gbkfit.config import DATA_FORMATS, with_files
@@ -37,13 +35,11 @@ __all__ = [
     'FolderEntry',
     'Header',
     'ImportRequest',
-    'PreparationInfo',
     'data_file',
     'delete_data',
     'import_data',
     'keep_data',
     'keep_prepared',
-    'preparation_of',
     'read_folder',
     'read_header',
     'receive_data'
@@ -99,20 +95,6 @@ class DataFileName(Model):
     """A file of data of a project."""
     file: str
     """What names it: its path in the workspace."""
-
-
-class PreparationInfo(BaseModel):
-    """
-    How a file of data was prepared, by the server or the command line
-    (see gbkfit.tasks.prep.Preparation): the task, its options (their
-    files: a path, or {file, hdu}; of moment maps, lists), the files it
-    prepared (by the options of their files), with their paths relative
-    to the workspace, and when (ISO 8601, UTC).
-    """
-    task: str
-    options: dict[str, Any]
-    files: dict[str, str | list[str | None]]
-    time: str
 
 
 def read_folder(workspace: Workspace, relative: str) -> Folder:
@@ -212,34 +194,6 @@ def read_header(
     except OSError as e:
         raise Invalid(
             f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
-
-
-def preparation_of(
-        workspace: Workspace, relative: str) -> dict[str, Any] | None:
-    """
-    Return how a file of data was prepared, from the record that
-    prep wrote beside it (see gbkfit.tasks.prep.read_preparation):
-    the task, its options and the files it prepared (paths relative
-    to the workspace), and when; None if it has none (e.g. an
-    imported file).
-
-    Raises
-    ------
-    NotFound
-        If the file does not exist.
-    Invalid
-        If the record is of a newer gbkfit.
-    """
-    try:
-        found = read_preparation(workspace.file(relative))
-    except ValueError as e:
-        raise Invalid(str(e)) from e
-    if found is None:
-        return None
-    found = found.with_paths(workspace.relative)
-    return dict(
-        task=found.task, options=found.options, files=found.files,
-        time=found.created)
 
 
 def delete_data(workspace: Workspace, relative: str) -> None:

@@ -35,6 +35,12 @@ def folder(root):
     return pathlib.Path(root, 'study/data')
 
 
+def record_of(client, file):
+    """Return how the server says that a file was prepared."""
+    return client.post('/api/v1/descriptions/data-file', json=dict(
+        file=file)).json()['preparation']
+
+
 @pytest.fixture
 def prepare(client, server):
     """What prepares files over HTTP, and returns how that ended."""
@@ -79,19 +85,18 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
     # Kept once
     assert client.post(
         f'/api/v1/preparations/{done.id}/keep').status_code == 422
-    record = client.get(
-        '/api/v1/preparations/study/data/prep_image.fits').json()
+    assert client.get(f'/api/v1/preparations/{done.id}').json() == kept
+    assert client.get('/api/v1/preparations/none').status_code == 404
+    record = record_of(client, 'study/data/prep_image.fits')
     assert record['task'] == 'prep_pixel_brightness'
     assert record['options']['file_d'] == 'study/data/image.fits'
     assert record['options']['roi_spat'] == [1, 3, 0, 3]
     assert 'output_dir' not in record['options']
-    assert record['files'] == dict(file_d='study/data/prep_image.fits')
-    assert client.get(
-        '/api/v1/preparations/study/data/image.fits').json() is None
+    assert record['files'] == kept['files']
+    assert record_of(client, 'study/data/image.fits') is None
     # The record follows the project as it moves
     client.patch('/api/v1/projects/study', json=dict(path='moved'))
-    record = client.get(
-        '/api/v1/preparations/moved/data/prep_image.fits').json()
+    record = record_of(client, 'moved/data/prep_image.fits')
     assert record['options']['file_d'] == 'moved/data/image.fits'
 
 
@@ -137,14 +142,14 @@ def test_a_cube_is_prepared_into_the_project(client, folder, prepare):
         'prep_cube.fits', 'prep_cube.json', 'prep_cube_error-2.fits',
         'prep_cube_error.fits']
     # How each was prepared is recorded
-    record = client.get(
-        '/api/v1/preparations/study/data/prep_cube-2.fits').json()
+    record = record_of(client, 'study/data/prep_cube-2.fits')
     assert record['options']['clip_min'] is None
     assert record['options']['file_e'] == dict(
         file='study/data/cube.fits', hdu='STAT')
-    assert record['files'] == dict(
-        file_d='study/data/prep_cube-2.fits',
-        file_e='study/data/prep_cube_error-2.fits')
+    assert record['files'] == [dict(
+        data='study/data/prep_cube-2.fits',
+        error='study/data/prep_cube_error-2.fits', mask=None,
+        footprint=None)]
     # Its record goes with it, and names no file in use
     assert client.delete(
         '/api/v1/data-files/study/data/prep_cube-2.fits').status_code == 204
@@ -187,10 +192,9 @@ def test_moment_maps_are_prepared_with_one_mask(client, folder, prepare):
             error='study/data/prep_mom1_error.fits', mask=None,
             footprint=None))
     for name in ['prep_mom0.fits', 'prep_mom1.fits']:
-        record = client.get(f'/api/v1/preparations/study/data/{name}').json()
-        assert record['files'] == dict(
-            file_d=['study/data/prep_mom0.fits', 'study/data/prep_mom1.fits'],
-            file_e=[None, 'study/data/prep_mom1_error.fits'])
+        record = record_of(client, f'study/data/{name}')
+        assert record['files'] == [
+            files.model_dump() for files in done.files]
     # A pixel left out of one map, as NaN or out of its range, is left
     # out of all
     prepared = fits.getdata(folder / 'prep_mom0.fits')

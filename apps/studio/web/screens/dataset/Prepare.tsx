@@ -22,7 +22,8 @@ import {
   type Slot,
   type ValueEdits,
 } from '@/entities/dataset/dataset';
-import { useMaps, useSpectrum, type Reading } from '@/shared/api/queries';
+import type { Reading } from '@/shared/api/contract';
+import { useMaps, useSpectrum } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';

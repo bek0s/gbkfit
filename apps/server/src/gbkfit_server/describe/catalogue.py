@@ -36,8 +36,7 @@ __all__ = [
     'PieceFolderFacts',
     'emission_lines',
     'library',
-    'readable_rest',
-    'rest_text'
+    'readable_rest'
 ]
 
 
@@ -261,9 +260,3 @@ def readable_rest(rest: u.Quantity) -> Quantity:
 def _value(quantity: u.Quantity, unit: u.UnitBase) -> float:
     """Return the number of a quantity in a unit."""
     return float(cast(float, quantity.to_value(unit)))
-
-
-def rest_text(rest: u.Quantity) -> str:
-    """Return a rest as short text (see readable_rest)."""
-    readable = readable_rest(rest)
-    return f"{readable.value:.7g} {readable.unit}"

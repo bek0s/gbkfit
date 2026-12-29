@@ -144,6 +144,17 @@ class Preparations:
         """Return the preparations, the oldest first."""
         return tuple(work.known for work in self._works.values())
 
+    def get(self, id_: str) -> Preparation:
+        """
+        Return a preparation.
+
+        Raises
+        ------
+        NotFound
+            If there is none of the id.
+        """
+        return self._work(id_).known
+
     def start(self, request: PreparationRequest) -> Preparation:
         """
         Prepare files as soon as those asked for before are.

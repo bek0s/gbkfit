@@ -1,5 +1,6 @@
 // What the viewers ask the server for. What they draw takes the values.
 import type { Moment } from '@/entities/dataset/moments';
+import type { Reading } from '@/shared/api/contract';
 import {
   useChannel,
   useDatasetMap,
@@ -8,7 +9,6 @@ import {
   useMoments,
   useSpectrum,
   type DatasetOf,
-  type Reading,
 } from '@/shared/api/queries';
 import { type Pixel, type Region } from '@/shared/map/pixels';
 import type { Layer } from './layers';

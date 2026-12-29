@@ -20,9 +20,9 @@ test('a call names what is in its path and its query', async () => {
 });
 
 test('what is not given is not in the query', async () => {
-  const fetch = answering(Response.json([]));
-  await call('get', '/describe/{path}', { path: { path: 'a' }, query: { plane: undefined } });
-  expect(fetch.mock.calls[0][0]).toBe('/api/v1/describe/a');
+  const fetch = answering(Response.json({ cards: [] }));
+  await call('get', '/data-headers/{file}', { path: { file: 'a' }, query: { array: undefined } });
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/data-headers/a');
 });
 
 test('a change says the revision that it is based on, or that it is of any', async () => {

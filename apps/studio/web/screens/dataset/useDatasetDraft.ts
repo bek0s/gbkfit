@@ -29,18 +29,14 @@ import {
   type Resolved,
   type Spectral,
 } from '@/entities/dataset/dataset';
+import { useDataFiles } from '@/entities/dataset/files';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { useHistory } from '@/features/drafts/useHistory';
 import { call } from '@/shared/api/client';
-import type { ArrayInfo, Preparation, PreparationRequest } from '@/shared/api/contract';
-import {
-  useDatasetCheck,
-  useDatasetValuesCheck,
-  useDescriptions,
-  type Reading,
-} from '@/shared/api/queries';
+import type { DataArray, Preparation, PreparationRequest, Reading } from '@/shared/api/contract';
+import { useDatasetCheck, useDatasetValuesCheck } from '@/shared/api/queries';
 import { preparationsQuery } from '@/shared/api/streamed';
 import { newId } from '@/shared/lib/ids';
 import { hasError, type Problem } from '@/shared/lib/problems';
@@ -66,7 +62,7 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const info = useKindInfo(kind);
   const items = Object.entries(draft.items);
   const cube = kind === 'cube';
-  const plane = KINDS[kind].ndim === 2 ? 0 : undefined;
+  const plane = KINDS[kind].ndim === 2 ? 0 : null;
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
   const [units] = useDebouncedValue(
     JSON.stringify(
@@ -78,13 +74,11 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const base = useMemo<Reading>(
     () => ({
       spectral: {
-        ...(rest !== null ? { rest } : {}),
-        ...(convention !== null ? { convention } : {}),
-        ...(cube && spectralKind !== null ? { kind: spectralKind } : {}),
-        ...(cube && axisUnit ? { unit: axisUnit } : {}),
-        ...(cube && medium !== null ? { medium } : {}),
+        rest,
+        convention,
+        ...(cube ? { kind: spectralKind, unit: axisUnit || null, medium } : {}),
       },
-      dataUnit: null,
+      unit: null,
       plane,
     }),
     [rest, convention, cube, spectralKind, axisUnit, medium, plane],
@@ -96,26 +90,26 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
     return new Map(
       Object.entries(draft.items).map(([key, item]) => {
         const [file, unit] = given.get(key) ?? [null, null];
-        return [key, { ...base, dataUnit: file === (item.files.data?.file ?? null) ? unit : null }];
+        return [key, { ...base, unit: file === (item.files.data?.file ?? null) ? unit : null }];
       }),
     );
   }, [units, base, draft.items]);
   const readingOf = (key: string): Reading => readings.get(key) ?? base;
-  const describe = useDescriptions([
+  const known = useDataFiles([
     ...items.flatMap(([key, item]) =>
-      Object.values(item.files).map(({ file }) => ({ path: file, reading: readingOf(key) })),
+      Object.values(item.files).map(({ file }) => ({ file, reading: readingOf(key) })),
     ),
-    ...(draft.footprint ? [{ path: draft.footprint.file, reading: base }] : []),
+    ...(draft.footprint ? [{ file: draft.footprint.file, reading: base }] : []),
   ]);
-  const firstUnit = items.length > 0 ? readingOf(items[0][0]).dataUnit : null;
-  const reading = useMemo<Reading>(() => ({ ...base, dataUnit: firstUnit }), [base, firstUnit]);
+  const firstUnit = items.length > 0 ? (readingOf(items[0][0]).unit ?? null) : null;
+  const reading = useMemo<Reading>(() => ({ ...base, unit: firstUnit }), [base, firstUnit]);
   const arrays = Object.fromEntries(
     items.map(([key, item]) => [
       key,
-      arraysOf(item, (path) => describe(path, readingOf(key)), KINDS[kind].ndim),
+      arraysOf(item, (file) => known(file, readingOf(key)), KINDS[kind].ndim),
     ]),
   );
-  const footprint = footprintOf(draft.footprint, (path) => describe(path, base));
+  const footprint = footprintOf(draft.footprint, (file) => known(file, base));
   return { kind, slots: info ? usedSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
 
@@ -259,7 +253,7 @@ export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolve
       item.files.data?.array ?? null,
     ]),
   );
-  const last = useRef<{ key: string; array: ArrayInfo; spectral: Spectral; edits: Edits } | null>(
+  const last = useRef<{ key: string; array: DataArray; spectral: Spectral; edits: Edits } | null>(
     null,
   );
   const { spectral, edits } = draft;

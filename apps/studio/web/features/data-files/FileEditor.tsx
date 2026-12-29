@@ -11,7 +11,7 @@
 // the line (e.g. what the errors are).
 import type { ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
-import type { ArrayInfo } from '@/shared/api/contract';
+import type { DataArray } from '@/shared/api/contract';
 import type { Severity } from '@/shared/lib/problems';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -82,10 +82,10 @@ export function sourceEntries(
 // to be chosen; any other can be (what reads it says if it cannot be read
 // there)
 export function arrayEntries(
-  arrays: ArrayInfo[],
-  current: ArrayInfo | undefined,
-  onChoose: (array: ArrayInfo) => void,
-  taken?: { array: ArrayInfo; by: string },
+  arrays: DataArray[],
+  current: DataArray | undefined,
+  onChoose: (array: DataArray) => void,
+  taken?: { array: DataArray; by: string },
 ): MenuEntry[] {
   return arrays.map((array) => {
     const isTaken = array.index === taken?.array.index;
@@ -101,7 +101,7 @@ export function arrayEntries(
 
 // The shape of an array, as a menu says it (and how many images it has, of
 // one of several)
-function shapeOf(array: ArrayInfo): string {
+function shapeOf(array: DataArray): string {
   const shape = kept(array).join(' × ') || 'one value';
   const images = imagesOf(array).length;
   return images > 0 ? `${shape} · ${images} planes` : shape;
@@ -162,13 +162,13 @@ export function ArrayButton({
   marked,
   onChoose,
 }: {
-  arrays: ArrayInfo[];
-  current: ArrayInfo | undefined;
+  arrays: DataArray[];
+  current: DataArray | undefined;
   // What the menu is (e.g. 'The array of the errors')
   label: string;
-  taken?: { array: ArrayInfo; by: string };
+  taken?: { array: DataArray; by: string };
   marked?: Severity | null;
-  onChoose: (array: ArrayInfo) => void;
+  onChoose: (array: DataArray) => void;
 }) {
   return (
     <Menu
@@ -203,7 +203,7 @@ export function PlaneButton({
   marked,
   onChoose,
 }: {
-  array: ArrayInfo | undefined;
+  array: DataArray | undefined;
   // The one in use (none: to be chosen)
   plane: number | undefined;
   // What the menu is (e.g. 'The plane of the errors')

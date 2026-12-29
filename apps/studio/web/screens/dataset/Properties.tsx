@@ -13,7 +13,7 @@ import {
   spectrumOf,
   type Resolved,
 } from '@/entities/dataset/dataset';
-import type { ArrayInfo } from '@/shared/api/contract';
+import type { DataArray } from '@/shared/api/contract';
 import { grouped, readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Note } from '@/shared/ui/state/Note';
@@ -45,12 +45,12 @@ export function DataProperties({
   const leftOut = array.axes.filter((_, i) => array.shape[i] === 1);
   const [nx, ny, nz] = kept(array);
   const rest = kind === 'cube' && spectrumOf(array) ? restOf(draft.spectral) : null;
-  const { step } = array;
+  const { pixel_scale: scale, velocities } = array;
   const channels = [
-    keptAxes(array)[2] || 'no type',
+    keptAxes(array).at(2)?.ctype || 'no type',
     said?.title.toLowerCase(),
     rest && `velocities of ${restText(rest)}`,
-    step?.length === 3 && `${significant(Math.abs(step[2]), 3)} km/s`,
+    velocities && `${significant(Math.abs(velocities.width), 3)} km/s`,
   ];
   return (
     <>
@@ -67,21 +67,21 @@ export function DataProperties({
         </dd>
         <dt>Pixel</dt>
         <dd>
-          {step
-            ? `${significant(Math.abs(step[0]), 3)}″ × ${significant(Math.abs(step[1]), 3)}″`
+          {scale
+            ? `${significant(Math.abs(scale[0]), 3)}″ × ${significant(Math.abs(scale[1]), 3)}″`
             : '–'}
         </dd>
         {nz !== undefined && (
           <>
             <dt>Channels</dt>
             <dd>{channels.filter(Boolean).join(', ')}</dd>
-            {array.velocities && (
+            {velocities && (
               <>
                 <dt>Velocities</dt>
                 <dd title="How the light of a channel is turned into a velocity: the convention of the data">
-                  {rangeText(array.velocities)},{' '}
+                  {rangeText(velocities)},{' '}
                   {conventions
-                    .find(({ value }) => value === array.velocities?.convention)
+                    .find(({ value }) => value === velocities.convention)
                     ?.title.toLowerCase()}
                 </dd>
               </>
@@ -89,7 +89,7 @@ export function DataProperties({
           </>
         )}
         <dt>Beam</dt>
-        <dd>{beamText(array.beam)}</dd>
+        <dd>{beamText(array)}</dd>
         {items.map(({ title, array: of }) => (
           <Fragment key={title}>
             <dt>{kind === 'moments' ? title : 'Unit'}</dt>
@@ -101,21 +101,23 @@ export function DataProperties({
         ))}
       </dl>
       {leftOut.length > 0 && (
-        <Note>Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)</Note>
+        <Note>
+          Left out: {leftOut.map(({ ctype }) => ctype || 'no type').join(', ')} (length 1)
+        </Note>
       )}
     </>
   );
 }
 
 // The velocities of the channels, from the lowest
-function rangeText({ first, last }: NonNullable<ArrayInfo['velocities']>): string {
+function rangeText({ first, last }: NonNullable<DataArray['velocities']>): string {
   return `${grouped(Math.min(first, last))} to ${grouped(Math.max(first, last))} km/s`;
 }
 
-function beamText(beam: ArrayInfo['beam']): string {
-  if (!beam) return '–';
-  const { bmaj, bmin, bpa } = beam;
-  if (Array.isArray(bmaj))
-    return `one per channel, ${significant(Math.min(...bmaj), 3)}″ to ${significant(Math.max(...bmaj), 3)}″`;
-  return `${significant(bmaj, 3)}″ × ${significant(Number(bmin), 3)}″ at ${readable(Number(bpa), 3)}°`;
+function beamText({ beam, channel_beams: beams }: DataArray): string {
+  if (beam)
+    return `${significant(beam.bmaj, 3)}″ × ${significant(beam.bmin, 3)}″ at ${readable(beam.bpa, 3)}°`;
+  if (beams.length === 0) return '–';
+  const sizes = beams.map(({ bmaj }) => bmaj);
+  return `one per channel, ${significant(Math.min(...sizes), 3)}″ to ${significant(Math.max(...sizes), 3)}″`;
 }

@@ -10,18 +10,10 @@ import {
 } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { call } from './client';
-import type {
-  ArrayInfo,
-  DopplerConvention,
-  GalaxyRenderInfo,
-  Medium,
-  operations,
-} from './contract';
+import type { DataArray, GalaxyRenderInfo, Reading } from './contract';
 import { triedAgain } from './madeCubes';
 
 export const keys = {
-  description: (path: string, reading: string) => ['description', path, reading],
-  preparation: (path: string) => ['preparation', path],
   view: (...parts: (string | number)[]) => ['view', ...parts],
 };
 
@@ -35,38 +27,6 @@ export function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolea
   );
 }
 
-// A convention of velocities (see the library's DopplerConvention): of
-// those made of a rest, or that a header leaves ambiguous (which the
-// library takes only some of)
-export type Velocity = DopplerConvention;
-// (what the values of a spectral axis whose header gives it a type FITS
-// does not define are said to be; see the server's describe)
-export type SpectralKindOption = NonNullable<
-  NonNullable<operations['describe']['parameters']['query']>['spectral_kind']
->;
-
-// How the spectral axis of a cube is read where its header does not say,
-// as the option spectral of a dataset (see the library's SpectralReading):
-// as velocities of a rest (of wavelengths or frequencies), of the
-// convention of velocities its header leaves ambiguous, as the kind given
-// of an axis whose type FITS does not define (or none), in the unit given
-// of one whose header gives none (or one not valid), and of the medium of
-// the wavelengths of optical velocities
-export type SpectralOptions = {
-  rest?: string;
-  convention?: Velocity;
-  kind?: SpectralKindOption;
-  unit?: string;
-  medium?: Medium;
-};
-
-// How a file of data is read, as a dataset of it reads it (see the
-// server's _reading): its spectral axis, and the unit of its values
-// (instead of BUNIT; null: that of its header). Every view of a cube reads
-// it alike, so that their channels are the same (a rest may reverse them).
-// Of an array of several images, which of them (none: it is one)
-export type Reading = { spectral: SpectralOptions; dataUnit: string | null; plane?: number };
-
 // The query of a reading (see the server's _reading), and its part of the
 // keys of the views
 function readingQuery(reading: Reading | null) {
@@ -77,8 +37,8 @@ function readingQuery(reading: Reading | null) {
     ...(spectral.kind ? { spectral_kind: spectral.kind } : {}),
     ...(spectral.unit ? { spectral_unit: spectral.unit } : {}),
     ...(spectral.medium ? { spectral_medium: spectral.medium } : {}),
-    ...(reading?.dataUnit ? { unit: reading.dataUnit } : {}),
-    ...(reading?.plane !== undefined ? { plane: reading.plane } : {}),
+    ...(reading?.unit ? { unit: reading.unit } : {}),
+    ...(reading?.plane != null ? { plane: reading.plane } : {}),
   };
 }
 
@@ -91,71 +51,11 @@ export interface MapSource {
 }
 
 function mapReading({ plane }: MapSource): Reading | null {
-  return plane === undefined ? null : { spectral: {}, dataUnit: null, plane };
+  return plane === undefined ? null : { spectral: {}, plane };
 }
 
 function readingKey(reading: Reading | null): string {
   return JSON.stringify(readingQuery(reading));
-}
-
-// The arrays of a file of data, from its headers, its spectral axis read
-// so (see Reading)
-export function useDescription(path: string | null, reading: Reading | null = null) {
-  return useQuery({
-    queryKey: keys.description(path ?? '', readingKey(reading)),
-    enabled: path !== null,
-    // (the description of the same file stays while another convention or
-    // rest is read; never that of another file)
-    placeholderData: (previous, query) => (query?.queryKey[1] === path ? previous : undefined),
-    queryFn: () => describe(path ?? '', reading),
-  });
-}
-
-// The descriptions of several files, each read so (as useDescription), as
-// a lookup by both: its arrays once described, or why it cannot be, and
-// whether they are of that reading (current). While a file is read again (e.g.
-// with another rest), its last description stays, not current: what shows
-// it stays, and nothing judges it (e.g. its problems are of the inputs it
-// was read with).
-export function useDescriptions(files: { path: string; reading?: Reading | null }[]) {
-  const keyOf = (path: string, reading: Reading | null) =>
-    JSON.stringify([path, readingKey(reading)]);
-  const unique = new Map(
-    files.map(({ path, reading = null }) => [keyOf(path, reading), { path, reading }]),
-  );
-  const results = useQueries({
-    queries: [...unique.values()].map(({ path, reading }) => ({
-      queryKey: keys.description(path, readingKey(reading)),
-      queryFn: () => describe(path, reading),
-    })),
-  });
-  const last = useRef(new Map<string, NonNullable<(typeof results)[number]['data']>>());
-  const byKey = new Map([...unique.keys()].map((key, i) => [key, results[i]]));
-  for (const [key, { path }] of unique) {
-    const found = byKey.get(key)?.data;
-    if (found) last.current.set(path, found);
-  }
-  return (path: string, reading: Reading | null = null) => {
-    const result = byKey.get(keyOf(path, reading));
-    return {
-      arrays: result?.data ?? last.current.get(path),
-      error: result?.error?.message,
-      current: result?.data !== undefined,
-    };
-  };
-}
-
-function describe(path: string, reading: Reading | null) {
-  return call('get', '/describe/{path}', { path: { path }, query: readingQuery(reading) });
-}
-
-// How a file of data was prepared by the server (null: it was not)
-export function usePreparation(path: string | null) {
-  return useQuery({
-    queryKey: keys.preparation(path ?? ''),
-    enabled: path !== null,
-    queryFn: () => call('get', '/preparations/{path}', { path: { path: path ?? '' } }),
-  });
 }
 
 // A channel of a cube (an array of a file of data, its spectral axis read
@@ -249,7 +149,7 @@ async function readChannel(path: string, hdu: number, channel: number, reading: 
 }
 
 // What the values of errors are
-export type ErrorKind = NonNullable<ArrayInfo['holds']>;
+export type ErrorKind = NonNullable<DataArray['error_kind']>;
 
 // The spectrum of a pixel of a cube, or (none) its total spectrum: the sum
 // of its pixels in each channel, of all of them or of a region (x0, x1,

@@ -14,7 +14,10 @@ from typing import Any
 import numpy as np
 from astropy.io import fits
 
-from gbkfit_server.describe.data_files import describe_data
+from gbkfit_server.describe.data_files import (
+    DataFileRequest,
+    describe_data_file,
+)
 from gbkfit_server.rendering.evaluations import (
     EvaluationRequest,
     Evaluations,
@@ -74,15 +77,17 @@ class Pictures:
     def axes(self, path):
         """The number of pixels along each axis of a file, by CTYPE."""
         array = self._described(path)
-        return dict(zip(array['axes'], array['shape'], strict=True))
+        return {
+            axis.ctype: size
+            for axis, size in zip(array.axes, array.shape, strict=True)}
 
     def velocities(self, path):
         """
         The convention of the velocities of a file, and those of its
         first and its last channel (km/s).
         """
-        found = self._described(path)['velocities']
-        return found['convention'], found['first'], found['last']
+        found = self._described(path).velocities
+        return found.convention, found.first, found.last
 
     def plane(self, path, channel):
         """A channel of a cube."""
@@ -181,7 +186,8 @@ class Pictures:
 
     def _described(self, path):
         """What the headers of a file of one array say of it."""
-        (array,) = describe_data(self._workspace, f'study/{path}')
+        (array,) = describe_data_file(
+            self._workspace, DataFileRequest(file=f'study/{path}')).arrays
         return array
 
     def _view(self, path, **view):

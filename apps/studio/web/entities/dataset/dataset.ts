@@ -19,25 +19,23 @@ import {
 } from '@/entities/library/schema';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import type {
-  ArrayInfo,
-  ArrayProblem,
+  DataArray,
+  DopplerConvention,
   LineRest,
   Medium,
+  PreparationRecord,
   PreparationTask,
   PreparedFiles,
-} from '@/shared/api/contract';
-import type {
-  ErrorKind,
-  MapSource,
   Reading,
-  SpectralKindOption,
-  SpectralOptions,
-  Velocity,
-} from '@/shared/api/queries';
+  SpectralKind,
+  SpectralReading,
+} from '@/shared/api/contract';
+import type { ErrorKind, MapSource } from '@/shared/api/queries';
 import { grouped, significant } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { arrayRef, imagesOf, kept, sameImages } from './arrays';
+import type { Described } from './files';
 import { momentOfItem, type Moment } from './moments';
 
 export type Kind = 'cube' | 'moments' | 'image';
@@ -209,7 +207,7 @@ export const EMPTY_ITEM: Item = {
 // frequencies velocities
 export interface Spectral {
   kind: SpectralKind | null;
-  convention: Velocity | null;
+  convention: DopplerConvention | null;
   line: string;
   unit: string;
   redshift: string;
@@ -231,11 +229,6 @@ export const NO_SPECTRAL: Spectral = {
   axisUnit: '',
   medium: null,
 };
-
-// What the values of a spectral axis whose header gives it a type FITS
-// does not define can be said to be (see the library's SpectralKind; the
-// screens have their titles from the schema, see useAxisChoices)
-export type SpectralKind = SpectralKindOption;
 
 // A choice of an option of a spectral axis, with its title (see
 // useAxisChoices)
@@ -341,9 +334,12 @@ export function isEmpty({ files, errorValue }: Item): boolean {
 export interface Arrays {
   // The array of each role (undefined until described, or chosen: see
   // chosenArray)
-  found: Partial<Record<Role, ArrayInfo>>;
+  found: Partial<Record<Role, DataArray>>;
   // All the arrays of the file of each role
-  inFile: Partial<Record<Role, ArrayInfo[]>>;
+  inFile: Partial<Record<Role, DataArray[]>>;
+  // How the file of the data was prepared (null: it has no record of it;
+  // undefined: not described yet)
+  preparation?: PreparationRecord | null;
   // Why the file of a role cannot be described
   errors: Partial<Record<Role, string>>;
   // Whether every description is of the inputs given (the spectral axis
@@ -353,23 +349,18 @@ export interface Arrays {
 
 export const NO_ARRAYS: Arrays = { found: {}, inFile: {}, errors: {}, current: true };
 
-// What the server said of a file (see useDescriptions): its arrays, why it
-// cannot be described, and whether that is of the inputs given now
-interface Described {
-  arrays?: ArrayInfo[];
-  error?: string;
-  current: boolean;
-}
-
-export function arraysOf(item: Item, described: (path: string) => Described, ndim: number): Arrays {
+// (described: what is known of a file, see useDataFiles)
+export function arraysOf(item: Item, described: (file: string) => Described, ndim: number): Arrays {
   const arrays: Arrays = { found: {}, inFile: {}, errors: {}, current: true };
   for (const { role } of ROLES) {
     const chosen = item.files[role];
     if (chosen === undefined) continue;
-    const { arrays: inFile, error, current } = described(chosen.file);
+    const { file, error, current } = described(chosen.file);
     if (!current) arrays.current = false;
     if (error) arrays.errors[role] = error;
-    if (inFile === undefined) continue;
+    if (file === undefined) continue;
+    const inFile = file.arrays;
+    if (role === 'data') arrays.preparation = file.preparation;
     arrays.inFile[role] = inFile;
     arrays.found[role] =
       role === 'data' && chosen.array === undefined
@@ -383,8 +374,8 @@ export function arraysOf(item: Item, described: (path: string) => Described, ndi
 // (see chosenArray), the arrays of its file, why it cannot be described,
 // and whether that is of the inputs given
 interface Footprint {
-  found?: ArrayInfo;
-  inFile: ArrayInfo[];
+  found?: DataArray;
+  inFile: DataArray[];
   error?: string;
   current: boolean;
 }
@@ -393,16 +384,17 @@ export const NO_FOOTPRINT: Footprint = { inFile: [], current: true };
 
 export function footprintOf(
   file: FileArray | undefined,
-  described: (path: string) => Described,
+  described: (file: string) => Described,
 ): Footprint {
   if (file === undefined) return NO_FOOTPRINT;
-  const { arrays: inFile = [], error, current } = described(file.file);
+  const { file: known, error, current } = described(file.file);
+  const inFile = known?.arrays ?? [];
   return { found: chosenArray(file, inFile), inFile, error, current };
 }
 
 // The likeliest array of a file for the data: the first with their number
 // of axes (one of several images, only if there is no other)
-function likeliestData(arrays: ArrayInfo[], ndim: number): ArrayInfo | undefined {
+function likeliestData(arrays: DataArray[], ndim: number): DataArray | undefined {
   const fitting = arrays.filter((a) => kept(a).length === ndim);
   return fitting.find((a) => imagesOf(a).length === 0) ?? fitting[0] ?? arrays[0];
 }
@@ -410,13 +402,13 @@ function likeliestData(arrays: ArrayInfo[], ndim: number): ArrayInfo | undefined
 // The array chosen of a file; of one just chosen, its only one. Of
 // several, none until the user says which (never a guess: errors that are
 // the data themselves would give a wrong fit without a word)
-function chosenArray({ array }: FileArray, inFile: ArrayInfo[]): ArrayInfo | undefined {
+function chosenArray({ array }: FileArray, inFile: DataArray[]): DataArray | undefined {
   if (array === undefined) return inFile.length === 1 ? inFile[0] : undefined;
   return inFile.find((a) => (typeof array === 'number' ? a.index : a.name) === array);
 }
 
 // Whether the array of a file described is still to be chosen of several
-function toChoose(file: FileArray | undefined, inFile: ArrayInfo[] | undefined): boolean {
+function toChoose(file: FileArray | undefined, inFile: DataArray[] | undefined): boolean {
   return (
     file !== undefined && file.array === undefined && inFile !== undefined && inFile.length > 1
   );
@@ -430,7 +422,7 @@ export function dataMap(item: Item, arrays: Arrays): MapSource {
 
 // Whether the image of the array of a file (found), of several, is still
 // to be chosen
-export function planeToChoose(file: FileArray | undefined, found: ArrayInfo | undefined): boolean {
+export function planeToChoose(file: FileArray | undefined, found: DataArray | undefined): boolean {
   return file !== undefined && file.plane === undefined && imagesOf(found).length > 0;
 }
 
@@ -438,9 +430,9 @@ export function planeToChoose(file: FileArray | undefined, found: ArrayInfo | un
 // on (that of the data, for their errors), if it has the same images
 export function fileArray(
   file: string,
-  inFile: ArrayInfo[],
-  array: ArrayInfo,
-  like: { array?: ArrayInfo; plane?: number },
+  inFile: DataArray[],
+  array: DataArray,
+  like: { array?: DataArray; plane?: number },
 ): FileArray {
   const plane = sameImages(like.array, array) ? like.plane : undefined;
   return { file, array: arrayRef(inFile, array), ...(plane !== undefined ? { plane } : {}) };
@@ -464,18 +456,18 @@ export function withPlane(item: Item, arrays: Arrays, role: Role, plane: number)
 }
 
 // What the file of errors holds: as chosen, or else as its header states
-// it (see ArrayInfo.holds: e.g. STAT of MUSE, variances; IVAR of MaNGA,
+// it (see DataArray.error_kind: e.g. STAT of MUSE, variances; IVAR of MaNGA,
 // inverse variances); null if neither says: the user says, it is never
 // guessed (e.g. from the name of the array)
 export function errorKindOf(item: Item, arrays: Arrays): ErrorKind | null {
-  return item.errorKind ?? arrays.found.error?.holds ?? null;
+  return item.errorKind ?? arrays.found.error?.error_kind ?? null;
 }
 
 // What the mask marks with values other than 0: as chosen, or else as its
-// header states it (see ArrayInfo.marks: e.g. the flags of MaNGA, not 0
+// header states it (see DataArray.mask_kind: e.g. the flags of MaNGA, not 0
 // where values are bad), or else, as the library takes it, valid values
 export function maskKindOf(item: Item, arrays: Arrays): MaskKind {
-  return item.maskKind ?? arrays.found.mask?.marks ?? 'valid';
+  return item.maskKind ?? arrays.found.mask?.mask_kind ?? 'valid';
 }
 
 // ---------------------------------------------------------------------------
@@ -491,18 +483,17 @@ export const LINE_UNITS: Record<Spectrum, string[]> = {
 };
 
 // Whether the channels of an array are of wavelengths or frequencies,
-// which a rest makes velocities, as the library reads them (see the
-// server's ArrayInfo.spectral_quantity; null: velocities, or no spectral
-// axis that can be read)
-export function spectrumOf(array: ArrayInfo | undefined): Spectrum | null {
-  const quantity = array?.spectral_quantity;
+// which a rest makes velocities, as the library reads them (null:
+// velocities, or no spectral axis that can be read)
+export function spectrumOf(array: DataArray | undefined): Spectrum | null {
+  const quantity = array?.spectral?.quantity;
   return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
 
 // What the values of a spectral axis, the first and the last as the header
 // writes them, span in a unit given to them, from the lowest: velocities
 // in km/s, whatever the unit, and the others in it
-export function axisRange(values: ArrayInfo['spectral_values'], unit: string): string | undefined {
+export function axisRange(values: DataArray['header_range'], unit: string): string | undefined {
   if (!values) return undefined;
   const isVelocity = unit === 'km/s' || unit === 'm/s';
   const scale = unit === 'm/s' ? 1e-3 : 1;
@@ -514,13 +505,13 @@ export function axisRange(values: ArrayInfo['spectral_values'], unit: string): s
 
 // Whether two arrays have the same axes: their pixels, and what their
 // headers say of them
-export function sameAxes(a: ArrayInfo, b: ArrayInfo): boolean {
+export function sameAxes(a: DataArray, b: DataArray): boolean {
   const near = (p: number[] | null | undefined, q: number[] | null | undefined) =>
     (p ?? []).length === (q ?? []).length &&
     (p ?? []).every((x, i) => Math.abs(x - q![i]) <= 1e-6 * Math.abs(x));
   return (
-    JSON.stringify([a.shape, a.axes, a.axis_units]) ===
-      JSON.stringify([b.shape, b.axes, b.axis_units]) && near(a.spectral_values, b.spectral_values)
+    JSON.stringify([a.shape, a.axes]) === JSON.stringify([b.shape, b.axes]) &&
+    near(a.header_range, b.header_range)
   );
 }
 
@@ -565,7 +556,7 @@ function spectralOfOptions(options: unknown): Spectral {
   const [line = '', unit = ''] = text(spectral.rest)?.trim().split(/\s+/, 2) ?? [];
   return {
     kind: spectralKindOption(spectral.kind),
-    convention: text(spectral.convention) as Velocity | null,
+    convention: text(spectral.convention) as DopplerConvention | null,
     line,
     unit,
     redshift: '',
@@ -577,7 +568,7 @@ function spectralOfOptions(options: unknown): Spectral {
 // The option spectral of a dataset of a cube, and of prep, of the spectral
 // axis of a draft: a rest only of channels of wavelengths or frequencies
 // (see spectrumOf), of the array of its data
-function spectralOptions(spectral: Spectral, data: ArrayInfo | undefined): SpectralOptions {
+function spectralOptions(spectral: Spectral, data: DataArray | undefined): SpectralReading {
   const rest = spectrumOf(data) !== null ? restOf(spectral) : null;
   return {
     ...(rest !== null ? { rest } : {}),
@@ -759,7 +750,7 @@ function footprintProblems({ draft, footprint }: Resolved): Problem[] {
 // The problems the library finds of the data of each item (by its key),
 // once every description is of what is given (one read again for a line
 // just typed is of the line before)
-export function headerProblems(resolved: Resolved): Record<string, ArrayProblem[]> {
+export function headerProblems(resolved: Resolved): Record<string, Problem[]> {
   const { slots, arrays } = resolved;
   if (slots.some((slot) => !(arrays[slot.key] ?? NO_ARRAYS).current)) return {};
   return Object.fromEntries(
@@ -768,7 +759,7 @@ export function headerProblems(resolved: Resolved): Record<string, ArrayProblem[
 }
 
 // (the data of the first item with data of the number of axes of the kind)
-function firstData({ kind, slots, arrays }: Resolved): ArrayInfo | undefined {
+function firstData({ kind, slots, arrays }: Resolved): DataArray | undefined {
   return slots
     .map((slot) => arrays[slot.key]?.found.data)
     .find((data) => data !== undefined && kept(data).length === KINDS[kind].ndim);
@@ -825,7 +816,7 @@ function inputProblems(resolved: Resolved): Problem[] {
   return problems;
 }
 
-function editProblems({ kind, slots, draft, arrays }: Resolved, data: ArrayInfo): Problem[] {
+function editProblems({ kind, slots, draft, arrays }: Resolved, data: DataArray): Problem[] {
   const { edits } = draft;
   const keys = slots.map((slot) => slot.key);
   const typed = [
@@ -916,7 +907,7 @@ function prepFile(item: Item, arrays: Arrays, role: Role): PrepFile | null {
 
 // A file as prep takes it: its path, or its path and its array if it has
 // others, or several images
-function arrayFile(chosen: FileArray, inFile: ArrayInfo[], array: ArrayInfo): PrepFile {
+function arrayFile(chosen: FileArray, inFile: DataArray[], array: DataArray): PrepFile {
   return inFile.length === 1 && chosen.plane === undefined
     ? chosen.file
     : { file: chosen.file, hdu: arrayRef(inFile, array), ...planeOption(chosen) };
@@ -1231,19 +1222,20 @@ export function draftOfDataset(
   };
 }
 
-// How the files of a dataset were prepared (see the server's
-// PreparationInfo): paths relative to the workspace
-export interface Preparation {
-  task: string;
-  options: Record<string, unknown>;
-  // (by the options of prep; of moment maps, a list of each, one for each)
-  files: Record<string, string | (string | null)[]>;
-  time: string;
+// How the files of a dataset were prepared, which that of its first data says
+// (null: it has no record of it, or cannot be read; undefined: not known yet)
+export function preparationOf({
+  draft,
+  arrays,
+}: Pick<Resolved, 'draft' | 'arrays'>): PreparationRecord | null | undefined {
+  const key = Object.keys(draft.items).find((each) => draft.items[each].files.data !== undefined);
+  if (key === undefined) return null;
+  const { errors, preparation } = arrays[key] ?? NO_ARRAYS;
+  return errors.data === undefined ? preparation : null;
 }
 
-// The prepared data file of each item of a dataset (paths of the
-// workspace), by key
-export function dataFiles(
+// The data file of each item of a dataset (paths of the workspace), by key
+function dataFiles(
   info: KindInfo,
   options: Record<string, unknown>,
   project: string,
@@ -1262,14 +1254,14 @@ export function dataFiles(
 export function draftOfPreparation(
   info: KindInfo,
   dataset: Record<string, unknown>,
-  record: Preparation,
+  record: PreparationRecord,
   project: string,
 ): Draft {
   const { options } = record;
   const files = dataFiles(info, dataset, project);
-  const prepared = record.files.file_d;
   // (the index of each item in the lists of prep)
-  const index = (key: string) => (Array.isArray(prepared) ? prepared.indexOf(files[key]) : 0);
+  const index = (key: string) =>
+    info.kind === 'moments' ? record.files.findIndex(({ data }) => data === files[key]) : 0;
   const at = (value: unknown, i: number) =>
     Array.isArray(value) && info.kind === 'moments' ? value[i] : value;
   const base = (path: string) => path;

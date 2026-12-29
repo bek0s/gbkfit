@@ -4,15 +4,10 @@
 // the project, so that the dataset can be prepared again from them (Edit);
 // they can be deleted, once it is confirmed.
 import { useState } from 'react';
-import {
-  draftOfPreparation,
-  editsInWords,
-  type KindInfo,
-  type Preparation,
-} from '@/entities/dataset/dataset';
-import { useDeleteDataFile } from '@/entities/dataset/files';
+import { draftOfPreparation, editsInWords, type KindInfo } from '@/entities/dataset/dataset';
+import { useDataFiles, useDeleteDataFile } from '@/entities/dataset/files';
 import { inProject } from '@/entities/project/paths';
-import { useDescriptions } from '@/shared/api/queries';
+import type { PreparationRecord } from '@/shared/api/contract';
 import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
@@ -30,10 +25,10 @@ export function MadeFrom({
   info: KindInfo;
   dataset: Record<string, unknown>;
   // How its files were prepared (null: they were not)
-  record: Preparation | null;
+  record: PreparationRecord | null;
 }) {
   const originals = record ? originalsOf(record) : [];
-  const describe = useDescriptions(originals.map((path) => ({ path })));
+  const known = useDataFiles(originals.map((file) => ({ file })));
   const remove = useDeleteDataFile();
   const [confirming, setConfirming] = useState(false);
   const kinds = useAxisChoices('kind');
@@ -41,7 +36,7 @@ export function MadeFrom({
   // from their names)
   if (record === null) return <p className={styles.made}>Original files</p>;
   const lines = editsInWords(info, draftOfPreparation(info, dataset, record, project), kinds);
-  const present = originals.filter((path) => !describe(path).error);
+  const present = originals.filter((path) => !known(path).error);
   const one = present.length === 1;
   const deleteAll = async () => {
     for (const path of present) await remove.mutateAsync(path).catch(() => undefined);
@@ -54,11 +49,11 @@ export function MadeFrom({
         <p
           key={path}
           className={styles.original}
-          data-gone={describe(path).error ? true : undefined}
+          data-gone={known(path).error ? true : undefined}
           title={path}
         >
           {inProject(path, project)}
-          {describe(path).error && <span>, deleted</span>}
+          {known(path).error && <span>, deleted</span>}
         </p>
       ))}
       {(lines.length > 0 ? lines : ['No edits']).map((line) => (
@@ -94,7 +89,7 @@ export function MadeFrom({
 }
 
 // The original files of a preparation (paths of the workspace), each once
-export function originalsOf(record: Preparation): string[] {
+export function originalsOf(record: PreparationRecord): string[] {
   const paths = ['file_d', 'file_e', 'file_m'].flatMap((key) => {
     const value = record.options[key];
     const list = Array.isArray(value) ? value : [value];
@@ -110,8 +105,6 @@ export function originalsOf(record: Preparation): string[] {
 }
 
 // The files a preparation wrote (paths of the workspace)
-export function preparedFilesOf(record: Preparation): string[] {
-  return Object.values(record.files).flatMap((value) =>
-    Array.isArray(value) ? value.filter((path): path is string => path !== null) : [value],
-  );
+export function preparedFilesOf(record: PreparationRecord): string[] {
+  return record.files.flatMap((files) => Object.values(files).filter((path) => path !== null));
 }

@@ -145,8 +145,8 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
     # given
     del header['CTYPE3']
     fits.writeto(pathlib.Path(root, 'study/data/untyped.fits'), values, header)
-    (array,) = client.get(
-        '/api/v1/describe/study/data/untyped.fits').json()
+    (array,) = client.post('/api/v1/descriptions/data-file', json=dict(
+        file='study/data/untyped.fits')).json()['arrays']
     assert array['problems'][0] == dict(
         severity='error', path=['spectral', 'kind'], message='CTYPE3 missing')
     path = '/api/v1/views/spectrum/study/data/untyped.fits'

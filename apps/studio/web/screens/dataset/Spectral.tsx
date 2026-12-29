@@ -2,11 +2,11 @@
 // (its type, its unit, the convention of its velocities, and the line that
 // is 0 km/s, at the redshift of the galaxy). Each shows what the header
 // says, or a field, once the library finds a problem of that option (see
-// the server's ArrayProblem) or one is given; a row with a problem is
+// the server's DataArray) or one is given; a row with a problem is
 // marked, and says it on hover (see ProblemsProvider). No rule is the
 // page's: the library describes the file again with each option given.
 import type { ReactNode } from 'react';
-import { keptAxes, keptAxisUnits } from '@/entities/dataset/arrays';
+import { keptAxes } from '@/entities/dataset/arrays';
 import {
   axisRange,
   catalogueLineOf,
@@ -17,13 +17,12 @@ import {
   type AxisChoice,
   type Resolved,
   type Spectral,
-  type SpectralKind,
 } from '@/entities/dataset/dataset';
 import { useDefs, useLines } from '@/entities/library/queries';
 import { choicesOf, type Schema } from '@/entities/library/schema';
-import type { ArrayProblem, LineRest } from '@/shared/api/contract';
-import type { Velocity } from '@/shared/api/queries';
+import type { DopplerConvention, LineRest, SpectralKind } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
+import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Select } from '@/shared/ui/field/Select';
@@ -32,7 +31,7 @@ import { RowName } from './RowName';
 import styles from './Spectral.module.css';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
-function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | null {
+function problemAt(problems: Problem[], option: string): Problem | null {
   return problems.find((problem) => problem.path.join('.') === option) ?? null;
 }
 
@@ -62,8 +61,6 @@ export function SpectralFields({
   const { spectral } = draft;
   const data = arrays.cube?.found.data;
   const spectrum = spectrumOf(data);
-  // (the type of the axis in its header, and the kind given, if any)
-  const axis = data ? keptAxes(data)[2] : '';
   const kinds = useAxisChoices('kind');
   const conventions = useAxisChoices('convention');
   // (the unit of the line: one of those of the axis, or the one given)
@@ -73,7 +70,7 @@ export function SpectralFields({
   const unit = spectral.unit || units[0];
   // (the lines of the catalogue, in the units and the medium of the axis,
   // the one whose rest is typed, and their velocities from it)
-  const medium = data?.spectral_medium ?? null;
+  const medium = data?.spectral?.medium ?? null;
   const lines = useLines(spectrum ? { units, medium } : null).data ?? [];
   const restsIn = (unit: string) => catalogueRests(lines, unit);
   const rests = restsIn(unit);
@@ -82,6 +79,8 @@ export function SpectralFields({
   const velocities =
     useLines(spectrum && line > 0 ? { near: `${spectral.line} ${unit}`, medium } : null).data ?? [];
   if (data === undefined) return null;
+  // (the axis as its header writes it)
+  const axis = keptAxes(data).at(2);
   const set = (changed: Partial<Spectral>) => onChange?.({ ...spectral, ...changed });
   // (another unit keeps a line of the catalogue, in that unit)
   const setUnit = (unit: string) => {
@@ -100,13 +99,13 @@ export function SpectralFields({
   const titleIn = (choices: AxisChoice[], given: string | null) =>
     choices.find(({ value }) => value === given)?.title ?? given;
   // (an axis of a known quantity takes its units alone)
-  const quantity = data.spectral_quantity ?? null;
+  const quantity = data.spectral?.quantity ?? null;
   const axisUnits = AXIS_UNITS.filter((group) => quantity === null || group.quantity === quantity);
   return (
     <>
       <Row label="Kind" option="kind">
         {!(kindProblem || spectral.kind) ? (
-          axis
+          axis?.ctype
         ) : onChange ? (
           // (the line of an axis of another kind is another number)
           <Select
@@ -123,7 +122,7 @@ export function SpectralFields({
       </Row>
       <Row label="Unit" option="unit">
         {!(unitProblem || spectral.axisUnit) ? (
-          unitText(keptAxisUnits(data)[2])
+          unitText(axis?.cunit)
         ) : onChange ? (
           <Select
             label="The unit of the spectral axis"
@@ -133,7 +132,7 @@ export function SpectralFields({
               ...units.map((unit) => ({
                 value: unit,
                 label: unitText(unit),
-                description: quantity === null ? undefined : axisRange(data.spectral_values, unit),
+                description: quantity === null ? undefined : axisRange(data.header_range, unit),
               })),
             ])}
             onChange={(unit) => set({ axisUnit: unit })}
@@ -149,7 +148,7 @@ export function SpectralFields({
               label="The convention of the velocities"
               options={optionsOf(conventions)}
               value={spectral.convention}
-              onChange={(convention) => set({ convention: convention as Velocity })}
+              onChange={(convention) => set({ convention: convention as DopplerConvention })}
             />
           ) : (
             titleIn(conventions, spectral.convention)

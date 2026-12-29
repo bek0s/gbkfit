@@ -6,8 +6,7 @@
 // outlined, by the numbers of the pixels where it can be set, and the
 // pixels the edits leave out are blank on the data.
 import { useMemo, useState, type ReactNode } from 'react';
-import { beamAt } from '@/entities/dataset/arrays';
-import type { ArrayInfo } from '@/shared/api/contract';
+import { beamAt, type ArrayBeam } from '@/entities/dataset/arrays';
 import type { DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -69,7 +68,7 @@ export function MapsViewer({
   // The pixels of the maps on the sky (none: not known)
   frame?: SkyFrame | null;
   // The beam of their data, drawn on them
-  beam?: ArrayInfo['beam'];
+  beam?: ArrayBeam | null;
   // The dataset they are of, whose data show as a fit has them: blank where
   // it leaves them out (none: as they are in their files)
   dataset?: DatasetOf | null;

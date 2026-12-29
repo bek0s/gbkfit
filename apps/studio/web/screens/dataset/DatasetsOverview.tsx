@@ -16,6 +16,7 @@ import {
   isReading,
   kindOfType,
   NO_DRAFT,
+  preparationOf,
   slotTitle,
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
@@ -34,8 +35,7 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
-import type { ArrayInfo } from '@/shared/api/contract';
-import { usePreparation } from '@/shared/api/queries';
+import type { DataArray } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
@@ -101,14 +101,13 @@ function DatasetRow({
   );
   const resolved = useResolved(kind ?? 'cube', draft);
   // (of a dataset of several maps, the first)
-  const [key, item] = Object.entries(draft.items)[0] ?? [];
+  const [key] = Object.keys(draft.items);
   const array = key === undefined ? undefined : resolved.arrays[key]?.found.data;
   const maps = kind === 'moments' ? Object.keys(draft.items).length : null;
   // (of a kind with no screen, nothing is read)
   const reading =
     options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
   const none = <NoValue reading={reading} />;
-  const preparation = usePreparation(item?.files.data?.file ?? null);
   const problems = useDatasetProblems(
     project,
     resolved,
@@ -130,7 +129,8 @@ function DatasetRow({
   const [pixels, pixelSize, channelCount, beamSize] = array
     ? [nx * ny, pixelSide(array), kind === 'cube' ? (nchannels ?? null) : null, beamSide(array)]
     : [null, null, null, null];
-  const prepared = preparation.isLoading ? null : preparation.data ? 'yes' : 'no';
+  const preparation = preparationOf(resolved);
+  const prepared = preparation === undefined ? null : preparation ? 'yes' : 'no';
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
     () => ({
@@ -163,7 +163,7 @@ function DatasetRow({
         {maps !== null && `, ${maps}`}
       </td>
       <NumberCell>{array ? `${nx} × ${ny}` : none}</NumberCell>
-      <NumberCell>{array?.step ? pixelSizeText(array.step) : none}</NumberCell>
+      <NumberCell>{array?.pixel_scale ? pixelSizeText(array.pixel_scale) : none}</NumberCell>
       <NumberCell>{(array && kind === 'cube' && channels(array)) || none}</NumberCell>
       <NumberCell>{(array && beam(array)) ?? none}</NumberCell>
       <td>
@@ -186,30 +186,28 @@ function DatasetRow({
 // The side of the square of the area of a pixel on the sky (arcsec; the
 // geometric mean of its sides), what the column of their size sorts by
 // (null: none known)
-function pixelSide(array: ArrayInfo): number | null {
-  const [x, y] = array.step ?? [];
-  return x === undefined || y === undefined ? null : Math.sqrt(Math.abs(x * y));
+function pixelSide({ pixel_scale: scale }: DataArray): number | null {
+  return scale && Math.sqrt(Math.abs(scale[0] * scale[1]));
 }
 
 // The FWHM of the round beam of the area of the beam (arcsec; the
 // geometric mean of its axes), what the column of the beam sorts by
 // (null: none, or one per channel)
-function beamSide(array: ArrayInfo): number | null {
-  const { bmaj, bmin } = array.beam ?? {};
-  return typeof bmaj === 'number' && typeof bmin === 'number' ? Math.sqrt(bmaj * bmin) : null;
+function beamSide({ beam }: DataArray): number | null {
+  return beam && Math.sqrt(beam.bmaj * beam.bmin);
 }
 
 // The size of the pixels on the sky (arcsec): one number if they are
 // square
-function pixelSizeText(step: number[]): string {
-  const [x, y] = step.map((value) => significant(Math.abs(value), 3));
+function pixelSizeText(scale: number[]): string {
+  const [x, y] = scale.map((value) => significant(Math.abs(value), 3));
   return x === y ? `${x}″` : `${x}″ × ${y}″`;
 }
 
-// The channels of a cube, and their width (km/s: the server reads the
-// spectral axis as velocities), if it can (null: it has none)
-function channels(array: ArrayInfo): string | null {
-  const width = array.step?.[2];
+// The channels of a cube, and their width, if their velocities are known
+// (null: it has none)
+function channels(array: DataArray): string | null {
+  const width = array.velocities?.width;
   const count = kept(array).at(2);
   if (count === undefined) return null;
   return width === undefined ? `${count}` : `${count} × ${significant(Math.abs(width), 3)} km/s`;
@@ -217,9 +215,7 @@ function channels(array: ArrayInfo): string | null {
 
 // The beam of the data (FWHM, arcsec): its axes, or that it changes from
 // channel to channel (null: its header gives none)
-function beam(array: ArrayInfo): string | null {
-  const { bmaj, bmin } = array.beam ?? {};
-  if (Array.isArray(bmaj) || Array.isArray(bmin)) return 'per channel';
-  if (typeof bmaj !== 'number' || typeof bmin !== 'number') return null;
-  return `${significant(bmaj, 3)}″ × ${significant(bmin, 3)}″`;
+function beam({ beam, channel_beams: beams }: DataArray): string | null {
+  if (beams.length > 0) return 'per channel';
+  return beam && `${significant(beam.bmaj, 3)}″ × ${significant(beam.bmin, 3)}″`;
 }

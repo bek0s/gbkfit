@@ -14,6 +14,18 @@ from answers import read_arrays
 from builders import SKY_REFERENCES
 
 
+def description(client, file, **request):
+    """Return the answer to what is asked of a file of the project."""
+    return client.post('/api/v1/descriptions/data-file', json=dict(
+        file=f'study/data/{file}', **request))
+
+
+def arrays_of(client, file, spectral=None, **reading):
+    """Return the arrays of a file of the project, read so."""
+    return description(client, file, reading=reading | dict(
+        spectral=spectral or {})).json()['arrays']
+
+
 def test_folders_are_listed_and_files_of_data_described(client, root):
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CRVAL1=10, CDELT1=-1 / 3600, CUNIT1='deg',
@@ -35,15 +47,17 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     workspace = client.get('/api/v1/folders/.').json()
     assert workspace['parent'] is None
     assert workspace['folders'] == [dict(name='study', path='study')]
-    (array,) = client.get('/api/v1/describe/study/data/cube.fits').json()
-    assert array['shape'] == [2, 3, 4]
-    assert array['axes'] == ['RA---TAN', 'DEC--TAN', 'VRAD']
-    assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
+    (array,) = arrays_of(client, 'cube.fits')
+    assert array['shape'] == [4, 3, 2]
+    assert [axis['ctype'] for axis in array['axes']] == [
+        'VRAD', 'DEC--TAN', 'RA---TAN']
+    assert array['pixel_scale'] == pytest.approx([1, 1])
+    assert array['velocities']['width'] == pytest.approx(10)
     assert array['beam'] == pytest.approx(dict(bmaj=3, bmin=2, bpa=30))
     assert array['rms'] == 0.002
     assert array['problems'] == []
-    assert client.get(
-        '/api/v1/describe/study/setups/disk.yaml').status_code == 422
+    assert description(client, '../setups/disk.yaml').status_code == 422
+    assert description(client, 'none.fits').status_code == 404
     # The header as it is in the file, of each HDU
     cards = client.get('/api/v1/data-headers/study/data/cube.fits').json()['cards']
     assert any(card.startswith("BUNIT   = 'Jy/beam") for card in cards)
@@ -55,17 +69,15 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     fits.writeto(
         pathlib.Path(root, 'study/data/velo.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    (array,) = client.get('/api/v1/describe/study/data/velo.fits').json()
-    assert array['ambiguous_velocity']
-    assert [abs(step) for step in array['step']] == pytest.approx([1, 1])
-    (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits',
-        params=dict(spectral_convention='radio')).json()
-    assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
-    # (the library says which conventions it takes, at the option)
-    (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits',
-        params=dict(spectral_convention='relativistic')).json()
+    (array,) = arrays_of(client, 'velo.fits')
+    assert array['is_velocity_ambiguous']
+    assert array['pixel_scale'] == pytest.approx([1, 1])
+    assert array['sky'] is None and array['velocities'] is None
+    (array,) = arrays_of(client, 'velo.fits', dict(convention='radio'))
+    assert array['sky']['pixel_scale'] == array['pixel_scale']
+    assert array['velocities']['width'] == pytest.approx(10)
+    # The library says which conventions it takes, at the option
+    (array,) = arrays_of(client, 'velo.fits', dict(convention='relativistic'))
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'convention']]
     # A medium given against the one the header states, at its option
@@ -74,9 +86,7 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     fits.writeto(
         pathlib.Path(root, 'study/data/vopt.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    (array,) = client.get(
-        '/api/v1/describe/study/data/vopt.fits',
-        params=dict(spectral_medium='air')).json()
+    (array,) = arrays_of(client, 'vopt.fits', dict(medium='air'))
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'medium']]
 
@@ -86,7 +96,7 @@ def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
         fits.Column(name='v', format='E', array=np.ones(3))])
     fits.HDUList([fits.PrimaryHDU(), table]).writeto(
         pathlib.Path(root, 'study/data/table.fits'))
-    response = client.get('/api/v1/describe/study/data/table.fits')
+    response = description(client, 'table.fits')
     assert response.status_code == 422
     assert response.json()['detail'] == 'no image or cube in it'
 
@@ -103,39 +113,36 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
         np.zeros((4, 3, 2), np.float32), header)
     # Without a rest, the size of its pixels on the sky alone, and the
     # problem of its axis
-    (array,) = client.get('/api/v1/describe/study/data/ifu.fits').json()
-    assert array['step'] == pytest.approx([0.2, 0.2])
+    (array,) = arrays_of(client, 'ifu.fits')
+    assert array['pixel_scale'] == pytest.approx([0.2, 0.2])
     assert array['problems'] == [dict(
         severity='error', path=['spectral', 'rest'],
         message='AWAV axis: rest missing')]
-    assert array['rest'] is None
-    (array,) = client.get(
-        '/api/v1/describe/study/data/ifu.fits',
-        params=dict(spectral_rest='6562.8 Angstrom')).json()
-    assert array['problems'] == [] and array['rest'] == '6562.8 Angstrom'
-    assert [abs(step) for step in array['step']] == pytest.approx(
-        [0.2, 0.2, 299792.458 * 1.25 / 6562.8], rel=1e-3)
+    assert array['velocities'] is None
+    (array,) = arrays_of(client, 'ifu.fits', dict(rest='6562.8 Angstrom'))
+    assert array['problems'] == []
+    assert array['velocities']['rest'] == dict(
+        value=pytest.approx(6562.8), unit='Angstrom')
+    assert array['velocities']['width'] == pytest.approx(
+        299792.458 * 1.25 / 6562.8, rel=1e-3)
     # An axis of a type FITS does not define, as CALIFA writes: what it
     # is is said, never taken from its name
     header['CTYPE3'] = 'WAVELENGTH'
     fits.writeto(
         pathlib.Path(root, 'study/data/califa.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    rest = dict(spectral_rest='6562.8 Angstrom')
-    (array,) = client.get(
-        '/api/v1/describe/study/data/califa.fits', params=rest).json()
+    rest = dict(rest='6562.8 Angstrom')
+    (array,) = arrays_of(client, 'califa.fits', rest)
     assert array['problems'] == [dict(
         severity='error', path=['spectral', 'kind'],
         message="CTYPE3 'WAVELENGTH' not FITS")]
-    (array,) = client.get(
-        '/api/v1/describe/study/data/califa.fits',
-        params=rest | dict(spectral_kind='air_wavelength')).json()
+    (array,) = arrays_of(
+        client, 'califa.fits', rest | dict(kind='air_wavelength'))
     assert array['problems'] == []
-    assert abs(array['step'][2]) == pytest.approx(
+    assert array['velocities']['width'] == pytest.approx(
         299792.458 * 1.25 / 6562.8, rel=1e-3)
-    assert client.get(
-        '/api/v1/describe/study/data/califa.fits',
-        params=dict(spectral_kind='WAVELENGTH')).status_code == 422
+    assert description(client, 'califa.fits', reading=dict(
+        spectral=dict(kind='WAVELENGTH'))).status_code == 422
     # The rest of a header, as a radio cube of velocities states it
     radio = fits.Header(dict(
         CTYPE1='RA---SIN', CDELT1=-2 / 3600, CUNIT1='deg',
@@ -145,8 +152,9 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     fits.writeto(
         pathlib.Path(root, 'study/data/radio.fits'),
         np.zeros((4, 3, 2), np.float32), radio)
-    (array,) = client.get('/api/v1/describe/study/data/radio.fits').json()
-    assert array['rest'] == '1.420406 GHz'
+    (array,) = arrays_of(client, 'radio.fits')
+    assert array['spectral']['rest'] == dict(
+        value=pytest.approx(1.420405752), unit='GHz')
 
 
 def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
@@ -183,9 +191,10 @@ def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(
         pathlib.Path(root, 'study/data/map.fits'),
         np.zeros((3, 2), np.float32), header)
 
-    def problems(**params):
-        (array,) = client.get(
-            '/api/v1/describe/study/data/map.fits', params=params).json()
+    def problems(unit=None, stated=()):
+        (array,) = description(
+            client, 'map.fits', reading=dict(unit=unit), stated=stated
+        ).json()['arrays']
         return [(p['path'], p['message']) for p in array['problems']]
     assert problems() == [
         (['rpix'], 'CRPIX1 missing'), (['rpix'], 'CRPIX2 missing'),
@@ -259,13 +268,12 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
     ) | SKY_REFERENCES)
     fits.writeto(pathlib.Path(root, 'study/data/lines.fits'), values, header)
     path = 'study/data/lines.fits'
-    [array] = client.get(f'/api/v1/describe/{path}').json()
+    [array] = arrays_of(client, 'lines.fits')
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
-    assert array['shape'] == [4, 3, 3] and array['problems']
+    assert array['shape'] == [3, 3, 4] and array['problems']
     # One of them: a map
-    [array] = client.get(
-        f'/api/v1/describe/{path}', params=dict(plane=1)).json()
-    assert array['shape'] == [4, 3] and array['problems'] == []
+    [array] = arrays_of(client, 'lines.fits', plane=1)
+    assert array['shape'] == [3, 4] and array['problems'] == []
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
     for plane in (1, 2):
         _, arrays = read_arrays(client.get(

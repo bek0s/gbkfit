@@ -2,7 +2,7 @@
 // a draft, recorded by the server, give back the draft (its files and its
 // edits); and the problems of a draft.
 import { describe, expect, it, test } from 'vitest';
-import type { ArrayInfo } from '@/shared/api/contract';
+import type { DataArray } from '@/shared/api/contract';
 import {
   arraysOf,
   axisRange,
@@ -33,23 +33,33 @@ import {
   type Resolved,
 } from './dataset';
 
+// (shape: the pixels along x and y, and the channels)
 function array(
   index: number,
   name: string,
   shape: number[],
   axes = ['RA---TAN', 'DEC--TAN', 'VRAD'],
-): ArrayInfo {
+): DataArray {
   return {
     index,
     name,
-    shape,
-    axes: axes.slice(0, shape.length),
-    axis_units: axes.slice(0, shape.length).map(() => ''),
+    shape: shape.toReversed(),
+    axes: axes
+      .slice(0, shape.length)
+      .map((ctype) => ({ ctype, cunit: '' }))
+      .toReversed(),
     unit: 'Jy/beam',
-    step: null,
+    pixel_scale: null,
+    sky: null,
     beam: null,
+    channel_beams: [],
     rms: null,
-    ambiguous_velocity: false,
+    error_kind: null,
+    mask_kind: null,
+    is_velocity_ambiguous: false,
+    spectral: null,
+    velocities: null,
+    header_range: null,
     problems: [],
     planes: [],
   };
@@ -85,22 +95,32 @@ const KIND = {
   moments: kindInfo('moments', DEFS),
 };
 
-// (stale: the files described for other inputs, being read again)
+// What is known of files (stale: those described for other inputs, being read
+// again), as useDataFiles looks it up
+const known =
+  (files: Record<string, DataArray[]>, stale: string[] = []) =>
+  (file: string) => ({
+    file: files[file] && { file, arrays: files[file], preparation: null },
+    current: !stale.includes(file),
+  });
+
 function resolve(
   kind: Kind,
   draft: Draft,
-  files: Record<string, ArrayInfo[]>,
+  files: Record<string, DataArray[]>,
   stale: string[] = [],
 ): Resolved {
-  const describe = (path: string) => ({ arrays: files[path], current: !stale.includes(path) });
   const ndim = kind === 'cube' ? 3 : 2;
-  const reading = { spectral: {}, dataUnit: null };
+  const reading = { spectral: {} };
   return {
     kind,
     slots: usedSlots(KIND[kind], draft),
     draft,
     arrays: Object.fromEntries(
-      Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, ndim)]),
+      Object.entries(draft.items).map(([key, item]) => [
+        key,
+        arraysOf(item, known(files, stale), ndim),
+      ]),
     ),
     footprint: NO_FOOTPRINT,
     reading,
@@ -154,7 +174,7 @@ it('a mask marks what its header states, unless the user says', () => {
   const files = {
     'p/data/map.fits': [
       array(0, 'FLUX', [40, 30]),
-      { ...array(1, 'MASK', [40, 30]), marks: 'invalid' as const },
+      { ...array(1, 'MASK', [40, 30]), mask_kind: 'invalid' as const },
     ],
   };
   const chosen = {
@@ -178,7 +198,7 @@ describe('a draft prepared and edited again', () => {
     const files = {
       'p/data/cube.fits': [
         array(0, 'PRIMARY', [40, 30, 20]),
-        { ...array(1, 'STAT', [40, 30, 20]), holds: 'variance' as const },
+        { ...array(1, 'STAT', [40, 30, 20]), error_kind: 'variance' as const },
       ],
     };
     const draft: Draft = {
@@ -221,15 +241,12 @@ describe('a draft prepared and edited again', () => {
       spectral: { convention: 'radio', medium: 'air' },
     });
     const [data, error] = ['p/data/prep_cube.fits', 'p/data/prep_cube_error.fits'];
-    const dataset = preparedOptions(
-      resolve('cube', draft, files),
-      [{ data, error, mask: null, footprint: null }],
-      'p',
-    );
+    const made = [{ data, error, mask: null, footprint: null }];
+    const dataset = preparedOptions(resolve('cube', draft, files), made, 'p');
     const again = draftOfPreparation(
       KIND.cube,
       dataset,
-      { ...request, files: { file_d: data, file_e: error }, time: '' },
+      { ...request, files: made, time: '' },
       'p',
     );
     expect(again.items.cube.files).toEqual({
@@ -259,12 +276,13 @@ describe('a draft prepared and edited again', () => {
       clip_max: [null, 300],
       clip_min: null,
     });
-    const prepared = ['data/prep_m0.fits', 'data/prep_m1.fits'];
-    const dataset = preparedOptions(
-      resolve('moments', draft, files),
-      prepared.map((data) => ({ data, error: null, mask: null, footprint: null })),
-      '.',
-    );
+    const made = ['data/prep_m0.fits', 'data/prep_m1.fits'].map((data) => ({
+      data,
+      error: null,
+      mask: null,
+      footprint: null,
+    }));
+    const dataset = preparedOptions(resolve('moments', draft, files), made, '.');
     expect(dataset).toEqual({
       type: 'pixel_moments',
       moment0: { data: 'data/prep_m0.fits' },
@@ -273,7 +291,7 @@ describe('a draft prepared and edited again', () => {
     const again = draftOfPreparation(
       KIND.moments,
       dataset,
-      { ...request, files: { file_d: prepared }, time: '' },
+      { ...request, files: made, time: '' },
       '.',
     );
     expect(again.items.moment1.files.data?.file).toBe('data/m1.fits');
@@ -356,10 +374,7 @@ describe('the array of a file of several', () => {
   });
 
   it('is never guessed for the footprint', () => {
-    const footprint = footprintOf({ file: 'muse.fits' }, (path) => ({
-      arrays: muse[path as keyof typeof muse],
-      current: true,
-    }));
+    const footprint = footprintOf({ file: 'muse.fits' }, known(muse));
     expect(footprint.found).toBeUndefined();
     const resolved = { ...cube({ data: { file: 'muse.fits' } }), footprint };
     resolved.draft.footprint = { file: 'muse.fits' };
@@ -375,8 +390,8 @@ describe('the plane of an array of several images', () => {
   const maps = {
     'maps.fits': [
       { ...array(1, 'GVEL', [8, 7]), ...lines },
-      { ...array(2, 'GVEL_IVAR', [8, 7]), ...lines, holds: 'inverse_variance' as const },
-      { ...array(3, 'GVEL_MASK', [8, 7]), ...lines, marks: 'invalid' as const },
+      { ...array(2, 'GVEL_IVAR', [8, 7]), ...lines, error_kind: 'inverse_variance' as const },
+      { ...array(3, 'GVEL_MASK', [8, 7]), ...lines, mask_kind: 'invalid' as const },
       { ...array(4, 'SPECINDEX', [8, 7]), planes: ['D4000', 'Fe'] },
       array(5, 'SNR', [8, 7]),
     ],
@@ -524,12 +539,17 @@ describe('a dataset saved again', () => {
 });
 
 test('two arrays have the same axes if their pixels and headers say so', () => {
-  const cube = { ...array(0, 'PRIMARY', [40, 30, 20]), spectral_values: [4.7e-7, 9.3e-7] };
+  const cube: DataArray = {
+    ...array(0, 'PRIMARY', [40, 30, 20]),
+    header_range: [4.7e-7, 9.3e-7],
+  };
   expect(sameAxes(cube, { ...cube, name: 'LINE', unit: 'erg' })).toBe(true);
-  expect(sameAxes(cube, { ...cube, shape: [40, 30, 21] })).toBe(false);
-  expect(sameAxes(cube, { ...cube, axis_units: ['deg', 'deg', 'm'] })).toBe(false);
-  expect(sameAxes(cube, { ...cube, spectral_values: [4.8e-7, 9.3e-7] })).toBe(false);
-  expect(sameAxes(cube, { ...cube, spectral_values: null })).toBe(false);
+  expect(sameAxes(cube, { ...cube, shape: [21, 30, 40] })).toBe(false);
+  expect(
+    sameAxes(cube, { ...cube, axes: cube.axes.map(({ ctype }) => ({ ctype, cunit: 'm' })) }),
+  ).toBe(false);
+  expect(sameAxes(cube, { ...cube, header_range: [4.8e-7, 9.3e-7] })).toBe(false);
+  expect(sameAxes(cube, { ...cube, header_range: null })).toBe(false);
 });
 
 describe('what the values of a spectral axis span', () => {
