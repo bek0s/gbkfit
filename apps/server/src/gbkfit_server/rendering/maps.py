@@ -153,19 +153,19 @@ def component_maps(
     for i, component in enumerate(galaxy.components()):
         # The label of the component in the extras
         name = component.label(i)
-        own: dict[GalaxyQuantity, np.ndarray] = {
-            quantity: np.asarray(found.value.data, dtype=float)
+        found: dict[GalaxyQuantity, np.ndarray] = {
+            quantity: np.asarray(extra.value.data)
             for quantity in _MAPS
-            if (found := _found(extras, quantity, name)) is not None}
-        if 'surface_brightness' not in own:
+            if (extra := _found(extras, quantity, name)) is not None}
+        if 'surface_brightness' not in found:
             continue
-        light = own['surface_brightness']
-        if light.ndim == 3:
+        if found['surface_brightness'].ndim == 3:
+            own = _projected(found)
+        else:
             own = {
-                quantity: _projected(value, light)
-                if quantity != 'surface_brightness' else value.sum(axis=0)
-                for quantity, value in own.items()}
-            light = own['surface_brightness']
+                quantity: value.astype(float)
+                for quantity, value in found.items()}
+        light = own['surface_brightness']
         total = light if total is None else total + light
         dark = ~(np.abs(light) > 0)
         for quantity, value in own.items():
@@ -219,13 +219,29 @@ def _found(
         None)
 
 
-def _projected(value: np.ndarray, light: np.ndarray) -> np.ndarray:
+def _projected(
+        cubes: Mapping[GalaxyQuantity, np.ndarray]
+) -> dict[GalaxyQuantity, np.ndarray]:
     """
-    Return a map of a 3d grid (z, y, x) projected along the line of
-    sight, weighted by the light of each voxel.
+    Return the maps of a component on a 3d grid (z, y, x), projected
+    along the line of sight: the sum of its light, and the means of the
+    rest, weighted by the light of each voxel; NaN where there is none.
+    A plane at a time: copies of whole cubes in double precision, which
+    the sums need, take longer than the evaluation.
     """
-    weight = np.abs(light)
-    total = weight.sum(axis=0)
-    return np.where(
-        total > 0, (np.nan_to_num(value) * weight).sum(axis=0)
-        / np.where(total > 0, total, 1), np.nan)
+    lights = cubes['surface_brightness']
+    brightness, weights = np.zeros((2, *lights.shape[1:]))
+    sums = {
+        quantity: np.zeros(lights.shape[1:])
+        for quantity in cubes if quantity != 'surface_brightness'}
+    for z, light in enumerate(lights):
+        weight = np.abs(light.astype(float))
+        brightness += light
+        weights += weight
+        for quantity in sums:
+            sums[quantity] += \
+                np.nan_to_num(cubes[quantity][z].astype(float)) * weight
+    dark = ~(weights > 0)
+    return {'surface_brightness': brightness} | {
+        quantity: np.where(dark, np.nan, total / np.where(dark, 1, weights))
+        for quantity, total in sums.items()}
