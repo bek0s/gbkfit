@@ -15,6 +15,7 @@ from typing import Literal, NamedTuple
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import InUse
+from gbkfit_server.workspace.names import run_name
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -154,7 +155,7 @@ def _running_in(
     setup = piece.name if piece is not None and piece.folder == 'setups' \
         else None
     return {
-        _AtWork('run', f'{run.setup} #{run.number}') for run in project.runs()
+        _AtWork('run', run_name(run.setup, run.number)) for run in project.runs()
         if (path in (project.path, run.path) or run.setup == setup)
         and _is_running(run.path)}
 
@@ -173,7 +174,7 @@ def _message(relative: str, at_work: set[_AtWork]) -> str:
     counts = collections.Counter(kind for kind, _ in at_work)
     if counts == dict(run=1):
         [(_, name)] = at_work
-        return f"the run {name} is waiting or running: stop it first"
+        return f"{name} is waiting or running: stop it first"
     busy = ' and '.join(
         f"a {kind}" if counts[kind] == 1 else f"{counts[kind]} {kind}s"
         for kind in ('run', 'preparation') if counts[kind])

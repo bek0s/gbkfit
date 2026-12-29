@@ -49,7 +49,7 @@ def test_what_a_run_is_of_is_kept_while_it_waits(root):
             await server.control.start(A_RUN)
             for path in ('study', SETUP, SECOND):
                 assert said_of(server, path) == (
-                    "the run disk #2 is waiting or running: stop it first")
+                    "disk, run 2 is waiting or running: stop it first")
             assert is_idle(server, FIRST)
             await server.control.resume(FIRST)
             assert not is_idle(server, FIRST)
@@ -66,7 +66,7 @@ def test_what_a_run_of_the_command_line_is_of_is_kept(root):
     writer = write_fit(pathlib.Path(root, FIRST))
     for path in ('study', SETUP, FIRST):
         assert said_of(server, path) == (
-            "the run disk #1 is waiting or running: stop it first")
+            "disk, run 1 is waiting or running: stop it first")
     assert is_idle(server, 'study/data/cube.fits')
     writer.close('complete')
     assert is_idle(server, 'study')

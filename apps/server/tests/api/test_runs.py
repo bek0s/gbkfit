@@ -125,7 +125,7 @@ def test_a_run_has_its_name_as_it_is_asked_for(client, root):
     refused = client.post('/api/v1/runs/study/runs/disk/1/resume')
     assert refused.status_code == 422
     assert refused.json()['detail'] == (
-        "the run disk #1 cannot go on: it never started, or failed before "
+        "disk, run 1 cannot go on: it never started, or failed before "
         "it wrote anything")
 
 
@@ -146,7 +146,7 @@ def test_a_run_that_is_not_there_is_not_found(client, root):
                 json={} if path == '/stop' else None)
         answer = ask('study/runs/thin/disk/77')
         assert answer.status_code == 404
-        assert answer.json()['detail'] == 'no run 77 of thin/disk'
+        assert answer.json()['detail'] == 'thin/disk, run 77 does not exist'
         # Not of the form of a run
         assert ask('study/runs/thin/disk').status_code == 404
 
@@ -237,7 +237,7 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     with gbkfit.outputs.create(str(study / 'runs/disk/4'), 'fit'):
         response = delete('study/runs/disk/4')
     assert response.status_code == 409
-    assert 'disk #4 is waiting or running' in response.json()['detail']
+    assert 'disk, run 4 is waiting or running' in response.json()['detail']
     assert delete('study/runs/disk/4').status_code == 204
 
 
@@ -279,7 +279,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
     with gbkfit.outputs.create(str(path), 'fit'):
         response = pieces.rename(client, 'setups', 'disk', 'thin')
         assert response.json()['type'] == 'in-use'
-        assert 'disk #2 is waiting or running' in response.json()['detail']
+        assert 'disk, run 2 is waiting or running' in response.json()['detail']
         assert pieces.delete(
             client, 'setups', 'disk', with_runs=True).status_code == 409
     # As it was
@@ -304,7 +304,7 @@ def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
     refused = pieces.rename(client, 'setups', 'new', 'other')
     assert refused.json()['type'] == 'in-use'
     assert refused.json()['detail'] == (
-        "the run new #1 is waiting or running: stop it first")
+        "new, run 1 is waiting or running: stop it first")
 
 
 def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root):

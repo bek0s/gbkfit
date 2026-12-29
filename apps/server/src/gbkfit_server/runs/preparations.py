@@ -6,7 +6,6 @@ and do not wait for the fits, which run for hours.
 
 import asyncio
 import dataclasses
-import datetime
 import logging
 import os
 import uuid
@@ -30,7 +29,7 @@ from gbkfit_server.describe.catalogue import PreparationTask
 from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
 from gbkfit_server.errors import InUse, Invalid, NotFound, refusal
 from gbkfit_server.events import Publisher
-from gbkfit_server.model import Model, Options, Problem, Time
+from gbkfit_server.model import Model, Options, Problem, Time, now
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
@@ -212,7 +211,7 @@ class Preparations:
                     id=id_, order=0, project=workspace.relative(project.path),
                     task=request.task, options=request.options,
                     is_preview=request.is_preview, state='queued', files=(),
-                    created=_now(), started=None, ended=None, problem=None,
+                    created=now(), started=None, ended=None, problem=None,
                     log_end=''),
                 Job('preparation', id_, (str(folder), *files),
                     do=partial(self._run, id_), stop=partial(self.stop, id_)),
@@ -304,7 +303,7 @@ class Preparations:
     async def _run(self, id_: str) -> None:
         """Do a preparation to its end, whatever happens."""
         work = self._work(id_)
-        self._change(work, state='running', started=_now())
+        self._change(work, state='running', started=now())
         ended = await work.execution.run()
         if work.execution.is_stopped:
             self._end(work, 'cancelled', log_end=ended.log_end)
@@ -389,7 +388,7 @@ class Preparations:
         """
         if work.written is None:
             self._remove(work)
-        self._change(work, state=state, ended=_now(), **more)
+        self._change(work, state=state, ended=now(), **more)
 
     def _change(self, work: _Work, **changes: Any) -> None:
         """Change what is known of a preparation, and tell it."""
@@ -452,8 +451,3 @@ def _files_of(request: PreparationRequest) -> list[str]:
         leaf.value for key, value in request.options.items()
         if key in types for leaf in config_leaves(value, types[key])
         if leaf.kind == 'file']
-
-
-def _now() -> datetime.datetime:
-    """Return the time now."""
-    return datetime.datetime.now(datetime.UTC)

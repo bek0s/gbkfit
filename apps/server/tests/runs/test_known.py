@@ -218,7 +218,7 @@ def test_the_runs_of_other_tasks_are_left_out(root):
         folder = pathlib.Path(root, 'study/runs/disk')
         gbkfit.outputs.create(str(folder / '1'), 'eval').close()
         assert (await server.runs.of('study')).runs == ()
-        with pytest.raises(NotFound, match='no run 1 of disk'):
+        with pytest.raises(NotFound, match='disk, run 1 does not exist'):
             await server.control.delete(RUN)
         # Its number is taken
         run = await server.control.start(StartRun(

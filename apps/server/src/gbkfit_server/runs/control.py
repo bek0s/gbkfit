@@ -5,7 +5,6 @@ others wait, in the order they were asked for.
 """
 
 import asyncio
-import datetime
 import os
 from collections.abc import Callable
 from functools import partial
@@ -20,6 +19,7 @@ from gbkfit_server.errors import (
     input_errors,
     refusal,
 )
+from gbkfit_server.model import now
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.project_runs import delete_run
 from gbkfit_server.workspace.run_folders import delete_runs, set_paused
@@ -109,7 +109,7 @@ class RunControl:
             self._workspace.check_current(run)
             if (why := known.not_resumed) is not None:
                 raise Invalid(
-                    f"the run {_name(known)} cannot go on: {why}")
+                    f"{known.place.name} cannot go on: {why}")
             await asyncio.to_thread(self._take_up, known)
         self._begin(known)
         return self._runs.told(known)
@@ -192,7 +192,7 @@ class RunControl:
         workspace, place = self._workspace, known.place
         with workspace.writing(place.run):
             if not os.path.isdir(place.path):
-                raise NotFound(f"no run {place.number} of {place.setup}")
+                raise NotFound(f"{place.name} does not exist")
             project = workspace.open_project(place.project)
             self._queue(
                 known, project.piece_file('setups', place.setup), None,
@@ -207,11 +207,11 @@ class RunControl:
         """Make the job of a run of a setup (see Launch)."""
         path = known.place.path
         job = Job(
-            'run', _name(known), (path, setup), do=partial(self._run, known),
+            'run', known.place.name, (path, setup), do=partial(self._run, known),
             stop=partial(self._stop_at_end, known))
         known.queue(Launch(
             job, setup, texts, execution, before=manifest_time(path),
-            asked=_now()))
+            asked=now()))
         self._jobs.add(job)
 
     def _begin(self, known: KnownRun) -> None:
@@ -313,15 +313,5 @@ class RunControl:
             if run.state != 'running':  # It has just ended
                 return
             raise InUse(
-                f"the run {_name(known)} is running on {machine_of(path)}: "
+                f"{known.place.name} is running on {machine_of(path)}: "
                 f"it can be stopped there only") from e
-
-
-def _name(known: KnownRun) -> str:
-    """Return what people call a run by."""
-    return f"{known.place.setup} #{known.place.number}"
-
-
-def _now() -> datetime.datetime:
-    """Return the time now."""
-    return datetime.datetime.now(datetime.UTC)

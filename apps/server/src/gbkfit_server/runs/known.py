@@ -18,6 +18,8 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.background import Repeated
 from gbkfit_server.errors import NotFound
 from gbkfit_server.events import Publisher
+from gbkfit_server.model import now
+from gbkfit_server.workspace.names import run_name, run_name_of
 from gbkfit_server.workspace.run_folders import set_paused
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -118,6 +120,11 @@ class Place(NamedTuple):
     number: int
     path: str
 
+    @property
+    def name(self) -> str:
+        """What people call it."""
+        return run_name(self.setup, self.number)
+
 
 @dataclasses.dataclass(eq=False)
 class Launch:
@@ -217,7 +224,7 @@ class KnownRun:
         """
         launch = self.launch
         assert launch is not None
-        launch.ended = datetime.datetime.now(datetime.UTC)
+        launch.ended = now()
         launch.stage = 'ended' if has_begun else 'broke'
         if ended.problem is not None:
             launch.words = ended.problem
@@ -361,7 +368,7 @@ class KnownRuns:
             else await asyncio.to_thread(self._place_of, run)
         await self._read(known or KnownRun(place))
         if run not in self._runs:
-            raise NotFound(f"no run {place.number} of {place.setup}")
+            raise NotFound(f"{place.name} does not exist")
         return self._runs[run]
 
     def add(self, known: KnownRun) -> None:
@@ -392,7 +399,7 @@ class KnownRuns:
         is_known = self._runs.get(place.run) is known
         if not is_known or known.told is None \
                 or isinstance(known.told, UnreadableRun):
-            raise NotFound(f"no run {place.number} of {place.setup}")
+            raise NotFound(f"{place.name} does not exist")
         return known.told
 
     def forget(self, known: KnownRun) -> None:
@@ -431,11 +438,11 @@ class KnownRuns:
         path = self._workspace.path(run)
         project = self._workspace.project_of(path)
         if project is None:
-            raise NotFound(f"no run '{run}'")
+            raise NotFound(f"{run_name_of(run)} does not exist")
         setup, number = os.path.split(
             os.path.relpath(path, os.path.join(project.path, 'runs')))
         if not number.isdigit():
-            raise NotFound(f"no run '{run}'")
+            raise NotFound(f"{run_name_of(run)} does not exist")
         return Place(
             self._workspace.relative(path),
             self._workspace.relative(project.path), setup, int(number), path)

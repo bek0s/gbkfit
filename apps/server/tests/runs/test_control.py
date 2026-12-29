@@ -284,7 +284,7 @@ def test_the_name_of_a_run_deleted_is_used_again(root, fits):
             await until(lambda: len(fits.processes) == 2)
             fits.processes[-1].write()
             await reach(server, {FIRST: 'running'})
-            with pytest.raises(NotFound, match='no run 1 of disk'):
+            with pytest.raises(NotFound, match='disk, run 1 does not exist'):
                 await server.control.start(asked('one'))
             return first, second
 
