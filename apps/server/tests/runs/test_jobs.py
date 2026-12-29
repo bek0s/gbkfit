@@ -63,30 +63,6 @@ def test_a_job_whose_process_is_killed_says_so(root, setup):
         "fitting\nkilled by the system (SIGKILL): most often, out of memory")
 
 
-def test_data_are_prepared_beside_a_running_fit(root, setup):
-    async def run():
-        server = Server(root, HeldExecutor())
-        fit = dict(config=setup)
-        prep = dict(output_dir='study/data')
-        async with server.running():
-            jobs = [
-                server.jobs.submit(task, options) for task, options in [
-                    ('fit', fit), ('fit', fit),
-                    ('prep_pixel_brightness', prep),
-                    ('prep_pixel_brightness', prep)]]
-            await asyncio.sleep(0.1)
-            before = [job.state for job in jobs]
-            # The next fit starts as the first ends, not as prep does
-            server.jobs.stop(jobs[2].id)
-            await asyncio.sleep(0.1)
-            after = [job.state for job in jobs]
-        return before, after
-
-    before, after = asyncio.run(run())
-    assert before == ['running', 'queued', 'running', 'queued']
-    assert after == ['running', 'queued', 'stopped', 'running']
-
-
 @pytest.mark.parametrize('closes', [False, True])
 def test_a_job_that_starts_is_stopped(root, setup, closes):
     # By the user, or as the server closes, before it has a process

@@ -35,6 +35,11 @@ from gbkfit_server.rendering.pool import (
 )
 from gbkfit_server.runs.executor import Executor
 from gbkfit_server.runs.jobs import JobChanged, Jobs
+from gbkfit_server.runs.preparations import (
+    Preparation,
+    PreparationChanged,
+    Preparations,
+)
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.runs.watch import (
     RunReported,
@@ -83,13 +88,14 @@ class Snapshot(Model):
     type: Literal['snapshot'] = 'snapshot'
     server: ServerIdentity
     renders: tuple[Render, ...]
+    preparations: tuple[Preparation, ...]
     preferences: Preferences | None
     """null: their file cannot be read, and `/preferences` says why."""
 
 
 type ServerEvent = Annotated[
-    Snapshot | RenderChanged | JobChanged | RunStatusChanged | RunReported
-    | PreferencesChanged,
+    Snapshot | RenderChanged | PreparationChanged | JobChanged
+    | RunStatusChanged | RunReported | PreferencesChanged,
     Field(discriminator='type')]
 
 
@@ -103,7 +109,7 @@ class Server:
     root : str
         The folder (see Workspace).
     executor : Executor
-        What runs the jobs.
+        What runs the jobs and the preparations.
     preferences : PreferencesFile, optional
         The preferences of the user; by default those in their folder
         (see PreferencesFile).
@@ -118,6 +124,7 @@ class Server:
     workspace : Workspace
     events : Events
     jobs : Jobs
+    preparations : Preparations
     runs : RunWatch
     views : Views
     responses : Responses
@@ -144,6 +151,8 @@ class Server:
         self.workspace = Workspace(root)
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
+        self.preparations = Preparations(
+            self.workspace, executor, self.events)
         self.runs = RunWatch(self.workspace, self.jobs, self.events)
         self.views = Views(self.workspace, limits.cube_bytes)
         self.responses = Responses(self.workspace)
@@ -187,7 +196,7 @@ class Server:
             preferences = None
         return Snapshot(
             server=self.identity(pages), renders=self.renders.running(),
-            preferences=preferences)
+            preparations=self.preparations.all(), preferences=preferences)
 
     def _pictures_driver(self) -> dict[str, Any] | None:
         """
@@ -207,14 +216,16 @@ class Server:
     async def running(self) -> AsyncGenerator[None]:
         """
         In the block, run what works beside the requests: what renders,
-        the jobs, what follows the runs, and what releases what nothing
-        uses. Each ends with the block, the last first, even if another
-        fails to.
+        the jobs, the preparations, what follows the runs, and what
+        releases what nothing uses. Each ends with the block, the last
+        first, even if another fails to.
         """
         async with contextlib.AsyncExitStack() as stack:
-            for part in (self.renders, self.runs, self.jobs, Repeated(
-                    self._release, self._limits.look,
-                    "releasing what nothing uses")):
+            for part in (
+                    self.renders, self.runs, self.preparations, self.jobs,
+                    Repeated(
+                        self._release, self._limits.look,
+                        "releasing what nothing uses")):
                 await stack.enter_async_context(part)
             yield
 

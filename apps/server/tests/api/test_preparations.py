@@ -1,0 +1,222 @@
+"""The preparations of files of data for a project."""
+
+import os
+import pathlib
+import time
+
+import numpy as np
+import pytest
+from astropy.io import fits
+
+from gbkfit_server.describe.data_files import PreparedFiles
+
+from builders import SKY_REFERENCES
+
+
+IMAGE = fits.Header(dict(
+    CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+    CDELT2=1 / 3600) | SKY_REFERENCES)
+CUBE = fits.Header(dict(IMAGE) | dict(
+    CTYPE3='VRAD', CDELT3=10000, CUNIT3='m/s', CRVAL3=0, CRPIX3=1))
+
+
+def options_of(**given):
+    """The options of a task of prep, all that a client gives."""
+    return dict(
+        file_e=None, file_m=None, roi_spat=None, clip_min=None,
+        clip_max=None, ccl_lcount=None, ccl_pcount=None, ccl_lratio=None,
+        sclip_sigma=None, sclip_iters=5, minify=False, nanpad=None,
+        dtype='float32') | given
+
+
+@pytest.fixture
+def folder(root):
+    """The folder of the data of the project."""
+    return pathlib.Path(root, 'study/data')
+
+
+@pytest.fixture
+def prepare(client, server):
+    """What prepares files over HTTP, and returns how that ended."""
+    def prepare(task, options, **more):
+        response = client.post('/api/v1/preparations', json=dict(
+            request_id=str(len(server.preparations.all())), project='study',
+            task=task, options=options, **more))
+        assert response.status_code == 201, response.json()
+        id_ = response.json()['id']
+        for _ in range(600):
+            [found] = [
+                one for one in server.preparations.all() if one.id == id_]
+            if found.ended is not None:
+                return found
+            time.sleep(0.1)
+        raise AssertionError(f"{task} does not end")
+    return prepare
+
+
+def test_a_preview_is_kept_and_its_preparation_recorded(
+        client, root, folder, prepare):
+    fits.writeto(
+        folder / 'image.fits',
+        np.arange(12, dtype=np.float32).reshape(3, 4), IMAGE)
+    done = prepare('prep_pixel_brightness', options_of(
+        file_d='study/data/image.fits', roi_spat=[1, 3, 0, 3]),
+        is_preview=True)
+    assert done.state == 'complete' and done.is_preview
+    # Its files stay apart, out of the listing of the folder
+    [files] = done.files
+    assert files.data.startswith('study/data/.prep-')
+    assert fits.getdata(pathlib.Path(root, files.data)).shape == (3, 2)
+    assert [f['name'] for f in client.get(
+        '/api/v1/folders/study/data').json()['files']] == ['image.fits']
+    kept = client.post(f'/api/v1/preparations/{done.id}/keep').json()
+    assert not kept['is_preview']
+    assert kept['order'] > done.order
+    assert kept['files'] == [dict(
+        data='study/data/prep_image.fits', error=None, mask=None,
+        footprint=None)]
+    assert not pathlib.Path(root, files.data).exists()
+    # Kept once
+    assert client.post(
+        f'/api/v1/preparations/{done.id}/keep').status_code == 422
+    record = client.get(
+        '/api/v1/preparations/study/data/prep_image.fits').json()
+    assert record['task'] == 'prep_pixel_brightness'
+    assert record['options']['file_d'] == 'study/data/image.fits'
+    assert record['options']['roi_spat'] == [1, 3, 0, 3]
+    assert 'output_dir' not in record['options']
+    assert record['files'] == dict(file_d='study/data/prep_image.fits')
+    assert client.get(
+        '/api/v1/preparations/study/data/image.fits').json() is None
+    # The record follows the project as it moves
+    client.patch('/api/v1/projects/study', json=dict(path='moved'))
+    record = client.get(
+        '/api/v1/preparations/moved/data/prep_image.fits').json()
+    assert record['options']['file_d'] == 'moved/data/image.fits'
+
+
+def test_previews_not_kept_are_removed_as_newer_ones_end(
+        client, server, root, folder, prepare):
+    fits.writeto(folder / 'image.fits', np.ones((3, 4), np.float32), IMAGE)
+    done = [
+        prepare('prep_pixel_brightness', options_of(
+            file_d='study/data/image.fits', clip_min=clip), is_preview=True)
+        for clip in range(4)]
+    files = [pathlib.Path(root, one.files[0].data) for one in done]
+    assert [file.exists() for file in files] == [False, True, True, True]
+    assert server.preparations.all()[0].files == ()
+    assert client.post(
+        f'/api/v1/preparations/{done[0].id}/keep').status_code == 422
+
+
+def test_a_cube_is_prepared_into_the_project(client, folder, prepare):
+    values = np.full((5, 3, 4), -1, np.float32)
+    values[2] = 1
+    fits.HDUList([fits.PrimaryHDU(values, CUBE), fits.ImageHDU(
+        np.ones_like(values), name='STAT')]).writeto(folder / 'cube.fits')
+
+    def files_of(clip_min):
+        done = prepare('prep_pixel_spectra', options_of(
+            file_d='study/data/cube.fits',
+            file_e=dict(file='study/data/cube.fits', hdu='STAT'),
+            error_kind='variance', roi_spec=None, clip_min=clip_min,
+            sclip_iters=None))
+        assert done.state == 'complete', done.log_end
+        [files] = done.files
+        return files
+    assert files_of(0) == PreparedFiles(
+        data='study/data/prep_cube.fits',
+        error='study/data/prep_cube_error.fits', mask=None, footprint=None)
+    prepared = fits.getdata(folder / 'prep_cube.fits')
+    assert np.isnan(prepared[0]).all() and (prepared[2] == 1).all()
+    # Prepared again, the same files are kept; others are numbered
+    assert files_of(0).data == 'study/data/prep_cube.fits'
+    assert files_of(None).data == 'study/data/prep_cube-2.fits'
+    assert sorted(os.listdir(folder)) == [
+        'cube.fits', 'prep_cube-2.fits', 'prep_cube-2.json',
+        'prep_cube.fits', 'prep_cube.json', 'prep_cube_error-2.fits',
+        'prep_cube_error.fits']
+    # How each was prepared is recorded
+    record = client.get(
+        '/api/v1/preparations/study/data/prep_cube-2.fits').json()
+    assert record['options']['clip_min'] is None
+    assert record['options']['file_e'] == dict(
+        file='study/data/cube.fits', hdu='STAT')
+    assert record['files'] == dict(
+        file_d='study/data/prep_cube-2.fits',
+        file_e='study/data/prep_cube_error-2.fits')
+    # Its record goes with it, and names no file in use
+    assert client.delete(
+        '/api/v1/data/study/data/prep_cube-2.fits').status_code == 204
+    assert not (folder / 'prep_cube-2.json').exists()
+    assert client.delete(
+        '/api/v1/data/study/data/cube.fits').status_code == 204
+
+
+def test_a_flux_map_is_prepared_into_the_project(folder, prepare):
+    fits.writeto(
+        folder / 'image.fits',
+        np.arange(12, dtype=np.float32).reshape(3, 4), IMAGE)
+    done = prepare('prep_pixel_brightness', options_of(
+        file_d='study/data/image.fits', roi_spat=[1, 3, 0, 3], clip_min=2))
+    assert done.state == 'complete', done.log_end
+    assert done.files[0].data == 'study/data/prep_image.fits'
+    prepared = fits.getdata(folder / 'prep_image.fits')
+    assert prepared.shape == (3, 2) and np.isnan(prepared[0, 0])
+    assert prepared[2, 1] == 10
+
+
+def test_moment_maps_are_prepared_with_one_mask(client, folder, prepare):
+    velocity = np.full((4, 5), 100, np.float32)
+    velocity[0, 0] = np.nan
+    velocity[3, 4] = 900
+    fits.writeto(folder / 'mom0.fits', np.ones((4, 5), np.float32), IMAGE)
+    fits.HDUList([fits.PrimaryHDU(velocity, IMAGE), fits.ImageHDU(
+        np.ones_like(velocity), name='ERR')]).writeto(folder / 'mom1.fits')
+    done = prepare('prep_pixel_moments', options_of(
+        file_d=['study/data/mom0.fits', 'study/data/mom1.fits'],
+        file_e=[None, dict(file='study/data/mom1.fits', hdu='ERR')],
+        clip_max=[None, 500], sclip_sigma=[None, None]))
+    assert done.state == 'complete', done.log_end
+    assert done.files == (
+        PreparedFiles(
+            data='study/data/prep_mom0.fits', error=None, mask=None,
+            footprint=None),
+        PreparedFiles(
+            data='study/data/prep_mom1.fits',
+            error='study/data/prep_mom1_error.fits', mask=None,
+            footprint=None))
+    for name in ['prep_mom0.fits', 'prep_mom1.fits']:
+        record = client.get(f'/api/v1/preparations/study/data/{name}').json()
+        assert record['files'] == dict(
+            file_d=['study/data/prep_mom0.fits', 'study/data/prep_mom1.fits'],
+            file_e=[None, 'study/data/prep_mom1_error.fits'])
+    # A pixel left out of one map, as NaN or out of its range, is left
+    # out of all
+    prepared = fits.getdata(folder / 'prep_mom0.fits')
+    assert np.isnan(prepared[0, 0]) and np.isnan(prepared[3, 4])
+    assert np.isfinite(prepared).sum() == 18
+
+
+def test_what_is_wrong_with_a_preparation_is_said(client, prepare):
+    # An option that is not valid, before it starts
+    def refused(**given):
+        response = client.post('/api/v1/preparations', json=dict(
+            request_id='one', project='study', task='prep_pixel_brightness')
+            | given)
+        assert response.status_code == 422
+        return response.json()['detail']
+    assert 'out of the workspace' in refused(
+        options=dict(file_d='../out.fits'))
+    # Of moment maps, a list
+    assert refused(
+        task='prep_pixel_moments',
+        options=dict(file_d='study/data/mom0.fits')).startswith(
+            'file_d: must be of type Sequence')
+    # What only its task finds, in its words
+    done = prepare('prep_pixel_brightness', options_of(
+        file_d='study/data/missing.fits'))
+    assert done.state == 'failed'
+    assert 'missing.fits' in done.problem
+    assert done.problem in done.log_end
+    assert client.post('/api/v1/preparations/none/stop').status_code == 404

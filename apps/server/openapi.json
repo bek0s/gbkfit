@@ -1001,46 +1001,6 @@
         }
       }
     },
-    "/jobs/{id_}/keep": {
-      "post": {
-        "summary": "Keep Job",
-        "description": "Keep the files of a preview of prep into the folder of its\noutput_dir (see JobRequest); the job then gives the files kept.",
-        "operationId": "keep_job",
-        "parameters": [
-          {
-            "name": "id_",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Id "
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/jobs/{id_}/stop": {
       "post": {
         "summary": "Stop Job",
@@ -1818,6 +1778,118 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparations": {
+      "post": {
+        "summary": "Start Preparation",
+        "description": "Prepare files of data for a project, as soon as those asked for\nbefore are: the events tell how it goes. They are kept as imported\nfiles are (an identical file is used again, and a name that is taken\ngets a number), with the record of how they were prepared.",
+        "operationId": "start_preparation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreparationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preparation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparations/{id}/keep": {
+      "post": {
+        "summary": "Keep Preparation",
+        "description": "Keep the files of a preview; return it with the files kept.",
+        "operationId": "keep_preparation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preparation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparations/{id}/stop": {
+      "post": {
+        "summary": "Stop Preparation",
+        "description": "Cancel a preparation, unless it has ended.",
+        "operationId": "stop_preparation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "default": {
             "description": "Why it was not done",
@@ -6270,7 +6342,7 @@
           "job"
         ],
         "title": "JobChanged",
-        "description": "The state of a job changed, or its files."
+        "description": "The state of a job changed."
       },
       "JobInfo": {
         "properties": {
@@ -6290,10 +6362,6 @@
           "created": {
             "type": "string",
             "title": "Created"
-          },
-          "preview": {
-            "type": "boolean",
-            "title": "Preview"
           },
           "state": {
             "type": "string",
@@ -6317,37 +6385,6 @@
               }
             ],
             "title": "Run"
-          },
-          "files": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "type": "array"
-                    }
-                  ]
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Files"
           },
           "started": {
             "anyOf": [
@@ -6393,17 +6430,15 @@
           "task",
           "options",
           "created",
-          "preview",
           "state",
           "run",
-          "files",
           "started",
           "ended",
           "status",
           "output"
         ],
         "title": "JobInfo",
-        "description": "A job: its id, task and options, whether it is a preview of prep not\nkept, its state, its run, the files that a job of prep prepared (by\nthe options of their files, e.g. file_d; of moment maps, a list, one\nfor each map, None for a file not prepared; none for a preview\nremoved), when it was created, started and ended, the exit status\nof its process, and the end of its log."
+        "description": "A job: its id, task and options, its state, its run, when it was\ncreated, started and ended, the exit status of its process, and the\nend of its log."
       },
       "JobRequest": {
         "properties": {
@@ -6412,10 +6447,7 @@
             "enum": [
               "eval",
               "fit",
-              "resume",
-              "prep_pixel_brightness",
-              "prep_pixel_spectra",
-              "prep_pixel_moments"
+              "resume"
             ],
             "title": "Task"
           },
@@ -6424,11 +6456,6 @@
             "type": "object",
             "title": "Options",
             "default": {}
-          },
-          "preview": {
-            "type": "boolean",
-            "title": "Preview",
-            "default": false
           }
         },
         "type": "object",
@@ -6436,7 +6463,7 @@
           "task"
         ],
         "title": "JobRequest",
-        "description": "A job to run: its task, and the options of the task\n(see gbkfit.tasks), with their paths relative to the workspace. eval\nand fit need a configuration ('config'), and write their run in the\nruns of its setup, unless they give its folder ('output_dir');\nresume needs the folder of the run of the fit ('output_dir'); prep\nneeds the folder of the prepared files ('output_dir'), where they\nare kept as imported files are (an identical file is reused; a name\ntaken is numbered), and how they were prepared is recorded\n(see PreparationInfo). A job of prep can be a preview: its files\nstay apart, to be looked at, until kept (POST /jobs/{id}/keep);\npreviews not kept are removed in time."
+        "description": "A job to run: its task, and the options of the task\n(see gbkfit.tasks), with their paths relative to the workspace. eval\nand fit need a configuration ('config'), and write their run in the\nruns of its setup, unless they give its folder ('output_dir');\nresume needs the folder of the run of the fit ('output_dir')."
       },
       "LSFRequest": {
         "properties": {
@@ -8254,6 +8281,135 @@
         "title": "PreferencesChanged",
         "description": "The event of preferences set, by any client."
       },
+      "Preparation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Raised as it changes."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "task": {
+            "$ref": "#/components/schemas/PreparationTask"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "is_preview": {
+            "type": "boolean",
+            "title": "Is Preview",
+            "description": "Its files wait to be kept, and go as those of newer ones end."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "complete",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PreparedFiles"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "One for each map; none before it ends, and of a preview gone."
+          },
+          "created": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not yet."
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not yet."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it failed; null: it did not."
+          },
+          "log_end": {
+            "type": "string",
+            "title": "Log End",
+            "description": "The last lines of what it wrote."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "order",
+          "project",
+          "task",
+          "options",
+          "is_preview",
+          "state",
+          "files",
+          "created",
+          "started",
+          "ended",
+          "problem",
+          "log_end"
+        ],
+        "title": "Preparation",
+        "description": "Files of data that are prepared for a project."
+      },
+      "PreparationChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "preparation",
+            "title": "Type",
+            "default": "preparation"
+          },
+          "preparation": {
+            "$ref": "#/components/schemas/Preparation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "preparation"
+        ],
+        "title": "PreparationChanged",
+        "description": "A preparation began, changed its state, or was kept."
+      },
       "PreparationInfo": {
         "properties": {
           "task": {
@@ -8303,6 +8459,102 @@
         ],
         "title": "PreparationInfo",
         "description": "How a file of data was prepared, by a job of prep or the command\nline (see gbkfit.tasks.prep.Preparation): the task, its options\n(their files: a path, or {file, hdu}; of moment maps, lists), the\nfiles it prepared (by the options of their files, as those of a\njob), with their paths relative to the workspace, and when\n(ISO 8601, UTC)."
+      },
+      "PreparationRequest": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "Made by the client: sent twice, they are prepared once."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "task": {
+            "$ref": "#/components/schemas/PreparationTask"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Of the task, but its output folder; files in the workspace."
+          },
+          "is_preview": {
+            "type": "boolean",
+            "title": "Is Preview",
+            "description": "The files stay apart, to be looked at, until they are kept.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "project",
+          "task",
+          "options"
+        ],
+        "title": "PreparationRequest",
+        "description": "Files of data to prepare for a project, into its folder data."
+      },
+      "PreparationTask": {
+        "type": "string",
+        "enum": [
+          "prep_pixel_brightness",
+          "prep_pixel_spectra",
+          "prep_pixel_moments"
+        ]
+      },
+      "PreparedFiles": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "null: not made."
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask"
+          },
+          "footprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "error",
+          "mask",
+          "footprint"
+        ],
+        "title": "PreparedFiles",
+        "description": "The files that prep wrote of a file of data (see gbkfit)."
       },
       "Problem": {
         "properties": {
@@ -9090,6 +9342,9 @@
             "$ref": "#/components/schemas/RenderChanged"
           },
           {
+            "$ref": "#/components/schemas/PreparationChanged"
+          },
+          {
             "$ref": "#/components/schemas/JobChanged"
           },
           {
@@ -9107,6 +9362,7 @@
           "mapping": {
             "job": "#/components/schemas/JobChanged",
             "preferences": "#/components/schemas/PreferencesChanged",
+            "preparation": "#/components/schemas/PreparationChanged",
             "render": "#/components/schemas/RenderChanged",
             "report": "#/components/schemas/RunReported",
             "run-status": "#/components/schemas/RunStatusChanged",
@@ -9578,6 +9834,13 @@
             "type": "array",
             "title": "Renders"
           },
+          "preparations": {
+            "items": {
+              "$ref": "#/components/schemas/Preparation"
+            },
+            "type": "array",
+            "title": "Preparations"
+          },
           "preferences": {
             "anyOf": [
               {
@@ -9596,6 +9859,7 @@
           "type",
           "server",
           "renders",
+          "preparations",
           "preferences"
         ],
         "title": "Snapshot",

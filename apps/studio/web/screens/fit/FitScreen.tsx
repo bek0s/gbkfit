@@ -144,7 +144,6 @@ export function FitScreen({ name }: { name: string }) {
     const job = await submit.mutateAsync({
       task: 'fit',
       options: { config: path },
-      preview: false,
     });
     setAwaited(job.id);
     showRun(null);

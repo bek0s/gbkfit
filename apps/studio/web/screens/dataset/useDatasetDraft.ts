@@ -1,7 +1,8 @@
 // The hooks of the dataset screen: a draft resolved against the server's
 // descriptions of its files, its problems, a draft as the user edits it
-// (with its history), and a job of prep that the screen follows.
+// (with its history), and the preparation of its files.
 import { useDebouncedValue } from '@mantine/hooks';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   arraysOf,
@@ -32,15 +33,16 @@ import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { useHistory } from '@/features/drafts/useHistory';
-import type { ArrayInfo } from '@/shared/api/contract';
+import { call } from '@/shared/api/client';
+import type { ArrayInfo, Preparation, PreparationRequest } from '@/shared/api/contract';
 import {
   useDatasetCheck,
   useDatasetValuesCheck,
   useDescriptions,
-  useJob,
-  useSubmitJob,
   type Reading,
 } from '@/shared/api/queries';
+import { preparationsQuery } from '@/shared/api/streamed';
+import { newId } from '@/shared/lib/ids';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
 
@@ -278,28 +280,32 @@ export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolve
   }, [key, found, spectral, edits]);
 }
 
-// A job of prep that the screen starts and follows: the request it ran
-// (to tell whether it is still that of the edits), and the job; of the
-// data it was started for (see dataKey): of other data, none
-export function usePrepJob(of: string) {
-  const submit = useSubmitJob();
-  const [begun, setStarted] = useState<{ id: string; key: string; of: string } | null>(null);
+// The files that the screen prepares: the request (to tell whether it is
+// still that of the edits), and how it goes, as the events tell; of the data
+// it was started for (see dataKey): of other data, none
+export function usePreparing(project: string, of: string) {
+  const start = useMutation({
+    mutationFn: (body: PreparationRequest) => call('post', '/preparations', { body }),
+  });
+  const [begun, setBegun] = useState<{ first: Preparation; key: string; of: string } | null>(null);
   const started = begun?.of === of ? begun : null;
-  const job = useJob(started?.id ?? null).data;
-  const start = (request: PrepRequest, preview: boolean) => {
+  const now = useQuery(preparationsQuery).data?.find(({ id }) => id === started?.first.id);
+  // (what the server answered can be here before what it tells)
+  const preparation = now ?? started?.first;
+  const prepare = (request: PrepRequest, isPreview: boolean) => {
     const key = requestKey(request);
-    submit.mutate(
-      { task: request.task, options: request.options, preview },
-      { onSuccess: (submitted) => setStarted({ id: submitted.id, key, of }) },
+    start.mutate(
+      { ...request, request_id: newId(), project, is_preview: isPreview },
+      { onSuccess: (first) => setBegun({ first, key, of }) },
     );
   };
-  const running = submit.isPending || job?.state === 'queued' || job?.state === 'running';
   return {
-    start,
-    job,
+    prepare,
+    preparation,
     key: started?.key ?? null,
-    running,
-    error: submit.error?.message ?? (job?.state === 'failed' ? lastLines(job.output, 6) : null),
+    running: start.isPending || preparation?.state === 'queued' || preparation?.state === 'running',
+    error:
+      start.error?.message ?? (preparation?.state === 'failed' ? lastWords(preparation, 6) : null),
   };
 }
 
@@ -307,6 +313,8 @@ export function requestKey(request: PrepRequest): string {
   return JSON.stringify(request);
 }
 
-function lastLines(text: string, count: number): string {
-  return text.trimEnd().split('\n').slice(-count).join('\n');
+// The last lines of what a preparation that failed wrote, and why it did
+function lastWords({ log_end: log, problem }: Preparation, count: number): string {
+  const text = problem === null || log.includes(problem) ? log : `${log}\n${problem}`;
+  return text.trim().split('\n').slice(-count).join('\n');
 }

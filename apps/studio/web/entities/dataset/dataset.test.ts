@@ -135,7 +135,7 @@ describe('a map that nothing is given of', () => {
       type: 'pixel_moments',
       moment1: { data: { file: 'v.fits', hdu: 'PRIMARY' } },
     });
-    expect(prepRequest(resolved, 'p').options).toMatchObject({ file_d: ['p/v.fits'] });
+    expect(prepRequest(resolved).options).toMatchObject({ file_d: ['p/v.fits'] });
   });
   it('is one problem of them all while none has', () => {
     expect(problemsOf(resolve('moments', draft(EMPTY_ITEM), files))).toEqual([
@@ -212,7 +212,7 @@ describe('a draft prepared and edited again', () => {
         minify: true,
       },
     };
-    const request = prepRequest(resolve('cube', draft, files), 'p');
+    const request = prepRequest(resolve('cube', draft, files));
     expect(request.options).toMatchObject({
       roi_spat: [2, 31, 0, 30],
       roi_spec: [5, 15],
@@ -220,12 +220,16 @@ describe('a draft prepared and edited again', () => {
       error_kind: 'variance',
       spectral: { convention: 'radio', medium: 'air' },
     });
-    const prepared = { file_d: 'p/data/prep_cube.fits', file_e: 'p/data/prep_cube_error.fits' };
-    const dataset = preparedOptions(resolve('cube', draft, files), prepared, 'p');
+    const [data, error] = ['p/data/prep_cube.fits', 'p/data/prep_cube_error.fits'];
+    const dataset = preparedOptions(
+      resolve('cube', draft, files),
+      [{ data, error, mask: null, footprint: null }],
+      'p',
+    );
     const again = draftOfPreparation(
       KIND.cube,
       dataset,
-      { ...request, files: prepared, time: '' },
+      { ...request, files: { file_d: data, file_e: error }, time: '' },
       'p',
     );
     expect(again.items.cube.files).toEqual({
@@ -249,14 +253,18 @@ describe('a draft prepared and edited again', () => {
       spectral: NO_SPECTRAL,
       edits: { ...NO_EDITS, values: { moment1: { below: '', above: '300', sigma: '' } } },
     };
-    const request = prepRequest(resolve('moments', draft, files), '.');
+    const request = prepRequest(resolve('moments', draft, files));
     expect(request.options).toMatchObject({
       file_d: ['data/m0.fits', 'data/m1.fits'],
       clip_max: [null, 300],
       clip_min: null,
     });
-    const prepared = { file_d: ['data/prep_m0.fits', 'data/prep_m1.fits'] };
-    const dataset = preparedOptions(resolve('moments', draft, files), prepared, '.');
+    const prepared = ['data/prep_m0.fits', 'data/prep_m1.fits'];
+    const dataset = preparedOptions(
+      resolve('moments', draft, files),
+      prepared.map((data) => ({ data, error: null, mask: null, footprint: null })),
+      '.',
+    );
     expect(dataset).toEqual({
       type: 'pixel_moments',
       moment0: { data: 'data/prep_m0.fits' },
@@ -265,7 +273,7 @@ describe('a draft prepared and edited again', () => {
     const again = draftOfPreparation(
       KIND.moments,
       dataset,
-      { ...request, files: prepared, time: '' },
+      { ...request, files: { file_d: prepared }, time: '' },
       '.',
     );
     expect(again.items.moment1.files.data?.file).toBe('data/m1.fits');
@@ -420,7 +428,7 @@ describe('the plane of an array of several images', () => {
       moment1: { data: map('GVEL'), error: map('GVEL_IVAR'), mask: map('GVEL_MASK') },
     });
     expect(draftOfDataset(KIND.moments, options, '.').items.moment1.files).toEqual(files(2));
-    expect(prepRequest(resolved, '.').options).toMatchObject({
+    expect(prepRequest(resolved).options).toMatchObject({
       file_d: [map('GVEL')],
       file_e: [map('GVEL_IVAR')],
       file_m: [map('GVEL_MASK')],

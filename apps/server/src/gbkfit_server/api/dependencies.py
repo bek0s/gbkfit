@@ -21,6 +21,7 @@ __all__ = [
     'PagesDep',
     'ReadingDep',
     'ServerDep',
+    'busy_in',
     'check_idle'
 ]
 
@@ -83,9 +84,17 @@ def _reading(
 ReadingDep = Annotated[Reading, Depends(_reading)]
 
 
+def busy_in(server: Server, path: str) -> int:
+    """
+    Return how many jobs and preparations of a folder, or of a file, are
+    queued or running.
+    """
+    return len(server.jobs.busy(path)) + server.preparations.busy(path)
+
+
 def check_idle(server: Server, path: str) -> None:
-    """Raise InUse if jobs of a folder are queued or running."""
-    if busy := server.jobs.busy(path):
+    """Raise InUse if any is (see busy_in)."""
+    if busy := busy_in(server, path):
         raise InUse(
-            f"'{path}' has {len(busy)} job(s) queued or running; stop them "
+            f"'{path}' has {busy} job(s) queued or running; stop them "
             f"first")

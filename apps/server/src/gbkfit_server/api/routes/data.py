@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel
 
-from gbkfit_server.api.dependencies import ReadingDep, ServerDep
+from gbkfit_server.api.dependencies import ReadingDep, ServerDep, busy_in
 from gbkfit_server.describe.data_files import (
     ArrayInfo,
     HeaderInfo,
@@ -110,6 +110,6 @@ def delete_data(server: ServerDep, path: str) -> None:
     Delete a file of data of a project (of its folder data), unless the
     project names it (a piece, a setup or a run) or a job uses it.
     """
-    if server.jobs.busy(path):
+    if busy_in(server, path):
         raise InUse(f"'{path}' is in use by a job")
     data.delete_data(server.workspace, path)

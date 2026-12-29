@@ -59,7 +59,9 @@ def requests_of_projects():
     Yield the path and a request of each route whose request names the
     project it works in: one that does not exist.
     """
-    given = dict(project='gone', family='psf', path='study/params/disk.yaml')
+    given = dict(
+        project='gone', family='psf', path='study/params/disk.yaml',
+        task='prep_pixel_brightness', options={})
     contract = openapi()
     for path, route in contract['paths'].items():
         content = route.get('post', {}).get('requestBody', {}).get(

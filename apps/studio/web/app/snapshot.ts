@@ -20,6 +20,8 @@ export function after(now: Snapshot | null, event: ServerEvent): Snapshot | null
         ...now,
         renders: withOne(now.renders, event.render, event.render.state === 'running'),
       };
+    case 'preparation':
+      return { ...now, preparations: withOne(now.preparations, event.preparation, true) };
     case 'preferences':
       return { ...now, preferences: event.preferences };
     default:

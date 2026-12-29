@@ -90,7 +90,7 @@ export function useResume(
   const canGoOn = useCanGoOn(ended ? run : null, products);
   if (!canGoOn || run === null) return null;
   return {
-    onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }),
+    onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run } }),
     isPending: submit.isPending,
     error: submit.error,
   };

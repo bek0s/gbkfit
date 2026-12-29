@@ -5,7 +5,7 @@ arrays, and what a dataset of them needs given.
 
 import functools
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, Literal, cast
 
 import numpy as np
@@ -13,9 +13,10 @@ from pydantic import BaseModel
 
 import gbkfit.grid
 import gbkfit.io
+import gbkfit.tasks.prep
 import gbkfit.units
 from gbkfit_server.errors import Invalid, NotFound
-from gbkfit_server.model import Problem
+from gbkfit_server.model import Model, Problem
 from gbkfit_server.workspace.workspace import DATA_FILES, Workspace
 
 from .catalogue import rest_text
@@ -26,7 +27,9 @@ __all__ = [
     'ArrayProblem',
     'ChannelVelocities',
     'HeaderInfo',
+    'PreparedFiles',
     'describe_data',
+    'prepared_files',
     'read_header'
 ]
 
@@ -110,12 +113,45 @@ class ArrayInfo(BaseModel):
     planes: list[str] = []
 
 
+class PreparedFiles(Model):
+    """The files that prep wrote of a file of data (see gbkfit)."""
+    data: str
+    error: str | None
+    """null: not made."""
+    mask: str | None
+    footprint: str | None
+
+
 class HeaderInfo(BaseModel):
     """
     The header of an array (an HDU) of a file of data, as it is in the
     file: its cards, as lines of text.
     """
     cards: list[str]
+
+
+def prepared_files(
+        files: gbkfit.tasks.prep.PreparedFiles,
+        name: Callable[[str], str] = str
+) -> tuple[PreparedFiles, ...]:
+    """
+    Return the files that a task of prep wrote, as it returned them, by
+    what names their paths: those of each map, or of the one array.
+    """
+    maps = files['file_d']
+    nmaps = len(maps) if isinstance(maps, list) else 1
+
+    def of(option: str, index: int) -> str | None:
+        file = files.get(option)
+        if isinstance(file, list):
+            file = file[index]
+        return None if file is None else name(file)
+
+    return tuple(
+        PreparedFiles(
+            data=data, error=of('file_e', i), mask=of('file_m', i),
+            footprint=of('file_f', i))
+        for i in range(nmaps) if (data := of('file_d', i)) is not None)
 
 
 def describe_data(

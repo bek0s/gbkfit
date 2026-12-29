@@ -7,7 +7,7 @@ import { tokenUrl } from '@/shared/api/client';
 import type { ServerEvent, Snapshot } from '@/shared/api/contract';
 import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
 import { keys, type RunningRun } from '@/shared/api/queries';
-import { rendersQuery } from '@/shared/api/streamed';
+import { preparationsQuery, rendersQuery } from '@/shared/api/streamed';
 import { after, type Connection, type StreamMessage } from './snapshot';
 
 /** Follow the events; returns how the connection is (null: not known yet). */
@@ -33,6 +33,7 @@ export function useStream(): Connection | null {
 function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null): Snapshot | null {
   const now = after(before, event);
   client.setQueryData(rendersQuery.queryKey, now?.renders);
+  client.setQueryData(preparationsQuery.queryKey, now?.preparations);
   switch (event.type) {
     case 'snapshot':
       // (a server started anew: what the page shows, and the page itself,

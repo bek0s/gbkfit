@@ -1,7 +1,6 @@
 """The routes of the datasets of projects: checked and drawn."""
 
 import pathlib
-import time
 
 import numpy as np
 import pytest
@@ -153,19 +152,6 @@ def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
     assert client.post(
         '/api/v1/datasets/map',
         json=request | dict(item='moment0')).status_code == 422
-
-
-def test_the_files_of_moment_maps_are_lists(client):
-    job = client.post('/api/v1/jobs', json=dict(
-        task='prep_pixel_moments', options=dict(
-            file_d='study/data/mom0.fits', output_dir='study/data'))).json()
-    for _ in range(100):
-        job = client.get(f"/api/v1/jobs/{job['id']}").json()
-        if job['state'] not in ('queued', 'running'):
-            break
-        time.sleep(0.1)
-    assert job['state'] == 'failed'
-    assert job['output'].startswith('file_d: must be of type Sequence')
 
 
 def test_a_project_gives_the_datasets_of_its_observations(client, root):

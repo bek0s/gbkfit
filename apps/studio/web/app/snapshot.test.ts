@@ -22,6 +22,7 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
     pages: ['studio'],
   },
   renders: [],
+  preparations: [],
   preferences: { file: '', values: {} },
   ...more,
 });

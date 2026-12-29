@@ -7,21 +7,28 @@ The executors of the jobs: they start the tasks of the library
 import asyncio
 import json
 import os
+import signal
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from gbkfit_server.processes.module import ModuleProcess
 
 
 __all__ = [
+    'Ended',
+    'Execution',
     'Executor',
     'LocalExecutor',
     'LocalProcess',
-    'Process'
+    'Process',
+    'reason_of'
 ]
 
+
+# What a task writes before a mistake of what it was given
+_MISTAKE = 'error: '
 
 class Process(Protocol):
     """The process of a task, which an executor started."""
@@ -59,6 +66,91 @@ class Executor(Protocol):
     ) -> Process:
         """Start a task with its options, in a folder."""
         ...
+
+
+class Ended(NamedTuple):
+    """
+    How a task ended: why it failed (None: it did not), the last lines
+    of what it wrote, and what it returned.
+    """
+    problem: str | None
+    log_end: str
+    result: Any
+
+
+class Execution:
+    """
+    A task that an executor runs, which can be stopped at any time, also
+    before it has a process.
+
+    Parameters
+    ----------
+    executor : Executor
+        What runs it.
+    task : str
+        The task (see gbkfit.tasks).
+    options : Mapping
+        Its options.
+    cwd : str
+        The folder it runs in.
+
+    Attributes
+    ----------
+    is_stopped : bool
+        Whether it was asked to stop.
+    """
+
+    def __init__(
+            self, executor: Executor, task: str, options: Mapping[str, Any],
+            cwd: str):
+        self._executor = executor
+        self._given = task, options, cwd
+        self._process: Process | None = None
+        self.is_stopped = False
+
+    def stop(self) -> None:
+        """
+        Interrupt it as Ctrl-C does, or as soon as it has a process.
+        """
+        self.is_stopped = True
+        if self._process is not None:
+            self._process.interrupt()
+
+    async def run(self) -> Ended:
+        """Run it to its end."""
+        self._process = process = await self._executor.start(*self._given)
+        if self.is_stopped:
+            process.interrupt()
+        status = await process.wait()
+        output = process.output()
+        problem = None if status == 0 \
+            else _killed(-status) if status < 0 else reason_of(output)
+        return Ended(problem, output, process.result())
+
+
+def reason_of(log: str) -> str:
+    """
+    Return why a task failed, of the end of its log: what it says of
+    each mistake of what it was given (see
+    gbkfit.tasks.exit_on_user_errors), or else its last line, which is
+    that of a traceback.
+    """
+    lines = [line for line in log.splitlines() if line.strip()]
+    mistakes = [
+        line.removeprefix(_MISTAKE) for line in lines
+        if line.startswith(_MISTAKE)]
+    return '\n'.join(mistakes or lines[-1:]) or "it failed without a word"
+
+
+def _killed(number: int) -> str:
+    """
+    Return what is known of a process that a signal of a number ended,
+    which itself says nothing.
+    """
+    name = signal.Signals(number).name
+    if name == 'SIGKILL':
+        return f"killed by the system ({name}): most often, out of memory"
+    return f"ended by the system ({name})"
 
 
 class LocalProcess:

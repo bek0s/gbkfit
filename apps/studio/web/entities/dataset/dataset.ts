@@ -17,7 +17,14 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
-import type { ArrayInfo, ArrayProblem, LineRest, Medium } from '@/shared/api/contract';
+import type {
+  ArrayInfo,
+  ArrayProblem,
+  LineRest,
+  Medium,
+  PreparationTask,
+  PreparedFiles,
+} from '@/shared/api/contract';
 import type {
   ErrorKind,
   MapSource,
@@ -67,14 +74,13 @@ export interface Slot {
 }
 
 // The tasks of prep of the files of each kind (see gbkfit.tasks.prep)
-type PrepTask = 'prep_pixel_spectra' | 'prep_pixel_moments' | 'prep_pixel_brightness';
 
 interface KindFacts {
   kind: Kind;
   // The type of the dataset in GBKFIT (its title is the library's: see
   // useDatasetTitle), and the task of prep of its files
   type: string;
-  task: PrepTask;
+  task: PreparationTask;
   // The number of axes of its data
   ndim: 2 | 3;
   // The items a new dataset starts with
@@ -1041,16 +1047,13 @@ export function needsPrep({ slots, draft }: Resolved): boolean {
 }
 
 export interface PrepRequest {
-  task: PrepTask;
+  task: PreparationTask;
   options: Record<string, unknown>;
 }
 
-// The job of prep of a draft (its edits), writing into the folder data of
-// the project. The draft has no error (see problemsOf).
-export function prepRequest(
-  { kind, slots, draft, arrays, footprint }: Resolved,
-  project: string,
-): PrepRequest {
+// What prepares the data of a draft (its edits). The draft has no error (see
+// problemsOf).
+export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved): PrepRequest {
   const { edits } = draft;
   const first = arrays[slots[0].key]?.found.data;
   const shape = first ? kept(first) : [0, 0, 0];
@@ -1064,7 +1067,6 @@ export function prepRequest(
     minify: edits.minify,
     nanpad: integerOf(edits.pad),
     dtype: 'float32',
-    output_dir: inWorkspace('data', project),
     file_f:
       draft.footprint && footprint.found
         ? arrayFile(draft.footprint, footprint.inFile, footprint.found)
@@ -1152,35 +1154,27 @@ export function prepRequest(
   };
 }
 
-// The files that a job of prep wrote, by the options of their files (of
-// moment maps, a list of each, one for each map)
-export type Prepared = Record<string, string | (string | null)[]>;
-
-// The options of a dataset of the files that prep wrote: their errors are
-// standard deviations (or the one value of the item stays); a prepared
-// cube has velocities in its header
+// The options of a dataset of the files that prep wrote, those of each of
+// its items: their errors are standard deviations (or the one value of the
+// item stays); a prepared cube has velocities in its header
 export function preparedOptions(
   { kind, slots, draft }: Resolved,
-  prepared: Prepared,
+  prepared: readonly PreparedFiles[],
   project: string,
 ): Record<string, unknown> {
   const options: Record<string, unknown> = { type: KINDS[kind].type };
   slots.forEach((slot, i) => {
-    const of = (key: string) => {
-      const value = prepared[key];
-      return (Array.isArray(value) ? value[i] : value) ?? null;
-    };
-    const item: Record<string, unknown> = { data: inProject(of('file_d')!, project) };
-    const error = of('file_e');
+    const { data, error, mask } = prepared[i];
+    const item: Record<string, unknown> = { data: inProject(data, project) };
     if (error !== null) item.error = inProject(error, project);
     else if (draft.items[slot.key].errorValue !== null)
       item.error = Number(draft.items[slot.key].errorValue);
-    const mask = of('file_m');
     if (mask !== null) item.mask = inProject(mask, project);
     if (kind === 'moments') options[slot.key] = item;
     else Object.assign(options, item);
   });
-  if (typeof prepared.file_f === 'string') options.footprint = inProject(prepared.file_f, project);
+  const { footprint } = prepared[0];
+  if (footprint !== null) options.footprint = inProject(footprint, project);
   return options;
 }
 
@@ -1251,7 +1245,8 @@ export function draftOfDataset(
 export interface Preparation {
   task: string;
   options: Record<string, unknown>;
-  files: Prepared;
+  // (by the options of prep; of moment maps, a list of each, one for each)
+  files: Record<string, string | (string | null)[]>;
   time: string;
 }
 
@@ -1393,20 +1388,15 @@ export function editsInWords(info: KindInfo, draft: Draft, kinds: AxisChoice[]):
 // The draft of the files that prep wrote for a draft resolved (of its
 // items, in their order): their headers state velocities, and they have
 // no edits
-export function draftOfPrepared({ slots, draft }: Resolved, prepared: Prepared): Draft {
+export function draftOfPrepared(
+  { slots, draft }: Resolved,
+  prepared: readonly PreparedFiles[],
+): Draft {
   const items: Record<string, Item> = {};
   slots.forEach((slot, i) => {
-    const of = (key: string) => {
-      const value = prepared[key];
-      return (Array.isArray(value) ? value[i] : value) ?? null;
-    };
     const files: Item['files'] = {};
-    for (const [role, key] of [
-      ['data', 'file_d'],
-      ['error', 'file_e'],
-      ['mask', 'file_m'],
-    ] as const) {
-      const file = of(key);
+    for (const role of ['data', 'error', 'mask'] as const) {
+      const file = prepared[i][role];
       if (file !== null) files[role] = { file, array: 0 };
     }
     const own = draft.items[slot.key];
@@ -1418,8 +1408,8 @@ export function draftOfPrepared({ slots, draft }: Resolved, prepared: Prepared):
       unit: '',
     };
   });
-  const footprint =
-    typeof prepared.file_f === 'string' ? { file: prepared.file_f, array: 0 } : undefined;
+  const { footprint: file } = prepared[0];
+  const footprint = file === null ? undefined : { file, array: 0 };
   return { items, spectral: NO_SPECTRAL, edits: NO_EDITS, footprint };
 }
 

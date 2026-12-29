@@ -11,7 +11,7 @@
 // reads its files as they are; with edits, of copies that prep writes into
 // the project (the originals stay). Prepare can preview the copies first;
 // adding keeps the preview, if it is of the edits as they are.
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import {
@@ -36,7 +36,6 @@ import {
   type Edits,
   type Kind,
   type KindInfo,
-  type Prepared,
   type Preparation,
   type PrepRequest,
   type Resolved,
@@ -51,12 +50,13 @@ import { UsedBy } from '@/features/blocks/UsedBy';
 import { useSaveBlocks } from '@/features/drafts/useSaveBlocks';
 import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
+import { call } from '@/shared/api/client';
+import type { PreparedFiles } from '@/shared/api/contract';
 import {
   useBlockPath,
   useCreateBlock,
   useDeleteData,
   useDescriptions,
-  useKeepJob,
   usePiece,
   usePreparation,
   useProject,
@@ -87,7 +87,7 @@ import {
   useDatasetTitle,
   useDraftState,
   useKeptOver,
-  usePrepJob,
+  usePreparing,
   useResolved,
   type DraftState,
 } from './useDatasetDraft';
@@ -409,10 +409,10 @@ interface Editor {
   problems: Problem[];
   reading: boolean;
   options: Record<string, unknown>;
-  // The job of prep of the draft (null: it needs none, or it needs
-  // something first)
+  // What prepares the files of the draft (null: it needs nothing, or it
+  // needs something first)
   request: PrepRequest | null;
-  preview: ReturnType<typeof usePrepJob>;
+  preview: ReturnType<typeof usePreparing>;
   previewStatus: PreviewStatus;
   // The files of the preview, resolved (null: none to look at)
   prepared: Resolved | null;
@@ -425,19 +425,19 @@ function useEditor(project: string, startKind: Kind, startDraft: Draft): Editor 
   useKeptOver(state, resolved);
   const own = useDatasetProblems(project, resolved, true, true);
   const reading = isReading(resolved);
-  const request =
-    !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;
-  const preview = usePrepJob(dataKey(state.draft.items));
-  const files =
-    preview.job?.state === 'complete' && preview.job.preview
-      ? (preview.job.files as Prepared | null)
+  const request = !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved) : null;
+  const preview = usePreparing(project, dataKey(state.draft.items));
+  const done =
+    preview.preparation?.state === 'complete' && preview.preparation.is_preview
+      ? preview.preparation
       : null;
+  const files = done?.files.length ? done.files : null;
   const prepared = useResolved(kind, files ? draftOfPrepared(resolved, files) : NOTHING);
   const previewStatus: PreviewStatus = preview.running
     ? 'running'
     : preview.error
       ? 'failed'
-      : preview.job?.state === 'complete' && preview.job.preview && !files
+      : done && !files
         ? 'gone'
         : files
           ? request && preview.key === requestKey(request)
@@ -473,12 +473,17 @@ function useCommit(
   editor: Editor,
   write: (content: Record<string, unknown>, prepared: boolean) => Promise<void>,
 ) {
-  const keep = useKeepJob();
-  const run = usePrepJob(dataKey(editor.state.draft.items));
+  const keep = useMutation({
+    mutationFn: (id: string) => call('post', '/preparations/{id}/keep', { path: { id } }),
+  });
+  const { prepare, preparation, ...preparing } = usePreparing(
+    project,
+    dataKey(editor.state.draft.items),
+  );
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const finished = useRef<string | null>(null);
-  const finish = async (prepared: Prepared | null) => {
+  const finish = async (prepared: readonly PreparedFiles[] | null) => {
     setWriting(true);
     setError(null);
     try {
@@ -494,37 +499,29 @@ function useCommit(
       setWriting(false);
     }
   };
-  // (the files prepared, the dataset is written; once for each job)
+  // (the files prepared, the dataset is written; once for each preparation)
   useEffect(() => {
-    const job = run.job;
-    if (job?.state === 'complete' && job.files && finished.current !== job.id) {
-      finished.current = job.id;
-      void finish(job.files as Prepared);
+    if (preparation?.state === 'complete' && finished.current !== preparation.id) {
+      finished.current = preparation.id;
+      void finish(preparation.files);
     }
   });
   const commit = () => {
     setError(null);
     if (editor.request === null) return void finish(null);
-    const { job } = editor.preview;
-    if (editor.previewStatus === 'ready' && job) {
-      keep
-        .mutateAsync(job.id)
-        .then((kept) =>
-          kept.files
-            ? finish(kept.files as Prepared)
-            : setError('The preview has no files to keep'),
-        )
-        .catch((failure: Error) => setError(failure.message));
+    const preview = editor.preview.preparation;
+    if (editor.previewStatus === 'ready' && preview) {
+      keep.mutate(preview.id, { onSuccess: ({ files }) => finish(files) });
       return;
     }
-    run.start(editor.request, false);
+    prepare(editor.request, false);
   };
-  const preparing = run.running || keep.isPending;
+  const isPreparing = preparing.running || keep.isPending;
   return {
     commit,
-    busy: preparing || writing,
-    phase: preparing ? 'Preparing the files…' : writing ? 'Saving…' : null,
-    error: error ?? run.error ?? keep.error?.message ?? null,
+    busy: isPreparing || writing,
+    phase: isPreparing ? 'Preparing the files…' : writing ? 'Saving…' : null,
+    error: error ?? preparing.error ?? keep.error?.message ?? null,
   };
 }
 
@@ -551,7 +548,7 @@ function EditorBody({
   // (of maps, the one whose files were set last shows as they are read)
   const [lastSet, setLastSet] = useState<string>();
   // (a preview shows as it is ready)
-  const previewId = editor.preview.job?.id;
+  const previewId = editor.preview.preparation?.id;
   const hasPreview = prepared !== null;
   useEffect(() => {
     if (hasPreview) setShowing('prepared');
@@ -697,7 +694,7 @@ function PreviewBar({
         <Button
           title="Makes the prepared files, to look at; Save keeps them"
           disabled={request === null || previewStatus === 'running'}
-          onClick={() => request && preview.start(request, true)}
+          onClick={() => request && preview.prepare(request, true)}
         >
           {previewStatus === 'stale' || previewStatus === 'gone' ? 'Preview again' : 'Preview'}
         </Button>

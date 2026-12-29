@@ -333,9 +333,7 @@ function FitRow({
               }
               bad={failed !== undefined}
               disabled={errors || refusal !== null || described.isPending || submit.isPending}
-              onClick={() =>
-                submit.mutate({ task: 'fit', options: { config: path }, preview: false })
-              }
+              onClick={() => submit.mutate({ task: 'fit', options: { config: path } })}
             >
               <PlayIcon />
             </IconButton>

@@ -727,30 +727,11 @@ export function useEndPause() {
   });
 }
 
-// A job (refreshed as its state changes, by the events of the server)
-export function useJob(id: string | null) {
-  return useQuery({
-    queryKey: [...keys.jobs, id ?? ''],
-    enabled: id !== null,
-    queryFn: () => call('get', '/jobs/{id_}', { path: { id_: id ?? '' } }),
-  });
-}
-
 // Run a task of the library as a job of the server; resolves to the job
 export function useSubmitJob() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (job: JobRequest) => call('post', '/jobs', { body: job }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
-  });
-}
-
-// Keep the files of a preview of prep (see the server's JobRequest);
-// resolves to the job, of the files kept
-export function useKeepJob() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => call('post', '/jobs/{id_}/keep', { path: { id_: id } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
