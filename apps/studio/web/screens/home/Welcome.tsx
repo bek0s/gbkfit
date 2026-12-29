@@ -14,6 +14,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Failure } from '@/shared/ui/state/Note';
 import { Named } from '@/shared/ui/text/Named';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
 export function Welcome() {
   const { missing } = usePlace();
@@ -24,7 +25,7 @@ export function Welcome() {
     recent.length > 0 ? recent : all.map((path) => ({ path }))
   ).slice(0, RECENT);
   return (
-    <section className="screen">
+    <ScreenFrame>
       <div className="welcome">
         <h1>GBKFIT Studio</h1>
         {missing !== null && (
@@ -63,6 +64,6 @@ export function Welcome() {
         )}
       </div>
       {making && <NewProjectDialog onClose={() => setMaking(false)} />}
-    </section>
+    </ScreenFrame>
   );
 }

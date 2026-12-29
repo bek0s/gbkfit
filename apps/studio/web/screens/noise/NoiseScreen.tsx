@@ -18,8 +18,8 @@ import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { NoiseExample } from './NoiseExample';
 
 export function NoiseScreen({ name }: { name: string }) {
@@ -39,12 +39,13 @@ export function NoiseScreen({ name }: { name: string }) {
   ];
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen nz-screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !defs ? (
-          <Note className="screen-error">Reading the noise model…</Note>
-        ) : (
+        <ScreenState
+          error={edited.error?.message}
+          reading={!(options && defs) && 'the noise model'}
+        />
+        {options && defs && (
           <SheetLayout
             sheet={
               <OptionsContext value={{ defs, blocks: edited.blocks }}>
@@ -75,7 +76,7 @@ export function NoiseScreen({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

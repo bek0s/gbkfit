@@ -27,6 +27,7 @@ import {
 import { useLensDescription } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Lens', by: 'name' },
@@ -42,7 +43,7 @@ export function LensesOverview() {
   const info = useProject(project).data;
   const defs = useDefs();
   return (
-    <section className="screen">
+    <ScreenFrame>
       <BlockTable
         id="lenses"
         columns={COLUMNS}
@@ -58,7 +59,7 @@ export function LensesOverview() {
           />
         )}
       </BlockTable>
-    </section>
+    </ScreenFrame>
   );
 }
 

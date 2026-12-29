@@ -49,6 +49,7 @@ import { IconButton } from '@/shared/ui/button/IconButton';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import { deviceRefusal } from './draft/DeviceMenu';
@@ -70,7 +71,7 @@ export function FitsOverview() {
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   return (
-    <section className="screen">
+    <ScreenFrame>
       <ViewBar>
         <Tabs
           label="The blocks of the section"
@@ -88,7 +89,7 @@ export function FitsOverview() {
       ) : (
         <FitterTable project={project} names={names.fitters ?? []} />
       )}
-    </section>
+    </ScreenFrame>
   );
 }
 

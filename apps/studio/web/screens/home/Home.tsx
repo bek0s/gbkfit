@@ -20,13 +20,14 @@ import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { TableHeading } from '@/shared/ui/table/Table';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
 export function Home() {
   const project = useProjectPath();
   const info = useProject(project).data;
   const fits = info?.names.setups ?? [];
   return (
-    <section className="screen">
+    <ScreenFrame>
       <SheetLayout
         sheet={
           <Sheet label="The project">
@@ -49,7 +50,7 @@ export function Home() {
           </div>
         }
       />
-    </section>
+    </ScreenFrame>
   );
 }
 

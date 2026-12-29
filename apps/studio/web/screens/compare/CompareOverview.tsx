@@ -32,6 +32,7 @@ import {
 import { joinPath } from '@/features/data-files/FilePicker';
 import { grouped } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { Warned } from './Warned';
 
 const COLUMNS: Column[] = [
@@ -47,7 +48,7 @@ export function CompareOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
   return (
-    <section className="screen">
+    <ScreenFrame>
       <BlockTable
         id="comparisons"
         columns={COLUMNS}
@@ -62,7 +63,7 @@ export function CompareOverview() {
           />
         )}
       </BlockTable>
-    </section>
+    </ScreenFrame>
   );
 }
 

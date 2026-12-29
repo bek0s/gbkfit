@@ -42,6 +42,7 @@ import {
 import { inSentence, significant } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import styles from './ObservationsOverview.module.css';
@@ -96,7 +97,7 @@ export function ObservationsOverview() {
   const names = pieces[folder] ?? [];
   const modifiedOf = (name: string) => info?.pieceOf(folder, name)?.modified ?? null;
   return (
-    <section className="screen">
+    <ScreenFrame>
       <ViewBar>
         <Tabs
           label="The blocks of the section"
@@ -147,7 +148,7 @@ export function ObservationsOverview() {
           )}
         </BlockTable>
       )}
-    </section>
+    </ScreenFrame>
   );
 }
 

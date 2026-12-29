@@ -40,8 +40,8 @@ import { useSetupDescription, useSetupObserved } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { DraftSheet } from './draft/DraftSheet';
 import { useItemOptions } from './draft/RecipeTab';
@@ -192,17 +192,15 @@ export function FitScreen({ name }: { name: string }) {
   };
   return (
     <ProblemsProvider problems={shownProblems} places={places}>
-      <section className="screen fit">
+      <ScreenFrame>
         <ScreenHead
           title={head.title}
           saving={draft}
           error={submit.error?.message}
           menu={head.menu}
         />
-        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
-        {!setup || known === undefined ? (
-          !draft.error && <Note className="screen-error">Reading the fit…</Note>
-        ) : (
+        <ScreenState error={draft.error?.message} reading={!(setup && known) && 'the fit'} />
+        {setup && known && (
           <>
             <RunsBar project={project} entries={entries} current={current} onShow={show} />
             <SheetLayout
@@ -246,7 +244,7 @@ export function FitScreen({ name }: { name: string }) {
             }}
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

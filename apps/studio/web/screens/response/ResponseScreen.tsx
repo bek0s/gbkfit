@@ -65,10 +65,11 @@ import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
-import { Failure, Note } from '@/shared/ui/state/Note';
+import { Failure } from '@/shared/ui/state/Note';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolBar, ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
 
 type Family = 'psf' | 'lsf';
@@ -266,12 +267,13 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const head = useBlockHead(project, folder, name);
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen response-screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {options === undefined || shown === undefined || defs === undefined ? (
-          !edited.error && <Note className="screen-error">Reading the {family.toUpperCase()}…</Note>
-        ) : (
+        <ScreenState
+          error={edited.error?.message}
+          reading={!(options && shown && defs) && `the ${family.toUpperCase()}`}
+        />
+        {options && shown && defs && (
           <SheetLayout
             picture={
               <Preview
@@ -318,7 +320,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

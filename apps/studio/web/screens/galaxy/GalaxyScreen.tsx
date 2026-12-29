@@ -22,9 +22,9 @@ import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure } from '@/shared/ui/state/Note';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Waiting } from '@/shared/ui/state/Waiting';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';
 import { Params } from './sheet/Params';
@@ -120,11 +120,11 @@ function GalaxyPage({ name }: { name: string }) {
 
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
-        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
-        {draft.error && !draft.isRead ? null : !draft.isRead ? (
-          <Waiting className="gx-waiting" />
+        <ScreenState error={draft.error?.message} />
+        {!draft.isRead ? (
+          !draft.error && <Waiting className="gx-waiting" />
         ) : (
           <SheetLayout
             sheet={
@@ -191,7 +191,7 @@ function GalaxyPage({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

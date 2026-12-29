@@ -51,9 +51,10 @@ import { FoldAll } from '@/shared/ui/sheet/FoldAll';
 import { Piece, PieceBody, pieceColour, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
+import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { bareView, LensPicture, type PictureNote, type Source } from './LensPicture';
 import { LightPath } from './LightPath';
 import { useLensDraft, type LensDraft } from './useLensDraft';
@@ -189,12 +190,13 @@ export function LensScreen({ name }: { name: string }) {
   const selected = ui.selected !== null && !ui.hidden.has(ui.selected) ? ui.selected : null;
   return (
     <ProblemsProvider problems={shownProblems}>
-      <section className="screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
-        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
-        {draft.error && !draft.isRead ? null : !draft.isRead || !options ? (
-          <Note className="screen-error">Reading the lens…</Note>
-        ) : (
+        <ScreenState
+          error={draft.error?.message}
+          reading={!(draft.isRead && options) && 'the lens'}
+        />
+        {draft.isRead && options && (
           <SheetLayout
             sheet={
               <Sheet label="The lens">
@@ -249,7 +251,7 @@ export function LensScreen({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

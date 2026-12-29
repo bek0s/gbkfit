@@ -45,8 +45,8 @@ import {
 } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { InstrumentSections, lsfText, psfText } from './Instrument';
 import { ObservationPicture } from './ObservationPicture';
 import { KindBlock, LightSection, SamplingSections } from './Sheet';
@@ -209,12 +209,13 @@ export function ObservationScreen({ name }: { name: string }) {
 
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen ob-screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !defs ? (
-          <Note className="screen-error">Reading the observation…</Note>
-        ) : (
+        <ScreenState
+          error={edited.error?.message}
+          reading={!(options && defs) && 'the observation'}
+        />
+        {options && defs && (
           <SheetLayout
             sheet={
               <OptionsContext
@@ -283,7 +284,7 @@ export function ObservationScreen({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

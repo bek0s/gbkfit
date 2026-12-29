@@ -631,12 +631,7 @@
   margin-left: 42px;
 }
 
-/* the page of a fit: over its body, its runs */
-.fit {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
+/* the runs of a fit, over its body */
 .fit-runs {
   flex: none;
   display: flex;
@@ -1693,13 +1688,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow: hidden;
   background: var(--bg);
 }
-.screen {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  --pic: var(--in);
-}
 
 /* adding data, and a dataset */
 /* (the files of the workspace: the list as tall whatever the folder has) */
@@ -1791,9 +1779,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .block-title-error {
   font: var(--text-label);
-}
-.screen-error {
-  padding: 8px 18px 0;
 }
 
 /* home: what was opened last and the notes, beside the fits, and the four

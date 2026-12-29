@@ -47,9 +47,9 @@ import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
 import { Piece, PieceBlock, PieceHead } from '@/shared/ui/sheet/Piece';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Empty } from '@/shared/ui/state/Empty';
-import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { CompareBoard } from './CompareBoard';
 import type { CompareResult } from './results';
 import { Warned } from './Warned';
@@ -110,12 +110,13 @@ export function CompareScreen({ name }: { name: string }) {
   );
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!edited.options || known === undefined ? (
-          <Note className="screen-error">Reading the comparison…</Note>
-        ) : (
+        <ScreenState
+          error={edited.error?.message}
+          reading={!(edited.options && known) && 'the comparison'}
+        />
+        {edited.options && known && (
           <SheetLayout
             sheet={
               <Sheet label="The comparison">
@@ -151,7 +152,7 @@ export function CompareScreen({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

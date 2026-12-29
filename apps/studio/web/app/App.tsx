@@ -17,7 +17,7 @@ import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { PlacesProvider } from '@/shared/ui/slots';
 import { ErrorBoundary } from '@/shared/ui/state/ErrorBoundary';
-import { Failure } from '@/shared/ui/state/Note';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { Bar } from './frame/Bar';
 import { GoTo } from './frame/GoTo';
 import { Notices } from './frame/Notices';
@@ -46,9 +46,7 @@ export function App() {
         <main className="stage">
           <ErrorBoundary
             key={visit}
-            failed={(message) => (
-              <Failure className="screen-error">The screen failed: {message}</Failure>
-            )}
+            failed={(message) => <ScreenState error={`The screen failed: ${message}`} />}
           >
             {project === null ? (
               <Welcome />
@@ -78,8 +76,7 @@ function ScreenView({ screen }: { screen: Screen }) {
   const info = useProject(useProjectPath());
   // (nothing until the project is read: a screen would say that it has
   // none of what is not known yet)
-  if (!info.data)
-    return info.error && <Failure className="screen-error">{info.error.message}</Failure>;
+  if (!info.data) return <ScreenState error={info.error?.message} />;
   switch (screen.kind) {
     case 'home':
       return <SECTION_SCREENS.home />;
@@ -121,7 +118,7 @@ function MissingBlock({ folder, name, names }: Block & { names: string[] }) {
   }, [now]);
   if (now !== null) return null;
   return (
-    <section className="screen empty-section">
+    <ScreenFrame>
       <div className="empty-section-body">
         <h1>
           No {inSentence(one)} {name} in the project
@@ -130,6 +127,6 @@ function MissingBlock({ folder, name, names }: Block & { names: string[] }) {
           <Button onClick={() => go(overviewOf(folder))}>{many}</Button>
         </div>
       </div>
-    </section>
+    </ScreenFrame>
   );
 }

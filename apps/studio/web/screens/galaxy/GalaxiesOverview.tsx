@@ -35,6 +35,7 @@ import { pieceColour } from '@/shared/ui/sheet/Piece';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { Cut } from '@/shared/ui/text/Cut';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import styles from './GalaxiesOverview.module.css';
 import { valueText } from './sheet/Numbers';
 
@@ -54,7 +55,7 @@ export function GalaxiesOverview() {
   const info = useProject(project).data;
   const defs = useDefs();
   return (
-    <section className="screen">
+    <ScreenFrame>
       <BlockTable
         id="galaxies"
         columns={COLUMNS}
@@ -70,7 +71,7 @@ export function GalaxiesOverview() {
           />
         )}
       </BlockTable>
-    </section>
+    </ScreenFrame>
   );
 }
 

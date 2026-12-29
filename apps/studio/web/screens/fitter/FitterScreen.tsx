@@ -33,13 +33,13 @@ import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Table } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 
 export function FitterScreen({ name }: { name: string }) {
   const project = useProjectPath();
@@ -56,12 +56,10 @@ export function FitterScreen({ name }: { name: string }) {
   const type = typeof options?.type === 'string' ? options.type : null;
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen ft-screen">
+      <ScreenFrame>
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
-        {!options || !defs ? (
-          <Note className="screen-error">Reading the fitter…</Note>
-        ) : (
+        <ScreenState error={edited.error?.message} reading={!(options && defs) && 'the fitter'} />
+        {options && defs && (
           <SheetLayout
             sheet={
               <OptionsContext value={{ defs, blocks: edited.blocks }}>
@@ -92,7 +90,7 @@ export function FitterScreen({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

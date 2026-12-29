@@ -63,10 +63,11 @@ import { Segments } from '@/shared/ui/field/Segments';
 import { Select } from '@/shared/ui/field/Select';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { Failure, Note } from '@/shared/ui/state/Note';
+import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Picture } from '@/shared/ui/view/Picture';
+import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolText } from '@/shared/ui/view/ToolBar';
 import { useCopyConfig } from './copyConfig';
 import { Files } from './Files';
@@ -137,7 +138,7 @@ export function NewDataset() {
   if (older) return <UpdateDialog project={project} onClose={leave} />;
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen ds-screen">
+      <ScreenFrame className="ds-screen">
         <ScreenHead
           menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
           title={
@@ -168,7 +169,7 @@ export function NewDataset() {
         </ScreenHead>
         {copying.said}
         <EditorBody project={project} editor={editor} isNew />
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }
@@ -253,7 +254,7 @@ export function Dataset({ name }: { name: string }) {
     (options && !kind ? `type '${String(options.type)}' has no screen` : null);
   return (
     <ProblemsProvider problems={datasetProblems}>
-      <section className="screen ds-screen">
+      <ScreenFrame className="ds-screen">
         <ScreenHead title={head.title} menu={head.menu}>
           {info && (
             <Button
@@ -266,7 +267,7 @@ export function Dataset({ name }: { name: string }) {
           )}
         </ScreenHead>
         {copying.said}
-        {unread && <Failure className="screen-error">{unread}</Failure>}
+        <ScreenState error={unread} />
         {info && options && (
           <SheetLayout
             picture={
@@ -305,7 +306,7 @@ export function Dataset({ name }: { name: string }) {
             }
           />
         )}
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }
@@ -365,7 +366,7 @@ function EditDataset({
   const problems = [...editor.problems, ...failure(commit.error)];
   return (
     <ProblemsProvider problems={problems}>
-      <section className="screen ds-screen">
+      <ScreenFrame className="ds-screen">
         <ScreenHead
           title={<h1 className="bar-title">{name}</h1>}
           dirty={dirty}
@@ -384,7 +385,7 @@ function EditDataset({
         </ScreenHead>
         {copying.said}
         <EditorBody project={project} editor={editor} />
-      </section>
+      </ScreenFrame>
     </ProblemsProvider>
   );
 }

@@ -40,6 +40,7 @@ import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
+import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 
 // The columns, by the key of the value of a row that sorts by each, and
@@ -63,7 +64,7 @@ export function DatasetsOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
   return (
-    <section className="screen">
+    <ScreenFrame>
       <BlockTable
         id="datasets"
         columns={COLUMNS}
@@ -78,7 +79,7 @@ export function DatasetsOverview() {
           />
         )}
       </BlockTable>
-    </section>
+    </ScreenFrame>
   );
 }
 
