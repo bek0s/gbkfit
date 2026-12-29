@@ -136,7 +136,8 @@ def test_a_run_is_asked_for_of_what_is_there(client):
 def test_a_run_that_is_not_there_is_not_found(client, root):
     write_run(root, 'thin/disk/1')
     for method, path in (
-            ('delete', ''), ('post', '/stop'), ('post', '/resume')):
+            ('get', ''), ('delete', ''), ('post', '/stop'),
+            ('post', '/resume')):
         def ask(run, method=method, path=path):
             return client.request(
                 method, f'/api/v1/runs/{run}{path}',

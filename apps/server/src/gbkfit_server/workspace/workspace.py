@@ -7,6 +7,7 @@ it, and stay in it.
 import contextlib
 import dataclasses
 import os
+import re
 import threading
 from collections.abc import Generator
 from pathlib import Path
@@ -171,8 +172,11 @@ class Workspace:
         NotFound
             If the folder is not a run (e.g. it was deleted).
         """
+        path = self.path(relative)
+        if not os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
+            raise NotFound(_no_run(relative))
         try:
-            return gbkfit.outputs.open(self.path(relative))
+            return gbkfit.outputs.open(path)
         except ValueError as e:
             raise NotFound(str(e)) from e
 
@@ -329,3 +333,10 @@ class Workspace:
         """
         with self.writing(relative):
             write_text(self.path(relative), text)
+
+
+def _no_run(relative: str) -> str:
+    """Say that a folder has no run, by its fit and its number."""
+    run = re.search(r'(?:^|/)runs/(.+)/(\d+)$', relative)
+    return f"no run '{relative}'" if run is None \
+        else f"no run {run[2]} of {run[1]}"
