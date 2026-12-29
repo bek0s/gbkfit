@@ -5,17 +5,21 @@
 // elsewhere.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  address,
-  nameNow,
-  parseAddress,
-  sameScreen,
-  type Screen,
-} from '@/entities/project/navigation';
-import { sectionOf, type SectionKey } from '@/entities/project/sections';
+  blockNow,
+  projectNow,
+  screenMoved,
+  withBlockMoved,
+  withoutBlock,
+  withoutProject,
+  withProjectMoved,
+  withProjectsOf,
+  withShown,
+} from '@/entities/project/memory';
+import { changeMemory, memoryNow, useMemory } from '@/entities/project/memoryStore';
+import { address, parseAddress, sameScreen, type Screen } from '@/entities/project/navigation';
 import {
   StudioContext,
   type ChangedAnswer,
-  type Opened,
   type Searched,
   type SharedAnswer,
   type SharedBlock,
@@ -23,23 +27,11 @@ import {
   type Studio,
 } from '@/entities/project/studio';
 import { useProjects } from '@/shared/api/queries';
-import { ofWorkspace, workspace } from '@/shared/api/workspace';
-import { latestFirst, useRemembered } from '@/shared/lib/remember';
+import { workspace } from '@/shared/api/workspace';
 import { Button } from '@/shared/ui/button/buttons';
 import { forgetRefused, refusedNow } from '@/shared/ui/field/refused';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 import { useTrail } from './trail';
-
-// The projects, and the blocks of each, remembered as opened: more than
-// are shown at first, so that others take the place of those taken off
-const REMEMBERED = 40;
-
-// What was renamed: the projects, and the blocks of each by their folder,
-// each old name with the next
-interface Renames {
-  projects: Record<string, string>;
-  blocks: Record<string, Record<string, Record<string, string>>>;
-}
 
 // What the address of the page asks for: of a workspace that is itself a
 // project ('.'), always that one, and of another never (e.g. the server
@@ -53,28 +45,9 @@ function addressNow() {
 export function StudioProvider({ children }: { children: ReactNode }) {
   const projects = useProjects();
   const [start] = useState(addressNow);
-  const [project, setProject] = useRemembered<string | null>(
-    ofWorkspace('project'),
-    null,
-    start.project,
-  );
+  const [project, setProject] = useState(start.project ?? memoryNow().project);
   const [missing, setMissing] = useState<string | null>(null);
-  const [recent, setRecent] = useRemembered<Opened<{ path: string }>[]>(
-    ofWorkspace('opened-projects'),
-    [],
-  );
-  const [visited, setVisited] = useRemembered<Record<string, Opened<{ screen: Screen }>[]>>(
-    ofWorkspace('opened'),
-    {},
-  );
-  const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>(
-    ofWorkspace('places'),
-    {},
-  );
-  const [renames, setRenames] = useRemembered<Renames>(ofWorkspace('renames'), {
-    projects: {},
-    blocks: {},
-  });
+  const memory = useMemory();
   const [screen, setScreen] = useState<Screen>(start.screen);
   const [screenKey, setScreenKey] = useState(0);
   // (another screen shown, of another key)
@@ -166,7 +139,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [setProject, showScreen, push, moved]);
+  }, [showScreen, push, moved]);
 
   // (projects gone from the workspace are closed and forgotten; one that
   // was renamed opens by its name now; one that was only remembered as the
@@ -176,14 +149,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const found = projects.data;
     if (found === undefined) return;
     if (project !== null && !found.includes(project)) {
-      const now = nameNow(project, renames.projects, (path) => found.includes(path));
+      const now = projectNow(memory, project, found);
       setProject(now);
       if (now === null && !remembered.current) setMissing(project);
     }
     remembered.current = false;
-    if (recent.some(({ path }) => !found.includes(path)))
-      setRecent(recent.filter(({ path }) => found.includes(path)));
-  }, [projects.data, project, recent, renames, setProject, setRecent]);
+    changeMemory((all) => withProjectsOf(all, found));
+  }, [projects.data, project, memory]);
 
   // (the address says what is shown, also where it did not: e.g. an
   // address without a project, or of a block renamed since)
@@ -202,7 +174,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const to = address(path, next);
       if (to !== window.location.hash) push(to);
     },
-    [setProject, showScreen, push],
+    [showScreen, push],
   );
   // (a screen of a project shown, once the user leaves the last one)
   const show = useCallback(
@@ -235,122 +207,53 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [project, screen, push],
   );
 
-  // (a project shown is the latest of the recent ones, a block shown is a
-  // block visited, and a block or an overview shown is where its section
-  // is left, however it came: by a click, by the address, or back and
-  // forth in the history)
+  // (however it came to be shown: by a click, by the address, or back and
+  // forth in the history; as the page starts, none is open before it)
+  const isStart = useRef(true);
   useEffect(() => {
-    if (project !== null)
-      setRecent((all) =>
-        latestFirst(
-          all,
-          { path: project, at: new Date().toISOString() },
-          REMEMBERED,
-          (a, b) => a.path === b.path,
-        ),
-      );
-  }, [project, setRecent]);
-  useEffect(() => {
-    if (project === null) return;
-    if (screen.kind === 'block') {
-      const visit = { screen, at: new Date().toISOString() };
-      setVisited((all) => ({
-        ...all,
-        [project]: latestFirst(all[project] ?? [], visit, REMEMBERED, (a, b) =>
-          sameScreen(a.screen, b.screen),
-        ),
-      }));
-    }
-    if (screen.kind === 'block' || screen.kind === 'section') {
-      setPlaces((all) => ({ ...all, [project]: { ...all[project], [sectionOf(screen)]: screen } }));
-    }
-  }, [project, screen, setVisited, setPlaces]);
+    const before = isStart.current ? { project: null } : {};
+    isStart.current = false;
+    changeMemory((all) =>
+      withShown({ ...all, ...before }, { project, screen }, new Date().toISOString()),
+    );
+  }, [project, screen]);
 
   const forgetProject = useCallback(
-    (path: string) => setRecent((all) => all.filter((each) => each.path !== path)),
-    [setRecent],
+    (path: string) => changeMemory((all) => withoutProject(all, path)),
+    [],
   );
   const forgetVisit = useCallback(
-    (gone: Screen) =>
-      project !== null &&
-      setVisited((all) => ({
-        ...all,
-        [project]: (all[project] ?? []).filter((each) => !sameScreen(each.screen, gone)),
-      })),
-    [project, setVisited],
+    (gone: Screen) => {
+      if (project !== null) changeMemory((all) => withoutBlock(all, project, gone));
+    },
+    [project],
   );
 
   const movedProject = useCallback(
     (path: string, to: string | null) => {
-      setRecent((all) =>
-        to === null
-          ? all.filter((each) => each.path !== path)
-          : all.map((each) => (each.path === path ? { ...each, path: to } : each)),
-      );
-      const follow = <T,>({ [path]: moved, ...others }: Record<string, T>) =>
-        to === null || moved === undefined ? others : { ...others, [to]: moved };
-      setVisited(follow);
-      setPlaces(follow);
-      setRenames((all) => ({
-        projects: to === null ? all.projects : { ...all.projects, [path]: to },
-        blocks: follow(all.blocks),
-      }));
+      changeMemory((all) => withProjectMoved(all, path, to));
       if (project === path) openProject(to);
     },
-    [project, openProject, setRecent, setVisited, setPlaces, setRenames],
+    [project, openProject],
   );
 
   const movedBlock = useCallback(
     (folder: string, name: string, to: string | null) => {
       if (project === null) return;
-      const block: Screen = { kind: 'block', folder, name };
-      const was = (other: Screen) => sameScreen(other, block);
-      // (a screen as it is now, with the run it shows; null: gone)
-      const now = (other: Screen): Screen | null =>
-        !was(other) ? other : to === null ? null : { ...other, ...block, name: to };
-      setVisited((all) => ({
-        ...all,
-        [project]: (all[project] ?? []).flatMap((each) => {
-          const next = now(each.screen);
-          return next === null ? [] : [{ ...each, screen: next }];
-        }),
-      }));
-      // (a section left at the block: at it renamed, or at nothing)
-      setPlaces((all) => {
-        const key = sectionOf(block);
-        const place = all[project]?.[key];
-        if (place === undefined || !was(place)) return all;
-        const { [key]: _gone, ...others } = all[project] ?? {};
-        const next = now(place);
-        return { ...all, [project]: next ? { ...others, [key]: next } : others };
-      });
-      if (to !== null) {
-        setRenames((all) => {
-          const { [project]: ofProject = {}, ...others } = all.blocks;
-          return {
-            ...all,
-            blocks: {
-              ...others,
-              [project]: { ...ofProject, [folder]: { ...ofProject[folder], [name]: to } },
-            },
-          };
-        });
-      }
+      changeMemory((all) => withBlockMoved(all, project, { folder, name }, to));
       // (the screen of the block stays, as renamed; deleted, the home
       // shows)
-      const next = now(screen);
+      const next = screenMoved(screen, { folder, name }, to);
       if (next === null) showScreen({ kind: 'home' });
       else setScreen(next);
     },
-    [project, screen, setVisited, setPlaces, setRenames, showScreen],
+    [project, screen, showScreen],
   );
 
   const renamedTo = useCallback(
     (folder: string, name: string, names: string[]) =>
-      nameNow(name, renames.blocks[project ?? '']?.[folder] ?? {}, (other) =>
-        names.includes(other),
-      ),
-    [project, renames],
+      blockNow(memory, project ?? '', { folder, name }, names),
+    [project, memory],
   );
 
   const studio = useMemo<Studio>(
@@ -358,13 +261,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       project,
       openProject,
       missing,
-      recent,
+      recent: memory.projects,
       screen,
       screenKey,
       go,
       showRun,
-      visited: project === null ? [] : (visited[project] ?? []),
-      places: project === null ? {} : (places[project] ?? {}),
+      visited: project === null ? [] : (memory.blocks[project] ?? []),
+      places: project === null ? {} : (memory.places[project] ?? {}),
       forgetProject,
       forgetVisit,
       goToNew,
@@ -389,13 +292,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       project,
       openProject,
       missing,
-      recent,
+      memory,
       screen,
       screenKey,
       go,
       showRun,
-      visited,
-      places,
       forgetProject,
       forgetVisit,
       goToNew,

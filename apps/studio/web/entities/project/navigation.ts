@@ -70,20 +70,3 @@ export function sameScreen(a: Screen, b: Screen): boolean {
     screenAddress(screen.kind === 'block' ? { ...screen, run: undefined } : screen);
   return whole(a) === whole(b);
 }
-
-// The name that something has now, of one it had: of what it was renamed
-// to since (renames: each old name with the next); null if none exists
-export function nameNow(
-  name: string,
-  renames: Record<string, string>,
-  exists: (name: string) => boolean,
-): string | null {
-  const seen = new Set<string>();
-  let now: string | undefined = name;
-  while (now !== undefined && !exists(now)) {
-    if (seen.has(now)) return null;
-    seen.add(now);
-    now = renames[now];
-  }
-  return now ?? null;
-}

@@ -5,11 +5,9 @@
 // frame/GoTo). What keeps it is app/StudioProvider.
 import { createContext, useContext } from 'react';
 import type { Block } from './links';
+import type { Opened } from './memory';
 import type { Screen } from './navigation';
 import type { SectionKey } from './sections';
-
-// Something opened, and when (ISO 8601)
-export type Opened<T> = T & { at: string };
 
 // What is searched: all, what was opened last, the projects, or a section
 export type Searched = 'all' | 'recent' | 'projects' | SectionKey;

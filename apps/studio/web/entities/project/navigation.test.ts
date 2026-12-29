@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
-import { latestFirst } from '@/shared/lib/remember';
-import { address, nameNow, parseAddress, sameScreen, type Screen } from './navigation';
+import { address, parseAddress, sameScreen, type Screen } from './navigation';
 
 const SCREENS: Screen[] = [
   { kind: 'home' },
@@ -44,17 +43,4 @@ test('the screen of a fit is the same whatever the run it shows', () => {
   const fit: Screen = { kind: 'block', folder: 'setups', name: 'disk' };
   expect(sameScreen(fit, { ...fit, run: 2 })).toBe(true);
   expect(sameScreen(fit, { ...fit, name: 'other' })).toBe(false);
-});
-
-test('the name something has now is followed through its renames', () => {
-  const exists = (name: string) => ['c', 'd'].includes(name);
-  expect(nameNow('a', { a: 'b', b: 'c' }, exists)).toBe('c');
-  // (a new one of an old name is itself)
-  expect(nameNow('d', { d: 'c' }, exists)).toBe('d');
-  expect(nameNow('a', { a: 'b', b: 'a' }, exists)).toBe(null);
-  expect(nameNow('a', {}, exists)).toBe(null);
-});
-
-test('the latest item comes first, once, in a list cut to its length', () => {
-  expect(latestFirst(['a', 'b', 'c'], 'c', 2)).toEqual(['c', 'a']);
 });
