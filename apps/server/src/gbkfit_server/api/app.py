@@ -128,8 +128,12 @@ def create_app(
 
 
 def openapi() -> dict:
-    """Return the schema of the API (its contract, openapi.json)."""
-    return create_app(None, '', {}).openapi()
+    """
+    Return the schema of the API (its contract, openapi.json), in the
+    order of its paths, whatever that of the routes.
+    """
+    contract = create_app(None, '', {}).openapi()
+    return contract | dict(paths=dict(sorted(contract['paths'].items())))
 
 
 def _authorize(token: str) -> Callable[[Request], None]:
