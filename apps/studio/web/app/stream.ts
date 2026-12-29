@@ -7,10 +7,9 @@ import { isBlockFolder } from '@/entities/project/blockKinds';
 import { blockMoved } from '@/entities/project/place';
 import { projectKey, projectsKey, projectWritten, runsKey } from '@/entities/project/renew';
 import { fitMoved, runChanged, runDeleted, runProgressed } from '@/entities/run/queries';
-import { tokenUrl } from '@/shared/api/client';
 import type { RenamedPiece, ServerEvent, Snapshot } from '@/shared/api/contract';
 import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
-import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
+import { eventsUrl, preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { after, type Connection, type StreamMessage, type TabMessage } from './snapshot';
 
 /** Follow the events; returns how the connection is (null: not known yet). */
@@ -21,7 +20,7 @@ export function useStream(): Connection | null {
     let snapshot: Snapshot | null = null;
     const worker = new SharedWorker(new URL('./stream.worker.ts', import.meta.url), {
       type: 'module',
-      name: tokenUrl('/events'),
+      name: eventsUrl(),
     });
     worker.port.onmessage = ({ data }: MessageEvent<StreamMessage>) => {
       if ('connection' in data) setConnection(data.connection);

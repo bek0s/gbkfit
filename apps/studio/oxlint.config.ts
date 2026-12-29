@@ -50,20 +50,29 @@ for (const [layer, inOrder] of Object.entries(FOLDERS)) {
     throw new Error(`web/${layer}: ${missing.join(', ')} not in FOLDERS (oxlint.config.ts)`);
 }
 
+// The server is asked in the entities alone, and in the folder of its API: what asks it,
+// which no other file may import
+const CALLS = {
+  group: ['@/shared/api/client'],
+  importNames: ['call', 'upload', 'tokenUrl'],
+  message: 'The server is asked in entities/.',
+};
+
 // What a file may not import: folders out of the order, and its own folder by
-// the alias; or a path that leads out of its folder
-function noImports(outOfOrder: string[], outside: string): OxlintOverride['rules'] {
+// the alias; what asks the server; or a path that leads out of its folder
+function noImports(folder: string, outOfOrder: string[], outside: string): OxlintOverride['rules'] {
   const patterns = [
     { group: outOfOrder, message: 'Out of the order of the layers (see oxlint.config.ts).' },
     { regex: outside, message: 'Another folder is imported by the alias @/.' },
+    ...(folder.startsWith('entities/') ? [] : [CALLS]),
   ];
   return { 'no-restricted-imports': ['error', { patterns }] };
 }
 
 // The rules of the files of a folder, and of the files of the folders in it
 const rulesOf = (folder: string, outOfOrder: string[]): OxlintOverride[] => [
-  { files: [`web/${folder}/*`], rules: noImports(outOfOrder, '^\\.\\./') },
-  { files: [`web/${folder}/*/**`], rules: noImports(outOfOrder, '^\\.\\./\\.\\./') },
+  { files: [`web/${folder}/*`], rules: noImports(folder, outOfOrder, '^\\.\\./') },
+  { files: [`web/${folder}/*/**`], rules: noImports(folder, outOfOrder, '^\\.\\./\\.\\./') },
 ];
 
 const LAYERS: OxlintOverride[] = [

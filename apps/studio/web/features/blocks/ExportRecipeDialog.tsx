@@ -1,9 +1,8 @@
 // The dialog that exports the recipe of a fit (its file, as saved) as a
 // zip that runs on another computer: how it runs there, the files that it
 // names, with their sizes, and whether they go with it.
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { call, tokenUrl } from '@/shared/api/client';
+import { recipeExportUrl, useRecipeExport } from '@/entities/fit/queries';
 import { sizeText } from '@/shared/lib/format';
 import { download } from '@/shared/lib/save';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
@@ -18,20 +17,12 @@ interface Props {
 }
 
 export function ExportRecipeDialog({ project, setup, onClose }: Props) {
-  const { data: recipe, error } = useQuery({
-    queryKey: ['export', project, setup],
-    // (asked for anew each time)
-    gcTime: 0,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('get', '/exports/{setup}', { signal, path: { setup }, query: { project } }),
-  });
+  const { data: recipe, error } = useRecipeExport(project, setup);
   const [withFiles, setWithFiles] = useState(true);
   const files = recipe?.files ?? [];
   const size = sizeText(files.reduce((sum, file) => sum + file.size, 0));
   const save = () => {
-    const query = { project, with_data: withFiles };
-    download(tokenUrl('/export-files/{setup}', { path: { setup }, query }), `${recipe?.name}.zip`);
+    download(recipeExportUrl(project, setup, withFiles), `${recipe?.name}.zip`);
     onClose();
   };
   return (

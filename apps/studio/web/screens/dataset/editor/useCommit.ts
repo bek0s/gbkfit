@@ -1,11 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { Draft } from '@/entities/dataset/draft';
 import { datasetOptions } from '@/entities/dataset/options';
 import { preparedOptions } from '@/entities/dataset/preparation';
+import { useKeepPreparation } from '@/entities/dataset/preparations';
 import type { Resolved } from '@/entities/dataset/resolved';
 import type { Options } from '@/entities/library/schema';
-import { call } from '@/shared/api/client';
 import type { PreparedFiles } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import type { Editor } from './useEditor';
@@ -32,10 +31,7 @@ export function useCommit(
   { state, resolved, request, preview }: Editor,
   actions: Actions,
 ) {
-  const keep = useMutation({
-    mutationFn: (id: string) =>
-      call('post', '/preparations/{preparation_id}/keep', { path: { preparation_id: id } }),
-  });
+  const keep = useKeepPreparation();
   // Of the data of the save, whatever they are now
   const preparing = usePreparing(project, null);
   const [isWriting, setWriting] = useState(false);

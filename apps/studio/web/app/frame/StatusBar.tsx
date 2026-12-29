@@ -5,13 +5,14 @@
 // what is under the pointer (put there by the picture they are on, see
 // InPlace). Previews of preparations that were not kept are left out.
 import { useInterval } from '@mantine/hooks';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { useStopPreparation } from '@/entities/dataset/preparations';
+import { useStopRender } from '@/entities/evaluation/queries';
 import { go, usePlace } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useStopRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';
-import { call } from '@/shared/api/client';
 import type { Preparation, Run } from '@/shared/api/contract';
 import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { duration, when } from '@/shared/lib/format';
@@ -28,14 +29,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const renders = useQuery(rendersQuery).data ?? [];
   const preparations = (useQuery(preparationsQuery).data ?? []).filter((one) => !one.is_preview);
   const runs = useQuery(recentRunsQuery).data ?? [];
-  const stopRender = useMutation({
-    mutationFn: (id: string) =>
-      call('post', '/renders/{render_id}/stop', { path: { render_id: id } }),
-  });
-  const stopPreparation = useMutation({
-    mutationFn: (id: string) =>
-      call('post', '/preparations/{preparation_id}/stop', { path: { preparation_id: id } }),
-  });
+  const stopRender = useStopRender();
+  const stopPreparation = useStopPreparation();
   const stopRun = useStopRun();
   const openerOf = useRunOpener();
   const running = runs

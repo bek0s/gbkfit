@@ -1,18 +1,15 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { PrepRequest } from '@/entities/dataset/preparation';
-import { call } from '@/shared/api/client';
-import type { Preparation, PreparationRequest } from '@/shared/api/contract';
+import { usePrepareFiles } from '@/entities/dataset/preparations';
+import type { Preparation } from '@/shared/api/contract';
 import { preparationsQuery } from '@/shared/api/streamed';
-import { newId } from '@/shared/lib/ids';
 
 // The last preparation of files that a screen started, and how it goes, as the events of the
 // server tell. It is of the data it was started for (see dataKey): of others there is none;
 // null: it is one whatever the data are by then.
 export function usePreparing(project: string, data: string | null) {
-  const start = useMutation({
-    mutationFn: (body: PreparationRequest) => call('post', '/preparations', { body }),
-  });
+  const start = usePrepareFiles(project);
   const [begun, setBegun] = useState<{
     first: Preparation;
     request: string;
@@ -24,7 +21,7 @@ export function usePreparing(project: string, data: string | null) {
   const preparation = told ?? started?.first;
   const prepare = (request: PrepRequest, isPreview: boolean) =>
     start.mutate(
-      { ...request, request_id: newId(), project, is_preview: isPreview },
+      { request, isPreview },
       { onSuccess: (first) => setBegun({ first, request: JSON.stringify(request), data }) },
     );
   const forget = () => {

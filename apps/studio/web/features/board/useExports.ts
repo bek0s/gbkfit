@@ -1,7 +1,7 @@
 // What a board exports: its view as a figure on white, and its models as the
 // observation records them.
 import { useState, type RefObject } from 'react';
-import { call } from '@/shared/api/client';
+import { modelFile } from '@/entities/evaluation/queries';
 import { fileNameOf, save } from '@/shared/lib/save';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import type { BoardModel } from './models';
@@ -36,8 +36,7 @@ export function useExports({
       const { of, items } = model.evaluated;
       for (const { name: item } of items) {
         const parts = [isSeveral ? model.name : null, 'model', items.length > 1 ? item : null];
-        const file = await call('post', '/evaluations/fits', { body: { of, item, kind: 'model' } });
-        save(file, `${fileNameOf(name, ...parts)}.fits`);
+        save(await modelFile(of, item), `${fileNameOf(name, ...parts)}.fits`);
       }
     }
   });

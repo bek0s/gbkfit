@@ -11,6 +11,7 @@ import {
   keepPreviousData,
   queryOptions,
   skipToken,
+  useMutation,
   useQueries,
   useQuery,
   type QueryClient,
@@ -171,6 +172,17 @@ export function useViews<Name extends ViewName>(
     error: results.find(({ error }) => error)?.error ?? null,
   };
 }
+
+/** An item of a model as its observation records it, a FITS file. */
+export const modelFile = (of: Subject, item: string): Promise<Blob> =>
+  call('post', '/evaluations/fits', { body: { of, item, kind: 'model' } });
+
+/** Give up what the server works out of a model, if it runs long (see rendersQuery). */
+export const useStopRender = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      call('post', '/renders/{render_id}/stop', { path: { render_id: id } }),
+  });
 
 /**
  * A piece of a folder of a project has changed, or its files of data ('data'): the models
