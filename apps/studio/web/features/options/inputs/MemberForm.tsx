@@ -25,6 +25,8 @@ export interface MemberProps {
   path: Path;
   // Its options that have their place elsewhere, e.g. the name of a piece
   apart?: string[];
+  // The titles of options whose own would not say here what they are of
+  titles?: Record<string, string>;
 }
 
 // The options of a member of a family, a row each: the form of its type, if it
@@ -38,12 +40,18 @@ export function MemberForm({
   onChange,
   path,
   apart = [],
+  titles = {},
   Rows,
 }: MemberProps & HasRows) {
   const { defs } = useOptionsScope();
   const { form, forms } = formsOf(defs, family, value);
   if (!form) return null;
-  const properties = propertiesOf(form);
+  const properties = Object.fromEntries(
+    Object.entries(propertiesOf(form)).map(([key, node]): [string, Schema] => [
+      key,
+      key in titles ? { ...node, title: titles[key] } : node,
+    ]),
+  );
   const required = needs(form);
   const others = forms.filter((each) => each !== form);
   const isHere = (key: string) => key !== 'type' && !apart.includes(key);
@@ -66,7 +74,7 @@ export function MemberForm({
     onChange({ ...next, ...Object.fromEntries(emptied.map((key) => [key, null])) });
   };
   const row = (key: string) => (
-    <Rows key={key} node={form} keys={[key]} value={value} onChange={set} path={path} />
+    <Rows key={key} node={{ properties }} keys={[key]} value={value} onChange={set} path={path} />
   );
   return (
     <>

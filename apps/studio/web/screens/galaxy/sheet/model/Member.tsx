@@ -6,15 +6,14 @@ import {
   getAt,
   isObject,
   memberOf,
-  propertiesOf,
   retyped,
   typesOf,
   type Options,
   type Path,
-  type Schema,
 } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
-import { OptionRows } from '@/features/options/OptionRow';
+import type { MemberProps } from '@/features/options/inputs/MemberForm';
+import { MemberOptions, OptionRows } from '@/features/options/OptionRow';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';
@@ -76,39 +75,26 @@ export function TypeRow({
 export function MemberRows({
   family,
   path,
-  apart = [],
-  titles = {},
   limit,
   onChange,
+  ...shown
 }: {
-  family: string;
-  path: Path;
-  // The options that have their place elsewhere
-  apart?: string[];
-  // Those of options that would not say here what they are of
-  titles?: Record<string, string>;
   // The most that the lengths of its parameters reach
   limit?: number;
   // If it is not set by its path alone
   onChange?: (value: Options) => void;
-}) {
-  const { defs, options, params, set } = useGalaxySheet();
+} & Pick<MemberProps, 'family' | 'path' | 'apart' | 'titles'>) {
+  const { options, params, set } = useGalaxySheet();
   const value = getAt(options, path);
   if (!isObject(value)) return null;
-  const properties = propertiesOf(memberOf(defs, family, value.type));
-  const shown = Object.entries(properties)
-    .filter(([key]) => key !== 'type' && !apart.includes(key))
-    .map(([key, node]): [string, Schema] => [
-      key,
-      key in titles ? { ...node, title: titles[key] } : node,
-    ]);
   return (
     <>
-      <OptionRows
-        node={{ properties: Object.fromEntries(shown) }}
+      <MemberOptions
+        family={family}
         path={path}
         value={value}
         onChange={onChange ?? ((next) => set(path, next, inPlace))}
+        {...shown}
       />
       <ParamRows params={ownedBy(params, path)} limit={limit} />
     </>
