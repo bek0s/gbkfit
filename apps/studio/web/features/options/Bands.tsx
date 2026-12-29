@@ -5,6 +5,7 @@
 import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
+import { useProject } from '@/entities/project/queries';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -18,10 +19,12 @@ interface Band {
 
 // The bands of the images of a project, each name once
 export function useProjectBands(project: string): Band[] {
-  const observations = usePiecesOf(project, 'observations') ?? [];
+  const observations = useProject(project).data?.names.observations ?? [];
+  const pieceOf = usePiecesOf(project, 'observations');
   const bands = new Map<string, Band>();
-  for (const { content } of observations) {
-    const band = isObject(content.tracer) ? content.tracer.band : null;
+  for (const name of observations) {
+    const tracer = pieceOf(name).content?.tracer;
+    const band = isObject(tracer) ? tracer.band : null;
     if (
       isObject(band) &&
       typeof band.name === 'string' &&

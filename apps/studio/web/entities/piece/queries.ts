@@ -2,17 +2,13 @@
 // changes of them, with their keys in its cache (see also
 // project/renew.ts: what a change makes old).
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { hasValues } from '@/entities/project/blockKinds';
 import type { PieceFolder } from '@/entities/project/projectIndex';
 import { pieceKey, piecesKey, projectChanged } from '@/entities/project/renew';
 import { ANY, call } from '@/shared/api/client';
-import type {
-  Options,
-  Piece,
-  PieceContent,
-  PieceRef,
-  UnreadablePiece,
-} from '@/shared/api/contract';
+import type { Options, Piece, PieceContent, PieceRef } from '@/shared/api/contract';
+import { listedPieces, type ListedPiece } from './listed';
 
 // A block of a project by its folder and name (null: none): its options, and
 // of a galaxy or a lens the values of its parameters
@@ -44,27 +40,23 @@ export function pieceQuery(project: string, folder: PieceFolder, name: string | 
   };
 }
 
-// All the blocks of a folder of a project that can be read (undefined: not
-// read yet)
-export function usePiecesOf(project: string, folder: PieceFolder): Piece[] | undefined {
-  return useQuery({
+// The blocks of a folder of a project, read together: each by its name
+export function usePiecesOf(project: string, folder: PieceFolder): (name: string) => ListedPiece {
+  const { data, error } = useQuery({
     queryKey: piecesKey(project, folder),
     queryFn: async ({ client, signal }) => {
       const pieces = await call('get', '/pieces', { query: { project, folder }, signal });
       // The screen of each opens with what is known of it
-      for (const piece of pieces.filter(isRead))
+      for (const piece of pieces.filter((each) => 'content' in each))
         client.setQueryData<Piece>(
           pieceKey(project, folder, piece.name),
           (known) => known ?? piece,
         );
       return pieces;
     },
-    select: readOf,
-  }).data;
+  });
+  return useMemo(() => listedPieces(data, error), [data, error]);
 }
-
-const isRead = (piece: Piece | UnreadablePiece): piece is Piece => 'content' in piece;
-const readOf = (pieces: (Piece | UnreadablePiece)[]): Piece[] => pieces.filter(isRead);
 
 // The text of a piece of options, as a project writes it (YAML, block style)
 export function usePieceText() {

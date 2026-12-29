@@ -9,8 +9,9 @@ import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { deviceRefusal } from '@/entities/library/devices';
 import { useDefs, useDevices } from '@/entities/library/queries';
-import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { useCheck } from '@/entities/piece/checks';
+import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRunsOf } from '@/entities/run/queries';
@@ -28,7 +29,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import type { AnyRun } from '@/shared/api/contract';
 import { grouped, significant } from '@/shared/lib/format';
-import { hasError, type Problem } from '@/shared/lib/problems';
+import { failureOf, hasError } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 import { LatestRunCell } from './LatestRunCell';
@@ -49,17 +50,13 @@ const FIT_COLUMNS: Column[] = [
 export function FitTable({ project, fits }: { project: string; fits: string[] }) {
   const defs = useDefs();
   const info = useProject(project).data;
-  const pieces = usePiecesOf(project, 'setups');
-  const setups = useMemo(
-    () => new Map(pieces?.map(({ name, content }) => [name, content])),
-    [pieces],
-  );
+  const pieceOf = usePiecesOf(project, 'setups');
   return (
     <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
       {(row) => (
         <FitRow
           project={project}
-          setup={setups.get(row.name)}
+          piece={pieceOf(row.name)}
           defs={defs}
           fitters={info?.names.fitters ?? []}
           {...row}
@@ -70,7 +67,6 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
 }
 
 const NO_RUNS: AnyRun[] = [];
-const NO_PROBLEMS: Problem[] = [];
 
 // The longest list of the galaxies or the data of a fit shown whole, in characters
 const LIST_CAP = 26;
@@ -78,22 +74,26 @@ const LIST_CAP = 26;
 function FitRow({
   project,
   name,
-  setup,
+  piece: { content: setup, problems: unread },
   defs,
   fitters,
   focus,
   onValues,
 }: {
   project: string;
-  // Its recipe; undefined: not read yet, or it cannot be
-  setup: Options | undefined;
+  piece: ListedPiece;
   defs: Defs | undefined;
   // The names of those of the project
   fitters: string[];
 } & TableRow) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
-  const check = useCheck(SETUP_CHECKS, project, name, inViewport);
-  const problems = check?.problems ?? NO_PROBLEMS;
+  const { check, error } = useCheck(SETUP_CHECKS, project, name, inViewport);
+  const found = check?.problems ?? [];
+  // (the check of a fit that cannot be read says why as well)
+  const problems = [
+    ...(hasError(found) ? found : [...unread, ...found]),
+    ...(error ? [failureOf(error)] : []),
+  ];
   const known = useRunsOf(project, name);
   const runs = known ?? NO_RUNS;
   const latest = runs.at(-1) ?? null;
@@ -138,7 +138,7 @@ function FitRow({
     : shared !== null && shared.changed.length > 0
       ? `its data or its model changed since ${shared.since}`
       : (check?.fit_problem ?? deviceRefusal(options, devices));
-  const none = <NoValue reading={setup === undefined} />;
+  const none = <NoValue reading={setup === undefined && !hasError(problems)} />;
   const areRunsRead = known !== undefined;
   return (
     <BlockRow

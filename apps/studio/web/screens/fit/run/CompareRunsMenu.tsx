@@ -35,7 +35,8 @@ export function CompareRunsMenu({
   const fitted = useRuns(project) ?? [];
   const folderOf = (entry: AnyRun) => inProject(entry.id, project);
   // (how many results a comparison has, and of which datasets)
-  const about = (compared: string[]) => {
+  const about = (compared: string[] | null) => {
+    if (compared === null) return undefined;
     const datasets = datasetNames(
       fitted.filter((f) => compared.some((each) => f.id === inWorkspace(each, project))),
     );
@@ -74,7 +75,7 @@ export function CompareRunsMenu({
           { section: `Add run ${run.number} to` },
           ...comparisons.map(({ name, runs: compared }) => ({
             label: name,
-            description: compared.includes(folderOf(run)) ? 'It is in it' : about(compared),
+            description: compared?.includes(folderOf(run)) ? 'It is in it' : about(compared),
             onClick: () => add.mutate({ name, folder: folderOf(run) }),
           })),
         ]

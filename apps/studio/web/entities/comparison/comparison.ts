@@ -20,14 +20,14 @@ export function comparisonOf(runs: string[]): Options {
   return { runs };
 }
 
-// The comparisons of a project, by name (nothing in one not read yet)
-export function useComparisons(project: string): { name: string; runs: string[] }[] {
+// The comparisons of a project, by name (runs null: not read yet, or they cannot be)
+export function useComparisons(project: string): { name: string; runs: string[] | null }[] {
   const names = useProject(project).data?.names.comparisons ?? [];
-  const pieces = usePiecesOf(project, 'comparisons') ?? [];
-  return names.map((name) => ({
-    name,
-    runs: comparedRuns(pieces.find((piece) => piece.name === name)?.content),
-  }));
+  const pieceOf = usePiecesOf(project, 'comparisons');
+  return names.map((name) => {
+    const { content } = pieceOf(name);
+    return { name, runs: content ? comparedRuns(content) : null };
+  });
 }
 
 // The comparisons of a project that compare any of its runs (by their
@@ -35,7 +35,7 @@ export function useComparisons(project: string): { name: string; runs: string[] 
 export function useComparing(project: string, runs: string[]): string[] {
   const named = runs.map((run) => inProject(run, project));
   return useComparisons(project)
-    .filter((comparison) => comparison.runs.some((run) => named.includes(run)))
+    .filter((comparison) => comparison.runs?.some((run) => named.includes(run)))
     .map(({ name }) => name);
 }
 

@@ -19,8 +19,8 @@ import { DATASET_CHECKS } from '@/entities/dataset/queries';
 import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import type { Options } from '@/entities/library/schema';
 import { useCheck } from '@/entities/piece/checks';
+import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
@@ -38,7 +38,7 @@ import {
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { DataArray } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
-import { hasError, type Problem } from '@/shared/lib/problems';
+import { failureOf, hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
@@ -58,19 +58,13 @@ const COLUMNS: Column[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
-const NO_PROBLEMS: readonly Problem[] = [];
-
 // The longest unit shown whole (characters)
 const UNIT_CAP = 20;
 
 export function DatasetsOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const pieces = usePiecesOf(project, 'datasets');
-  const datasets = useMemo(
-    () => new Map(pieces?.map(({ name, content }) => [name, content])),
-    [pieces],
-  );
+  const pieceOf = usePiecesOf(project, 'datasets');
   return (
     <ScreenFrame>
       <BlockTable
@@ -82,7 +76,7 @@ export function DatasetsOverview() {
         {(row) => (
           <DatasetRow
             project={project}
-            options={datasets.get(row.name)}
+            piece={pieceOf(row.name)}
             modified={info?.pieceOf('datasets', row.name)?.modified ?? null}
             {...row}
           />
@@ -95,19 +89,18 @@ export function DatasetsOverview() {
 function DatasetRow({
   project,
   name,
-  options,
+  piece: { content: options, problems: unread },
   modified,
   focus,
   onValues,
 }: {
   project: string;
-  // (undefined: not read yet, or they cannot be)
-  options: Options | undefined;
+  piece: ListedPiece;
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
 } & TableRow) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
-  const check = useCheck(DATASET_CHECKS, project, name, inViewport);
+  const { check, error } = useCheck(DATASET_CHECKS, project, name, inViewport);
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const draft = useMemo(
@@ -123,10 +116,12 @@ function DatasetRow({
   const maps = kind === 'moments' ? items.length : null;
   // (of a dataset of several maps, the first)
   const array = dataset?.arrays[items[0]]?.found.data;
+  const problems = [...unread, ...(error ? [failureOf(error)] : []), ...(dataset?.problems ?? [])];
   const reading =
-    options === undefined || (kind !== undefined && (dataset === undefined || isReading(dataset)));
+    !hasError(problems) &&
+    (options === undefined ||
+      (kind !== undefined && (dataset === undefined || isReading(dataset))));
   const none = <NoValue reading={reading} />;
-  const problems = dataset?.problems ?? NO_PROBLEMS;
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
   const units = dataset
@@ -200,7 +195,7 @@ function DatasetRow({
           none
         )}
       </td>
-      <td>{prepared === 'yes' ? 'yes' : <NoValue reading={prepared === null} />}</td>
+      <td>{prepared === 'yes' ? 'yes' : <NoValue reading={reading && prepared === null} />}</td>
       <TimeCell time={modified} />
     </BlockRow>
   );

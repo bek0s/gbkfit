@@ -48,21 +48,22 @@ export const checksQuery = <C>(
     },
   });
 
-/** What was found of a piece, as it is saved (undefined: not known yet). */
+/** What was found of a piece, as it is saved (undefined: not known yet), or why nothing was. */
 export function useCheck<C>(
   checked: CheckedFolder<C>,
   project: string,
   name: string,
   isOnScreen: boolean,
-): C | undefined {
+): { check: C | undefined; error: Error | null } {
   const { onScreen } = checked;
   useEffect(() => {
     if (!isOnScreen) return;
     onScreen.add(name);
     return () => void onScreen.delete(name);
   }, [onScreen, name, isOnScreen]);
-  return useQuery({
+  const { data: check, error } = useQuery({
     ...checksQuery(checked, project),
     select: (checks) => checks.find((check) => checked.nameOf(check) === name),
-  }).data;
+  });
+  return { check, error };
 }
