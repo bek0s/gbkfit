@@ -115,6 +115,29 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
     asyncio.run(main())
 
 
+def test_a_render_that_goes_on_without_its_client_is_stopped(root):
+    # Also one whose client goes before it has run for the moment
+    async def main():
+        async with RenderPool(
+                Workspace(root), Events(), size=1, moment=0.5) as pool:
+            await pool.render(maps_of(DISK, DISK_VALUES, 'disk'))
+            worker, = pool._workers
+
+            async def gone():
+                """The client goes away once the render runs."""
+                while worker in pool._free:
+                    await asyncio.sleep(0)
+            with pytest.raises(Cancelled):
+                await pool.render(maps_of(DISK, DISK_VALUES, 'disk'), gone)
+            await asyncio.sleep(1)
+            assert not worker.process.has_ended
+            with pytest.raises(Cancelled):
+                await pool.render(maps_of(SLOW, SLOW_VALUES), gone)
+            assert not worker.process.has_ended
+            await until(lambda: worker.process.has_ended)
+    asyncio.run(main())
+
+
 def test_the_errors_of_a_render_are_its_own(root):
     async def main():
         async with RenderPool(Workspace(root), Events()) as pool:

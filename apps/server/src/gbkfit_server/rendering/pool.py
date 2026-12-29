@@ -8,8 +8,9 @@ with the stage it reaches, so that they can show it and stop it; a quick
 one is not, so that quick renders in a row do not crowd them.
 
 A render whose client goes away (e.g. it asked for a newer one) is
-cancelled: dropped if it waits; if it runs, its result is dropped once
-it comes, but a render that has run longer than the moment is stopped.
+cancelled: dropped if it waits; if it runs, its result is dropped, and
+it is stopped if it runs for a moment more: a quick one ends by then,
+and its worker keeps its models.
 
 The first worker starts with the server, as it takes seconds, so that
 the first picture of a page does not wait for it.
@@ -331,15 +332,22 @@ class RenderPool:
     def _cancel(self, render: _Asked, stop: bool) -> None:
         """
         Cancel a render (see the module): drop it if it waits; if it
-        runs, drop its result, and stop it if stop, or if it has run
-        longer than the moment.
+        runs, drop its result, and stop it: at once if stop, or if it
+        has run longer than the moment, or else once the moment is over.
         """
         render.fail(Cancelled(
             f"the render of {render.request.title} was cancelled"))
         if render in self._waiting:
             self._waiting.remove(render)
-        elif render.worker is not None \
-                and (stop or render.known is not None):
+        elif stop or render.known is not None:
+            self._kill_worker(render)
+        else:
+            asyncio.get_running_loop().call_later(
+                self._moment, self._kill_worker, render)
+
+    def _kill_worker(self, render: _Asked) -> None:
+        """End the worker of a render, unless this has ended."""
+        if render.worker is not None:
             render.worker.process.kill()
 
     async def _leave(
