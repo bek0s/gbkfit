@@ -269,8 +269,11 @@ function ValueRows({
             mark={0}
             format={(at) => `${readable(at, 2)}σ`}
             label="The values kept, in units of the noise of the header"
-            onChange={([low, high]) =>
-              onChange({ below: typed(low, 3, noise), above: typed(high, 3, noise) })
+            onChange={({ low, high }) =>
+              onChange({
+                ...(low !== undefined && { below: typed(low, 3, noise) }),
+                ...(high !== undefined && { above: typed(high, 3, noise) }),
+              })
             }
           />
         </div>
@@ -284,7 +287,12 @@ function ValueRows({
               value={[low, high]}
               format={(at) => readable(at, 3)}
               label={`The values kept of ${name}`}
-              onChange={([low, high]) => onChange({ below: typed(low, 4), above: typed(high, 4) })}
+              onChange={({ low, high }) =>
+                onChange({
+                  ...(low !== undefined && { below: typed(low, 4) }),
+                  ...(high !== undefined && { above: typed(high, 4) }),
+                })
+              }
             />
           </div>
         )
