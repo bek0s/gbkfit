@@ -54,7 +54,9 @@ import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
-import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
+import { BeforeError } from '@/shared/ui/view/FigureTitle';
+import { Picture } from '@/shared/ui/view/Picture';
+import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { LIGHT_SCALES } from './light';
 import { PaneScope, PaneTools, PaneToolsPlace, PaneToolsProvider } from './paneTools';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
@@ -323,7 +325,7 @@ export function Views(props: ViewsProps) {
   }
   return (
     <ViewsContext.Provider value={data}>
-      <Picture label="The views" className="gv" isStale={why === 'problems'}>
+      <Picture label="The views" className="gv" stale={why === 'problems'}>
         <ToolBar
           end={
             <>

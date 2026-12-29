@@ -1,0 +1,36 @@
+@layer parts {
+  .title {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    min-width: 0;
+    padding-bottom: 4px;
+    font: var(--text-body);
+    color: var(--muted);
+    white-space: nowrap;
+    --icon-size: 15px;
+  }
+  .title b {
+    font: var(--text-heading);
+    color: var(--fg);
+  }
+  .title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .title > .end {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .remark[data-tone='bad'] {
+    color: var(--err);
+  }
+  .remark[data-tone='warn'] {
+    color: var(--warn);
+  }
+}

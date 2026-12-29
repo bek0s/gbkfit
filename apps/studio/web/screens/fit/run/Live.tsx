@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { meritOf, type Report } from '@/entities/fit/progress';
 import { ProfilePlot } from '@/features/board/ProfilePlot';
 import { duration, grouped } from '@/shared/lib/format';
-import { PictureName } from '@/shared/map/MapPanel';
 import { InPlace } from '@/shared/ui/slots';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 
 // The best chi-square so far against the models evaluated
 export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueued: boolean }) {
@@ -23,7 +23,7 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
   return (
     <div className="board-body">
       <figure className="board-figure fit-progress" style={{ height: '100%' }}>
-        <PictureName title={`Lowest ${merit} so far`} about="against the evaluations" />
+        <FigureTitle title={`Lowest ${merit} so far`} about="against the evaluations" />
         <div className="board-plot">
           <ProfilePlot
             x={points.map((r) => r.nevals)}

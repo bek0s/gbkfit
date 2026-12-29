@@ -1,0 +1,133 @@
+import { useElementSize } from '@mantine/hooks';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Caret } from '../icons/signs';
+import type { MenuEntry } from '../overlay/entries';
+import { Menu } from '../overlay/Menu';
+import tabs from './Tabs.module.css';
+import { Tabs, TabText } from './Tabs';
+import styles from './ViewTabs.module.css';
+
+// The bar of the tabs, over a picture or a screen
+export function ViewBar({ children }: { children: ReactNode }) {
+  return <div className={styles.bar}>{children}</div>;
+}
+
+// A text of a picture (e.g. the header of its file), shown in its place by
+// a tab of its own, after those of its views
+export interface PictureText {
+  key: string;
+  title: string;
+  content: ReactNode;
+}
+
+// A view of a picture: its tab, and what it is
+export interface ViewItem<T extends string> {
+  value: T;
+  label: string;
+  title?: string;
+  description?: string;
+  disabled?: boolean;
+}
+
+// The tabs of a picture: its views, those seldom seen (and, in a narrow
+// picture, the last of the others, as many as do not fit) under More, and
+// its texts, e.g. the header of a file, one of all of them shown
+export function ViewTabs<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+  more = [],
+  texts = [],
+  text = null,
+  onText,
+}: {
+  label: string;
+  items: ViewItem<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  more?: ViewItem<T>[];
+  texts?: PictureText[];
+  // The text shown, by its key; null: a view
+  text?: string | null;
+  onText?: (key: string) => void;
+}) {
+  const { ref: bar, width } = useElementSize();
+  // Every tab and the menu, drawn unseen, for their widths
+  const all = useRef<HTMLDivElement>(null);
+  const [fitting, setFitting] = useState(items.length);
+  useLayoutEffect(() => {
+    if (!all.current || width === 0) return;
+    const gap = parseFloat(getComputedStyle(all.current).columnGap);
+    const widths = [...all.current.children].map((tab) => tab.getBoundingClientRect().width + gap);
+    const textsWidth = widths.splice(items.length + 1).reduce((sum, each) => sum + each, 0);
+    const menu = widths.pop()!;
+    const total = widths.reduce((sum, each) => sum + each, 0);
+    let count = items.length;
+    let used = total + textsWidth + (more.length > 0 ? menu : 0);
+    if (used > width) {
+      used = total + textsWidth + menu;
+      while (count > 1 && used > width) used -= widths[--count];
+    }
+    setFitting(count);
+  }, [width, items, more.length, texts.length]);
+  const shown = text === null ? value : null;
+  const rest = [...items.slice(fitting), ...more];
+  return (
+    <ViewBar>
+      <div className={styles.views} ref={bar}>
+        {items.length > 0 && (
+          <Tabs items={items.slice(0, fitting)} value={shown} onChange={onChange} label={label} />
+        )}
+        {rest.length > 0 && (
+          <MoreTab
+            label={`More of ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+            entries={rest.map(({ value: each, label: name, title, description, disabled }) => ({
+              label: name,
+              description: description ?? title,
+              disabled,
+              current: each === shown,
+              onClick: () => onChange(each),
+            }))}
+          />
+        )}
+        {texts.length > 0 && (
+          <Tabs
+            items={texts.map(({ key, title }) => ({ value: key, label: title }))}
+            value={text}
+            onChange={(key) => onText?.(key)}
+            label="Its texts"
+          />
+        )}
+        <div className={styles.all} ref={all} aria-hidden="true">
+          {[...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)].map(
+            (name) => (
+              <span key={name} className={tabs.tab}>
+                <TabText text={name} />
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+    </ViewBar>
+  );
+}
+
+// The views seldom seen, a menu at the end of the tabs: named by the one
+// shown, if it is one of them
+function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
+  const shown = entries.find((entry) => 'current' in entry && entry.current);
+  return (
+    <Menu
+      label={label}
+      width={320}
+      entries={entries}
+      target={
+        <button type="button" className={tabs.tab} aria-pressed={shown !== undefined} title={label}>
+          <TabText text={shown && 'label' in shown ? shown.label : 'More'} />
+          <Caret />
+        </button>
+      }
+    />
+  );
+}

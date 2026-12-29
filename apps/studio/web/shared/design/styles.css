@@ -619,9 +619,6 @@
     --control: 190px;
   }
 }
-button + .picture > .tool-bar:first-child {
-  padding-left: 46px;
-}
 .home-fits > .home-first > h2 {
   padding-left: calc(46px - var(--in));
 }
@@ -646,230 +643,13 @@ button + .picture > .tool-bar:first-child {
   color: var(--fg);
 }
 
-/* the picture of a screen, and the bars over it (see
-   shared/ui/view/views.tsx): the views, a tab each, then the tools. What
-   is in it begins --pic from its edge, in the room that the numbers of an
-   axis hang in */
-.picture {
-  --pic: 46px;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  container: picture / inline-size;
-}
-.view-bar {
-  flex: none;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  height: 40px;
-  padding: 0 18px 0 var(--pic);
-  border-bottom: 1px solid var(--line);
-}
-.view-tabs {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-.view-tabs > :not(:first-child).tabs {
-  margin-left: 14px;
-}
-.view-tabs-all {
-  position: absolute;
-  width: 0;
-  height: 0;
-  display: flex;
-  gap: 22px;
-  overflow: hidden;
-  visibility: hidden;
-}
-.tabs {
-  display: flex;
-  gap: 22px;
-  height: 40px;
-  min-width: 0;
-}
-.tab {
-  flex: none;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--fg2);
-  font: var(--text-body);
-  white-space: nowrap;
-}
-.tab:hover:not(:disabled),
-.tab[aria-expanded='true'] {
-  color: var(--fg);
-}
-.tab:is([aria-selected='true'], [aria-pressed='true']) {
-  border-bottom-color: var(--accent);
-  color: var(--fg);
-  font-weight: 600;
-}
-.tab:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-}
-.tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.tab small {
-  font: var(--text-body);
-  color: var(--muted);
-}
-/* (as wide as it is bold, so that no tab moves as another is chosen) */
-.tab-text {
-  display: grid;
-}
-.tab-text::after {
-  content: attr(data-text);
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  font-weight: 600;
-}
-.tool-bar {
-  flex: none;
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  min-height: 46px;
-  padding: 6px 18px 6px var(--pic);
-  border-bottom: 1px solid var(--line);
-  color: var(--fg);
-  font: var(--text-body);
-}
-.tool-end {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px 12px;
-}
-.tool-group,
-.stepper,
-.field-tool,
-.field-steps {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  white-space: nowrap;
-}
 .fit-run[data-bad] {
   color: var(--err);
 }
-.stepper {
-  margin-left: -8px;
-}
-.stepper-text {
-  min-width: 66px;
-  text-align: center;
-}
-.field-name {
-  margin-right: 6px;
-  color: var(--muted);
-}
-.field-text {
-  min-width: 44px;
-  text-align: center;
-}
-.tool-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.tool-value [data-box] {
-  width: 52px;
-}
-.tool-panel {
-  padding: 6px 12px 12px;
-  font: var(--text-body);
-}
-.tool-panel h3 {
-  margin: 0;
-  padding: 4px 0 6px;
-  font: var(--text-label);
-  color: var(--muted);
-}
-.tool-range {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 10px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.tool-range [data-box] {
-  width: var(--box, 74px);
-}
-.picture-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 12px 18px 10px var(--pic);
-}
 /* (what is under the map comes right after it) */
-.picture-body > .map-panel {
+[data-part='picture-body'] > .map-panel {
   max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px));
   overflow: visible;
-}
-/* (a text in the room of the pictures, e.g. a header) */
-.picture-text {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 14px 18px 14px var(--pic);
-  overflow: auto;
-  font: var(--text-code);
-  color: var(--fg);
-  white-space: pre;
-}
-/* (the name of a picture, over it from where it begins) */
-.picture-name {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 24px;
-  min-width: 0;
-  padding-bottom: 4px;
-  font: var(--text-body);
-  color: var(--muted);
-  white-space: nowrap;
-  --icon-size: 15px;
-}
-.picture-name b {
-  font: var(--text-heading);
-  color: var(--fg);
-}
-.picture-name > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.picture-about[data-bad],
-.before-error {
-  color: var(--err);
 }
 /* (what is drawn of before an error, see Picture: maps and curves, not the
    marks and the handles over them) */
@@ -885,54 +665,6 @@ button + .picture > .tool-bar:first-child {
     .ln-curve
   ) {
   opacity: 0.35;
-}
-.picture-about[data-warn] {
-  color: var(--warn);
-}
-.picture-name-end {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 2px;
-}
-/* (what the lines of a plot are, under it) */
-.plot-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font: var(--text-caption);
-  color: var(--fg2);
-}
-.plot-key li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.plot-key i {
-  width: 20px;
-  height: 2px;
-}
-@container picture (max-width: 560px) {
-  .view-bar,
-  .view-tabs,
-  .view-tabs-all,
-  .view-bar .tabs {
-    gap: 16px;
-  }
-  .view-tabs > :not(:first-child).tabs {
-    margin-left: 6px;
-  }
-  .field-steps {
-    display: none;
-  }
-  .tool-bar {
-    padding-inline: 12px;
-  }
-  .picture-body {
-    padding-right: 14px;
-  }
 }
 
 /* a board (see features/board): the pictures of how models compare with
@@ -1046,11 +778,11 @@ button + .picture > .tool-bar:first-child {
   flex-direction: column;
 }
 /* (what is said of a map beside its name, a number: whole, or not at all) */
-.board-figure:has(> .board-map) > .picture-name {
+.board-figure:has(> .board-map) > figcaption {
   flex-wrap: wrap;
   overflow: hidden;
 }
-.board-figure:has(> .board-map) > .picture-name b {
+.board-figure:has(> .board-map) > figcaption b {
   min-width: 0;
   overflow: hidden;
   line-height: 20px;
@@ -1987,7 +1719,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow-x: auto;
 }
 /* (its title, and what each row is of, stay as the rest scrolls sideways) */
-.compare-table > .picture-name {
+.compare-table > figcaption {
   position: sticky;
   left: 0;
   width: fit-content;
@@ -2273,6 +2005,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  --pic: var(--in);
 }
 .screen-body {
   flex: 1;
@@ -3154,7 +2887,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   background: var(--fg);
 }
 /* (an LSF, as tall as its place) */
-.picture-body > .spectrum {
+[data-part='picture-body'] > .spectrum {
   flex: 1;
   min-height: 160px;
 }
@@ -3469,7 +3202,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .gv {
   --pic: 14px;
 }
-.gv > .tool-bar {
+.gv > [data-part='tool-bar'] {
   padding-right: 14px;
 }
 .gv-name {
@@ -4297,7 +4030,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .ob-spectrum .spectrum {
   height: 184px;
 }
-.ob-spectrum .plot-key {
+.ob-spectrum > ul {
   padding-top: 2px;
 }
 .ob-shown {
@@ -4305,23 +4038,13 @@ tr[data-limit] .fit-line i:not([data-start]) {
   grid-column: 2;
   min-width: 0;
 }
-:is(.ob-spectrum, .ob-shown) .picture-name {
+:is(.ob-spectrum, .ob-shown) figcaption {
   height: 32px;
 }
 @container (max-width: 520px) {
   .ob-spectrum,
   .ob-shown {
     grid-column: 1 / -1;
-  }
-}
-/* (its maps are zoomed by the field alone: its steps stay in a narrow
-   window) */
-@container picture (max-width: 560px) {
-  .ob-picture .field-steps {
-    display: inline-flex;
-  }
-  .ob-picture .field-name {
-    display: none;
   }
 }
 /* (a plane of the sky: where it is empty, of the colour of the pixels
@@ -4384,7 +4107,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   display: flex;
   flex-direction: column;
 }
-.gx-seen > .picture {
+.gx-seen-picture {
   --pic: 40px;
   flex: 1;
   container: picture / size;
@@ -4402,19 +4125,12 @@ tr[data-limit] .fit-line i:not([data-start]) {
 /* (a cube in a view too low for its map over its spectrum: side by side;
    too narrow for that too: its map as wide as the view, scrolled) */
 @container picture (max-height: 480px) and (min-width: 440px) {
-  .picture-body {
-    flex-direction: row;
-    gap: 48px;
-  }
-  .picture-body > .spectrum-figure {
+  [data-part='picture-body'] > .spectrum-figure {
     flex: 1;
   }
 }
 @container picture (max-height: 480px) and (max-width: 439px) {
-  .picture-body {
-    overflow: hidden auto;
-  }
-  .picture-body > .map-panel {
+  [data-part='picture-body'] > .map-panel {
     flex: none;
     height: calc(100cqw - var(--pic) + 46px);
   }
@@ -4651,15 +4367,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
     display: none;
   }
 }
-/* (no wheel zooms the planes: their steps stay) */
-@container picture (max-width: 560px) {
-  .ln .field-steps {
-    display: inline-flex;
-  }
-  .ln .field-name {
-    display: none;
-  }
-}
 
 /* the marks of the sky, over any picture of it (see shared/map/SkyMarks):
    in the text of the page over a halo of its ground */
@@ -4841,9 +4548,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
    As it scrolls, the heads of its columns stay at the top, the name of
    each row at the left and what is done with it at the right: a line, or
    a shade, says that there is more under them */
-.screen > .view-bar {
-  --pic: var(--in);
-}
 .ov-scroll {
   flex: 1;
   min-height: 0;
@@ -5403,14 +5107,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .ds-name-field {
   min-width: 0;
-}
-/* (the header of the data, in the room of the viewer) */
-.tool-bar > [data-box='choice'] {
-  width: 180px;
-}
-.ds-header-file {
-  font: var(--text-data-small);
-  color: var(--muted);
 }
 /* (what is done with a part shared by the project, under its options) */
 .ob-part-acts {

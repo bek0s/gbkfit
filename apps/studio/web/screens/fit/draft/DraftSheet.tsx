@@ -11,7 +11,7 @@ import type { useSetupDescription } from '@/shared/api/queries';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { useProblemReveal } from '@/shared/ui/state/Problems';
-import { Tabs } from '@/shared/ui/view/views';
+import { Tabs } from '@/shared/ui/view/Tabs';
 import { DraftFoot, type Running } from './DraftFoot';
 import { FitParams } from './FitParams';
 import { RecipeTab, useItemOptions } from './RecipeTab';

@@ -65,7 +65,7 @@ import { frameAbout, skyOf, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
-import { offsetText, PictureName } from '@/shared/map/MapPanel';
+import { offsetText } from '@/shared/map/MapPanel';
 import { robustRange } from '@/shared/map/range';
 import { zoomed } from '@/shared/map/SkyMarks';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
@@ -75,15 +75,11 @@ import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Slider } from '@/shared/ui/field/Slider';
 import { Fact, Row } from '@/shared/ui/sheet/Row';
 import { useProblemList } from '@/shared/ui/state/Problems';
-import {
-  BeforeError,
-  FieldTool,
-  Picture,
-  PlotKey,
-  ToolBar,
-  ToolMenu,
-  ViewTabs,
-} from '@/shared/ui/view/views';
+import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
+import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { PlotKey } from '@/shared/ui/view/PlotKey';
+import { FieldTool, ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
+import { ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { mapRange, SkyPlane, type SkyMap } from './Planes';
 import { SlitPlane } from './SlitPlane';
 
@@ -515,16 +511,16 @@ export function ObservationPicture({
     note?.bad && main ? (
       <BeforeError why={note.text} />
     ) : note ? (
-      <span className="picture-about" data-bad={note.bad || undefined} title={note.text}>
+      <Remark tone={note.bad ? 'bad' : undefined} more={note.text}>
         {note.text}
-      </span>
+      </Remark>
     ) : (
       <span title={pair ? `The dataset that the fit ${pair.setup} pairs it with` : undefined}>
         {seenText}
       </span>
     );
   return (
-    <Picture label="The galaxy as observed" className="ob-picture">
+    <Picture label="The galaxy as observed">
       <ViewTabs
         label="What the maps show"
         items={type === 'pixel_brightness' ? QUANTITIES.slice(0, 1) : QUANTITIES}
@@ -536,6 +532,7 @@ export function ObservationPicture({
           <FieldTool
             text={`${significant(width, 3)}″`}
             whole="The field of the observation"
+            inNarrow="steps"
             onWider={() => setZoom(zoomed(width, true))}
             onNarrower={() => setZoom(zoomed(width, false))}
             onWhole={zoom === null ? undefined : () => setZoom(null)}
@@ -569,7 +566,7 @@ export function ObservationPicture({
         )}
         <LinePick lines={observed.data?.lines ?? []} chosen={line} onChoose={setLine} />
       </ToolBar>
-      <div className="picture-body ob-body">
+      <PictureBody className="ob-body">
         <div className="ob-pictures">
           {isSlit ? (
             <div data-stale={stale || undefined}>
@@ -584,7 +581,7 @@ export function ObservationPicture({
             </div>
           ) : (
             <figure data-stale={stale || undefined}>
-              <PictureName title="As observed" about={mainAbout} />
+              <FigureTitle title="As observed" about={mainAbout} />
               <SkyPlane
                 map={mainMap}
                 range={mainRange}
@@ -608,12 +605,12 @@ export function ObservationPicture({
             </figure>
           )}
           <figure data-stale={galaxyStale || undefined}>
-            <PictureName
+            <FigureTitle
               title={picked ?? 'The galaxy'}
               about={
-                <span className="picture-about" data-warn={outside !== null || undefined}>
+                <Remark tone={outside !== null ? 'warn' : undefined}>
                   {outside ?? 'before the observation'}
-                </span>
+                </Remark>
               }
             />
             <SkyPlane
@@ -646,8 +643,9 @@ export function ObservationPicture({
             />
           )}
           <section className="ob-shown">
-            <PictureName title="Galaxy shown">
-              <span className="picture-name-end">
+            <FigureTitle
+              title="Galaxy shown"
+              end={
                 <ToolMenu
                   side="end"
                   label="The galaxy of the picture"
@@ -663,8 +661,8 @@ export function ObservationPicture({
                     })),
                   ]}
                 />
-              </span>
-            </PictureName>
+              }
+            />
             {picked === null ? (
               knobs &&
               // (an image has no velocities)
@@ -710,7 +708,7 @@ export function ObservationPicture({
             )}
           </section>
         </div>
-      </div>
+      </PictureBody>
     </Picture>
   );
 }
@@ -785,7 +783,7 @@ function SpectrumFigure({
   const curve = strip && lsf && lsf.values.length > 1 ? lsfCurve(strip, lsf) : null;
   return (
     <figure className="ob-spectrum" data-stale={stale || undefined}>
-      <PictureName
+      <FigureTitle
         title="Spectrum"
         about={[strip?.of, unitText(unit)].filter(Boolean).join(', ')}
       />

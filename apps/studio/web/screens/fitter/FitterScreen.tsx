@@ -30,14 +30,14 @@ import {
 import type { RowsContext } from '@/features/options/OptionRows';
 import { useFitterKinds, useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
-import { PictureName } from '@/shared/map/MapPanel';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
-import { Picture } from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Picture } from '@/shared/ui/view/Picture';
 
 export function FitterScreen({ name }: { name: string }) {
   const project = useProjectPath();
@@ -156,7 +156,7 @@ function FitterKinds({
   return (
     <Picture label="The fitters">
       <div className="ft-picture">
-        <PictureName title="Choose a fitter" />
+        <FigureTitle title="Choose a fitter" />
         <table className="ov-table ft-kinds">
           <thead>
             <tr>

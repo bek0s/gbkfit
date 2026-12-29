@@ -27,7 +27,7 @@ import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
-import { Tabs } from '@/shared/ui/view/views';
+import { Tabs } from '@/shared/ui/view/Tabs';
 import { useResume, useStop } from './RunActions';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';

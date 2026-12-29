@@ -1,0 +1,72 @@
+@layer parts {
+  .bar {
+    flex: none;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    min-height: 46px;
+    padding: 6px 18px 6px var(--pic);
+    border-bottom: 1px solid var(--line);
+    color: var(--fg);
+    font: var(--text-body);
+  }
+  @container picture (max-width: 560px) {
+    .bar {
+      padding-inline: 12px;
+    }
+  }
+  .bar > [data-box='choice'] {
+    width: 180px;
+  }
+  .end {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 12px;
+  }
+
+  .group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+
+  .text {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .text [data-box] {
+    width: 52px;
+  }
+
+  .stepper {
+    margin-left: -8px;
+  }
+  .step {
+    min-width: 66px;
+    text-align: center;
+  }
+
+  .word {
+    margin-right: 6px;
+    color: var(--muted);
+  }
+  .width {
+    min-width: 44px;
+    text-align: center;
+  }
+  @container picture (max-width: 560px) {
+    .steps[data-in-narrow='whole'],
+    .steps[data-in-narrow='steps'] > .word {
+      display: none;
+    }
+  }
+}

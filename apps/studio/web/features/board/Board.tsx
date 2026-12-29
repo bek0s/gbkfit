@@ -20,13 +20,9 @@ import { fileNameOf, save } from '@/shared/lib/save';
 import { pixelRatio } from '@/shared/lib/sky';
 import { useZoom } from '@/shared/map/useZoom';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import {
-  BeforeError,
-  Picture,
-  type PictureText,
-  type ViewItem,
-  ViewTabs,
-} from '@/shared/ui/view/views';
+import { BeforeError } from '@/shared/ui/view/FigureTitle';
+import { Picture } from '@/shared/ui/view/Picture';
+import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { CubeView } from './CubeView';
 import { PVView, SlitView } from './CutViews';
 import { MapsView, MomentsView } from './MapViews';
@@ -162,7 +158,7 @@ export function Board({
   };
   const mine = own.find(({ value }) => value === view);
   return (
-    <Picture label={label} className="board" isStale={lateness !== undefined && !mine && !text}>
+    <Picture label={label} className="board" stale={lateness !== undefined && !mine && !text}>
       {(views.length > 0 || texts.length > 0) && (
         <ViewTabs
           label={label}

@@ -20,7 +20,6 @@ import { snap } from '@/shared/lib/values';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { paintRaster } from '@/shared/map/paint';
 import { onScale, type Scale } from '@/shared/map/scale';
-import { PictureName } from '@/shared/map/MapPanel';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { KeyLine } from '@/shared/plot/CurvePlot';
 import { pathThrough } from '@/shared/plot/path';
@@ -32,14 +31,10 @@ import { handleProps } from '@/shared/ui/hooks/drag';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
 import { Row } from '@/shared/ui/sheet/Row';
 import { InPlace } from '@/shared/ui/slots';
-import {
-  BeforeError,
-  FieldTool,
-  Picture,
-  ToolBar,
-  type ViewItem,
-  ViewTabs,
-} from '@/shared/ui/view/views';
+import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { FieldTool, ToolBar } from '@/shared/ui/view/ToolBar';
+import { type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import type { Dots, Handles } from './LensScreen';
 
 // A round test source: its centre and its dispersion (arcsec)
@@ -138,13 +133,14 @@ export function LensPicture({
   );
   const shown = showHandles ? handles : null;
   return (
-    <Picture label="The picture of the lens" className="ln" isStale={note?.bad}>
+    <Picture label="The picture of the lens" stale={note?.bad}>
       <ViewTabs label="What the image plane shows" items={MODES} value={mode} onChange={setMode} />
       <ToolBar
         end={
           <FieldTool
             text={view ? `${significant(2 * view.half, 3)}″` : ''}
             whole="Fit the field to the lens"
+            inNarrow="steps"
             onWider={view && (() => onZoom(true))}
             onNarrower={view && (() => onZoom(false))}
             onWhole={view && onFit}
@@ -165,9 +161,9 @@ export function LensPicture({
         />
       </ToolBar>
       {view ? (
-        <div className="picture-body ln-planes">
+        <PictureBody className="ln-planes">
           <figure className="ln-image">
-            <PictureName title="Image plane">
+            <FigureTitle title="Image plane">
               {note ? (
                 <span className="ln-key">
                   {note.bad ? (
@@ -189,7 +185,7 @@ export function LensPicture({
                   )}
                 </span>
               )}
-            </PictureName>
+            </FigureTitle>
             <ImagePlane
               view={view}
               source={source}
@@ -204,22 +200,22 @@ export function LensPicture({
           </figure>
           <div className="ln-side">
             <figure>
-              <PictureName title="Source plane">
+              <FigureTitle title="Source plane">
                 <span className="ln-key">
                   {curves && view.caustics.length > 0 && (
                     <CurveKey colour={CAUSTIC}>caustics</CurveKey>
                   )}
                 </span>
-              </PictureName>
+              </FigureTitle>
               <SourcePlane view={view} source={source} curves={curves} onSource={onSource} />
             </figure>
             <TestSource view={view} source={source} onSource={onSource} />
           </div>
-        </div>
+        </PictureBody>
       ) : (
-        <div className="picture-body">
+        <PictureBody>
           {note ? <p className="ln-none">{note.text}</p> : <div className="gx-map-wait" />}
-        </div>
+        </PictureBody>
       )}
     </Picture>
   );
@@ -618,7 +614,7 @@ function TestSource({
   ];
   return (
     <section className="ln-source" aria-label="The test source">
-      <PictureName
+      <FigureTitle
         title="Test source"
         about={<span title="The light of its images in the field over its own">{magnified}</span>}
       />

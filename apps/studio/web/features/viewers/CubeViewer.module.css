@@ -1,0 +1,24 @@
+@layer screens {
+  .display {
+    padding: 6px 12px 12px;
+    font: var(--text-body);
+  }
+  .display h3 {
+    margin: 0;
+    padding: 4px 0 6px;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .range [data-box] {
+    width: var(--box, 74px);
+  }
+}

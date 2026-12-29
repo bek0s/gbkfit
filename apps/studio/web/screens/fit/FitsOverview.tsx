@@ -67,7 +67,8 @@ import { hasError, type Problem } from '@/shared/lib/problems';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
 import { Cut } from '@/shared/ui/text/truncate';
-import { Tabs, ViewBar } from '@/shared/ui/view/views';
+import { Tabs } from '@/shared/ui/view/Tabs';
+import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { RunSign, useCanGoOn, useResume, useStop } from './run/RunActions';
 

@@ -15,7 +15,9 @@ import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPan
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { Segments } from '@/shared/ui/field/Segments';
-import { ToolBar, ViewTabs, type PictureText } from '@/shared/ui/view/views';
+import { PictureBody } from '@/shared/ui/view/Picture';
+import { ToolBar } from '@/shared/ui/view/ToolBar';
+import { type PictureText, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import type { Layer } from './CubeViewer';
 
 // (the most maps with a tab of their own)
@@ -130,7 +132,7 @@ export function MapsViewer({
             )}
             <SelectTools look={look} />
           </ToolBar>
-          <div className="picture-body">
+          <PictureBody>
             <MapPanel
               look={look}
               title={isData ? map.title : `${map.title}, ${layer.title.toLowerCase()}`}
@@ -152,7 +154,7 @@ export function MapsViewer({
               label={`The ${layer.title.toLowerCase()} of ${map.title}`}
               note={plane.error ? <p className="error">{plane.error.message}</p> : null}
             />
-          </div>
+          </PictureBody>
         </>
       )}
     </>

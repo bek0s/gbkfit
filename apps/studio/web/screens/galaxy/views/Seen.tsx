@@ -17,7 +17,7 @@ import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '@/shared/api/queries';
 import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '@/shared/lib/sky';
 import type { Region } from '@/shared/map/useZoom';
-import { Picture } from '@/shared/ui/view/views';
+import { Picture } from '@/shared/ui/view/Picture';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
 // moment maps)
@@ -84,7 +84,7 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
       )}
       {!observed.error && !observed.data && <div className="gx-map-wait" />}
       {!observed.error && observed.data && (
-        <Picture label={`The galaxy as ${observation} sees it`}>
+        <Picture label={`The galaxy as ${observation} sees it`} className="gx-seen-picture">
           <Shown key={observation} observed={observed.data} shift={shift} />
         </Picture>
       )}

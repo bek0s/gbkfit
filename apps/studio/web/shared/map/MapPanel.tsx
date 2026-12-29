@@ -27,7 +27,8 @@ import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from '@/shared/ui/icons/icons';
 import { useEscape } from '@/shared/ui/hooks/keys';
 import { InPlace, useSelectionPlace } from '@/shared/ui/slots';
-import { FieldTool } from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { FieldTool, ToolGroup } from '@/shared/ui/view/ToolBar';
 import { ColourBar } from './ColourBar';
 import { MapView } from './MapView';
 import { rescale, useZoom, type KeptZoom, type Region } from './useZoom';
@@ -86,7 +87,7 @@ export function SelectTools({
   look: MapLook;
 }) {
   return (
-    <span className="tool-group">
+    <ToolGroup>
       <IconButton
         label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'}
         pressed={selecting}
@@ -101,7 +102,7 @@ export function SelectTools({
       >
         <ZoomSelectionIcon />
       </IconButton>
-    </span>
+    </ToolGroup>
   );
 }
 
@@ -223,7 +224,7 @@ export function MapPanel({
       {values && square.side !== undefined && (
         <figure className="map-figure" style={{ width: square.side }}>
           {title && (
-            <PictureName
+            <FigureTitle
               title={title}
               about={
                 numbers ? (
@@ -336,26 +337,6 @@ function PixelNumbers({
         </span>
       ))}
     </div>
-  );
-}
-
-// The name of a picture, over it from where it begins, and what is said of
-// it
-export function PictureName({
-  title,
-  about,
-  children,
-}: {
-  title: ReactNode;
-  about?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <figcaption className="picture-name">
-      <b>{title}</b>
-      {about && <span>{about}</span>}
-      {children}
-    </figcaption>
   );
 }
 

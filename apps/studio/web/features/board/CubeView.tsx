@@ -9,11 +9,11 @@ import { SNR } from '@/features/viewers/CubeViewer';
 import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
-import { PictureName } from '@/shared/map/MapPanel';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon } from '@/shared/ui/icons/icons';
-import { Stepper } from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Stepper } from '@/shared/ui/view/ToolBar';
 import { OVER, spectrumHeight } from './layout';
 import {
   contoursOf,
@@ -250,7 +250,7 @@ function Spectrum({
       ];
   return (
     <figure className="board-figure" style={{ height }}>
-      <PictureName
+      <FigureTitle
         title={title}
         about={
           <span
@@ -265,7 +265,7 @@ function Spectrum({
             <ClearIcon />
           </IconButton>
         )}
-      </PictureName>
+      </FigureTitle>
       <div className="board-plot" style={{ height: height - OVER }}>
         {failed ? (
           <p className="error">{failed}</p>

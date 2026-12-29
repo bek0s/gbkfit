@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useHeader } from '@/shared/api/queries';
 import { Select } from '@/shared/ui/field/Select';
 import { MiddleCut } from '@/shared/ui/text/truncate';
-import { ToolBar } from '@/shared/ui/view/views';
+import { ToolBar } from '@/shared/ui/view/ToolBar';
+import styles from './HeaderView.module.css';
 
 export interface HeaderSource {
   key: string;
@@ -37,11 +38,11 @@ export function HeaderView({ sources }: { sources: HeaderSource[] }) {
           <MiddleCut
             text={`${source.path.split('/').pop()} · HDU ${source.hdu}`}
             title={source.path}
-            className="ds-header-file"
+            className={styles.file}
           />
         )}
       </ToolBar>
-      <pre className="picture-text">
+      <pre className={styles.cards}>
         {header.data
           ? header.data.cards.join('\n')
           : header.error

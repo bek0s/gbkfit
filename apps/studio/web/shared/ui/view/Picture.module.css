@@ -1,0 +1,41 @@
+@layer parts {
+  /* What is in a picture begins --pic from its edge, in the room that the
+     numbers of an axis hang in */
+  .picture {
+    --pic: 46px;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    container: picture / inline-size;
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 18px 10px var(--pic);
+  }
+  @container picture (max-width: 560px) {
+    .body {
+      padding-right: 14px;
+    }
+  }
+
+  /* In a picture too low for a map over its spectrum they are side by side,
+     and if it is too narrow for that too, they are scrolled */
+  @container picture (max-height: 480px) and (min-width: 440px) {
+    .body {
+      flex-direction: row;
+      gap: 48px;
+    }
+  }
+  @container picture (max-height: 480px) and (max-width: 439px) {
+    .body {
+      overflow: hidden auto;
+    }
+  }
+}

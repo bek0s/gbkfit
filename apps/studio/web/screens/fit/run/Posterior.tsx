@@ -14,7 +14,7 @@ import { useFileText } from '@/shared/api/queries';
 import { colourAt, cssColour, useRamp } from '@/shared/design/ramp';
 import { quantile } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
-import { PictureName } from '@/shared/map/MapPanel';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 
 export function PosteriorView({ path, free }: { path: string; free: NamedValue[] }) {
   const text = useFileText(path);
@@ -30,7 +30,7 @@ export function PosteriorView({ path, free }: { path: string; free: NamedValue[]
         <BoardBody rolls>
           {() => (
             <figure className="board-figure">
-              <PictureName title="Posterior" about={`${table.rows} samples`} />
+              <FigureTitle title="Posterior" about={`${table.rows} samples`} />
               <Corner
                 values={sampled}
                 samples={sampled.map(({ element }) => table.columns[element])}

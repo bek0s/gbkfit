@@ -10,9 +10,9 @@ import { LinePick, lineShown } from '@/features/viewers/LinePick';
 import { useMaps, useMomentsOf } from '@/shared/api/queries';
 import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import { PictureName } from '@/shared/map/MapPanel';
 import { robustRange, type Colours } from '@/shared/map/range';
 import { Segments } from '@/shared/ui/field/Segments';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import type { Room } from './layout';
 import {
   alongCut,
@@ -496,7 +496,7 @@ function AlongCut({
         )}
       </BlockHead>
       <figure className="board-figure" style={{ height: ALONG }}>
-        <PictureName title={kind.title} about={kind.unit} />
+        <FigureTitle title={kind.title} about={kind.unit} />
         <div className="board-plot">
           <ProfilePlot
             x={points.map(({ t }) => t * step)}

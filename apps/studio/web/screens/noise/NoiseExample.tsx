@@ -10,9 +10,11 @@ import { testGalaxy } from '@/entities/observation/testGalaxy';
 import { useMaps, useObserved } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
-import { MapPanel, PictureName, useMapLook } from '@/shared/map/MapPanel';
+import { MapPanel, useMapLook } from '@/shared/map/MapPanel';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
-import { BeforeError, Picture, PlotKey } from '@/shared/ui/view/views';
+import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { PlotKey } from '@/shared/ui/view/PlotKey';
 
 // The pixels of the example along each side, the light in each (in the
 // unit of the data), and the FWHM of the PSF of its instrument, in pixels
@@ -86,8 +88,8 @@ export function NoiseExample({
   const sigma = dispersionOf(values);
   const isStale = !couldDraw || error !== null;
   return (
-    <Picture label="An example of the noise" isStale={isStale}>
-      <div className="picture-body nz-body">
+    <Picture label="An example of the noise" stale={isStale}>
+      <PictureBody className="nz-body">
         <MapPanel
           look={look}
           title="An example"
@@ -114,7 +116,7 @@ export function NoiseExample({
               : null
           }
         />
-      </div>
+      </PictureBody>
     </Picture>
   );
 }
@@ -153,7 +155,7 @@ function Distribution({
   });
   return (
     <figure className="nz-values">
-      <PictureName title="Its values" about="number of pixels" />
+      <FigureTitle title="Its values" about="number of pixels" />
       <SpectrumPlot
         values={counts}
         spectral={middles}

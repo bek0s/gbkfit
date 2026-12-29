@@ -3,9 +3,9 @@
 // whose number is typed.
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
-import { PictureName } from '@/shared/map/MapPanel';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Stepper } from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
 import { useArrays } from './MapViews';
 import { picturedOf, short } from './model';
 import { BoardBar, BoardBody, BoardReadout, captionOf, type ViewProps } from './parts';
@@ -45,7 +45,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
         {nregions > MOST && (
           <Stepper
             text={
-              <label className="tool-value">
+              <ToolValue>
                 Regions
                 <NumberInput
                   value={start + 1}
@@ -54,7 +54,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
                   onChange={(number) => showFrom(Math.round(number) - 1)}
                 />
                 to {start + shown.length} of {nregions}
-              </label>
+              </ToolValue>
             }
             before="The regions before"
             after="The regions after"
@@ -71,7 +71,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
           >
             {shown.map((region) => (
               <figure key={region} className="board-figure" style={{ height: HEIGHT }}>
-                <PictureName title={`Region ${region + 1}`} about={unit} />
+                <FigureTitle title={`Region ${region + 1}`} about={unit} />
                 <div className="board-plot">
                   {isRead ? (
                     <ProfilePlot

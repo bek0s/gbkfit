@@ -42,7 +42,8 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
-import { Tabs, ViewBar } from '@/shared/ui/view/views';
+import { Tabs } from '@/shared/ui/view/Tabs';
+import { ViewBar } from '@/shared/ui/view/ViewTabs';
 
 // The folders of the section, a tab each
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';

@@ -17,7 +17,7 @@ import type { SetupObserved } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { ColourBar } from '@/shared/map/ColourBar';
-import { MapField, PictureName } from '@/shared/map/MapPanel';
+import { MapField } from '@/shared/map/MapPanel';
 import { MapView } from '@/shared/map/MapView';
 import { UNSTRETCHED, useStretches, type Stretch } from '@/shared/map/stretch';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
@@ -30,7 +30,8 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
-import { ToolBar, ToolMenu } from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { arranged, GAP, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
 import {
   levelsText,
@@ -587,7 +588,7 @@ export function BoardMap({
   const [x0, x1, y0, y1] = shown;
   return (
     <figure className="board-figure" style={{ width }}>
-      <PictureName title={title} about={about} />
+      <FigureTitle title={title} about={about} />
       <div className="board-map" style={{ height }}>
         {values && range && values.length === nx * ny ? (
           <MapView

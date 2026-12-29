@@ -12,6 +12,7 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
+import { ToolGroup, ToolValue } from '@/shared/ui/view/ToolBar';
 import { BAR, GAP, OVER, type Room } from './layout';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
 import {
@@ -169,7 +170,7 @@ export function PVView(props: ViewProps) {
         />
         {how === 'drawn' && (
           <>
-            <label className="tool-value">
+            <ToolValue>
               Angle
               <NumberInput
                 value={Math.round(angleOf(drawn, frame) * 10) / 10}
@@ -178,9 +179,9 @@ export function PVView(props: ViewProps) {
                 onChange={(angle) => setDrawn(turned(shape, frame, drawn, angle))}
               />
               °
-            </label>
+            </ToolValue>
             {axes && (
-              <span className="tool-group">
+              <ToolGroup>
                 <Button
                   kind="framed"
                   onClick={() => setDrawn(cutThrough(shape, frame, axes.centre, axes.pa, 1 / 3))}
@@ -195,7 +196,7 @@ export function PVView(props: ViewProps) {
                 >
                   Minor axis
                 </Button>
-              </span>
+              </ToolGroup>
             )}
           </>
         )}

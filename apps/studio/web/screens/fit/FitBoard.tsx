@@ -30,8 +30,8 @@ import { saveCsv } from '@/shared/lib/save';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { useProblemList } from '@/shared/ui/state/Problems';
-import { ToolMenu } from '@/shared/ui/view/views';
-import type { PictureText } from '@/shared/ui/view/views';
+import { ToolMenu } from '@/shared/ui/view/ToolBar';
+import type { PictureText } from '@/shared/ui/view/ViewTabs';
 import { ProgressView } from './run/Live';
 import { PosteriorView } from './run/Posterior';
 

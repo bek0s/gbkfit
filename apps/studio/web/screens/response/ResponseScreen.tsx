@@ -44,7 +44,6 @@ import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
-import { PictureName } from '@/shared/map/MapPanel';
 import { MapView } from '@/shared/map/MapView';
 import { UNSTRETCHED, type Stretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
@@ -66,7 +65,9 @@ import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
-import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
+import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
+import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { ToolBar, ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
 
 type Family = 'psf' | 'lsf';
 
@@ -389,7 +390,7 @@ function DrawnOn({
         }));
   return (
     <>
-      <span className="tool-value rs-size">
+      <ToolText className="rs-size">
         {what}
         <SizeField
           value={x}
@@ -420,7 +421,7 @@ function DrawnOn({
           </>
         )}
         {isPsf ? '″' : unitText(unit)}
-      </span>
+      </ToolText>
       <ToolMenu
         side="end"
         label={`The ${of} it is drawn on`}
@@ -681,13 +682,13 @@ function FigureName({
   error: string | null;
 }) {
   return (
-    <PictureName
+    <FigureTitle
       title={title}
       about={
         problem !== null ? (
-          <span className="picture-about" data-warn title={problem}>
+          <Remark tone="warn" more={problem}>
             {problem}
-          </span>
+          </Remark>
         ) : error !== null ? (
           <BeforeError why={error} />
         ) : (
@@ -744,10 +745,10 @@ function PsfFigure({
   );
   if (data === undefined) {
     return (
-      <div className="picture-body">
+      <PictureBody>
         {name}
         <Undrawn error={error} />
-      </div>
+      </PictureBody>
     );
   }
   const ny = data.values.length;
@@ -842,7 +843,7 @@ function PsfFigure({
       .map((v) => ({ v, at: (v / d + c + 0.5 - first) / (last - first + 1) }))
       .filter(({ at }) => (1 - at) * length > 12);
   return (
-    <div className="picture-body" data-stale={error !== null || undefined}>
+    <PictureBody stale={error !== null}>
       {name}
       <div className="psf-place" ref={place.ref}>
         {w > 0 && h > 0 && (
@@ -930,7 +931,7 @@ function PsfFigure({
           </InPlace>
         )}
       </div>
-    </div>
+    </PictureBody>
   );
 }
 
@@ -968,7 +969,7 @@ function LsfFigure({
   const data = lsf.wanting === null ? last : undefined;
   const error = lsf.error ?? (lsf.drawable ? (view.error?.message ?? null) : null);
   return (
-    <div className="picture-body" data-stale={error !== null || undefined}>
+    <PictureBody stale={error !== null}>
       <FigureName
         title="Along the spectrum"
         scale={scale}
@@ -976,7 +977,7 @@ function LsfFigure({
         error={data ? error : null}
       />
       {data ? <LsfPlot {...data} scale={scale} /> : <Undrawn error={error} text={lsf.wanting} />}
-    </div>
+    </PictureBody>
   );
 }
 

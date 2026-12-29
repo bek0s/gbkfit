@@ -12,7 +12,7 @@ import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model'
 import { useBoardState } from '@/features/board/parts';
 import { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/CurvePlot';
-import { ToolMenu } from '@/shared/ui/view/views';
+import { ToolMenu } from '@/shared/ui/view/ToolBar';
 import {
   chi2On,
   observationOf,

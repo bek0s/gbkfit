@@ -1,0 +1,16 @@
+@layer screens {
+  .file {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+  .cards {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 14px 18px 14px var(--pic);
+    overflow: auto;
+    font: var(--text-code);
+    color: var(--fg);
+    white-space: pre;
+  }
+}

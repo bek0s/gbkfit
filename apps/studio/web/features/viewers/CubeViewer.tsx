@@ -33,7 +33,7 @@ import {
 import { channelCoordinate, readable, significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import { MapField, MapPanel, PictureName, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
@@ -46,13 +46,11 @@ import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
-import {
-  Stepper,
-  ToolBar,
-  ViewTabs,
-  type PictureText,
-  type ViewItem,
-} from '@/shared/ui/view/views';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { PictureBody } from '@/shared/ui/view/Picture';
+import { Stepper, ToolBar, ToolValue } from '@/shared/ui/view/ToolBar';
+import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
+import styles from './CubeViewer.module.css';
 import { LinePick, lineShown } from './LinePick';
 
 // A cube of a dataset: its data (the first), their errors or their mask;
@@ -425,7 +423,7 @@ export function CubeViewer({
                   label="How the spectrum is shown"
                   position="bottom-end"
                   width={310}
-                  className="tool-panel"
+                  className={styles.display}
                   target={
                     <Button kind="framed" title="How the spectrum is shown">
                       Display
@@ -446,7 +444,7 @@ export function CubeViewer({
                           setAutoscale(on);
                         }}
                       />
-                      <div className="tool-range">
+                      <div className={styles.range}>
                         From
                         <NumberField
                           value={autoscale ? autoRange[0] : limits[0]}
@@ -482,10 +480,7 @@ export function CubeViewer({
               <>
                 <LinePick lines={lines} chosen={line} onChoose={setLine} />
                 {!isSignalAlone && (
-                  <label
-                    className="tool-value"
-                    title="The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)"
-                  >
+                  <ToolValue title="The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)">
                     Signal from
                     <NumberInput
                       value={snr}
@@ -496,7 +491,7 @@ export function CubeViewer({
                       onChange={setSnr}
                     />
                     σ
-                  </label>
+                  </ToolValue>
                 )}
               </>
             ) : (
@@ -514,7 +509,7 @@ export function CubeViewer({
             )}
             <SelectTools look={look} />
           </ToolBar>
-          <div className="picture-body">
+          <PictureBody>
             <MapPanel
               look={look}
               title={mapTitle}
@@ -573,7 +568,7 @@ export function CubeViewer({
               {/* (what the spectrum is of, and the unit of its values: of a
                   pixel hovered or picked, or else the sum of the pixels of
                   the selection or of the cube; a picked pixel can go) */}
-              <PictureName
+              <FigureTitle
                 title={
                   <span
                     title={
@@ -595,6 +590,26 @@ export function CubeViewer({
                 about={[shownPixel === null && 'sum', unitText(layer.unit)]
                   .filter(Boolean)
                   .join(', ')}
+                end={
+                  <>
+                    <IconButton
+                      size="small"
+                      label="Zoom to the selected channels (the wheel zooms about the pointer)"
+                      disabled={band === null}
+                      onClick={() => band && setSpectrumZoom(band)}
+                    >
+                      <ZoomSelectionIcon />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      label="The whole spectrum, and its values"
+                      disabled={spectrumZoom === null && autoscale}
+                      onClick={showWholeSpectrum}
+                    >
+                      <ZoomWholeIcon />
+                    </IconButton>
+                  </>
+                }
               >
                 {hover === null && pixel !== null && (
                   <IconButton
@@ -617,25 +632,7 @@ export function CubeViewer({
                     </IconButton>
                   </>
                 )}
-                <span className="picture-name-end">
-                  <IconButton
-                    size="small"
-                    label="Zoom to the selected channels (the wheel zooms about the pointer)"
-                    disabled={band === null}
-                    onClick={() => band && setSpectrumZoom(band)}
-                  >
-                    <ZoomSelectionIcon />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    label="The whole spectrum, and its values"
-                    disabled={spectrumZoom === null && autoscale}
-                    onClick={showWholeSpectrum}
-                  >
-                    <ZoomWholeIcon />
-                  </IconButton>
-                </span>
-              </PictureName>
+              </FigureTitle>
               {spectrum.error && <p className="error">{spectrum.error.message}</p>}
               {spectrum.data && (
                 <SpectrumPlot
@@ -677,7 +674,7 @@ export function CubeViewer({
                 />
               )}
             </div>
-          </div>
+          </PictureBody>
         </>
       )}
     </>

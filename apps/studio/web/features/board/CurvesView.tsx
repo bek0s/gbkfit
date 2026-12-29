@@ -6,8 +6,8 @@
 import type { ReactNode } from 'react';
 import { curvesTable } from '@/entities/fit/resultTables';
 import { saveCsv } from '@/shared/lib/save';
-import { PictureName } from '@/shared/map/MapPanel';
 import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { GAP, OVER } from './layout';
 import { Alerts, BoardBar, BoardBody } from './parts';
 
@@ -74,7 +74,7 @@ export function CurvesView({
             );
             return shown.map(({ title, unit, log, curves }) => (
               <figure key={title} className="board-figure" style={{ height }}>
-                <PictureName
+                <FigureTitle
                   title={title}
                   about={[
                     ...(curves.some(({ band }) => band) ? ['±1σ'] : []),

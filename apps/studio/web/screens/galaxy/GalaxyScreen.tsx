@@ -28,7 +28,7 @@ import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
-import { Tabs } from '@/shared/ui/view/views';
+import { Tabs } from '@/shared/ui/view/Tabs';
 import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';
 import { Params } from './sheet/Params';
 import { useGalaxyDraft } from './useGalaxyDraft';

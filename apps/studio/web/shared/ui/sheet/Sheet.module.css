@@ -66,4 +66,7 @@
   .fold:has(+ * > [data-part='tool-bar']:first-child) {
     top: 9px;
   }
+  .fold + * > [data-part='tool-bar']:first-child {
+    padding-left: 46px;
+  }
 }

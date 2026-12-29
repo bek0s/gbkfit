@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { IconButton } from '../button/IconButton';
 import { PanelSign } from '../icons/signs';
 import { ErrorBoundary } from '../state/ErrorBoundary';
-import { Picture } from '../view/views';
 import styles from './Sheet.module.css';
 import { useSheetSide } from './sheetSide';
+import { Picture } from '../view/Picture';
 
 // The body of a screen that edits a block: its sheet, which holds its
 // options, beside its picture, on the side that the user prefers. The two

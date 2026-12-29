@@ -1,0 +1,43 @@
+@layer parts {
+  .bar {
+    --tab-gap: 22px;
+    --part-gap: 14px;
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--tab-gap);
+    height: 40px;
+    padding: 0 18px 0 var(--pic);
+    border-bottom: 1px solid var(--line);
+  }
+  @container picture (max-width: 560px) {
+    .bar {
+      --tab-gap: 16px;
+      --part-gap: 6px;
+    }
+  }
+
+  .views {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--tab-gap);
+  }
+  /* The texts, after the views */
+  .views > [role='tablist']:not(:first-child) {
+    margin-left: var(--part-gap);
+  }
+
+  .all {
+    position: absolute;
+    width: 0;
+    height: 0;
+    display: flex;
+    gap: var(--tab-gap);
+    overflow: hidden;
+    visibility: hidden;
+  }
+}

@@ -26,7 +26,7 @@ import type { Cell } from '@/shared/lib/csv';
 import { duration, grouped, readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
-import { PictureName } from '@/shared/map/MapPanel';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { useDifferences } from './recipes';
 import {
   aloneOn,
@@ -84,7 +84,7 @@ function ResultTable({
   const groups = [...new Set(rows.map((row) => row.group))];
   return (
     <section className="compare-table">
-      <PictureName title={title} about={about} />
+      <FigureTitle title={title} about={about} />
       <table style={{ '--results': results.length } as CSSProperties}>
         <thead>
           <tr>
@@ -176,7 +176,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   return (
     <Tables name={`${name}-merits`} table={table}>
       <section className="compare-table compare-merits">
-        <PictureName title="Merits" />
+        <FigureTitle title="Merits" />
         <table>
           <thead>
             <tr>

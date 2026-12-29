@@ -70,7 +70,8 @@ import { Select } from '@/shared/ui/field/Select';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
-import { Picture } from '@/shared/ui/view/views';
+import { Picture } from '@/shared/ui/view/Picture';
+import { ToolText } from '@/shared/ui/view/ToolBar';
 import { useCopyConfig } from './copyConfig';
 import { Files } from './Files';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
@@ -568,9 +569,7 @@ function EditorBody({
         label="The files shown"
         onChange={setShowing}
       />
-      {view === 'prepared' && previewStatus === 'stale' && (
-        <span className="tool-value">Of earlier edits</span>
-      )}
+      {view === 'prepared' && previewStatus === 'stale' && <ToolText>Of earlier edits</ToolText>}
     </>
   );
   const isShownRead =
