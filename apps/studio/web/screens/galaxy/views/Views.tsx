@@ -11,6 +11,7 @@ import { useLibrary } from '@/entities/library/queries';
 import { useLastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { BeforeError } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
@@ -70,7 +71,9 @@ export function Views({ galaxy, why, onSeenBy, onShowAll, ...given }: ViewsProps
         {why === 'waiting' ? (
           <Waiting className={styles.waiting} />
         ) : (
-          <Empty>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</Empty>
+          <Empty>
+            {why === 'empty' ? 'No components yet' : <Failure>The galaxy has an error</Failure>}
+          </Empty>
         )}
       </Picture>
     );
