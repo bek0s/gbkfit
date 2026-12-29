@@ -4,6 +4,7 @@ import {
   fieldOf,
   frameAbout,
   frameOf,
+  offsetText,
   overlap,
   pixelOf,
   pixelRatio,
@@ -66,6 +67,15 @@ describe('pixels turned on the sky', () => {
     const [sx, sy] = skyOf([x, y], frame);
     expect(sx).toBeCloseTo(-1);
     expect(sy).toBeCloseTo(Math.sqrt(3));
+  });
+});
+
+describe('an offset in words', () => {
+  it('has as many digits, and all of its whole arcseconds', () => {
+    expect(offsetText([1.2345, -67.89])).toBe('(1.23″, −67.9″)');
+    expect(offsetText([1014.4, -1672.6])).toBe('(1014″, −1673″)');
+    expect(offsetText([1014.4, 0], 4)).toBe('(1014″, 0″)');
+    expect(offsetText([-1e-12, 0])).toBe('(0″, 0″)');
   });
 });
 

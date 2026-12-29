@@ -105,10 +105,14 @@ export function overlap(a: SkyField, b: SkyField): boolean {
 // ---------------------------------------------------------------------------
 // In words
 
-// An offset on the sky: arcsec to the west and to the north
+// An offset on the sky, arcsec to the west and to the north, to as many digits,
+// or to whole arcseconds if it has more
 export function offsetText(offset: [number, number], digits = 3): string {
-  // (what is left of the arithmetic of a 0 is 0)
-  const text = (x: number) => readable(Math.abs(x) < 1e-9 ? 0 : x, digits);
+  const text = (x: number) => {
+    const whole = Math.trunc(Math.abs(x)).toString().length;
+    // What is left of the arithmetic of a 0 is 0
+    return readable(Math.abs(x) < 1e-9 ? 0 : x, Math.max(digits, whole));
+  };
   return `(${offset.map((x) => `${text(x)}″`).join(', ')})`;
 }
 
