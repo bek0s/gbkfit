@@ -43,7 +43,7 @@ export interface Curve {
 
 // The colour of CSS of a curve: of its token, or as given
 export function paintOf(colour: string): string {
-  return /^(#|rgb|hsl|var\()/.test(colour) ? colour : `var(--${colour})`;
+  return /^(#|rgb|hsl|(var|color-mix)\()/.test(colour) ? colour : `var(--${colour})`;
 }
 
 // The circular speeds of the mass of a render: in all (and in Newtonian

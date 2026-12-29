@@ -83,8 +83,9 @@ export function datasetNames(runs: FittedRun[]): string[] {
 }
 
 // The colour of the result at an index of a comparison, in the order of the
-// categorical colours of the palette (of more results than these, some
-// have the same one)
+// six categorical colours of the palette; of the next six, a shade of each
+// towards the text (of more results than these, some have the same one)
 export function resultColour(index: number): string {
-  return `var(--cat${(index % 6) + 1})`;
+  const hue = `var(--cat${(index % 6) + 1})`;
+  return index % 12 < 6 ? hue : `color-mix(in oklab, ${hue} 50%, var(--fg))`;
 }
