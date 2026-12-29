@@ -29,9 +29,10 @@ const TURNOVER = 0.5;
 
 // The knobs of a test galaxy as the picture opens, for a field of a width
 // (arcsec): a twelfth of it as its size, round (its rings then reach a
-// third of the field from its centre)
-export function startKnobs(field: number | null): TestKnobs {
-  return { inclination: 60, angle: 40, size: roundSize((field ?? 400) / 12), rotation: 150 };
+// third of the field from its centre), along a slit of a position angle, if
+// there is one (degrees)
+export function startKnobs(field: number | null, slit?: number): TestKnobs {
+  return { inclination: 60, angle: slit === undefined ? 40 : ((slit % 360) + 360) % 360, size: roundSize((field ?? 400) / 12), rotation: 150 };
 }
 
 // The spans of the knobs, of a field of a width (arcsec)

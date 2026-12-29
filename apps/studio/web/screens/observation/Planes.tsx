@@ -2,9 +2,10 @@
 // sky (a galaxy as the observation sees it, on its pixels, or the galaxy
 // itself), drawn in the ramps of the page, over a field (a window of its
 // pixels about its centre, as wide as the field of the picture), with the
-// marks of the sky (see SkyMarks), the PSF to scale at a corner, and the
-// lines of its pixels; what is under the pointer shows in the bar at the
-// foot of the page. A drag can move the centre of a galaxy.
+// marks of the sky (see SkyMarks), the PSF to scale at a corner, the lines
+// of its pixels, and those of a slit or of regions; what is under the
+// pointer shows in the bar at the foot of the page. A drag can move the
+// centre of a galaxy.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rampColour, rampStops, token, useColourMap, useScheme } from '../../components/colours';
 import { readable } from '../../components/format';
@@ -37,11 +38,14 @@ export function SkyPlane({
   range,
   width,
   psf = null,
+  sharp = false,
   grid = false,
-  pixels = false,
+  nameOf,
   compass = false,
   picked,
   onPick,
+  outline,
+  marked,
   origin = [0, 0],
   centre = null,
   onCentre,
@@ -53,14 +57,19 @@ export function SkyPlane({
   width: number;
   // The PSF to draw to scale (none: none)
   psf?: Ellipse | null;
-  // Whether its pixels are drawn as they are, with their lines, and
-  // whether they are worth naming (not those of a render)
+  // Whether its pixels are drawn as they are, and with their lines; and
+  // the name of what is at one (none: not worth naming, e.g. of a render)
+  sharp?: boolean;
   grid?: boolean;
-  pixels?: boolean;
+  nameOf?: (pixel: [number, number]) => string | null;
   compass?: boolean;
   // The pixel picked (its square drawn), and what a click on one does
   picked?: [number, number] | null;
   onPick?: (pixel: [number, number]) => void;
+  // Lines over it (e.g. about a slit), and those about what is picked: SVG
+  // paths, from the centre of the field (x to the right, y up; arcsec)
+  outline?: string;
+  marked?: string;
   // The centre of the field, as the model measures positions (x, y;
   // arcsec); the centre of a galaxy (its knob drawn), and where a drag
   // puts it (none: it is not dragged)
@@ -100,8 +109,9 @@ export function SkyPlane({
         const at = ((ny - 1 - y) * nx + x) * 4;
         // (none: the ground of the plane shows)
         if (!Number.isFinite(value)) continue;
-        // (of a map of one value, the middle of the ramp)
-        const [r, g, b] = rampColour(stops, high > low ? (value - low) / span : 0.5);
+        // (of a map of one value, the middle of the ramp; of no light, its
+        // start)
+        const [r, g, b] = rampColour(stops, high > low ? (value - low) / span : map.zero ? 0 : 0.5);
         data.data.set([r, g, b, 255], at);
       }
     }
@@ -120,7 +130,7 @@ export function SkyPlane({
     context.clearRect(0, 0, size, size);
     if (!image || !window || size === 0) return;
     const { x0, y0, across, up } = window;
-    context.imageSmoothingEnabled = !grid;
+    context.imageSmoothingEnabled = !sharp;
     // (its rows from the top: y0 is at the bottom of the window)
     context.drawImage(image, x0, map!.ny - (y0 + up), across, up, 0, 0, size, size);
     if (grid && size / Math.max(across, up) >= 6) {
@@ -139,7 +149,7 @@ export function SkyPlane({
       }
       context.stroke();
     }
-  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, grid, map, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
   const pixelAt = (event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>): [number, number] | null => {
     if (!map || !window) return null;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -192,14 +202,19 @@ export function SkyPlane({
             height={100 / window.up}
           />
         )}
+        <g transform={`translate(50 50) scale(${100 / width} ${-100 / width})`}>
+          {outline && <path className="ob-outline-halo" d={outline} />}
+          {outline && <path className="ob-outline" d={outline} />}
+          {marked && <path className="map-mark" d={marked} />}
+        </g>
         {centre && <circle className="ob-centre" cx={((centre[0] - origin[0]) / width + 0.5) * 100} cy={(0.5 - (centre[1] - origin[1]) / width) * 100} r={1.6} />}
       </svg>
       {map && <SkyMarks frame={map.frame} across={width / Math.abs(map.frame.step[0])} beam={psf} />}
-      {compass && <Compass />}
+      {compass && <Compass rota={map?.frame.rota} />}
       {map && pointer && (
         <InPlace name="readout">
           {[
-            pixels && `Pixel ${pointer[0]}, ${pointer[1]}`,
+            nameOf?.(pointer),
             skyText(pointer, map.frame),
             valueText(map, pointer),
             centre && `centre ${offsetText(centre, 4)}`,

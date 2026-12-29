@@ -1286,6 +1286,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-plane { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--panel2); }
 .ob-plane[data-picks] { cursor: crosshair; touch-action: none; }
 .ob-plane canvas, .ob-plane > svg:not(.sky-compass) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* (the lines of a slit or of regions, on a halo) */
+.ob-outline, .ob-outline-halo { fill: none; stroke: var(--fg); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.ob-outline-halo { stroke: var(--bg); stroke-width: 3; opacity: .7; }
 .ob-centre { fill: var(--bg); stroke: var(--fg); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
 /* (a picture of what it is of as it was) */
 :is(.ob-pictures [data-stale], .nz-body[data-stale]) :is(canvas, .spectrum) { opacity: .35; }

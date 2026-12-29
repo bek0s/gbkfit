@@ -736,8 +736,8 @@ export interface paths {
          * @description Return the sampling of an observation of the options of a piece of a
          *     project alone (with the pieces it names): its field on the sky (its
          *     centre as the model measures positions, which galaxies are placed
-         *     by, and its size) and its channels, as far as the library can make
-         *     it (see Observations.sampling).
+         *     by, and its size), its slit or its regions, and its channels, as far
+         *     as the library can make it (see Observations.sampling).
          */
         post: operations["observation_sampling_api_v1_observations_sampling_post"];
         delete?: never;
@@ -3501,6 +3501,22 @@ export interface components {
             files: components["schemas"]["RecipeFileInfo"][];
         };
         /**
+         * RegionMapInfo
+         * @description The regions of an observation of data in regions over its field: a
+         *     map of it (its pixels across and up), and the region of each pixel
+         *     (x fastest; 0-based, -1: in none; the smallest of those that
+         *     overlap).
+         */
+        RegionMapInfo: {
+            /** Pixels */
+            pixels: [
+                number,
+                number
+            ];
+            /** Region */
+            region: number[];
+        };
+        /**
          * RenderInfo
          * @description A render that runs long (see RenderPool): its id, what it renders
          *     (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
@@ -3592,11 +3608,13 @@ export interface components {
          * SamplingInfo
          * @description The sampling of an observation alone, as far as the library can make
          *     it (null for what it has not, or cannot be made): its field on the
-         *     sky and its channels.
+         *     sky, its channels, its slit and its regions.
          */
         SamplingInfo: {
             field: components["schemas"]["FieldInfo"] | null;
             channels: components["schemas"]["ChannelsInfo"] | null;
+            slit: components["schemas"]["SlitInfo"] | null;
+            regions: components["schemas"]["RegionMapInfo"] | null;
         };
         /**
          * ServerInfo
@@ -3815,6 +3833,25 @@ export interface components {
             setup: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * SlitInfo
+         * @description The slit of an observation on the sky (see Slit): its centre (x, y;
+         *     arcsec), its length and width (arcsec), and its position angle, the
+         *     way the positions along it increase (degrees).
+         */
+        SlitInfo: {
+            /** Centre */
+            centre: [
+                number,
+                number
+            ];
+            /** Length */
+            length: number;
+            /** Width */
+            width: number;
+            /** Angle */
+            angle: number;
         };
         /**
          * SpectralKind

@@ -507,6 +507,29 @@ class FieldInfo(BaseModel):
     step: tuple[float, float]
 
 
+class SlitInfo(BaseModel):
+    """
+    The slit of an observation on the sky (see Slit): its centre (x, y;
+    arcsec), its length and width (arcsec), and its position angle, the
+    way the positions along it increase (degrees).
+    """
+    centre: tuple[float, float]
+    length: float
+    width: float
+    angle: float
+
+
+class RegionMapInfo(BaseModel):
+    """
+    The regions of an observation of data in regions over its field: a
+    map of it (its pixels across and up), and the region of each pixel
+    (x fastest; 0-based, -1: in none; the smallest of those that
+    overlap).
+    """
+    pixels: tuple[int, int]
+    region: list[int]
+
+
 class ChannelsInfo(BaseModel):
     """
     The channels of an observation: the velocities of the first and the
@@ -522,10 +545,12 @@ class SamplingInfo(BaseModel):
     """
     The sampling of an observation alone, as far as the library can make
     it (null for what it has not, or cannot be made): its field on the
-    sky and its channels.
+    sky, its channels, its slit and its regions.
     """
     field: FieldInfo | None
     channels: ChannelsInfo | None
+    slit: SlitInfo | None
+    regions: RegionMapInfo | None
 
 
 class DataErrorsInfo(BaseModel):

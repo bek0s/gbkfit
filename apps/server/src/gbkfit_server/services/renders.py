@@ -790,7 +790,7 @@ class Renders:
             notes = [note.replace(
                 f"'{group.observation_label(0)}'", f"'{observation}'")
                 for note in notes]
-        observed = _observed(seen[0], outputs, None, notes)
+        observed = _observed(seen[0], outputs, None, notes, (1, 2, 3))
         light = seen[0].data_unit()
         observed.arrays += [] if mock is None else [
             ObservedArray(
@@ -1353,29 +1353,31 @@ def _observed(
         observation: Any,
         outputs: Mapping[str, Any],
         label: str | None,
-        notes: list[str]
+        notes: list[str],
+        ndims: tuple[int, ...] = (2, 3)
 ) -> Observed:
     """
     Return what an observation sees of an evaluation
     (see Renders.observed): the model, data and errors of its items
     among the outputs (of the observation of the label, if given; else
-    all of them), the velocities of its channels, the notes, its
-    pixels, its rotation, and its PSF.
+    all of them; of the given numbers of axes: the views of a fit do not
+    draw those of one, e.g. a moment of each region), the velocities of
+    its channels, the notes, its pixels, its rotation, and its PSF.
     """
     light = observation.data_unit()
     arrays = []
     for output in outputs.values():
         if label is not None and output.ids.get('observation') != label:
             continue
-        data = getattr(output.value, 'data', output.value)
+        on_axes = isinstance(output.value, (GridData, SpectraData))
+        data = output.value.data if on_axes else output.value
         item = output.ids.get('item')
         if output.kind in _OBSERVED_KINDS and item \
-                and isinstance(data, np.ndarray) and data.ndim in (2, 3):
+                and isinstance(data, np.ndarray) and data.ndim in ndims:
             # The residuals over the noise have no unit; the value
             # given holds the values kept, not a copy of its own
             values = np.asarray(data, dtype=np.float32)
-            record = output.value._replace(data=values) \
-                if isinstance(output.value, (GridData, SpectraData)) else None
+            record = output.value._replace(data=values) if on_axes else None
             arrays.append(ObservedArray(
                 output.kind, item, values,
                 '' if output.kind == 'wresidual' else _item_unit(item, light),

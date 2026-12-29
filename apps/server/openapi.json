@@ -2373,7 +2373,7 @@
     "/api/v1/observations/sampling": {
       "post": {
         "summary": "Observation Sampling",
-        "description": "Return the sampling of an observation of the options of a piece of a\nproject alone (with the pieces it names): its field on the sky (its\ncentre as the model measures positions, which galaxies are placed\nby, and its size) and its channels, as far as the library can make\nit (see Observations.sampling).",
+        "description": "Return the sampling of an observation of the options of a piece of a\nproject alone (with the pieces it names): its field on the sky (its\ncentre as the model measures positions, which galaxies are placed\nby, and its size), its slit or its regions, and its channels, as far\nas the library can make it (see Observations.sampling).",
         "operationId": "observation_sampling_api_v1_observations_sampling_post",
         "requestBody": {
           "content": {
@@ -8142,6 +8142,38 @@
         "title": "RecipeInfo",
         "description": "The recipe of a fit to export (see Recipe): its name, what runs it\nin its folder, and the files that it names."
       },
+      "RegionMapInfo": {
+        "properties": {
+          "pixels": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Pixels"
+          },
+          "region": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Region"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pixels",
+          "region"
+        ],
+        "title": "RegionMapInfo",
+        "description": "The regions of an observation of data in regions over its field: a\nmap of it (its pixels across and up), and the region of each pixel\n(x fastest; 0-based, -1: in none; the smallest of those that\noverlap)."
+      },
       "RenderInfo": {
         "properties": {
           "id": {
@@ -8318,15 +8350,37 @@
                 "type": "null"
               }
             ]
+          },
+          "slit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "regions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegionMapInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "field",
-          "channels"
+          "channels",
+          "slit",
+          "regions"
         ],
         "title": "SamplingInfo",
-        "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky and its channels."
+        "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky, its channels, its slit and its regions."
       },
       "ServerInfo": {
         "properties": {
@@ -8774,6 +8828,45 @@
         ],
         "title": "SetupRequest",
         "description": "A setup to describe: its path (of a project, relative to the\nworkspace) and its options (e.g. as it is edited, not saved yet)."
+      },
+      "SlitInfo": {
+        "properties": {
+          "centre": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Centre"
+          },
+          "length": {
+            "type": "number",
+            "title": "Length"
+          },
+          "width": {
+            "type": "number",
+            "title": "Width"
+          },
+          "angle": {
+            "type": "number",
+            "title": "Angle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centre",
+          "length",
+          "width",
+          "angle"
+        ],
+        "title": "SlitInfo",
+        "description": "The slit of an observation on the sky (see Slit): its centre (x, y;\narcsec), its length and width (arcsec), and its position angle, the\nway the positions along it increase (degrees)."
       },
       "SpectralKind": {
         "type": "string",

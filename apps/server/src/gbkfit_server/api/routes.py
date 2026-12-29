@@ -654,8 +654,8 @@ def observation_sampling(
     Return the sampling of an observation of the options of a piece of a
     project alone (with the pieces it names): its field on the sky (its
     centre as the model measures positions, which galaxies are placed
-    by, and its size) and its channels, as far as the library can make
-    it (see Observations.sampling).
+    by, and its size), its slit or its regions, and its channels, as far
+    as the library can make it (see Observations.sampling).
     """
     return SamplingInfo.model_validate(
         server.observations.sampling(request.project, request.observation),
@@ -1037,8 +1037,7 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
     """
     arrays = []
     for array in observed.arrays:
-        values = array.values if array.values.ndim == 3 \
-            else array.values[np.newaxis]
+        values = array.values[(np.newaxis,) * (3 - array.values.ndim)]
         spectral = observed.velocities if array.values.ndim == 3 else None
         cube = Cube.of(
             values, spectral, 'km/s' if spectral is not None else None,

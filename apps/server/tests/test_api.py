@@ -3080,6 +3080,28 @@ def test_a_galaxy_is_observed_with_the_noise_of_its_observation(client):
     assert set(observed()) == {'model'}
 
 
+def test_a_galaxy_is_observed_in_regions(client):
+    galaxy = copy.deepcopy(RENDERED)
+    del galaxy['components'][1]
+    circles = [dict(type='circle', x=x, y=0, radius=2) for x in (-3, 0, 3)]
+    info = client.post('/api/v1/views/observed', json=dict(
+        project='study', galaxy=galaxy, properties=dict(gas_vpt_vt=100),
+        observation=dict(
+            type='region_moments', size=[16, 12], step=[1, 1], orders=[0],
+            regions=dict(type='apertures', apertures=circles),
+            spectral=dict(size=41, step=10, convention='optical'),
+            noise=dict(type='gauss', rms=1e-6)),
+        noise=True)).json()
+    # A value of each region, with the noise and without it
+    assert [(array['kind'], array['item'], array['shape'])
+            for array in info['arrays']] == [
+        ('model', 'moment0', [3, 1, 1]), ('mock', 'moment0', [3, 1, 1])]
+    west, middle, east = frames.arrays(*frames.decode(client.get(
+        f"/api/v1/views/channel/{info['arrays'][0]['path']}",
+        params=dict(hdu=0, channel=0)).content))[0].ravel()
+    assert middle > west > 0 and middle > east > 0
+
+
 def test_a_galaxy_is_observed_through_options_and_placed(client):
     # An observation of options, as it is edited, not saved: a cube
     # whose reference pixel is off the image, so that its field is away
@@ -3131,11 +3153,45 @@ def test_a_galaxy_is_observed_through_options_and_placed(client):
     assert info['placement']['in_channels'] is True
 
 
+def test_a_slit_and_regions_are_placed_on_the_sky(client):
+    def sampling(**observation):
+        return client.post('/api/v1/observations/sampling', json=dict(
+            project='study', observation=dict(
+                spectral=dict(size=10, step=10, convention='radio'),
+                **observation))).json()
+
+    # Its middle, 4 arcsec along it from its reference pixel, to the
+    # north west (x to the west, y to the north)
+    slit = sampling(
+        type='slit_spectra', size=[20], step=[2], rpix=[7.5], slit_pa=-45,
+        slit_width=3)
+    assert slit['field'] is None and slit['regions'] is None
+    assert slit['slit'] == dict(
+        centre=pytest.approx([8 ** 0.5, 8 ** 0.5]), length=40, width=3,
+        angle=-45)
+    # A circle within the whole field, on a map finer than its pixels
+    regions = sampling(
+        type='region_spectra', size=[5, 3], regions=dict(
+            type='apertures', apertures=[
+                dict(type='field'),
+                dict(type='circle', x=-1, y=0, radius=1.2)]))
+    assert regions['slit'] is None
+    assert regions['field']['pixels'] == [5, 3]
+    assert regions['regions']['pixels'] == [255, 153]
+    region = np.reshape(regions['regions']['region'], (153, 255))
+    assert set(np.unique(region)) == {0, 1}
+    # (a pixel of the observation is 51 pixels of the map)
+    assert np.sum(region == 1) / 51 ** 2 == pytest.approx(
+        np.pi * 1.2 ** 2, rel=0.01)
+    y, x = np.argwhere(region == 1).mean(axis=0)
+    assert (x, y) == pytest.approx((1.5 * 51 - 0.5, 1.5 * 51 - 0.5))
+
+
 def test_the_sampling_of_an_observation_that_cannot_be_made(client):
     # None known: no size, which an image without data needs
     assert client.post('/api/v1/observations/sampling', json=dict(
         project='study', observation=dict(type='pixel_brightness'))
-    ).json() == dict(field=None, channels=None)
+    ).json() == dict(field=None, channels=None, slit=None, regions=None)
     # An image has no channels
     sampling = client.post('/api/v1/observations/sampling', json=dict(
         project='study', observation=dict(

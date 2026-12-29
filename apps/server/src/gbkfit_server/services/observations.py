@@ -5,9 +5,10 @@ data, as the library finds them (see gbkfit.setup.describe_observation;
 those of the data it is paired with are of the setups that pair them)
 and what it takes from those data (see ObservationDescription); the
 problems of a part that observations share by name (a PSF, an LSF or a
-noise); the sampling of an observation (its field on the sky and its
-channels, see Sampling); and what a dataset gives an observation of a
-kind (its sampling and its beam, see DatasetGives), to copy it.
+noise); the sampling of an observation (its field, its slit or its
+regions on the sky, and its channels, see Sampling); and what a dataset
+gives an observation of a kind (its sampling and its beam, see
+DatasetGives), to copy it.
 """
 
 import dataclasses
@@ -22,9 +23,11 @@ import gbkfit.units
 from gbkfit.config import (
     ConfigError, ConfigProblem, collect_problems, error_message,
     paths_relative_to, start_config, strict_mode)
-from gbkfit.grid import sky_positions
+from gbkfit.grid import Grid, sky_positions
 from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
-from gbkfit.observation import ObservationSky, noise_parser, observation_parser
+from gbkfit.observation import (
+    ObservationRegionMoments, ObservationRegionSpectra, ObservationSky,
+    ObservationSlitSpectra, noise_parser, observation_parser)
 from gbkfit.setup import describe_observation
 
 from .datasets import load_dataset
@@ -39,7 +42,9 @@ __all__ = [
     'ObservationDescription',
     'Observations',
     'PartDescription',
+    'RegionMap',
     'Sampling',
+    'Slit',
     'channels_of',
     'field_of'
 ]
@@ -63,6 +68,31 @@ class Field:
 
 
 @dataclasses.dataclass
+class Slit:
+    """
+    The slit of an observation on the sky: its centre (x, y; arcsec, as
+    the model measures positions, see Field), its length and its width
+    (arcsec), and its position angle, the way the positions along it
+    increase (degrees).
+    """
+    centre: tuple[float, float]
+    length: float
+    width: float
+    angle: float
+
+
+@dataclasses.dataclass
+class RegionMap:
+    """
+    The regions of an observation of data in regions over its field: a
+    map of it of so many pixels across and up, and the region of each
+    (x fastest; -1: in none).
+    """
+    pixels: tuple[int, int]
+    region: list[int]
+
+
+@dataclasses.dataclass
 class Channels:
     """
     The channels of an observation: the velocities of the first and of
@@ -80,11 +110,13 @@ class Sampling:
     """
     The sampling of an observation, as far as it is known (None for what
     it has not, or what cannot be known, e.g. of an observation with a
-    problem): its field on the sky (of a grid of pixels on the sky) and
-    its channels.
+    problem): its field on the sky (of a grid of pixels on the sky), its
+    channels, its slit and its regions.
     """
-    field: Field | None
-    channels: Channels | None
+    field: Field | None = None
+    channels: Channels | None = None
+    slit: Slit | None = None
+    regions: RegionMap | None = None
 
 
 @dataclasses.dataclass
@@ -132,6 +164,10 @@ class PartDescription:
     widths: list[dict[str, str | None]] | None
 
 
+# The pixels across a map of apertures, about: fine enough for the shape
+# of a fibre of a few pixels of the observation (see RegionMap)
+_MAP_PIXELS = 256
+
 # The parsers of the parts that observations share, by family
 _PARTS = dict(psf=psf_parser, lsf=lsf_parser, noise=noise_parser)
 
@@ -176,15 +212,18 @@ class Observations:
         """
         Return the sampling of an observation of the options of a piece
         of a project alone (with the pieces it names, of the project):
-        its field on the sky and its channels, as far as the library can
-        make it (none of either, for an observation it cannot make).
+        its field, slit or regions on the sky and its channels, as far
+        as the library can make it (none of them, for an observation it
+        cannot make).
         """
         opened = gbkfit.project.open(self._workspace.path(project))
         _, options = _resolved(opened, observation)
         made = None if options is None else _made(opened, options)[1]
         if made is None:
-            return Sampling(None, None)
-        return Sampling(field_of(made), channels_of(made))
+            return Sampling()
+        return Sampling(
+            field_of(made), channels_of(made), _slit_of(made),
+            _regions_of(made))
 
     def of_dataset(
             self,
@@ -294,6 +333,56 @@ def channels_of(observation: Any) -> Channels | None:
     return Channels(
         float(velocities[0]), float(velocities[-1]), float(spectral.step()),
         int(spectral.size()))
+
+
+def _slit_of(observation: Any) -> Slit | None:
+    """Return the slit of an observation (see Slit), if it has one."""
+    if not isinstance(observation, ObservationSlitSpectra):
+        return None
+    size, coords = observation.grid().size[0], observation.grid().coords
+    step = float(coords.step[0])
+    middle = float(coords.rval[0] + step * ((size - 1) / 2 - coords.rpix[0]))
+    angle = np.radians(observation.slit_pa())
+    # From north through east, x to the west
+    return Slit(
+        (float(-np.sin(angle)) * middle, float(np.cos(angle)) * middle),
+        size * abs(step), float(observation.slit_width()),
+        float(observation.slit_pa()))
+
+
+def _regions_of(observation: Any) -> RegionMap | None:
+    """
+    Return the regions of an observation of data in regions, on a map of
+    its field (see RegionMap), None of the others: bins on their pixels,
+    apertures on finer ones. A pixel is in the region that covers at
+    least half of it, the smallest of those that overlap; a region too
+    small for that has the pixel that it covers the most.
+    """
+    if not isinstance(
+            observation, (ObservationRegionMoments, ObservationRegionSpectra)):
+        return None
+    regions, grid = observation.regions(), observation.grid().spatial()
+    if regions.grid() is None:
+        grid = _finer(grid, max(1, _MAP_PIXELS // max(grid.size)))
+    weights = regions.weights(grid)
+    region = np.full(weights.shape[1], -1)
+    areas = np.asarray(weights.sum(axis=1)).ravel()
+    for i in np.argsort(-areas, kind='stable'):
+        row = slice(weights.indptr[i], weights.indptr[i + 1])
+        pixels, covered = weights.indices[row], weights.data[row]
+        region[pixels[covered >= min(0.5, covered.max(initial=0))]] = i
+    return RegionMap((int(grid.size[0]), int(grid.size[1])), region.tolist())
+
+
+def _finer(grid: Grid, factor: int) -> Grid:
+    """Return a grid, each side of its pixels divided by a factor."""
+    coords = grid.coords
+    return Grid(
+        tuple(size * factor for size in grid.size), coords._replace(
+            step=tuple(step / factor for step in coords.step),
+            rpix=tuple(
+                (rpix + 0.5) * factor - 0.5 for rpix in coords.rpix)),
+        grid.spectral_axis)
 
 
 def _resolved(
