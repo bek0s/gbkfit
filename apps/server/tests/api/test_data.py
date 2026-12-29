@@ -207,11 +207,13 @@ def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(
 def test_files_of_data_are_deleted_unless_the_project_names_them(
         client, root):
     folder = pathlib.Path(root, 'study/data')
-    fits.writeto(folder / 'used.fits', np.ones((3, 4), np.float32))
-    fits.writeto(folder / 'free.fits', np.ones((3, 4), np.float32))
-    pieces.create(
-        client, 'datasets', 'image',
-        dict(type='pixel_brightness', data='data/used.fits'))
+    for name in ('used.fits', 'free.fits', 'prep_free.fits'):
+        fits.writeto(folder / name, np.ones((3, 4), np.float32))
+    # One names the copy prepared of a file, not the file
+    for name, file in (('image', 'used.fits'), ('copy', 'prep_free.fits')):
+        pieces.create(
+            client, 'datasets', name,
+            dict(type='pixel_brightness', data=f'data/{file}'))
     response = client.delete('/api/v1/data-files/study/data/used.fits')
     assert response.status_code == 409
     assert 'datasets/image.yaml' in response.json()['detail']

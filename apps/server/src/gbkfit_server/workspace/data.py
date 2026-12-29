@@ -7,6 +7,7 @@ import asyncio
 import filecmp
 import itertools
 import os
+import re
 import shutil
 from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
@@ -224,14 +225,16 @@ def delete_data(workspace: Workspace, relative: str) -> None:
         except ValueError as e:
             raise Invalid(
                 f"'{relative}' is not a file of data of a project") from e
+        # Its whole name, not the end of another, e.g. of prep_cube.fits
+        named = re.compile(rf'(?<![\w.-]){re.escape(path.name)}(?!\.?\w)')
         texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
         for text in texts:
             # But the records of preparations, which name their files
             parts = text.relative_to(project).parts
             if parts[0] == 'data' or any(p.startswith('.') for p in parts):
                 continue
-            if path.name in text.read_text(
-                    encoding='utf-8', errors='replace'):
+            if named.search(
+                    text.read_text(encoding='utf-8', errors='replace')):
                 raise InUse(
                     f"'{relative}' is in use: "
                     f"{text.relative_to(project).as_posix()} names it")
