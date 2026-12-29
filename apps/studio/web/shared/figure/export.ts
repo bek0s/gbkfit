@@ -13,6 +13,7 @@ import { jsPDF } from 'jspdf';
 import { parse, type Font, type Path } from 'opentype.js';
 import { flushSync } from 'react-dom';
 import { svg2pdf } from 'svg2pdf.js';
+import { SCHEME_MARK } from '@/shared/design/tokens';
 import { save } from '@/shared/lib/save';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -27,9 +28,6 @@ const MOST_PIXELS = 2048;
 
 // What a figure leaves out
 const LEFT_OUT = '[data-export="skip"], .board-cross, .board-end, .spectrum-grip, .ui-menu-caret';
-
-// What marks the page with its scheme (see useScheme)
-const SCHEME = 'data-mantine-color-scheme';
 
 // The presentation of the lines and shapes of the SVG of a view, as its
 // styles give them, that a figure keeps on each (it has no style sheet)
@@ -109,7 +107,7 @@ async function figureOf(view: HTMLElement): Promise<Figure> {
 // changes are drawn at once)
 async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
   const root = document.documentElement;
-  const scheme = root.getAttribute(SCHEME) ?? 'dark';
+  const scheme = root.getAttribute(SCHEME_MARK) ?? 'dark';
   const paper = document.createElement('style');
   paper.textContent =
     '* { transition: none !important; } .board-caption { display: block !important; }';
@@ -122,12 +120,12 @@ async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
         flushSync(() => {});
         resolve();
       });
-      observer.observe(root, { attributes: true, attributeFilter: [SCHEME] });
-      root.setAttribute(SCHEME, 'light');
+      observer.observe(root, { attributes: true, attributeFilter: [SCHEME_MARK] });
+      root.setAttribute(SCHEME_MARK, 'light');
     });
     return make();
   } finally {
-    root.setAttribute(SCHEME, scheme);
+    root.setAttribute(SCHEME_MARK, scheme);
     view.style.removeProperty('--bg');
     paper.remove();
   }

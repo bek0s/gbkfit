@@ -20,6 +20,7 @@ import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
 import { Finder } from '@/features/parameters/ParamList';
 import type { SetupObserved } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
+import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
 import type { RunResult } from './RunSheet';
 
@@ -43,10 +44,8 @@ export function RunValues({
   onQuery: (query: string) => void;
 }) {
   const result = run.isRunning ? null : run.result;
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const isFound = (texts: (string | null)[]) =>
-    words.every((word) => texts.some((text) => text?.toLowerCase().includes(word)));
-  const found = values.filter((value) => isFound([value.title, value.element]));
+  const isFound = searchOf(query);
+  const found = values.filter((value) => isFound(`${value.title ?? ''} ${value.element}`));
   const unmoved = result ? unmovedOf(result) : new Set<string>();
   // (those of no group, e.g. of a recipe that the library cannot describe)
   const grouped = new Set(groups.flatMap(({ params }) => params.map(({ name }) => name)));
@@ -74,7 +73,7 @@ export function RunValues({
     .map(({ label, scales: all }) => ({
       label,
       scales: all.filter(
-        (scale) => scale.value !== null && isFound([symbolOf(scale), scale.name, label]),
+        (scale) => scale.value !== null && isFound(`${symbolOf(scale)} ${scale.name} ${label}`),
       ),
     }))
     .filter((mass) => mass.scales.length > 0);

@@ -51,6 +51,7 @@ export function ValuesTable({
     <div
       role="presentation"
       className="vt"
+      data-own-click
       style={{ maxHeight: SHOWN * LINE }}
       title={PASTE_NOTE}
       onScroll={(event) => setTop(event.currentTarget.scrollTop)}
@@ -73,7 +74,7 @@ export function ValuesTable({
 // box of a row of a sheet (see Row), of the line that the row is.
 function cellOf(target: EventTarget): { line: number; column: number } | null {
   const line = target instanceof HTMLInputElement ? target.parentElement : null;
-  const row = line?.matches('.sh-control') ? line.parentElement : null;
+  const row = line?.dataset.part === 'control' ? line.parentElement : null;
   if (row?.dataset.line !== undefined) return { line: Number(row.dataset.line), column: 0 };
   if (line?.dataset.line === undefined) return null;
   return {

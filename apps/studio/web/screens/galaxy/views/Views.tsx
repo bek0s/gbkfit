@@ -41,9 +41,9 @@ import {
 } from '@/shared/api/queries';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import type { Scale } from '@/shared/map/ColourBar';
+import type { Scale } from '@/shared/map/scale';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
-import { useZoom, type KeptZoom } from '@/shared/map/MapView';
+import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import { Caret } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';

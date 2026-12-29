@@ -4,13 +4,13 @@
 // and under them the spectrum of the galaxy (summed over the pixels where
 // the data have signal), or of the pixel that a click on a map picks (a
 // click on it again, Esc or its button take it off).
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { SNR } from '@/features/viewers/CubeViewer';
 import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 import { IconButton } from '@/shared/ui/button/buttons';
-import { useStepKeys } from '@/shared/ui/hooks/useStepKeys';
+import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Stepper } from '@/shared/ui/view/views';
 import { OVER, spectrumHeight } from './layout';
@@ -295,15 +295,4 @@ function Spectrum({
       )}
     </figure>
   );
-}
-
-// What Esc does, while it does something
-function useEscape(action: (() => void) | null): void {
-  const latest = useRef(action);
-  latest.current = action;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && latest.current?.();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 }

@@ -22,14 +22,10 @@ import { deviceName, deviceOf, isDriver, memoryText } from '@/entities/library/d
 import type { Options } from '@/entities/library/schema';
 import { setPreference, usePreference, usePreferencesStatus } from '@/shared/api/preferences';
 import { useDevices } from '@/shared/api/queries';
-import {
-  COLOUR_MAPS,
-  setColourMap,
-  useColourMap,
-  type ColourChoice,
-} from '@/shared/design/colours';
-import { colourMaps, STEPS, THEMES, type Scheme } from '@/shared/design/palette';
+import { COLOUR_MAPS, gradientOf, setColourMap, stopsOf, useColourMap } from '@/shared/design/ramp';
+import { STEPS, THEMES, type Scheme } from '@/shared/design/palette';
 import { setTheme, useTheme } from '@/shared/design/theme';
+import { useTokens } from '@/shared/design/tokens';
 import { NavItem } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Check, Segments } from '@/shared/ui/field/inputs';
@@ -162,8 +158,7 @@ function Layout() {
 
 function Maps() {
   const chosen = useColourMap();
-  const theme = useTheme();
-  const inUse = useComputedColorScheme('dark');
+  const tokens = useTokens();
   return (
     <>
       <Setting name="Colour map" help="Except velocities and residuals">
@@ -175,11 +170,11 @@ function Maps() {
               role="radio"
               aria-checked={name === chosen.map}
               className="map-choice"
-              onClick={() => setColourMap({ ...chosen, map: name })}
+              onClick={() => setColourMap({ map: name })}
             >
               <span
                 className="map-choice-ramp"
-                style={{ background: gradient({ ...chosen, map: name }, theme[inUse]) }}
+                style={{ background: gradientOf(stopsOf({ ...chosen, map: name }, tokens)) }}
               />
               <span>{label}</span>
               {name === chosen.map && <CheckIcon />}
@@ -189,7 +184,7 @@ function Maps() {
         <Check
           label="Inverted"
           checked={chosen.inverted}
-          onChange={(inverted) => setColourMap({ ...chosen, inverted })}
+          onChange={(inverted) => setColourMap({ inverted })}
         />
       </Setting>
     </>
@@ -216,18 +211,6 @@ function Hardware() {
       />
     </Setting>
   );
-}
-
-// (the colours of a colour map, as chosen, from low to high: that of the
-// theme from its scheme, rather than the tokens of the page, which change
-// only once the page has been drawn in it)
-function gradient({ map, inverted }: ColourChoice, scheme: Scheme): string {
-  const colours =
-    map in colourMaps
-      ? [...colourMaps[map].colours]
-      : Array.from({ length: STEPS }, (_, i) => scheme[`seq${i}` as keyof Scheme]);
-  if (inverted) colours.reverse();
-  return `linear-gradient(to right, ${colours.join(', ')})`;
 }
 
 // (a theme in a scheme, as a small Studio: its bar, a panel with the rows

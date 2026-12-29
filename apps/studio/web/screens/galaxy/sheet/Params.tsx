@@ -9,7 +9,7 @@
 // that ties it; Enter opens the values of one per ring (and closes them),
 // or types in the box of another; Escape closes them, or leaves what is
 // being typed; / finds.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import type { MassScale } from '@/entities/galaxy/massScales';
 import { partsOfType, type ComponentTypes } from '@/entities/galaxy/parts';
@@ -17,8 +17,9 @@ import { getAt, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param } from '@/entities/parameter/params';
 import { MassScales } from '@/features/parameters/MassScales';
 import { Finder } from '@/features/parameters/ParamList';
+import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/inputs';
-import { isShortcut } from '@/shared/ui/hooks/useStepKeys';
+import { useRowList } from '@/shared/ui/hooks/useRowList';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ParamLine, type NumbersContext } from './Numbers';
 
@@ -87,9 +88,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   const ctx: NumbersContext = { draft, options, params, field };
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [selected, setSelected] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  const list = useRef<HTMLDivElement>(null);
 
   const titleOf = (component: Options, option: string) =>
     partsOfType(defs, types, component.type)
@@ -106,10 +105,8 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
       return JSON.stringify(properties[p.name]) !== JSON.stringify(saved[p.name]);
     return true;
   };
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = params.filter((p) =>
-    words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)),
-  );
+  const isFound = searchOf(query);
+  const found = params.filter((p) => isFound(`${p.title ?? ''} ${p.name}`));
   const shown = found.filter((p) => matches(p, filter));
   // (in the order of their first parameters, each with all of its own)
   const byKey = new Map<string, Block>();
@@ -121,47 +118,16 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   }
   const blocks = [...byKey.values()];
   const order = blocks.flatMap((block) => block.params.map((p) => p.name));
-  // (none at first, as every selection; the arrows then start at the top)
-  const current = selected !== null && order.includes(selected) ? selected : null;
-
-  // (the row selected in sight)
-  useEffect(() => {
-    if (current)
-      list.current?.querySelector(`[data-name="${current}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [current]);
-
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
-  const typeIn = (name: string) =>
-    list.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] input.sh-num`)?.focus();
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    // (a value typed in a row, set or left: the keys to the list again)
-    if (event.target !== list.current) {
-      if (
-        (event.key === 'Enter' || event.key === 'Escape') &&
-        (event.target as HTMLElement).matches('input.sh-num')
-      )
-        requestAnimationFrame(() => list.current?.focus());
-      return;
-    }
-    if (isShortcut(event)) return;
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step !== undefined) {
-      event.preventDefault();
-      const next = current === null ? 0 : order.indexOf(current) + step;
-      setSelected(order[Math.max(0, Math.min(order.length - 1, next))] ?? null);
-    } else if (current === null) return;
-    else if (event.key === 'Enter' || event.key.toLowerCase() === 't') {
-      event.preventDefault();
-      const several =
-        settings.get(current)!.kind !== 'tied' &&
-        params.some((p) => p.name === current && p.size > 1);
-      if (event.key === 'Enter' && several) toggle(current);
-      else typeIn(current);
-    } else if (/^[0-9.-]$/.test(event.key)) {
-      // (the key typed over the value of its box)
-      typeIn(current);
-    } else if (event.key === 'Escape') setOpened(null);
-  };
+  const rows = useRowList(order, (event, name, typeIn) => {
+    if (event.key === 'Escape') setOpened(null);
+    if (event.key !== 'Enter' && event.key.toLowerCase() !== 't') return;
+    event.preventDefault();
+    const several =
+      settings.get(name)!.kind !== 'tied' && params.some((p) => p.name === name && p.size > 1);
+    if (event.key === 'Enter' && several) toggle(name);
+    else typeIn();
+  });
 
   // (the part of the mass whose last parameter shown is one, by name)
   const massAfter = (p: Param, inBlock: Param[]) =>
@@ -170,7 +136,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
     <div className="gp">
-      <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()}>
+      <Finder query={query} onQuery={setQuery} onLeave={rows.focus}>
         <Segments
           label="Which parameters"
           items={FILTERS.map((f) => ({
@@ -181,23 +147,13 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
           onChange={setFilter}
         />
       </Finder>
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the arrow keys walk its rows, which hold controls */}
       <div
         className="gp-list"
-        ref={list}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
         tabIndex={0}
-        onKeyDown={onKey}
-        // (a click on a row, but on what takes the keys itself, gives them
-        // to the list, at that row)
-        onClick={(event) => {
-          const target = event.target as HTMLElement;
-          const row = target.closest<HTMLElement>('[data-name]');
-          if (row) setSelected(row.dataset.name!);
-          if (!target.closest('input, button, textarea')) list.current?.focus();
-        }}
+        {...rows.listProps}
         aria-label="The parameters"
-        aria-activedescendant={current ? `gp-${current}` : undefined}
+        aria-activedescendant={rows.current ? `gp-${rows.current}` : undefined}
       >
         {blocks.length === 0 && (
           <p className="sh-note gp-none">
@@ -230,7 +186,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
                     rings={rings.length ? rings : null}
                     open={opened === p.name}
                     onOpen={() => toggle(p.name)}
-                    current={current === p.name}
+                    current={rows.current === p.name}
                   />
                   {mass !== null && (
                     <MassScales

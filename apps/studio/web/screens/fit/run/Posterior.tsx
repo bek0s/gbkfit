@@ -11,7 +11,7 @@ import { errorsText, valueText } from '@/entities/fit/result';
 import type { NamedValue } from '@/entities/fit/resultValues';
 import { BoardBar, BoardBody } from '@/features/board/parts';
 import { useFileText } from '@/shared/api/queries';
-import { rampColour, rampStops, useColourMap, useScheme } from '@/shared/design/colours';
+import { colourAt, cssColour, useRamp } from '@/shared/design/ramp';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 
@@ -111,8 +111,7 @@ function linesOf(name: string, room: number): string[] {
 
 function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Array[] }) {
   const { ref, width } = useElementSize();
-  useScheme();
-  useColourMap();
+  const { stops } = useRamp();
   const n = values.length;
   const cell = Math.max(CELL[0], Math.min(CELL[1], Math.floor((width - LEFT - GAP * (n - 1)) / n)));
   const [top, left] = [(k: number) => k * (cell + GAP), (k: number) => LEFT + k * (cell + GAP)];
@@ -122,7 +121,6 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
   const ranges = sorted.map((_, k) => [at(k, 0.003), at(k, 0.997)] as [number, number]);
   const bin = (value: number, k: number) =>
     Math.floor(((value - ranges[k][0]) / (ranges[k][1] - ranges[k][0] || 1)) * BINS);
-  const stops = rampStops(false);
   const cells = [];
   for (let row = 0; row < n; row++) {
     for (let col = 0; col <= row; col++) {
@@ -167,7 +165,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
                   y={y + cell - (Math.floor(k / BINS) + 1) * (cell / BINS)}
                   width={cell / BINS + 0.4}
                   height={cell / BINS + 0.4}
-                  fill={`rgb(${rampColour(stops, 0.15 + 0.85 * Math.sqrt(c / most)).join(',')})`}
+                  fill={cssColour(colourAt(stops, 0.15 + 0.85 * Math.sqrt(c / most)))}
                 />
               ),
             )}

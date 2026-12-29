@@ -13,7 +13,7 @@
 // typing the value, Enter sets it; F frees or fixes it; T types an
 // expression that it follows; Enter opens it (and closes it); Escape closes
 // it; / finds.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
 import { asParam, groupsOf, type SetupParam } from '@/entities/fit/groups';
 import {
   layeredPieces,
@@ -30,8 +30,9 @@ import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/ParamList';
 import { blockPath, usePieces, useProject } from '@/shared/api/queries';
+import { searchOf } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button/buttons';
-import { isShortcut } from '@/shared/ui/hooks/useStepKeys';
+import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitParamRow';
@@ -85,11 +86,9 @@ export function FitParams({
   const { properties, settings } = edits;
   const lenses = useItemOptions(project, setup, 'lenses');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
   // (the row open, and the one whose expression is being typed)
   const [opened, setOpened] = useState<string | null>(null);
   const [tying, setTying] = useState<string | null>(null);
-  const list = useRef<HTMLDivElement>(null);
   const setupFile = path.slice(project.length + 1);
   const own = ownProperties(setup);
   const takes = useFreeOptions(project, setup.fitter, defs);
@@ -105,21 +104,14 @@ export function FitParams({
   if (isDescribed) leftover.current = leftoverKeys(setup, params);
   const leftovers = leftover.current.filter((key) => key in own);
 
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const isFound = searchOf(query);
   const groups = groupsOf(
-    params.filter((p) =>
-      words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)),
-    ),
+    params.filter((p) => isFound(`${p.title ?? ''} ${p.name}`)),
     setup,
     { galaxies, lenses },
     defs,
   );
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
-  const current = selected !== null && order.includes(selected) ? selected : null;
-  useEffect(() => {
-    if (current)
-      list.current?.querySelector(`[data-name="${current}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [current]);
 
   // What the fit's own value of a parameter can go back to, and what does it
   // (null: to nothing): that of its galaxy, if this has one; else, also of
@@ -151,65 +143,33 @@ export function FitParams({
   };
 
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
-  const typeIn = (name: string) =>
-    list.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] input.sh-num`)?.focus();
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    // (a value typed in a row, set or left: the keys to the list again)
-    if (event.target !== list.current) {
-      if (
-        (event.key === 'Enter' || event.key === 'Escape') &&
-        (event.target as HTMLElement).matches('input.sh-num')
-      )
-        requestAnimationFrame(() => list.current?.focus());
-      return;
-    }
-    if (isShortcut(event)) return;
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  const rows = useRowList(order, (event, name) => {
     const key = event.key.toLowerCase();
-    if (step !== undefined) {
-      event.preventDefault();
-      const next = current === null ? 0 : order.indexOf(current) + step;
-      setSelected(order[Math.max(0, Math.min(order.length - 1, next))] ?? null);
-    } else if (current === null) return;
-    else if (event.key === 'Enter') {
-      event.preventDefault();
-      toggle(current);
-    } else if (key === 'f') {
-      event.preventDefault();
-      const setting = settings.get(current)!;
+    if (key === 'escape') setOpened(null);
+    if (key !== 'enter' && key !== 'f' && key !== 't') return;
+    event.preventDefault();
+    if (key === 'enter') toggle(name);
+    else if (key === 't') setTying(name);
+    else {
+      const setting = settings.get(name)!;
       edits.setFree(
-        params.find((p) => p.name === current)!,
+        params.find((p) => p.name === name)!,
         setting.kind !== 'free' || setting.held > 0,
       );
-    } else if (key === 't') {
-      event.preventDefault();
-      setTying(current);
-    } else if (/^[0-9.-]$/.test(event.key)) typeIn(current);
-    else if (event.key === 'Escape') setOpened(null);
-  };
+    }
+  });
 
   return (
     <div className="fit-params">
-      <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()} />
+      <Finder query={query} onQuery={setQuery} onLeave={rows.focus} />
       <ProblemField path={['params']} label="The parameters">
-        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the arrow keys walk its rows, which hold controls */}
         <div
           className="gp-list"
-          ref={list}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
           tabIndex={0}
-          onKeyDown={onKey}
-          // (a click on a row, but on what takes the keys itself, gives them
-          // to the list, at that row)
-          onClick={(event) => {
-            const target = event.target as HTMLElement;
-            const row = target.closest<HTMLElement>('[data-name]');
-            if (row) setSelected(row.dataset.name!);
-            if (list.current?.contains(target) && !target.closest('input, button, textarea'))
-              list.current.focus();
-          }}
+          {...rows.listProps}
           aria-label="The parameters"
-          aria-activedescendant={current ? `fit-${current}` : undefined}
+          aria-activedescendant={rows.current ? `fit-${rows.current}` : undefined}
         >
           {leftovers.length > 0 && (
             <Leftovers
@@ -264,7 +224,7 @@ export function FitParams({
                       takeOut={takeOutOf(p)}
                       open={opened === p.name}
                       onOpen={() => toggle(p.name)}
-                      current={current === p.name}
+                      current={rows.current === p.name}
                       onFree={(free) => edits.setFree(p, free)}
                       onSet={(property) => edits.set(p, property)}
                       ties={
@@ -287,7 +247,7 @@ export function FitParams({
               ))}
             </section>
           ))}
-          {words.length === 0 && (
+          {query.trim() === '' && (
             <>
               <Written
                 title="Derived"

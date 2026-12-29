@@ -9,10 +9,12 @@
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PVDiagram } from '@/shared/api/queries';
-import { rampColour, rampStops, useColourMap, useScheme } from '@/shared/design/colours';
+import { useRamp } from '@/shared/design/ramp';
 import { readable, tickText, ticks } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { ColourBar, type Scale } from '@/shared/map/ColourBar';
+import { ColourBar } from '@/shared/map/ColourBar';
+import { paintRaster } from '@/shared/map/paint';
+import type { Scale } from '@/shared/map/scale';
 import { InPlace } from '@/shared/ui/slots';
 import { lightOn } from './light';
 
@@ -29,8 +31,7 @@ export function PVPlot({
 }) {
   const { ref, width, height } = useElementSize();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const colourMap = useColourMap();
-  const scheme = useScheme();
+  const ramp = useRamp();
   const [at, setAt] = useState<{ i: number; j: number } | null>(null);
   const npositions = pv.positions.length;
   const nchannels = pv.spectral.length;
@@ -52,29 +53,21 @@ export function PVPlot({
     [pv, scale],
   );
 
-  // (the diagram as a picture: a pixel for each position and channel, the
-  // highest velocity at the top)
+  // The diagram with its highest velocity at the top, a pixel without light
+  // in the lowest colour, and one without a value clear
   useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context || npositions === 0 || nchannels === 0) return;
-    const stops = rampStops(false);
-    const [low, high] = light.range;
-    const image = context.createImageData(npositions, nchannels);
     const rising = pv.spectral[nchannels - 1] >= pv.spectral[0];
-    for (let c = 0; c < nchannels; c++) {
-      const row = rising ? nchannels - 1 - c : c;
+    const drawn = new Float32Array(npositions * nchannels);
+    for (let c = 0; c < nchannels; c++)
       for (let i = 0; i < npositions; i++) {
-        const v = pv.values[c * npositions + i];
-        const drawn = light.on(v);
-        const [r, g, b] = rampColour(
-          stops,
-          Number.isFinite(drawn) ? (drawn - low) / (high - low) : 0,
-        );
-        image.data.set([r, g, b, Number.isFinite(v) ? 255 : 0], (row * npositions + i) * 4);
+        const value = pv.values[c * npositions + i];
+        const lit = light.on(value);
+        drawn[(rising ? c : nchannels - 1 - c) * npositions + i] =
+          Number.isFinite(value) && !Number.isFinite(lit) ? light.range[0] : lit;
       }
-    }
-    context.putImageData(image, 0, 0);
-  }, [pv, light, npositions, nchannels, colourMap, scheme]);
+    const raster = { values: drawn, nx: npositions, ny: nchannels };
+    paintRaster(canvas.current!, raster, { ramp, range: light.range });
+  }, [pv, light, npositions, nchannels, ramp]);
 
   const modelPath = model
     ?.filter((m) => m.position >= pLow && m.position <= pHigh && Number.isFinite(m.velocity))
@@ -95,8 +88,6 @@ export function PVPlot({
         <canvas
           ref={canvas}
           className="gx-pv"
-          width={npositions}
-          height={nchannels}
           style={{ left: PAD.left, top: PAD.top, width: plotW, height: plotH }}
         />
         {width > 0 && height > 0 && (

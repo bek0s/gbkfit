@@ -19,18 +19,21 @@
 // button, pressed while it is on, which makes a drag draw a box instead:
 // one box, the selection, which the next replaces; the button at its
 // statistics, or Esc, clears it.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { UNSTRETCHED, useStretches } from '@/shared/design/colours';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readable, significant, ticks } from '@/shared/lib/format';
 import { pixelRatio, skyOf, type SkyFrame } from '@/shared/lib/sky';
 import { IconButton } from '@/shared/ui/button/buttons';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from '@/shared/ui/icons/icons';
+import { useEscape } from '@/shared/ui/hooks/keys';
 import { InPlace, useSelectionPlace } from '@/shared/ui/slots';
 import { FieldTool, ToolButton } from '@/shared/ui/view/views';
-import { ColourBar, type Scale } from './ColourBar';
-import { MapView, rescale, useZoom, type KeptZoom, type Region } from './MapView';
+import { ColourBar } from './ColourBar';
+import { MapView } from './MapView';
+import { rescale, useZoom, type KeptZoom, type Region } from './useZoom';
 import { regionStats, statsText } from './regions';
+import type { Scale } from './scale';
 import { SkyMarks, type Beam } from './SkyMarks';
+import { UNSTRETCHED, useStretches } from './stretch';
 
 // The heights of the name over a map, and of the numbers of its pixels and
 // its colour bar under it, each with its gap
@@ -70,14 +73,7 @@ export function useMapLook(
   const selection = kept ? kept.selection : own && rescale(own.box, own.of, [nx, ny]);
   const select = (box: Region | null) =>
     kept ? kept.onSelection(box) : setOwn(box && { box, of: [nx, ny] });
-  // (Esc clears it)
-  const clear = useRef(() => {});
-  clear.current = () => select(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && clear.current();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useEscape(() => select(null));
   return { shape, frame, zoom, selection, select, selecting, setSelecting };
 }
 
@@ -410,31 +406,4 @@ function useSquare(room: number) {
     return () => observer.disconnect();
   }, [room]);
   return { stage, side };
-}
-
-// How the colours of a map span its values: from the low to the high
-// ones, or diverging about their median, about 0, or about a value (e.g.
-// the systemic velocity of a galaxy)
-export type Colours = 'sequential' | 'median' | 'zero' | number;
-
-// The range of the colours of a map: from the 1st to the 99th percentile
-// of its values; for one diverging, as wide on each side of its middle
-export function robustRange(values: Float32Array, colours: Colours): [number, number] {
-  const sorted = Array.from(values.filter(Number.isFinite)).sort((a, b) => a - b);
-  if (sorted.length === 0) return [0, 1];
-  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
-  const [low, high] = [at(0.01), at(0.99)];
-  if (colours === 'sequential') return [low, high];
-  const middle = colours === 'median' ? at(0.5) : colours === 'zero' ? 0 : colours;
-  const half = Math.max(middle - low, high - middle) || 1;
-  return [middle - half, middle + half];
-}
-
-// A range of velocities, of at least 1 km/s on each side of its middle: of
-// values all but equal, what little they differ by would take all the
-// colours
-export function velocityRange([low, high]: [number, number]): [number, number] {
-  const middle = (low + high) / 2;
-  const half = Math.max(high - middle, 1);
-  return [middle - half, middle + half];
 }

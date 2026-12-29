@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GalaxyVolume } from '@/shared/api/queries';
-import { rampColour, rampStops, useColourMap, useScheme } from '@/shared/design/colours';
+import { tableOf, useRamp } from '@/shared/design/ramp';
 import { ViewError } from './ViewError';
 
 // The most steps of a ray through the box
@@ -82,8 +82,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     draw: () => void;
   } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const colourMap = useColourMap();
-  const scheme = useScheme();
+  const { stops } = useRamp();
 
   // (the renderer, camera and controls, once)
   useEffect(() => {
@@ -183,19 +182,14 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   useEffect(() => {
     const s = scene.current;
     if (!s) return;
-    const stops = rampStops(false);
-    const data = new Uint8Array(256 * 4);
-    for (let i = 0; i < 256; i++) {
-      const [r, g, b] = rampColour(stops, i / 255);
-      data.set([r, g, b, 255], i * 4);
-    }
+    const data = new Uint8Array(tableOf(stops, 256).buffer);
     const ramp = new THREE.DataTexture(data, 256, 1, THREE.RGBAFormat);
     ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
     ramp.needsUpdate = true;
     s.material.uniforms.ramp.value?.dispose();
     s.material.uniforms.ramp.value = ramp;
     s.draw();
-  }, [colourMap, scheme]);
+  }, [stops]);
 
   // (as large as its place)
   useEffect(() => {

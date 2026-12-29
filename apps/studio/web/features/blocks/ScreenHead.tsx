@@ -3,10 +3,11 @@
 // not saved; the counts of its errors and warnings; undo and redo; Revert
 // and Save, or the actions of the screen in their place; and its menu. Why
 // something of it failed is said on a line under the bar.
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { BarButton, Button } from '@/shared/ui/button/buttons';
+import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
 import { InPlace } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
@@ -170,19 +171,4 @@ export function UndoRedo({
       </button>
     </div>
   );
-}
-
-// Acts on a key pressed with Ctrl (or Cmd), in place of what the browser
-// does with it, if it is one of its own (act then says so)
-function useControlKeys(act: (key: string, event: KeyboardEvent) => boolean) {
-  const latest = useRef(act);
-  latest.current = act;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && latest.current(event.key.toLowerCase(), event))
-        event.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 }

@@ -33,21 +33,14 @@ import {
 import { channelCoordinate, readable, significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import {
-  MapField,
-  MapPanel,
-  PictureName,
-  robustRange,
-  SelectTools,
-  useMapLook,
-  type Colours,
-} from '@/shared/map/MapPanel';
-import type { Region } from '@/shared/map/MapView';
+import { MapField, MapPanel, PictureName, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { robustRange, type Colours } from '@/shared/map/range';
+import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
 import { Caret, IconButton } from '@/shared/ui/button/buttons';
 import { NumberInput } from '@/shared/ui/field/fields';
 import { Check, NumberField, Segments } from '@/shared/ui/field/inputs';
-import { useStepKeys } from '@/shared/ui/hooks/useStepKeys';
+import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { DropPanel } from '@/shared/ui/overlay/overlays';
 import {
@@ -351,16 +344,10 @@ export function CubeViewer({
     setChannel((c) => Math.min(lastShown, Math.max(firstShown, Math.min(c, nchannels - 1) + by)));
   useStepKeys(shown === 'channel' ? step : null);
   // (Esc clears the pixel picked and the band; the map, its selection)
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onBand(null);
-        setPixel(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBand]);
+  useEscape(() => {
+    onBand(null);
+    setPixel(null);
+  });
   // (a channel shown, as the spectrum picks it: its map)
   const showChannel = (picked: number) => {
     setChannel(picked);

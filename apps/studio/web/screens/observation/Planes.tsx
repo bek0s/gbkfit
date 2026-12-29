@@ -8,17 +8,14 @@
 // the page. A drag can move the centre of a galaxy.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Ellipse } from '@/entities/observation/observationOptions';
-import { rampColour, rampStops, token, useColourMap, useScheme } from '@/shared/design/colours';
+import { rgb, useRamp } from '@/shared/design/ramp';
+import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { snap } from '@/shared/lib/values';
-import {
-  offsetText,
-  robustRange,
-  skyText,
-  velocityRange,
-  type Colours,
-} from '@/shared/map/MapPanel';
+import { offsetText, skyText } from '@/shared/map/MapPanel';
+import { robustRange, velocityRange, type Colours } from '@/shared/map/range';
+import { paintRaster } from '@/shared/map/paint';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
 import { InPlace } from '@/shared/ui/slots';
 
@@ -87,8 +84,8 @@ export function SkyPlane({
   const box = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState(0);
   const [pointer, setPointer] = useState<[number, number] | null>(null);
-  const scheme = useScheme();
-  const colourMap = useColourMap();
+  const ramp = useRamp(map !== undefined && map.colours !== 'sequential');
+  const { fg } = useTokens();
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -100,31 +97,10 @@ export function SkyPlane({
   // (the map in colours, a pixel of an image for each of its pixels)
   const image = useMemo(() => {
     if (!map) return null;
-    const { values, nx, ny } = map;
-    const stops = rampStops(map.colours !== 'sequential');
     const offscreen = document.createElement('canvas');
-    offscreen.width = nx;
-    offscreen.height = ny;
-    const context = offscreen.getContext('2d');
-    if (!context) return null;
-    const data = context.createImageData(nx, ny);
-    const span = high - low || 1;
-    for (let y = 0; y < ny; y++) {
-      for (let x = 0; x < nx; x++) {
-        const value = values[y * nx + x];
-        const at = ((ny - 1 - y) * nx + x) * 4;
-        // (none: the ground of the plane shows)
-        if (!Number.isFinite(value)) continue;
-        // (of a map of one value, the middle of the ramp; of no light, its
-        // start)
-        const [r, g, b] = rampColour(stops, high > low ? (value - low) / span : map.zero ? 0 : 0.5);
-        data.data.set([r, g, b, 255], at);
-      }
-    }
-    context.putImageData(data, 0, 0);
+    paintRaster(offscreen, map, { ramp, range: [low, high] });
     return offscreen;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- drawn again in other colours
-  }, [map, low, high, scheme, colourMap]);
+  }, [map, low, high, ramp]);
   // (the window of its pixels shown: the field about its centre)
   const window = map ? windowOf(map, width) : null;
   useEffect(() => {
@@ -140,7 +116,7 @@ export function SkyPlane({
     // (its rows from the top: y0 is at the bottom of the window)
     context.drawImage(image, x0, map!.ny - (y0 + up), across, up, 0, 0, size, size);
     if (grid && size / Math.max(across, up) >= 6) {
-      context.strokeStyle = `rgba(${token('--fg').join(', ')}, 0.12)`;
+      context.strokeStyle = `rgba(${rgb(fg).join(', ')}, 0.12)`;
       context.lineWidth = 1;
       context.beginPath();
       for (let k = Math.ceil(x0); k <= x0 + across; k++) {
@@ -156,7 +132,7 @@ export function SkyPlane({
       context.stroke();
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the window changes, a new one each time
-  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, scheme]);
+  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, fg]);
   const pixelAt = (
     event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
   ): [number, number] | null => {

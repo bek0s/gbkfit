@@ -2,10 +2,19 @@
 // that every value starts at one edge: what a row is (its title and unit,
 // and a note under it), and its value in a box; and what the rows hold:
 // numbers, typed or dragged, tracks, choices, texts and lists of numbers.
-import { useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import {
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { fitted, significant } from '@/shared/lib/format';
 import { snap } from '@/shared/lib/values';
+import { isOwnClick } from '../hooks/clicks';
+import { handleProps } from '../hooks/drag';
 import { Caret } from '../button/buttons';
 import { DropMenu, type MenuEntry } from '../overlay/overlays';
 import { useRefusal } from './refused';
@@ -62,8 +71,7 @@ export function Row({
       onClick={
         onOpen &&
         ((event) => {
-          if (!(event.target as HTMLElement).closest('input, button, textarea, .sh-track'))
-            onOpen();
+          if (!isOwnClick(event)) onOpen();
         })
       }
     >
@@ -87,7 +95,7 @@ export function Row({
         </b>
         {sub && <small>{sub}</small>}
       </div>
-      <div className="sh-control">
+      <div className="sh-control" data-part="control">
         {box}
         {beside}
       </div>
@@ -267,13 +275,13 @@ export function useScrub(
   return {
     className: 'sh-scrub',
     title: 'Drag sideways to change it',
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
       start.current = { x: event.clientX, v: value ?? 0 };
       dragged.current = false;
       event.currentTarget.setPointerCapture(event.pointerId);
       event.preventDefault();
     },
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const s = start.current;
       if (!s || !(event.buttons & 1)) return;
       if (!dragged.current && Math.abs(event.clientX - s.x) < 3) return;
@@ -298,27 +306,18 @@ export function trackPlace(at: number): string {
   return `calc(${KNOB / 2}px + ${at} * (100% - ${KNOB}px))`;
 }
 
-// What makes an element of a track (or the track) drag along it: the
-// fraction of the track under the pointer, as it moves
+// What makes an element of a track, or the track, drag along it: the
+// fraction of the track under the pointer. A press on the track itself
+// moves its knob there.
 export function dragsAlong(onAt: (at: number) => void) {
-  const move = (event: React.PointerEvent<HTMLElement>) => {
-    const box = event.currentTarget.closest('.sh-track')!.getBoundingClientRect();
+  const move = (event: PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.closest('[role="slider"]')!.getBoundingClientRect();
     onAt(Math.max(0, Math.min(1, (event.clientX - box.left - KNOB / 2) / (box.width - KNOB))));
   };
-  return {
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
-      // (no text selected by the drag: a drag that starts on a selection
-      // drags the text instead, and the browser cancels the slider's)
-      event.preventDefault();
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      // (a click on the track moves its knob there)
-      if (event.currentTarget.matches('.sh-track')) move(event);
-    },
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
-    },
-  };
+  return handleProps<HTMLElement>(
+    move,
+    (event) => event.currentTarget.role === 'slider' && move(event),
+  );
 }
 
 // The way each arrow key moves the knob of a track

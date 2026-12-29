@@ -2,7 +2,7 @@
 // number, sum, mean, median and scatter (the rms about the mean), and
 // their range; as text, for a chip or a tag beside the map.
 import { readable } from '@/shared/lib/format';
-import type { Region } from './MapView';
+import type { Region } from './useZoom';
 
 interface RegionStats {
   count: number;

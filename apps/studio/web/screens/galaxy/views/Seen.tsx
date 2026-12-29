@@ -16,7 +16,7 @@ import { CubeViewer } from '@/features/viewers/CubeViewer';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '@/shared/api/queries';
 import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '@/shared/lib/sky';
-import type { Region } from '@/shared/map/MapView';
+import type { Region } from '@/shared/map/useZoom';
 import { Picture } from '@/shared/ui/view/views';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,

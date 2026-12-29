@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { robustRange, velocityRange } from './MapPanel';
+import { robustRange, velocityRange } from './range';
 
 const values = Float32Array.from([50, 60, 70, 140, NaN]);
 

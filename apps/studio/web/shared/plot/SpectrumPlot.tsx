@@ -19,9 +19,11 @@
 // it. A right click opens a menu of what can be done there (e.g. zoom), if
 // any.
 import { useElementSize } from '@mantine/hooks';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { Width } from '@/shared/lib/contour';
 import { channelCoordinate, readable, tickText, ticks } from '@/shared/lib/format';
+import { handleProps } from '@/shared/ui/hooks/drag';
+import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { PointMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 
 // The room under the plot, of the values of its axis and their unit (px)
@@ -133,20 +135,10 @@ export function SpectrumPlot({
     for (let i = i0; i <= i1; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
     return best;
   };
-  // (the wheel zooms, without scrolling the page: a listener that is not
-  // passive, which reads the latest window through a ref)
-  const zoom = useRef<(event: WheelEvent) => void>(() => {});
-  zoom.current = (event) => {
-    if (onZoom === undefined) return;
-    event.preventDefault();
-    onZoom(channelAt(event.clientX), event.deltaY < 0 ? 1.25 : 0.8);
-  };
-  useEffect(() => {
-    const element = svg.current;
-    const listener = (event: WheelEvent) => zoom.current(event);
-    element?.addEventListener('wheel', listener, { passive: false });
-    return () => element?.removeEventListener('wheel', listener);
-  }, []);
+  useWheel(
+    svg,
+    onZoom && ((event) => onZoom(channelAt(event.clientX), event.deltaY < 0 ? 1.25 : 0.8)),
+  );
   const valueTicks = ticks(y0, y1, Math.min(6, Math.max(2, Math.floor(plotHeight / 36))));
   const axisTicks = ticks(x0, x1, Math.max(2, Math.floor(plotWidth / 60)));
   const shown = dragged ?? band;
@@ -338,13 +330,10 @@ export function Grip({
       className="spectrum-grip"
       style={{ left, height }}
       title="Drag: the channel shown (← → step)"
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setDragged(true);
-      }}
-      onPointerMove={(event) => dragged && onAt(event.clientX)}
+      {...handleProps<HTMLSpanElement>(
+        (event) => onAt(event.clientX),
+        () => setDragged(true),
+      )}
       onPointerUp={() => setDragged(false)}
       onPointerCancel={() => setDragged(false)}
     >

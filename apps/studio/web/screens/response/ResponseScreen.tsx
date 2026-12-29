@@ -38,7 +38,6 @@ import {
   type SpectralKindOption,
   type Velocity,
 } from '@/shared/api/queries';
-import { UNSTRETCHED, type Stretch } from '@/shared/design/colours';
 import { contourPath, widthAt, type Width } from '@/shared/lib/contour';
 import { grouped, readable, significant, ticks } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
@@ -47,11 +46,14 @@ import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { PictureName } from '@/shared/map/MapPanel';
 import { MapView } from '@/shared/map/MapView';
+import { UNSTRETCHED, type Stretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { ChoiceBox, Fact, NumberInput, Row } from '@/shared/ui/field/fields';
 import { splitQuantity, Segments } from '@/shared/ui/field/inputs';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
+import { useEscape } from '@/shared/ui/hooks/keys';
+import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
 import { Section } from '@/shared/ui/sheet/section';
@@ -450,26 +452,11 @@ function SizeField({
   onChange: (value: string) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
-  // (the value and how it changes as they are now, for the listener of the
-  // wheel, added once)
-  const latest = useRef({ value, onChange });
-  latest.current = { value, onChange };
   const step = (by: number) => {
-    const now = Number(latest.current.value);
-    if (now > 0) latest.current.onChange(String(Number((now * 10 ** (0.02 * by)).toPrecision(3))));
+    const now = Number(value);
+    if (now > 0) onChange(String(Number((now * 10 ** (0.02 * by)).toPrecision(3))));
   };
-  // (the wheel moves the value, not the page: a listener that is not
-  // passive, which React's is)
-  useEffect(() => {
-    const element = field.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      step(event.deltaY < 0 ? 1 : -1);
-    };
-    element.addEventListener('wheel', onWheel, { passive: false });
-    return () => element.removeEventListener('wheel', onWheel);
-  }, []);
+  useWheel(field, (event) => step(event.deltaY < 0 ? 1 : -1));
   return (
     <input
       ref={field}
@@ -742,14 +729,7 @@ function PsfFigure({
   const [pin, setPin] = useState<[number, number] | null>(null);
   // (the stretch of the colours, by the right button on the map)
   const [stretch, setStretch] = useState<Stretch>(UNSTRETCHED);
-  // (Esc lets go of the pixel clicked)
-  useEffect(() => {
-    if (pin === null) return;
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setPin(null);
-    // (on the document: window is the window of the map here)
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [pin]);
+  useEscape(pin && (() => setPin(null)));
   const data = useLast(view.data);
   const error = useLastError(view)?.message ?? null;
   const name = (

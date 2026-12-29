@@ -14,15 +14,17 @@ import {
 import { upperFirst } from '@mantine/hooks';
 import { psfEllipse } from '@/entities/observation/observationOptions';
 import type { SetupObserved } from '@/shared/api/queries';
-import { UNSTRETCHED, useStretches, type Stretch } from '@/shared/design/colours';
 import { significant, tickText, ticks } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapField, PictureName } from '@/shared/map/MapPanel';
-import { MapView, type useZoom, type ZoomView } from '@/shared/map/MapView';
+import { MapView } from '@/shared/map/MapView';
+import { UNSTRETCHED, useStretches, type Stretch } from '@/shared/map/stretch';
+import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
 import { Caret } from '@/shared/ui/button/buttons';
 import { Check } from '@/shared/ui/field/inputs';
+import { handleProps } from '@/shared/ui/hooks/drag';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { InPlace } from '@/shared/ui/slots';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/views';
@@ -779,17 +781,11 @@ export function CutEnds({
         aria-valuetext={`Pixel ${Math.round(x)}, ${Math.round(y)}`}
         title="Drag this end of the cut"
         style={{ left: `${100 * left}%`, top: `${100 * top}%` }}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        {...handleProps<HTMLSpanElement>((event) => {
           const next: Line = [...line];
           next[k] = pixelAt(event.currentTarget, event.clientX, event.clientY);
           onChange(next);
-        }}
+        })}
       />
     );
   });

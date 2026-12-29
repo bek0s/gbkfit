@@ -4,7 +4,7 @@
 // palette/), or edited by hand, and held to the floors of its audit by the
 // tests (tests/test_palette.py). Each token becomes a CSS variable of the
 // page of its name (--bg, --accent, ...; see theme.ts), in the theme and
-// scheme in use, which styles.css and the maps (colours.ts)
+// scheme in use, which styles.css and the maps (ramp.ts)
 // use; and Mantine is given them too (see theme.ts).
 import palette from './themes.json';
 
@@ -97,7 +97,7 @@ export const THEMES = palette.themes as Theme[];
 export const STEPS = Object.keys(THEMES[0].dark).filter((name) => /^seq\d+$/.test(name)).length;
 
 // The colour maps that can be chosen for maps of values (see
-// colours.ts), besides that of the theme: published ones
+// ramp.ts), besides that of the theme: published ones
 // (Matplotlib's, Crameri's, cmocean's), each perceptually uniform, its
 // lightness rising steadily, so that it reads alike with colour blindness
 // and in grey: by their names, their titles and their colours, from dark

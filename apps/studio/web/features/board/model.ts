@@ -6,7 +6,7 @@ import type { SetupObserved } from '@/shared/api/queries';
 import { contourPath } from '@/shared/lib/contour';
 import { readable, significant } from '@/shared/lib/format';
 import { directionOf, frameOf, pixelOf, skyAlong, skyOf, type SkyFrame } from '@/shared/lib/sky';
-import { robustRange, type Colours } from '@/shared/map/MapPanel';
+import { robustRange, type Colours } from '@/shared/map/range';
 
 // An array of an observation observed (see the server's ObservedArrayInfo)
 export type ObservedArray = SetupObserved['arrays'][number];

@@ -6,7 +6,7 @@
 // project), what was opened last, or the projects of the workspace. The ×
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
 import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
@@ -19,6 +19,7 @@ import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { usePieceFolders, useProject, useProjects, useSchema } from '@/shared/api/queries';
 import { inSentence, when } from '@/shared/lib/format';
+import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { FindIcon, SettingsIcon } from '@/shared/ui/icons/icons';
 
 interface Found {
@@ -45,20 +46,12 @@ const SHOWN = 40;
 // The button of the bar that opens it
 export function GoToButton() {
   const { project, screen } = usePlace();
-  const start = useCallback(
-    () => search(project === null ? 'projects' : tagOf(sectionOf(screen))),
-    [project, screen],
-  );
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        start();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [start]);
+  const start = () => search(project === null ? 'projects' : tagOf(sectionOf(screen)));
+  useControlKeys((key) => {
+    if (key !== 'k') return false;
+    start();
+    return true;
+  });
   const text = project === null ? 'Find a project' : 'Go to anything';
   return (
     <button type="button" className="goto" title={`${text} (Ctrl+K)`} onClick={start}>

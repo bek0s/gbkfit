@@ -63,7 +63,7 @@ import {
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
-import type { Region } from '@/shared/map/MapView';
+import type { Region } from '@/shared/map/useZoom';
 import { BarButton, Button } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';

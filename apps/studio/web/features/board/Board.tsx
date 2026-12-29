@@ -17,7 +17,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useReadModel } from '@/shared/api/queries';
 import { pixelRatio } from '@/shared/lib/sky';
-import { useZoom } from '@/shared/map/MapView';
+import { useZoom } from '@/shared/map/useZoom';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
 import {
   BeforeError,

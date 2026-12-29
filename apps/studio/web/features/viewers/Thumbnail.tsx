@@ -7,8 +7,9 @@
 // pixels of a ratio of their height to their width), its pixels sharp.
 import { useEffect, useRef } from 'react';
 import { useDatasetPicture } from '@/shared/api/queries';
-import { rampColour, rampStops, useColourMap, useScheme } from '@/shared/design/colours';
-import { robustRange } from '@/shared/map/MapPanel';
+import { useRamp } from '@/shared/design/ramp';
+import { paintRaster } from '@/shared/map/paint';
+import { robustRange } from '@/shared/map/range';
 
 export function Thumbnail({
   values,
@@ -28,31 +29,12 @@ export function Thumbnail({
   label: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  // (drawn again in the colours of another theme, scheme or colour map)
-  const scheme = useScheme();
-  const map = useColourMap();
+  const ramp = useRamp(diverging);
   useEffect(() => {
-    const element = canvas.current;
-    if (!element || !values || width * height !== values.length) return;
-    element.width = width;
-    element.height = height;
-    const context = element.getContext('2d');
-    if (!context) return;
-    const stops = rampStops(diverging);
-    const [low, high] = robustRange(values, diverging ? 'zero' : 'sequential');
-    const image = context.createImageData(width, height);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const value = values[y * width + x];
-        // (the first row at the bottom)
-        const at = ((height - 1 - y) * width + x) * 4;
-        if (!Number.isFinite(value)) continue;
-        const [r, g, b] = rampColour(stops, (value - low) / (high - low || 1));
-        image.data.set([r, g, b, 255], at);
-      }
-    }
-    context.putImageData(image, 0, 0);
-  }, [values, width, height, diverging, scheme, map]);
+    if (!values || width * height !== values.length) return;
+    const range = robustRange(values, diverging ? 'zero' : 'sequential');
+    paintRaster(canvas.current!, { values, nx: width, ny: height }, { ramp, range });
+  }, [values, width, height, diverging, ramp]);
   const scale = size / Math.max(width, height * ratio, 1);
   return (
     <span className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }}>

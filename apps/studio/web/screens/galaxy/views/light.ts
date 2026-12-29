@@ -1,7 +1,7 @@
 // How the light of a galaxy is drawn, on every view of it: from none to
 // its peak, on a scale (see Scale): linear, or, for its faint parts, its
 // square root, or its logarithm, over DECADES below its peak.
-import type { Scale } from '@/shared/map/ColourBar';
+import type { Scale } from '@/shared/map/scale';
 
 const DECADES = 4;
 

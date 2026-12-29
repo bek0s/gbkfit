@@ -8,31 +8,18 @@ import { useElementSize } from '@mantine/hooks';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   COLOUR_MAPS,
-  isStretched,
-  mapGradient,
-  rampGradient,
+  colourAt,
+  gradientOf,
   setColourMap,
-  signedLog,
-  UNSTRETCHED,
+  stopsOf,
   useColourMap,
-  useScheme,
-  type Stretch,
-} from '@/shared/design/colours';
+  useRamp,
+} from '@/shared/design/ramp';
+import { useTokens } from '@/shared/design/tokens';
 import { tickText, ticks } from '@/shared/lib/format';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
-
-// How the colours run over the range of a map: evenly with its values, or
-// (of a light, whose faint parts matter) with their square root or
-// logarithm; or of values of both signs, with the logarithm of their size
-// (see signedLog)
-export type Scale = 'linear' | 'sqrt' | 'log' | 'signedLog';
-
-const ON: Record<Scale, (value: number) => number> = {
-  linear: (value) => value,
-  sqrt: (value) => Math.sqrt(Math.max(0, value)),
-  log: Math.log10,
-  signedLog,
-};
+import { onScale, type Scale } from './scale';
+import { isStretched, stretched, UNSTRETCHED, type Stretch } from './stretch';
 
 // The room of a value under the bar (px)
 const ROOM = 64;
@@ -65,6 +52,10 @@ function placeOf(x: number, text: string, width: number): CSSProperties {
   return { left: x };
 }
 
+// The fractions of a bar that a stretched ramp is drawn at: finely enough
+// that its ends, where it clips, are sharp
+const FRACTIONS = Array.from({ length: 65 }, (_, k) => k / 64);
+
 export function ColourBar({
   range,
   scale = 'linear',
@@ -82,15 +73,18 @@ export function ColourBar({
   stretch?: Stretch;
   onReset?: () => void;
 }) {
-  // (in the colours of the theme and scheme of the page, and the colour map
-  // chosen, as they change)
-  useScheme();
+  const { stops } = useRamp(diverging);
+  const tokens = useTokens();
   const chosen = useColourMap();
   const { ref, width } = useElementSize();
-  const on = ON[scale];
+  const on = onScale[scale];
   const at = (value: number, [low, high]: [number, number]) =>
     (on(value) - on(low)) / (on(high) - on(low) || 1);
-  const background = rampGradient(diverging, 'to right', stretch);
+  const background = gradientOf(
+    isStretched(stretch)
+      ? FRACTIONS.map((fraction) => colourAt(stops, stretched(fraction, stretch)))
+      : stops,
+  );
   const entries: MenuEntry[] = [
     ...(onReset && isStretched(stretch) ? [{ label: 'Reset stretch', onClick: onReset }] : []),
     ...(diverging
@@ -103,16 +97,16 @@ export function ColourBar({
             picture: (
               <span
                 className="colour-swatch"
-                style={{ background: mapGradient({ ...chosen, map: name }) }}
+                style={{ background: gradientOf(stopsOf({ ...chosen, map: name }, tokens)) }}
               />
             ),
-            onClick: () => setColourMap({ ...chosen, map: name }),
+            onClick: () => setColourMap({ map: name }),
           })),
           { section: 'Order' },
           {
             label: 'Inverted',
             current: chosen.inverted,
-            onClick: () => setColourMap({ ...chosen, inverted: !chosen.inverted }),
+            onClick: () => setColourMap({ inverted: !chosen.inverted }),
           },
         ]),
   ];

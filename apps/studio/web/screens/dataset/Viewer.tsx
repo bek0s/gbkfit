@@ -27,7 +27,7 @@ import { CubeViewer, type Layer } from '@/features/viewers/CubeViewer';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useMaps, type DatasetOf } from '@/shared/api/queries';
 import { frameOf } from '@/shared/lib/sky';
-import type { Region } from '@/shared/map/MapView';
+import type { Region } from '@/shared/map/useZoom';
 import { HeaderView, type HeaderSource } from './HeaderView';
 
 export interface Selection {

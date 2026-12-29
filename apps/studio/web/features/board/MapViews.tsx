@@ -10,7 +10,8 @@ import { LinePick, lineShown } from '@/features/viewers/LinePick';
 import { useMaps, useMomentsOf } from '@/shared/api/queries';
 import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import { PictureName, robustRange, type Colours } from '@/shared/map/MapPanel';
+import { PictureName } from '@/shared/map/MapPanel';
+import { robustRange, type Colours } from '@/shared/map/range';
 import { Segments } from '@/shared/ui/field/inputs';
 import type { Room } from './layout';
 import {

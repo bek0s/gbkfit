@@ -11,7 +11,7 @@
 // user (see api/preferences.ts); the theme marks the root of the page
 // (data-theme), and Mantine marks it with the scheme in use
 // (data-mantine-color-scheme), which what draws with the tokens follows
-// (see useScheme in colours.ts).
+// (see tokens.ts).
 import {
   Button,
   Checkbox,
@@ -30,6 +30,7 @@ import {
 } from '@/shared/api/preferences';
 import { FONTS, TYPE, typeVariables } from './fonts';
 import { THEMES, variables, type Theme } from './palette';
+import { THEME_MARK } from './tokens';
 
 const tuple = (colours: string[]) => colours as unknown as MantineColorsTuple;
 const px = (size: number) => `${size}px`;
@@ -150,7 +151,7 @@ export function useTheme(): Theme {
 }
 
 // (the root marked with the theme, as it changes)
-const markRoot = () => (document.documentElement.dataset.theme = chosenTheme().id);
+const markRoot = () => document.documentElement.setAttribute(THEME_MARK, chosenTheme().id);
 markRoot();
 followPreferences(markRoot);
 

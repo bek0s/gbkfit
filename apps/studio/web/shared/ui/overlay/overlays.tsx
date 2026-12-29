@@ -18,6 +18,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { searchOf } from '@/shared/lib/search';
+import { useEscape } from '../hooks/keys';
 
 // The most a menu that finds is tall (px), and the most items a menu (or
 // a list, e.g. of a popover) has without a field to find them
@@ -129,12 +131,7 @@ export function DropPanel({
 }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  useEscape(open ? close : null);
   return (
     <Popover opened={open} onChange={setOpen} position={position} offset={5} width={width}>
       <Popover.Target>
@@ -410,11 +407,8 @@ function SearchMenu({
       groups[groups.length - 1].items.push(actions.push(entry) - 1);
     }
   }
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = (action: Action) =>
-    words.every((word) =>
-      `${action.label} ${action.description ?? ''}`.toLowerCase().includes(word),
-    );
+  const isFound = searchOf(query);
+  const found = (action: Action) => isFound(`${action.label} ${action.description ?? ''}`);
   const shown = groups
     .filter((group) => only === null || group.section === only)
     .map((group) => ({ ...group, items: group.items.filter((i) => found(actions[i])) }))

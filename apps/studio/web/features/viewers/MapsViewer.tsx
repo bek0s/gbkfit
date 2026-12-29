@@ -11,15 +11,9 @@ import type { ArrayInfo } from '@/shared/api/contract';
 import { useDatasetMap, useMap, type DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import {
-  MapField,
-  MapPanel,
-  robustRange,
-  SelectTools,
-  useMapLook,
-  type Colours,
-} from '@/shared/map/MapPanel';
-import type { Region } from '@/shared/map/MapView';
+import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
+import { robustRange, type Colours } from '@/shared/map/range';
+import type { Region } from '@/shared/map/useZoom';
 import { Segments } from '@/shared/ui/field/inputs';
 import { ToolBar, ViewTabs, type PictureText } from '@/shared/ui/view/views';
 import type { Layer } from './CubeViewer';

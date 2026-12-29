@@ -55,6 +55,7 @@ import { readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { isValid } from '@/shared/lib/values';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '@/shared/ui/field/fields';
+import { isOwnClick } from '@/shared/ui/hooks/clicks';
 import { useProblemsAt } from '@/shared/ui/state/Problems';
 
 // The characters that the boxes of a row show, at most
@@ -124,10 +125,7 @@ export function FitRow(props: FitRowProps) {
       data-current={current || undefined}
       data-line={several ? 0 : undefined}
       onClick={(event) => {
-        if (
-          !(event.target as HTMLElement).closest('input, button, .sh-track, .fit-param-name, .vt')
-        )
-          onOpen();
+        if (!isOwnClick(event)) onOpen();
       }}
     >
       <div className="fit-param-title">
@@ -197,7 +195,7 @@ export function FitRow(props: FitRowProps) {
       )}
       {open && (
         <div className="fit-param-more">
-          <span className="fit-param-name" title="Its name in the files">
+          <span className="fit-param-name" data-own-click title="Its name in the files">
             {param.name}
           </span>
           {!several && 'values' in setting && setting.values.length > 0 && (

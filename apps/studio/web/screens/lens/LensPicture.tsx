@@ -11,26 +11,22 @@
 // of the view (see LensFrame), which the bar zooms by round steps or fits
 // to the lens again.
 import { useElementSize } from '@mantine/hooks';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import type { LensFrame, LensView } from '@/shared/api/queries';
-import { rampColour, rampStops, signedLog, useColourMap, useScheme } from '@/shared/design/colours';
+import { useRamp } from '@/shared/design/ramp';
 import { fmt, readable, significant, ticks } from '@/shared/lib/format';
 import { snap } from '@/shared/lib/values';
-import { ColourBar, type Scale } from '@/shared/map/ColourBar';
+import { ColourBar } from '@/shared/map/ColourBar';
+import { paintRaster } from '@/shared/map/paint';
+import { onScale, type Scale } from '@/shared/map/scale';
 import { PictureName } from '@/shared/map/MapPanel';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { KeyLine } from '@/shared/plot/CurvePlot';
 import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
 import { Check } from '@/shared/ui/field/inputs';
+import { handleProps } from '@/shared/ui/hooks/drag';
+import { useWindowKey } from '@/shared/ui/hooks/keys';
 import { InPlace } from '@/shared/ui/slots';
 import {
   BeforeError,
@@ -132,12 +128,10 @@ export function LensPicture({
   const [mode, setMode] = useState<Mode>('images');
   const [curves, setCurves] = useState(true);
   const [showHandles, setShowHandles] = useState(true);
-  useEffect(() => {
-    const key = (event: KeyboardEvent) =>
-      event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && onClearPick();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClearPick]);
+  useWindowKey(
+    (event) =>
+      event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && onClearPick(),
+  );
   const shown = showHandles ? handles : null;
   return (
     <Picture label="The picture of the lens" className="ln" isStale={note?.bad}>
@@ -382,26 +376,15 @@ function Plane({
   const { ref, width } = useElementSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pointer, setPointer] = useState<[number, number] | null>(null);
-  // (in the colours of the theme and scheme of the page, and the colour map
-  // chosen, as they change)
-  const scheme = useScheme();
-  const chosen = useColourMap();
+  const ramp = useRamp(diverging);
   useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context) return;
-    const stops = rampStops(diverging);
-    const colours = Array.from({ length: 256 }, (_, i) => rampColour(stops, i / 255));
-    const image = context.createImageData(PIXELS, PIXELS);
     const step = (2 * half) / PIXELS;
-    for (let j = 0; j < PIXELS; j++) {
-      for (let i = 0; i < PIXELS; i++) {
-        const at = map(cx - half + (i + 0.5) * step, cy + half - (j + 0.5) * step);
-        const [r, g, b] = colours[Math.round(255 * Math.max(0, Math.min(1, at)))];
-        image.data.set([r, g, b, 255], (j * PIXELS + i) * 4);
-      }
-    }
-    context.putImageData(image, 0, 0);
-  }, [map, diverging, half, cx, cy, scheme, chosen]);
+    const values = Float64Array.from({ length: PIXELS ** 2 }, (_, k) => {
+      const [i, j] = [k % PIXELS, Math.floor(k / PIXELS)];
+      return map(cx - half + (i + 0.5) * step, cy - half + (j + 0.5) * step);
+    });
+    paintRaster(canvas.current!, { values, nx: PIXELS, ny: PIXELS }, { ramp, range: [0, 1] });
+  }, [map, ramp, half, cx, cy]);
   const place: Place = {
     width,
     x: (x) => ((x - cx + half) / (2 * half)) * width,
@@ -439,7 +422,7 @@ function Plane({
       }}
       onPointerLeave={() => setPointer(null)}
     >
-      <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label={label} />
+      <canvas ref={canvas} aria-label={label} />
       {width > 0 && (
         <>
           {numbers(cx, place.x).map((x) => (
@@ -512,7 +495,7 @@ function ImagePlane({
   );
   const map = useCallback(
     (x: number, y: number) => {
-      const on = mode === 'mu' ? signedLog : (value: number) => value;
+      const on = onScale[COLOURS[mode].scale];
       const [low, high] = COLOURS[mode].range.map(on);
       return (on(valueAt(x, y)) - low) / (high - low);
     },
@@ -696,17 +679,7 @@ function HandleShapes({
       cx={place.x(x)}
       cy={place.y(y)}
       r={r}
-      onPointerDown={(event: PointerEvent<SVGCircleElement>) => {
-        // (no text selected by the drag, which would cancel it; see Track)
-        event.preventDefault();
-        event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) =>
-        event.buttons & 1 &&
-        event.currentTarget.hasPointerCapture(event.pointerId) &&
-        onMove(...place.pointer(event))
-      }
+      {...handleProps<SVGCircleElement>((event) => onMove(...place.pointer(event)))}
     />
   );
   const line = (x1: number, y1: number, x2: number, y2: number) => (
