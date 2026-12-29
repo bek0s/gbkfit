@@ -147,10 +147,10 @@ def test_a_cube_is_prepared_into_the_project(client, folder, prepare):
         file_e='study/data/prep_cube_error-2.fits')
     # Its record goes with it, and names no file in use
     assert client.delete(
-        '/api/v1/data/study/data/prep_cube-2.fits').status_code == 204
+        '/api/v1/data-files/study/data/prep_cube-2.fits').status_code == 204
     assert not (folder / 'prep_cube-2.json').exists()
     assert client.delete(
-        '/api/v1/data/study/data/cube.fits').status_code == 204
+        '/api/v1/data-files/study/data/cube.fits').status_code == 204
 
 
 def test_a_flux_map_is_prepared_into_the_project(folder, prepare):

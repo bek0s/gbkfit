@@ -2,7 +2,7 @@
 // its array, an HDU, in mono), in the room of the pictures: of the item
 // chosen, if there are several (by its title), its file and HDU over it.
 import { useState } from 'react';
-import { useHeader } from '@/shared/api/queries';
+import { useDataHeader } from '@/entities/dataset/files';
 import { Select } from '@/shared/ui/field/Select';
 import { MiddleCut } from '@/shared/ui/text/MiddleCut';
 import { ToolBar } from '@/shared/ui/view/ToolBar';
@@ -18,7 +18,7 @@ export interface HeaderSource {
 export function HeaderView({ sources }: { sources: HeaderSource[] }) {
   const [chosen, setChosen] = useState(sources[0]?.key ?? '');
   const source = sources.find((one) => one.key === chosen) ?? sources[0];
-  const header = useHeader(source?.path ?? null, source?.hdu ?? 0);
+  const header = useDataHeader(source?.path ?? null, source?.hdu ?? 0);
   return (
     <>
       <ToolBar>

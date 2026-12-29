@@ -41,10 +41,10 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert client.get(
         '/api/v1/describe/study/setups/disk.yaml').status_code == 422
     # The header as it is in the file, of each HDU
-    cards = client.get('/api/v1/header/study/data/cube.fits').json()['cards']
+    cards = client.get('/api/v1/data-headers/study/data/cube.fits').json()['cards']
     assert any(card.startswith("BUNIT   = 'Jy/beam") for card in cards)
     assert client.get(
-        '/api/v1/header/study/data/cube.fits?hdu=3').status_code == 404
+        '/api/v1/data-headers/study/data/cube.fits?array=3').status_code == 404
     # Of velocities of no convention, the size of its pixels on the sky
     # alone, until one is given
     header['CTYPE3'] = 'VELO-HEL'
@@ -155,15 +155,16 @@ def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
 
     def cards(**params):
         return client.get(
-            '/api/v1/header/study/data/ext.fits', params=params)
+            '/api/v1/data-headers/study/data/ext.fits', params=params)
     assert "EXTNAME = 'SCI     '" in ' '.join(cards().json()['cards'])
-    assert cards(hdu='SCI').json() == cards().json() == cards(hdu=1).json()
-    assert cards(hdu=0).json()['cards'][0].startswith('SIMPLE')
-    assert cards(hdu='ERR').status_code == 404
-    assert client.get('/api/v1/header/../outside.fits').status_code in (
+    assert cards(array='SCI').json() == cards().json() \
+        == cards(array=1).json()
+    assert cards(array=0).json()['cards'][0].startswith('SIMPLE')
+    assert cards(array='ERR').status_code == 404
+    assert client.get('/api/v1/data-headers/../outside.fits').status_code in (
         400, 404)
     assert client.get(
-        '/api/v1/header/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
+        '/api/v1/data-headers/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
     ).status_code == 422
 
 
@@ -198,17 +199,17 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
     pieces.create(
         client, 'datasets', 'image',
         dict(type='pixel_brightness', data='data/used.fits'))
-    response = client.delete('/api/v1/data/study/data/used.fits')
+    response = client.delete('/api/v1/data-files/study/data/used.fits')
     assert response.status_code == 409
     assert 'datasets/image.yaml' in response.json()['detail']
     assert client.delete(
-        '/api/v1/data/study/data/free.fits').status_code == 204
+        '/api/v1/data-files/study/data/free.fits').status_code == 204
     assert not (folder / 'free.fits').exists()
     assert client.delete(
-        '/api/v1/data/study/data/free.fits').status_code == 404
+        '/api/v1/data-files/study/data/free.fits').status_code == 404
     # Only files of data of the folder data of a project
     assert client.delete(
-        '/api/v1/data/study/datasets/image.yaml').status_code == 422
+        '/api/v1/data-files/study/datasets/image.yaml').status_code == 422
 
 
 def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
@@ -218,8 +219,8 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
         fits.writeto(survey / name, np.full((2, 2, 2), value, np.float32))
 
     def imported(path):
-        return client.post('/api/v1/imports', json=dict(
-            project='study', path=path)).json()
+        return client.post('/api/v1/data-files', json=dict(
+            project='study', path=path)).json()['file']
 
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert pathlib.Path(root, 'study/data/cube.fits').read_bytes() \
@@ -232,13 +233,15 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
 
     def uploaded(name, content):
         return client.post(
-            '/api/v1/uploads', params=dict(project='study', name=name),
+            f'/api/v1/uploads/{name}', params=dict(project='study'),
             content=content)
 
-    assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
-    assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
-    assert uploaded('sent.fits', b'OTHER').json() == 'study/data/sent-2.fits'
-    assert uploaded('../sent.fits', b'').status_code == 422
+    for content, file in (
+            (b'SIMPLE', 'sent.fits'), (b'SIMPLE', 'sent.fits'),
+            (b'OTHER', 'sent-2.fits')):
+        assert uploaded('sent.fits', content).json() == dict(
+            file=f'study/data/{file}')
+    assert uploaded('sent.txt', b'').status_code == 422
 
 
 def test_one_map_of_an_array_of_several_is_described_and_viewed(

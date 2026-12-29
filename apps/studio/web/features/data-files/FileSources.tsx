@@ -5,8 +5,8 @@
 // workspace), for a caller that places them (e.g. in a popover, see
 // FileEditor).
 import { useRef, useState, type ReactNode } from 'react';
+import { useImportDataFile } from '@/entities/dataset/files';
 import { upload } from '@/shared/api/client';
-import { useImportData } from '@/shared/api/queries';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { FilePicker } from './FilePicker';
 
@@ -27,7 +27,7 @@ export function useFileSource(
   onFile: (path: string) => void,
   title = 'Choose file',
 ): FileSource {
-  const importing = useImportData(project);
+  const importing = useImportDataFile(project);
   const [picking, setPicking] = useState(false);
   // The fraction of the file sent while uploading, and why it failed
   const [sent, setSent] = useState<number | null>(null);
@@ -37,8 +37,9 @@ export function useFileSource(
     setFailure(null);
     importing.reset();
     setSent(0);
-    upload('/uploads', { query: { project, name: file.name }, body: file }, setSent)
-      .then(onFile)
+    const sending = { path: { name: file.name }, query: { project }, body: file };
+    upload('/uploads/{name}', sending, setSent)
+      .then((kept) => onFile(kept.file))
       .catch((error: Error) => setFailure(error.message))
       .finally(() => setSent(null));
   };

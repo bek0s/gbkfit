@@ -147,9 +147,9 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
         pieces.delete(client, 'galaxies', 'disk'),
         pieces.copy(client, 'galaxies', 'disk'),
         write_notes(client, 'notes'),
-        client.post('/api/v1/uploads', params=dict(
-            project='study', name='new.fits'), content=b'data'),
-        client.delete('/api/v1/data/study/data/map.fits'),
+        client.post('/api/v1/uploads/new.fits', params=dict(
+            project='study'), content=b'data'),
+        client.delete('/api/v1/data-files/study/data/map.fits'),
         client.delete('/api/v1/runs/study/runs/disk/1'),
         client.post('/api/v1/runs', json=dict(
             request_id='one', project='study', setup='disk'))]

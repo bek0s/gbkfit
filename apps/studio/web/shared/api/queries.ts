@@ -122,16 +122,6 @@ export function useDescription(path: string | null, reading: Reading | null = nu
   });
 }
 
-// The header of an array (an HDU) of a file of data, as it is in the file
-// (null: none asked for)
-export function useHeader(path: string | null, hdu: number) {
-  return useQuery({
-    queryKey: ['header', path ?? '', hdu],
-    enabled: path !== null,
-    queryFn: () => call('get', '/header/{path}', { path: { path: path ?? '' }, query: { hdu } }),
-  });
-}
-
 // The descriptions of several files, each read so (as useDescription), as
 // a lookup by both: its arrays once described, or why it cannot be, and
 // whether they are of that reading (current). While a file is read again (e.g.
@@ -559,29 +549,6 @@ export function useRunProductTexts(runs: string[], kind: string): (string | null
   }).map((result, i) => {
     const isKnown = runs[i] === '' || manifests[i].data !== undefined || manifests[i].isError;
     return (isKnown && paths[i] === null) || result.isError ? null : result.data;
-  });
-}
-
-// Delete a file of data of a project (refused while the project names it)
-export function useDeleteData() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (path: string) => {
-      await call('delete', '/data/{path}', { path: { path } });
-    },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['folder'] });
-      void client.invalidateQueries({ queryKey: ['description'] });
-      void client.invalidateQueries({ queryKey: ['preparation'] });
-    },
-  });
-}
-
-// Copy a file of data of the workspace into a project; resolves to the
-// path of the copy
-export function useImportData(project: string) {
-  return useMutation({
-    mutationFn: (path: string) => call('post', '/imports', { body: { project, path } }),
   });
 }
 

@@ -5,25 +5,123 @@
     "version": "1"
   },
   "paths": {
-    "/data/{path}": {
+    "/data-files": {
+      "post": {
+        "summary": "Import Data",
+        "description": "Copy a file of data of the workspace into a project. The same file\nis not copied again: it is the one that the project has.",
+        "operationId": "import_data",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataFileName"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-files/{file}": {
       "delete": {
         "summary": "Delete Data",
-        "description": "Delete a file of data of a project (of its folder data), unless the\nproject names it (a piece, a setup or a run) or a job uses it.",
+        "description": "Delete a file of data of a project (of its folder data); not while\nthe project names it (a piece, a setup or a run), or a job uses it.",
         "operationId": "delete_data",
         "parameters": [
           {
-            "name": "path",
+            "name": "file",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "File"
             }
           }
         ],
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-headers/{file}": {
+      "get": {
+        "summary": "Header",
+        "description": "Return the header of an array of a file of data: of an HDU, by its\nindex or its name (EXTNAME), or else of the first with an array.",
+        "operationId": "header",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File"
+            }
+          },
+          {
+            "name": "array",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Header"
+                }
+              }
+            }
           },
           "default": {
             "description": "Why it was not done",
@@ -833,105 +931,6 @@
                   },
                   "type": "array",
                   "title": "Response Check Galaxy Values"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/header/{path}": {
-      "get": {
-        "summary": "Header",
-        "description": "Return the header of an HDU of a file of data, as it is in the file\n(one header per HDU: the data and the errors of one file have each\ntheir own): of the HDU given, its index or its name (EXTNAME), or by\ndefault the first with data.",
-        "operationId": "header",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "hdu",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Hdu"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HeaderInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/imports": {
-      "post": {
-        "summary": "Import Data",
-        "description": "Copy a file of data of the workspace into a project; return the path\nof the copy (that of the same file if it has one).",
-        "operationId": "import_data",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "title": "Response Import Data"
                 }
               }
             }
@@ -2767,12 +2766,21 @@
         }
       }
     },
-    "/uploads": {
+    "/uploads/{name}": {
       "post": {
         "summary": "Upload Data",
-        "description": "Write a file of data sent in the body (e.g. from the computer of the\npage) into a project, by its name; return its path (that of the same\nfile if it has one).",
+        "description": "Keep a file of data, sent as the body, in a project, by its name\n(see the import of a file).",
         "operationId": "upload_data",
         "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
           {
             "name": "project",
             "in": "query",
@@ -2780,15 +2788,6 @@
             "schema": {
               "type": "string",
               "title": "Project"
-            }
-          },
-          {
-            "name": "name",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Name"
             }
           }
         ],
@@ -2798,8 +2797,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "string",
-                  "title": "Response Upload Data"
+                  "$ref": "#/components/schemas/DataFileName"
                 }
               }
             }
@@ -5148,6 +5146,22 @@
         "title": "DataErrorsInfo",
         "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), whether it has errors, and whether its values count\nwith a noise of 1 in its unit."
       },
+      "DataFileName": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "What names it: its path in the workspace."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "DataFileName",
+        "description": "A file of data of a project."
+      },
       "DataFileSource": {
         "properties": {
           "kind": {
@@ -7388,22 +7402,24 @@
         "title": "GalaxyVolumeRequest",
         "description": "A galaxy to render in 3d (see Renders.volume): as\nGalaxyRenderRequest, but always face-on."
       },
-      "HeaderInfo": {
+      "Header": {
         "properties": {
           "cards": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Cards"
+            "title": "Cards",
+            "description": "Each a line, without the spaces at its end; END too."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "cards"
         ],
-        "title": "HeaderInfo",
-        "description": "The header of an array (an HDU) of a file of data, as it is in the\nfile: its cards, as lines of text."
+        "title": "Header",
+        "description": "The header of an array of a file of data, as it is there."
       },
       "ImportRequest": {
         "properties": {
@@ -7416,13 +7432,14 @@
             "title": "Path"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
           "path"
         ],
         "title": "ImportRequest",
-        "description": "A file of data of the workspace to copy into a project: the project,\nand the path of the file."
+        "description": "A file of data of the workspace to copy into a project."
       },
       "LSFRequest": {
         "properties": {

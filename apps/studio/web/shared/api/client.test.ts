@@ -15,8 +15,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('a call names what is in its path and its query', async () => {
   const fetch = answering(Response.json({ cards: [] }));
-  await call('get', '/header/{path}', { path: { path: 'a/b c.fits' }, query: { hdu: 0 } });
-  expect(fetch.mock.calls[0][0]).toBe('/api/v1/header/a%2Fb%20c.fits?hdu=0');
+  await call('get', '/data-headers/{file}', { path: { file: 'a/b c.fits' }, query: { array: 0 } });
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/data-headers/a%2Fb%20c.fits?array=0');
 });
 
 test('what is not given is not in the query', async () => {

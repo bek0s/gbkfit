@@ -1,6 +1,6 @@
 """
-The files of data of a project (of its folder data): imported, sent,
-prepared and deleted.
+The files of data of a workspace, and those of a project (of its folder
+data): imported, sent, prepared and deleted.
 """
 
 import asyncio
@@ -8,12 +8,13 @@ import filecmp
 import itertools
 import os
 import shutil
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel
 
+import gbkfit.io
 import gbkfit.project
 from gbkfit.config import with_files
 from gbkfit.tasks.prep import (
@@ -23,20 +24,44 @@ from gbkfit.tasks.prep import (
     write_preparation,
 )
 from gbkfit_server.errors import InUse, Invalid, NotFound
+from gbkfit_server.model import Model
 
 from .names import temporary_beside
 from .workspace import DATA_FILES, Workspace
 
 
 __all__ = [
+    'DataFileName',
+    'Header',
+    'ImportRequest',
     'PreparationInfo',
+    'data_file',
     'delete_data',
     'import_data',
     'keep_data',
     'keep_prepared',
     'preparation_of',
+    'read_header',
     'receive_data'
 ]
+
+
+class Header(Model):
+    """The header of an array of a file of data, as it is there."""
+    cards: tuple[str, ...]
+    """Each a line, without the spaces at its end; END too."""
+
+
+class ImportRequest(Model):
+    """A file of data of the workspace to copy into a project."""
+    project: str
+    path: str
+
+
+class DataFileName(Model):
+    """A file of data of a project."""
+    file: str
+    """What names it: its path in the workspace."""
 
 
 class PreparationInfo(BaseModel):
@@ -51,6 +76,73 @@ class PreparationInfo(BaseModel):
     options: dict[str, Any]
     files: dict[str, str | list[str | None]]
     time: str
+
+
+def data_file(workspace: Workspace, relative: str) -> str:
+    """
+    Return the absolute path of a file of data.
+
+    Raises
+    ------
+    NotFound
+        If the file does not exist.
+    Invalid
+        If it is not one that GBKFIT reads, by its name.
+    """
+    path = workspace.file(relative)
+    if not path.lower().endswith(DATA_FILES):
+        raise Invalid(
+            f"'{relative}' is not a file of data that GBKFIT reads: "
+            f"FITS ({', '.join(DATA_FILES)})")
+    return path
+
+
+def read_header(
+        workspace: Workspace, relative: str, array: int | str | None = None
+) -> Header:
+    """
+    Return the header of an array of a file of data (of an HDU: the data
+    and the errors of one file have each their own).
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    relative : str
+        The file.
+    array : int or str, optional
+        The index of its HDU, also as text, or its name (EXTNAME). The
+        default is the first with an array, or else the first.
+
+    Raises
+    ------
+    NotFound
+        If the file, or its HDU, does not exist.
+    Invalid
+        If it is not a file of data that GBKFIT reads.
+    """
+    path = data_file(workspace, relative)
+    if isinstance(array, str) and array.isdigit():
+        array = int(array)
+    try:
+        with gbkfit.io.open_fits(path) as hdus:
+            found: Any
+            if array is None:
+                found = next((
+                    hdu for hdu in cast(Iterable[Any], hdus)
+                    if hdu.is_image and hdu.header.get('NAXIS', 0)),
+                    hdus[0])
+            else:
+                try:
+                    found = hdus[array]
+                except (IndexError, KeyError):
+                    raise NotFound(
+                        f"{relative}: HDU {array!r} missing") from None
+            return Header(cards=tuple(
+                str(card).rstrip() for card in found.header.cards))
+    except OSError as e:
+        raise Invalid(
+            f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
 
 
 def preparation_of(

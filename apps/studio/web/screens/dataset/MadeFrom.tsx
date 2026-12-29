@@ -11,7 +11,8 @@ import {
   type KindInfo,
   type Preparation,
 } from '@/entities/dataset/dataset';
-import { useDeleteData, useDescriptions } from '@/shared/api/queries';
+import { useDeleteDataFile } from '@/entities/dataset/files';
+import { useDescriptions } from '@/shared/api/queries';
 import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
@@ -33,7 +34,7 @@ export function MadeFrom({
 }) {
   const originals = record ? originalsOf(record) : [];
   const describe = useDescriptions(originals.map((path) => ({ path })));
-  const remove = useDeleteData();
+  const remove = useDeleteDataFile();
   const [confirming, setConfirming] = useState(false);
   const kinds = useAxisChoices('kind');
   // (no record of a preparation: its files as they are; nothing is read

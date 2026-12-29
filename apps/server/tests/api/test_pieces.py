@@ -251,7 +251,7 @@ def test_a_dataset_and_its_copy_do_not_lose_the_files_of_the_other(
     write_data(root)
     assert copied(client, 'datasets', 'map') == 'map_copy'
     pieces.delete(client, 'datasets', 'map')
-    data = '/api/v1/data/study/data/map.fits'
+    data = '/api/v1/data-files/study/data/map.fits'
     response = client.delete(data)
     assert response.status_code == 409
     assert 'datasets/map_copy.yaml names it' in response.json()['detail']

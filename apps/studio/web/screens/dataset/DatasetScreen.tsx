@@ -40,6 +40,7 @@ import {
   type PrepRequest,
   type Resolved,
 } from '@/entities/dataset/dataset';
+import { useDeleteDataFile } from '@/entities/dataset/files';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { typesOf } from '@/entities/library/schema';
@@ -55,7 +56,7 @@ import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { call } from '@/shared/api/client';
 import type { Piece, PreparedFiles } from '@/shared/api/contract';
-import { useDeleteData, useDescriptions, usePreparation } from '@/shared/api/queries';
+import { useDescriptions, usePreparation } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { type Region } from '@/shared/map/pixels';
@@ -335,7 +336,7 @@ function EditDataset({
   const editor = useEditor(project, info.kind, initial);
   // (edited since it opened: from the dataset as it was then)
   const saving = useSaveBlock(project, { folder: 'datasets', name }, saved, true);
-  const remove = useDeleteData();
+  const remove = useDeleteDataFile();
   const client = useQueryClient();
   // (asked before its files are prepared)
   const to = useRef<SharedAnswer>('all');

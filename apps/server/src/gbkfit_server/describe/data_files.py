@@ -5,8 +5,8 @@ arrays, and what a dataset of them needs given.
 
 import functools
 import os
-from collections.abc import Callable, Iterable, Sequence
-from typing import Any, Literal, cast
+from collections.abc import Callable, Sequence
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel
@@ -15,9 +15,10 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.tasks.prep
 import gbkfit.units
-from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model, Problem
-from gbkfit_server.workspace.workspace import DATA_FILES, Workspace
+from gbkfit_server.workspace.data import data_file
+from gbkfit_server.workspace.workspace import Workspace
 
 from .catalogue import rest_text
 
@@ -26,11 +27,9 @@ __all__ = [
     'ArrayInfo',
     'ArrayProblem',
     'ChannelVelocities',
-    'HeaderInfo',
     'PreparedFiles',
     'describe_data',
-    'prepared_files',
-    'read_header'
+    'prepared_files'
 ]
 
 
@@ -122,14 +121,6 @@ class PreparedFiles(Model):
     footprint: str | None
 
 
-class HeaderInfo(BaseModel):
-    """
-    The header of an array (an HDU) of a file of data, as it is in the
-    file: its cards, as lines of text.
-    """
-    cards: list[str]
-
-
 def prepared_files(
         files: gbkfit.tasks.prep.PreparedFiles,
         name: Callable[[str], str] = str
@@ -185,11 +176,7 @@ def describe_data(
         If it is not a file of data that GBKFIT reads, or has no
         arrays (e.g. only tables).
     """
-    path = workspace.file(relative)
-    if not path.lower().endswith(DATA_FILES):
-        raise Invalid(
-            f"'{relative}' is not a file of data that GBKFIT reads: "
-            f"FITS ({', '.join(DATA_FILES)})")
+    path = data_file(workspace, relative)
     try:
         hdus = _description(
             path, os.stat(path).st_mtime_ns, spectral, unit,
@@ -231,50 +218,6 @@ def describe_data(
              spectral_medium=None if hdu.spectral_medium is None
              else hdu.spectral_medium.value)
         for hdu in hdus]
-
-
-def read_header(
-        workspace: Workspace, relative: str, hdu: int | str | None = None
-) -> list[str]:
-    """
-    Return the header of an HDU of a file of data as it is in the
-    file: its cards, as lines of text (their spaces at the end left
-    out; the END card too). The HDU is that given, by its index
-    (also as text, e.g. '1') or its name (EXTNAME), or by default
-    the first with data (else the first).
-
-    Raises
-    ------
-    NotFound
-        If the file, or its HDU, does not exist.
-    Invalid
-        If it is not a file of data that GBKFIT reads.
-    """
-    path = workspace.file(relative)
-    if not path.lower().endswith(DATA_FILES):
-        raise Invalid(
-            f"'{relative}' is not a file of data that GBKFIT reads: "
-            f"FITS ({', '.join(DATA_FILES)})")
-    if isinstance(hdu, str) and hdu.isdigit():
-        hdu = int(hdu)
-    try:
-        with gbkfit.io.open_fits(path) as hdus:
-            found: Any
-            if hdu is None:
-                found = next((
-                    each for each in cast(Iterable[Any], hdus)
-                    if each.is_image and each.header.get('NAXIS', 0)),
-                    hdus[0])
-            else:
-                try:
-                    found = hdus[hdu]
-                except (IndexError, KeyError):
-                    raise NotFound(
-                        f"{relative}: HDU {hdu!r} missing") from None
-            return [str(card).rstrip() for card in found.header.cards]
-    except OSError as e:
-        raise Invalid(
-            f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
 
 
 @functools.lru_cache(_DESCRIPTIONS)
