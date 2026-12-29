@@ -20,6 +20,7 @@ import gbkfit.project
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import (
     Dataset,
+    DatasetGrid,
     DatasetPixelBrightness,
     DatasetPixelMoments,
     DatasetPixelSpectra,
@@ -113,9 +114,9 @@ class Datasets:
         with warnings.catch_warnings():
             # Of pixels of no value: NaN, as meant
             warnings.simplefilter('ignore', RuntimeWarning)
-            if values.ndim == 3:
+            if values.ndim == 3 and isinstance(data, DatasetGrid):
                 # The spectral axis of the grid, in numpy order
-                axis = values.ndim - 1 - data.grid().spectral_axis
+                axis = values.ndim - 1 - _spectral_axis(data)
                 values = np.nansum(values, axis=axis) \
                     * np.where(np.isfinite(values).any(axis=axis), 1, np.nan)
             elif key == 'moment1':
@@ -180,8 +181,7 @@ class Datasets:
         data = load_dataset(self._workspace.open_project(project), dataset)
         if not isinstance(data, DatasetPixelSpectra):
             raise Invalid("the dataset is not of a cube")
-        spectra, grid = data['spectra'], data.grid()
-        values, errors = spectra.data(), spectra.error()
+        values, errors = data['spectra'].data(), data['spectra'].error()
         part = channel_range(values.shape[0], channels)
         values = values[part]
         errors = None if errors is None else errors[part]
@@ -189,9 +189,16 @@ class Datasets:
             else signal_of(values, snr, errors)
         return DatasetMoments(
             moments_of(
-                values, grid.centres(grid.spectral_axis)[part], signal,
-                method),
+                values, data.grid().centres(_spectral_axis(data))[part],
+                signal, method),
             is_signal_alone(values, errors))
+
+
+def _spectral_axis(cube: DatasetGrid) -> int:
+    """Return the spectral axis of the grid of a cube (FITS order)."""
+    axis = cube.grid().spectral_axis
+    assert axis is not None
+    return axis
 
 
 def load_dataset(

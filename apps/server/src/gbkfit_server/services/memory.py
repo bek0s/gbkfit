@@ -21,7 +21,7 @@ def return_memory(card: int | None = None) -> None:
     glibc keeps, on Linux).
     """
     if card is not None:
-        import cupy as cp
+        import cupy as cp  # pyright: ignore[reportMissingImports]
         with cp.cuda.Device(card):
             cp.get_default_memory_pool().free_all_blocks()
             cp.get_default_pinned_memory_pool().free_all_blocks()

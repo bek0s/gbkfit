@@ -154,7 +154,7 @@ class Responses:
             beam = psf.beam()
             fwhm = float(np.sqrt(beam.bmaj * beam.bmin))
         return PSFView(
-            np.asarray(values, dtype=np.float32), tuple(step), beam_area,
+            np.asarray(values, dtype=np.float32), step, beam_area,
             fwhm, psf_axes(psf))
 
     def lsf(

@@ -19,14 +19,15 @@ import uuid
 from collections.abc import (
     AsyncIterator,
     Callable,
+    Iterable,
     Iterator,
     Mapping,
     Sequence,
 )
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-import astropy.units
+import astropy.units as u
 import numpy as np
 import ruamel.yaml
 
@@ -625,7 +626,7 @@ class Workspace:
             raise NotFound(str(e)) from e
         runs = [] if project is None \
             else [run for run in project.runs() if run.path == path]
-        if not runs:
+        if project is None or not runs:
             raise NotFound(f"no run '{relative}'")
         delete_runs(runs)
         _replace_runs(project, dict.fromkeys(runs))
@@ -649,7 +650,7 @@ class Workspace:
             raise NotFound(str(e)) from e
         parts = Path(os.path.relpath(path, target.path)).parts \
             if target is not None else ()
-        if len(parts) < 2 or not os.path.isfile(path):
+        if target is None or len(parts) < 2 or not os.path.isfile(path):
             raise NotFound(f"no piece '{relative}'")
         folder, name = parts[0], Path(*parts[1:]).with_suffix('').as_posix()
         if _piece_path(target, folder, name) != Path(path):
@@ -867,9 +868,10 @@ class Workspace:
             hdu = int(hdu)
         try:
             with gbkfit.io.open_fits(path) as hdus:
+                found: Any
                 if hdu is None:
                     found = next((
-                        each for each in hdus
+                        each for each in cast(Iterable[Any], hdus)
                         if each.is_image and each.header.get('NAXIS', 0)),
                         hdus[0])
                 else:
@@ -1013,7 +1015,8 @@ class Workspace:
         """
         data = files['file_d']
         preparation = read_preparation(
-            data if isinstance(data, str) else data[0])
+            data if isinstance(data, str)
+            else next(file for file in data if file is not None))
         moved = {}
 
         def keep(path: str) -> str:
@@ -1156,16 +1159,16 @@ def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:
     return gbkfit.model.LineCatalogue(lines, bands)
 
 
-def rest_text(rest: astropy.units.Quantity) -> str:
+def rest_text(rest: u.Quantity) -> str:
     """
     Return a rest wavelength or frequency as short text, as the Studio
     shows it: a wavelength in Angstrom (um from 1 um), a frequency in
     GHz (MHz below 1 GHz).
     """
-    if rest.unit.physical_type == 'length':
-        unit = 'Angstrom' if rest.to_value('um') < 1 else 'um'
+    if u.get_physical_type(rest) == 'length':
+        unit = 'Angstrom' if rest < u.Quantity(1, 'um') else 'um'
     else:
-        unit = 'GHz' if rest.to_value('GHz') >= 1 else 'MHz'
+        unit = 'GHz' if rest >= u.Quantity(1, 'GHz') else 'MHz'
     return f"{rest.to_value(unit):.7g} {unit}"
 
 

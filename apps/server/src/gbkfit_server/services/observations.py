@@ -12,9 +12,10 @@ DatasetGives), to copy it.
 """
 
 import dataclasses
+import math
 import os
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 
@@ -27,9 +28,11 @@ from gbkfit.config import (
     start_config,
     strict_mode,
 )
-from gbkfit.grid import Grid, sky_positions
+from gbkfit.dataset import Dataset
+from gbkfit.grid import Grid, SpectralAxis, sky_positions
 from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
 from gbkfit.observation import (
+    Observation,
     ObservationRegionMoments,
     ObservationRegionSpectra,
     ObservationSky,
@@ -54,6 +57,7 @@ __all__ = [
     'RegionMap',
     'Sampling',
     'Slit',
+    'channel_velocities',
     'channels_of',
     'field_of'
 ]
@@ -225,7 +229,7 @@ class Observations:
             if isinstance(made, ObservationSky) else None)
 
     def sampling(
-            self, project: str, observation: Mapping[str, Any]
+            self, project: str, observation: str | Mapping[str, Any]
     ) -> Sampling:
         """
         Return the sampling of an observation of the options of a piece
@@ -270,8 +274,8 @@ class Observations:
         """
         data = load_dataset(self._workspace.open_project(project), dataset)
         with input_errors():
-            kind = _kind_of(data) if type_ is None \
-                else observation_parser.registered_class(type_)
+            kind = _kind_of(data) if type_ is None else cast(
+                type[Observation], observation_parser.registered_class(type_))
             sampling = dict.fromkeys(
                 key for key in kind.options_from_data(data) if key != 'unit'
             ) | kind.data_options(data)
@@ -354,13 +358,25 @@ def channels_of(observation: Any) -> Channels | None:
     """
     spectral = observation.spectral() \
         if isinstance(observation, ObservationSky) else None
-    if spectral is None or spectral.size() is None:
+    if spectral is None:
         return None
-    velocities = spectral.rval() + spectral.step() * (
-        np.arange(spectral.size()) - spectral.rpix())
+    velocities, step = channel_velocities(spectral), spectral.step()
+    if velocities is None or step is None:
+        return None
     return Channels(
-        float(velocities[0]), float(velocities[-1]), float(spectral.step()),
-        int(spectral.size()))
+        float(velocities[0]), float(velocities[-1]), step, len(velocities))
+
+
+def channel_velocities(axis: SpectralAxis) -> np.ndarray | None:
+    """
+    Return the velocities of the channels of a spectral axis (km/s);
+    None of one that does not give them all (e.g. that takes them from
+    data).
+    """
+    size, step, rpix, rval = axis.size(), axis.step(), axis.rpix(), axis.rval()
+    if size is None or step is None or rpix is None or rval is None:
+        return None
+    return rval + step * (np.arange(size) - rpix)
 
 
 def nregions_of(observation: Any) -> int | None:
@@ -401,7 +417,7 @@ def _regions_of(observation: Any) -> RegionMap | None:
     if regions.grid() is None:
         grid = _finer(grid, max(1, _MAP_PIXELS // max(grid.size)))
     weights = regions.weights(grid)
-    region = np.full(weights.shape[1], -1)
+    region = np.full(math.prod(grid.size), -1)
     areas = np.asarray(weights.sum(axis=1)).ravel()
     for i in np.argsort(-areas, kind='stable'):
         row = slice(weights.indptr[i], weights.indptr[i + 1])
@@ -465,8 +481,11 @@ def _taken_from_data(
     None of either, if it gives one, or is of a kind (or of no known
     kind) that declares none (see ObservationSky.required_without_data).
     """
-    kind = observation_parser.registered_classes().get(options.get('type'))
-    needed = getattr(kind, 'required_without_data', ())
+    kind = observation_parser.registered_classes().get(
+        str(options.get('type')))
+    if kind is None or not issubclass(kind, ObservationSky):
+        return [], []
+    needed = kind.required_without_data
     if not needed or any(options.get(key) is not None for key in needed):
         return [], []
     names = [*needed, *kind.defaults_without_data]
@@ -485,11 +504,12 @@ def _start_of(type_: str, names: list[str]) -> dict[str, Any]:
     return {key: start[key] for key in names if key in start}
 
 
-def _kind_of(data: Any) -> type:
+def _kind_of(data: Dataset) -> type[Observation]:
     """Return the class of the observations of the kind of a dataset."""
     return next(
         kind for kind in observation_parser.registered_classes().values()
-        if isinstance(data, kind.dataset_class))
+        if issubclass(kind, Observation)
+        and isinstance(data, kind.dataset_class))
 
 
 def _problem(problem: ConfigProblem) -> dict[str, Any]:

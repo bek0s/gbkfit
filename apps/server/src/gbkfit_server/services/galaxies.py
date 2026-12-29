@@ -11,7 +11,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from gbkfit.config import ConfigError, config_leaves
+from gbkfit.config import ConfigError, ConfigProblem, config_leaves
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
 from gbkfit.observation import ObservationGroup
@@ -196,7 +196,9 @@ def _kpc_per_arcsec(galaxy: Galaxy | None) -> float | None:
     Return the length (kpc) of an arcsec at a galaxy, if its distance
     has no parameters, in the default cosmology (see GalaxyDescription).
     """
-    distance = None if galaxy is None else galaxy.distance()
+    if galaxy is None:
+        return None
+    distance = galaxy.distance()
     if distance is None or distance.pdescs():
         return None
     return distance.kpc_per_arcsec({}, galaxy.redshift(), DEFAULT)
@@ -206,7 +208,7 @@ def _parameters_by_part(
         root: str,
         lines: LineCatalogue,
         galaxy: Mapping[str, Any],
-        problems: list[Any]
+        problems: Sequence[ConfigProblem]
 ) -> tuple[list[dict[str, Any]], Galaxy | None]:
     """
     Return the parameters of the parts of a galaxy that the library does

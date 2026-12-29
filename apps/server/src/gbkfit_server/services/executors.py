@@ -30,6 +30,7 @@ class Process(Protocol):
 
     async def wait(self) -> int:
         """Wait for it to end; return its exit status."""
+        ...
 
     def interrupt(self) -> None:
         """
@@ -38,6 +39,7 @@ class Process(Protocol):
 
     def output(self) -> str:
         """Return the end of its output (its log)."""
+        ...
 
     def result(self) -> Any:
         """
@@ -52,11 +54,13 @@ class Executor(Protocol):
     @property
     def capacity(self) -> int:
         """The number of tasks it runs at once."""
+        ...
 
     async def start(
             self, task: str, options: Mapping[str, Any], cwd: str
     ) -> Process:
         """Start a task with its options, in a folder."""
+        ...
 
 
 class OutputTail:

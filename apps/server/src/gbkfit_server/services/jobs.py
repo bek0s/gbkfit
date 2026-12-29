@@ -369,8 +369,11 @@ class Jobs:
         if state == 'failed' and job.status < 0:
             job.output = f'{job.output}\n{_killed(-job.status)}'.lstrip()
         if job.task in _PREPARE:
-            state = self._keep_prepared(
-                job, state, options['output_dir'], process.result())
+            folder = options['output_dir']
+            if state == 'complete':
+                state = self._keep_prepared(job, folder, process.result())
+            else:
+                shutil.rmtree(folder, ignore_errors=True)
         self._end(job, state)
 
     def _end(self, job: Job, state: State) -> None:
@@ -473,36 +476,30 @@ class Jobs:
         return value
 
     def _keep_prepared(
-            self, job: Job, state: State, folder: str,
-            files: PreparedFiles | None
-    ) -> State:
+            self, job: Job, folder: str, files: PreparedFiles) -> State:
         """
-        Keep the files that a job of prep wrote (files, as it returned
-        them) in a folder of its own (see _prepare), if it is complete:
-        into that of its option output_dir, as imported files are kept,
-        with the record of how they were prepared
-        (see Workspace.keep_prepared), and remove its folder; those of a
-        preview stay in its folder (see keep), and the older previews of
-        that output_dir go. Return the state it ends in: failed, if they
-        cannot be kept.
+        Keep the files that a complete job of prep wrote (files, as it
+        returned them) in a folder of its own (see _prepare) into that
+        of its option output_dir, as imported files are kept, with the
+        record of how they were prepared (see Workspace.keep_prepared),
+        and remove its folder; those of a preview stay in its folder
+        (see keep), and the older previews of that output_dir go. Return
+        the state it ends in: failed, if they cannot be kept.
         """
-        previewed = False
         try:
-            if state == 'complete' and job.preview:
+            if job.preview:
                 job.files = with_files(
                     files, PreparedFiles, self._workspace.relative)
-                previewed = True
                 self._prune_previews(job)
-            elif state == 'complete':
-                job.files = self._workspace.keep_prepared(
-                    files, self._workspace.path(job.options['output_dir']))
+                return 'complete'
+            job.files = self._workspace.keep_prepared(
+                files, self._workspace.path(job.options['output_dir']))
         except (Invalid, OSError) as e:
             job.output += f"\ncannot keep the prepared files: {e}"
+            shutil.rmtree(folder, ignore_errors=True)
             return 'failed'
-        finally:
-            if not previewed:
-                shutil.rmtree(folder, ignore_errors=True)
-        return state
+        shutil.rmtree(folder, ignore_errors=True)
+        return 'complete'
 
     def _prune_previews(self, job: Job) -> None:
         """
@@ -546,7 +543,7 @@ def _setup_runs(config: str) -> str:
     except ValueError as e:
         raise Invalid(str(e)) from e
     name = None if project is None else project.setup_name(config)
-    if name is None:
+    if project is None or name is None:
         raise Invalid(
             f"{Path(config).name} is not a setup of a project (in its folder "
             f"setups): give the folder of the run (output_dir)")

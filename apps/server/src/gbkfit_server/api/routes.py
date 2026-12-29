@@ -12,7 +12,7 @@ import os
 import tempfile
 import urllib.parse
 from collections.abc import AsyncIterator, Iterator
-from typing import IO, Annotated, Any, Literal
+from typing import IO, Annotated, Any, Literal, cast
 
 import astropy.units
 import numpy as np
@@ -178,7 +178,8 @@ def _reading(
 ReadingDep = Annotated[Reading, Depends(_reading)]
 
 # The responses of frames of arrays
-_FRAME = {200: {'content': {'application/octet-stream': {}}}}
+_FRAME: dict[int | str, dict[str, Any]] = {
+    200: {'content': {'application/octet-stream': {}}}}
 
 
 @router.get('/workspace')
@@ -521,7 +522,10 @@ def view_spectrum(
     a kind (errors), the error of that sum; its spectral axis read so
     (see _reading).
     """
-    region = None if None in (x0, x1, y0, y1) else (x0, x1, y0, y1)
+    region = None
+    if x0 is not None and x1 is not None \
+            and y0 is not None and y1 is not None:
+        region = x0, x1, y0, y1
     values = server.views.spectrum(path, hdu, x, y, region, reading, errors)
     cube = server.views.cube(path, hdu, reading)
     return SpectrumView(
@@ -1252,7 +1256,9 @@ def component_types() -> dict[str, ComponentType]:
     type, with their titles; and every type of each kind of trait, as
     the library reads them, of which a component takes some.
     """
-    registered = gbkfit.model.component_parser.registered_classes()
+    registered = cast(
+        dict[str, type[gbkfit.model.Component]],
+        gbkfit.model.component_parser.registered_classes())
     types = {}
     for type_, cls in registered.items():
         table = cls.trait_table()

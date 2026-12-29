@@ -20,7 +20,7 @@ import logging
 import math
 import os
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from typing import Any, Literal
 
 import astropy.units
@@ -57,7 +57,7 @@ from gbkfit.model import (
     plane_frame,
 )
 from gbkfit.observation import ObservationGroup, draw_mocks, observation_parser
-from gbkfit.params import ParamEvaluationError, ParamSpace
+from gbkfit.params import ParamEvaluationError, ParamSpace, ParamValues
 
 from .errors import MISTAKES, Invalid, input_errors
 from .galaxies import param_values
@@ -224,7 +224,7 @@ class GalaxyRender:
     centre: tuple[float, float]
     vsys: float | None
     maps: dict[str, np.ndarray]
-    curves: dict[str, list[float]]
+    curves: dict[str, list[float | None]]
     problems: list[str]
     extras: list[dict[str, Any]]
     masses: list[MassScale]
@@ -486,8 +486,9 @@ class Renders:
         listed = [
             dict(name=x.name, ids=x.ids, title=x.title,
                  description=x.description, unit=_extra_unit(x.value),
-                 ndim=int(np.ndim(_extra_values(x.value))))
-            for x in seen.extras if _extra_values(x.value) is not None]
+                 ndim=values.ndim)
+            for x in seen.extras
+            if (values := _extra_values(x.value)) is not None]
         return GalaxyRender(
             seen.step, size, seen.centre,
             systemic_velocity(seen.galaxy, seen.values),
@@ -568,7 +569,8 @@ class Renders:
             coords = cubes[0].coords
             depth_step, zero = float(coords.step[2]), float(coords.rpix[2])
             light = _turned(
-                sum(np.asarray(cube.data, dtype=float) for cube in cubes),
+                functools.reduce(np.add, (
+                    np.asarray(cube.data, dtype=float) for cube in cubes)),
                 coords, _turn(seen.galaxy, seen.values, 'face-on'),
                 np.array([*seen.centre, 0.0]))
         else:
@@ -910,7 +912,8 @@ class Renders:
             placement = placement_of(galaxy, values, seen, component)
             observed.placement = dataclasses.replace(
                 placement,
-                vsys=group.mappings()[index].get(placement.vsys))
+                vsys=None if placement.vsys is None
+                else group.mappings()[index][placement.vsys])
             observed.lines = _cube_lines(seen, galaxy, values)
             if component in (None, placing_component(galaxy)) \
                     and not _is_lensed(group, index):
@@ -950,7 +953,7 @@ class Renders:
             observation: int,
             notes: list[str],
             tell: Callable[[str], None]
-    ) -> Iterator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
+    ) -> Generator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
         """
         Evaluate a setup as a fit evaluates it (see Setup.evaluate), and
         lend it with its evaluation: of the given options as the file of
@@ -1257,7 +1260,8 @@ def _own_band(component: Component) -> gbkfit.model.Band | None:
     bands = None if light is None else light.bands()
     if bands is None:
         return None
-    return _V if bands.items() is None else bands.items()[0]
+    named = bands.items()
+    return _V if named is None else named[0]
 
 
 def _moving_stars(component: Component) -> bool:
@@ -1277,7 +1281,9 @@ def _names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:
     """
     if len(galaxy.components()) == 1:
         return None
-    return [component.name() for component in components]
+    return [
+        name for component in components
+        if (name := component.name()) is not None]
 
 
 def _rest(components: list[Any]) -> str | None:
@@ -1364,7 +1370,7 @@ def _line_offsets(components: list[Any]) -> list[float]:
         return [0.0]
     # The rests of lines are in vacuum, as their frequencies
     frequencies = [
-        rest.to_value(astropy.units.Hz, astropy.units.spectral())
+        rest.to(astropy.units.Hz, astropy.units.spectral()).value
         for rest in rests]
     return VelocityConvention(rests[0]).velocity_at(frequencies).tolist()
 
@@ -1457,7 +1463,7 @@ def _middle_channel(arrays: Sequence[ObservedArray]) -> int | None:
 
 
 def _cube_lines(
-        observation: Any, galaxy: Galaxy, values: Mapping[str, Any]
+        observation: Any, galaxy: Galaxy, values: ParamValues
 ) -> tuple[CubeLine, ...]:
     """
     Return the lines of a galaxy, at the values of its parameters, in
@@ -1522,7 +1528,7 @@ def _is_lensed(group: ObservationGroup, index: int) -> bool:
 
 
 def _major_rotation(
-        galaxy: Galaxy, values: Mapping[str, Any], observation: Any
+        galaxy: Galaxy, values: ParamValues, observation: Any
 ) -> Rotation | None:
     """
     Return the rotation of a galaxy along its major axis for an
@@ -1544,21 +1550,21 @@ def _major_rotation(
     orientation = galaxy.component_function(index, 'orientation')
     if rotation is None or orientation is None:
         return None
+    vsys = middle_value(values, frame.vsys)
+    line = None if vsys is None else axis_line(observation, galaxy, vsys)
+    radius_range = galaxy.function_radius_range(rotation)
+    if vsys is None or line is None or radius_range is None:
+        return None
     try:
         # To the largest radius of its rotation, within that of the
         # galaxy: that of a disk is of any radius
-        reach = min(
-            galaxy.function_radius_range(rotation)[1], _radius(galaxy))
+        reach = min(radius_range[1], _radius(galaxy))
         bound = galaxy.plan_functions().bind(values)
         radii = np.linspace(reach / _NROTATION, reach, _NROTATION)
         speed = np.asarray(bound[rotation](radii), dtype=float)
         incl = np.radians(np.asarray(
             bound[orientation](radii, 'incl'), dtype=float))
     except MISTAKES:
-        return None
-    vsys = middle_value(values, frame.vsys)
-    line = axis_line(observation, galaxy, vsys)
-    if line is None:
         return None
     projected = speed * np.sin(incl)
     positions = np.concatenate([-radii[::-1], radii])
@@ -1647,7 +1653,7 @@ def _orientations(galaxy: Galaxy) -> list[tuple[str, str]]:
 
 
 def _turn(
-        galaxy: Galaxy, values: Mapping[str, Any], view: View
+        galaxy: Galaxy, values: ParamValues, view: View
 ) -> np.ndarray | None:
     """
     Return the turn of the sky (a rotation, 3 by 3, of x, y and the line
@@ -1685,7 +1691,7 @@ def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _centre(
-        galaxy: Galaxy, values: Mapping[str, Any]
+        galaxy: Galaxy, values: ParamValues
 ) -> tuple[float, float]:
     """
     Return the centre of a galaxy on the sky (x, y; arcsec), about which
@@ -1805,7 +1811,7 @@ def _model_texts(
 
 def _fit_curves(
         filename: str,
-        texts: Mapping[str, str],
+        texts: Mapping[str, str] | None,
         galaxy: int,
         record: gbkfit.outputs.Run | None,
         samples: int,
@@ -1947,7 +1953,7 @@ def _sampled_values(
 
 
 def _mass_scales(
-        galaxy: Galaxy, values: Mapping[str, Any], radius: float | None,
+        galaxy: Galaxy, values: ParamValues, radius: float | None,
         functions: GalaxyFunctions | None = None
 ) -> list[MassScale]:
     """
@@ -1978,9 +1984,10 @@ def _mass_scales(
                     for scale, unit in halos[name].items()]
             elif kpc is not None and f'mass_{name}' in bound:
                 mass = bound[f'mass_{name}'](np.array([radius * kpc]))
-                unit, _ = GalaxyFunctions.radial_units(f'mass_{name}')
+                units = GalaxyFunctions.radial_units(f'mass_{name}')
+                assert units is not None and units[0] is not None
                 scales.append(MassScale(
-                    name, f'mass_{name}', gbkfit.units.format_unit(unit),
+                    name, f'mass_{name}', gbkfit.units.format_unit(units[0]),
                     *_listed(mass), within=radius))
     except MISTAKES:
         return []
@@ -2046,9 +2053,9 @@ def _reach(kpc_per_arcsec: float | None) -> float:
 
 
 def _curves(
-        galaxy: Galaxy, values: Mapping[str, Any], radius: float | None,
+        galaxy: Galaxy, values: ParamValues, radius: float | None,
         functions: GalaxyFunctions | None = None
-) -> tuple[dict[str, list[float]], list[str]]:
+) -> tuple[dict[str, list[float | None]], list[str]]:
     """
     Return the curves of a galaxy from just off its centre to its
     largest radius (arcsec; None: see _reach): 'radius', and each of its
@@ -2070,15 +2077,16 @@ def _curves(
     if radius is None:
         radius = _reach(kpc)
     radii = np.linspace(radius / _NCURVE, radius, _NCURVE)
-    curves = dict(radius=radii.tolist())
+    curves = dict(radius=_listed(radii))
     for name, function in bound.items():
         units = GalaxyFunctions.radial_units(name)
         if units is None:
             continue
-        in_kpc = units[1].is_equivalent('kpc')
-        if in_kpc and kpc is None:
-            continue
-        at = radii * kpc if in_kpc else radii
+        at = radii
+        if units[1].is_equivalent('kpc'):
+            if kpc is None:
+                continue
+            at = radii * kpc
         family = GalaxyFunctions.family(name)
         if family == 'orientation':
             for which in ('posa', 'incl'):
@@ -2086,7 +2094,7 @@ def _curves(
                     np.asarray(function(at, which), dtype=float))
             continue
         if family == 'speed':
-            for direction in GalaxyFunctions.directions(name):
+            for direction in GalaxyFunctions.directions(name) or ():
                 try:
                     result = np.asarray(function(at, direction), dtype=float)
                 except MISTAKES as e:
@@ -2104,7 +2112,7 @@ def _curves(
                 problems.append(f"{name}: {error_message(e)}")
                 continue
             # That of a disk that is not isotropic, along each direction
-            for direction in GalaxyFunctions.directions(name):
+            for direction in GalaxyFunctions.directions(name) or ():
                 curves[f'{name}:{direction}'] = _listed(
                     np.asarray(function(at, direction), dtype=float))
             continue
@@ -2112,7 +2120,7 @@ def _curves(
     return curves, problems
 
 
-def _listed(values: np.ndarray) -> list[float | None]:
+def _listed(values: Iterable[float]) -> list[float | None]:
     """Return values as a list, None where they are not finite."""
     return [float(v) if math.isfinite(v) else None for v in values]
 

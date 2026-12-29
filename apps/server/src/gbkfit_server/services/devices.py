@@ -50,7 +50,7 @@ def _cards() -> list[Device]:
     """
     if missing_modules(DriverCuda):
         return []
-    import cupy
+    import cupy  # pyright: ignore[reportMissingImports]
     runtime = cupy.cuda.runtime
     try:
         count = runtime.getDeviceCount()

@@ -7,7 +7,7 @@ a project.
 
 import dataclasses
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from gbkfit.config import (
     collect_problems,
@@ -71,7 +71,7 @@ class Fitters:
         types.
         """
         kinds = [
-            _kind(member.type, member.cls)
+            _kind(member.type, cast(type[Fitter], member.cls))
             for member in registered_families()['fitter'].members]
         order = list(FITTER_FAMILY_TITLES)
         return sorted(kinds, key=lambda kind: order.index(kind.family))

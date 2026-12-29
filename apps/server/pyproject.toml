@@ -102,13 +102,13 @@ layers = [
     # What is started: the server, and the processes it starts
     'server | render_worker',
     'renders | setups | lenses | comparisons | recipes | fitters | render_pool | run_watch',
-    'placement | galaxies | responses | jobs',
+    'placement | parts | galaxies | responses | jobs',
     'observations',
     'datasets',
     'views',
     'workspace',
     'runs | preferences',
-    'errors | text_files | reports | background | events | executors | frames | changes | parts | devices | memory']
+    'errors | text_files | reports | background | events | executors | frames | changes | devices | memory']
 exhaustive = true
 
 [[tool.importlinter.contracts]]

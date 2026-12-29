@@ -33,6 +33,9 @@ from gbkfit.observation import (
     SeenGalaxies,
     models_to_host,
 )
+from gbkfit.params import ParamValues
+
+from .observations import channel_velocities
 
 
 # The observations whose light sums to a flux: of pixels on the sky
@@ -97,13 +100,13 @@ def parts_of(group: ObservationGroup, index: int) -> list[Part]:
         if len(components) > 1:
             prefix = f'{group.galaxy_label(g)}.' if several else ''
             parts += [
-                Part(prefix + galaxy.components()[i].name(), g, i)
+                Part(prefix + galaxy.components()[i].label(i), g, i)
                 for i in components]
     return parts
 
 
 def part_model(
-        plan: GroupPlan, index: int, part: Part, values: Mapping[str, Any]
+        plan: GroupPlan, index: int, part: Part, values: ParamValues
 ) -> HostModelData:
     """
     Return the model of the observation of the given index of a planned
@@ -118,7 +121,7 @@ def part_model(
 
 
 def fluxes(
-        plan: GroupPlan, index: int, values: Mapping[str, Any]
+        plan: GroupPlan, index: int, values: ParamValues
 ) -> Fluxes | None:
     """
     Return the fluxes of the light that the observation of the given
@@ -137,16 +140,16 @@ def fluxes(
     for g, components in _emitters(group, index).items():
         galaxy = group.galaxies()[g]
         for i in components:
-            ratios = _line_ratios(group, index, g, i)
-            seen, undimmed = (
-                None if light is None else _line_fluxes(
+            ratios = _line_ratios(group, observation, g, i)
+            seen, *undimmed = (
+                _line_fluxes(
                     _SightPlan(plan, index, light.of({g: (i,)}), values),
                     ratios, measure)
-                for light in (sight, without_dust))
+                for light in (sight, without_dust) if light is not None)
             parts += [
                 PartFlux(
                     galaxy.name(), galaxy.components()[i].name(), line,
-                    seen[line], None if undimmed is None else undimmed[line])
+                    seen[line], undimmed[0][line] if undimmed else None)
                 for line in seen]
     return Fluxes(
         measure.unit, measure(plan.model_h(values)[index]), parts)
@@ -171,8 +174,8 @@ def _emitters(
         components = group.galaxies()[g].components()
         seen = tuple(
             i for i, component in enumerate(components)
-            if component.light() is not None
-            and view.sees(component.light(), component.moves())
+            if (light := component.light()) is not None
+            and view.sees(light, component.moves())
         ) if chosen is None else chosen
         if seen:
             emitters[g] = seen
@@ -223,7 +226,7 @@ class _Sight:
 
 
 def _sight(
-        plan: GroupPlan, index: int, values: Mapping[str, Any]
+        plan: GroupPlan, index: int, values: ParamValues
 ) -> _Sight:
     """
     Return what the observation of the given index of a planned group
@@ -238,7 +241,7 @@ def _sight(
 
 
 def _without_dust(
-        plan: GroupPlan, sight: _Sight, values: Mapping[str, Any]
+        plan: GroupPlan, sight: _Sight, values: ParamValues
 ) -> _Sight | None:
     """
     Return what an observation sees without the dust of its galaxies,
@@ -300,7 +303,7 @@ class _SightPlan:
 
     def __init__(
             self, plan: GroupPlan, index: int, sight: _Sight,
-            values: Mapping[str, Any]
+            values: ParamValues
     ):
         self._group = plan.group()
         self._index = index
@@ -330,31 +333,35 @@ def _reference(plan: GroupPlan) -> Reference | None:
         return None
     lensing = group.lensing_galaxies()
     states = plan.galaxy_states(values) if lensing else ()
-    return Reference(
-        values, {group.galaxies()[g].name(): states[g].sky for g in lensing})
+    return Reference(values, {
+        name: sky for g in lensing
+        if (name := group.galaxies()[g].name()) is not None
+        and (sky := states[g].sky) is not None})
 
 
 def _line_ratios(
-        group: ObservationGroup, index: int, galaxy: int, component: int
+        group: ObservationGroup, observation: ObservationSky, galaxy: int,
+        component: int
 ) -> dict[str, str | None] | None:
     """
     Return the parameter of the group of the flux ratio of each line of
-    a component that the observation of the given index sees (None for
-    the first of the component, whose flux is that of the component), by
-    the name of the line; None if it does not see several.
+    a component that an observation sees (None for the first of the
+    component, whose flux is that of the component), by the name of the
+    line; None if it does not see several.
     """
     own = group.galaxies()[galaxy]
-    lines = own.components()[component].light().lines()
+    light = own.components()[component].light()
+    lines = None if light is None else light.lines()
     if lines is None or lines.items() is None:
         return None
-    seen = lines.select(
-        group.observations()[index].tracer().line_names())
+    seen = lines.select(observation.tracer().line_names())
     if len(seen) < 2:
         return None
     names = own.component_param_names(component, group.mappings()[galaxy])
+    ratios = {k: lines.ratio_name(k) for k in seen}
     return {
-        lines.names()[k]:
-            None if k == 0 else names[lines.ratio_name(k)] for k in seen}
+        lines.names()[k]: None if ratio is None else names[ratio]
+        for k, ratio in ratios.items()}
 
 
 def _line_fluxes(
@@ -424,7 +431,7 @@ def _per_pixel(
     e.g. K, becomes K arcsec2.)
     """
     dx, dy = observation.step()[:2]
-    area = abs(dx * dy) * u.arcsec ** 2
+    area = u.Quantity(abs(dx * dy), u.arcsec ** 2)
     per = gbkfit.units.spatial_unit(unit)
     if per == u.beam and beam is not None:
         return (
@@ -435,7 +442,7 @@ def _per_pixel(
         angle = next(
             (base for base in unit.bases if base.is_equivalent(u.rad)), None)
         solid = u.sr if angle is None else angle ** 2
-        return area.to_value(solid), unit * solid
+        return area.to(solid).value, unit * solid
     return 1.0, unit * u.pix if per == u.pix else unit
 
 
@@ -445,14 +452,14 @@ def _beam_areas(
     Return the solid angle of a beam (arcsec^2) of the light of an
     observation: one, or that at each of its channels.
     """
-    areas = beam.area()
     if beam.spectral is None:
-        return areas
-    convention, velocities = _channels(observation)
-    known = beam.spectral.to_value(u.km / u.s) \
-        if beam.spectral.unit.is_equivalent(u.km / u.s) \
-        else convention.velocity_at(
-            beam.spectral.to_value(u.Hz, u.spectral()))
+        return beam.area()
+    areas, spectral = np.asarray(beam.area()), beam.spectral
+    convention, velocities, _ = _channels(observation)
+    known = np.asarray(
+        spectral.to(u.km / u.s).value
+        if u.get_physical_type(spectral) == 'speed'
+        else convention.velocity_at(spectral.to(u.Hz, u.spectral()).value))
     order = np.argsort(known)
     return np.interp(velocities, known[order], areas[order])
 
@@ -465,10 +472,9 @@ def _channel_widths(
     light of a unit, one or one for each, and its unit: of light per
     wavelength, in the wavelength of its unit; else in km/s.
     """
-    step = abs(observation.spectral().step())
+    convention, velocities, step = _channels(observation)
     if not unit.is_equivalent(u.erg / u.s / u.cm ** 2 / u.Angstrom):
         return step, u.km / u.s
-    convention, velocities = _channels(observation)
     widths = convention.wavelength(velocities + step / 2) \
         - convention.wavelength(velocities - step / 2)
     length = next(
@@ -478,12 +484,17 @@ def _channel_widths(
 
 
 def _channels(
-        observation: ObservationSky) -> tuple[VelocityConvention, np.ndarray]:
+        observation: ObservationSky
+) -> tuple[VelocityConvention, np.ndarray, float]:
     """
-    Return the convention of the velocities of the channels of an
-    observation of a cube, and those velocities (km/s).
+    Return the convention of the velocities of the channels of a planned
+    observation of a cube, those velocities, and the width of the
+    channels (km/s).
     """
     axis = observation.spectral()
+    assert axis is not None
+    velocities, step = channel_velocities(axis), axis.step()
+    assert velocities is not None and step is not None
     return (
-        VelocityConvention.of(observation.grid().coords.spectral),
-        axis.rval() + axis.step() * (np.arange(axis.size()) - axis.rpix()))
+        VelocityConvention.of(observation.grid().coords.spectral), velocities,
+        abs(step))

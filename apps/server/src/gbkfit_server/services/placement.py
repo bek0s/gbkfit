@@ -6,7 +6,6 @@ those that are off them (see off_observations).
 
 import dataclasses
 import math
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -14,6 +13,7 @@ import numpy as np
 from gbkfit.grid import sky_to_pixel
 from gbkfit.model import Component, Galaxy, LinePlacement
 from gbkfit.observation import ObservationGroup, ObservationSky
+from gbkfit.params import ParamValues
 
 from .observations import channels_of, field_of
 
@@ -61,7 +61,7 @@ class Placement:
 
 
 def placement_of(
-        galaxy: Galaxy, values: Mapping[str, Any], observation: Any,
+        galaxy: Galaxy, values: ParamValues, observation: Any,
         component: int | None = None
 ) -> Placement:
     """
@@ -104,7 +104,7 @@ def placement_of(
 
 
 def off_observations(
-        group: ObservationGroup, values: Mapping[str, Any]
+        group: ObservationGroup, values: ParamValues
 ) -> list[tuple[str, str]]:
     """
     Return where the galaxies of a group are off the observations that
@@ -123,11 +123,12 @@ def off_observations(
                     names[placing_frame(galaxy).x],
                     f"the centre of the galaxy is outside the field of "
                     f"'{label}'"))
-            if placement.in_channels is False:
-                channels = channels_of(observation)
+            channels, vsys = channels_of(observation), placement.vsys
+            if placement.in_channels is False \
+                    and channels is not None and vsys is not None:
                 low, high = sorted((channels.first, channels.last))
                 found.append((
-                    names[placement.vsys],
+                    names[vsys],
                     f"the galaxy is at {placement.velocity:.5g} km/s, "
                     f"outside the channels of '{label}' ({low:.5g} to "
                     f"{high:.5g} km/s)"))
@@ -228,7 +229,7 @@ def placing_frame(galaxy: Galaxy) -> Any:
 
 
 def systemic_velocity(
-        galaxy: Galaxy, values: Mapping[str, Any]
+        galaxy: Galaxy, values: ParamValues
 ) -> float | None:
     """
     Return the systemic velocity of a galaxy (km/s; see placing_frame),
@@ -239,7 +240,7 @@ def systemic_velocity(
 
 
 def galaxy_values(
-        group: ObservationGroup, index: int, values: Mapping[str, Any]
+        group: ObservationGroup, index: int, values: ParamValues
 ) -> dict[str, Any]:
     """
     Return the values of the galaxy of the given index of a group, by
@@ -264,7 +265,7 @@ def emits_lines(component: Component) -> bool:
     return light is not None and light.lines() is not None
 
 
-def middle_value(values: Mapping[str, Any], name: str | None) -> float | None:
+def middle_value(values: ParamValues, name: str | None) -> float | None:
     """
     Return the value of a parameter (None: none); of a vector, that of
     each ring of a disk, their median, as 3D Barolo places its cuts: the

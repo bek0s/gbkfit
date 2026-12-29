@@ -799,8 +799,11 @@ def _spectral(
     unit = _SPECTRAL_UNITS.get(str(wcs.wcs.ctype[wcs.wcs.spec])[:4])
     if unit is None:
         return None, None
+    points = spectral_points(wcs, nchannels)
+    if points is None:
+        return None, None
     try:
-        return spectral_points(wcs, nchannels).to_value(unit), unit
+        return points.to(unit).value, unit
     except (ValueError, u.UnitsError):
         return None, None
 

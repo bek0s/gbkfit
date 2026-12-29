@@ -66,6 +66,7 @@ class Renderer(Protocol):
 
     def running(self) -> list[dict[str, Any]]:
         """Return the renders that run long."""
+        ...
 
     def cancel(self, id_: str) -> None:
         """Cancel a render."""
