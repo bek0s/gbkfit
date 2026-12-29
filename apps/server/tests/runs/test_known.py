@@ -67,13 +67,22 @@ async def told(events, count):
     return events[-1]
 
 
+async def begun(events):
+    """
+    Wait until a run that others started is told with the log that it
+    can go on from, and return that event: it can be told before it has
+    it too.
+    """
+    await until(lambda: events and events[-1].run.can_resume)
+    return events[-1]
+
+
 def test_a_run_of_the_command_line_is_followed(root):
     folder = pathlib.Path(root, RUN)
 
     async def act(server, events):
         writer = write_fit(folder)
-        begun = await told(events, 1)
-        assert begun.run.state == 'running' and begun.run.can_resume
+        assert (await begun(events)).run.state == 'running'
         # Its reports, one of them half written
         reports = folder / 'logs/progress.jsonl'
         reports.write_text(
@@ -116,8 +125,7 @@ def test_a_run_of_the_command_line_is_paused(root):
                 [sys.executable, '-c', script, str(pathlib.Path(root, RUN))],
                 cwd=pathlib.Path(__file__).parents[1],
                 stderr=subprocess.DEVNULL) as process:
-            # It is told as it begins, and again once it has its log
-            await until(lambda: events and events[-1].run.can_resume)
+            await begun(events)
             await server.control.stop(RUN, is_pause=True)
             # Asked twice, it is interrupted once
             await server.control.stop(RUN, is_pause=True)
@@ -198,18 +206,17 @@ def test_a_run_that_can_no_longer_be_read_is_told(root):
         assert gone.type == 'run-deleted'
         events.clear()
         with write_fit(folder):
-            begun = await told(events, 1)
+            order = (await begun(events)).run.order
             written = (folder / 'gbkfit.json').read_text(encoding='utf-8')
             (folder / 'gbkfit.json').write_text('{')
-            broken = await told(events, 2)
-            assert broken.run.state == 'unreadable'
-            assert broken.run.order > begun.run.order
+            await until(lambda: events[-1].run.state == 'unreadable')
+            broken = events[-1]
+            assert broken.run.order > order
             assert (await server.runs.of('study')).runs == (broken.run,)
             assert server.snapshot(()).runs == ()
             (folder / 'gbkfit.json').write_text(written, encoding='utf-8')
-            again = await told(events, 3)
-            assert again.run.state == 'running'
-            assert server.snapshot(()).runs == (again.run,)
+            await until(lambda: events[-1].run.state == 'running')
+            assert server.snapshot(()).runs == (events[-1].run,)
     scenario(root, act)
 
 
