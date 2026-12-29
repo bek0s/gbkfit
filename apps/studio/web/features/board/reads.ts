@@ -125,7 +125,7 @@ export function useCuts(
   return {
     diagrams: slits.map(({ reach }, s) => {
       const whole = diagrams.slice(s * arrays.length, (s + 1) * arrays.length);
-      // (all of the positions of the first model, which has them always)
+      // All of the positions of the first model, which has them always
       const span = whole[2] && spanOf(whole[2], reach);
       return pairedUp(whole.map((pv) => (pv && span ? cropped(pv, span) : pv)));
     }),
@@ -184,8 +184,8 @@ export function useMomentMaps(
   models: BoardModel[],
   chosen: string | null,
 ): { kinds: MapKind[]; lines: string[]; line: string | null; failed?: string } {
-  // (the lines are of the model of the most: one without a line has no moments
-  // of it)
+  // The lines are those of the model with the most: one without a line has no
+  // moments of it
   const lined = models.reduce((most, model) =>
     model.observed.lines.length > most.observed.lines.length ? model : most,
   );
@@ -212,7 +212,7 @@ export function useMomentMaps(
     line,
     pictureKey(models),
   );
-  // (moments have no errors, so no residuals over the noise)
+  // Moments have no errors, so no residuals over the noise
   const item: ItemArrays = { ...cube, residual: undefined };
   const kinds = FIRST_MOMENTS.map(({ key, title }): MapKind => {
     const data = ofData?.get(key);

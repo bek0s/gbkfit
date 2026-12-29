@@ -40,7 +40,7 @@ export function useSpectrumRange(
   return {
     isAuto,
     setAuto: (on) => {
-      // (the ends typed start from those shown)
+      // The ends typed start from those shown
       if (!on) setTyped(own);
       setAuto(on);
     },

@@ -38,7 +38,7 @@ export function CutsView(props: ViewProps) {
   const pa = placement?.posa ?? null;
   const isOff = placement?.in_field === false;
   const axes = centre !== null && pa !== null && !isOff ? { centre, pa } : null;
-  // (without its axes on the field, the cut is drawn)
+  // Without its axes on the field, the cut is drawn
   const how = axes ? marks.cut : 'drawn';
   const drawn = marks.drawn ?? cutThrough(shape, frame, centre, pa, REACH);
   const draw = (line: Line) => onMarks({ drawn: line });

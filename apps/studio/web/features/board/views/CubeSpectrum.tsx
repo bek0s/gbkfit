@@ -30,7 +30,7 @@ export function CubeSpectrum({
   // Of the galaxy: of how many pixels
   npixels?: number;
   failed?: string;
-  // (null: that of the galaxy, which onWhole shows again)
+  // Null: that of the galaxy, which onWhole shows again
   pixel: Pixel | null;
   onWhole: () => void;
   channel: number;

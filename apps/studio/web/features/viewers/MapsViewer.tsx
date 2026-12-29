@@ -24,7 +24,7 @@ import { type PictureText, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import type { Layer } from './layers';
 import { useMapLayer } from './reads';
 
-// (the most maps with a tab of their own)
+// The most maps with a tab of their own
 const TABS = 4;
 
 // A map: its key, its title, how its colours run (sequential, diverging
@@ -77,20 +77,20 @@ export function MapsViewer({
   const [nx, ny] = shape;
   const [mapKey, setMapKey] = useState(start ?? maps[0]?.key);
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
-  // (the text shown, by its key; null: a map)
+  // The text shown, by its key; null: a map
   const [text, setText] = useState<string | null>(null);
-  // (a map gone, the first; a layer it has not, its data)
+  // The first, if the one chosen is gone, and its data, if it has not the layer
   const map = maps.find((m) => m.key === mapKey) ?? maps[0];
   const layer = map.layers.find((l) => l.key === layerKey) ?? map.layers[0];
   const isData = layer.key === 'data';
   const { values, unit, isFitted, error } = useMapLayer(map.key, layer, dataset);
-  // (how many of its pixels are fitted, told if not all are)
+  // How many of its pixels are fitted, told if not all are
   const counted =
     values && isFitted
       ? values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0)
       : undefined;
   const colours = isData ? map.colours : 'sequential';
-  // (the mask, 0 to 1)
+  // The mask, 0 to 1
   const range: [number, number] =
     values && layer.key !== 'mask' ? robustRange(values, colours) : [0, 1];
   const look = useMapLook([ny, nx], frame, { selection, onSelection });

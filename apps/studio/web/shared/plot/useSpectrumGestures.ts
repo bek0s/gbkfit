@@ -55,7 +55,7 @@ export function useSpectrumGestures(
     onPointerUp: (event: PointerEvent) => {
       const from = press.current;
       if (from === null) return;
-      // (where the pointer is let go: the band drawn may lag behind it)
+      // Where the pointer is let go: the band drawn may lag behind it
       const now = channelAt(event.clientX);
       if (drawn !== null) onSelect?.(bandOf(from.channel, now));
       else onPick?.(now);

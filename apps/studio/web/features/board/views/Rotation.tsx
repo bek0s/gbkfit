@@ -43,8 +43,8 @@ export function RotationDots({
   const columnOf = (arcsec: number) =>
     (arcsec / step - positions[0]) / (positions[1] - positions[0]);
   const channelOf = (velocity: number) => (velocity - spectral[0]) / (spectral[1] - spectral[0]);
-  // (each a line of no length whose round ends are as wide as the dot: round
-  // on the page however the cut is stretched)
+  // Each a line of no length whose round ends are as wide as the dot: round
+  // on the page however the cut is stretched
   const d = rotation.positions
     .map((position, i) => [columnOf(position), channelOf(rotation.velocities[i])] as const)
     .filter(([x, y]) => x >= 0 && x <= columns - 1 && y >= 0 && y <= channels - 1)

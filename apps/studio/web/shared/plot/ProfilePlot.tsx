@@ -58,7 +58,7 @@ export function ProfilePlot({
   // Where its points are (e.g. their velocities), and the unit of that
   x: number[];
   unit: string;
-  // (null: of an observation without data)
+  // Null: of an observation without data
   data: Values | null;
   error?: Values | null;
   dots?: boolean;
@@ -83,7 +83,7 @@ export function ProfilePlot({
   const strip = residuals.length ? Math.min(STRIP_MOST, height * STRIP) : 0;
   const main = strip ? height - strip - STRIP_GAP : height;
 
-  // (the axis from the outer edges of its first and last points)
+  // The axis from the outer edges of its first and last points
   const step = x.length > 1 ? (x[x.length - 1] - x[0]) / (x.length - 1) : 1;
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...x) - half, Math.max(...x) + half];
@@ -110,7 +110,7 @@ export function ProfilePlot({
 
   const across = ticks(x0, x1, Math.max(2, Math.floor(width / ACROSS)));
   const up = ticks(low, high, Math.max(2, Math.floor(main / UP)));
-  // (long numbers need more room than there is beside it)
+  // Long numbers need more room than there is beside it
   const longest = Math.max(...up.map((value) => tickText(value, up).length)) * DIGIT + 6;
   const marked = channel === null || x[channel] === undefined ? null : X(x[channel]);
   return (
@@ -280,8 +280,8 @@ function Names({
 // The sum of two values, or their difference, where both are known
 const sum = (a: Value, b: Value, sign: 1 | -1) => (isKnown(a) && isKnown(b) ? a + sign * b : null);
 
-// (a little room over a range and under it, so that no peak touches the edge of
-// the plot)
+// A little room over a range and under it, so that no peak touches the edge of
+// the plot
 function padded([low, high]: [number, number]): [number, number] {
   const room = (high - low) * 0.08 || 1;
   return [low - (low < 0 ? room : room / 2), high + room];

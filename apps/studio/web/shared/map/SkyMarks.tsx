@@ -19,7 +19,7 @@ export interface Beam {
 // The sky that a map is of
 export interface Sky {
   frame: SkyFrame;
-  // (null: not known)
+  // Null: not known
   beam: Beam | null;
 }
 
@@ -52,8 +52,8 @@ export function MapSky({ sky, kpcPerArcsec }: { sky: Sky; kpcPerArcsec?: number 
   return <SkyMarks {...sky} across={across} kpcPerArcsec={kpcPerArcsec} />;
 }
 
-// (in a box as wide as it is long, so that it keeps clear of the edges
-// whatever its angle)
+// In a box as wide as it is long, so that it keeps clear of the edges
+// whatever its angle
 function BeamMark({
   beam: { major, minor, angle, name = 'Beam' },
   width,
@@ -116,7 +116,7 @@ export function Compass({ rota = 0 }: { rota?: number }) {
     { text: 'N', arm: along(0, 18), at: along(0, 25) },
     { text: 'E', arm: along(90, 18), at: along(90, 25) },
   ];
-  // (the corner off the edges of the box on the sides that the arms go)
+  // The corner off the edges of the box on the sides that the arms go
   const [x, y] = [0, 1].map((i) => 32 - Math.max(0, ...arms.map(({ at }) => at[i])));
   return (
     <svg

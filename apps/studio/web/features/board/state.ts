@@ -55,7 +55,7 @@ const NO_MARKS: Marks = {
 };
 
 export interface BoardState {
-  // (null: the first)
+  // Null: the first
   view: View | null;
   // The text in the place of the view, by its key (null: none)
   text: string | null;

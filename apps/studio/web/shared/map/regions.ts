@@ -14,7 +14,8 @@ interface RegionStats {
   max: number;
 }
 
-// (values: ny by nx, the row y = 0 first; none if no pixel has a value)
+// The statistics of the values, ny by nx, the row y = 0 first, in a region; none
+// if no pixel of it has a value
 export function regionStats(
   values: ArrayLike<number>,
   nx: number,
@@ -47,7 +48,8 @@ export function regionStats(
   };
 }
 
-// (of a region of so many pixels: how many have a value, if not all)
+// The statistics of a region of so many pixels, and how many have a value, if not
+// all
 export function statsText(stats: RegionStats | null, unit: string, pixels: number): string {
   if (stats === null) return 'no values';
   const of = (value: number) => readable(value, 3);

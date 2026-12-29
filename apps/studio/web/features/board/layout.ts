@@ -44,7 +44,7 @@ export interface Cell {
 
 export interface Arrangement {
   columns: number;
-  // (of each slot, in their order)
+  // Of each slot, in their order
   places: Cell[];
   // Of the colour bar of the data and the models, and of that of the
   // residuals (null: without any)
@@ -98,8 +98,8 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
       alone: true,
     };
   }
-  // (two to a row: the bar of the data and the models under the last of
-  // these, beside that of the residuals if they share its row)
+  // Two to a row: the bar of the data and the models under the last of
+  // these, beside that of the residuals if they share its row
   const place = (i: number): Cell => ({
     row: 2 * Math.floor(i / 2) + 1,
     column: (i % 2) + 1,

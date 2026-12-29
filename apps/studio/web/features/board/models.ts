@@ -41,7 +41,7 @@ export interface BoardModel {
   name: string;
   // What is said of it, e.g. 'at the start values'
   about?: string;
-  // (of CSS)
+  // As CSS has it
   colour: string;
   // The reduced χ² of its data of the observation
   chi2: number | null;

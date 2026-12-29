@@ -10,7 +10,7 @@ export function FieldSky({
   frame,
 }: {
   observed: SetupObserved;
-  // (null: not known)
+  // Null: not known
   frame: SkyFrame | null;
 }) {
   if (frame === null) return null;

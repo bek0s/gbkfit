@@ -47,8 +47,8 @@ export interface KeptZoom {
 export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, least = 8) {
   const own = useState<ZoomView | null>(null);
   const [view, setView] = kept ? [kept.view, kept.onView] : own;
-  // (the width and the height of a pixel, in units of the shorter: lengths
-  // on the sky are in it)
+  // The width and the height of a pixel, in units of the shorter: lengths
+  // on the sky are in it
   const [w, h] = ratio > 1 ? [1, ratio] : [1 / ratio, 1];
   const big = Math.max(nx * w, ny * h);
   const windowOf = ({ cx, cy, side }: { cx: number; cy: number; side: number }): Region => {
@@ -58,8 +58,8 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
     return [x0, x0 + across - 1, y0, y0 + up - 1];
   };
   const shown = windowOf(view ?? { cx: 0.5, cy: 0.5, side: 1 });
-  // (a view as wide as a length about a point of the map, in pixels; none
-  // if it is as wide as the map, or wider)
+  // A view as wide as a length about a point of the map, in pixels; none
+  // if it is as wide as the map, or wider
   const viewOf = (length: number, mx: number, my: number) => {
     const side = Math.max(length, Math.min(least, big));
     if (side >= big) return null;
@@ -70,7 +70,7 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
     };
   };
   const zoomAt = (x: number, y: number, factor: number) => {
-    // (the pixel under the pointer kept where it is on the screen)
+    // The pixel under the pointer kept where it is on the screen
     const length = (view?.side ?? 1) * big;
     const next = Math.round(length / factor);
     const scale = next / length;
@@ -94,7 +94,7 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
       cy: Math.min(1, Math.max(0, view.cy + dy / ny)),
     });
   };
-  // (about the middle of what is shown, by the buttons)
+  // About the middle of what is shown, by the buttons
   const zoomBy = (factor: number) =>
     zoomAt((shown[0] + shown[1]) / 2, (shown[2] + shown[3]) / 2, factor);
   const closest = (view?.side ?? 1) * big <= Math.min(least, big) * 1.001;

@@ -7,7 +7,7 @@ export function contourPath(values: number[][], level: number): string {
   const ny = values.length;
   const nx = values[0]?.length ?? 0;
   const at = (i: number, j: number) => values[j]?.[i] ?? 0;
-  // (a point between the centres of two pixels, where the level falls)
+  // A point between the centres of two pixels, where the level falls
   const cross = (i0: number, j0: number, i1: number, j1: number) => {
     const [v0, v1] = [at(i0, j0), at(i1, j1)];
     const t = (level - v0) / (v1 - v0);
@@ -18,7 +18,7 @@ export function contourPath(values: number[][], level: number): string {
     parts.push(`M${a[0].toFixed(3)} ${a[1].toFixed(3)}L${b[0].toFixed(3)} ${b[1].toFixed(3)}`);
   for (let j = 0; j < ny - 1; j++) {
     for (let i = 0; i < nx - 1; i++) {
-      // (the corners of the square, around it, and its sides crossed)
+      // The corners of the square, around it, and its sides crossed
       const corners: [number, number][] = [
         [i, j],
         [i + 1, j],
@@ -32,9 +32,9 @@ export function contourPath(values: number[][], level: number): string {
       }
       if (crossings.length === 2) segment(crossings[0], crossings[1]);
       else if (crossings.length === 4) {
-        // (a saddle: its centre, the mean of its corners, says whether its
+        // A saddle: its centre, the mean of its corners, says whether its
         // first and third corners join through it, the contour then cutting
-        // off the other two, or the other two join)
+        // off the other two, or the other two join
         const centre = (at(i, j) + at(i + 1, j) + at(i + 1, j + 1) + at(i, j + 1)) / 4;
         const joined = centre >= level === at(i, j) >= level;
         segment(crossings[0], crossings[joined ? 1 : 3]);
@@ -56,8 +56,8 @@ export function widthAt(values: (number | null)[], level: number): [number, numb
   let top = 0;
   values.forEach((_, i) => at(i) > at(top) && (top = i));
   if (!(at(top) >= level)) return null;
-  // (the crossing between a pixel at the level or above and its neighbour
-  // below it)
+  // The crossing between a pixel at the level or above and its neighbour
+  // below it
   const cross = (i: number, next: number) =>
     at(next) === -Infinity ? i : i + ((at(i) - level) / (at(i) - at(next))) * (next - i);
   let [from, to] = [top, top];

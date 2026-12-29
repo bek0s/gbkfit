@@ -30,12 +30,12 @@ export function CutPlot({
   isVertical = false,
   label,
 }: {
-  // (drawn in their order, the last on top)
+  // Drawn in their order, the last on top
   lines: { values: (number | null)[]; kind: CutKind }[];
   // The first and the last of its pixels
   shown: [first: number, last: number];
   limits: [low: number, high: number];
-  // (px)
+  // In px
   size: [width: number, height: number];
   // The values with a number
   numbers: number[];

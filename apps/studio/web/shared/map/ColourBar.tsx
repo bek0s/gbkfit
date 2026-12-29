@@ -42,7 +42,7 @@ function marksOf([low, high]: [number, number], scale: Scale, most: number): num
   );
 }
 
-// (about the width of a digit of a value, in px)
+// About the width of a digit of a value, in px
 const DIGIT = 7;
 
 // Where the text of a value is (x along a bar of a width, in px): centred on
@@ -66,11 +66,11 @@ export function ColourBar({
   stretch = UNSTRETCHED,
   onStretch,
 }: Partial<Stretching> & {
-  // (null: not known yet, a bar without values)
+  // Null: not known yet, a bar without values
   range: [number, number] | null;
   scale?: Scale;
   diverging?: boolean;
-  // (a text, or a menu of the units it can be in)
+  // A text, or a menu of the units it can be in
   unit: ReactNode;
 }) {
   const { stops } = useRamp(diverging);

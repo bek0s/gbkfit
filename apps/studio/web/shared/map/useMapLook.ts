@@ -8,7 +8,7 @@ import { rescale, useZoom, type KeptZoom } from './useZoom';
 
 export interface MapLook {
   shape: [ny: number, nx: number];
-  // (null: not known)
+  // Null: not known
   frame: SkyFrame | null;
   // The part of them shown
   zoom: ReturnType<typeof useZoom>;
@@ -31,7 +31,7 @@ export function useMapLook(
   const [ny, nx] = shape;
   const zoom = useZoom(nx, ny, pixelRatio(frame), keptZoom);
   const [isSelecting, setSelecting] = useState(false);
-  // (with the size it is of, e.g. of a render made again at another)
+  // With the size it is of, e.g. of a render made again at another
   const [own, setOwn] = useState<{ box: Region; of: [number, number] } | null>(null);
   const selection = kept ? kept.selection : own && rescale(own.box, own.of, [nx, ny]);
   const select = (box: Region | null) =>

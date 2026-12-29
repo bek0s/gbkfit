@@ -39,7 +39,7 @@ export function plotsOf(
 ): CurvePlotted[] {
   const { components, mass } = partsOf(galaxy);
   const colours = coloursOf(components);
-  // (of one component, the curves have no name of it)
+  // The curves of a single component do not have its name
   const nameOf = (suffix: string) => suffix || (components[0]?.name ?? '');
   const isShown = (suffix: string) => component === null || nameOf(suffix) === component;
   const moving = (quantity: 'speed' | 'dispersion') =>

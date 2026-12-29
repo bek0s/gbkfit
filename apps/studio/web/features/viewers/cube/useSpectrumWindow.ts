@@ -6,7 +6,7 @@ import type { Band } from '@/shared/plot/channels';
 const LEAST = 8;
 
 export interface SpectrumWindow {
-  // (null: all of them)
+  // Null: all of them
   shown: Band | null;
   first: number;
   last: number;
@@ -21,7 +21,7 @@ export interface SpectrumWindow {
 
 export function useSpectrumWindow(nchannels: number): SpectrumWindow {
   const [zoomed, setZoomed] = useState<Band | null>(null);
-  // (a cube made again can have fewer channels)
+  // A cube made again can have fewer channels
   const shown = zoomed !== null && zoomed[1] < nchannels ? zoomed : null;
   const [first, last] = shown ?? [0, nchannels - 1];
   const width = last - first + 1;

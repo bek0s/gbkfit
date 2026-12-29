@@ -20,8 +20,8 @@ export function MapsView(props: ViewProps) {
   const kinds = useItemMaps(models, state.mode);
   const [hover, setHover] = useState<MapHover>(null);
   const [nx, ny] = kinds[0].item.model.shape;
-  // (at first along the major axis of the model that the maps are about,
-  // through its centre)
+  // At first along the major axis of the model that the maps are about,
+  // through its centre
   const subject = subjectOf(models);
   const cut =
     marks.across ??

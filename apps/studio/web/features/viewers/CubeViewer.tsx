@@ -134,7 +134,7 @@ export function CubeViewer({
 
   const window = useSpectrumWindow(nchannels);
   const range = useSpectrumRange(spectrum?.values, window.shown);
-  // (one made again can have fewer channels, e.g. a render)
+  // One made again can have fewer channels, e.g. a render
   const [chosen, setChannel] = useState(Math.floor(nchannels / 2));
   const channel = Math.min(chosen, nchannels - 1);
   const step = (by: number) =>
@@ -142,8 +142,8 @@ export function CubeViewer({
       Math.min(window.last, Math.max(window.first, Math.min(now, nchannels - 1) + by)),
     );
   useStepKeys(moment ? null : step);
-  // (a model without noise starts at its brightest channel, once, as the middle
-  // one may hold none of its light, e.g. between two lines)
+  // A model without noise starts at its brightest channel, once, as the middle
+  // one may hold none of its light, e.g. between two lines
   const isStarted = useRef(!noiseless);
   useEffect(() => {
     if (isStarted.current || !spectrum || pixel !== null || selection !== null) return;
@@ -176,7 +176,7 @@ export function CubeViewer({
   const look = useMapLook([ny, nx], frame, {
     selection,
     onSelection: (region) => {
-      // (the spectrum is then of the selection)
+      // The spectrum is then of the selection
       pick(null);
       onSelection(region);
     },

@@ -32,7 +32,7 @@ export function ValueAxis({
 }: {
   ticks: number[];
   yOf: (value: number) => number;
-  // (of the plot)
+  // That of the plot
   width: number;
   // The value whose line is stronger, that of nothing (null: none)
   strong?: number | null;
@@ -66,7 +66,7 @@ export function BottomAxis({
 }: {
   ticks: number[];
   xOf: (value: number) => number;
-  // (of the plot)
+  // That of the plot
   size: [width: number, height: number];
   textOf: (value: number) => string;
   title: string;

@@ -69,10 +69,10 @@ export function MapPanel({
   children,
 }: {
   look: MapLook;
-  // (none: no room is kept for it, e.g. in a pane whose head names it)
+  // None: no room is kept for it, e.g. in a pane whose head names it
   title?: ReactNode;
   about?: ReactNode;
-  // (null: not read yet)
+  // Null: not read yet
   map: MapValues | null;
   colours: MapColours;
   mask?: MapMask;
@@ -97,8 +97,8 @@ export function MapPanel({
 }) {
   const { shape, frame, zoom, selection, select, isSelecting } = look;
   const hasNumbers = onCrop !== undefined;
-  // (a square, the same for every map, whatever its shape, and as it zooms: see
-  // useZoom)
+  // A square, the same for every map, whatever its shape, and as it zooms: see
+  // useZoom
   const { stage, side } = useSquare(UNDER + (title ? OVER : 0) + (hasNumbers ? NUMBERS : 0));
   const stretching = useStretch(stretchKey);
   const [hover, setHover] = useState<Pixel | null>(null);

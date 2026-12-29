@@ -66,7 +66,7 @@ export function SpectrumPlot({
   const xs = spectral ?? values.map((_, i) => i);
   const [first, last] = shown ?? [0, values.length - 1];
   const shownXs = xs.slice(first, last + 1);
-  // (the axis runs from the outer edges of the channels shown)
+  // The axis runs from the outer edges of the channels shown
   const step = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / (xs.length - 1) : 1;
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...shownXs) - half, Math.max(...shownXs) + half];

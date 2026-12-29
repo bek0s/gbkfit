@@ -56,7 +56,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
     ? `${short(observed.velocities[channel])} km/s`
     : `Channel ${channel}`;
 
-  // (one off the grid, e.g. of data since cropped, is not picked)
+  // One off the grid, e.g. of data since cropped, is not picked
   const pixel = marks.pixel && marks.pixel[0] < nx && marks.pixel[1] < ny ? marks.pixel : null;
   const pick = (next: Pixel | null) => onMarks({ pixel: next });
   useEscape(pixel ? () => pick(null) : null);

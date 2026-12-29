@@ -97,7 +97,7 @@ export function Board({
   const shownKind = models.length ? kindOf(models[0]) : kind;
   const views = useMemo(() => [...(shownKind ? VIEWS[shownKind] : []), ...own], [shownKind, own]);
   const view = views.find(({ value }) => value === state.view) ?? views[0];
-  // (without a view, its last text, e.g. the log of a run that failed)
+  // Without a view, its last text, e.g. the log of a run that failed
   const text =
     texts.find(({ key }) => key === state.text) ?? (views.length === 0 ? texts.at(-1) : undefined);
   const isOwn = view !== undefined && 'content' in view;

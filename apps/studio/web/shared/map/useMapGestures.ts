@@ -34,9 +34,9 @@ const [LEFT, MIDDLE, RIGHT] = [0, 1, 2];
 
 type Point = [x: number, y: number];
 type Gesture =
-  // (not a drag yet)
+  // Not a drag yet
   | { kind: 'press'; from: Pixel; at: Point; pans: boolean }
-  // (rest: what is not a whole pixel yet)
+  // Rest: what is not a whole pixel yet
   | { kind: 'pan'; at: Point; rest: Point }
   | { kind: 'box'; from: Pixel }
   | { kind: 'stretch' };
@@ -121,7 +121,7 @@ export function useMapGestures(
         hover(null);
         stretchTo(point);
       } else if (event.button === LEFT || event.button === MIDDLE) {
-        // (the browser scrolls by the middle one)
+        // The browser scrolls by the middle one
         if (event.button === MIDDLE) event.preventDefault();
         const pans = event.button === MIDDLE || isSpaceHeld() || onSelect === undefined;
         gesture.current = { kind: 'press', from: nearestAt(point), at: point, pans };
@@ -141,7 +141,7 @@ export function useMapGestures(
       } else if (now.kind === 'box') {
         setDrawn(boxOf(now.from, nearestAt(point)));
       } else if (Math.hypot(point[0] - now.at[0], point[1] - now.at[1]) > DRAG) {
-        // (a click keeps the pixel under the pointer, which it picks)
+        // A click keeps the pixel under the pointer, which it picks
         hover(null);
         if (!now.pans) {
           gesture.current = { kind: 'box', from: now.from };
@@ -151,7 +151,7 @@ export function useMapGestures(
     },
     onPointerUp: (event: PointerEvent) => {
       const now = gesture.current;
-      // (where the pointer is let go: the box drawn may lag behind it)
+      // Where the pointer is let go: the box drawn may lag behind it
       const at = nearestAt(pointOf(event));
       if (now?.kind === 'box') onSelect?.(boxOf(now.from, at));
       if (now?.kind === 'press' && event.button === LEFT) onPick?.(at);

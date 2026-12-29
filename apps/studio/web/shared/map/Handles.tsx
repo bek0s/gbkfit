@@ -16,7 +16,7 @@ function usePlaces() {
   const [x0, , , y1] = shown;
   const [across, up] = sizeOf(shown);
   return {
-    // (null: out of what is shown)
+    // Null: out of what is shown
     styleAt: (x: number, y: number) => {
       const [left, top] = [(x - x0) / across, (y1 + 1 - y) / up];
       if (Math.min(left, top) < 0 || Math.max(left, top) > 1) return null;
@@ -56,7 +56,7 @@ function Corners({ box, onChange }: { box: Region; onChange: (box: Region) => vo
   const { styleAt, placeOf } = usePlaces();
   const [x0, x1, y0, y1] = box;
   const moveTo = (isLeft: boolean, isBottom: boolean, event: Drag) => {
-    // (the edge between two pixels nearest to the pointer)
+    // The edge between two pixels nearest to the pointer
     const [x, y] = placeOf(event).map(Math.round);
     onChange([
       isLeft ? within(x, 0, x1) : x0,

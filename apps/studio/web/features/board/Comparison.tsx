@@ -70,7 +70,7 @@ export function Comparison<T extends { values: Float32Array }>({
 }) {
   const { slots, side, columns, places, alone } = layout;
   const rangeOfResiduals = residualRange(residuals.mode, range);
-  // (the numbers of a spectrum in the second column hang in the gap)
+  // The numbers of a spectrum in the second column hang in the gap
   const hangs = spectrum !== undefined && !alone && layout.spectrum.column > 1;
   return (
     <div
@@ -114,7 +114,7 @@ export function Comparison<T extends { values: Float32Array }>({
         </div>
       )}
       {spectrum !== undefined && (
-        // (alone, as wide as all of them; else as tall as a row and its bar)
+        // Alone, as wide as all of them; else as tall as a row and its bar
         <div
           style={{
             ...placeStyle(layout.spectrum),
@@ -130,7 +130,7 @@ export function Comparison<T extends { values: Float32Array }>({
   );
 }
 
-// (a row of pictures after another has a gap over it, a row of bars none)
+// A row of pictures after another has a gap over it, a row of bars none
 const placeStyle = ({ row, column, span }: Cell): CSSProperties => ({
   gridRow: String(row),
   gridColumn: `${column} / span ${span}`,

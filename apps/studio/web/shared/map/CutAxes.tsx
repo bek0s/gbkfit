@@ -32,7 +32,7 @@ export function CutAxes({
   unit,
   upUnit,
 }: {
-  // (of the map on the page, px)
+  // That of the map on the page, in px
   size: [number, number];
   // The values at the outer edges of its first and last pixels
   across: Ends;

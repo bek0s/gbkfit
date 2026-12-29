@@ -24,7 +24,7 @@ export function useExports({
     setFailed(null);
     what().catch((error) => setFailed(error instanceof Error ? error.message : String(error)));
   };
-  // (its code is read as it is first wanted)
+  // Its code is read as it is first wanted
   const saveView = (format: 'png' | 'pdf') =>
     saving(async () => {
       const { savePdf, savePng } = await import('@/shared/figure/save');

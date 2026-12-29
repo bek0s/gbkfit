@@ -28,12 +28,12 @@ export function MapFigure({
 }: Stretching & {
   title: ReactNode;
   about?: ReactNode;
-  // (undefined: not read yet), over a range of colours (null: not known yet)
+  // Undefined: not read yet. The range of its colours is null until it is known
   values: Float32Array | undefined;
   shape: [ny: number, nx: number];
   range: [number, number] | null;
   diverging?: boolean;
-  // (of the map on the page, px)
+  // That of the map on the page, in px
   size: [width: number, height: number];
   // The part of the sky shown (null: all of it, stretched to its size, e.g. of a
   // cut), and whether the wheel zooms it, else it rolls the page

@@ -34,7 +34,7 @@ export function SpectrumFigure({
 }: {
   title: ReactNode;
   about: string;
-  // (undefined: no pixel is picked, or another is hovered)
+  // Undefined: no pixel is picked, or another is hovered
   onClearPixel?: () => void;
   spectrum: CubeSpectrum | undefined;
   error: Error | null;
