@@ -14,6 +14,7 @@ from gbkfit_server.describe.galaxies import GalaxyDescription
 from gbkfit_server.describe.instruments import LSFDescription, PSFDescription
 from gbkfit_server.describe.lenses import LensDescription
 from gbkfit_server.describe.observations import ObservationDescription
+from gbkfit_server.describe.setup_checks import SetupChecks
 from gbkfit_server.describe.setups import SetupDescription
 from gbkfit_server.model import Problems
 from gbkfit_server.workspace.drafts import (
@@ -134,3 +135,14 @@ def describe_dataset_sampling(
     with the PSF of the beam of its data.
     """
     return server.descriptions.dataset_sampling(body)
+
+
+@router.get('/setup-checks')
+def setup_checks(server: ServerDep, project: str) -> SetupChecks:
+    """
+    Return what is wrong with each setup of a project, as it is saved,
+    or why it cannot be fitted. Those of many setups take a while to
+    check: it answers soon with those that are, and is to be asked again
+    while some are left.
+    """
+    return server.setup_checks.of(project)

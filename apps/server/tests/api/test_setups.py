@@ -1,4 +1,4 @@
-"""The route that describes the setups of projects."""
+"""The routes that describe and check the setups of projects."""
 
 import copy
 
@@ -183,3 +183,51 @@ def test_a_setup_is_described_as_it_is_saved(client, setup):
     assert client.post(
         '/api/v1/descriptions/setup', json=asked | dict(name='none')
     ).status_code == 404
+
+
+def test_the_setups_of_a_project_are_checked(client, root, setup):
+    # Each as its description says it; those of files that have not
+    # changed once only
+    def checks():
+        while True:
+            answer = client.get(
+                '/api/v1/setup-checks', params=dict(project='study')).json()
+            if answer['nleft'] == 0:
+                return {
+                    check.pop('name'): check for check in answer['checks']}
+    write_data(root)
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    pieces.create(client, 'setups', 'fit', content | dict(
+        datasets=['map'], fitter=dict(type='scipy.least_squares')))
+    pieces.create(client, 'setups', 'lost', content | dict(
+        galaxies=['nowhere']))
+    found = checks()
+    assert list(found) == ['disk', 'fit', 'lost']
+    for name, check in found.items():
+        info = client.post('/api/v1/descriptions/setup', json=dict(
+            project='study', name=name)).json()
+        assert check == {key: info[key] for key in check}
+    assert found['fit'] == dict(problems=[], fit_problem=None)
+    assert 'needs a fitter' in found['disk']['fit_problem']
+    assert 'nowhere' in found['lost']['problems'][0]['message']
+    # A piece that one names is changed, and one that was not there
+    # comes
+    galaxy = pieces.read(client, 'galaxies', 'disk').json()['content']
+    pieces.create(client, 'galaxies', 'nowhere', galaxy, values={})
+    assert checks()['lost'] == found['disk']
+    pieces.write(client, 'datasets', 'map', dict(type='pixel_brightness'))
+    assert checks()['fit']['problems']
+
+
+def test_the_setups_that_take_long_are_checked_as_it_is_asked_again(
+        client, setup, monkeypatch):
+    monkeypatch.setattr('gbkfit_server.describe.setup_checks._SOON', 0)
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    for name in 'ab':
+        pieces.create(client, 'setups', name, content)
+    seen = []
+    for _ in range(4):
+        answer = client.get(
+            '/api/v1/setup-checks', params=dict(project='study')).json()
+        seen.append((len(answer['checks']), answer['nleft']))
+    assert seen == [(1, 2), (2, 1), (3, 0), (3, 0)]

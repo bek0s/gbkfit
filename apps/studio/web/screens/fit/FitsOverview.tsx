@@ -17,7 +17,7 @@
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useChangeTexts, useSharedChanges } from '@/entities/fit/changedSince';
-import { useFitterDescription, useSetupDescription } from '@/entities/fit/queries';
+import { useFitterDescription, useSetupCheck } from '@/entities/fit/queries';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
@@ -132,6 +132,7 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
 }
 
 const NO_RUNS: AnyRun[] = [];
+const NO_PROBLEMS: Problem[] = [];
 
 // The longest list of the galaxies or the data of a fit shown whole
 // (characters)
@@ -152,8 +153,8 @@ function FitRow({
   defs: Defs | undefined;
   fitters: string[];
 } & TableRow) {
-  const described = useSetupDescription(setup ? { project, name, content: setup } : null);
-  const problems = (described.data?.problems ?? []) as Problem[];
+  const check = useSetupCheck(project, name).data;
+  const problems = check?.problems ?? NO_PROBLEMS;
   const known = useRunsOf(project, name);
   const runs = known ?? NO_RUNS;
   const latest = runs.at(-1) ?? null;
@@ -214,7 +215,7 @@ function FitRow({
   const refusal =
     shared !== null && shared.changed.length > 0
       ? `its data or its model changed since ${shared.since}`
-      : (described.data?.fit_problem ?? deviceRefusal(options, devices));
+      : (check?.fit_problem ?? deviceRefusal(options, devices));
   const failed = (submit.error ?? stop?.error ?? resume?.error ?? endPause.error)?.message;
   const number = (least: Lowest | null, merit: Merit, text: (v: number) => string) => {
     if (least === null) return <NoValue reading={known === undefined} />;
@@ -288,7 +289,7 @@ function FitRow({
                     : 'Run it on the server')
               }
               bad={failed !== undefined}
-              disabled={errors || refusal !== null || described.isPending || submit.isPending}
+              disabled={errors || refusal !== null || check === undefined || submit.isPending}
               onClick={() => submit.mutate(name)}
             >
               <PlayIcon />

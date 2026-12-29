@@ -15,6 +15,7 @@ from pydantic import Field
 
 from gbkfit_server.background import Repeated
 from gbkfit_server.describe.descriptions import Descriptions
+from gbkfit_server.describe.setup_checks import SetupChecker
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model
@@ -135,6 +136,7 @@ class Server:
     control : RunControl
     details : Details
     descriptions : Descriptions
+    setup_checks : SetupChecker
     recipes : Recipes
     exports : Exports
     renders : Renderer
@@ -168,6 +170,7 @@ class Server:
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
+        self.setup_checks = SetupChecker(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)
         self.evaluations = Evaluations(

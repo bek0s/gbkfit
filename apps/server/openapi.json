@@ -3120,6 +3120,46 @@
         }
       }
     },
+    "/setup-checks": {
+      "get": {
+        "summary": "Setup Checks",
+        "description": "Return what is wrong with each setup of a project, as it is saved,\nor why it cannot be fitted. Those of many setups take a while to\ncheck: it answers soon with those that are, and is to be asked again\nwhile some are left.",
+        "operationId": "setup_checks",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupChecks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/uploads/{name}": {
       "post": {
         "summary": "Upload Data",
@@ -10853,6 +10893,67 @@
         ],
         "title": "ServerIdentity",
         "description": "Which server this is, and what it serves."
+      },
+      "SetupCheck": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "fit_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Problem",
+            "description": "See SetupDescription."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "name",
+          "fit_problem"
+        ],
+        "title": "SetupCheck",
+        "description": "Whether a setup can be fitted, as it is saved."
+      },
+      "SetupChecks": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SetupCheck"
+            },
+            "type": "array",
+            "title": "Checks",
+            "description": "In the order of their names, but those not checked yet."
+          },
+          "nleft": {
+            "type": "integer",
+            "title": "Nleft",
+            "description": "How many these are: they are checked as it is asked again."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "checks",
+          "nleft"
+        ],
+        "title": "SetupChecks",
+        "description": "The setups of a project, checked."
       },
       "SetupCurvesRequest": {
         "properties": {
