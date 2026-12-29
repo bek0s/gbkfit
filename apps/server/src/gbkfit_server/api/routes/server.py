@@ -6,11 +6,7 @@ from fastapi import APIRouter
 
 from gbkfit_server.api.dependencies import PagesDep, ServerDep
 from gbkfit_server.describe.devices import Device, find_devices
-from gbkfit_server.preferences import (
-    Preferences,
-    PreferencesChanged,
-    PreferenceValues,
-)
+from gbkfit_server.preferences import Preferences, PreferenceValues
 from gbkfit_server.server import ServerIdentity
 
 
@@ -51,8 +47,4 @@ async def update_preferences(
     its name, and null removes it. The clients are told (the event
     'preferences').
     """
-    # In the event loop, so that the changes and their events are in
-    # the order they came; the file is small
-    preferences = await server.preferences.update(changes)
-    server.events.publish(PreferencesChanged(preferences=preferences))
-    return preferences
+    return await server.preferences.update(changes)

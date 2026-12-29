@@ -18,7 +18,6 @@ import type {
   Log,
   ProgressChanged,
   ProgressHistory,
-  Run,
   RunDeleted,
   Runs,
 } from '@/shared/api/contract';
@@ -59,7 +58,7 @@ export function useRunsOf(project: string, setup: string): AnyRun[] | undefined 
  * order it is read again; and, once it has ended, what is made of its best fit
  * is made again (one that went on has another).
  */
-export function runChanged(client: QueryClient, run: Run): void {
+export function runChanged(client: QueryClient, run: AnyRun): void {
   change(client, run.project, run.order, (runs) =>
     runs.some((one) => one.run === run.run)
       ? runs.map((one) => (one.run === run.run ? run : one))
@@ -153,7 +152,7 @@ const ofRun = (run: AnyRun | null, what: string) => ({
 });
 
 /** The order of a run (null: it cannot be read). */
-const orderOf = (run: AnyRun) => ('order' in run ? run.order : null);
+const orderOf = (run: AnyRun) => (run.state === 'unreadable' ? null : run.order);
 
 const detailQuery = (run: AnyRun | null) =>
   queryOptions({

@@ -261,10 +261,8 @@ class KnownRun:
                 self.told = before.model_copy(
                     update=dict(progress=self.progress))
             return False
-        order = count()
         self.told_files = products
-        self.told = shape if isinstance(shape, UnreadableRun) \
-            else shape.model_copy(update=dict(order=order))
+        self.told = shape.model_copy(update=dict(order=count()))
         return True
 
 
@@ -538,7 +536,7 @@ class KnownRuns:
                 and isinstance(known.told, RunningRun):
             self._events.publish(ProgressChanged(
                 project=known.place.project, run=known.place.run,
-                progress=known.progress))
+                order=self._events.count(), progress=known.progress))
 
     def _note(self, known: KnownRun, is_told: bool) -> None:
         """
@@ -547,7 +545,11 @@ class KnownRuns:
         """
         before = known.told
         is_changed, told = known.note(self._events.count), known.told
-        if not is_changed or told is None or isinstance(told, UnreadableRun):
+        if not is_changed or told is None:
+            return
+        # One that never could be read can wait in another server
+        if isinstance(told, UnreadableRun) \
+                and (before is None or isinstance(before, UnreadableRun)):
             return
         run = known.place.run
         if isinstance(told, WaitingRun | RunningRun) and run in self._ended:
@@ -603,7 +605,7 @@ def _shape_of(known: KnownRun) -> AnyRun:
     if state == 'unreadable':
         return UnreadableRun(
             run=place.run, project=place.project, setup=place.setup,
-            number=place.number,
+            number=place.number, order=0,
             problem=known.unreadable or NEVER_STARTED)
     if known.files is not None:
         manifest = known.files.manifest

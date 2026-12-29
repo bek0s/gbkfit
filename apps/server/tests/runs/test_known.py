@@ -95,7 +95,9 @@ def test_a_run_of_the_command_line_is_followed(root):
     assert [(e.project, e.run, e.progress.done) for e in progress] == [
         ('study', RUN, 2)]
     assert isinstance(progress[0], ProgressChanged)
-    orders = [e.run.order for e in events if isinstance(e, RunChanged)]
+    orders = [
+        e.run.order if isinstance(e, RunChanged) else e.order
+        for e in events]
     assert orders == sorted(set(orders))
 
 
@@ -179,6 +181,36 @@ def test_a_run_that_was_going_is_told_as_its_project_is_asked_for(root):
         return events[0], run
     event, run = asyncio.run(main())
     assert event == RunChanged(run=run)
+
+
+def test_a_run_that_can_no_longer_be_read_is_told(root):
+    folder = pathlib.Path(root, RUN)
+
+    async def act(server, events):
+        # Not one that never could be: it can wait in another server
+        other = pathlib.Path(root, 'study/runs/disk/2')
+        other.mkdir(parents=True)
+        await asyncio.sleep(0.2)
+        assert events == []
+        assert len((await server.runs.of('study')).runs) == 1
+        other.rmdir()
+        gone = await told(events, 1)
+        assert gone.type == 'run-deleted'
+        events.clear()
+        with write_fit(folder):
+            begun = await told(events, 1)
+            written = (folder / 'gbkfit.json').read_text(encoding='utf-8')
+            (folder / 'gbkfit.json').write_text('{')
+            broken = await told(events, 2)
+            assert broken.run.state == 'unreadable'
+            assert broken.run.order > begun.run.order
+            assert (await server.runs.of('study')).runs == (broken.run,)
+            assert server.snapshot(()).runs == ()
+            (folder / 'gbkfit.json').write_text(written, encoding='utf-8')
+            again = await told(events, 3)
+            assert again.run.state == 'running'
+            assert server.snapshot(()).runs == (again.run,)
+    scenario(root, act)
 
 
 def test_a_run_removed_by_hand_is_gone(root):

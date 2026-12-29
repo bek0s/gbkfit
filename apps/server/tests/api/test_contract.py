@@ -44,6 +44,23 @@ def test_the_contract_says_what_each_body_is_as_openapi_does():
                     assert content['schema'], path
 
 
+def test_each_event_has_an_order_or_what_it_tells_has():
+    schemas = openapi()['components']['schemas']
+
+    def shape_of(schema):
+        return schemas[schema['$ref'].rsplit('/', 1)[-1]]
+
+    def is_ordered(shape):
+        if 'oneOf' in shape:
+            return all(is_ordered(shape_of(one)) for one in shape['oneOf'])
+        return 'order' in shape['required']
+    for event in schemas['ServerEvent']['oneOf']:
+        shape = shape_of(event)
+        assert is_ordered(shape) or any(
+            is_ordered(shape_of(told)) for told in shape['properties'].values()
+            if '$ref' in told), event
+
+
 def test_what_is_sent_is_closed_and_an_answer_can_have_more():
     schemas = openapi()['components']['schemas']
 

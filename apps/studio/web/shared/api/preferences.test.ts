@@ -6,7 +6,12 @@ vi.mock('./client', () => ({ call: vi.fn() }));
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 const theme = () => preference('theme', isText, 'none');
-const answer = (values: Record<string, unknown>) => ({ values, file: 'preferences.json' });
+let changes = 0;
+const answer = (values: Record<string, unknown>, order = changes) => ({
+  values,
+  order,
+  file: 'preferences.json',
+});
 
 // A server that keeps preferences; each change waits for what lets it go on, or fails
 function serving(kept: Record<string, unknown>) {
@@ -17,6 +22,7 @@ function serving(kept: Record<string, unknown>) {
       waiting.push((error) => {
         if (error) return reject(error);
         Object.assign(kept, given.body);
+        changes += 1;
         resolve(answer({ ...kept }));
       });
     });
@@ -44,4 +50,16 @@ it('what the server has counts once the last change is answered, in whatever ord
   expect(theme()).toBe('third');
   waiting[0]();
   await vi.waitFor(() => expect(theme()).toBe('second'));
+});
+
+it('what is told late does not undo what was set after it', async () => {
+  const waiting = serving({ theme: 'first' });
+  await loadPreferences();
+  const before = changes;
+  setPreference('theme', 'second');
+  waiting[0]();
+  await vi.waitFor(() => expect(call).toHaveBeenLastCalledWith('get', '/preferences'));
+  await Promise.resolve();
+  preferencesChanged(answer({ theme: 'first' }, before));
+  expect(theme()).toBe('second');
 });

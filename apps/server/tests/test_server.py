@@ -42,4 +42,5 @@ def test_the_clients_hear_of_a_write_whichever_thread_did_it(
         return heard[0], server.overviews.read('study').revision
 
     event, revision = asyncio.run(run())
-    assert event == ProjectChanged(project='study', revision=revision)
+    assert event == ProjectChanged(
+        project='study', revision=revision, order=event.order)

@@ -15,7 +15,7 @@ from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.preferences import PreferenceValues
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
-from gbkfit_server.workspace.changes import ProjectChanged, RenamedPiece
+from gbkfit_server.workspace.changes import ProjectChange, RenamedPiece
 from gbkfit_server.workspace.data import (
     delete_data,
     import_data,
@@ -214,10 +214,10 @@ def test_each_write_in_a_project_tells_its_revision(root):
         return changes
 
     def now(project='study', **how):
-        return ProjectChanged(
+        return ProjectChange(
             project=project, revision=overviews.read(project).revision, **how)
 
-    gone = ProjectChanged(project='study', revision=None)
+    gone = ProjectChange(project='study', revision=None)
 
     write_notes(workspace, 'study', 'notes', ANY)
     assert heard() == [now()]

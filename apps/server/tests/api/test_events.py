@@ -40,7 +40,8 @@ def test_a_stream_begins_with_all_that_its_events_change(
         first = await told.get()
         server.events.publish(PreferencesChanged(
             preferences=Preferences(
-                file='', values=PreferenceValues(theme='clay'))))
+                file='', order=server.events.count(),
+                values=PreferenceValues(theme='clay'))))
         second = await told.get()
         server.events.close()
         await following
@@ -54,7 +55,8 @@ def test_a_stream_begins_with_all_that_its_events_change(
     assert first['renders'] == []
     assert first['preferences']['values'] == dict(pictures=None)
     assert second == dict(type='preferences', preferences=dict(
-        file='', values=dict(pictures=None, theme='clay')))
+        file='', order=first['order'] + 1,
+        values=dict(pictures=None, theme='clay')))
 
 
 def test_preferences_that_cannot_be_read_leave_the_stream(

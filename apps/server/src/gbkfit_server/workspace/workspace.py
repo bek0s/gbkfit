@@ -21,7 +21,7 @@ from gbkfit_server.errors import (
     WrongState,
 )
 
-from .changes import ProjectChanged, RenamedPiece
+from .changes import ProjectChange, RenamedPiece
 from .names import is_searched, run_name_of
 from .revisions import project_revision
 
@@ -52,7 +52,7 @@ class Workspace:
 
     def __init__(
             self, root: str,
-            changed: Callable[[ProjectChanged], None] | None = None):
+            changed: Callable[[ProjectChange], None] | None = None):
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
@@ -256,13 +256,13 @@ class Workspace:
         """
         Tell that the project of a folder (absolute) changed, came there
         from another folder, had a piece renamed, or is gone (see
-        ProjectChanged).
+        ProjectChange).
         """
         revision = project_revision(folder)
         if folder in self._writing:
             self._writing[folder] = revision
         if self._changed is not None:
-            self._changed(ProjectChanged(
+            self._changed(ProjectChange(
                 project=self.relative(folder), revision=revision,
                 moved_from=None if moved_from is None
                 else self.relative(moved_from),

@@ -138,6 +138,7 @@ describe('the list of the runs of a project', () => {
       type: 'progress',
       project,
       run: `${project}/runs/disk/1`,
+      order: 4,
       progress: progress(4),
     });
     expect(shown()?.order).toBe(3);
@@ -148,7 +149,13 @@ describe('the list of the runs of a project', () => {
     const run = `${project}/runs/disk/1`;
     const key = ['run', run, 'progress', 1];
     const told = (done: number) =>
-      runProgressed(client, { type: 'progress', project, run, progress: progress(done) });
+      runProgressed(client, {
+        type: 'progress',
+        project,
+        run,
+        order: 1 + done,
+        progress: progress(done),
+      });
     client.setQueryData(runsQuery(project).queryKey, { order: 1, runs: [running(project, 1, 1)] });
     client.setQueryData(key, { points: [], best: null });
     told(1);

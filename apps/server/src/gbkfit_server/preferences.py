@@ -15,6 +15,7 @@ from pydantic import ConfigDict, ValidationError
 
 from gbkfit_server.describe.devices import check_device
 from gbkfit_server.errors import Invalid
+from gbkfit_server.events import Publisher
 from gbkfit_server.model import DeviceDriver, Model
 from gbkfit_server.workspace.text_files import write_text
 
@@ -51,6 +52,8 @@ class Preferences(Model):
     """The preferences of the user of the pages."""
     file: str
     """Where they are kept: the same for every folder served."""
+    order: int
+    """Raised as they change."""
     values: PreferenceValues
 
 
@@ -77,15 +80,13 @@ class PreferencesFile:
 
     Parameters
     ----------
-    folder : str or Path, optional
-        The folder of the file; by default that of the user
-        (see user_folder).
-
+    events : Publisher
+        Where the clients are told of those that are set.
     """
 
-    def __init__(self, folder: str | Path | None = None):
-        self._path = Path(folder if folder is not None else user_folder()) \
-            / _FILE
+    def __init__(self, events: Publisher[PreferencesChanged]):
+        self._events = events
+        self._path = user_folder() / _FILE
 
     def read(self) -> Preferences:
         """
@@ -97,12 +98,14 @@ class PreferencesFile:
             If the file is not one of preferences (e.g. edited by hand):
             it is kept, for the user to mend or delete.
         """
+        # Before the file is read: what is set meanwhile has a higher
+        order = self._events.order
         try:
             text = self._path.read_text(encoding='utf-8')
         except FileNotFoundError:
-            return self._of(PreferenceValues())
+            return self._of(PreferenceValues(), order)
         try:
-            return self._of(PreferenceValues.model_validate_json(text))
+            return self._of(PreferenceValues.model_validate_json(text), order)
         except ValidationError as e:
             problems = '; '.join(
                 ': '.join(map(str, (*each['loc'], each['msg'])))
@@ -114,7 +117,8 @@ class PreferencesFile:
     async def update(self, changes: PreferenceValues) -> Preferences:
         """
         Set the preferences that are given (None: remove it), keeping
-        the others; return them all.
+        the others; tell the clients, and return them all. It is called
+        in the event loop.
 
         Raises
         ------
@@ -134,8 +138,11 @@ class PreferencesFile:
         write_text(
             self._path,
             json.dumps(values, indent=2, ensure_ascii=False) + '\n')
-        return self._of(PreferenceValues(**values))
+        preferences = self._of(
+            PreferenceValues(**values), self._events.count())
+        self._events.publish(PreferencesChanged(preferences=preferences))
+        return preferences
 
-    def _of(self, values: PreferenceValues) -> Preferences:
+    def _of(self, values: PreferenceValues, order: int) -> Preferences:
         """Return the preferences of some values, in the file."""
-        return Preferences(file=str(self._path), values=values)
+        return Preferences(file=str(self._path), order=order, values=values)

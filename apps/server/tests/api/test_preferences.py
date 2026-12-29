@@ -3,7 +3,8 @@
 def test_the_preferences_of_the_user_are_set_and_read(client, user_home):
     info = client.get('/api/v1/preferences').json()
     assert info == dict(
-        file=str(user_home / 'preferences.json'), values=dict(pictures=None))
+        file=str(user_home / 'preferences.json'), order=info['order'],
+        values=dict(pictures=None))
     response = client.patch(
         '/api/v1/preferences', json={'theme': 'clay', 'colour-map': dict(
             map='viridis', inverted=False)})
@@ -33,6 +34,9 @@ def test_the_clients_are_told_of_preferences_set(
     monkeypatch.setattr(
         server.events, 'publish',
         lambda event: told.append(event.model_dump()))
+    before = client.get('/api/v1/preferences').json()
     preferences = client.patch(
         '/api/v1/preferences', json=dict(theme='clay')).json()
     assert told == [dict(type='preferences', preferences=preferences)]
+    assert preferences['order'] > before['order']
+    assert client.get('/api/v1/preferences').json() == preferences

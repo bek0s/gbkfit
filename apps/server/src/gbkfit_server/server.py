@@ -55,7 +55,7 @@ from gbkfit_server.runs.preparations import (
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Thumbnails
-from gbkfit_server.workspace.changes import ProjectChanged
+from gbkfit_server.workspace.changes import ProjectChange, ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -92,6 +92,8 @@ class ServerIdentity(Model):
 class Snapshot(Model):
     """The first event of a connection: all that the others change."""
     type: Literal['snapshot'] = 'snapshot'
+    order: int
+    """What is told next has a higher one."""
     server: ServerIdentity
     renders: tuple[Render, ...]
     preparations: tuple[Preparation, ...]
@@ -122,9 +124,6 @@ class Server:
         The folder (see Workspace).
     executor : Executor
         What runs the fits and the preparations.
-    preferences : PreferencesFile, optional
-        The preferences of the user; by default those in their folder
-        (see PreferencesFile).
     renders : Renderer, optional
         What renders; by default a pool of workers (see RenderPool), on
         the device that the user prefers.
@@ -154,7 +153,6 @@ class Server:
 
     def __init__(
             self, root: str, executor: Executor,
-            preferences: PreferencesFile | None = None,
             renders: Renderer | None = None,
             limits: Limits = Limits()
     ):
@@ -168,8 +166,7 @@ class Server:
         self.jobs = Jobs(self.workspace)
         self.preparations = Preparations(
             self.workspace, executor, self.events, self.jobs)
-        self.preferences = preferences if preferences is not None \
-            else PreferencesFile()
+        self.preferences = PreferencesFile(self.events)
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
                 self.workspace, self.events, self._renders_driver,
@@ -215,7 +212,8 @@ class Server:
         except Invalid:
             preferences = None
         return Snapshot(
-            server=self.identity(pages), renders=self.renders.running(),
+            order=self.events.order, server=self.identity(pages),
+            renders=self.renders.running(),
             preparations=self.preparations.all(),
             runs=self.runs.going_and_ended(), preferences=preferences)
 
@@ -256,18 +254,19 @@ class Server:
         self.events.close()
         self.renders.close()
 
-    def _project_changed(self, event: ProjectChanged) -> None:
+    def _project_changed(self, change: ProjectChange) -> None:
         """
         Tell the clients that a project was written in, whichever thread
         did.
         """
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(self._tell_of_project, event)
+            self._loop.call_soon_threadsafe(self._tell_of_project, change)
 
-    def _tell_of_project(self, event: ProjectChanged) -> None:
+    def _tell_of_project(self, change: ProjectChange) -> None:
         """Tell the clients that a project was written in."""
-        self.preparations.follow(event)
-        self.events.publish(event)
+        self.preparations.follow(change)
+        self.events.publish(
+            ProjectChanged(order=self.events.count(), **dict(change)))
 
     async def _release(self) -> None:
         """Release what nothing uses."""

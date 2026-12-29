@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EndedRun, Render, Run, RunningRun, Snapshot } from '@/shared/api/contract';
+import type { AnyRun, EndedRun, Render, Run, RunningRun, Snapshot } from '@/shared/api/contract';
 import { after } from './snapshot';
 
 const render = (id: string, order: number, more: Partial<Render> = {}): Render => ({
@@ -14,6 +14,7 @@ const render = (id: string, order: number, more: Partial<Render> = {}): Render =
 
 const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
   type: 'snapshot',
+  order: 0,
   server: {
     name: 'gbkfit-server',
     version: '1',
@@ -24,7 +25,7 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
   renders: [],
   preparations: [],
   runs: [],
-  preferences: { file: '', values: {} },
+  preferences: { file: '', order: 0, values: {} },
   ...more,
 });
 
@@ -82,7 +83,7 @@ describe('a snapshot after an event', () => {
     expect(ended?.renders.map(({ id }) => id)).toEqual(['b', 'c']);
   });
 
-  const runsAfter = (runs: Run[], ...changed: Run[]) =>
+  const runsAfter = (runs: Run[], ...changed: AnyRun[]) =>
     changed
       .reduce<Snapshot | null>((now, run) => after(now, { type: 'run', run }), snapshot({ runs }))
       ?.runs.map(({ number, state }) => [number, state]);
@@ -108,9 +109,13 @@ describe('a snapshot after an event', () => {
     expect(runsAfter([running(1)], complete(5))).toEqual([[1, 'running']]);
   });
 
-  it('has no run that is deleted', () => {
+  it('has no run that is deleted, or can no longer be read', () => {
     const before = snapshot({ runs: [complete(1), complete(2)] });
-    const { run, project } = place(1);
+    const { run, project, setup, number, order } = place(1);
+    const problem = 'its gbkfit.json cannot be read';
+    expect(
+      runsAfter(before.runs, { state: 'unreadable', run, project, setup, number, order, problem }),
+    ).toEqual([[2, 'complete']]);
     expect(after(before, { type: 'run-deleted', project, run, order: 9 })?.runs).toEqual([
       complete(2),
     ]);

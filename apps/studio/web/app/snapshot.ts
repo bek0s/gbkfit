@@ -2,7 +2,7 @@
 // the tabs of Studio; and all that the events change, as they tell it: the
 // snapshot that every connection begins with, and what each changes in it.
 import { isGoing, withProgress } from '@/entities/run/states';
-import type { Run, ServerEvent, Snapshot } from '@/shared/api/contract';
+import type { AnyRun, Run, ServerEvent, Snapshot } from '@/shared/api/contract';
 
 // How the connection is: connected; disconnected, if the server cannot be
 // reached; or refused, if it does not take the token (it started again,
@@ -53,8 +53,10 @@ function withOne<T extends { id: string }>(all: T[], one: T, isKept: boolean): T
 const ENDED = 8;
 
 // The runs with one of them as it is now: in its place, or at the end if it
-// is new, began again, or ended, of which the oldest then goes
-function withRun(runs: Run[], run: Run): Run[] {
+// is new, began again, or ended, of which the oldest then goes; and without
+// one that cannot be read
+function withRun(runs: Run[], run: AnyRun): Run[] {
+  if (run.state === 'unreadable') return runs.filter((one) => one.run !== run.run);
   const before = runs.find((one) => one.run === run.run);
   // (one of long ago, whose files changed)
   if (before === undefined && !isGoing(run)) return runs;

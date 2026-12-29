@@ -36,7 +36,7 @@ from gbkfit_server.errors import (
 )
 from gbkfit_server.events import Publisher
 from gbkfit_server.model import Model, Options, Problem, Time, now
-from gbkfit_server.workspace.changes import ProjectChanged
+from gbkfit_server.workspace.changes import ProjectChange
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -274,18 +274,19 @@ class Preparations:
             self._remove(work)
         return work.known
 
-    def follow(self, event: ProjectChanged) -> None:
+    def follow(self, change: ProjectChange) -> None:
         """Have the preparations of a project move, or go, with it."""
         def moved(file: str) -> str:
-            return event.project + file.removeprefix(str(event.moved_from))
+            return change.project + file.removeprefix(str(change.moved_from))
 
         for work in self._works.values():
             known = work.known
-            if known.project == event.moved_from:
+            if known.project == change.moved_from:
                 self._change(
-                    work, project=event.project, files=tuple(
+                    work, project=change.project, files=tuple(
                         files.with_paths(moved) for files in known.files))
-            elif known.project == event.project and event.revision is None \
+            elif known.project == change.project \
+                    and change.revision is None \
                     and work.written is not None:
                 work.written = None
                 self._change(work, files=())

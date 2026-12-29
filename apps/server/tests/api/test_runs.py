@@ -197,7 +197,7 @@ def test_the_list_says_what_each_run_is(client, root):
     assert first['statistics'] is None and first['warnings'] == []
     assert second == dict(
         state='unreadable', run='study/runs/disk/2', project='study',
-        setup='disk', number=2,
+        setup='disk', number=2, order=second['order'],
         problem="it never started, or failed before it wrote anything")
     assert third['state'] == 'unreadable' and third['setup'] == 'thin/disk'
     assert third['problem'].startswith('its gbkfit.json cannot be read: ')

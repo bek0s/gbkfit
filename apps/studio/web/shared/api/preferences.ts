@@ -22,6 +22,8 @@ let status: { file: string | null; problem: string | null } = { file: null, prob
 // tells is older than what the page has; and why one of them failed)
 let sending = 0;
 let failure: string | null = null;
+// (that of the newest told: an answer and an event can cross)
+let order = 0;
 const followers = new Set<() => void>();
 
 function take(next: Values, file: string | null = status.file): void {
@@ -49,7 +51,9 @@ export async function loadPreferences(): Promise<void> {
 
 // The preferences as the server tells they changed (see app/stream.ts)
 export function preferencesChanged(next: Preferences): void {
-  if (sending === 0) take(next.values, next.file);
+  if (sending > 0 || next.order < order) return;
+  order = next.order;
+  take(next.values, next.file);
 }
 
 // Set a preference (null: not set), and send it to the server. As the last of

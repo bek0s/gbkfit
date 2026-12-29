@@ -115,6 +115,8 @@ class UnreadableRun(Model):
     project: str
     setup: str
     number: int
+    order: int
+    """Raised as this changes; it never goes back."""
     problem: str
     """Why, e.g. that it never started."""
 
@@ -151,9 +153,12 @@ class RunStop(Model):
 
 
 class RunChanged(Model):
-    """The state or the files of a run changed, or it is new."""
+    """
+    The state or the files of a run changed, or it is new; one that
+    cannot be read is told if it could be before.
+    """
     type: Literal['run'] = 'run'
-    run: Run
+    run: AnyRun
 
 
 class RunDeleted(Model):
@@ -165,8 +170,9 @@ class RunDeleted(Model):
 
 
 class ProgressChanged(Model):
-    """A report of a fit; it raises no order."""
+    """A report of a fit; it does not raise the order of its run."""
     type: Literal['progress'] = 'progress'
     project: str
     run: str
+    order: int
     progress: FitProgress

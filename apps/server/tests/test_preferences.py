@@ -6,6 +6,7 @@ import pytest
 
 from gbkfit_server.describe import devices
 from gbkfit_server.errors import Invalid
+from gbkfit_server.events import Events
 from gbkfit_server.model import CardDriver
 from gbkfit_server.preferences import (
     PreferencesFile,
@@ -14,21 +15,25 @@ from gbkfit_server.preferences import (
 )
 
 
+def preferences():
+    """The file of the preferences."""
+    return PreferencesFile(Events())
+
+
 def values():
     """The preferences that are kept, without those that are not set."""
-    return PreferencesFile().read().values.model_dump(exclude_none=True)
+    return preferences().read().values.model_dump(exclude_none=True)
 
 
 def update(**changes):
     """Set preferences, and return those that are kept."""
-    asyncio.run(PreferencesFile().update(PreferenceValues(**changes)))
+    asyncio.run(preferences().update(PreferenceValues(**changes)))
     return values()
 
 
 def test_preferences_are_kept_in_the_folder_of_the_user(user_home):
     assert user_folder() == user_home
-    assert PreferencesFile().read().file == str(
-        user_home / 'preferences.json')
+    assert preferences().read().file == str(user_home / 'preferences.json')
     # None until one is set; the folder is made then
     assert values() == {} and not user_home.exists()
     assert update(theme='clay', scheme='dark') \
