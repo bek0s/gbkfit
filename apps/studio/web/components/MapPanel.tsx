@@ -6,8 +6,9 @@
 // its pixels at its edges, and its colour bar under it. What the pointer is
 // over (its pixel, its place on the sky in arcsec from the reference
 // pixel, as xpos and ypos are measured, and its value) shows in the bar at
-// the foot of the page; the selection, with the statistics of the map in
-// it and a button that clears it, over its corner.
+// the foot of the page, beside the selection, with the statistics of the
+// map in it and a button that clears it (of several maps, that of the last
+// one under the pointer).
 //
 // Its gestures (see MapView): the wheel zooms about the pointer, a drag
 // pans the map zoomed, a drag with the right button stretches its
@@ -28,7 +29,7 @@ import { regionStats, statsText } from './regions';
 import { pixelRatio, skyOf, type SkyFrame } from './sky';
 import { SkyMarks, type Beam } from './SkyMarks';
 import { IconButton } from './ui/basics';
-import { InPlace } from './ui/places';
+import { InPlace, useSelectionPlace } from './ui/places';
 import { FieldTool, ToolButton } from './ui/views';
 
 // The heights of the name over a map, and of the numbers of its pixels and
@@ -193,6 +194,7 @@ export function MapPanel({
   const square = useSquare(UNDER + (title ? OVER : 0) + (numbers ? NUMBERS : 0));
   const [stretch, setStretch] = useStretches(stretchKey);
   const [hover, setHover] = useState<[number, number] | null>(null);
+  const [saysSelection, toFront] = useSelectionPlace(selection !== null);
   const readValues = read ?? values;
   const hovered = (at: [number, number]) => {
     const value = readValues?.[at[1] * nx + at[0]];
@@ -225,6 +227,7 @@ export function MapPanel({
               onWhole={zoom.whole}
               onHover={(at) => {
                 setHover(at);
+                if (at) toFront();
                 onHover?.(at);
               }}
               stretch={stretch}
@@ -234,17 +237,17 @@ export function MapPanel({
             {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} kpcPerArcsec={kpcPerArcsec} />}
             {numbers && <PixelNumbers shown={shown} shape={shape} />}
             {over?.([square.side, square.side], shown)}
-            {selection !== null && (
-              <div className="map-selection">
-                <span>{selectionText(selection, readValues, nx, unit, pixels ? null : frame)}</span>
-                <IconButton label="Clear the selection (Esc)" onClick={() => select(null)}>
-                  <ClearIcon />
-                </IconButton>
-              </div>
-            )}
           </div>
           <ColourBar range={bar ?? range} scale={scale} diverging={diverging} unit={unit} stretch={stretch} onReset={() => setStretch(UNSTRETCHED)} />
         </figure>
+      )}
+      {values && selection !== null && saysSelection && (
+        <InPlace name="selection">
+          <span>{selectionText(selection, readValues, nx, unit, pixels ? null : frame)}</span>
+          <IconButton label="Clear the selection (Esc)" onClick={() => select(null)}>
+            <ClearIcon />
+          </IconButton>
+        </InPlace>
       )}
       {hover !== null && (
         <InPlace name="readout">

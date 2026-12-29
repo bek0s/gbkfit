@@ -97,6 +97,11 @@ h2 { margin: 0; font: var(--text-heading); }
    pointer */
 .status-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px 0 5px; border-top: 1px solid var(--line); background: var(--panel); color: var(--fg2); font: var(--text-label); min-width: 0; }
 .status-activity { height: 21px; gap: 7px; padding: 0 7px; color: inherit; }
+/* (the selection stays in its place as the numbers of the pointer change) */
+.status-selection { display: flex; align-items: center; gap: 4px; min-width: 0; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-selection > span { overflow: hidden; text-overflow: ellipsis; }
+.status-selection .icon { width: 14px; height: 14px; }
+.status-selection:not(:empty) + .status-readout { flex: 0 0 300px; text-align: right; }
 .status-readout { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .activity { max-height: 60vh; overflow: auto; padding: 5px !important; }
 .activity h3 { margin: 0; padding: 7px 9px 3px; font: var(--text-label); color: var(--muted); }
@@ -660,10 +665,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .map-corner::before { content: ""; position: absolute; inset: -7px; }
 .map-corner[data-rising] { cursor: nesw-resize; }
 .map-mark { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-/* (the selection, over the corner of its map) */
-.map-selection { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 12px); display: flex; align-items: center; gap: 4px; padding: 1px 2px 1px 8px; border-radius: 5px; background: color-mix(in srgb, var(--bg) 88%, transparent); font: var(--text-data-small); color: var(--fg); }
-.map-selection > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-selection .icon { width: 14px; height: 14px; }
 /* (a colour bar: thin, round values under it, its unit at its end) */
 .colour-bar { display: flex; align-items: flex-start; gap: 7px; height: 28px; padding-top: 8px; font: var(--text-tick); color: var(--fg2); }
 .colour-scale { position: relative; flex: 1; min-width: 0; }

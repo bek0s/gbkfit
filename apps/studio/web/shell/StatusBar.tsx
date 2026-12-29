@@ -2,9 +2,9 @@
 // opens it, with what stops it (the renders that run long, see the server's
 // RenderPool; the runs, whoever started them, see its RunWatch; and the
 // jobs without a run yet, or of none: preparations of data), and what ended
-// last; at its right what is under the pointer (put there by the picture it
-// is on, see InPlace). Previews of preparations that were not kept are left
-// out.
+// last; at its right the selection of a map and what is under the pointer
+// (put there by the picture they are on, see InPlace). Previews of
+// preparations that were not kept are left out.
 import type { ReactNode } from 'react';
 import type { components } from '../api/schema';
 import { useCancelRender, useJobs, useProject, useRenders, useRunning, useStopJob, useStopRun } from '../api/queries';
@@ -94,6 +94,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
           );
         }}
       </DropPanel>
+      <Place name="selection" className="status-selection" />
       <Place name="readout" className="status-readout" />
     </footer>
   );
