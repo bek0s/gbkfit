@@ -314,6 +314,19 @@ def test_a_setup_is_evaluated_at_its_starts(client, disk):
         assert info['items'][0]['shape'] == [12, 16]
 
 
+def test_a_setup_with_an_error_says_it_in_plain_words(client, disk):
+    disk['params'] = dict(properties=dict(ypos=0))
+    said = []
+    for path, body in (
+            ('evaluations', dict(of=setup_of(disk))),
+            ('views/setup-curves', dict(
+                path='study/setups/disk.yaml', setup=disk))):
+        response = client.post(f'/api/v1/{path}', json=body)
+        assert response.status_code == 422
+        said.append(response.json()['detail'])
+    assert said == ['xpos: no value; give it one'] * 2
+
+
 def test_a_setup_gives_the_warnings_of_its_evaluation(client, root, disk):
     # Those of the setup itself (of data without errors) are its own
     # problems; that the galaxy is out of the field is one of these

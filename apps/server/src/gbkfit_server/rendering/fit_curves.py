@@ -12,7 +12,6 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 import gbkfit.outputs
-import gbkfit.setup
 from gbkfit.fitting import weighted_quantiles
 from gbkfit.model import Galaxy, GalaxyFunctions
 from gbkfit.params import ParamEvaluationError, ParamSpace
@@ -27,6 +26,7 @@ from .curves import (
     finite_list,
     mass_scales_of,
 )
+from .fitted import described_setup
 from .request import file_title
 from .setup import current_texts, setup_texts
 
@@ -162,13 +162,7 @@ def _fit_curves(
     and the errors of the scales of its mass.
     """
     tell('setting up')
-    description = gbkfit.setup.describe(filename, texts)
-    errors = [p for p in description.problems if p.severity == 'error']
-    if errors:
-        raise Invalid(str(errors[0]))
-    group, space = description.group, description.params
-    if group is None or space is None:
-        raise Invalid("the setup has no galaxies and observations")
+    _, group, space = described_setup(filename, texts)
     if not 0 <= galaxy < len(group.galaxies()):
         raise Invalid(f"the setup has no galaxy {galaxy}")
     model, mapping = group.galaxies()[galaxy], group.mappings()[galaxy]

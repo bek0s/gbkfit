@@ -16,7 +16,8 @@ import gbkfit.setup
 from gbkfit.config import paths_relative_to
 from gbkfit.observation import ObservationGroup
 from gbkfit.outputs import Output
-from gbkfit_server.errors import Invalid, input_errors
+from gbkfit.params import ParamSpace
+from gbkfit_server.errors import Invalid, input_errors, plain_message
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.parts import part_model, parts_of
 from gbkfit_server.scene.placement import (
@@ -40,9 +41,32 @@ from .notes import NotedWarnings
 
 
 __all__ = [
+    'described_setup',
     'evaluate_setup',
     'evaluated_setup'
 ]
+
+
+def described_setup(
+        filename: str, texts: Mapping[str, str] | None
+) -> tuple[gbkfit.setup.Description, ObservationGroup, ParamSpace]:
+    """
+    Return the description of a setup (see gbkfit.setup.describe) that
+    can be evaluated, with its galaxies and observations and its
+    parameters.
+
+    Raises
+    ------
+    Invalid
+        If it has an error, the first of which it is.
+    """
+    description = gbkfit.setup.describe(filename, texts)
+    for problem in description.problems:
+        if problem.severity == 'error':
+            raise Invalid(plain_message(str(problem)))
+    if description.group is None or description.params is None:
+        raise Invalid("the setup has no galaxies and observations")
+    return description, description.group, description.params
 
 
 @contextlib.contextmanager
@@ -78,13 +102,7 @@ def evaluated_setup(
     """
     context.tell('setting up')
     with input_errors():
-        description = gbkfit.setup.describe(filename, texts)
-        errors = [p for p in description.problems if p.severity == 'error']
-        if errors:
-            raise Invalid(str(errors[0]))
-        group, space = description.group, description.params
-        if group is None or space is None:
-            raise Invalid("the setup has no galaxies and observations")
+        description, group, space = described_setup(filename, texts)
         if not 0 <= observation < group.nobservations():
             raise Invalid(f"the setup has no observation {observation}")
         with NotedWarnings(notes):
