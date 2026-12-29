@@ -13,7 +13,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { noiseOf, objectAt, pairOf } from '@/entities/observation/observationOptions';
+import { noiseOf } from '@/entities/observation/noiseText';
 import { useNoiseDescription, useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
@@ -36,7 +36,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import { FROM_DATA } from '@/features/options/option';
 import type { LsfDescription, PsfDescription } from '@/shared/api/contract';
-import { isObject, type Options } from '@/shared/lib/options';
+import { isObject, objectAt, pairOf, type Options } from '@/shared/lib/options';
 import type { Problem } from '@/shared/lib/problems';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';

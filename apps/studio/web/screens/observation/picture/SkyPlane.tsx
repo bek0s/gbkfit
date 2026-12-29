@@ -7,11 +7,10 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import type { Ellipse } from '@/entities/observation/observationOptions';
 import { rgb, useRamp } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
-import { offsetText, skyText } from '@/shared/lib/sky';
+import { offsetText, skyText, type Ellipse } from '@/shared/lib/sky';
 import { snap } from '@/shared/lib/values';
 import { setInk } from '@/shared/map/ink';
 import { paintRaster } from '@/shared/map/paint';

@@ -1,12 +1,7 @@
 import { propertiesOf, type Schema } from '@/entities/library/schema';
-import {
-  givenCount,
-  MATCHING_KEYS,
-  objectAt,
-  withPath,
-} from '@/entities/observation/observationOptions';
+import { MATCHING_KEYS } from '@/entities/observation/sections';
 import { OptionRow } from '@/features/options/OptionRow';
-import { withKey, type Options } from '@/shared/lib/options';
+import { givenCount, objectAt, withKey, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -49,6 +44,10 @@ export function MatchingRows({
     (others > 0 || typeof options.unit !== 'string') && countText(others),
   ];
   const offsets = objectAt(options, 'offsets');
+  const setOffset = (key: string, value: unknown) => {
+    const next = withKey(offsets, key, value);
+    onChange(withKey(options, 'offsets', Object.keys(next).length > 0 ? next : undefined));
+  };
   const canOffset = (key: string) => key !== 'velocity' || 'spectral' in properties;
   return (
     <MoreRows id="ob-matching" title="Matching the data" summary={parts.filter(Boolean).join(', ')}>
@@ -63,7 +62,7 @@ export function MatchingRows({
                 node={{ type: 'boolean', default: false, description: offset.description }}
                 value={offsets[offset.key]}
                 path={['offsets', offset.key]}
-                onChange={(value) => onChange(withPath(options, ['offsets', offset.key], value))}
+                onChange={(value) => setOffset(offset.key, value)}
               />
             ))}
           </ProblemField>

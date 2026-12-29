@@ -12,13 +12,16 @@ export interface SkyFrame {
   rota: number;
 }
 
-// The beam of the data, the PSF of a radio map
-export interface Beam {
-  // Its FWHM along its axes (arcsec), and the position angle of the major one
-  // (degrees, from north to east)
+// The ellipse of a PSF or a beam at half its maximum: its FWHM along its axes (arcsec), and
+// the position angle of the major one (degrees, from north to east)
+export interface Ellipse {
   major: number;
   minor: number;
   angle: number;
+}
+
+// The beam of the data, the PSF of a radio map
+export interface Beam extends Ellipse {
   // What it is called, if not a beam
   name?: string;
 }

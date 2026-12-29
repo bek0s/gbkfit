@@ -1,17 +1,12 @@
 import type { ReactNode } from 'react';
 import { propertiesOf, type Schema } from '@/entities/library/schema';
-import {
-  givenCount,
-  OWN_SECTIONS,
-  PLACE_KEYS,
-  samplingKeys,
-} from '@/entities/observation/observationOptions';
+import { OWN_SECTIONS, PLACE_KEYS, samplingKeys } from '@/entities/observation/sections';
 import { useOptionsScope } from '@/features/options/context';
 import { FROM_DATA } from '@/features/options/option';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import type { Sampling, SkyField } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
-import { withKey, type Options } from '@/shared/lib/options';
+import { givenCount, withKey, type Options } from '@/shared/lib/options';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

@@ -16,14 +16,13 @@
 // and says why beside its name, so that nothing moves or flashes, and nothing old
 // passes for new.
 import { useEffect, useMemo, useState } from 'react';
-import type { Ellipse } from '@/entities/observation/observationOptions';
 import { regionName } from '@/entities/observation/regions';
 import { slitSpectra } from '@/entities/observation/slit';
 import { seesLines } from '@/entities/observation/testGalaxy';
 import { LinePick } from '@/features/viewers/LinePick';
 import { significant } from '@/shared/lib/format';
 import type { Options } from '@/shared/lib/options';
-import { nextField } from '@/shared/lib/sky';
+import { nextField, type Ellipse } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { useLasting } from '@/shared/lib/useLasting';

@@ -162,6 +162,17 @@ export function requiredOf(node: Schema | undefined): string[] {
   return (node?.required as string[] | undefined) ?? [];
 }
 
+// Whether a member has an option
+export function hasOption(member: Schema | undefined, key: string): boolean {
+  return key in propertiesOf(member);
+}
+
+// The forms of a schema node (but null), resolved
+export function formsOfNode(node: Schema, defs: Defs): Schema[] {
+  const forms = Array.isArray(node.anyOf) ? (node.anyOf as Schema[]) : [node];
+  return forms.map((form) => resolve(form, defs)).filter((form) => form.type !== 'null');
+}
+
 // The title of an option (the library's, else its key), and what it is,
 // for its tooltip: its description, and its key in the configuration
 export function optionTitle(node: Schema | undefined, key: string): string {

@@ -1,8 +1,8 @@
 // The widths of the parts of an instrument in words, for the titles of their
 // sections.
-import type { Ellipse } from '@/entities/observation/observationOptions';
 import { readable } from '@/shared/lib/format';
 import { isObject } from '@/shared/lib/options';
+import type { Ellipse } from '@/shared/lib/sky';
 
 // The FWHM of a PSF along its axes, one if it is round, and how many pixels of a
 // size (arcsec; null: not known) it spans

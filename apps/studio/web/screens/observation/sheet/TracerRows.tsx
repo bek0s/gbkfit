@@ -7,7 +7,7 @@ import {
   typesOf,
   type Schema,
 } from '@/entities/library/schema';
-import { familyTypesOf } from '@/entities/observation/observationOptions';
+import { familyTypesOf } from '@/entities/observation/kinds';
 import { BandRows } from '@/features/options/Bands';
 import { useOptionsScope } from '@/features/options/context';
 import { OptionRow } from '@/features/options/OptionRow';

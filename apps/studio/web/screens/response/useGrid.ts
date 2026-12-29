@@ -5,10 +5,10 @@ import { useDataFile } from '@/entities/dataset/files';
 import { kindOfType } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { objectAt, textAt } from '@/entities/observation/observationOptions';
 import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import type { DopplerConvention, Medium, Reading, SpectralKind } from '@/shared/api/contract';
+import { objectAt, textAt } from '@/shared/lib/options';
 import { GRID_WORDS, type Family, type GridSource, type Step } from './drawnOn';
 
 export interface Grid {

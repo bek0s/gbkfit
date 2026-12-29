@@ -1,53 +1,5 @@
 import { expect, test } from 'vitest';
-import {
-  kindLine,
-  likeDataset,
-  retypedObservation,
-  withPath,
-  withSampling,
-} from './observationOptions';
-import { seesLines, testGalaxy } from './testGalaxy';
-
-test('a kind is said in the first clause of its description', () => {
-  expect(kindLine('Spectra on a grid of pixels: a spectral cube of the model. More.')).toBe(
-    'Spectra on a grid of pixels',
-  );
-  expect(kindLine('Interferometric visibilities. Their transform.')).toBe(
-    'Interferometric visibilities',
-  );
-  expect(kindLine(undefined)).toBe('');
-});
-
-test('the test galaxy has the light that the observation sees', () => {
-  expect(seesLines({ type: 'pixel_spectra' })).toBe(true);
-  expect(seesLines({ type: 'pixel_moments', tracer: { type: 'losvd' } })).toBe(false);
-  expect(seesLines({ type: 'pixel_brightness' })).toBe(false);
-  expect(seesLines({ type: 'pixel_brightness', tracer: { type: 'lines' } })).toBe(true);
-});
-
-test('the test galaxy is placed where it is asked to be', () => {
-  const { options, properties } = testGalaxy(
-    { inclination: 60, angle: 40, size: 50, rotation: 150 },
-    [1083, -741],
-    428,
-    true,
-  );
-  expect(properties).toMatchObject({
-    disk_xpos: 1083,
-    disk_ypos: -741,
-    disk_vsys: 428,
-    disk_incl: 60,
-    disk_posa: 40,
-    disk_rpt_s: 50,
-    disk_vpt_vt: 150,
-  });
-  const [disk] = options.components as Record<string, unknown>[];
-  expect(disk.type).toBe('line_thin_disk');
-  expect(
-    testGalaxy({ inclination: 0, angle: 0, size: 1, rotation: 0 }, [0, 0], 0, false).options
-      .components,
-  ).toMatchObject([{ type: 'continuum_thin_disk' }]);
-});
+import { likeDataset, retypedObservation, withSampling } from './otherKind';
 
 test('another kind keeps the options it takes alike', () => {
   // (the pixels of a cube and an image alike, a slit's one; the PSF of
@@ -126,11 +78,6 @@ test('another kind keeps the options it takes alike', () => {
     type: 'slit_spectra',
     slit_width: 1,
   });
-});
-
-test('options are set at a path, and emptied ones removed', () => {
-  expect(withPath({}, ['offsets', 'position'], true)).toEqual({ offsets: { position: true } });
-  expect(withPath({ offsets: { position: true } }, ['offsets', 'position'], undefined)).toEqual({});
 });
 
 test('the sampling of a dataset replaces that of an observation, and nothing else', () => {

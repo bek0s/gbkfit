@@ -1,7 +1,7 @@
-import { optionAbout, propertiesOf, type Schema } from '@/entities/library/schema';
-import { ACCURACY_KEYS, givenCount, hasOption } from '@/entities/observation/observationOptions';
+import { hasOption, optionAbout, propertiesOf, type Schema } from '@/entities/library/schema';
+import { ACCURACY_KEYS } from '@/entities/observation/sections';
 import { OptionRows } from '@/features/options/OptionRow';
-import { withKey, type Options } from '@/shared/lib/options';
+import { givenCount, withKey, type Options } from '@/shared/lib/options';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Row, RowGroup } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';

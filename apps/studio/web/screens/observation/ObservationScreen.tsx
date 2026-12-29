@@ -11,29 +11,33 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { datasetSamplingQuery, useDatasetSampling } from '@/entities/dataset/queries';
-import { memberOf, propertiesOf, resolve, titleOf, type Defs } from '@/entities/library/schema';
-import { go, useProjectPath } from '@/entities/location/place';
 import {
-  ellipseOf,
   hasOption,
-  instrumentParts,
-  likeDataset,
-  objectAt,
-  textAt,
-  withSampling,
-} from '@/entities/observation/observationOptions';
+  memberOf,
+  propertiesOf,
+  resolve,
+  titleOf,
+  type Defs,
+} from '@/entities/library/schema';
+import { go, useProjectPath } from '@/entities/location/place';
+import { instrumentParts } from '@/entities/observation/kinds';
+import { likeDataset, withSampling } from '@/entities/observation/otherKind';
 import { useObservationDescription } from '@/entities/observation/queries';
+import { otherKeys } from '@/entities/observation/sections';
 import { usePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDrawing } from '@/entities/response/queries';
+import { ellipseOf } from '@/entities/response/widths';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
+import { OptionRows } from '@/features/options/OptionRow';
 import type { Piece } from '@/shared/api/contract';
-import { isObject, withKey, type Options } from '@/shared/lib/options';
+import { isObject, objectAt, textAt, withKey, type Options } from '@/shared/lib/options';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { KMS } from '@/shared/lib/units';
+import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
@@ -235,6 +239,17 @@ export function ObservationScreen({ name }: { name: string }) {
                         noise={readOf(noiseQuery)}
                         onChange={set}
                       />
+                      {otherKeys(member).length > 0 && (
+                        <Section id="ob-others" title="Other options">
+                          <OptionRows
+                            node={member}
+                            keys={otherKeys(member)}
+                            value={options}
+                            path={[]}
+                            onChange={set}
+                          />
+                        </Section>
+                      )}
                     </>
                   )}
                 </Sheet>

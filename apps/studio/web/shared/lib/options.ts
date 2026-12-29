@@ -13,6 +13,29 @@ export function asList(value: unknown): Options[] {
   return isObject(value) ? [value] : [];
 }
 
+// An option as an object of options (none: an empty one), and as a text (null: it is none)
+export function objectAt(options: Options, key: string): Options {
+  const value = options[key];
+  return isObject(value) ? value : {};
+}
+
+export function textAt(options: Options, key: string): string | null {
+  const value = options[key];
+  return typeof value === 'string' ? value : null;
+}
+
+// The two numbers of an option of a pair given as one or two (e.g. the
+// size of an observation: 64 or [64, 48]; 1 for one not given)
+export function pairOf(value: unknown): [number, number] {
+  const [a, b] = Array.isArray(value) ? value : [value, value];
+  return [Number(a) || 1, Number(b ?? a) || 1];
+}
+
+// The number of the options of keys that are given
+export function givenCount(options: Options, keys: string[]): number {
+  return keys.filter((key) => options[key] != null).length;
+}
+
 // Options with an option set, or removed (undefined)
 export function withKey(options: Options, key: string, value: unknown): Options {
   if (value !== undefined) return { ...options, [key]: value };

@@ -1,5 +1,6 @@
 import { memberOf, type Schema } from '@/entities/library/schema';
-import { kindsOf, retypedObservation } from '@/entities/observation/observationOptions';
+import { kindsOf } from '@/entities/observation/kinds';
+import { retypedObservation } from '@/entities/observation/otherKind';
 import { useOptionsScope } from '@/features/options/context';
 import type { Options } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
