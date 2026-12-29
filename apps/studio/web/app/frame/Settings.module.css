@@ -1,0 +1,225 @@
+@layer screens {
+  /* The sections at the left, the settings of one at the right, and under
+     them the file that they are kept in */
+  .settings {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 20px;
+    min-height: 380px;
+  }
+  .sections {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding-right: 12px;
+    border-right: 1px solid var(--line);
+  }
+  .page {
+    display: grid;
+    align-content: start;
+    gap: 22px;
+  }
+  .setting {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+  }
+  .setting h3 {
+    margin: 0;
+    font: var(--text-heading);
+  }
+  .setting [data-box='choice'] {
+    width: 280px;
+  }
+  .setting p {
+    margin: -4px 0 2px;
+    max-width: 60ch;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .file {
+    margin: 4px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font: var(--text-caption);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .file code {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+  .file[data-problem] {
+    color: var(--warn);
+  }
+
+  /* Each theme is a sample of the Studio in its colours, and its name; the
+     one chosen is outlined in the accent */
+  .themes {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 12px;
+  }
+  .theme {
+    display: grid;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .themeName {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: var(--text-label);
+    color: var(--fg2);
+    --icon-size: 14px;
+    --icon-color: var(--accent-text);
+  }
+  .theme[aria-checked='true'] .themeName {
+    color: var(--fg);
+  }
+  .theme:hover .sample {
+    border-color: var(--line2);
+  }
+  .theme[aria-checked='true'] .sample {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .theme:focus-visible {
+    outline: none;
+  }
+  .theme:focus-visible .sample {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .sample {
+    height: 78px;
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    grid-template-rows: 12px 1fr;
+    overflow: hidden;
+    border: 1px solid var(--sample-line);
+    border-radius: 6px;
+    background: var(--sample-bg);
+  }
+  :where(.sample i, .sample b) {
+    display: block;
+  }
+  .sampleBar {
+    grid-column: 1 / -1;
+    position: relative;
+    background: var(--sample-panel);
+    border-bottom: 1px solid var(--sample-line);
+  }
+  .sampleBar::before {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    border: 1px solid var(--sample-accent);
+  }
+  .sampleList {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 6px 4px;
+    background: var(--sample-panel);
+    border-right: 1px solid var(--sample-line);
+  }
+  .sampleList b {
+    height: 4px;
+    width: 70%;
+    margin-left: 3px;
+    border-radius: 2px;
+    background: var(--sample-muted);
+  }
+  .sampleList b:first-child {
+    width: 55%;
+    background: var(--sample-fg);
+  }
+  .sampleList b[data-chosen] {
+    width: auto;
+    height: 9px;
+    margin: 0;
+    padding: 2.5px 3px;
+    border-radius: 3px;
+    background: var(--sample-sel);
+  }
+  .sampleList b[data-chosen]::before {
+    content: '';
+    display: block;
+    width: 60%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--sample-accent-text);
+  }
+  .sampleStage {
+    position: relative;
+  }
+  .sampleMap {
+    position: absolute;
+    inset: 6px 6px 18px;
+    border-radius: 3px;
+    background: var(--sample-map), var(--sample-sky);
+  }
+  .sampleButton {
+    position: absolute;
+    right: 6px;
+    bottom: 5px;
+    width: 26px;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--sample-fill);
+  }
+  .sampleButton::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 3px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--sample-on-fill);
+  }
+
+  /* The colour maps, each with its ramp, in two columns */
+  .maps {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+  }
+  .map {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 14px;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    font: var(--text-body);
+    color: var(--fg2);
+    --icon-size: 14px;
+    --icon-color: var(--accent-text);
+  }
+  .map:hover {
+    background: var(--panel2);
+  }
+  .map[aria-checked='true'] {
+    background: var(--sel);
+    color: var(--fg);
+  }
+  .ramp {
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+  }
+}

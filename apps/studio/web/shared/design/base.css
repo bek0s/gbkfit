@@ -47,3 +47,6 @@ h2 {
   margin: 0;
   font: var(--text-heading);
 }
+code {
+  font-family: var(--mono);
+}

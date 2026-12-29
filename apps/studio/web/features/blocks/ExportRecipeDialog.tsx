@@ -46,7 +46,7 @@ export function ExportRecipeDialog({ project, setup, onClose }: Props) {
       {recipe && (
         <>
           <p>A zip, to run with:</p>
-          <code className="mono">{recipe.command}</code>
+          <code>{recipe.command}</code>
         </>
       )}
       {files.length > 0 && (

@@ -1,0 +1,71 @@
+@layer screens {
+  /* The bar is over the rail and the stage, and another at the foot, of one
+     shade with the rail, a step from that of the window. Narrower windows
+     first lose words, then room: the width of the search, the words of the
+     buttons, those of the rail.
+     Of the sheets of the screens, --sheet is the width, --in how far what they
+     hold is from their edges, --control the width of the controls of their
+     rows, and --box that of the box of a number. */
+  .app {
+    --rail: 84px;
+    --search: 400px;
+    --sheet: 470px;
+    --in: 18px;
+    --control: 210px;
+    --box: 74px;
+    height: 100%;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-rows: 44px auto minmax(0, 1fr) 26px;
+  }
+  @media (max-width: 1499px) {
+    .app {
+      --sheet: 434px;
+      --search: 230px;
+    }
+  }
+  @media (max-width: 1259px) {
+    .app {
+      --search: 160px;
+    }
+  }
+  @media (max-width: 1179px) {
+    .app {
+      --sheet: 400px;
+    }
+  }
+  @media (max-width: 1099px) {
+    .app {
+      --search: 32px;
+    }
+  }
+  @media (max-width: 1039px) {
+    .app {
+      --sheet: 370px;
+      --control: 190px;
+    }
+  }
+
+  /* In the place of a block that the project does not have */
+  .missing {
+    margin: auto;
+    display: grid;
+    gap: 16px;
+    justify-items: center;
+    padding: 40px;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* A screen fits the stage: nothing scrolls the page sideways */
+  .stage {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
+}

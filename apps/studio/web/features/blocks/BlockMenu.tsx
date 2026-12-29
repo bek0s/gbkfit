@@ -28,6 +28,7 @@ import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Failure } from '@/shared/ui/state/Note';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import { Named } from '@/shared/ui/text/Named';
+import titleStyles from './BlockTitle.module.css';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 import styles from './NameInput.module.css';
 
@@ -177,14 +178,14 @@ function BlockTitle({
       <TitleInput project={project} folder={folder} name={name} onDone={() => onRenaming(false)} />
     );
   return (
-    <h1 className="block-title">
+    <h1 className={titleStyles.title}>
       <span
         role="presentation"
-        className="block-title-box"
+        className={titleStyles.box}
         title={`Rename the ${what}`}
         onClick={() => onRenaming(true)}
       >
-        <span className="block-title-text">{name}</span>
+        <span className={titleStyles.text}>{name}</span>
       </span>
     </h1>
   );
@@ -202,13 +203,13 @@ interface RenameProps {
 function TitleInput(props: RenameProps) {
   const { typed, error, inputProps } = useRenaming(props);
   return (
-    <h1 className="block-title" data-renaming>
-      <span className="block-title-box">
-        <span className="block-title-text">{typed || ' '}</span>
-        <input className="block-title-input" size={1} {...inputProps} />
+    <h1 className={titleStyles.title} data-renaming>
+      <span className={titleStyles.box}>
+        <span className={titleStyles.text}>{typed || ' '}</span>
+        <input className={titleStyles.input} size={1} {...inputProps} />
       </span>
       {error && (
-        <Failure inline className="block-title-error">
+        <Failure inline className={titleStyles.error}>
           {error}
         </Failure>
       )}

@@ -1,0 +1,40 @@
+@layer screens {
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    min-height: 0;
+    overflow: hidden auto;
+  }
+  .item {
+    flex: none;
+    width: 80px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--fg2);
+    font: var(--text-caption);
+  }
+  .item:hover {
+    color: var(--fg);
+    background: var(--panel2);
+  }
+  .item[aria-current='page'] {
+    color: var(--accent-text);
+    background: var(--sel);
+    font-weight: 600;
+  }
+  .foot {
+    margin-top: auto;
+  }
+}

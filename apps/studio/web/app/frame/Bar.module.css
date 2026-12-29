@@ -1,0 +1,96 @@
+@layer screens {
+  .bar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding-right: 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    min-width: 0;
+    font: var(--text-body);
+  }
+  .start,
+  .middle,
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .start {
+    align-self: stretch;
+  }
+  .middle {
+    gap: 8px;
+  }
+  .actions {
+    justify-content: flex-end;
+    --button-height: 28px;
+    --button-room: 10px;
+    --button-line: 1.4;
+  }
+  .actions > * {
+    flex: none;
+  }
+  .arrows {
+    flex: none;
+    display: flex;
+  }
+  .logo {
+    flex: none;
+    align-self: stretch;
+    width: var(--rail);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .logo:hover {
+    background: var(--panel2);
+  }
+  .section {
+    padding: 0 7px;
+    color: var(--fg2);
+  }
+
+  /* Its icon stands for its title where the name needs the room */
+  .section > svg:first-child {
+    display: none;
+  }
+  @media (max-width: 1039px) {
+    .section > svg:first-child {
+      display: block;
+    }
+    .section > span {
+      display: none;
+    }
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .count {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+
+  /* What a block of the menu of a section is, in a word, quiet, and coloured
+     only by how a run went. It is whole, and the name is cut, if need be. */
+  .detail {
+    flex: none;
+    color: var(--muted);
+    font: var(--text-caption);
+    white-space: nowrap;
+  }
+  .detail[data-state='running'] {
+    color: var(--accent-text);
+  }
+  .detail[data-state='failed'] {
+    color: var(--err);
+  }
+}

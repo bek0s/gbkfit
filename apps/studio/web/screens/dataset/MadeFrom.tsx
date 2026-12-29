@@ -79,8 +79,8 @@ export function MadeFrom({
           onClose={() => setConfirming(false)}
         >
           {present.map((path) => (
-            <p key={path} className="mono">
-              {inProject(path, project)}
+            <p key={path}>
+              <code>{inProject(path, project)}</code>
             </p>
           ))}
           <p>

@@ -13,6 +13,7 @@ import { useProject } from '@/entities/project/queries';
 import { SECTIONS } from '@/entities/project/sections';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
+import { BarTitle } from '@/features/blocks/BarTitle';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
@@ -26,6 +27,7 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Place } from '@/shared/ui/slots';
+import styles from './Bar.module.css';
 import { GoToButton } from './GoTo';
 import { ProjectMenu } from './ProjectMenu';
 
@@ -33,11 +35,11 @@ export function Bar() {
   const { project, screen } = usePlace();
   const { hasBefore, hasAfter } = useEntries();
   return (
-    <header className="bar">
-      <div className="bar-start">
+    <header className={styles.bar}>
+      <div className={styles.start}>
         <button
           type="button"
-          className="logo"
+          className={styles.logo}
           title="GBKFIT Studio"
           aria-label="Home"
           onClick={() => go({ kind: 'home' })}
@@ -57,11 +59,11 @@ export function Bar() {
             )}
           </>
         )}
-        <Place name="name" className="bar-name" />
+        <Place name="name" className={styles.name} />
       </div>
-      <div className="bar-middle">
+      <div className={styles.middle}>
         {project !== null && (
-          <div className="bar-arrows">
+          <div className={styles.arrows}>
             <IconButton label="Back" disabled={!hasBefore} onClick={() => window.history.back()}>
               <BackIcon />
             </IconButton>
@@ -77,7 +79,7 @@ export function Bar() {
         <GoToButton />
         {project !== null && <NewMenu />}
       </div>
-      <Place name="actions" className="bar-actions" />
+      <Place name="actions" className={styles.actions} />
     </header>
   );
 }
@@ -88,9 +90,7 @@ function SectionTitle() {
   const section = sectionOf(screen);
   const folders = foldersOf(section);
   return (
-    <h1 className="bar-title">
-      {folders.length === 1 ? BLOCK_KINDS[folders[0]].many : SECTIONS[section]}
-    </h1>
+    <BarTitle>{folders.length === 1 ? BLOCK_KINDS[folders[0]].many : SECTIONS[section]}</BarTitle>
   );
 }
 
@@ -107,7 +107,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const entries: MenuEntry[] = [
     {
       label: `All ${inSentence(many)}`,
-      picture: info && <span className="count">{names.length}</span>,
+      picture: info && <span className={styles.count}>{names.length}</span>,
       onClick: () => go(overviewOf(folder)),
     },
     { line: true },
@@ -124,7 +124,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
       entries={entries}
       width={340}
       target={
-        <Button kind="bare" className="bar-section" title={many}>
+        <Button kind="bare" className={styles.section} title={many}>
           {BLOCK_ICONS[folder]}
           <span>{many}</span>
           <Caret />
@@ -169,7 +169,7 @@ const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
 
 function detail(text: string | null, state?: string): ReactNode {
   return text ? (
-    <span className="sibling-detail" data-state={state}>
+    <span className={styles.detail} data-state={state}>
       {text}
     </span>
   ) : null;

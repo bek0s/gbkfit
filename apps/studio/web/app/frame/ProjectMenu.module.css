@@ -1,0 +1,23 @@
+@layer screens {
+  /* A long name gives way */
+  .project {
+    max-width: 150px;
+  }
+  .project span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .none,
+  .alone {
+    padding: 0 9px;
+  }
+  .none {
+    color: var(--fg2);
+  }
+  .alone {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

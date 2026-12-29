@@ -22,6 +22,7 @@ import { useStart } from '@/features/blocks/NewBlock';
 import { inSentence, when } from '@/shared/lib/format';
 import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { FindIcon, SettingsIcon } from '@/shared/ui/icons/icons';
+import styles from './GoTo.module.css';
 
 interface Found {
   key: string;
@@ -55,7 +56,7 @@ export function GoToButton() {
   });
   const text = project === null ? 'Find a project' : 'Go to anything';
   return (
-    <button type="button" className="goto" title={`${text} (Ctrl+K)`} onClick={start}>
+    <button type="button" className={styles.start} title={`${text} (Ctrl+K)`} onClick={start}>
       <FindIcon />
       <span>{text}</span>
       <kbd>Ctrl K</kbd>
@@ -135,10 +136,10 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
         ? 'Find a project'
         : `Find in ${inSentence(titleOfTag(tag))}`;
   return (
-    <div role="presentation" className="goto-scrim" onMouseDown={close}>
+    <div role="presentation" className={styles.scrim} onMouseDown={close}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a press keeps the focus of its field */}
       <div
-        className="goto-box"
+        className={styles.box}
         role="dialog"
         aria-label="Go to"
         onMouseDown={(event) => {
@@ -147,9 +148,9 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
         }}
       >
-        <div className="goto-field">
+        <div className={styles.field}>
           {tag !== 'all' && (
-            <span className="goto-tag">
+            <span className={styles.tag}>
               {titleOfTag(tag)}
               {!fixed && (
                 <button
@@ -165,7 +166,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           )}
           <input
             autoFocus
-            className="goto-input"
+            className={styles.input}
             value={text}
             placeholder={placeholder}
             aria-label="Go to"
@@ -182,9 +183,9 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
             }}
           />
         </div>
-        <div className="goto-list" role="listbox">
+        <div className={styles.list} role="listbox">
           {matches.length === 0 && (
-            <p className="goto-none">
+            <p className={styles.none}>
               {query
                 ? 'Nothing by that name'
                 : tag === 'projects'
@@ -195,7 +196,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           {found.map((item, i) => (
             <Fragment key={item.key}>
               {item.group && item.group !== found[i - 1]?.group && (
-                <div className="goto-group" role="presentation">
+                <div className={styles.group} role="presentation">
                   {item.group}
                 </div>
               )}
@@ -208,7 +209,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
                     ? (element) => element?.scrollIntoView({ block: 'nearest' })
                     : undefined
                 }
-                className="goto-item"
+                className={styles.item}
                 onMouseMove={() => setChosen(i)}
                 onClick={() => run(item)}
               >

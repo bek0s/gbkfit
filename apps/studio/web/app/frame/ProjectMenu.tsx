@@ -20,6 +20,7 @@ import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Named } from '@/shared/ui/text/Named';
+import styles from './ProjectMenu.module.css';
 
 export function ProjectMenu() {
   const { project } = usePlace();
@@ -48,8 +49,8 @@ export function ProjectMenu() {
     { label: 'Delete project…', onClick: () => setDialog('delete') },
     { label: 'Close project', onClick: () => openProject(null) },
   ];
-  if (project === null) return <span className="bar-none">No project</span>;
-  if (workspace().is_project) return <span className="bar-alone">{projectName(project)}</span>;
+  if (project === null) return <span className={styles.none}>No project</span>;
+  if (workspace().is_project) return <span className={styles.alone}>{projectName(project)}</span>;
   return (
     <>
       <Menu
@@ -57,7 +58,7 @@ export function ProjectMenu() {
         returnFocus={false}
         entries={entries}
         target={
-          <Button kind="bare" className="bar-project" title="The projects">
+          <Button kind="bare" className={styles.project} title="The projects">
             <span>{projectName(project)}</span>
             <Caret />
           </Button>

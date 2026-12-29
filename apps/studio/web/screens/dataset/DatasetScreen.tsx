@@ -46,6 +46,7 @@ import { typesOf } from '@/entities/library/schema';
 import { useCreateBlock, usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
+import { BarTitle } from '@/features/blocks/BarTitle';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -369,7 +370,7 @@ function EditDataset({
     <ProblemsProvider problems={problems}>
       <ScreenFrame className={styles.screen}>
         <ScreenHead
-          title={<h1 className="bar-title">{name}</h1>}
+          title={<BarTitle>{name}</BarTitle>}
           dirty={dirty}
           menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
         >

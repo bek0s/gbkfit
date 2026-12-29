@@ -3,23 +3,25 @@
 // left (each keeps its place: a block of it, or its overview), else at its
 // overview; on a block, its own section goes up to the overview that has
 // the block.
+import clsx from 'clsx';
 import { overviewOf, sectionOf } from '@/entities/project/navigation';
 import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
 import { go, openSection, usePlace } from '@/entities/project/place';
 import { SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { SettingsIcon } from '@/shared/ui/icons/icons';
+import styles from './Rail.module.css';
 
 export function Rail({ onSettings }: { onSettings: () => void }) {
   const { project, screen } = usePlace();
   const current = sectionOf(screen);
   return (
-    <nav className="rail" aria-label="The sections of the Studio">
+    <nav className={styles.rail} aria-label="The sections of the Studio">
       {project !== null &&
         SECTION_KEYS.map((section) => (
           <button
             key={section}
             type="button"
-            className="rail-item"
+            className={styles.item}
             aria-current={section === current ? 'page' : undefined}
             title={SECTIONS[section]}
             onClick={() =>
@@ -32,7 +34,12 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
             <span>{SECTIONS[section]}</span>
           </button>
         ))}
-      <button type="button" className="rail-item rail-foot" title="Settings" onClick={onSettings}>
+      <button
+        type="button"
+        className={clsx(styles.item, styles.foot)}
+        title="Settings"
+        onClick={onSettings}
+      >
         <SettingsIcon />
         <span>Settings</span>
       </button>

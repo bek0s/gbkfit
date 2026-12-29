@@ -33,6 +33,7 @@ import { CheckIcon } from '@/shared/ui/icons/icons';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog } from '@/shared/ui/overlay/Dialog';
 import { setSheetSide, type SheetSide, useSheetSide } from '@/shared/ui/sheet/sheetSide';
+import styles from './Settings.module.css';
 
 const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;
 type Section = (typeof SECTIONS)[number];
@@ -49,8 +50,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { file, problem } = usePreferencesStatus();
   return (
     <Dialog title="Settings" onClose={onClose} wide>
-      <div className="settings">
-        <nav className="settings-nav" aria-label="Sections">
+      <div className={styles.settings}>
+        <nav className={styles.sections} aria-label="Sections">
           {SECTIONS.map((each) => (
             <NavItem
               key={each}
@@ -60,7 +61,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             />
           ))}
         </nav>
-        <div className="settings-page">
+        <div className={styles.page}>
           {section === 'Appearance' ? (
             <Appearance />
           ) : section === 'Layout' ? (
@@ -73,12 +74,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       {problem ? (
-        <p className="settings-file" data-problem>
+        <p className={styles.file} data-problem>
           Not saved: {problem}
         </p>
       ) : (
         file && (
-          <p className="settings-file">
+          <p className={styles.file}>
             Kept in <code>{file}</code>
           </p>
         )
@@ -90,7 +91,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 // (a setting: its name, what it is, and its control)
 function Setting({ name, help, children }: { name: string; help?: string; children: ReactNode }) {
   return (
-    <section className="setting">
+    <section className={styles.setting}>
       <h3>{name}</h3>
       {help && <p>{help}</p>}
       {children}
@@ -117,18 +118,18 @@ function Appearance() {
         />
       </Setting>
       <Setting name="Theme">
-        <div className="theme-choices" role="radiogroup" aria-label="Theme">
+        <div className={styles.themes} role="radiogroup" aria-label="Theme">
           {THEMES.map((each) => (
             <button
               key={each.id}
               type="button"
               role="radio"
               aria-checked={each.id === theme.id}
-              className="theme-choice"
+              className={styles.theme}
               onClick={() => setTheme(each.id)}
             >
               <ThemeSample scheme={each[inUse]} />
-              <span className="theme-choice-name">
+              <span className={styles.themeName}>
                 {each.label}
                 {each.id === theme.id && <CheckIcon />}
               </span>
@@ -163,18 +164,18 @@ function Maps() {
   return (
     <>
       <Setting name="Colour map" help="Except velocities and residuals">
-        <div className="map-choices" role="radiogroup" aria-label="Colour map">
+        <div className={styles.maps} role="radiogroup" aria-label="Colour map">
           {COLOUR_MAPS.map(({ name, label }) => (
             <button
               key={name}
               type="button"
               role="radio"
               aria-checked={name === chosen.map}
-              className="map-choice"
+              className={styles.map}
               onClick={() => setColourMap({ map: name })}
             >
               <span
-                className="map-choice-ramp"
+                className={styles.ramp}
                 style={{ background: gradientOf(stopsOf({ ...chosen, map: name }, tokens)) }}
               />
               <span>{label}</span>
@@ -236,17 +237,17 @@ function ThemeSample({ scheme }: { scheme: Scheme }) {
     '--sample-sky': at(0),
   } as CSSProperties;
   return (
-    <span className="theme-sample" style={colours} aria-hidden>
-      <i className="theme-sample-bar" />
-      <i className="theme-sample-list">
+    <span className={styles.sample} style={colours} aria-hidden>
+      <i className={styles.sampleBar} />
+      <i className={styles.sampleList}>
         <b />
         <b data-chosen />
         <b />
         <b />
       </i>
-      <i className="theme-sample-stage">
-        <i className="theme-sample-map" />
-        <i className="theme-sample-button" />
+      <i className={styles.sampleStage}>
+        <i className={styles.sampleMap} />
+        <i className={styles.sampleButton} />
       </i>
     </span>
   );

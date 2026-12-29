@@ -18,6 +18,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { PlacesProvider } from '@/shared/ui/slots';
 import { ErrorBoundary } from '@/shared/ui/state/ErrorBoundary';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
+import styles from './App.module.css';
 import { Bar } from './frame/Bar';
 import { GoTo } from './frame/GoTo';
 import { Notices } from './frame/Notices';
@@ -39,11 +40,11 @@ export function App() {
   }, [projects, project]);
   return (
     <PlacesProvider>
-      <div className="app">
+      <div className={styles.app}>
         <Bar />
         <Notices connection={connection} />
         <Rail onSettings={openSettings} />
-        <main className="stage">
+        <main className={styles.stage}>
           <ErrorBoundary
             key={visit}
             failed={(message) => <ScreenState error={`The screen failed: ${message}`} />}
@@ -119,11 +120,11 @@ function MissingBlock({ folder, name, names }: Block & { names: string[] }) {
   if (now !== null) return null;
   return (
     <ScreenFrame>
-      <div className="empty-section-body">
+      <div className={styles.missing}>
         <h1>
           No {inSentence(one)} {name} in the project
         </h1>
-        <div className="empty-section-actions">
+        <div className={styles.actions}>
           <Button onClick={() => go(overviewOf(folder))}>{many}</Button>
         </div>
       </div>

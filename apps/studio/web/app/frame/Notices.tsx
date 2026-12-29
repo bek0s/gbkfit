@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { Place } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
 import type { Connection } from '../snapshot';
+import styles from './Notices.module.css';
 
 export function Notices({ connection }: { connection: Connection | null }) {
   const { project } = usePlace();
@@ -22,7 +23,7 @@ export function Notices({ connection }: { connection: Connection | null }) {
     [connection],
   );
   return (
-    <div className="app-notices">
+    <div className={styles.notices}>
       {since !== null && (
         <Notice>
           No connection to the server since {since}: nothing can be saved or run until it is back
