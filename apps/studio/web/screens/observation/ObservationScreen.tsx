@@ -4,11 +4,35 @@
 // on that of the first dataset a fit pairs it with. Its sheet sets it (see
 // Sheet: its kind first, which decides the rest; its sampling; its
 // instrument; its light and noise), and its picture shows a galaxy as it
-// sees it beside the galaxy itself (see Picture). The problems the library
-// finds in it, alone, and what it notes as it makes the picture are at
-// their rows, and counted in the bar. Its options are edited as a whole,
-// and saved or reverted (see editing).
+// sees it beside the galaxy itself (see ObservationPicture). The
+// problems the library finds in it, alone, and what it notes as it
+// makes the picture are at their rows, and counted in the bar. Its
+// options are edited as a whole, and saved or reverted (see editing).
 import { useEffect, useMemo, useState } from 'react';
+import {
+  isObject,
+  memberOf,
+  propertiesOf,
+  resolve,
+  titleOf,
+  withKey,
+  type Defs,
+  type Options,
+} from '@/entities/library/schema';
+import {
+  hasOption,
+  instrumentParts,
+  likeDataset,
+  objectAt,
+  psfEllipse,
+  textAt,
+  withSampling,
+} from '@/entities/observation/observationOptions';
+import { useStudio } from '@/entities/project/studio';
+import { useBlockHead } from '@/features/blocks/BlockMenu';
+import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { useEditedBlock } from '@/features/drafts/editing';
+import type { RowsContext } from '@/features/options/OptionRows';
 import {
   blockPath,
   useDatasetGives,
@@ -19,35 +43,12 @@ import {
   usePiece,
   useProject,
   usePsfView,
-} from '../../api/queries';
-import { hasError, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import {
-  isObject,
-  memberOf,
-  propertiesOf,
-  resolve,
-  titleOf,
-  withKey,
-  type Defs,
-  type Options,
-} from '../../components/schema';
-import {
-  hasOption,
-  instrumentParts,
-  likeDataset,
-  objectAt,
-  psfEllipse,
-  textAt,
-  withSampling,
-} from './model';
-import type { RowsContext } from '../../components/OptionRows';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { useBlockHead } from '../../shell/BlockMenu';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { useStudio } from '../../studio';
-import { useEditedBlock } from '../editing';
+} from '@/shared/api/queries';
+import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { InstrumentSections, lsfText, psfText } from './Instrument';
-import { ObservationPicture } from './Picture';
+import { ObservationPicture } from './ObservationPicture';
 import { KindBlock, LightSection, SamplingSections } from './Sheet';
 
 // A piece of the project that an observation names, as read: its options;

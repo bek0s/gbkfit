@@ -1,0 +1,59 @@
+// The start, with no project open: make one, or open one of those opened
+// last (of those of the workspace, if none was); and which one the
+// workspace does not have, if the address asked for it.
+import { useState } from 'react';
+import { projectName, RECENT } from '@/entities/project/projects';
+import { useStudio } from '@/entities/project/studio';
+import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
+import { useProjects } from '@/shared/api/queries';
+import { when } from '@/shared/lib/format';
+import { Button, Named } from '@/shared/ui/button/buttons';
+import { RemoveButton } from '@/shared/ui/overlay/overlays';
+
+export function Welcome() {
+  const { openProject, missing, recent, forgetProject, search } = useStudio();
+  const all = useProjects().data ?? [];
+  const [making, setMaking] = useState(false);
+  const listed: { path: string; at?: string }[] = (
+    recent.length > 0 ? recent : all.map((path) => ({ path }))
+  ).slice(0, RECENT);
+  return (
+    <section className="screen">
+      <div className="welcome">
+        <h1>GBKFIT Studio</h1>
+        {missing !== null && (
+          <p className="error">
+            No project <Named>{projectName(missing)}</Named> in this workspace
+          </p>
+        )}
+        <Button kind="primary" onClick={() => setMaking(true)}>
+          New project…
+        </Button>
+        {listed.length > 0 && (
+          <div className="welcome-projects">
+            <h2>{recent.length > 0 ? 'Recent' : 'Projects'}</h2>
+            {listed.map(({ path, at }) => (
+              <div key={path} className="ui-line ui-removable">
+                <button type="button" onClick={() => openProject(path)}>
+                  <b>{projectName(path)}</b>
+                  {at && <small>{when(at)}</small>}
+                </button>
+                {at && (
+                  <RemoveButton label="Remove from Recent" onRemove={() => forgetProject(path)} />
+                )}
+              </div>
+            ))}
+            {all.length > listed.length && (
+              <div className="ui-line">
+                <button type="button" onClick={() => search('projects')}>
+                  More…
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {making && <NewProjectDialog onClose={() => setMaking(false)} />}
+    </section>
+  );
+}

@@ -9,21 +9,11 @@
 // problems) is of the galaxy as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import {
-  useBlockPath,
-  useComponentTypes,
-  useGalaxyParameters,
-  useOptionalPiece,
-  usePiece,
-  useProject,
-  useSchema,
-} from '../../api/queries';
-import type { Problem } from '../../components/Problems';
-import { asList, isObject, titled, type Defs, type Options } from '../../components/schema';
-import { componentName, componentsOf } from './options';
-import { settingOf, type Param, type Properties } from '../../components/params';
-import { Cut } from '../../components/ui/cut';
-import { pieceColour } from '../../components/ui/pieces';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
+import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
+import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
+import { useStudio } from '@/entities/project/studio';
 import {
   BlockRow,
   BlockTable,
@@ -34,11 +24,21 @@ import {
   type Column,
   type RowValues,
   type TableRow,
-} from '../../shell/BlockTable';
-import { useStudio } from '../../studio';
-import { valueText } from './Numbers';
-import { unitText } from '../../components/units';
-import { roleText, type ComponentTypes } from './types';
+} from '@/features/blocks/BlockTable';
+import {
+  useBlockPath,
+  useComponentTypes,
+  useGalaxyParameters,
+  useOptionalPiece,
+  usePiece,
+  useProject,
+  useSchema,
+} from '@/shared/api/queries';
+import type { Problem } from '@/shared/lib/problems';
+import { unitText } from '@/shared/lib/units';
+import { pieceColour } from '@/shared/ui/sheet/pieces';
+import { Cut } from '@/shared/ui/text/truncate';
+import { valueText } from './sheet/Numbers';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Galaxy', by: 'name' },

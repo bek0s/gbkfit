@@ -6,14 +6,7 @@
 // The originals stay in the project; the dataset is of the prepared
 // copies. Of moment maps, a pixel left out of one map is left out of all.
 import { Fragment, type ReactNode } from 'react';
-import { useMaps, useSpectrum, type Reading } from '../../api/queries';
-import { kept } from '../../components/arrays';
-import { readable, significant } from '../../components/format';
-import { unitText } from '../../components/units';
-import { Button } from '../../components/ui/basics';
-import { Check, NumberField } from '../../components/ui/inputs';
-import { Row } from '../../components/ui/rows';
-import { ValueRange } from '../../components/ui/sliders';
+import { kept } from '@/entities/dataset/arrays';
 import {
   clampRange,
   dataMap,
@@ -28,7 +21,14 @@ import {
   type Resolved,
   type Slot,
   type ValueEdits,
-} from './model';
+} from '@/entities/dataset/dataset';
+import { useMaps, useSpectrum, type Reading } from '@/shared/api/queries';
+import { readable, significant } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { Button } from '@/shared/ui/button/buttons';
+import { Row } from '@/shared/ui/field/fields';
+import { Check, NumberField } from '@/shared/ui/field/inputs';
+import { ValueRange } from '@/shared/ui/field/sliders';
 
 export function PrepareForm({
   resolved,

@@ -2,10 +2,10 @@
 // its array, an HDU, in mono), in the room of the pictures: of the item
 // chosen, if there are several (by its title), its file and HDU over it.
 import { useState } from 'react';
-import { useHeader } from '../../api/queries';
-import { MiddleCut } from '../../components/ui/cut';
-import { ChoiceBox } from '../../components/ui/rows';
-import { ToolBar } from '../../components/ui/views';
+import { useHeader } from '@/shared/api/queries';
+import { ChoiceBox } from '@/shared/ui/field/fields';
+import { MiddleCut } from '@/shared/ui/text/truncate';
+import { ToolBar } from '@/shared/ui/view/views';
 
 export interface HeaderSource {
   key: string;

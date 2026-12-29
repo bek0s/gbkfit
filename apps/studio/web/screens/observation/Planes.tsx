@@ -1,26 +1,26 @@
-// The planes of the picture of an observation (see Picture): a map of the
-// sky (a galaxy as the observation sees it, on its pixels, or the galaxy
-// itself), drawn in the ramps of the page, over a field (a window of its
-// pixels about its centre, as wide as the field of the picture), with the
-// marks of the sky (see SkyMarks), the PSF to scale at a corner, the lines
-// of its pixels, and those of a slit or of regions; what is under the
-// pointer shows in the bar at the foot of the page. A drag can move the
-// centre of a galaxy.
+// The planes of the picture of an observation (see ObservationPicture):
+// a map of the sky (a galaxy as the observation sees it, on its pixels,
+// or the galaxy itself), drawn in the ramps of the page, over a field
+// (a window of its pixels about its centre, as wide as the field of the
+// picture), with the marks of the sky (see SkyMarks), the PSF to scale
+// at a corner, the lines of its pixels, and those of a slit or of
+// regions; what is under the pointer shows in the bar at the foot of
+// the page. A drag can move the centre of a galaxy.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { rampColour, rampStops, token, useColourMap, useScheme } from '../../components/colours';
-import { readable } from '../../components/format';
+import type { Ellipse } from '@/entities/observation/observationOptions';
+import { rampColour, rampStops, token, useColourMap, useScheme } from '@/shared/design/colours';
+import { readable } from '@/shared/lib/format';
+import type { SkyFrame } from '@/shared/lib/sky';
+import { snap } from '@/shared/lib/values';
 import {
   offsetText,
   robustRange,
   skyText,
   velocityRange,
   type Colours,
-} from '../../components/MapPanel';
-import type { SkyFrame } from '../../components/sky';
-import { Compass, SkyMarks } from '../../components/SkyMarks';
-import { InPlace } from '../../components/ui/places';
-import { snap } from '../../components/values';
-import type { Ellipse } from './model';
+} from '@/shared/map/MapPanel';
+import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
+import { InPlace } from '@/shared/ui/slots';
 
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),
 // its pixels on the sky, how its colours span its values, whether they

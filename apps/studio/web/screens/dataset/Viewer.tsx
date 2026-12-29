@@ -5,13 +5,7 @@
 // a new dataset show over its data: the crop outlined, a handle at each of
 // its corners, and the values left out blank.
 import { useMemo, useRef, type ReactNode } from 'react';
-import { useMaps, type DatasetOf } from '../../api/queries';
-import { arrayLabel, imagesOf, kept } from '../../components/arrays';
-import { CubeViewer, type Layer } from '../../components/CubeViewer';
-import type { Region } from '../../components/MapView';
-import { MapsViewer, type MapItem } from '../../components/MapsViewer';
-import { frameOf } from '../../components/sky';
-import { HeaderView, type HeaderSource } from './HeaderView';
+import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import {
   cropRegion,
   dataMap,
@@ -28,7 +22,13 @@ import {
   type Edits,
   type Item,
   type Resolved,
-} from './model';
+} from '@/entities/dataset/dataset';
+import { CubeViewer, type Layer } from '@/features/viewers/CubeViewer';
+import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
+import { useMaps, type DatasetOf } from '@/shared/api/queries';
+import { frameOf } from '@/shared/lib/sky';
+import type { Region } from '@/shared/map/MapView';
+import { HeaderView, type HeaderSource } from './HeaderView';
 
 export interface Selection {
   region: Region | null;

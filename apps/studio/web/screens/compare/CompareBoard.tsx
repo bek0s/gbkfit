@@ -5,14 +5,14 @@
 // of each result along its radius, and the tables of their merits and of
 // their values (see tables).
 import { useState } from 'react';
-import { useRunCurves } from '../../api/queries';
-import type { Curve } from '../../components/CurvePlot';
-import { problemText } from '../../components/Problems';
-import { Board, type OwnView } from '../board/Board';
-import { changes, CurvesView, type CurvePlotted } from '../board/CurvesView';
-import { itemArrays, kindOfType, type BoardModel } from '../board/model';
-import { PickTool, useBoardState } from '../board/parts';
-import { withBands, type FitCurves } from '../fit/curves';
+import { Board, type OwnView } from '@/features/board/Board';
+import { changes, CurvesView, type CurvePlotted } from '@/features/board/CurvesView';
+import { withBands, type FitCurves } from '@/features/board/fitCurves';
+import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
+import { PickTool, useBoardState } from '@/features/board/parts';
+import { useRunCurves } from '@/shared/api/queries';
+import { problemText } from '@/shared/lib/problems';
+import type { Curve } from '@/shared/plot/CurvePlot';
 import {
   chi2On,
   observationOf,

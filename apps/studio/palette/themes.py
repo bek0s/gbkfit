@@ -6,8 +6,9 @@ apart start from); and the colour maps that can be chosen for maps
 (MAPS). Lightness is not chosen but solved, to targets (TARGETS), on
 every surface a colour is shown on, so that every theme, in either
 scheme, reads alike: the same weight of text, accent and states, as
-legible by night as by day. Each scheme is the tokens of web/palette.ts
-(Scheme), which become the CSS variables of the page.
+legible by night as by day. Each scheme is the tokens of palette.ts
+(Scheme, in web/shared/design), which become the CSS variables of the
+page.
 """
 
 import itertools
@@ -444,7 +445,7 @@ def build(choices: dict[str, Any]) -> dict[str, Any]:
     """
     Return a theme of its choices: its name, its schemes, the greys of
     its light scheme as Mantine's ten, and the shades of its accent and
-    error as Mantine's ten (see web/theme.ts).
+    error as Mantine's ten (see theme.ts there).
     """
     order = _category_order(choices)
     dark, light = (

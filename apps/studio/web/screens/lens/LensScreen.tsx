@@ -13,8 +13,7 @@
 // zoomed), kept as it is edited.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LensParamInfo } from '../../api/client';
-import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
+import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import {
   formsOf,
   membersOf,
@@ -25,32 +24,28 @@ import {
   withKey,
   type Defs,
   type Options,
-} from '../../components/schema';
-import { OptionRows, type RowsContext } from '../../components/OptionRows';
-import { fmt, inSentence, significant } from '../../components/format';
-import { ParamRow } from '../../components/ParamRow';
-import { naturalSpan, settingOf, withValues } from '../../components/params';
-import {
-  hasError,
-  ProblemField,
-  ProblemsProvider,
-  problemText,
-  type Problem,
-} from '../../components/Problems';
-import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
-import { NumberInput, Row, useScrub } from '../../components/ui/rows';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { useLast } from '../../components/useLast';
-import { settled, snap } from '../../components/values';
-import { useBlockHead } from '../../shell/BlockMenu';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { useStudio } from '../../studio';
-import { unitText } from '../../components/units';
-import { useLensDraft, type LensDraft } from './draft';
+} from '@/entities/library/schema';
+import { naturalSpan, settingOf, withValues } from '@/entities/parameter/params';
+import { useStudio } from '@/entities/project/studio';
+import { useBlockHead } from '@/features/blocks/BlockMenu';
+import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { ParamRow } from '@/features/parameters/ParamRow';
+import type { LensParamInfo } from '@/shared/api/client';
+import { useLensDescription, useLensView, useProject, type LensFrame } from '@/shared/api/queries';
+import { fmt, inSentence, significant } from '@/shared/lib/format';
+import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { unitText } from '@/shared/lib/units';
+import { useLast } from '@/shared/lib/useLast';
+import { settled, snap } from '@/shared/lib/values';
+import { zoomed } from '@/shared/map/SkyMarks';
+import { NumberInput, Row, useScrub } from '@/shared/ui/field/fields';
+import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { bareView, LensPicture, type PictureNote, type Source } from './LensPicture';
 import { LightPath } from './LightPath';
-import { pieceName, piecesOf } from './options';
-import { bareView, LensPicture, type PictureNote, type Source } from './Picture';
-import { zoomed } from '../../components/SkyMarks';
+import { useLensDraft, type LensDraft } from './useLensDraft';
 
 // What the screen shows of the pieces, by their names (not saved; kept as
 // pieces are added, removed or renamed, and through undo): those unfolded
@@ -77,7 +72,7 @@ export function LensScreen({ name }: { name: string }) {
   const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
   // (whether the lens cannot be made: of warnings alone, it is)
   const failing = hasError(problems);
-  // (each at its field, see components/Problems; a failure to describe the
+  // (each at its field, see ui/state/Problems; a failure to describe the
   // lens, one more)
   const shownProblems = useMemo<Problem[]>(
     () => [

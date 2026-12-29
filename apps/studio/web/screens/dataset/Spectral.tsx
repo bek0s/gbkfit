@@ -3,18 +3,10 @@
 // is 0 km/s, at the redshift of the galaxy). Each shows what the header
 // says, or a field, once the library finds a problem of that option (see
 // the server's ArrayProblem) or one is given; a row with a problem is
-// marked, and says it on hover (see components/Problems). No rule is the
+// marked, and says it on hover (see ui/state/Problems). No rule is the
 // page's: the library describes the file again with each option given.
 import type { ReactNode } from 'react';
-import type { ArrayProblem, CatalogueLine } from '../../api/client';
-import { useLineRests, useLineVelocities, useSchema, type Velocity } from '../../api/queries';
-import { keptAxes, keptAxisUnits } from '../../components/arrays';
-import { significant } from '../../components/format';
-import { ProblemField } from '../../components/Problems';
-import { choicesOf, type Defs, type Schema } from '../../components/schema';
-import { NumberField } from '../../components/ui/inputs';
-import { ChoiceBox } from '../../components/ui/rows';
-import { unitText } from '../../components/units';
+import { keptAxes, keptAxisUnits } from '@/entities/dataset/arrays';
 import {
   axisRange,
   catalogueLineOf,
@@ -26,7 +18,15 @@ import {
   type Resolved,
   type Spectral,
   type SpectralKind,
-} from './model';
+} from '@/entities/dataset/dataset';
+import { choicesOf, type Defs, type Schema } from '@/entities/library/schema';
+import type { ArrayProblem, CatalogueLine } from '@/shared/api/client';
+import { useLineRests, useLineVelocities, useSchema, type Velocity } from '@/shared/api/queries';
+import { significant } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { ChoiceBox } from '@/shared/ui/field/fields';
+import { NumberField } from '@/shared/ui/field/inputs';
+import { ProblemField } from '@/shared/ui/state/Problems';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
 function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | null {

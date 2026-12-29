@@ -1,7 +1,7 @@
 // What is wrong with a result of a comparison, wherever its merits are: the
 // worst of it in a few words, all of it on hover (nothing of a result
 // without warnings)
-import { warnedText, type FitWarning } from '../fit/result';
+import { warnedText, type FitWarning } from '@/entities/fit/result';
 
 export function Warned({ warnings }: { warnings: FitWarning[] }) {
   const text = warnedText(warnings);

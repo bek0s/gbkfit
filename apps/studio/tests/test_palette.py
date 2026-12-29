@@ -1,5 +1,5 @@
 """
-The palette of the Studio (web/themes.json), however it was made (by the
+The palette of the Studio (themes.json), however it was made (by the
 generator of palette.themes, or by hand), meets the floors of its audit
 (palette.audit): every theme, in either scheme.
 """
@@ -13,8 +13,8 @@ from palette.audit import audit
 from palette.colours import lch
 
 
-THEMES = json.loads((pathlib.Path(__file__).parents[1] / 'web'
-                     / 'themes.json').read_text())['themes']
+PATH = pathlib.Path(__file__).parents[1] / 'web/shared/design/themes.json'
+THEMES = json.loads(PATH.read_text())['themes']
 
 
 @pytest.mark.parametrize('theme', THEMES, ids=[t['id'] for t in THEMES])

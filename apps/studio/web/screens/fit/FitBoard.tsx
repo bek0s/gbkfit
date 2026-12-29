@@ -6,6 +6,16 @@
 // is marked) stays as another run is shown, so that runs are compared by
 // going from one to the other.
 import { useState, type ReactNode } from 'react';
+import type { Options } from '@/entities/fit/recipe';
+import type { NamedValue } from '@/entities/fit/resultValues';
+import type { FitObservation, FitRun } from '@/entities/fit/run';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { titled, type Defs } from '@/entities/library/schema';
+import { Board, type OwnView } from '@/features/board/Board';
+import { CurvesView } from '@/features/board/CurvesView';
+import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
+import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
+import { PickTool, useBoardState, type BoardState } from '@/features/board/parts';
 import {
   useComponentTypes,
   useRunCurves,
@@ -13,26 +23,17 @@ import {
   useSetupCurves,
   useSetupObserved,
   type SetupObserved,
-} from '../../api/queries';
-import { csvText } from '../../components/csv';
-import { readable, significant } from '../../components/format';
-import { save } from '../../components/save';
-import { titled, type Defs } from '../../components/schema';
-import type { MenuEntry } from '../../components/ui/overlays';
-import { problemText, useProblemList } from '../../components/Problems';
-import type { PictureText } from '../../components/ui/views';
-import { useLast, useLastError } from '../../components/useLast';
-import { Board, type OwnView } from '../board/Board';
-import { CurvesView } from '../board/CurvesView';
-import { itemArrays, kindOfType, type BoardModel } from '../board/model';
-import { PickTool, useBoardState, type BoardState } from '../board/parts';
-import { componentName, componentsOf } from '../galaxy/options';
-import { plotsOf, type CurvesOf, type FitCurves } from './curves';
-import { PosteriorView } from './Posterior';
-import { ProgressView } from './Live';
-import type { Options } from './recipe';
-import type { NamedValue } from './resultValues';
-import type { FitObservation, FitRun } from './run';
+} from '@/shared/api/queries';
+import { csvText } from '@/shared/lib/csv';
+import { readable, significant } from '@/shared/lib/format';
+import { problemText } from '@/shared/lib/problems';
+import { save } from '@/shared/lib/save';
+import { useLast, useLastError } from '@/shared/lib/useLast';
+import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import { useProblemList } from '@/shared/ui/state/Problems';
+import type { PictureText } from '@/shared/ui/view/views';
+import { ProgressView } from './run/Live';
+import { PosteriorView } from './run/Posterior';
 
 // The colours of the model of a fit, and of a part of it alone
 const MODEL = 'var(--cat1)';

@@ -11,30 +11,6 @@
 // pictures: the results against their data (see CompareBoard). Its edits
 // are written to its file when saved (also Ctrl+S).
 import { useMemo, useState } from 'react';
-import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
-import { grouped, significant, when } from '../../components/format';
-import { MoreIcon } from '../../components/icons';
-import { isObject, titled, titleOf, type Defs } from '../../components/schema';
-import { DatasetThumbnail } from '../../components/Thumbnail';
-import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import {
-  AddMenu,
-  EyeButton,
-  nothingToAdd,
-  PieceBlock,
-  PieceHead,
-} from '../../components/ui/pieces';
-import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { useBlockHead } from '../../shell/BlockMenu';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { useStudio } from '../../studio';
-import { useEditedBlock } from '../editing';
-import { useResultGlances, type FitResultGlance } from '../fit/Runs';
-import { CompareBoard } from './CompareBoard';
-import type { CompareResult } from './results';
-import { Warned } from './Warned';
 import {
   comparedRuns,
   comparisonOf,
@@ -47,7 +23,26 @@ import {
   runTitle,
   shortTitles,
   type FittedRun,
-} from '../../components/comparison';
+} from '@/entities/comparison/comparison';
+import { useResultGlances, type FitResultGlance } from '@/entities/fit/runs';
+import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
+import { useStudio } from '@/entities/project/studio';
+import { useBlockHead } from '@/features/blocks/BlockMenu';
+import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { joinPath } from '@/features/data-files/FilePicker';
+import { useEditedBlock } from '@/features/drafts/editing';
+import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
+import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '@/shared/api/queries';
+import { grouped, significant, when } from '@/shared/lib/format';
+import type { Problem } from '@/shared/lib/problems';
+import { MoreIcon } from '@/shared/ui/icons/icons';
+import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { CompareBoard } from './CompareBoard';
+import type { CompareResult } from './results';
+import { Warned } from './Warned';
 
 // A result of the comparison: its run, relative to the project, in its
 // colour (fitted null: the project has no such run), and its result in a

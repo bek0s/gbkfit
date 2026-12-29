@@ -11,26 +11,8 @@
 // run of it on the server.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
-import { useDevices, useSetupDescription, useSetupObserved, useSubmitJob } from '../../api/queries';
-import { runFileName } from '../../components/comparison';
-import {
-  hasError,
-  ProblemsProvider,
-  problemText,
-  type Problem as FieldProblem,
-} from '../../components/Problems';
-import { SheetLayout } from '../../components/ui/sheet';
-import { useLast } from '../../components/useLast';
-import { useBlockHead } from '../../shell/BlockMenu';
-import { useMake } from '../../shell/Making';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { useStudio } from '../../studio';
-import { useEditedBlock } from '../editing';
-import { deviceRefusal } from './DeviceMenu';
-import { DraftSheet } from './DraftSheet';
-import { useFitterOptions } from './fitter';
-import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
-import { useItemOptions, type SetupParam } from './RecipeTab';
+import { runFileName } from '@/entities/comparison/comparison';
+import type { SetupParam } from '@/entities/fit/groups';
 import {
   itemsOf,
   needsSolve,
@@ -39,15 +21,36 @@ import {
   withSolves,
   withValuesOf,
   type Options,
-} from './recipe';
-import { valuesTable } from './resultTables';
-import { observationType, useFitRun } from './run';
-import { DeleteRunDialog, useFitRuns, useSharedChanges, type RunEntry } from './Runs';
-import { RunsBar } from './RunsBar';
-import { freeValues } from './resultValues';
-import { galaxiesOf, RunSheet, tabled, useRunResult } from './RunSheet';
+} from '@/entities/fit/recipe';
+import { valuesTable } from '@/entities/fit/resultTables';
+import { freeValues } from '@/entities/fit/resultValues';
+import { observationType, useFitRun } from '@/entities/fit/run';
+import { useFitRuns, useSharedChanges, type RunEntry } from '@/entities/fit/runs';
+import { useStudio } from '@/entities/project/studio';
+import { useBlockHead } from '@/features/blocks/BlockMenu';
+import { useMake } from '@/features/blocks/NewBlock';
+import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { useEditedBlock } from '@/features/drafts/editing';
+import { useFitterOptions } from '@/features/options/fitterOptions';
+import {
+  useDevices,
+  useSetupDescription,
+  useSetupObserved,
+  useSubmitJob,
+} from '@/shared/api/queries';
+import { hasError, problemText, type Problem as FieldProblem } from '@/shared/lib/problems';
+import { useLast } from '@/shared/lib/useLast';
+import { SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemsProvider } from '@/shared/ui/state/Problems';
+import { deviceRefusal } from './draft/DeviceMenu';
+import { DraftSheet } from './draft/DraftSheet';
+import { useItemOptions } from './draft/RecipeTab';
+import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
+import { DeleteRunDialog } from './run/RunActions';
+import { RunsBar } from './run/RunsBar';
+import { galaxiesOf, RunSheet, tabled, useRunResult } from './run/RunSheet';
+import { LogText, RecipeText } from './run/Texts';
 import { SetupMap } from './SetupMap';
-import { LogText, RecipeText } from './Texts';
 
 const NO_PARAMS: SetupParam[] = [];
 
@@ -113,7 +116,7 @@ export function FitScreen({ name }: { name: string }) {
   );
   const params =
     useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
-  // (each at the field that fixes it, see components/Problems; a fit
+  // (each at the field that fixes it, see ui/state/Problems; a fit
   // without galaxies has no parameters: that it needs them says nothing
   // more)
   const isBare = settled !== undefined && itemsOf(settled, 'galaxies').length === 0;

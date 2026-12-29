@@ -3,7 +3,7 @@
 // options of these; and of one model, whether its parameters are set the
 // same (their starts, limits, priors, and which are free).
 import { useMemo } from 'react';
-import { usePieces, useRunProductTexts, useRuns, useSchema } from '../../api/queries';
+import { plainText } from '@/entities/fit/changes';
 import {
   choicesOf,
   isObject,
@@ -14,8 +14,8 @@ import {
   type Defs,
   type Options,
   type Schema,
-} from '../../components/schema';
-import { plainText } from '../fit/changes';
+} from '@/entities/library/schema';
+import { usePieces, useRunProductTexts, useRuns, useSchema } from '@/shared/api/queries';
 import type { CompareResult } from './results';
 
 interface Difference {

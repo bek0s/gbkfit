@@ -1,6 +1,7 @@
 """
-Make the themes of the Studio, write them to web/themes.json, and report
-their audit (python -m palette, in apps/studio; -v: every finding).
+Make the themes of the Studio, write them to the design of the page
+(web/shared/design/themes.json), and report their audit (python -m
+palette, in apps/studio; -v: every finding).
 """
 
 import json
@@ -11,7 +12,7 @@ from .audit import audit
 from .themes import CHOICES, build, maps
 
 
-PATH = pathlib.Path(__file__).parents[1] / 'web' / 'themes.json'
+PATH = pathlib.Path(__file__).parents[1] / 'web/shared/design/themes.json'
 
 
 def main() -> int:

@@ -7,13 +7,20 @@
 // of its components, named on the line), each lens to every observation,
 // and each observation to its data. A click on a piece opens it.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { inSentence } from '../../components/format';
-import { isObject, titled, type Defs } from '../../components/schema';
-import { useStudio } from '../../studio';
-import { componentsOf } from '../galaxy/options';
-import { piecesOf } from '../lens/options';
-import { useItemOptions } from './RecipeTab';
-import { datasetOf, IN_PLACE, itemLabel, itemsOf, seenOf, type Options } from './recipe';
+import {
+  datasetOf,
+  IN_PLACE,
+  itemLabel,
+  itemsOf,
+  seenOf,
+  type Options,
+} from '@/entities/fit/recipe';
+import { componentsOf } from '@/entities/galaxy/components';
+import { piecesOf } from '@/entities/lens/pieces';
+import { isObject, titled, type Defs } from '@/entities/library/schema';
+import { useStudio } from '@/entities/project/studio';
+import { inSentence } from '@/shared/lib/format';
+import { useItemOptions } from './draft/RecipeTab';
 
 // A line of the picture: from a piece to another (by the keys of their
 // boxes), with what it says (e.g. the components seen), dashed or not

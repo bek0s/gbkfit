@@ -8,12 +8,12 @@
     "build": "tsc -b && vite build",
     "types": "tsc -b",
     "lint": "oxlint",
-    "format": "prettier --write web",
-    "format:check": "prettier --check web",
+    "format": "prettier --write web *.ts",
+    "format:check": "prettier --check web *.ts",
     "unused": "knip",
     "test": "vitest run",
     "check": "npm run types && npm run lint && npm run format:check && npm run unused && npm run test",
-    "api": "openapi-typescript ../server/openapi.json -o web/api/schema.d.ts"
+    "api": "openapi-typescript ../server/openapi.json -o web/shared/api/contract.d.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",

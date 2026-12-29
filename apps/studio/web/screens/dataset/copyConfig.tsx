@@ -3,9 +3,9 @@
 // of a menu that does, and what says that it did, for a moment, in the bar
 // at the foot.
 import { useState, type ReactNode } from 'react';
-import { usePieceText } from '../../api/queries';
-import type { MenuEntry } from '../../components/ui/overlays';
-import { InPlace } from '../../components/ui/places';
+import { usePieceText } from '@/shared/api/queries';
+import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import { InPlace } from '@/shared/ui/slots';
 
 export function useCopyConfig(options: Record<string, unknown> | undefined): {
   entries: MenuEntry[];

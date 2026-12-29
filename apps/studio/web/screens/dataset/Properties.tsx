@@ -4,11 +4,18 @@
 // beam, and the axes it leaves out; and the unit and the noise of each
 // item. (The header itself, as it is in the file: see HeaderView.)
 import { Fragment } from 'react';
-import type { ArrayInfo } from '../../api/client';
-import { kept, keptAxes } from '../../components/arrays';
-import { grouped, readable, significant } from '../../components/format';
-import { unitText } from '../../components/units';
-import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved } from './model';
+import { kept, keptAxes } from '@/entities/dataset/arrays';
+import {
+  isReading,
+  NO_ARRAYS,
+  restOf,
+  slotName,
+  spectrumOf,
+  type Resolved,
+} from '@/entities/dataset/dataset';
+import type { ArrayInfo } from '@/shared/api/client';
+import { grouped, readable, significant } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
 import { restText, useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved), after the title of its kind,

@@ -1,0 +1,95 @@
+// What compares the runs of a fit (see RunsBar): a menu of a new
+// comparison, of all of them or of the one shown, and of the comparisons
+// of the project, which take that run in; each opens.
+import { useMutation } from '@tanstack/react-query';
+import {
+  comparedRuns,
+  comparisonOf,
+  datasetNames,
+  runInProject,
+  useComparisons,
+} from '@/entities/comparison/comparison';
+import type { RunEntry } from '@/entities/fit/runs';
+import { useStudio } from '@/entities/project/studio';
+import { useMake } from '@/features/blocks/NewBlock';
+import { joinPath } from '@/features/data-files/FilePicker';
+import { useFittedRuns, useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
+import { CompareIcon } from '@/shared/ui/icons/icons';
+import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+
+export function CompareRunsMenu({
+  project,
+  run,
+  runs,
+}: {
+  project: string;
+  run: RunEntry | null;
+  runs: RunEntry[];
+}) {
+  const { go } = useStudio();
+  const make = useMake();
+  const update = useUpdateBlock();
+  const read = useReadBlocks(project);
+  const comparisons = useComparisons(project);
+  const fitted = useFittedRuns(project).data ?? [];
+  const folderOf = (entry: RunEntry) => runInProject(project, entry.run!);
+  // (how many results a comparison has, and of which datasets)
+  const about = (compared: string[]) => {
+    const datasets = datasetNames(
+      fitted.filter((f) => compared.some((each) => f.run === joinPath(project, each))),
+    );
+    return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
+  };
+  // (to its runs as they are now, which may have changed elsewhere)
+  const add = useMutation({
+    mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
+      const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
+      const now = comparedRuns(content);
+      if (!now.includes(folder))
+        await update.mutateAsync({ path, content: comparisonOf([...now, folder]) });
+      go({ kind: 'block', folder: 'comparisons', name });
+    },
+  });
+  const compare = (entries: RunEntry[]) => () =>
+    make('comparisons', comparisonOf(entries.map(folderOf)), runs[0].setup);
+  const entries: MenuEntry[] = [
+    { section: 'New comparison' },
+    ...(runs.length > 1
+      ? [{ label: `All ${runs.length} results of this fit`, onClick: compare(runs) }]
+      : []),
+    ...(run
+      ? [{ label: `Run ${run.number}`, onClick: compare([run]) }]
+      : runs.length === 1
+        ? [{ label: `Run ${runs[0].number}`, onClick: compare(runs) }]
+        : []),
+    ...(run && comparisons.length
+      ? [
+          { section: `Add run ${run.number} to` },
+          ...comparisons.map(({ name, runs: compared }) => ({
+            label: name,
+            description: compared.includes(folderOf(run)) ? 'It is in it' : about(compared),
+            onClick: () => add.mutate({ name, folder: folderOf(run) }),
+          })),
+        ]
+      : []),
+  ];
+  return (
+    <DropMenu
+      label="Compare runs"
+      at="end"
+      width={280}
+      entries={entries}
+      target={
+        <button
+          type="button"
+          className="fit-run"
+          title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'}
+          data-bad={add.error !== null || undefined}
+        >
+          <CompareIcon />
+          <span>Compare runs</span>
+        </button>
+      }
+    />
+  );
+}

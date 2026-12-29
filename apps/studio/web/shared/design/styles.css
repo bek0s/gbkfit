@@ -1,0 +1,6926 @@
+/* The look of the Studio (that of its mock-up): dark first, light where
+   asked (the scheme chosen in the settings, or that of the system;
+   Mantine marks the root with it, see theme.ts), in the theme
+   chosen. Every colour is a token, a CSS variable set from palette.ts in
+   the theme and scheme in use (see theme.ts): no colour is written here.
+   The accent is what is chosen, set, focused or done (as text,
+   --accent-text; as a fill, the one main action: see Button in
+   shared/ui/button/buttons.tsx); the warning, what is needed or doubtful. */
+/* (the type: every text has a role, --text-<role>, e.g. font:
+   var(--text-label); see fonts.ts. The only sizes written here are those
+   of signs drawn as icons, e.g. a plus) */
+:root {
+  color-scheme: dark;
+}
+:root[data-mantine-color-scheme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+/* (what the page needs: a narrower window scrolls sideways) */
+#root {
+  min-width: 900px;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--text-body);
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+input {
+  font: inherit;
+  color: inherit;
+}
+h1 {
+  margin: 2px 0 0;
+  font: var(--text-title);
+  text-wrap: balance;
+}
+h2 {
+  margin: 0;
+  font: var(--text-heading);
+}
+
+/* the frame: the bar over the rail and the stage, and the bar at the foot;
+   the bars and the rail of one shade, a step from that of the window.
+   Narrower windows first lose words, then room: the width of the search,
+   the words of the buttons, those of the rail */
+.app {
+  --rail: 84px;
+  --sheet: 470px;
+  --search: 400px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: 44px auto minmax(0, 1fr) 26px;
+}
+@media (max-width: 1499px) {
+  .app {
+    --sheet: 434px;
+    --search: 230px;
+  }
+}
+@media (max-width: 1259px) {
+  .app {
+    --search: 160px;
+  }
+}
+@media (max-width: 1179px) {
+  .app {
+    --sheet: 400px;
+  }
+}
+@media (max-width: 1099px) {
+  .app {
+    --search: 32px;
+  }
+}
+@media (max-width: 1039px) {
+  .app {
+    --sheet: 370px;
+  }
+}
+.bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  font: var(--text-body);
+}
+.bar-start,
+.bar-middle,
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.bar-start {
+  align-self: stretch;
+}
+.bar-middle {
+  gap: 8px;
+}
+.bar-actions {
+  justify-content: flex-end;
+}
+.bar-button {
+  flex: none;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.bar-button:hover:not(:disabled),
+.bar-button[aria-expanded='true'] {
+  background: var(--panel2);
+}
+.bar-button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.bar-button .icon {
+  width: 17px;
+  height: 17px;
+}
+.bar-icon {
+  width: 28px;
+  padding: 0;
+}
+.bar-arrows,
+.bar-history {
+  flex: none;
+  display: flex;
+}
+.logo {
+  flex: none;
+  align-self: stretch;
+  width: var(--rail);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.logo:hover {
+  background: var(--panel2);
+}
+.logo-mark {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+}
+/* (the path: a long name gives way, the project and the section stay) */
+.bar-project {
+  max-width: 150px;
+}
+.bar-project span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-none,
+.bar-alone {
+  padding: 0 9px;
+}
+.bar-none {
+  color: var(--fg2);
+}
+.bar-alone {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-slash {
+  flex: none;
+  font-style: normal;
+  color: var(--line2);
+}
+.bar-section {
+  padding: 0 7px;
+  color: var(--fg2);
+}
+/* (its icon stands for its title where the name needs the room) */
+.bar-section > .icon {
+  display: none;
+}
+@media (max-width: 1039px) {
+  .bar-section > .icon {
+    display: block;
+  }
+  .bar-section > span {
+    display: none;
+  }
+}
+.bar-title {
+  margin: 0;
+  padding: 0 8px;
+  font: var(--text-name);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.bar-dirty {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--warn-fill);
+}
+.bar-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--line);
+}
+/* (as wide as its longest word, so that nothing moves as it saves) */
+.bar-save {
+  flex: none;
+  width: 74px;
+  margin-left: 4px;
+}
+.bar-save .mantine-Button-inner {
+  justify-content: center;
+}
+.bar-actions .ui-button {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  font: var(--text-body);
+}
+.bar-actions .ui-button-primary {
+  font-weight: 600;
+}
+.bar-new {
+  border: 1px solid var(--line2);
+  background: var(--field);
+}
+.goto {
+  flex: none;
+  width: var(--search);
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--fg2);
+  font: var(--text-body);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.goto:hover {
+  background: var(--panel2);
+}
+.goto .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.goto kbd {
+  margin-left: auto;
+  font: var(--text-caption);
+  color: var(--muted);
+}
+@media (max-width: 1259px) {
+  .goto kbd {
+    display: none;
+  }
+}
+@media (max-width: 1099px) {
+  .goto {
+    justify-content: center;
+    padding: 0;
+  }
+  .goto span {
+    display: none;
+  }
+}
+
+.ui-menu .icon {
+  width: 16px;
+  height: 16px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--ok-fill);
+}
+.dot[data-state='run'] {
+  background: var(--accent);
+}
+.dot[data-state='off'] {
+  background: var(--err-fill);
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.count {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+
+/* the rail: the sections, the settings at the foot */
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  min-height: 0;
+  overflow: hidden auto;
+}
+.rail-item {
+  flex: none;
+  width: 80px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-caption);
+}
+.rail-item .icon {
+  width: 19px;
+  height: 19px;
+}
+.rail-item:hover {
+  color: var(--fg);
+  background: var(--panel2);
+}
+.rail-item[aria-current='page'] {
+  color: var(--accent-text);
+  background: var(--sel);
+  font-weight: 600;
+}
+.rail-foot {
+  margin-top: auto;
+}
+
+/* the bar at the foot: what the server does, and what is under the
+   pointer */
+.status-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 12px 0 5px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg2);
+  font: var(--text-label);
+  min-width: 0;
+}
+.status-activity {
+  height: 21px;
+  gap: 7px;
+  padding: 0 7px;
+  color: inherit;
+}
+/* (the selection stays in its place as the numbers of the pointer change) */
+.status-selection {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.status-selection > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-selection .icon {
+  width: 14px;
+  height: 14px;
+}
+.status-selection:not(:empty) + .status-readout {
+  flex: 0 0 300px;
+  text-align: right;
+}
+.status-readout {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.activity {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 5px !important;
+}
+.activity h3 {
+  margin: 0;
+  padding: 7px 9px 3px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.activity p {
+  margin: 0;
+  padding: 4px 9px 6px;
+  font: var(--text-body);
+  color: var(--fg2);
+}
+.activity ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.activity li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.activity-job {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(92px, auto);
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: var(--text-body);
+  text-align: left;
+}
+.activity-job:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.activity-job b {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-job small {
+  grid-column: 3;
+  font: var(--text-label);
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.activity-job em {
+  font-style: normal;
+  color: var(--fg2);
+}
+.activity-job em[data-state='failed'] {
+  color: var(--err);
+}
+.activity-job em[data-state='stopped'],
+.activity-job em[data-state='cancelled'] {
+  color: var(--warn);
+}
+
+/* what concerns every screen, a line each under the bar */
+.app-notices {
+  grid-column: 1 / -1;
+}
+.app-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line2);
+  background: color-mix(in srgb, var(--err-fill) 16%, var(--bg));
+  font: var(--text-body);
+}
+.app-notice[data-severity='warning'] {
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg));
+}
+.app-notice .problem-sign {
+  width: 14px;
+  height: 14px;
+  color: var(--err);
+}
+.app-notice[data-severity='warning'] .problem-sign {
+  color: var(--warn);
+}
+
+/* a word on what a block of the menu of a section is: quiet, and coloured
+   only by how a run went; whole (the name is cut, if need be) */
+.sibling-detail {
+  flex: none;
+  color: var(--muted);
+  font: var(--text-caption);
+  white-space: nowrap;
+}
+.sibling-detail[data-state='running'] {
+  color: var(--accent-text);
+}
+.sibling-detail[data-state='failed'] {
+  color: var(--err);
+}
+
+/* finding: Go to */
+.goto-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--dim);
+}
+.goto-box {
+  position: absolute;
+  left: 50%;
+  top: 10vh;
+  width: min(560px, 92vw);
+  transform: translateX(-50%);
+  padding: 8px;
+  background: var(--raise);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  box-shadow: 0 18px 60px var(--shadow);
+}
+.goto-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--field);
+}
+.goto-field:focus-within {
+  border-color: var(--accent);
+}
+.goto-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 9px;
+  border-radius: 5px;
+  background: var(--panel2);
+  font: var(--text-body);
+}
+.goto-tag:not(:has(button)) {
+  padding-right: 9px;
+}
+.goto-tag button {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+.goto-tag button:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+.goto-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--text-body);
+  color: var(--fg);
+}
+.goto-input:focus {
+  outline: none;
+}
+.goto-list {
+  max-height: 52vh;
+  overflow: auto;
+  margin-top: 6px;
+}
+.goto-group {
+  padding: 8px 10px 3px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.goto-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: var(--text-body);
+  text-align: left;
+}
+.goto-item[aria-selected='true'] {
+  background: var(--panel2);
+}
+.goto-item .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--fg2);
+}
+.goto-item b {
+  min-width: 0;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goto-item span {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font: var(--text-label);
+}
+.goto-none {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--muted);
+  font: var(--text-body);
+}
+
+/* a line of a list of what was opened last: its icon, its name and when;
+   and, while the mouse is on it (as on an item of such a menu), the ×
+   that takes it off the list, in a place of its own at its end */
+.ui-line {
+  position: relative;
+  margin: 0 -8px;
+}
+.ui-line > button:first-child {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: var(--text-body);
+  text-align: left;
+}
+.ui-line:hover > button:first-child {
+  background: var(--panel2);
+}
+.ui-line .icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--fg2);
+}
+.ui-line b {
+  min-width: 0;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-line small {
+  flex: none;
+  margin: 0 20px 0 auto;
+  font: var(--text-body);
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+.ui-remove {
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg2);
+  font-size: 16px;
+  line-height: 20px;
+  opacity: 0;
+}
+.ui-line .ui-remove {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+.ui-removable:hover .ui-remove,
+.ui-removable[data-hovered] .ui-remove,
+.ui-remove:focus-visible {
+  opacity: 1;
+}
+.ui-remove:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+
+/* the body of a screen that edits a block: its sheet beside its picture
+   (see shared/ui/sheet/sheet.tsx), the sheet of the shade of the bars,
+   everything in it --in from its edges */
+.app {
+  --in: 18px;
+  --control: 210px;
+  --box: 74px;
+}
+.sheet-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sheet) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.sheet-layout[data-side='right'] {
+  grid-template-columns: minmax(0, 1fr) var(--sheet);
+}
+.sheet {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.sheet-layout[data-side='right'] > .sheet {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+.sheet-head {
+  flex: none;
+  padding: 0 var(--in);
+  border-bottom: 1px solid var(--line);
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sheet-foot {
+  flex: none;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--in);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1039px) {
+  .app {
+    --control: 190px;
+  }
+}
+/* (what is beside it, with the button that folds it at its corner: the
+   row at its top begins after it) */
+.sheet-beside {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.tool-button.sheet-fold {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 9px;
+}
+.sheet-fold:has(+ .picture > .tool-bar:first-child) {
+  top: 9px;
+}
+.sheet-fold + .picture > .tool-bar:first-child,
+.sheet-fold + .home-fits > .ui-table-heading {
+  padding-left: 46px;
+}
+.sheet-fold + .home-fits > .home-first > h2 {
+  padding-left: calc(46px - var(--in));
+}
+.sheet-layout[data-folded] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-layout[data-folded] > .sheet {
+  display: none;
+}
+
+/* a block of a sheet: its head (its title, a note, what adds to it), and
+   what it holds; a section, one whose title folds it (see
+   shared/ui/sheet/section.tsx), its chevron in the margin */
+.sh-block,
+.section {
+  padding: 9px var(--in) 12px;
+  border-bottom: 1px solid var(--line);
+}
+.section {
+  padding: 0;
+  scroll-margin: 8px;
+}
+.sh-head,
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin: 0 0 4px;
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.section-head {
+  position: relative;
+  margin: 0;
+  padding: 9px var(--in) 4px;
+}
+.section-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.section-title h2 {
+  white-space: nowrap;
+}
+.section-title .ui-chevron {
+  position: absolute;
+  left: 5px;
+  opacity: 0;
+}
+.section-title:hover .ui-chevron,
+.section-title:focus-visible .ui-chevron,
+.section[data-folded] .ui-chevron {
+  opacity: 1;
+}
+.section-needed {
+  font: var(--text-caption);
+  color: var(--warn);
+}
+.section-note {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-body);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* (a menu in the head of a section, e.g. what its rows are copied from) */
+.section-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: -5px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-body);
+  white-space: nowrap;
+}
+.section-menu:hover,
+.section-menu[aria-expanded='true'] {
+  background: var(--panel2);
+  color: var(--fg);
+}
+.section-body {
+  padding: 0 var(--in) 12px;
+}
+.section-body[hidden] {
+  display: none;
+}
+.section[data-needed] {
+  box-shadow: inset 3px 0 0 var(--warn-fill);
+}
+.section[data-severity='error'] {
+  box-shadow: inset 2px 0 0 var(--err);
+}
+.section[data-severity='warning'] {
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+.section[data-folded] .section-head {
+  padding-bottom: 9px;
+}
+
+/* the picture of a screen, and the bars over it (see
+   shared/ui/view/views.tsx): the views, a tab each, then the tools. What
+   is in it begins --pic from its edge, in the room that the numbers of an
+   axis hang in */
+.picture {
+  --pic: 46px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  container: picture / inline-size;
+}
+.view-bar {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 40px;
+  padding: 0 18px 0 var(--pic);
+  border-bottom: 1px solid var(--line);
+}
+.view-tabs {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.view-tabs > :not(:first-child).tabs {
+  margin-left: 14px;
+}
+.view-tabs-all {
+  position: absolute;
+  width: 0;
+  height: 0;
+  display: flex;
+  gap: 22px;
+  overflow: hidden;
+  visibility: hidden;
+}
+.tabs {
+  display: flex;
+  gap: 22px;
+  height: 40px;
+  min-width: 0;
+}
+.tab {
+  flex: none;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-body);
+  white-space: nowrap;
+}
+.tab:hover:not(:disabled),
+.tab[aria-expanded='true'] {
+  color: var(--fg);
+}
+.tab:is([aria-selected='true'], [aria-pressed='true']) {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.tab:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tab small {
+  font: var(--text-body);
+  color: var(--muted);
+}
+/* (as wide as it is bold, so that no tab moves as another is chosen) */
+.tab-text {
+  display: grid;
+}
+.tab-text::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+.tool-bar {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 46px;
+  padding: 6px 18px 6px var(--pic);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font: var(--text-body);
+}
+.tool-end {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+.tool-group,
+.stepper,
+.field-tool,
+.field-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.tool-button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+}
+.tool-button:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.tool-button[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--accent-text);
+}
+:is(.tool-button, .fit-run)[data-bad] {
+  color: var(--err);
+}
+.tool-button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.tool-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tool-button .icon {
+  width: 17px;
+  height: 17px;
+}
+.tool-sign {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool-text {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.tool-text:hover,
+.tool-text[aria-expanded='true'] {
+  background: var(--panel2);
+}
+.tool-text .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.stepper {
+  margin-left: -8px;
+}
+.stepper-text {
+  min-width: 66px;
+  text-align: center;
+}
+.field-name {
+  margin-right: 6px;
+  color: var(--muted);
+}
+.field-text {
+  min-width: 44px;
+  text-align: center;
+}
+.tool-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tool-value .sh-num {
+  width: 52px;
+}
+.tool-panel {
+  padding: 6px 12px 12px !important;
+  font: var(--text-body);
+}
+.tool-panel h3 {
+  margin: 0;
+  padding: 4px 0 6px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.tool-range {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tool-range .sh-num {
+  width: var(--box, 74px);
+}
+.picture-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 18px 10px var(--pic);
+}
+/* (what is under the map comes right after it) */
+.picture-body > .map-panel {
+  max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px));
+  overflow: visible;
+}
+/* (a text in the room of the pictures, e.g. a header) */
+.picture-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 18px 14px var(--pic);
+  overflow: auto;
+  font: var(--text-code);
+  color: var(--fg);
+  white-space: pre;
+}
+/* (the name of a picture, over it from where it begins) */
+.picture-name {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  min-width: 0;
+  padding-bottom: 4px;
+  font: var(--text-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.picture-name b {
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.picture-name > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picture-about[data-bad],
+.before-error {
+  color: var(--err);
+}
+/* (what is drawn of before an error, see Picture: maps and curves, not the
+   marks and the handles over them) */
+[data-stale]
+  :is(
+    canvas,
+    .map > svg,
+    .board-over,
+    .spectrum,
+    .cut,
+    .gx-plot-area > svg,
+    .gx-arrows,
+    .ln-curve
+  ) {
+  opacity: 0.35;
+}
+.picture-about[data-warn] {
+  color: var(--warn);
+}
+.picture-name-end {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+}
+/* (what the lines of a plot are, under it) */
+.plot-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-caption);
+  color: var(--fg2);
+}
+.plot-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.plot-key i {
+  width: 20px;
+  height: 2px;
+}
+@container picture (max-width: 560px) {
+  .view-bar,
+  .view-tabs,
+  .view-tabs-all,
+  .view-bar .tabs {
+    gap: 16px;
+  }
+  .view-tabs > :not(:first-child).tabs {
+    margin-left: 6px;
+  }
+  .field-steps {
+    display: none;
+  }
+  .tool-bar {
+    padding-inline: 12px;
+  }
+  .picture-body {
+    padding-right: 14px;
+  }
+}
+
+/* a board (see features/board): the pictures of how models compare with
+   the data of an observation, their sizes set by the room they have (see
+   layout.ts) */
+.board {
+  position: relative;
+}
+.board-busy {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  height: 39px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font: var(--text-caption);
+}
+.board-alert {
+  flex: none;
+  margin: 0;
+  padding: 8px 18px 8px var(--pic);
+  border-bottom: 1px solid var(--line);
+  color: var(--warn);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.board-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px 14px var(--pic);
+}
+.board-empty {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  color: var(--muted);
+  font: var(--text-body);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.fit-progress {
+  margin-left: 42px;
+}
+.board-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 18px 12px var(--pic);
+  overflow: hidden;
+}
+.board-room {
+  position: absolute;
+  inset: 12px 18px 12px var(--pic);
+  visibility: hidden;
+}
+.board-body[data-rolls] {
+  overflow-y: auto;
+}
+.board-caption {
+  display: none;
+  margin: 0;
+  color: var(--muted);
+  font: var(--text-label);
+}
+.board-pictures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  min-width: 0;
+  padding-bottom: 6px;
+  color: var(--muted);
+  font: var(--text-body);
+  white-space: nowrap;
+}
+.board-head h2 {
+  font: var(--text-subtitle);
+  color: var(--fg);
+}
+.board-key {
+  display: inline-flex;
+  align-items: center;
+}
+.board-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.board-grid {
+  display: grid;
+  align-items: start;
+  justify-content: start;
+}
+.board-figure {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* (what is said of a map beside its name, a number: whole, or not at all) */
+.board-figure:has(> .board-map) > .picture-name {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.board-figure:has(> .board-map) > .picture-name b {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+.board-map {
+  position: relative;
+  background: var(--panel);
+}
+.board-bar {
+  height: 36px;
+}
+.board-bar .colour-bar {
+  padding-top: 10px;
+}
+.board-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.board-unit:hover,
+.board-unit[aria-expanded='true'] {
+  color: var(--fg);
+}
+/* (over a map, in its pixels: what stands out from its dark parts and from
+   its light ones is on a halo) */
+.board-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.board-over path,
+.board-over rect {
+  fill: none;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.board-over .board-halo {
+  stroke: var(--bg);
+  stroke-opacity: 0.65;
+  stroke-width: 3.2;
+}
+.board-cross path {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+.board-cross rect {
+  stroke: var(--fg);
+  stroke-width: 1;
+}
+.board-mark {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.board-cut path {
+  stroke: var(--fg);
+}
+.board-dots path {
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+.board-dots .board-halo {
+  stroke-width: 6.5;
+}
+.board-end {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border: 1.5px solid #000;
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.board-end:active {
+  cursor: grabbing;
+}
+.board-axes {
+  display: block;
+  overflow: visible;
+}
+.board-axes text {
+  font: var(--text-tick);
+  fill: var(--fg2);
+}
+.board-plot {
+  flex: 1;
+  min-height: 0;
+}
+.board-plot > .gx-map-wait {
+  border-radius: 4px;
+}
+.board-plot > .board-profile {
+  height: 100%;
+}
+.board-profile svg[data-picks] {
+  cursor: default;
+}
+.board-ground {
+  fill: transparent;
+}
+.board-errors {
+  fill: var(--fg);
+  fill-opacity: 0.14;
+}
+.board-steps {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+.board-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.board-left {
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 1.3;
+}
+.board-error {
+  stroke: var(--fg);
+  stroke-opacity: 0.45;
+}
+.board-point {
+  fill: var(--fg);
+}
+.spectrum .board-named {
+  stroke: var(--bg);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.board-regions {
+  display: grid;
+  gap: 18px 60px;
+}
+
+/* the page of a fit: over its body, its runs */
+.fit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.fit-runs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 46px;
+  padding: 0 10px 0 var(--in);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+.fit-run {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-body);
+  white-space: nowrap;
+}
+.fit-run:hover,
+.fit-run[aria-expanded='true'] {
+  background: var(--panel2);
+  color: var(--fg);
+}
+.fit-run[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--fg);
+}
+.fit-run:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.fit-run b {
+  font-weight: 600;
+}
+.fit-run small {
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.fit-run i {
+  font-style: normal;
+  font-size: 10px;
+}
+.fit-run i[data-state='running'] {
+  color: var(--accent);
+}
+.fit-run i[data-state='warned'] {
+  font-size: 13px;
+  font-weight: 700;
+}
+.fit-run i:is([data-state='warned'], [data-state='stopped'], [data-state='interrupted']) {
+  color: var(--warn);
+}
+.fit-run i:is([data-state='failed'], [data-state='cancelled']) {
+  color: var(--err);
+}
+.fit-run .icon {
+  width: 16px;
+  height: 16px;
+}
+.fit-new {
+  gap: 6px;
+  margin-right: 12px;
+  padding: 0 13px 0 9px;
+  background: var(--field);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.fit-none {
+  color: var(--muted);
+  font: var(--text-body);
+}
+.fit-runs-end {
+  flex: none;
+  margin-left: auto;
+}
+
+/* (the values of a run, and the parameters of a new one: a list of rows
+   under the head of what makes them, which stays in sight; the columns
+   after the names, by the width of the sheet) */
+.sheet {
+  --fit-draft: 74px 72px 56px 56px;
+  --fit-run: 74px 74px 110px;
+}
+@media (max-width: 1499px) {
+  .sheet {
+    --fit-draft: 66px 66px 50px 48px;
+    --fit-run: 70px 68px 92px;
+  }
+}
+@media (max-width: 1179px) {
+  .sheet {
+    --fit-draft: 60px 55px 39px 46px;
+    --fit-run: 66px 60px 76px;
+  }
+}
+@media (max-width: 1039px) {
+  .sheet {
+    --fit-draft: 58px 53px 37px 46px;
+    --fit-run: 64px 60px 62px;
+  }
+}
+.fit-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fit-nothing {
+  padding: 14px var(--in);
+  overflow-wrap: anywhere;
+}
+.fit-values {
+  display: grid;
+  font: var(--text-body);
+}
+.fit-values tbody {
+  display: grid;
+}
+.fit-values tr,
+.fit-params-head,
+.fit-param {
+  display: grid;
+  align-items: center;
+  padding: 0 var(--in);
+}
+.fit-values tr {
+  grid-template-columns: minmax(0, 1fr) var(--fit-run);
+  min-height: 32px;
+}
+.fit-params-head,
+.fit-param {
+  grid-template-columns: minmax(0, 1fr) var(--fit-draft);
+}
+.fit-values th {
+  padding: 0;
+  font: var(--text-label);
+  color: var(--muted);
+  text-align: left;
+}
+.fit-values td {
+  min-width: 0;
+  padding: 0;
+}
+.fit-values .fit-group,
+.fit-params-head {
+  position: sticky;
+  top: 46px;
+  z-index: 2;
+  min-height: 30px;
+  margin: 0;
+  background: var(--panel);
+  font: var(--text-label);
+  color: var(--muted);
+}
+.fit-values tbody:not(:first-child) > .fit-group,
+.fit-params-group:not(:first-child) > .fit-params-head {
+  margin-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.fit-values th:first-child,
+.fit-params-head > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-values th b,
+.fit-params-head b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.fit-values :is(th, td):nth-child(2) {
+  padding-right: 9px;
+  text-align: right;
+}
+.fit-values td:first-child,
+.fit-param-title {
+  padding-right: 8px;
+  overflow-wrap: anywhere;
+}
+.fit-values td i:not([style]) {
+  margin-left: 5px;
+  font: var(--text-data-small);
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fit-values td:first-child small {
+  display: block;
+  font: var(--text-caption);
+  color: var(--warn);
+}
+.fit-values td:first-child .fit-shifted {
+  color: var(--muted);
+}
+.fit-values td:nth-child(2) {
+  font: var(--text-data);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fit-values td:nth-child(3) {
+  font: var(--text-data);
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+.fit-values td:nth-child(3) span {
+  display: block;
+  white-space: nowrap;
+}
+.fit-values td[colspan] {
+  grid-column: 3 / -1;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-values tr:not(.fit-group):hover {
+  background: var(--panel2);
+}
+/* (a line from one limit to the other, with where a value is on it, and
+   where it started) */
+.fit-line {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+.fit-line::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 2px;
+  background: var(--line2);
+}
+.fit-line i {
+  position: absolute;
+  top: 2px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  background: var(--fg);
+}
+.fit-line i[data-start] {
+  background: var(--muted);
+}
+tr[data-limit] .fit-line i:not([data-start]) {
+  background: var(--warn);
+}
+.fit-param > .fit-line {
+  grid-area: 1 / 3 / 2 / 5;
+  align-self: end;
+  height: 6px;
+  margin-left: 16px;
+  pointer-events: none;
+}
+.fit-param > .fit-line::before {
+  top: 2px;
+}
+.fit-param > .fit-line i {
+  top: 0;
+  height: 6px;
+}
+
+.fit-params {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.fit-params-head > :nth-child(2) {
+  padding-right: 9px;
+  text-align: right;
+}
+.fit-params-head > :nth-child(3) {
+  padding-left: 16px;
+  white-space: nowrap;
+}
+.fit-params-head > :is(:nth-child(4), :nth-child(5)) {
+  text-align: right;
+}
+.fit-param {
+  position: relative;
+  grid-template-rows: minmax(32px, auto);
+  cursor: pointer;
+}
+.fit-param[data-current] {
+  background: var(--sel);
+}
+.fit-param:hover,
+.fit-param[data-open] {
+  background: var(--panel2);
+}
+.fit-param > * {
+  grid-row: 1;
+}
+.fit-param > :nth-child(1) {
+  grid-column: 1;
+}
+.fit-param > :nth-child(2) {
+  grid-column: 2;
+}
+.fit-param > :nth-child(3) {
+  grid-column: 3;
+}
+.fit-param > :nth-child(4) {
+  grid-column: 4;
+}
+.fit-param > :nth-child(5) {
+  grid-column: 5;
+}
+.fit-param > .sh-num {
+  height: 25px;
+}
+/* (narrow boxes: room for the 7 characters of a value) */
+@media (max-width: 1179px) {
+  .fit-param .sh-num {
+    padding: 0 3px;
+  }
+}
+.fit-param-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.fit-param-title b {
+  min-width: 0;
+  font: var(--text-body);
+  color: var(--fg);
+}
+.fit-param[data-open] > .fit-param-title b {
+  font-weight: 600;
+}
+.fit-param-title i {
+  margin-left: 5px;
+  font: var(--text-data-small);
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fit-param-title .sh-chev {
+  position: absolute;
+  left: 4px;
+  width: 10px;
+  height: 10px;
+}
+.fit-param[data-open] > .fit-param-title .sh-chev {
+  transform: rotate(90deg);
+}
+.fit-param :is(.fit-min, .fit-max) {
+  height: 22px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.fit-param .fit-min {
+  margin-left: 16px;
+  width: calc(100% - 16px);
+  text-align: left;
+}
+.fit-param :is(.fit-min, .fit-max):not(:disabled):hover {
+  border-bottom-color: var(--muted);
+}
+.fit-param :is(.fit-min, .fit-max):focus-visible {
+  border-bottom-color: var(--accent);
+}
+.fit-param :is(.fit-min, .fit-max)[data-bad] {
+  border-bottom-color: var(--err);
+}
+.fit-param > :is(.sh-text, .fit-param-set) {
+  grid-column: 2 / -1;
+}
+.fit-param-set {
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-free {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+.fit-free:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fit-free svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+.fit-free:is([aria-checked='true'], [aria-checked='mixed']) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.fit-free:is([aria-checked='true'], [aria-checked='mixed']) svg {
+  visibility: visible;
+}
+.fit-prior {
+  flex: none;
+  width: 11px;
+  height: 9px;
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.fit-prior[data-bad] {
+  stroke: var(--err);
+}
+/* (opened: what else is set of a parameter, a line each, in the columns of
+   its value and its limits) */
+.fit-param > .fit-param-more {
+  grid-area: 2 / 1 / auto / -1;
+}
+.fit-param-more {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 5px;
+  cursor: default;
+}
+.fit-param > .fit-param-more {
+  padding: 4px 0 16px;
+}
+.fit-param-more[data-off] {
+  opacity: 0.4;
+}
+.fit-param-more > :is(.fit-param-name, .fit-param-label) {
+  grid-column: 1;
+}
+.fit-param-name {
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-data-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  user-select: all;
+}
+.fit-param-label {
+  min-height: 24px;
+  align-content: center;
+  padding-right: 8px;
+  color: var(--fg2);
+  font: var(--text-label);
+}
+.fit-param-label[data-inner] {
+  padding-left: 14px;
+}
+.fit-param-held {
+  grid-column: 2 / 5;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--fg);
+  font: var(--text-label);
+}
+.fit-param-held > .sh-num:not(.sh-choice) {
+  width: 74px;
+}
+.fit-param-held > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fit-param-out {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-label);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fit-param-out:hover {
+  color: var(--fg);
+}
+/* (its slider: its walls, at its limits, and the reach between them) */
+.fit-slide {
+  grid-column: 2 / 5;
+}
+.fit-slide[data-free] .sh-fill {
+  display: none;
+}
+.fit-slide[data-bad] .sh-knob {
+  background: var(--err);
+}
+.fit-zone {
+  position: absolute;
+  top: 5px;
+  height: 8px;
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.fit-wall {
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 18px;
+  margin-left: -8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.fit-wall::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 7px;
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+/* (what the file has beside the values, and the values of no parameter) */
+.fit-params-head:has(> b) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.fit-written {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 5px var(--in);
+  color: var(--fg2);
+  font: var(--text-data);
+  overflow-wrap: anywhere;
+}
+.fit-written > :first-child:not(:only-child) {
+  flex: 1;
+  min-width: 0;
+}
+.fit-left b {
+  color: var(--err);
+}
+
+/* (the foot of the sheet: how the fit is, in two lines, and what is done
+   with it) */
+.fit-state {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  color: var(--fg2);
+  font: var(--text-body);
+  line-height: 18px;
+}
+.fit-state > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-state button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fit-state :is([data-state='failed'], [data-state='cancelled']) {
+  color: var(--err);
+}
+.fit-state :is([data-state='warned'], [data-state='stopped'], [data-state='interrupted']) {
+  color: var(--warn);
+}
+.fit-foot-end {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* (the statistics of a run) */
+.fit-statistics {
+  padding: 9px var(--in) 16px;
+}
+.fit-statistics dl {
+  margin: 0;
+}
+.fit-statistics dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 16px;
+  min-height: 28px;
+  font: var(--text-body);
+}
+.fit-statistics dt {
+  color: var(--fg2);
+}
+.fit-statistics dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fit-statistics h3 {
+  margin: 16px 0 4px;
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.fit-statistics h3 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.fit-wrong {
+  margin: 4px 0 8px;
+  color: var(--warn);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.fit-light {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--text-body);
+}
+.fit-light :is(th, td) {
+  height: 28px;
+  padding: 0 0 0 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fit-light :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+.fit-light th {
+  color: var(--muted);
+  font: var(--text-label);
+}
+.fit-light i {
+  margin-left: 4px;
+  font-style: normal;
+  color: var(--muted);
+}
+.fit-light tr[data-whole] td {
+  border-top: 1px solid var(--line);
+}
+
+/* how a run is: a sign */
+.run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: var(--text-label);
+  color: var(--fg2);
+  white-space: nowrap;
+}
+.run-state-sign {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+}
+.run-state-sign[data-state='running'] {
+  color: var(--accent);
+}
+/* (that a run ended says nothing of how good it is: not in green) */
+.run-state-sign[data-state='complete'] {
+  color: var(--muted);
+}
+.run-state-sign[data-state='paused'] {
+  font-size: 8px;
+}
+.run-state-sign[data-state='warned'] {
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+.run-state-sign[data-state='stopped'],
+.run-state-sign[data-state='interrupted'] {
+  color: var(--warn);
+}
+.run-state-sign[data-state='failed'],
+.run-state-sign[data-state='cancelled'] {
+  color: var(--err);
+}
+.run-state-sign[data-state='queued'] {
+  color: var(--muted);
+}
+
+/* the posterior of a run: a corner plot */
+.posterior {
+  padding: 4px 0 12px;
+  overflow-x: auto;
+}
+.posterior-corner {
+  font: var(--text-data-small);
+  color: var(--fg2);
+}
+.posterior-corner text {
+  fill: currentColor;
+}
+.posterior-columns {
+  display: grid;
+  margin-top: 6px;
+  text-align: center;
+}
+.posterior-columns b {
+  display: block;
+  font-weight: 400;
+  color: var(--fg);
+}
+.posterior-cell {
+  fill: none;
+  stroke: var(--line);
+}
+.posterior-bar {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+
+/* a comparison: its datasets and its results, in its sheet; and its tables,
+   a column each result (its merits: a row each), beside its pictures */
+.compare-dataset .sh-piece-head {
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.compare-dataset .sh-fold {
+  display: none;
+}
+.compare-result {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto auto;
+  gap: 0 8px;
+  padding: 9px calc(var(--in) - 6px) 9px var(--in);
+}
+.compare-result .sh-piece-text {
+  gap: 1px;
+  color: var(--fg2);
+  font: var(--text-body);
+}
+.compare-result .sh-piece-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-result b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.compare-gone {
+  color: var(--err);
+}
+.compare-warned {
+  color: var(--warn);
+}
+.compare-table {
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+/* (its title, and what each row is of, stay as the rest scrolls sideways) */
+.compare-table > .picture-name {
+  position: sticky;
+  left: 0;
+  width: fit-content;
+}
+/* (each column as wide in every table, so that those of a result line up) */
+.compare-table table {
+  --what: clamp(110px, 13vw, 200px);
+  --result: clamp(150px, 12vw, 200px);
+  table-layout: fixed;
+  width: calc(var(--what) + var(--results) * var(--result));
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.compare-table :is(th, td) {
+  height: 30px;
+  padding: 5px 0 5px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font: var(--text-body);
+  text-align: right;
+  overflow-wrap: break-word;
+}
+.compare-table thead th {
+  border-color: var(--line2);
+  vertical-align: top;
+  color: var(--fg2);
+  font: var(--text-label);
+}
+.compare-table thead small,
+.compare-merits th small {
+  display: block;
+  color: var(--muted);
+  font: var(--text-caption);
+}
+.compare-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  width: var(--what);
+  padding: 5px 8px 5px 0;
+  background: var(--bg);
+  color: var(--fg2);
+  text-align: left;
+}
+.compare-table small {
+  color: var(--muted);
+  font-size: inherit;
+}
+.compare-table .compare-group > * {
+  border-color: var(--line2);
+}
+.compare-table tbody:not(:first-of-type) .compare-group > * {
+  padding-top: 16px;
+}
+.compare-table .compare-group th {
+  color: var(--fg);
+  font-weight: 600;
+}
+.compare-table [data-hidden] {
+  opacity: 0.5;
+}
+.compare-merits table {
+  table-layout: auto;
+  width: auto;
+}
+.compare-merits :is(th, td):not(:first-child) {
+  padding-left: 16px;
+}
+.compare-merits :is(td, tbody th) {
+  white-space: nowrap;
+}
+.compare-merits th:first-child {
+  width: auto;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compare-value {
+  padding: 1px 4px;
+  margin-right: -4px;
+  border-radius: 4px;
+}
+.compare-value[data-differs] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent);
+}
+
+/* the recipe of a new run (see .sh-block): its pieces, each with its
+   picture, or the sign of its kind; and those that are only read */
+.recipe-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 10px var(--in) 0;
+}
+.recipe-head h2 {
+  font: var(--text-subtitle);
+}
+.recipe-changed {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--warn);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.recipe .sh-piece-head {
+  grid-template-columns: 12px 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.recipe .sh-piece-body {
+  padding-left: calc(var(--in) + 54px);
+}
+.recipe .sh-piece-head :is(.sh-fold, .sh-icon) {
+  margin-block: 0;
+}
+.recipe-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--fg2);
+}
+.recipe-mark .icon {
+  width: 18px;
+  height: 18px;
+}
+.recipe-acts {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 0 -8px;
+}
+.recipe-fixed {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.recipe-fixed .sh-num:disabled {
+  border-color: transparent;
+  background: none;
+  color: var(--fg);
+  opacity: 1;
+  cursor: default;
+}
+.recipe-fixed .sh-num {
+  padding-left: 0;
+}
+.recipe-fixed .sh-choice > svg {
+  display: none;
+}
+
+/* the texts of a fit, in the place of its pictures: its recipe, its log,
+   and what it puts together */
+.board-code {
+  margin: 0;
+  color: var(--fg);
+  font: var(--text-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-failure {
+  margin-bottom: 14px;
+  color: var(--err);
+}
+.board-curves {
+  margin-left: -44px;
+}
+.fit-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-code);
+  white-space: pre-wrap;
+}
+.fit-log li {
+  display: grid;
+  grid-template-columns: 70px 76px minmax(0, 1fr);
+  gap: 12px;
+  padding: 2px 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.fit-log li > :not(:last-child) {
+  color: var(--muted);
+}
+.fit-log li[data-level='warning'] > :not(:first-child) {
+  color: var(--warn);
+}
+.fit-log li:is([data-level='error'], [data-level='critical']) > :not(:first-child) {
+  color: var(--err);
+}
+.fit-map-area {
+  position: relative;
+  display: flex;
+  gap: 72px;
+  align-items: start;
+  width: max-content;
+  max-width: 100%;
+}
+.fit-map-column {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  display: grid;
+  gap: 10px;
+}
+.fit-map-column h2 {
+  font: var(--text-label);
+  color: var(--muted);
+}
+.fit-map-box {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--fg);
+  text-align: left;
+}
+.fit-map-box:not(:disabled):hover {
+  border-color: var(--muted);
+}
+.fit-map-box[data-none] {
+  border-style: dashed;
+  background: var(--bg);
+}
+.fit-map-box b {
+  overflow: hidden;
+  font: var(--text-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-map-box small {
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-map-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.fit-map-lines path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+}
+.fit-map-lines path[data-dashed] {
+  stroke-dasharray: 4 4;
+}
+.fit-map-label {
+  position: absolute;
+  padding: 0 5px;
+  transform: translate(-50%, -50%);
+  background: var(--bg);
+  color: var(--fg2);
+  font: var(--text-caption);
+  white-space: nowrap;
+}
+
+/* in place of a block that the project does not have */
+.empty-section-body {
+  margin: auto;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  padding: 40px;
+}
+.empty-section-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* the stage and its screens */
+/* (a screen fits the stage: nothing scrolls the page sideways) */
+.stage {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.screen-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 14px 18px 18px;
+  overflow: auto;
+}
+
+/* the components of Mantine, as the page shows them (see shared/ui):
+   rows of lists, a chevron, the tabs of the bar, panels, callouts */
+.ui-nav {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.ui-nav .mantine-NavLink-label {
+  font: var(--text-body);
+}
+.ui-nav-mono .mantine-NavLink-label {
+  font: var(--text-data);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-nav .mantine-NavLink-section[data-position='left'] {
+  margin-inline-end: 6px;
+}
+.ui-nav .mantine-NavLink-section[data-position='right'] small {
+  font: var(--text-caption);
+  color: var(--muted);
+}
+.ui-chevron {
+  display: inline-block;
+  width: 9px;
+  font-size: 8px;
+  color: var(--muted);
+  transition: transform 0.12s;
+}
+.ui-chevron[data-opened='true'] {
+  transform: rotate(90deg);
+}
+
+/* controls and text */
+.ui-button {
+  font-weight: 400;
+}
+/* (one that cannot be used keeps its look, faint; the filled ones, a grey
+   ground) */
+.ui-button:is(.ui-button-plain, .ui-button-quiet, .ui-button-small):disabled {
+  border-color: var(--line);
+  background: none;
+  color: var(--muted);
+}
+.ui-button:is(.ui-button-quiet, .ui-button-small):disabled {
+  border-color: transparent;
+}
+.ui-button-primary,
+.ui-button-danger {
+  font-weight: 600;
+}
+.note {
+  margin: 0;
+  color: var(--muted);
+  font: var(--text-label);
+}
+.error {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--err);
+  white-space: pre-wrap;
+  font: var(--text-data);
+}
+
+/* adding data, and a dataset */
+/* (the files of the workspace: the list as tall whatever the folder has) */
+.picker-path {
+  font: var(--text-label);
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.picker-list {
+  height: min(340px, 50vh);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+.picker-list > .note {
+  padding: 6px 8px;
+}
+/* (the name of a new block, asked for in the bar) */
+.name-input {
+  width: 260px;
+  max-width: 100%;
+  min-width: 60px;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--field);
+  font: var(--text-name);
+}
+.name-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+/* (the rule of its problem in a place of its own, clear of the path) */
+.bar-name .problem-field {
+  margin-left: 10px;
+}
+.bar-name .problem-field .name-input {
+  margin-left: 0;
+}
+/* (the device a fit runs on, if the machine has it not) */
+.bar-actions .ui-button[data-bad] {
+  color: var(--err);
+  border-color: var(--err);
+}
+/* (the name of a block, which a click renames: framed as it is hovered,
+   an input laid over the name typed as it is renamed, out of the flow, so
+   that only the name sizes the box, which keeps its place and size; a
+   little room past the name for the caret) */
+.block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 0 4px;
+  font: var(--text-name);
+}
+.block-title-box {
+  position: relative;
+  min-width: 0;
+  height: 28px;
+  line-height: 26px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: text;
+}
+.block-title:not([data-renaming]) .block-title-box:hover {
+  border-color: var(--line2);
+}
+.block-title[data-renaming] .block-title-box {
+  min-width: 60px;
+  border-color: var(--accent);
+  background: var(--field);
+}
+.block-title-text {
+  display: block;
+  padding: 0 8px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.block-title[data-renaming] .block-title-text {
+  visibility: hidden;
+}
+.block-title-input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+.block-title-error {
+  font: var(--text-label);
+}
+.screen-error {
+  padding: 8px 18px 0;
+}
+.form-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 4px;
+  padding: 4px 0;
+}
+.form-file > .ui-close {
+  margin: 0 -3px 0 0;
+  color: var(--muted);
+}
+
+/* (the components of Mantine, as the page shows them: see shared/ui) */
+/* (the ring of focus in the accent as a mark: Mantine's, its filled colour,
+   is bright by day in some themes) */
+.mantine-focus-auto:focus-visible,
+.mantine-focus-always:focus {
+  outline-color: var(--accent);
+}
+/* (the fields, sunk into the panels) */
+:root[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant='default'] {
+  --input-bg: var(--field);
+  --input-bd: var(--line2);
+}
+.ui-check .mantine-Checkbox-label {
+  color: var(--fg);
+  font: var(--text-label);
+}
+/* (a map panel, see MapPanel: the same on every screen; the map a square,
+   as large as its place, its name over it and its colour bar under it) */
+.map-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 120px;
+  display: flex;
+  overflow: hidden;
+}
+.map-panel > :is(.error, .note) {
+  margin: auto;
+}
+.map-figure {
+  flex: none;
+  margin: 0;
+}
+.map-canvas {
+  position: relative;
+  margin-bottom: var(--numbers, 0);
+}
+/* (the numbers of its pixels, along its left and its bottom) */
+.map-panel[data-numbers] {
+  --numbers: 18px;
+}
+.map-numbers span {
+  position: absolute;
+  font: var(--text-tick);
+  color: var(--fg2);
+}
+.map-numbers [data-axis='x'] {
+  top: calc(100% + 4px);
+  translate: -50%;
+}
+.map-numbers [data-axis='y'] {
+  right: calc(100% + 6px);
+  translate: 0 50%;
+}
+.map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+.map[data-drag='pan'] canvas {
+  cursor: default;
+}
+.map-canvas[data-smooth] .map canvas {
+  image-rendering: auto;
+}
+.map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* (the pixels out of a crop, dimmed alike in both schemes) */
+.map-out {
+  fill: var(--bg);
+  opacity: 0.55;
+}
+.map-region {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.map-region-halo {
+  fill: none;
+  stroke: #000;
+  stroke-opacity: 0.55;
+  stroke-width: 3.5;
+  vector-effect: non-scaling-stroke;
+}
+/* (the crop of the dataset, in the accent, and the handles of its corners;
+   larger to the pointer than they are) */
+.map-outline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.map-corner {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  translate: -50% -50%;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.map-corner::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.map-corner[data-rising] {
+  cursor: nesw-resize;
+}
+.map-mark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+/* (a colour bar: thin, round values under it, its unit at its end) */
+.colour-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  height: 28px;
+  padding-top: 8px;
+  font: var(--text-tick);
+  color: var(--fg2);
+}
+.colour-scale {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.colour-scale i,
+.colour-ramp {
+  display: block;
+  width: 100%;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+}
+.colour-ramp {
+  cursor: pointer;
+}
+.colour-ramp:hover,
+.colour-ramp[aria-expanded='true'] {
+  outline: 1px solid var(--line2);
+  outline-offset: 2px;
+}
+.colour-scale span {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.colour-unit {
+  flex: none;
+  line-height: 7px;
+  white-space: nowrap;
+}
+.colour-swatch {
+  display: block;
+  width: 180px;
+  height: 12px;
+  margin-left: 16px;
+  border-radius: 2px;
+}
+.ui-icon-button[data-disabled] {
+  background: none;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.map-panel .icon,
+.picture-name .icon {
+  width: 15px;
+  height: 15px;
+}
+/* (a chip: on the panel, in the text of the page; quiet, dimmer) */
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 2px 0 7px;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: var(--panel2);
+  color: var(--fg);
+  font: var(--text-data-small);
+  white-space: nowrap;
+}
+.ui-chip-text {
+  display: block;
+  line-height: 20px;
+}
+.ui-chip-remove {
+  color: var(--muted);
+}
+.ui-chip-remove:hover {
+  color: var(--fg);
+}
+.spectrum-figure {
+  flex: none;
+  min-width: 0;
+}
+/* (a spectrum: the plot from edge to edge, its numbers hung about it) */
+.spectrum {
+  position: relative;
+  height: 164px;
+  user-select: none;
+}
+.spectrum svg {
+  display: block;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: none;
+}
+.spectrum text {
+  font: var(--text-tick);
+  fill: var(--fg2);
+}
+.spectrum .grid {
+  stroke: var(--line);
+}
+.spectrum svg[data-still] {
+  cursor: default;
+}
+.spectrum polyline {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.spectrum .curve {
+  stroke: var(--cat5);
+}
+.spectrum .width {
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+.spectrum .out {
+  fill: var(--bg);
+  opacity: 0.6;
+}
+.spectrum .marked {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.spectrum .zero {
+  stroke: var(--line2);
+}
+.spectrum .now {
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+/* (the grip of the line of the channel shown: a thin tab at its top, the
+   line itself the rest of what a drag takes; and, the channel out of the
+   window, an arrow at the edge it is beyond) */
+.spectrum-grip {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  margin-left: -7px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.spectrum-grip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 8px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--fg);
+  transition: background 0.12s;
+}
+.spectrum-grip:hover::before,
+.spectrum-grip:active::before {
+  background: var(--accent);
+}
+.spectrum-bubble {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--hint-bg);
+  color: var(--hint-fg);
+  font: var(--text-data-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.spectrum-off {
+  position: absolute;
+  width: 20px;
+  height: 28px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  padding: 0 0 2px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--fg2);
+  font: 600 15px/1 var(--sans);
+  cursor: pointer;
+}
+.spectrum-off:hover {
+  color: var(--fg);
+  border-color: var(--muted);
+}
+.spectrum-off[data-side='left'] {
+  left: 4px;
+}
+.spectrum-off[data-side='right'] {
+  right: 4px;
+}
+
+/* home: what was opened last and the notes, beside the fits, and the four
+   steps to a first one */
+.home-sheet > .sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 14px var(--in) 18px;
+}
+.home-part {
+  flex: none;
+}
+.home-part h2,
+.home-first h2,
+.welcome h2 {
+  margin-bottom: 6px;
+  font: var(--text-heading);
+}
+.home-notes {
+  flex: 0 1 auto;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+}
+/* (it grows with its text down to the foot of the window, then scrolls) */
+.home-notes textarea {
+  flex: 0 1 auto;
+  min-height: 84px;
+  field-sizing: content;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--fg);
+  font: var(--text-body);
+}
+.home-notes-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.home-fits {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.home-fits > .ui-table-heading {
+  padding: 14px var(--in) 0;
+}
+.home-first {
+  flex: none;
+  padding: 14px var(--in) 10px;
+}
+.home-first ol {
+  width: min(560px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-first li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}
+.home-first li > span {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  font: var(--text-label);
+}
+.home-first li b {
+  font: var(--text-body);
+}
+.home-first li[data-done] {
+  color: var(--muted);
+}
+
+/* the start, with no project */
+.welcome {
+  width: min(380px, 100%);
+  margin: 16vh auto 0;
+  padding: 0 20px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.welcome p {
+  margin: 0;
+}
+.welcome-projects {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* dialogs */
+/* (Mantine's modal and menu, as the page shows them: see shared/ui) */
+.ui-dialog .mantine-Modal-title {
+  font: var(--text-subtitle);
+}
+.ui-dialog .mantine-Modal-body {
+  display: grid;
+  gap: 12px;
+}
+.ui-menu {
+  font: var(--text-body);
+  padding: 5px;
+}
+.ui-menu .mantine-Menu-item {
+  padding: 6px 9px;
+  border-radius: 5px;
+}
+.ui-menu .mantine-Menu-item[data-hovered],
+.ui-menu .mantine-Menu-item:hover:not([data-disabled]) {
+  background: var(--panel2);
+}
+.ui-menu .mantine-Menu-divider,
+.ui-menu-line {
+  margin: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.ui-menu .icon {
+  flex: none;
+  color: var(--fg2);
+}
+.ui-removable .mantine-Menu-itemSection {
+  margin-right: -4px;
+}
+/* (the sign of a button that opens a menu) */
+.ui-menu-caret {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* (the name of a thing in a sentence) */
+.ui-named {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--line);
+  font: var(--text-data);
+  overflow-wrap: anywhere;
+}
+.ui-point-menu {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ui-menu .mantine-Menu-item[data-current] {
+  background: var(--sel);
+}
+.ui-menu-description {
+  margin-top: 2px;
+  font: var(--text-caption);
+  color: var(--muted);
+  white-space: normal;
+}
+/* (a menu of a list: never taller than MENU_MOST, see overlays.tsx, or
+   than the window lets it be, and scrolled; one of many items, a field at
+   its top that finds them, over the list, which scrolls) */
+.ui-menu-scroll {
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ui-search-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+/* (Mantine draws the field as a strip from edge to edge of the menu: here
+   a field of its own, inside the menu, in line with the items) */
+.ui-search-menu .mantine-Combobox-search {
+  width: 100%;
+  margin: 0 0 4px;
+  border-width: 1px;
+  border-radius: var(--mantine-radius-default);
+}
+.ui-search-options {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ui-search-menu .mantine-Combobox-option {
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.ui-search-menu .mantine-Combobox-option[data-combobox-selected],
+.ui-search-menu .mantine-Combobox-option:hover:not([data-combobox-disabled]) {
+  background: var(--panel2);
+  color: var(--fg);
+}
+.ui-search-menu .mantine-Combobox-option[data-current] {
+  background: var(--sel);
+}
+.ui-search-menu .mantine-Combobox-option[data-combobox-disabled] {
+  opacity: 0.5;
+}
+.ui-search-menu .mantine-Combobox-groupLabel {
+  font: var(--text-label);
+  color: var(--muted);
+}
+.ui-search-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ui-search-option > span:nth-of-type(1) {
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (the filter chips of a menu that finds: of each section, in its tone) */
+.ui-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.ui-filter {
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: var(--text-caption);
+  cursor: pointer;
+}
+.ui-filter:hover {
+  color: var(--fg);
+}
+/* (pressed: filled in the colour of what it shows, e.g. a role of the
+   components; 'All', of no colour, raised) */
+.ui-filter[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--filter-tone);
+  color: var(--bg);
+}
+.ui-filter[aria-pressed='true']:not([data-tone]) {
+  border-color: var(--line2);
+  background: var(--raise);
+  color: var(--fg);
+}
+.ui-filter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* A tag of what a thing is, in the colour of its kind (see Tag) */
+.ui-tag {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font: var(--text-data-small);
+  font-size: 10.5px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+/* (a choice of a few: a track, the one chosen raised from it) */
+.ui-segments {
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--panel2);
+}
+.ui-segments .mantine-SegmentedControl-indicator {
+  border-radius: 5px;
+  background: var(--raise);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+:root[data-mantine-color-scheme='dark'] .ui-segments .mantine-SegmentedControl-indicator {
+  background: var(--sel);
+}
+.ui-segments .mantine-SegmentedControl-control {
+  border: 0;
+}
+.ui-segments .mantine-SegmentedControl-label {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.ui-segments .mantine-SegmentedControl-label[data-active] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.ui-segments .mantine-SegmentedControl-label[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ui-segments-small .mantine-SegmentedControl-label {
+  height: 20px;
+  padding: 0 8px;
+  font: var(--text-caption);
+}
+/* (as wide as it is bold, so that none moves as another is chosen) */
+.ui-segment {
+  display: grid;
+}
+.ui-segment::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+.ui-menu .mantine-Menu-label {
+  padding: 7px 9px 3px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+/* the settings: the sections at the left, the settings of one at the
+   right, and the file they are kept in under them */
+.settings {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 20px;
+  min-height: 380px;
+}
+.settings-nav {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.settings-page {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+}
+.setting {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.setting h3 {
+  margin: 0;
+  font: var(--text-heading);
+}
+.setting .sh-choice {
+  width: 280px;
+}
+.setting p {
+  margin: -4px 0 2px;
+  max-width: 60ch;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.settings-file {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font: var(--text-caption);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.settings-file code {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+.settings-file[data-problem] {
+  color: var(--warn);
+}
+/* (the themes, each as a sample of the Studio in its colours, and its
+   name; the one chosen outlined in the accent) */
+.theme-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+.theme-choice {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.theme-choice-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.theme-choice-name .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-text);
+}
+.theme-choice[aria-checked='true'] .theme-choice-name {
+  color: var(--fg);
+}
+.theme-choice:hover .theme-sample {
+  border-color: var(--line2);
+}
+.theme-choice[aria-checked='true'] .theme-sample {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme-choice:focus-visible {
+  outline: none;
+}
+.theme-choice:focus-visible .theme-sample {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme-sample {
+  height: 78px;
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  grid-template-rows: 12px 1fr;
+  overflow: hidden;
+  border: 1px solid var(--sample-line);
+  border-radius: 6px;
+  background: var(--sample-bg);
+}
+:where(.theme-sample i, .theme-sample b) {
+  display: block;
+}
+.theme-sample-bar {
+  grid-column: 1 / -1;
+  position: relative;
+  background: var(--sample-panel);
+  border-bottom: 1px solid var(--sample-line);
+}
+.theme-sample-bar::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  border: 1px solid var(--sample-accent);
+}
+.theme-sample-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 6px 4px;
+  background: var(--sample-panel);
+  border-right: 1px solid var(--sample-line);
+}
+.theme-sample-list b {
+  height: 4px;
+  width: 70%;
+  margin-left: 3px;
+  border-radius: 2px;
+  background: var(--sample-muted);
+}
+.theme-sample-list b:first-child {
+  width: 55%;
+  background: var(--sample-fg);
+}
+.theme-sample-list b[data-chosen] {
+  width: auto;
+  height: 9px;
+  margin: 0;
+  padding: 2.5px 3px;
+  border-radius: 3px;
+  background: var(--sample-sel);
+}
+.theme-sample-list b[data-chosen]::before {
+  content: '';
+  display: block;
+  width: 60%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sample-accent-text);
+}
+.theme-sample-stage {
+  position: relative;
+}
+.theme-sample-map {
+  position: absolute;
+  inset: 6px 6px 18px;
+  border-radius: 3px;
+  background: var(--sample-map), var(--sample-sky);
+}
+.theme-sample-button {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  width: 26px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--sample-fill);
+}
+.theme-sample-button::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--sample-on-fill);
+}
+/* (the colour maps, each with its ramp, in a list of two columns) */
+.map-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+}
+.map-choice {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: var(--text-body);
+  color: var(--fg2);
+}
+.map-choice:hover {
+  background: var(--panel2);
+}
+.map-choice[aria-checked='true'] {
+  background: var(--sel);
+  color: var(--fg);
+}
+.map-choice .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-text);
+}
+.map-choice-ramp {
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+.dialog-form {
+  display: grid;
+  gap: 10px;
+}
+.dialog-form label {
+  display: block;
+  margin-bottom: 5px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.dialog-form input:not([type='checkbox']) {
+  border: 1px solid var(--line2);
+  background: var(--field);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font: var(--text-data);
+}
+.mono {
+  font-family: var(--mono);
+}
+.dialog-form p {
+  margin: 0;
+}
+/* (a list in a dialog, see DialogList) */
+.dialog-list {
+  max-height: 30vh;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  list-style: none;
+  font: var(--text-body);
+}
+.dialog-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.dialog-list .mono {
+  overflow-wrap: anywhere;
+}
+.dialog-list small {
+  flex: none;
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+.dialog-list[data-faint] {
+  opacity: 0.55;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* (a value that a form of the schema cannot edit, see SchemaForm) */
+.schema-kept {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--text-code);
+  color: var(--muted);
+}
+/* The drawn response of an instrument (see ResponseScreen): the size of
+   what it is drawn on, among the tools; and what is wrong with it, in
+   its place */
+.rs-size > .sh-num {
+  width: 62px;
+  height: 28px;
+}
+.rs-undrawn {
+  margin: auto;
+}
+/* (a PSF: its map, the cuts along x over it and along y at its side, the
+   offsets from its centre hung about it, and its colour bar) */
+.psf-place {
+  flex: 1;
+  min-height: 0;
+}
+.psf-grid {
+  display: grid;
+  gap: 9px;
+}
+.psf-map {
+  position: relative;
+  grid-column: 1;
+}
+.psf-map > :is(.psf-x, .psf-y) {
+  position: absolute;
+  font: var(--text-tick);
+  color: var(--fg2);
+  white-space: nowrap;
+}
+.psf-map > .psf-x {
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+}
+.psf-map > .psf-y {
+  right: calc(100% + 6px);
+  transform: translateY(50%);
+}
+.psf-grid > .colour-bar {
+  margin-top: 11px;
+}
+/* (the cuts: through the peak, the strongest; through the pixel clicked,
+   which stays, a neutral; through that under the pointer, which follows
+   it, the faintest; their marks dashed, in their colours) */
+.cut {
+  display: block;
+  overflow: visible;
+}
+.cut text {
+  font: var(--text-tick);
+  fill: var(--fg2);
+}
+.cut .axis {
+  stroke: var(--line2);
+}
+.cut polyline {
+  fill: none;
+}
+.cut polyline.peak {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.cut polyline.pinned {
+  stroke: var(--fg2);
+  stroke-width: 1.25;
+}
+.cut polyline.hover {
+  stroke: var(--muted);
+  opacity: 0.7;
+}
+.cut .mark {
+  stroke-dasharray: 3 3;
+}
+.cut .mark.pinned {
+  stroke: var(--fg2);
+  opacity: 0.6;
+}
+.cut .mark.hover {
+  stroke: var(--muted);
+  opacity: 0.7;
+}
+/* (its FWHM: the contour at half its peak on the map, that level on the
+   cuts, and their key, on a chip, as the map under it may not be dark) */
+.map-contour {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.3;
+  vector-effect: non-scaling-stroke;
+}
+.cut .width {
+  stroke: var(--fg);
+  stroke-width: 1.3;
+}
+.fwhm-key {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  font: var(--text-caption);
+  color: var(--fg2);
+}
+.fwhm-key i {
+  width: 16px;
+  height: 1.5px;
+  background: var(--fg);
+}
+/* (an LSF, as tall as its place) */
+.picture-body > .spectrum {
+  flex: 1;
+  min-height: 160px;
+}
+/* (a noise model: an example of it, and the distribution of its values, as
+   tall, beside it, or under it in a narrow window) */
+.nz-body {
+  --side: min(55cqw, 100cqh - 82px);
+  flex-direction: row;
+  gap: 66px;
+  container-type: size;
+}
+.nz-body > .map-panel {
+  flex: none;
+  width: var(--side);
+  height: calc(var(--side) + 60px);
+}
+.nz-values {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.nz-values .spectrum {
+  height: calc(var(--side) + 12px);
+}
+@container picture (max-width: 620px) {
+  .nz-body {
+    --side: min(100cqw, 60cqh);
+    flex-direction: column;
+    gap: 14px;
+    overflow: auto;
+  }
+  .nz-values {
+    flex: none;
+  }
+  .nz-values .spectrum {
+    height: 230px;
+  }
+}
+
+/* The screen of a galaxy (screens/galaxy): its sheet, the model, beside
+   its picture, the views. */
+
+/* (a map: in the middle of its view; while it comes, what is in its place) */
+.gx-render {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gx-render .map-figure {
+  margin: 0 auto;
+}
+.map-panel > .gx-map-wait {
+  width: min(100%, 480px);
+  margin: 0 auto;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+.gx-map-wait {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(110deg, var(--panel2) 30%, var(--raise) 50%, var(--panel2) 70%) 0 0 /
+    300% 100%;
+  animation: gx-wait 1.4s linear infinite;
+}
+@keyframes gx-wait {
+  to {
+    background-position: -150% 0;
+  }
+}
+.gx-map-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 20px;
+  color: var(--muted);
+  font: var(--text-body);
+  text-align: center;
+}
+.gx-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.gx-arrows line {
+  stroke: var(--hint-fg);
+  stroke-width: 1.3;
+  vector-effect: non-scaling-stroke;
+}
+.gx-arrows path {
+  fill: var(--hint-fg);
+}
+.gx-arrow-halo line {
+  stroke: var(--bg);
+  stroke-width: 3.6;
+  opacity: 0.7;
+}
+.gx-arrow-halo path {
+  fill: var(--bg);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+/* (why a view cannot be drawn: in its middle, or over its last picture) */
+.gx-error {
+  max-width: min(560px, 90%);
+  margin: auto;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--err-fill) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 92%, var(--err-fill));
+  color: var(--err);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.gx-error[data-over] {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
+/* a plot of curves (see shared/plot/CurvePlot): its area, its key under
+   it, and what is read where the mouse is; and of positions and
+   velocities */
+.gx-plot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.gx-plot svg {
+  display: block;
+  touch-action: none;
+}
+.gx-plot:has(> .gx-plot-area) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gx-plot-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.gx-curves-empty {
+  margin: auto;
+  color: var(--muted);
+  font: var(--text-body);
+}
+.gx-grid {
+  stroke: var(--line);
+}
+.gx-axis {
+  stroke: var(--line2);
+}
+.gx-tick {
+  fill: var(--fg2);
+  font: var(--text-tick);
+}
+.gx-ring {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.gx-cursor line {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+.gx-cursor circle {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+.gx-curves-read {
+  position: absolute;
+  top: 36px;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 170px;
+  padding: 7px 9px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--raise);
+  box-shadow: 0 10px 30px -12px var(--shadow);
+  font: var(--text-caption);
+  color: var(--fg2);
+  pointer-events: none;
+}
+.gx-curves-read b {
+  font: var(--text-data-small);
+  font-weight: 600;
+  color: var(--fg);
+}
+.gx-curves-read span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gx-curves-read span i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.gx-curves-read em {
+  margin-left: auto;
+  padding-left: 10px;
+  font: var(--text-data-small);
+  font-style: normal;
+  color: var(--fg);
+}
+.gx-curves-read small {
+  color: var(--muted);
+  font: var(--text-data-small);
+}
+.gx-band {
+  fill-opacity: 0.18;
+  stroke: none;
+}
+.gx-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 0 4px 0 44px;
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.gx-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.gx-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.gx-key svg {
+  flex: none;
+  width: 22px;
+  height: 8px;
+}
+.gx-pv {
+  position: absolute;
+  image-rendering: pixelated;
+}
+.gx-pv-over {
+  position: absolute;
+  inset: 0;
+}
+.gx-pv-model {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+  opacity: 0.85;
+}
+
+/* the slices of the light, side by side, and the light in three
+   dimensions */
+.gx-slices {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  height: 100%;
+  min-height: 0;
+  container: slices / size;
+}
+/* (each as wide as its map, a square over its colour bar and under its
+   name, so that they stand together in the middle) */
+.gx-slices > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100cqh - 58px);
+}
+.gx-volume {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+.gx-volume-canvas {
+  position: absolute;
+  inset: 0;
+}
+.gx-volume-canvas canvas {
+  display: block;
+  cursor: grab;
+}
+
+.gx-loading {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 14px;
+}
+.gx-loading .gx-map-wait {
+  flex: 1;
+  border-radius: 12px;
+}
+
+/* the views, in the picture: one row of tools over them, arranged freely
+   (Dockview, in the colours of the Studio), each its head (what it shows,
+   its pills, its tools) over its body */
+.gv {
+  --pic: 14px;
+}
+.gv > .tool-bar {
+  padding-right: 14px;
+}
+.gv-name {
+  color: var(--muted);
+}
+.gv-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gv-seen .sh-choice {
+  width: 160px;
+}
+/* (in the room left: it moves nothing as it comes) */
+.gv-status {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gv-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 14px;
+  color: var(--muted);
+}
+.gv-empty > .gx-map-wait {
+  border-radius: 8px;
+}
+/* (the dock lays the views out in the size it is given, never larger; in a
+   narrow picture, as tall as its views under one another need, scrolled) */
+.gv-dock-frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden auto;
+}
+.gv-dock {
+  width: 100%;
+  height: 100%;
+}
+.dockview-theme-studio {
+  --dv-paneview-active-outline-color: var(--accent);
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-and-actions-container-height: 34px;
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-group-view-background-color: var(--bg);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  --dv-drag-over-border-color: var(--accent);
+  --dv-edge-dock-indicator-color: var(--accent);
+  --dv-edge-drop-strip-size: 8px;
+  --dv-tabs-container-scrollbar-color: var(--line2);
+  --dv-icon-hover-background-color: var(--panel2);
+  --dv-floating-box-shadow: 0 10px 30px -8px var(--shadow);
+  --dv-floating-border: 1px solid var(--line2);
+  --dv-overlay-z-index: 50;
+  --dv-tab-font-size: inherit;
+  --dv-border-radius: 7px;
+  --dv-tab-margin: 0;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--accent);
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.3s;
+  --dv-spacing-padding: 0px;
+  --dv-tab-border-radius: 0px;
+  --dv-sash-border-radius: 2px;
+  --dv-dropdown-border-radius: 6px;
+  --dv-tab-close-icon-size: inherit;
+  --dv-floating-group-border: 1px solid var(--line2);
+  --dv-drag-over-border: 2px solid var(--accent);
+  --dv-floating-group-dragging-opacity: 0.6;
+  --dv-floating-titlebar-height: 22px;
+  --dv-floating-titlebar-background-color: var(--panel2);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--line);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-activegroup-visiblepanel-tab-color: var(--fg);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--fg);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-tab-divider-color: var(--line);
+  --dv-separator-border: transparent;
+  --dv-paneview-header-border-color: var(--line);
+  --dv-tab-group-line-height: 2px;
+  --dv-tab-group-line-opacity: 0.6;
+}
+.dockview-theme-studio .dv-groupview {
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.dockview-theme-studio .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--line);
+}
+.dockview-theme-studio .dv-tab {
+  padding: 0;
+}
+.dockview-theme-studio .dv-tab:focus-within,
+.dockview-theme-studio .dv-tab:focus {
+  outline: none;
+}
+.gv-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px 0 4px;
+  cursor: grab;
+  container: gv-head / inline-size;
+}
+.gv-pick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gv-pick:hover,
+.gv-pick[aria-expanded='true'] {
+  background: var(--panel2);
+}
+.gv-head > small {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-label);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (its pills; narrow, a menu of them) */
+.gv-switches,
+.gv-switch-menu {
+  flex: none;
+  margin-left: auto;
+}
+.gv-switch-menu {
+  display: none;
+}
+@container gv-head (max-width: 470px) {
+  .gv-switches {
+    display: none;
+  }
+  .gv-switch-menu {
+    display: block;
+  }
+}
+/* (its tools, in a room of their own: shown as it is pointed at, or while
+   one of them is on) */
+.gv-tools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+:is(.gv-switches, .gv-switch-menu) ~ .gv-tools {
+  margin-left: 0;
+}
+.dv-groupview:hover .gv-tools,
+.gv-tools:focus-within,
+.gv-tools:has([aria-pressed='true']) {
+  opacity: 1;
+}
+.gv-tools .tool-button {
+  width: 26px;
+  height: 26px;
+}
+.gv-tools :is(.icon, .tool-sign) {
+  width: 14px;
+  height: 14px;
+}
+.gv-body {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  overflow: hidden;
+}
+.gv-body > * {
+  flex: 1;
+  min-height: 0;
+}
+.gv-body:has(> .gx-seen) {
+  padding: 0;
+}
+/* (the numbers of a colour bar reach beyond its ends) */
+.gv-body .map-panel {
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+.gv-body > :is(.gv-note, .gx-error) {
+  flex: none;
+}
+.gv-body > .gv-note {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* the model of a galaxy, in the blocks of its sheet (see .sh-*): the
+   galaxy, its mass, its components */
+.gm {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+/* (a choice in the box of a row: what is chosen, from its left, and a
+   caret) */
+.sh-num.sh-choice[data-faint] {
+  color: var(--muted);
+}
+.sh-num.sh-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--text-label);
+  text-align: left;
+}
+.sh-choice > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-choice .gm-dmark {
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--muted);
+}
+button.sh-num {
+  cursor: pointer;
+}
+button.sh-num:hover,
+button.sh-num[aria-expanded='true'] {
+  border-color: var(--muted);
+}
+/* (in the place of a box: words, not to be set there; and the value now of
+   a parameter that follows an expression) */
+.gm-words {
+  font: var(--text-label);
+  color: var(--muted);
+}
+.sh-control > .gm-now {
+  flex: none;
+  max-width: 40%;
+  font: var(--text-data);
+  color: var(--muted);
+}
+/* (a parameter of several values: its small curve in the place of a
+   slider; opened, their graph, a row for all of them, and a table on the
+   grid of the rows) */
+.gm-small-curve svg {
+  display: block;
+  width: 100%;
+  height: 18px;
+}
+.gm-small-curve path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.gm-small-curve .gm-small-points {
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+.gm-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--box) calc(var(--control) - var(--box));
+  padding: 4px 0 10px;
+}
+.gm-values > * {
+  grid-column: 1 / -1;
+}
+.gm-graph svg {
+  display: block;
+  cursor: ns-resize;
+  touch-action: none;
+  overflow: visible;
+}
+.gm-graph rect {
+  fill: var(--bg);
+  stroke: var(--line2);
+}
+.gm-graph text {
+  fill: var(--fg2);
+  font: var(--text-tick);
+}
+.gm-graph line {
+  stroke: var(--line2);
+}
+.gm-graph path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.gm-graph circle {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.gm-graph circle[data-on] {
+  fill: var(--accent);
+}
+.gm-graph p {
+  height: 18px;
+  margin: 2px 0 0;
+  font: var(--text-label);
+  color: var(--muted);
+  text-align: right;
+}
+/* (an unfolded component: its sections, each under a quiet caption, of
+   items that fold and rows; an item, its line and its rows under its
+   title, what adds to it at their foot) */
+.gm-sec {
+  display: grid;
+}
+.gm-cap {
+  margin: 10px 0 2px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.gm-item {
+  display: grid;
+  gap: 2px;
+}
+.gm-item-head {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 12px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 29px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.gm-item-head:hover {
+  background: var(--panel2);
+}
+.gm-item-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.gm-item-head b {
+  font: var(--text-label);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.gm-item[data-open] > .gm-item-head .sh-chev,
+.gm-item[data-open] > .problem-field > .gm-item-head .sh-chev {
+  transform: rotate(90deg);
+}
+.gm-item-sum {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-item-body {
+  display: grid;
+  margin-left: 20px;
+}
+.gm-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding: 2px 0 4px;
+}
+/* (the traits of an item, divided, and the rows of its rings; what
+   removes one in the margin of the sheet, shown as they are pointed at) */
+.gm-trait,
+.gm-rings {
+  display: grid;
+}
+.gm-trait + .gm-trait {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+:is(.gm-trait, .gm-rings) .sh-control > .ui-close {
+  position: absolute;
+  right: -18px;
+  width: 18px;
+  min-width: 18px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+:is(.gm-trait, .gm-rings):is(:hover, :focus-within) .sh-control > .ui-close {
+  opacity: 1;
+}
+/* (options as a form: other options of an item, or those no row takes) */
+.gm-object {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.gm-object > .sh-rows {
+  flex: 1;
+  min-width: 0;
+}
+.sh-num.gm-radii {
+  height: auto;
+  padding: 4px 7px;
+  resize: vertical;
+}
+.gm-ring-line {
+  position: relative;
+  height: 9px;
+  margin: 4px 2px 8px;
+  border-bottom: 1px solid var(--line2);
+}
+.gm-ring-line i {
+  position: absolute;
+  bottom: -1px;
+  width: 1.5px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: var(--accent);
+}
+.gm-form {
+  margin: 0 0 6px 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line2);
+}
+/* (the lines or the bands of a component, in the place of a box) */
+.gm-none {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.gm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 26px;
+}
+/* (the mark of a direction, see Marks.tsx) */
+.gm-dmark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gm-dmark .gm-mark-dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* the parameters, one list: a search, filters, the rows by group (see
+   .sh-row) */
+.gp-finder {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px var(--in);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.gp-finder > .gp-find {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.gp-find {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 5px 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--field);
+}
+.gp-find:focus-within {
+  border-color: var(--accent);
+}
+.gp-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: var(--text-label);
+  outline: none;
+}
+.gp-kbd {
+  display: inline-block;
+  margin: 0 4px 0 0;
+  padding: 1px 5px;
+  border: 1px solid var(--line2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--muted);
+  font: var(--text-data-small);
+  line-height: 14px;
+}
+.gp-list {
+  display: grid;
+  outline: none;
+  border-radius: 6px;
+}
+.gp-list:focus-visible:not(:has(.sh-row[data-current])) {
+  box-shadow: 0 0 0 2px var(--sel);
+}
+/* (of a galaxy: the rows in blocks, a row of the keys tinted from edge to
+   edge) */
+.gp-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.gp-none {
+  padding: 16px var(--in);
+}
+.gp-list .sh-block .sh-row[data-current] {
+  box-shadow:
+    calc(-1 * var(--in)) 0 0 var(--sel),
+    var(--in) 0 0 var(--sel);
+}
+
+/* (the values of a parameter, a line of a fixed height each, on the
+   columns of the grid that they are in; see parameters/ValuesTable) */
+.vt {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.vt > * {
+  grid-column: 1 / -1;
+}
+.vt-line {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 24px;
+}
+.vt-place {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+.vt-line > .sh-num {
+  height: 22px;
+  padding: 0 6px;
+  font: var(--text-data-small);
+}
+
+/* the screens of datasets: what a row of their sheet is, and its value,
+   which starts at one edge in every part (--named: the room of the name) */
+.ds-screen {
+  --named: 76px;
+}
+/* (the text of a quiet button at the end of a head ends where the rows do) */
+.ds-screen .section-actions {
+  margin-right: -8px;
+}
+.ds-empty {
+  margin: auto;
+  max-width: 440px;
+  padding: 24px;
+  text-align: center;
+  color: var(--fg2);
+  font: var(--text-body);
+}
+.ds-empty p {
+  margin: 0;
+}
+.ds-empty p + p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+/* (the kind of a new one) */
+.ds-kind {
+  display: grid;
+  grid-template-columns: var(--named) minmax(0, 1fr);
+  align-items: center;
+  padding: 9px var(--in);
+  border-bottom: 1px solid var(--line);
+}
+.ds-kind b {
+  font: var(--text-heading);
+}
+
+/* (the files: a row of each role: its name, the lines of what it reads,
+   the way to remove it; its rule of problems at its side; of a map, in the
+   body of its piece) */
+.ds-row {
+  padding: 4px 0;
+}
+.ds-row-line {
+  display: grid;
+  grid-template-columns: var(--named) minmax(0, 1fr) auto;
+  align-items: start;
+}
+.ds-row-line :is(.file-none, .file-sum-name) {
+  line-height: 22px;
+}
+.ds-row-line > .ui-close {
+  margin: 0 -6px 0 8px;
+  color: var(--muted);
+}
+.ds-row-label {
+  font: var(--text-label);
+  line-height: 22px;
+  color: var(--fg2);
+  white-space: nowrap;
+}
+.sh-pieces.ds-maps {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ds-maps + .ds-row {
+  margin-top: 6px;
+}
+.ds-maps .sh-piece-body {
+  --named: 56px;
+}
+.ds-maps .sh-piece-body[hidden] {
+  display: none;
+}
+.ds-maps .sh-piece[data-severity='error'] > .sh-piece-head {
+  box-shadow: inset 2px 0 0 var(--err);
+}
+.ds-maps .sh-piece[data-severity='warning'] > .sh-piece-head {
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+
+/* (what GBKFIT reads of the header) */
+.ds-facts {
+  display: grid;
+  grid-template-columns: var(--named) minmax(0, 1fr);
+  gap: 4px 0;
+  margin: 0;
+}
+.ds-facts dt {
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.ds-facts dd {
+  margin: 0;
+  min-width: 0;
+  font: var(--text-label);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.ds-facts + .note {
+  margin-top: 6px;
+}
+
+/* (the spectral axis: a row for each of its options, a value or a field) */
+.sp-row {
+  display: grid;
+  grid-template-columns: var(--named) minmax(0, 1fr);
+  align-items: center;
+  min-height: 29px;
+}
+.sp-value {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--text-label);
+  color: var(--fg);
+}
+.sp-value > .sh-num:not(.sh-choice) {
+  flex: 1;
+}
+.sp-unit {
+  flex: none;
+  width: 96px;
+}
+.sp-result {
+  flex: none;
+  color: var(--muted);
+}
+
+/* (the edits: rows under the name of each part, which can have a button) */
+.ds-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  margin-top: 8px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.ds-to {
+  font: var(--text-label);
+  color: var(--muted);
+  text-align: center;
+}
+.ds-part > .ui-button,
+.ds-preview > .ui-button {
+  height: 22px;
+  padding: 0 8px;
+  font: var(--text-label);
+}
+.ds-screen .ui-check {
+  display: flex;
+  align-items: center;
+  min-height: 29px;
+}
+.ds-slider {
+  padding: 4px 8px 22px;
+}
+.ds-preview {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  font: var(--text-label);
+  color: var(--muted);
+}
+
+/* (how a dataset of the project was made) */
+.ds-made {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.ds-made > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ds-original {
+  color: var(--fg);
+}
+.ds-original[data-gone] {
+  color: var(--muted);
+}
+.ds-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: var(--text-label);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ds-link:hover {
+  text-decoration-thickness: 2px;
+}
+.ds-danger {
+  color: var(--err);
+}
+
+/* what a picture says while it has nothing to show */
+.ob-empty {
+  margin: auto;
+  padding: 20px;
+  color: var(--muted);
+  font: var(--text-body);
+  text-align: center;
+}
+
+/* the screen of an observation (see screens/observation): its sheet, in
+   the sections and rows of every sheet, and its picture */
+/* (a group of options: its head, as the title of a row, and its rows,
+   indented by a rule; of a list of typed items, a button that adds one) */
+.ob-group-head {
+  padding: 6px 6px 2px 4px;
+}
+.ob-group {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line2);
+}
+.ob-add {
+  justify-self: start;
+  margin: 2px 0 0 4px;
+  padding: 3px 8px;
+  border: 1px dashed var(--line2);
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  font: var(--text-label);
+  cursor: pointer;
+}
+.ob-add:hover {
+  color: var(--fg);
+  border-color: var(--fg2);
+}
+/* (its kind: the first and largest choice, its title and what it is) */
+.ob-kind {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.ob-kind::after {
+  content: '\25BE';
+  color: var(--muted);
+  font-size: 11px;
+}
+.ob-kind:hover,
+.ob-kind[aria-expanded='true'] {
+  border-color: var(--muted);
+}
+.ob-kind:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.ob-kind span {
+  display: grid;
+  min-width: 0;
+}
+.ob-kind b {
+  font: var(--text-heading);
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-kind small {
+  font: var(--text-data-small);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* (a value by default, in a choice: faint) */
+.sh-choice [data-default] {
+  color: var(--muted);
+}
+/* (a value set elsewhere, read only: dashed; a text, from its left) */
+.sh-num.ob-ro {
+  display: block;
+  overflow: hidden;
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (values and their unit, side by side: e.g. the radii of profiles) */
+.ob-measure {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.ob-measure > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.sh-num.ob-unit-box {
+  flex: none;
+  width: 64px;
+}
+/* (its picture: the galaxy as it sees it and the galaxy itself, squares of
+   one size, as large as the width and the height leave them, their colour
+   bars under them; then the spectrum of a pixel and the galaxy shown, one
+   under the other where the squares are small) */
+.ob-body {
+  container-type: size;
+  overflow: auto;
+}
+.ob-pictures {
+  --side: max(150px, min(calc((100cqw - 20px) / 2), calc(100cqh - 312px)));
+  display: grid;
+  grid-template-columns: repeat(2, var(--side));
+  gap: 0 20px;
+  align-content: start;
+}
+.ob-pictures figure {
+  min-width: 0;
+  margin: 0;
+}
+.ob-bar {
+  min-width: 0;
+  height: 28px;
+}
+.ob-bar[data-wide] {
+  grid-column: 1 / -1;
+}
+.ob-spectrum,
+.ob-shown {
+  padding-top: 14px;
+}
+.ob-spectrum {
+  grid-column: 1;
+}
+.ob-spectrum .spectrum {
+  height: 184px;
+}
+.ob-spectrum .plot-key {
+  padding-top: 2px;
+}
+.ob-shown {
+  --control: min(210px, 60%);
+  grid-column: 2;
+  min-width: 0;
+}
+:is(.ob-spectrum, .ob-shown) .picture-name {
+  height: 32px;
+}
+@container (max-width: 520px) {
+  .ob-spectrum,
+  .ob-shown {
+    grid-column: 1 / -1;
+  }
+}
+/* (its maps are zoomed by the field alone: its steps stay in a narrow
+   window) */
+@container picture (max-width: 560px) {
+  .ob-picture .field-steps {
+    display: inline-flex;
+  }
+  .ob-picture .field-name {
+    display: none;
+  }
+}
+/* (a plane of the sky: where it is empty, of the colour of the pixels
+   without a value of every map) */
+.ob-plane {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--panel2);
+}
+.ob-plane[data-picks] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.ob-plane canvas,
+.ob-plane > svg:not(.sky-compass) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* (the lines of a slit or of regions, on a halo) */
+.ob-outline,
+.ob-outline-halo {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.ob-outline-halo {
+  stroke: var(--bg);
+  stroke-width: 3;
+  opacity: 0.7;
+}
+.ob-centre {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+.line-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--text-label);
+}
+.line-pick .sh-num {
+  width: 140px;
+  height: 28px;
+}
+
+/* a galaxy seen by an observation (see galaxy/views/Seen.tsx): the
+   notes of the library over the viewer, or why the observation cannot see
+   it; and what sees it, in the toolbar of the galaxy */
+.gx-seen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gx-seen > .picture {
+  --pic: 40px;
+  flex: 1;
+  container: picture / size;
+}
+.gx-seen > .obs-notes {
+  flex: none;
+  max-height: 58px;
+  margin: 8px 10px 0;
+  overflow: auto;
+}
+.gx-seen > .gv-note {
+  margin: auto;
+  color: var(--muted);
+}
+/* (a cube in a view too low for its map over its spectrum: side by side;
+   too narrow for that too: its map as wide as the view, scrolled) */
+@container picture (max-height: 480px) and (min-width: 440px) {
+  .picture-body {
+    flex-direction: row;
+    gap: 48px;
+  }
+  .picture-body > .spectrum-figure {
+    flex: 1;
+  }
+}
+@container picture (max-height: 480px) and (max-width: 439px) {
+  .picture-body {
+    overflow: hidden auto;
+  }
+  .picture-body > .map-panel {
+    flex: none;
+    height: calc(100cqw - var(--pic) + 46px);
+  }
+}
+.obs-notes {
+  margin: 0;
+  padding: 6px 9px 6px 24px;
+  border-left: 3px solid var(--warn-fill);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warn-fill) 11%, transparent);
+  font: var(--text-label);
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.obs-problem {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--err-fill) 40%, transparent);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.obs-problem p {
+  margin: 0;
+  font: var(--text-body);
+}
+
+/* the sheets of the screens that edit a model (see ui/sheet/pieces
+   and ui/field/fields; of a lens, of a galaxy): blocks under their heads
+   (a title, how many, what unfolds, folds and adds), pieces that fold, a
+   line each, and rows on one grid (title, box, unit, pill), so that every
+   value of a sheet starts at one edge; its column of units as wide as the
+   sheet's units need (--unit) */
+.sh-count {
+  font-weight: 400;
+  color: var(--muted);
+}
+.sh-acts {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+}
+.sh-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* (its hover a tint of the text, to show on any ground: the hover and the
+   selection of the line of a piece too; so while its menu is open) */
+.sh-icon:not(:disabled):hover,
+.sh-icon[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+  color: var(--fg);
+}
+.sh-icon:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+.sh-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* (what adds, in words) */
+.sh-add {
+  flex: none;
+  height: 24px;
+  padding: 0 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg2);
+  font: var(--text-label);
+  white-space: nowrap;
+}
+.sh-add:hover,
+.sh-add[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+  color: var(--fg);
+}
+.sh-note {
+  margin: 0;
+  color: var(--muted);
+  font: var(--text-caption);
+}
+.mass-scales {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font: var(--text-caption);
+}
+.mass-scales > span > span {
+  white-space: nowrap;
+}
+.sh-rows,
+.sh-pieces {
+  display: grid;
+}
+/* (a piece: a line from edge to edge of the sheet, its body in from its
+   name) */
+.sh-pieces {
+  margin: 4px calc(-1 * var(--in)) -12px;
+}
+.sh-piece {
+  border-top: 1px solid var(--line);
+}
+/* (the chevron, the dot and the buttons on the line of the name, whether
+   the summary is under it or not: they stay put as it folds) */
+.sh-piece-head {
+  display: grid;
+  grid-template-columns: 12px 9px minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px calc(var(--in) - 6px) 6px var(--in);
+  cursor: pointer;
+  outline: none;
+}
+.sh-piece-head:hover {
+  background: var(--panel2);
+}
+.sh-piece-head:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.sh-piece[data-selected] > .sh-piece-head,
+.sh-piece[data-selected] > .problem-field > .sh-piece-head {
+  background: var(--sel);
+}
+.sh-piece[data-hidden] .sh-piece-text,
+.sh-piece[data-hidden] .sh-dot {
+  opacity: 0.4;
+}
+/* (its chevron a button of its own, which folds and unfolds; larger than
+   it to the pointer, by a padding its margins take back) */
+.sh-fold {
+  display: grid;
+  margin: 1px -4px -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+.sh-fold:hover .sh-chev {
+  stroke: var(--fg);
+}
+.sh-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sh-chev {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.12s;
+}
+.sh-piece[data-open] > .sh-piece-head .sh-chev,
+.sh-piece[data-open] > .problem-field > .sh-piece-head .sh-chev {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-chev {
+    transition: none;
+  }
+}
+.sh-dot {
+  margin-top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--piece);
+}
+.sh-piece-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sh-piece-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  min-height: 21px;
+  padding-top: 2px;
+}
+.sh-piece-name b {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--fg);
+}
+.sh-piece-type {
+  font: var(--text-label);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sh-sum {
+  font: var(--text-data-small);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* (the badge gives way first: it shrinks a thousand times faster than the type) */
+.sh-badge {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: auto;
+  font: var(--text-data-small);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sh-piece-head .sh-icon {
+  margin-top: -2px;
+}
+/* (the room of an eye, on a line of a piece that has none yet) */
+.sh-eye-room {
+  width: 24px;
+}
+.sh-name {
+  width: 140px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--fg);
+  font: var(--text-data);
+  outline: none;
+}
+.sh-name:focus {
+  border-color: var(--accent);
+}
+.sh-name[aria-invalid] {
+  border-color: var(--err);
+  color: var(--err);
+}
+.sh-piece-body {
+  display: grid;
+  padding: 2px var(--in) 12px calc(var(--in) + 20px);
+}
+/* (a row: what it is, and at the edge that every row shares its box, and
+   what is beside it) */
+.sh-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--control);
+  align-items: center;
+  gap: 0 9px;
+  min-height: 29px;
+}
+.sh-control {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sh-control > * {
+  flex: 1;
+  min-width: 0;
+}
+.sh-control
+  > :is(
+    .sh-num:not(.sh-text, .sh-choice),
+    .sh-pair:not([data-count], [data-from]),
+    .sh-icon,
+    .ui-close
+  ) {
+  flex: none;
+}
+.sh-control > .sh-num:not(.sh-text, .sh-choice) {
+  width: var(--box);
+}
+/* (one that opens: a tint from edge to edge of the sheet) */
+.sh-opens {
+  margin: 0 -6px 0 -16px;
+  padding: 0 6px 0 16px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.sh-opens:hover,
+.sh-opens[data-open] {
+  background: var(--panel2);
+}
+/* (its chevron, in the margin of its title) */
+.sh-unfold {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  display: grid;
+  padding: 2px 1px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+.sh-unfold:hover .sh-chev {
+  stroke: var(--fg);
+}
+.sh-unfold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sh-unfold[aria-expanded='true'] .sh-chev {
+  transform: rotate(90deg);
+}
+/* (the row the keys act on, in a list: selected, as every selection) */
+.sh-row[data-current] {
+  background: var(--sel);
+}
+.sh-title {
+  display: grid;
+  min-width: 0;
+  padding: 3px 0;
+}
+.sh-title b {
+  font: var(--text-label);
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.sh-row[data-heading] .sh-title b {
+  font: var(--text-heading);
+  color: var(--fg);
+}
+/* (the unit of a value, after its title: of a quantity, a menu of those it
+   takes, or a field for another) */
+.unit-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.unit-pick:hover,
+.unit-pick[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+  color: var(--fg);
+}
+.unit-field {
+  width: 46px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.sh-title b i {
+  margin-left: 5px;
+  font: var(--text-data-small);
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sh-title small {
+  font: var(--text-caption);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sh-title .sh-scrub {
+  justify-self: start;
+}
+.sh-scrub {
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.sh-num {
+  width: 100%;
+  height: 25px;
+  padding: 0 7px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--fg);
+  font: var(--text-data);
+  text-align: right;
+  outline: none;
+}
+.sh-num.sh-text {
+  text-align: left;
+}
+.sh-num:not(:disabled):hover {
+  border-color: var(--muted);
+}
+.sh-num:focus-visible {
+  border-color: var(--accent);
+}
+.sh-num:disabled {
+  color: var(--muted);
+}
+.sh-num::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* (a value that is not one it can take, or with a problem) */
+.sh-num[data-bad] {
+  border-color: var(--err);
+  color: var(--err);
+}
+.problem-field .sh-row .sh-num[data-bad]::placeholder {
+  color: var(--err);
+}
+/* (a number longer than its box, whole as it is typed) */
+.sh-control > .sh-num[data-long]:focus {
+  position: relative;
+  z-index: 2;
+  width: 130px;
+  margin-right: calc(var(--box) - 130px);
+}
+/* (an expression as it is typed: all of the room of the value) */
+.sh-control > .sh-num[data-text]:focus {
+  position: relative;
+  z-index: 2;
+  width: var(--control);
+  margin-right: calc(var(--box) - var(--control));
+  text-align: left;
+}
+/* (a pair of the sky: x, the link that ties them or room, y) */
+.sh-pair {
+  display: grid;
+  grid-template-columns: var(--box) 24px var(--box);
+  align-items: center;
+  min-width: 0;
+}
+.sh-pair[data-count] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 5px;
+}
+/* (of an option that the data of a fit give: one box, which says so) */
+.sh-pair[data-from] > :first-child {
+  grid-column: 1 / -1;
+}
+.sh-pair[data-from] > :not(:first-child) {
+  display: none;
+}
+.sh-pair[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sh-pair[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sh-link {
+  width: 18px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: pointer;
+}
+.sh-link:hover {
+  background: var(--panel2);
+}
+.sh-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sh-link[aria-pressed='true'] {
+  color: var(--accent);
+}
+.sh-link svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+/* (a track, its knob 12 px wide, whose centre goes from 6 px to 6 px
+   before the end; see trackPlace) */
+.sh-track {
+  position: relative;
+  height: 18px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.sh-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line2);
+}
+.sh-fill {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.sh-track:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.sh-knob {
+  position: absolute;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* (a row that is only read, and the caption of a group of rows) */
+.sh-fact {
+  min-height: 24px;
+}
+.sh-fact .sh-control > span {
+  font: var(--text-data);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.sh-caption {
+  margin: 8px 0 2px;
+  font: var(--text-caption);
+  color: var(--muted);
+}
+/* (rows seldom set, under a line that shows them; marked by their problems
+   while they are hidden) */
+.more-head {
+  width: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 29px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  text-align: left;
+}
+.more-head:hover {
+  background: var(--panel2);
+}
+.more-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.more-head b {
+  flex: none;
+  font: var(--text-label);
+  color: var(--fg);
+}
+.more-head span {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-label);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.more-rows[data-open] > .more-head .sh-chev {
+  transform: rotate(90deg);
+}
+.more-rows[data-severity='error'] > .more-head {
+  box-shadow: inset 2px 0 0 var(--err);
+}
+.more-rows[data-severity='warning'] > .more-head {
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+.more-body {
+  margin-left: 20px;
+}
+.more-body[hidden] {
+  display: none;
+}
+
+/* the lens screen (see screens/lens): the path of the light, in its sheet
+   (see .sh-*); and its planes, the image plane as large a square as fits
+   beside the source plane, that over the numbers of the test source; in a
+   narrow picture, one under the other */
+.lp-path {
+  width: 100%;
+  height: 58px;
+  margin-bottom: 4px;
+  overflow: visible;
+}
+.lp-path-axis {
+  stroke: var(--line2);
+  stroke-width: 1.2;
+}
+.lp-path-ray {
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 2;
+}
+.lp-path-you {
+  fill: var(--fg);
+}
+.lp-path-lens {
+  fill: var(--cat1);
+}
+.lp-path-source {
+  fill: var(--accent-fill);
+}
+.lp-path-label {
+  font: var(--text-caption);
+  fill: var(--fg2);
+}
+.ln-planes {
+  flex-direction: row;
+  gap: calc(var(--pic) + 20px);
+  overflow: auto;
+  container: planes / size;
+}
+.ln-planes figure {
+  margin: 0;
+}
+.ln-image {
+  flex: none;
+  width: max(200px, min(100cqh - 76px, 100cqw - var(--pic) - 260px));
+}
+.ln-side {
+  flex: 1 0 240px;
+  min-width: 0;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.ln-side > figure {
+  width: max(150px, min(100%, 100cqh - 190px));
+}
+.ln-none {
+  margin: auto;
+  color: var(--muted);
+}
+/* (a plane, its positions hung left of it and under it) */
+.ln-plane {
+  position: relative;
+  aspect-ratio: 1;
+  margin-bottom: 22px;
+}
+.ln-plane[data-drags] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.ln-plane canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ln-over {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ln-number {
+  position: absolute;
+  color: var(--fg2);
+  font: var(--text-tick);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ln-number[data-axis='x'] {
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+}
+.ln-number[data-axis='y'] {
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+}
+.ln-number::before {
+  content: '';
+  position: absolute;
+  background: var(--fg2);
+}
+.ln-number[data-axis='x']::before {
+  left: 50%;
+  bottom: calc(100% + 1px);
+  width: 1px;
+  height: 4px;
+}
+.ln-number[data-axis='y']::before {
+  left: calc(100% + 2px);
+  top: 50%;
+  width: 4px;
+  height: 1px;
+}
+.ln-curve {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ln-line {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.3;
+}
+.ln-knob {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 2;
+  cursor: grab;
+  touch-action: none;
+}
+.ln-dot {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.ln-words {
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 3;
+  paint-order: stroke;
+  font: var(--text-label);
+  pointer-events: none;
+}
+/* (the curves of a plane, or what is said of it, at the end of the line of
+   its name) */
+.ln-key {
+  margin-left: auto;
+  min-width: 0;
+  display: inline-flex;
+  gap: 14px;
+  overflow: hidden;
+  font: var(--text-label);
+  color: var(--muted);
+}
+.ln-key > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ln-key svg {
+  width: 22px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.ln-source {
+  --control: calc(100% - 100px);
+}
+@container picture (max-width: 640px) {
+  .ln-planes {
+    container-type: normal;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .ln-image,
+  .ln-side {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+  .ln-side > figure {
+    width: 62%;
+  }
+  .ln-key-of {
+    display: none;
+  }
+}
+/* (no wheel zooms the planes: their steps stay) */
+@container picture (max-width: 560px) {
+  .ln .field-steps {
+    display: inline-flex;
+  }
+  .ln .field-name {
+    display: none;
+  }
+}
+
+/* the marks of the sky, over any picture of it (see shared/map/SkyMarks):
+   in the text of the page over a halo of its ground */
+.sky-scale,
+.sky-compass,
+.sky-beam {
+  position: absolute;
+  pointer-events: none;
+}
+.sky-scale {
+  right: 10px;
+  bottom: 10px;
+  height: 2px;
+  background: var(--fg);
+  box-shadow: 0 0 2px var(--bg);
+}
+/* (its label over its middle, or, longer than it, over it from its right
+   end) */
+.sky-scale > span {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  min-width: 100%;
+  color: var(--fg);
+  font: var(--text-tick);
+  text-align: center;
+  text-shadow:
+    0 0 3px var(--bg),
+    0 0 2px var(--bg);
+  white-space: nowrap;
+}
+.sky-compass {
+  right: 8px;
+  top: 6px;
+  width: 34px;
+  height: 34px;
+  overflow: visible;
+}
+.sky-compass path {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.8;
+}
+.sky-compass text {
+  font: var(--text-tick);
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 2.4;
+  paint-order: stroke;
+}
+.sky-beam {
+  left: 8px;
+  bottom: 8px;
+  overflow: visible;
+  pointer-events: auto;
+}
+.sky-beam ellipse {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+/* (over a small picture, e.g. at a large zoom of the browser, it has no
+   room) */
+@container (max-width: 150px) {
+  .sky-compass {
+    display: none;
+  }
+}
+
+/* the fits of the project (see screens/fit/FitsOverview): of a run that
+   runs, how far it is: a bar filled to its fraction (of a fitter of a
+   fixed length), else a stripe that moves */
+.ov-row .run-state {
+  min-width: 184px;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  vertical-align: top;
+}
+/* (as narrow as it is, with what runs the fit right beside it: always the
+   room of two, so that nothing moves as a fit runs) */
+.fits-latest,
+.fits-latest + td {
+  width: 1px;
+}
+.ov-table td.fits-latest {
+  padding-right: 8px;
+}
+.fits-keys {
+  display: grid;
+  grid-template-columns: 26px 26px;
+  gap: 2px;
+}
+/* (the longest of this year: the signs after them stand in a column) */
+.fits-when {
+  min-width: 112px;
+}
+.fits-meter {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.fits-meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.fits-meter[data-moving] i {
+  width: 30%;
+  animation: fits-meter-move 1.6s ease-in-out infinite;
+}
+@keyframes fits-meter-move {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fits-meter[data-moving] i {
+    left: 0;
+    width: 100%;
+    opacity: 0.35;
+    animation: none;
+  }
+}
+.fits-changed {
+  display: inline-grid;
+  color: var(--accent-text);
+}
+.fits-changed .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* the screen of a fitter (see fitter/FitterScreen): its picture, the
+   fitters of the library side by side, its own marked, each chosen by its
+   name */
+.ft-picture {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 18px 24px var(--pic);
+}
+.ft-kinds :is(th, td):first-child {
+  padding-left: 0;
+}
+.ft-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: var(--text-heading);
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ft-name:hover {
+  text-decoration-color: currentColor;
+}
+.ft-name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.ft-kinds tr[aria-current] td {
+  background: var(--sel);
+}
+.ft-no {
+  color: var(--muted);
+}
+
+/* overviews: the screen of all the blocks of a section, a table of them.
+   As it scrolls, the heads of its columns stay at the top, the name of
+   each row at the left and what is done with it at the right: a line, or
+   a shade, says that there is more under them */
+.screen > .view-bar {
+  --pic: var(--in);
+}
+.ov-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 var(--in);
+  padding-bottom: 24px;
+}
+.ov-empty {
+  margin: auto;
+  color: var(--muted);
+  font: var(--text-body);
+}
+.ov-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ov-table th {
+  padding: 9px 20px 7px 0;
+  text-align: left;
+  white-space: nowrap;
+  font: var(--text-caption);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line2);
+}
+.ov-table td {
+  height: 34px;
+  padding: 3px 20px 3px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font: var(--text-body);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.ov-table :is(th, td).ov-num {
+  text-align: right;
+}
+.ov-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.ov-scroll :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.ov-scroll :is(th, td):last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  padding-right: 0;
+  background: var(--bg);
+}
+.ov-scroll th:is(:first-child, :last-child) {
+  z-index: 3;
+}
+.ov-scroll[data-before] :is(th, td):first-child {
+  box-shadow: inset -1px 0 0 var(--line2);
+}
+.ov-scroll[data-after] td:last-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 32px;
+  background: linear-gradient(to right, transparent, var(--bg));
+  pointer-events: none;
+}
+.ov-row {
+  cursor: pointer;
+}
+.ov-row:is(:hover, :focus-visible) td {
+  background: var(--panel);
+}
+.ov-scroll[data-after] .ov-row:is(:hover, :focus-visible) td:last-child::before {
+  background: linear-gradient(to right, transparent, var(--panel));
+}
+/* (the ring of the focus, of its cells: those that stay in their place
+   cover that of the row) */
+.ov-row:focus-visible {
+  outline: none;
+}
+.ov-row:focus-visible td {
+  --ring: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+  box-shadow: var(--ring);
+}
+.ov-row:focus-visible td:first-child {
+  box-shadow:
+    var(--ring),
+    inset 2px 0 0 var(--accent);
+}
+.ov-row:focus-visible td:last-child {
+  box-shadow:
+    var(--ring),
+    inset -2px 0 0 var(--accent);
+}
+.ui-cut {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* (text cut in its middle: as wide as all of it at most, which a line of
+   no height holds, or as its place, e.g. a flex item that grows) */
+.ui-middle-cut {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ui-middle-cut > span {
+  display: block;
+}
+.ui-middle-cut-all {
+  height: 0;
+  overflow: hidden;
+}
+/* (a file read, as a row says it (see FileEditor): the name of the file,
+   and under it, smaller, its array and how it is read, each cut; nothing,
+   or the way to give one) */
+.file-sum {
+  display: grid;
+  min-width: 0;
+}
+.file-sum-name {
+  font: var(--text-data);
+  color: var(--fg);
+}
+.file-sum-more {
+  display: flex;
+  min-width: 0;
+  font: var(--text-data-small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.file-sum-array {
+  flex: 0 1 auto;
+}
+.file-sum-sep {
+  flex: none;
+  padding: 0 0.6ch;
+}
+.file-sum-fact {
+  flex: 0 3 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-none {
+  font: var(--text-data);
+  color: var(--muted);
+}
+/* (the parts with problems, in the colour of the worst: the file or its
+   array, how it is read, or what is asked in its place; the way to give
+   what is missing) */
+.file-sum[data-name='error'] .file-sum-name,
+.file-sum[data-array='error'] .file-sum-array,
+.file-sum[data-fact='error'] .file-sum-fact {
+  color: var(--err);
+}
+.file-sum[data-name='warning'] .file-sum-name,
+.file-sum[data-array='warning'] .file-sum-array,
+.file-sum[data-fact='warning'] .file-sum-fact {
+  color: var(--warn);
+}
+/* (the lines of what a row reads, editing: a fact each, of quiet text and
+   a caret that opens its menu, a line round it as it is pointed at, and small
+   controls, all of the height of a line and centred in it; a label and
+   its control never apart; parts with problems in their colour) */
+.file-lines {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+  min-height: 22px;
+}
+.file-q {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% + 5px);
+  min-width: 0;
+  height: 22px;
+  margin-left: -5px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fg);
+  font: var(--text-data);
+  cursor: pointer;
+}
+.file-q[data-small] {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+.file-q[data-words] {
+  font: var(--text-label);
+  color: var(--muted);
+}
+.file-q:hover,
+.file-q[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px var(--line2);
+  color: var(--fg);
+}
+.file-q-text {
+  min-width: 0;
+}
+.file-q[data-severity='error'] {
+  color: var(--err);
+}
+.file-q[data-severity='warning'] {
+  color: var(--warn);
+}
+.file-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.file-pair[data-wide] {
+  flex: 1 1 auto;
+}
+.file-pair-label {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+.file-pair[data-severity='error'] .ui-segments {
+  box-shadow: 0 0 0 1px var(--err);
+}
+.file-pair[data-severity='warning'] .ui-segments {
+  box-shadow: 0 0 0 1px var(--warn);
+}
+.file-field {
+  height: 22px;
+  min-width: 0;
+  padding: 0 7px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--fg);
+  font: var(--text-data-small);
+}
+.file-pair[data-wide] .file-field {
+  flex: 1 1 auto;
+}
+.file-field:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.file-pair[data-severity='error'] .file-field {
+  border-color: var(--err);
+}
+.file-pair[data-severity='warning'] .file-field {
+  border-color: var(--warn);
+}
+.file-value {
+  width: 110px;
+  text-align: right;
+}
+.file-text {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+/* (a unit that is not one) */
+.file-unread {
+  color: var(--err);
+}
+/* (the name of a row: a link, after its picture, before the sign of its
+   problems; as it is renamed, the field over it, in its place) */
+.ov-name-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ov-name-place {
+  position: relative;
+  min-width: 0;
+}
+.ov-name-text {
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 4px;
+}
+.ov-row:hover .ov-name-text {
+  text-decoration-color: currentColor;
+}
+.ov-row[data-renaming] .ov-name-text {
+  visibility: hidden;
+}
+.ov-row[data-renaming] td {
+  background: var(--sel);
+}
+.ov-sign {
+  flex: none;
+  display: inline-flex;
+}
+.ov-sign .problem-sign {
+  width: 14px;
+  height: 14px;
+}
+.ov-sign .problem-sign[data-severity='error'] {
+  color: var(--err);
+}
+.ov-sign .problem-sign[data-severity='warning'] {
+  color: var(--warn);
+}
+.ov-row .thumbnail {
+  border-radius: 3px;
+  background: var(--panel2);
+}
+.ov-faint {
+  color: var(--muted);
+}
+/* (the parts of a block, e.g. the components of a galaxy, each a dot of its colour and its kind) */
+.ov-parts {
+  display: inline-flex;
+  gap: 12px;
+}
+.ov-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+/* (a link in a row to a block that others share: a chip, after what the
+   block is) */
+.ov-given {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov-shared {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--sel);
+  color: var(--accent-text);
+  font: var(--text-data-small);
+  cursor: pointer;
+}
+.ov-shared:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ov-shared .icon {
+  width: 12px;
+  height: 12px;
+}
+.ov-shared[data-missing] {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+/* (what is done with a row, quiet until the row is pointed at) */
+.ov-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.ov-acts :is(.tool-button, .ui-item-menu-button) {
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+  opacity: 1;
+}
+.ov-row:is(:hover, :focus-visible) .ov-acts :is(.tool-button, .ui-item-menu-button):not(:disabled) {
+  color: var(--fg);
+}
+.ov-acts .tool-button:disabled {
+  opacity: 0.45;
+}
+/* (the menu of an item of a list, see shared/ui/overlay/itemMenu: its
+   button shows as the pointer, or the focus, is on the item) */
+.ui-item-menu {
+  position: relative;
+}
+.ui-item-menu-button {
+  width: 26px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  vertical-align: middle;
+  opacity: 0;
+  cursor: pointer;
+}
+.ui-item-menu-button[aria-expanded='true'] {
+  opacity: 1;
+}
+.ui-item-menu-button:hover {
+  background: var(--panel);
+  color: var(--fg);
+}
+.name-input-row {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: -3px;
+  bottom: -3px;
+  min-width: 0;
+  padding: 0 3px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--fg);
+  font: var(--text-data);
+}
+.name-input-row[data-error] {
+  border-color: var(--err);
+}
+.name-input-row:focus {
+  outline: none;
+}
+.ui-table-heading {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+.ui-table-heading h2 {
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.ui-table-count {
+  color: var(--muted);
+  font: var(--text-body);
+}
+/* (the head of a column: the sign of its order in the gap after it, so
+   that no head moves as the table is sorted) */
+.ui-sort {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ui-sort:hover,
+.ui-sort[data-active] {
+  color: var(--fg);
+}
+.ui-sort-sign {
+  position: absolute;
+  left: calc(100% + 4px);
+}
+
+/* the display of problems (see ui/state/Problems.tsx): a rule at the
+   side of a field in the colour of its worst problem, its problems in a
+   tooltip, and the counter in the head of a screen, which lists them all;
+   nothing takes room under a field */
+.problem-field {
+  position: relative;
+}
+.problem-field::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+}
+.problem-field[data-severity='error']::before {
+  background: var(--err);
+}
+.problem-field[data-severity='warning']::before {
+  background: var(--warn);
+}
+.problem-field[data-shown] {
+  border-radius: 4px;
+}
+.problem-field[data-shown][data-severity='error'] {
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+}
+.problem-field[data-shown][data-severity='warning'] {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+/* (a field the library errs on does not say what unset means, e.g. 'none':
+   unset is the error, e.g. of an option needed; its own row alone, not
+   those of a group it holds) */
+.problem-field[data-severity='error'] > .sh-row input::placeholder {
+  color: transparent;
+}
+.problem-field[data-severity='error'] > .sh-row [data-default] {
+  visibility: hidden;
+}
+.problem-tip {
+  font: var(--text-data-small);
+  white-space: pre-line;
+}
+.problem-sign {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.problem-counter {
+  min-width: 84px;
+  gap: 9px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.problem-counter span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 28px;
+}
+.problem-counter span[data-severity='error'] {
+  color: var(--err);
+}
+.problem-counter span[data-severity='warning'] {
+  color: var(--warn);
+}
+.problem-counter span[data-none],
+.problem-counter span[data-none] .problem-sign {
+  color: var(--muted);
+}
+.problem-list {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 4px !important;
+}
+.problem-list-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+}
+.problem-list-item:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.problem-list p {
+  margin: 0;
+  padding: 6px 8px;
+  font: var(--text-body);
+}
+.problem-list-item[data-severity='error'] .problem-sign {
+  color: var(--err);
+}
+.problem-list-item[data-severity='warning'] .problem-sign {
+  color: var(--warn);
+}
+.problem-list-text {
+  font: var(--text-data-small);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.problem-list-place {
+  display: block;
+  font: var(--text-label);
+  color: var(--fg2);
+}
+.ds-name-field {
+  min-width: 0;
+}
+/* (the header of the data, in the room of the viewer) */
+.tool-bar > .sh-choice {
+  width: 180px;
+}
+.ds-header-file {
+  font: var(--text-data-small);
+  color: var(--muted);
+}
+/* (what is done with a part shared by the project, under its options) */
+.ob-part-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0 -8px;
+}
+/* (in place of a picture, while there is nothing to draw: what it needs) */
+.ob-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+}
+.ob-empty b {
+  font: var(--text-heading);
+  color: var(--fg);
+}
+.ob-needs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ob-needs button {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--err);
+  border-radius: 5px;
+  background: none;
+  color: var(--err);
+  font: var(--text-label);
+  cursor: pointer;
+}
+.ob-needs button:hover {
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+}
+.ob-needs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* a map drawn small (see viewers/Thumbnail) */
+.thumbnail {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--bg);
+}
+.thumbnail canvas {
+  image-rendering: pixelated;
+}

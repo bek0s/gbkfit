@@ -16,6 +16,35 @@
 // together), as the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
+import { datasetOf, IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe';
+import {
+  hasConverged,
+  runState,
+  useChangeTexts,
+  useFitRuns,
+  useResultGlances,
+  useSharedChanges,
+  type FitResultGlance,
+  type RunEntry,
+} from '@/entities/fit/runs';
+import { comparedRuns } from '@/entities/fit/shownRuns';
+import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { overviewOf } from '@/entities/project/navigation';
+import { useStudio } from '@/entities/project/studio';
+import {
+  BlockLink,
+  BlockRow,
+  BlockTable,
+  NoValue,
+  problemsOf,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '@/features/blocks/BlockTable';
+import { fitterOptionsText } from '@/features/options/fitterOptions';
 import {
   useBlockPath,
   useDevices,
@@ -32,46 +61,14 @@ import {
   useSetupDescription,
   useSubmitJob,
   type FitReport,
-} from '../../api/queries';
-import { duration, grouped, significant, when } from '../../components/format';
-import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '../../components/icons';
-import { hasError, type Problem } from '../../components/Problems';
-import { isObject, titleOf, type Defs } from '../../components/schema';
-import { Cut } from '../../components/ui/cut';
-import { Tabs, ToolButton, ViewBar } from '../../components/ui/views';
-import {
-  BlockLink,
-  BlockRow,
-  BlockTable,
-  NoValue,
-  problemsOf,
-  TimeCell,
-  timeOf,
-  useReportRow,
-  type Column,
-  type RowValues,
-  type TableRow,
-} from '../../shell/BlockTable';
-import { overviewOf } from '../../shell/navigation';
-import { useStudio } from '../../studio';
-import { deviceRefusal } from './DeviceMenu';
-import { fitterOptionsText } from './fitter';
-import { datasetOf, IN_PLACE, itemLabel, itemsOf } from './recipe';
-import {
-  hasConverged,
-  RunSign,
-  runState,
-  useCanGoOn,
-  useChangeTexts,
-  useFitRuns,
-  useResultGlances,
-  useResume,
-  useSharedChanges,
-  useStop,
-  type FitResultGlance,
-  type RunEntry,
-} from './Runs';
-import { comparedRuns } from './shownRuns';
+} from '@/shared/api/queries';
+import { duration, grouped, significant, when } from '@/shared/lib/format';
+import { hasError, type Problem } from '@/shared/lib/problems';
+import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
+import { Cut } from '@/shared/ui/text/truncate';
+import { Tabs, ToolButton, ViewBar } from '@/shared/ui/view/views';
+import { deviceRefusal } from './draft/DeviceMenu';
+import { RunSign, useCanGoOn, useResume, useStop } from './run/RunActions';
 
 // The folders of the section, a tab each
 type Folder = 'setups' | 'fitters';

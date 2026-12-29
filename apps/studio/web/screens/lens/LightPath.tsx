@@ -2,7 +2,7 @@
 // source its quoted strengths are of at its own, apart as their distances
 // are (comoving, of a flat LCDM of matter density 0.3: a sketch, not the
 // cosmology of a setup), with the rays bent at the lens.
-import { significant } from '../../components/format';
+import { significant } from '@/shared/lib/format';
 
 const MATTER = 0.3;
 

@@ -10,13 +10,15 @@
 // as the page remembers: a pair of numbers (the pixels, their size, the
 // beam) by the area it spans.
 import { useMemo } from 'react';
-import type { components } from '../../api/schema';
-import { useBlockPath, usePiece, usePreparation, useProject } from '../../api/queries';
-import { significant } from '../../components/format';
-import { hasError } from '../../components/Problems';
-import { DatasetThumbnail } from '../../components/Thumbnail';
-import { unitText } from '../../components/units';
-import { Cut } from '../../components/ui/cut';
+import {
+  draftOfDataset,
+  isReading,
+  kindOfType,
+  NO_DRAFT,
+  slotTitle,
+} from '@/entities/dataset/dataset';
+import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { useStudio } from '@/entities/project/studio';
 import {
   BlockRow,
   BlockTable,
@@ -27,10 +29,15 @@ import {
   type Column,
   type RowValues,
   type TableRow,
-} from '../../shell/BlockTable';
-import { useStudio } from '../../studio';
-import { useDatasetProblems, useDatasetTitle, useKindInfo, useResolved } from './hooks';
-import { draftOfDataset, isReading, kindOfType, NO_DRAFT, slotTitle } from './model';
+} from '@/features/blocks/BlockTable';
+import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
+import type { components } from '@/shared/api/contract';
+import { useBlockPath, usePiece, usePreparation, useProject } from '@/shared/api/queries';
+import { significant } from '@/shared/lib/format';
+import { hasError } from '@/shared/lib/problems';
+import { unitText } from '@/shared/lib/units';
+import { Cut } from '@/shared/ui/text/truncate';
+import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 
 type ArrayInfo = components['schemas']['ArrayInfo'];
 

@@ -2,7 +2,7 @@
 // the flux map, or each moment map, a piece that folds), its data, its
 // errors (a file, or one value) and its mask, a row each, and the
 // footprint of the dataset. A row says what is read, a line a fact (see
-// components/FileEditor): where it comes from, its array (of a file of
+// data-files/FileEditor): where it comes from, its array (of a file of
 // several; and of an array of several images, which of them), and how it
 // is read (the unit of the data, what the errors are, what the mask
 // marks); its parts with problems are marked, and the field of the
@@ -13,28 +13,7 @@
 // an array of the file of the data; of the errors, one value), its array
 // by its menu, how it is read by a small control in the line.
 import { useCallback, useState, type ReactNode } from 'react';
-import type { ArrayInfo } from '../../api/client';
-import { arrayLabel, imagesOf, sameImages } from '../../components/arrays';
-import {
-  ArrayButton,
-  arrayEntries,
-  FileLine,
-  FilePair,
-  FileSummary,
-  PlaneButton,
-  SourceButton,
-  sourceEntries,
-} from '../../components/FileEditor';
-import { useFileSource, type FileSource } from '../../components/FileSources';
-import { ProblemField, useProblemsAt, useSeverityWithin } from '../../components/Problems';
-import { significant } from '../../components/format';
-import { unitText } from '../../components/units';
-import { Button, Close } from '../../components/ui/basics';
-import { FoldScope } from '../../components/ui/fold';
-import { NumberField, Segments } from '../../components/ui/inputs';
-import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { PieceHead, pieceColour } from '../../components/ui/pieces';
-import { Section } from '../../components/ui/section';
+import { arrayLabel, imagesOf, sameImages } from '@/entities/dataset/arrays';
 import {
   EMPTY_ITEM,
   ERROR_KINDS,
@@ -55,8 +34,29 @@ import {
   type Resolved,
   type Role,
   type Slot,
-} from './model';
-import { useKindInfo } from './hooks';
+} from '@/entities/dataset/dataset';
+import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import {
+  ArrayButton,
+  arrayEntries,
+  FileLine,
+  FilePair,
+  FileSummary,
+  PlaneButton,
+  SourceButton,
+  sourceEntries,
+} from '@/features/data-files/FileEditor';
+import { useFileSource, type FileSource } from '@/features/data-files/FileSources';
+import type { ArrayInfo } from '@/shared/api/client';
+import { significant } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { Button, Close } from '@/shared/ui/button/buttons';
+import { NumberField, Segments } from '@/shared/ui/field/inputs';
+import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { FoldScope } from '@/shared/ui/sheet/fold';
+import { PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
+import { Section } from '@/shared/ui/sheet/section';
+import { ProblemField, useProblemsAt, useSeverityWithin } from '@/shared/ui/state/Problems';
 
 type Path = (string | number)[];
 
@@ -461,7 +461,7 @@ function FootprintRow({
 
 // A row of the files: its label, the lines of what it reads, and, if
 // something is given, editing, the way to remove it; the field of the
-// problems of its path (see components/Problems). A file chosen of the
+// problems of its path (see ui/state/Problems). A file chosen of the
 // workspace or of this computer is given to it (onFile; none: read only),
 // and the progress of its copy is said under it.
 function Row({

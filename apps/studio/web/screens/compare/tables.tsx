@@ -5,23 +5,28 @@
 // where one differs from the best of them by more than their errors, and
 // where one ended at a limit of its range. Export saves each as a file.
 import type { CSSProperties, ReactNode } from 'react';
-import { csvText, type Cell } from '../../components/csv';
-import { duration, grouped, readable, significant } from '../../components/format';
-import { PictureName } from '../../components/MapPanel';
-import { keyName } from '../../components/params';
-import { save } from '../../components/save';
-import { unitText } from '../../components/units';
-import { BoardBar, BoardBody } from '../board/parts';
-import { errorsText, evidenceText, valueText, warningsOf } from '../fit/result';
-import { comparedTable } from '../fit/resultTables';
+import {
+  errorsText,
+  EVIDENCE_NOTE,
+  evidenceText,
+  valueText,
+  warningsOf,
+} from '@/entities/fit/result';
+import { comparedTable } from '@/entities/fit/resultTables';
 import {
   apart,
   comparedValues,
   useParamFacts,
   valuesOf,
   type ComparedValue,
-} from '../fit/resultValues';
-import { EVIDENCE_NOTE } from '../fit/RunStatistics';
+} from '@/entities/fit/resultValues';
+import { keyName } from '@/entities/parameter/params';
+import { BoardBar, BoardBody } from '@/features/board/parts';
+import { csvText, type Cell } from '@/shared/lib/csv';
+import { duration, grouped, readable, significant } from '@/shared/lib/format';
+import { save } from '@/shared/lib/save';
+import { unitText } from '@/shared/lib/units';
+import { PictureName } from '@/shared/map/MapPanel';
 import { useDifferences } from './recipes';
 import {
   aloneOn,

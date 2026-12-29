@@ -7,9 +7,14 @@
 // its file last changed. A click on the head of a column sorts by it, as
 // the page remembers; each opens from its row.
 import { useMemo } from 'react';
-import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
-import { grouped } from '../../components/format';
+import {
+  comparedRuns,
+  datasetNames,
+  onlyDataset,
+  runTitle,
+} from '@/entities/comparison/comparison';
+import { useResultGlances } from '@/entities/fit/runs';
+import { useStudio } from '@/entities/project/studio';
 import {
   BlockRow,
   BlockTable,
@@ -20,11 +25,11 @@ import {
   type Column,
   type RowValues,
   type TableRow,
-} from '../../shell/BlockTable';
-import { useStudio } from '../../studio';
-import { useResultGlances } from '../fit/Runs';
+} from '@/features/blocks/BlockTable';
+import { joinPath } from '@/features/data-files/FilePicker';
+import { useBlockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
+import { grouped } from '@/shared/lib/format';
 import { Warned } from './Warned';
-import { comparedRuns, datasetNames, onlyDataset, runTitle } from '../../components/comparison';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Comparison', by: 'name' },

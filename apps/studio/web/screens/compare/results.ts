@@ -1,11 +1,11 @@
 // The results that a comparison shows, and what is known of each: its
 // result as its run keeps it, its best fit, and that evaluated against a
 // dataset that it fitted.
-import { usePieces, useRunProductTexts, useRuns, useSetupsObserved } from '../../api/queries';
-import { isObject } from '../../components/schema';
-import { itemsOf, type Options } from '../fit/recipe';
-import type { FitResult } from '../fit/result';
-import { fittedConfig, observationType } from '../fit/run';
+import { itemsOf, type Options } from '@/entities/fit/recipe';
+import type { FitResult } from '@/entities/fit/result';
+import { fittedConfig, observationType } from '@/entities/fit/run';
+import { isObject } from '@/entities/library/schema';
+import { usePieces, useRunProductTexts, useRuns, useSetupsObserved } from '@/shared/api/queries';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, that short

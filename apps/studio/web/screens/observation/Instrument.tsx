@@ -1,35 +1,33 @@
 // The instrument of an observation in its sheet: the parts its kind takes
 // (of its primary beam, its PSF and its LSF), a section each (see
-// ui/section), with its width at its title (the FWHM the server measures)
-// and an eye that hides it in the picture. A part is none (a perfect one),
-// one of the project shared by name (its options shown as they are there:
-// opened, or made its own to change them), or its own, of a type (and of a
-// form of it, e.g. a Gaussian by its dispersion or by the axes of a beam),
-// its options rows of the schema; the menu of its shape chooses which, and
-// copies the beam of a dataset (as a PSF).
+// ui/sheet/section), with its width at its title (the FWHM the server
+// measures) and an eye that hides it in the picture. A part is none (a
+// perfect one), one of the project shared by name (its options shown as
+// they are there: opened, or made its own to change them), or its own,
+// of a type (and of a form of it, e.g. a Gaussian by its dispersion or
+// by the axes of a beam), its options rows of the schema; the menu of
+// its shape chooses which, and copies the beam of a dataset (as a PSF).
 import {
-  formLabel,
   formsOf,
   isObject,
   optionTitle,
   propertiesOf,
-  requiredOf,
   retyped,
   typesOf,
   withKey,
   type Options,
-  type Schema,
-} from '../../components/schema';
-import { OptionRow, pairText, type RowsContext } from '../../components/OptionRows';
-import { objectAt, type Ellipse } from './model';
-import { ProblemField } from '../../components/Problems';
-import { ChoiceBox, Row } from '../../components/ui/rows';
-import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { Button, Caret } from '../../components/ui/basics';
-import { EyeButton } from '../../components/ui/pieces';
-import { Section } from '../../components/ui/section';
-import { unitText } from '../../components/units';
-import { readable } from '../../components/format';
+} from '@/entities/library/schema';
+import { objectAt, type Ellipse } from '@/entities/observation/observationOptions';
+import { pairText, type RowsContext } from '@/features/options/OptionRows';
+import { OwnRows } from '@/features/options/OwnRows';
+import { readable } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { Button, Caret } from '@/shared/ui/button/buttons';
+import { Row } from '@/shared/ui/field/fields';
+import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { EyeButton } from '@/shared/ui/sheet/pieces';
+import { Section } from '@/shared/ui/sheet/section';
+import { ProblemField } from '@/shared/ui/state/Problems';
 
 // A piece of options of an observation (a part of its instrument, its
 // noise): the family of its options in the schema (its key), its title,
@@ -285,134 +283,6 @@ export function PartRows({
         )}
       </div>
     </>
-  );
-}
-
-// The rows of a part of its own: the form of its type (if it has several,
-// e.g. a Gaussian by its dispersion, its FWHM, the axes of a beam, or a
-// header), and its options. A form is told by its required options (see
-// formsOf): those still to give are null, not left out, so that the form
-// stays as it is chosen or emptied. An option that makes another form
-// (e.g. the error map of a noise, in the form of an RMS) has a row only
-// once it is given; its problems are at the option that makes this one.
-export function OwnRows({
-  ctx,
-  family,
-  path,
-  value,
-  onChange,
-}: {
-  ctx: RowsContext;
-  family: string;
-  path: (string | number)[];
-  value: Options;
-  onChange: (value: Options) => void;
-}) {
-  const { defs } = ctx;
-  const { form, forms } = formsOf(defs, family, value);
-  const properties = form ? propertiesOf(form) : {};
-  const others = forms.filter((m) => m !== form);
-  const keys = Object.keys(properties).filter((key) => key !== 'type');
-  const makes = keys.find((key) => !others.some((m) => key in propertiesOf(m)));
-  const elsewhere = keys.filter(
-    (key) =>
-      makes &&
-      value[key] == null &&
-      !requiredOf(form).includes(key) &&
-      others.some((m) => requiredOf(m).includes(key)),
-  );
-  const row = (key: string) => (
-    <OptionRow
-      key={key}
-      ctx={ctx}
-      name={key}
-      node={properties[key]}
-      value={value[key]}
-      path={[...path, key]}
-      onChange={(next) =>
-        onChange(
-          withKey(
-            value,
-            key,
-            next === undefined && form && requiredOf(form).includes(key) ? null : next,
-          ),
-        )
-      }
-    />
-  );
-  return (
-    <>
-      {forms.length > 1 && form && (
-        <Row
-          title="Given by"
-          box={
-            <FormPick
-              forms={forms}
-              form={form}
-              onPick={(next) => {
-                // (the options of the new form that the old has kept, but
-                // those that made the old one (e.g. the error map of a
-                // noise, which one of an RMS can take too); its required
-                // others to give)
-                const made = requiredOf(form).filter((key) => !requiredOf(next).includes(key));
-                const kept = Object.keys(propertiesOf(next)).filter(
-                  (key) => key in value && !made.includes(key),
-                );
-                const given = requiredOf(next).filter((key) => !(key in value));
-                onChange({
-                  type: value.type,
-                  ...Object.fromEntries(kept.map((key) => [key, value[key]])),
-                  ...Object.fromEntries(given.map((key) => [key, null])),
-                });
-              }}
-            />
-          }
-        />
-      )}
-      {keys
-        .filter((key) => !elsewhere.includes(key))
-        .map((key) =>
-          key === makes
-            ? elsewhere.reduce(
-                (shown, other) => (
-                  <ProblemField
-                    key={key}
-                    path={[...path, other]}
-                    label={optionTitle(properties[key], key)}
-                  >
-                    {shown}
-                  </ProblemField>
-                ),
-                row(key),
-              )
-            : row(key),
-        )}
-    </>
-  );
-}
-
-// The forms of a type to choose, each by what sets it apart (see
-// formLabel: e.g. 'Major FWHM, Minor FWHM')
-function FormPick({
-  forms,
-  form,
-  onPick,
-}: {
-  forms: Schema[];
-  form: Schema;
-  onPick: (form: Schema) => void;
-}) {
-  const label = (m: Schema) => formLabel(m, forms);
-  return (
-    <ChoiceBox
-      label="The form of its options"
-      text={label(form)}
-      entries={forms.map((m) => ({
-        label: label(m),
-        current: m === form,
-        onClick: () => m !== form && onPick(m),
-      }))}
-    />
   );
 }
 

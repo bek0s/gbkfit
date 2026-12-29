@@ -11,20 +11,10 @@
 // library finds them (of an observation, alone), all of them on hover. A
 // click on the head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
-import {
-  blockPath,
-  useBlockPath,
-  useLsfView,
-  useObservationDescription,
-  usePartDescription,
-  usePiece,
-  useProject,
-  usePsfView,
-  useSchema,
-} from '../../api/queries';
-import { inSentence, significant } from '../../components/format';
-import { isObject, titleOf, type Defs, type Options } from '../../components/schema';
-import { Tabs, ViewBar } from '../../components/ui/views';
+import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
+import { overviewOf } from '@/entities/project/navigation';
+import { useStudio } from '@/entities/project/studio';
 import {
   BlockLink,
   BlockRow,
@@ -37,11 +27,21 @@ import {
   type Column,
   type RowValues,
   type TableRow,
-} from '../../shell/BlockTable';
-import { overviewOf } from '../../shell/navigation';
-import { useStudio } from '../../studio';
-import { FROM_DATA } from '../../components/OptionRows';
-import { noiseOf, objectAt, pairOf, textAt } from './model';
+} from '@/features/blocks/BlockTable';
+import { FROM_DATA } from '@/features/options/OptionRows';
+import {
+  blockPath,
+  useBlockPath,
+  useLsfView,
+  useObservationDescription,
+  usePartDescription,
+  usePiece,
+  useProject,
+  usePsfView,
+  useSchema,
+} from '@/shared/api/queries';
+import { inSentence, significant } from '@/shared/lib/format';
+import { Tabs, ViewBar } from '@/shared/ui/view/views';
 
 // The folders of the section, a tab each
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';

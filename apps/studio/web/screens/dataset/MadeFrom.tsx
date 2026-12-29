@@ -4,17 +4,17 @@
 // the project, so that the dataset can be prepared again from them (Edit);
 // they can be deleted, once it is confirmed.
 import { useState } from 'react';
-import { useDeleteData, useDescriptions } from '../../api/queries';
-import { whenInFull } from '../../components/format';
-import { Button } from '../../components/ui/basics';
-import { Dialog } from '../../components/ui/overlays';
 import {
   draftOfPreparation,
   editsInWords,
   inProject,
   type KindInfo,
   type Preparation,
-} from './model';
+} from '@/entities/dataset/dataset';
+import { useDeleteData, useDescriptions } from '@/shared/api/queries';
+import { whenInFull } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/button/buttons';
+import { Dialog } from '@/shared/ui/overlay/overlays';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({

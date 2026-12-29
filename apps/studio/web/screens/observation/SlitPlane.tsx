@@ -1,23 +1,15 @@
-// The spectra along a slit in the picture of an observation (see Picture),
-// drawn as the cuts of the page of a fit (see board/CutViews): the offset
-// along the slit across, the velocity up. A click picks a position, whose
-// spectrum shows under it; what is under the pointer shows in the bar at
-// the foot of the page.
+// The spectra along a slit in the picture of an observation (see
+// ObservationPicture), drawn as the cuts of the page of a fit (see
+// board/CutViews): the offset along the slit across, the velocity up. A
+// click picks a position, whose spectrum shows under it; what is under
+// the pointer shows in the bar at the foot of the page.
 import { useElementSize } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
-import { readable } from '../../components/format';
-import { InPlace } from '../../components/ui/places';
-import { edgesOf, type Pixel } from '../board/model';
-import { BoardMap, CutAxes, type useBoardColours } from '../board/parts';
-
-// The spectra along a slit: a row of the positions (arcsec along it) for
-// each channel (km/s)
-export interface SlitSpectra {
-  values: Float32Array;
-  positions: number[];
-  velocities: number[];
-  unit: string;
-}
+import type { SlitSpectra } from '@/entities/observation/slit';
+import { edgesOf, type Pixel } from '@/features/board/model';
+import { BoardMap, CutAxes, type useBoardColours } from '@/features/board/parts';
+import { readable } from '@/shared/lib/format';
+import { InPlace } from '@/shared/ui/slots';
 
 export function SlitPlane({
   spectra,

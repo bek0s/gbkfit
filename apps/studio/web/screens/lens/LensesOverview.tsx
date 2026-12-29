@@ -7,15 +7,9 @@
 // problems) is of the lens as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import {
-  useBlockPath,
-  useLensDescription,
-  usePiece,
-  useProject,
-  useSchema,
-} from '../../api/queries';
-import type { Problem } from '../../components/Problems';
-import { isObject, titleOf, type Defs } from '../../components/schema';
+import { pieceName, piecesOf } from '@/entities/lens/pieces';
+import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { useStudio } from '@/entities/project/studio';
 import {
   BlockRow,
   BlockTable,
@@ -26,9 +20,15 @@ import {
   type Column,
   type RowValues,
   type TableRow,
-} from '../../shell/BlockTable';
-import { useStudio } from '../../studio';
-import { pieceName, piecesOf } from './options';
+} from '@/features/blocks/BlockTable';
+import {
+  useBlockPath,
+  useLensDescription,
+  usePiece,
+  useProject,
+  useSchema,
+} from '@/shared/api/queries';
+import type { Problem } from '@/shared/lib/problems';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Lens', by: 'name' },

@@ -1,18 +1,15 @@
-// The sheet of an observation (see ui/rows and ui/section): its kind first
-// (a menu of every kind, each with what it is in a line), which decides
-// the rest; what its kind alone has (e.g. its slit, its UV coverage); its
-// sampling, with a menu that makes it like a dataset; its instrument (see
-// Instrument); and its light and noise: what it sees, the noise of its
-// mock data, and, shown as asked, how its model is matched to data, and
-// how accurately and fast it is made. Every option of the observation is
-// in one of them, a row of the schema (see OptionRows); what its rows make
-// (e.g. the field of its pixels) is said at the title of its section. The
+// The sheet of an observation (see ui/field/fields and
+// ui/sheet/section): its kind first (a menu of every kind, each with
+// what it is in a line), which decides the rest; what its kind alone
+// has (e.g. its slit, its UV coverage); its sampling, with a menu that
+// makes it like a dataset; its instrument (see Instrument); and its
+// light and noise: what it sees, the noise of its mock data, and, shown
+// as asked, how its model is matched to data, and how accurately and
+// fast it is made. Every option of the observation is in one of them, a
+// row of the schema (see OptionRows); what its rows make (e.g. the
+// field of its pixels) is said at the title of its section. The
 // library's problems are at their rows, and counted in the bar.
 import type { ReactNode } from 'react';
-import { useLines, type ObservationSampling } from '../../api/queries';
-import { BandRows } from '../../components/Bands';
-import { readable } from '../../components/format';
-import { ProblemField } from '../../components/Problems';
 import {
   formsOf,
   memberOf,
@@ -23,7 +20,7 @@ import {
   withKey,
   type Options,
   type Schema,
-} from '../../components/schema';
+} from '@/entities/library/schema';
 import {
   ACCURACY_KEYS,
   CHANNEL_KEYS,
@@ -38,14 +35,18 @@ import {
   retypedObservation,
   samplingKeys,
   withPath,
-} from './model';
-import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
-import { Caret } from '../../components/ui/basics';
-import { countText, MoreRows } from '../../components/ui/more';
-import { DropMenu } from '../../components/ui/overlays';
-import { ChoiceBox, Row } from '../../components/ui/rows';
-import { Section } from '../../components/ui/section';
-import { unitText } from '../../components/units';
+} from '@/entities/observation/observationOptions';
+import { BandRows } from '@/features/options/Bands';
+import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
+import { useLines, type ObservationSampling } from '@/shared/api/queries';
+import { readable } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { Caret } from '@/shared/ui/button/buttons';
+import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { DropMenu } from '@/shared/ui/overlay/overlays';
+import { countText, MoreRows } from '@/shared/ui/sheet/more';
+import { Section } from '@/shared/ui/sheet/section';
+import { ProblemField } from '@/shared/ui/state/Problems';
 import { PartPick, PartRows, type PartOf } from './Instrument';
 
 // ---------------------------------------------------------------------------

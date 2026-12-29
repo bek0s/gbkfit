@@ -1,0 +1,157 @@
+// A parameter of a galaxy or a lens as a row of its sheet (see
+// ui/field/fields): its title and unit (its name in its tooltip), a
+// note under them, its value in its box, and a slider over its span
+// (see naturalSpan). A value is settled as it is set (see settled); one
+// that it cannot take stays as typed, marked. How a fit takes it (free
+// or fixed, its limits) is set in the fit, not here.
+import { useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { naturalSpan, type Param } from '@/entities/parameter/params';
+import { unitText } from '@/shared/lib/units';
+import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
+import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
+
+// The span of a slider, kept as its value moves in it (one that followed
+// the value would run away from a drag): found again as the value leaves
+// it, as what it is of changes (of, e.g. the limits typed), or as asked
+// (again, e.g. a value typed); kept for something else, if asked (keepFor,
+// e.g. the limits as they are dragged)
+export function useSpan(
+  value: number,
+  find: () => [number, number],
+  of: string,
+): { span: [number, number]; again: () => void; keepFor: (of: string) => void } {
+  const [kept, setKept] = useState<{ span: [number, number]; of: string; value: number } | null>(
+    null,
+  );
+  // (one found for a value that the parameter cannot take does not hold it)
+  const holds =
+    kept !== null &&
+    kept.of === of &&
+    (value === kept.value || (value >= kept.span[0] && value <= kept.span[1]));
+  const span = holds ? kept.span : find();
+  if (!holds) setKept({ span, of, value });
+  return {
+    span,
+    again: () => setKept(null),
+    keepFor: (next) => setKept({ span, of: next, value }),
+  };
+}
+
+// The place of a value on a span, a fraction of it
+export function placeIn(span: [number, number], value: number): number {
+  return Math.max(0, Math.min(1, (value - span[0]) / (span[1] - span[0] || 1)));
+}
+
+// The value at a fraction of a span, rounded as a drag (see snap)
+export function valueIn(span: [number, number], at: number): number {
+  return snap(span[0] + at * (span[1] - span[0]), span);
+}
+
+export function ParamRow({
+  param,
+  value,
+  field,
+  title,
+  note,
+  current,
+  onValue,
+  onText,
+}: {
+  param: Param;
+  value: number;
+  // The half-width of the field of the view (arcsec), for the reach of the
+  // sliders of lengths and positions
+  field: number;
+  // (else its own)
+  title?: ReactNode;
+  note?: ReactNode;
+  current?: boolean;
+  onValue: (value: number) => void;
+  // (an expression typed in its box, which it then follows)
+  onText?: (expression: string) => void;
+}) {
+  const { span, again } = useSpan(value, () => naturalSpan(param, value, field), String(field));
+  const set = (v: number) => {
+    const s = settled(v, param);
+    if (s !== null) onValue(s);
+  };
+  const name = param.title ?? param.name;
+  return (
+    <Row
+      title={title ?? name}
+      titleProps={{ title: [param.desc, param.name].filter(Boolean).join('\n') }}
+      unit={unitText(param.unit)}
+      sub={note}
+      current={current}
+      box={
+        <NumberInput
+          value={value}
+          label={name}
+          valid={(v) => isValid(v, param)}
+          allowed={rangeText(param.range)}
+          onChange={set}
+          onText={onText}
+          onDone={again}
+        />
+      }
+      beside={
+        <Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+      }
+    />
+  );
+}
+
+// The expression that a parameter follows, in the place of its value: as
+// it is left (onDone), another, or a number, which it then has instead;
+// emptied, or by Escape, as it was
+export function ExpressionBox({
+  expression,
+  label,
+  placeholder,
+  autoFocus,
+  bad = false,
+  onText,
+  onNumber,
+  onDone,
+}: {
+  expression: string;
+  label: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  bad?: boolean;
+  onText: (expression: string) => void;
+  onNumber: (value: number) => void;
+  onDone?: () => void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const take = () => {
+    const text = typed?.trim() ?? '';
+    setTyped(null);
+    if (text === '' || text === expression) return;
+    if (Number.isNaN(Number(text))) onText(text);
+    else onNumber(Number(text));
+  };
+  return (
+    <input
+      className="sh-num sh-text"
+      aria-label={label}
+      title={typed === null ? expression : undefined}
+      value={typed ?? expression}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
+      data-bad={bad || undefined}
+      spellCheck={false}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setTyped(event.currentTarget.value)}
+      onBlur={() => {
+        take();
+        onDone?.();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') flushSync(() => setTyped(null));
+        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+      }}
+    />
+  );
+}

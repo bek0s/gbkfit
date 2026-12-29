@@ -7,52 +7,13 @@
 //
 // A new dataset (or one edited) is added once it has no error; the
 // counter in the head counts the errors and warnings and leads to the
-// field of each (see components/Problems). Without edits, the dataset
+// field of each (see ui/state/Problems). Without edits, the dataset
 // reads its files as they are; with edits, of copies that prep writes into
 // the project (the originals stay). Prepare can preview the copies first;
 // adding keeps the preview, if it is of the edits as they are.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  useBlockPath,
-  useCreateBlock,
-  useDeleteData,
-  useDescriptions,
-  useKeepJob,
-  usePiece,
-  usePreparation,
-  useProject,
-  useSchema,
-} from '../../api/queries';
-import { kept } from '../../components/arrays';
-import { BarButton, Button } from '../../components/ui/basics';
-import type { Region } from '../../components/MapView';
-import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
-import { typesOf, type Defs } from '../../components/schema';
-import { Section } from '../../components/ui/section';
-import { Segments } from '../../components/ui/inputs';
-import { ChoiceBox } from '../../components/ui/rows';
-import { HeadMenu, useBlockHead } from '../../shell/BlockMenu';
-import { UPDATE_FIRST, UpdateDialog, useOlder } from '../../shell/Notices';
-import { UsedBy } from '../../shell/UsedBy';
-import { useStudio, type SharedAnswer } from '../../studio';
-import { SaveButton, ScreenHead, UndoRedo } from '../../shell/ScreenHead';
-import { useSaveBlocks, useUnsaved } from '../editing';
-import { Files } from './Files';
-import { DataProperties } from './Properties';
-import {
-  dataKey,
-  requestKey,
-  useDatasetProblems,
-  useDraftState,
-  useDatasetTitle,
-  useKeptOver,
-  useKindInfo,
-  usePrepJob,
-  useResolved,
-  type DraftState,
-} from './hooks';
-import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
+import { kept } from '@/entities/dataset/arrays';
 import {
   dataFiles,
   datasetOptions,
@@ -79,13 +40,53 @@ import {
   type Preparation,
   type PrepRequest,
   type Resolved,
-} from './model';
-import { PrepareForm } from './Prepare';
+} from '@/entities/dataset/dataset';
+import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { typesOf, type Defs } from '@/entities/library/schema';
+import { useStudio, type SharedAnswer } from '@/entities/project/studio';
+import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
+import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
+import { UsedBy } from '@/features/blocks/UsedBy';
+import { useSaveBlocks, useUnsaved } from '@/features/drafts/editing';
+import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
+import {
+  useBlockPath,
+  useCreateBlock,
+  useDeleteData,
+  useDescriptions,
+  useKeepJob,
+  usePiece,
+  usePreparation,
+  useProject,
+  useSchema,
+} from '@/shared/api/queries';
+import type { Problem } from '@/shared/lib/problems';
+import type { Region } from '@/shared/map/MapView';
+import { BarButton, Button } from '@/shared/ui/button/buttons';
+import { ChoiceBox } from '@/shared/ui/field/fields';
+import { Segments } from '@/shared/ui/field/inputs';
+import { Section } from '@/shared/ui/sheet/section';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Picture } from '@/shared/ui/view/views';
 import { useCopyConfig } from './copyConfig';
+import { Files } from './Files';
+import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
+import { PrepareForm } from './Prepare';
+import { DataProperties } from './Properties';
 import { hasSpectralChoices, SpectralFields } from './Spectral';
+import {
+  dataKey,
+  requestKey,
+  useDatasetProblems,
+  useDatasetTitle,
+  useDraftState,
+  useKeptOver,
+  usePrepJob,
+  useResolved,
+  type DraftState,
+} from './useDatasetDraft';
 import { DatasetViewer, type Selection } from './Viewer';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { Picture } from '../../components/ui/views';
 
 const hasErrors = (problems: readonly Problem[]) =>
   problems.some((problem) => problem.severity === 'error');

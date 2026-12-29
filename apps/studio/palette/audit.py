@@ -1,6 +1,6 @@
 """
-The audit of the themes of the Studio (web/themes.json, however they
-were made): what every theme, in either scheme, is held to, measured
+The audit of the themes of the Studio (themes.json, however they were
+made): what every theme, in either scheme, is held to, measured
 (see colours). The floors:
 
 - text legible on every surface it is shown on (the window, the fields,

@@ -2,36 +2,38 @@
 // components and its mass, see Model), beside its picture, the views (its
 // maps or its cube, and its curves, see Viewer). Its options and the
 // values of its parameters (the params block of the same name) are edited
-// as one draft, with undo and redo, and saved together (see draft.ts).
+// as one draft, with undo and redo, and saved together (see
+// useGalaxyDraft.ts).
 //
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
+import { partsOf } from '@/entities/galaxy/colours';
+import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
+import type { ComponentTypes } from '@/entities/galaxy/parts';
+import { asList, type Options } from '@/entities/library/schema';
+import { forRender } from '@/entities/parameter/params';
+import { useStudio } from '@/entities/project/studio';
+import { useBlockHead } from '@/features/blocks/BlockMenu';
+import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { useUnsaved } from '@/features/drafts/editing';
 import {
   RenderLabel,
   useComponentTypes,
   useGalaxyCurves,
   useGalaxyValuesCheck,
   useProject,
-} from '../../api/queries';
-import { ofWorkspace } from '../../api/workspace';
-import { asList, type Options } from '../../components/schema';
-import { useRemembered } from '../../components/remember';
-import { componentName, componentsOf, ringRadii } from './options';
-import { forRender } from '../../components/params';
-import { ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { Tabs } from '../../components/ui/views';
-import { useBlockHead } from '../../shell/BlockMenu';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { useStudio } from '../../studio';
-import { useUnsaved } from '../editing';
-import { partsOf } from './colours';
-import { useGalaxyDraft } from './draft';
-import { kpcPerArcsecOf, Model } from './Model';
-import { Params } from './Params';
-import type { ComponentTypes } from './types';
-import { Views } from './Views';
+} from '@/shared/api/queries';
+import { ofWorkspace } from '@/shared/api/workspace';
+import { problemText, type Problem } from '@/shared/lib/problems';
+import { useRemembered } from '@/shared/lib/remember';
+import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
+import { ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Tabs } from '@/shared/ui/view/views';
+import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';
+import { Params } from './sheet/Params';
+import { useGalaxyDraft } from './useGalaxyDraft';
+import { Views } from './views/Views';
 
 // The field of the view: this times the largest radius of the galaxy, as
 // the server renders it (its half-width, arcsec)
