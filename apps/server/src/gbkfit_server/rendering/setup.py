@@ -6,11 +6,12 @@ it: as one of its observations sees it, and the fluxes of its light.
 import contextlib
 import dataclasses
 import os
-from collections.abc import Callable, Generator, Mapping
-from typing import Any
+from collections.abc import Generator, Mapping
+from typing import Any, ClassVar
 
 import numpy as np
 import ruamel.yaml
+from pydantic import BaseModel
 
 import gbkfit.migration
 import gbkfit.outputs
@@ -28,177 +29,177 @@ from gbkfit_server.scene.placement import (
 )
 from gbkfit_server.scene.rotation import major_rotation
 
-from .context import RenderContext, quiet
+from .context import RenderContext
 from .notes import NotedWarnings
 from .observed import Merits, Observed, collect_observed
+from .request import file_title
 
 
 __all__ = [
+    'SetupFluxesRequest',
+    'SetupObservedRequest',
     'current_texts',
-    'observe_setup',
-    'setup_fluxes',
     'setup_texts'
 ]
 
 
-def observe_setup(
-        context: RenderContext,
-        path: str,
-        setup: Mapping[str, Any] | None,
-        observation: int,
-        part: str | None = None,
-        progress: Callable[[str], None] | None = None
-) -> Observed:
+class _SetupAsked(BaseModel):
     """
-    Evaluate a setup as a fit evaluates it (see _evaluated): its
-    model on the grid of its observation of the given index, and of
-    an observation with data, the data, their errors and the
-    residuals ('residual', and over the noise, 'wresidual'); its
-    merits (see Merits); and where its first galaxy that the
-    observation sees is for it (see Placement), and its rotation
-    along its major axis (see Rotation); telling progress the stage
-    it reaches, if given.
-
-    Of a part of the model, by its name (see parts.parts_of), the
-    model of its light alone (see parts.part_model), without data
-    and merits, at the same values of the parameters (those solved
-    are solved for the whole model); and where the part is, and the
-    rotation of its galaxy, unless it is another component of it.
-
-    Raises
-    ------
-    Invalid
-        If the setup has an error, or the observation is not one of
-        it, or the part not one of its model.
+    A setup evaluated as a fit evaluates it, at the starts of its
+    parameters (see SetupFluxesRequest).
     """
-    tell = progress or quiet
-    notes: list[str] = []
-    with _evaluated(context, path, setup, observation, notes, tell) \
-            as (loaded, evaluation):
-        group = loaded.group()
-        seen = group.observations()[observation]
-        label = group.observation_label(observation)
-        parts = {p.name: p for p in parts_of(group, observation)}
-        if part is None:
-            chosen = None
-            # Of this evaluation, the last of its objective
-            merits = _merits(loaded, evaluation)
-            outputs = loaded.outputs(evaluation, data=True)
-        elif part not in parts:
-            raise Invalid(f"the observation sees no part {part!r}")
-        else:
-            chosen, merits = parts[part], None
-            model = part_model(
-                loaded.group_plan(), observation, chosen,
-                evaluation.values)
-            outputs = {
-                item: gbkfit.outputs.Output(
-                    item, 'model', seen.output(
-                        values.data, seen.model_unit(item)[0]),
-                    dict(observation=label, item=item))
-                for item, values in model.items()}
-    placement, rotation, lines = None, None, ()
-    if galaxies := group.seen_galaxies(observation):
-        # Its values as the observation sees them
-        index = galaxies[0] if chosen is None else chosen.galaxy
-        component = None if chosen is None else chosen.component
-        galaxy = group.galaxies()[index]
-        values = galaxy_values(
-            group, index, group.moved(observation, evaluation.values))
-        placement = placement_of(galaxy, values, seen, component)
-        placement = dataclasses.replace(
-            placement,
-            vsys=None if placement.vsys is None
-            else group.mappings()[index][placement.vsys])
-        lines = lines_in_cube(seen, galaxy, values)
-        if component in (None, placing_component(galaxy)) \
-                and not _is_lensed(group, index):
-            rotation = major_rotation(galaxy, values, seen)
-    observed = collect_observed(seen, outputs, label, notes, lines)
-    observed.placement, observed.rotation = placement, rotation
-    observed.merits, observed.parts = merits, list(parts)
-    return observed
+    path: str
+    setup: dict[str, Any] | None = None
+    observation: int = 0
+
+    @contextlib.contextmanager
+    def evaluated(
+            self, context: RenderContext, notes: list[str]
+    ) -> Generator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
+        """
+        Lend the setup, with its evaluation (see Setup.evaluate): of the
+        given options as the file of the path (of a project; e.g. as it
+        is edited), or of the file itself without them (e.g. the best
+        fit of a run, its fit/restart.yaml), at the starts of its
+        parameters (see ParamSpace.reference), its solved values solved
+        there (a file of an older version of the format, e.g. of an
+        older run, in the current one; see current_texts); adding the
+        warnings of its evaluation to the notes (those of the setup
+        itself are its problems, see Setups.describe). The fitter of the
+        options is left out: the model needs none, and one that is wrong
+        (e.g. without the limits it needs) hides nothing.
+
+        Raises
+        ------
+        Invalid
+            If the setup has an error, or no observation of the index.
+        """
+        context.tell('setting up')
+        filename = context.workspace.path(self.path)
+        with input_errors():
+            texts = current_texts(filename) if self.setup is None \
+                else setup_texts(filename, self.setup)
+            description = gbkfit.setup.describe(filename, texts)
+            errors = [
+                p for p in description.problems if p.severity == 'error']
+            if errors:
+                raise Invalid(str(errors[0]))
+            group, space = description.group, description.params
+            if group is None or space is None:
+                raise Invalid("the setup has no galaxies and observations")
+            if not 0 <= self.observation < group.nobservations():
+                raise Invalid(
+                    f"the setup has no observation {self.observation}")
+            with NotedWarnings(notes):
+                with paths_relative_to(description.root or os.getcwd()):
+                    loaded = gbkfit.setup.Setup(
+                        group, space, description.likelihoods,
+                        driver=context.driver)
+                with loaded:
+                    context.tell('evaluating')
+                    yield loaded, loaded.evaluate(space.free_reference())
 
 
-def setup_fluxes(
-        context: RenderContext,
-        path: str,
-        setup: Mapping[str, Any] | None,
-        observation: int,
-        progress: Callable[[str], None] | None = None
-) -> Fluxes | None:
+class SetupFluxesRequest(_SetupAsked):
     """
-    Return the fluxes of the light of the model of a setup, as its
-    observation of the given index sees it (see parts.fluxes), the
-    setup evaluated as a fit evaluates it (see _evaluated); telling
-    progress the stage it reaches, if given.
-
-    Raises
-    ------
-    Invalid
-        If the setup has an error, or the observation is not one of
-        it.
+    A setup whose fluxes to give at the starts of its parameters
+    (see Renders.setup_fluxes): as SetupRequest (without its options,
+    as its file has it: e.g. the best fit of a run, its
+    fit/restart.yaml), with the index of its observation that sees it.
     """
-    with _evaluated(
-            context, path, setup, observation, [], progress or quiet
-    ) as (loaded, evaluation):
-        return fluxes(
-            loaded.group_plan(), observation, evaluation.values)
+
+    kind: ClassVar[str] = 'setup_fluxes'
+
+    @property
+    def title(self) -> str:
+        return f"the fluxes of {file_title(self.path)}"
+
+    def render(self, context: RenderContext) -> Fluxes | None:
+        """
+        Return the fluxes of the light of the model, as the observation
+        sees it (see scene.fluxes).
+        """
+        with self.evaluated(context, []) as (loaded, evaluation):
+            return fluxes(
+                loaded.group_plan(), self.observation, evaluation.values)
 
 
-@contextlib.contextmanager
-def _evaluated(
-        context: RenderContext,
-        path: str,
-        setup: Mapping[str, Any] | None,
-        observation: int,
-        notes: list[str],
-        tell: Callable[[str], None]
-) -> Generator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
+class SetupObservedRequest(_SetupAsked):
     """
-    Evaluate a setup as a fit evaluates it (see Setup.evaluate), and
-    lend it with its evaluation: of the given options as the file of
-    a path (of a project, relative to the workspace; e.g. as it is
-    edited), or of the file itself without them (e.g. the best fit
-    of a run, its fit/restart.yaml), at the starts of its parameters
-    (see ParamSpace.reference), its solved values solved there (a
-    file of an older version of the format, e.g. of an older run, in
-    the current one; see current_texts); adding the warnings of its
-    evaluation to the notes (those of the setup itself are its
-    problems, see Setups.describe), and telling the stage it
-    reaches. The fitter of the options is left out: the model needs
-    none, and one that is wrong (e.g. without the limits it needs)
-    hides nothing.
-
-    Raises
-    ------
-    Invalid
-        If the setup has an error, or the observation of the given
-        index is not one of it.
+    A setup to observe at the starts of its parameters
+    (see Renders.setup_observed), with the part of its model whose light
+    to see alone, by name (one of those of ObservedInfo; null: all of
+    it).
     """
-    tell('setting up')
-    filename = context.workspace.path(path)
-    with input_errors():
-        texts = current_texts(filename) if setup is None \
-            else setup_texts(filename, setup)
-        description = gbkfit.setup.describe(filename, texts)
-        errors = [
-            p for p in description.problems if p.severity == 'error']
-        if errors:
-            raise Invalid(str(errors[0]))
-        group, space = description.group, description.params
-        if group is None or space is None:
-            raise Invalid("the setup has no galaxies and observations")
-        if not 0 <= observation < group.nobservations():
-            raise Invalid(f"the setup has no observation {observation}")
-        with NotedWarnings(notes):
-            with paths_relative_to(description.root or os.getcwd()):
-                loaded = gbkfit.setup.Setup(
-                    group, space, description.likelihoods,
-                    driver=context.driver())
-            with loaded:
-                tell('evaluating')
-                yield loaded, loaded.evaluate(space.free_reference())
+    part: str | None = None
+
+    kind: ClassVar[str] = 'setup_observed'
+
+    @property
+    def title(self) -> str:
+        return f"{file_title(self.path)} at its start"
+
+    def render(self, context: RenderContext) -> Observed:
+        """
+        Return the model on the grid of the observation, and of one with
+        data, the data, their errors and the residuals ('residual', and
+        over the noise, 'wresidual'); its merits (see Merits); and where
+        its first galaxy that the observation sees is for it (see
+        Placement), and its rotation along its major axis (see
+        Rotation).
+
+        Of a part of the model, by its name (see parts_of), return the
+        model of its light alone (see part_model), without data and
+        merits, at the same values of the parameters (those solved are
+        solved for the whole model); and where the part is, and the
+        rotation of its galaxy, unless it is another component of it.
+        """
+        observation = self.observation
+        notes: list[str] = []
+        with self.evaluated(context, notes) as (loaded, evaluation):
+            group = loaded.group()
+            seen = group.observations()[observation]
+            label = group.observation_label(observation)
+            parts = {p.name: p for p in parts_of(group, observation)}
+            if self.part is None:
+                chosen = None
+                # Of this evaluation, the last of its objective
+                merits = _merits(loaded, evaluation)
+                outputs = loaded.outputs(evaluation, data=True)
+            elif self.part not in parts:
+                raise Invalid(f"the observation sees no part {self.part!r}")
+            else:
+                chosen, merits = parts[self.part], None
+                model = part_model(
+                    loaded.group_plan(), observation, chosen,
+                    evaluation.values)
+                outputs = {
+                    item: gbkfit.outputs.Output(
+                        item, 'model', seen.output(
+                            values.data, seen.model_unit(item)[0]),
+                        dict(observation=label, item=item))
+                    for item, values in model.items()}
+        placement, rotation, lines = None, None, ()
+        if galaxies := group.seen_galaxies(observation):
+            # Its values as the observation sees them
+            index = galaxies[0] if chosen is None else chosen.galaxy
+            component = None if chosen is None else chosen.component
+            galaxy = group.galaxies()[index]
+            values = galaxy_values(
+                group, index, group.moved(observation, evaluation.values))
+            placement = placement_of(galaxy, values, seen, component)
+            placement = dataclasses.replace(
+                placement,
+                vsys=None if placement.vsys is None
+                else group.mappings()[index][placement.vsys])
+            lines = lines_in_cube(seen, galaxy, values)
+            if component in (None, placing_component(galaxy)) \
+                    and not _is_lensed(group, index):
+                rotation = major_rotation(galaxy, values, seen)
+        observed = collect_observed(seen, outputs, label, notes, lines)
+        observed.placement, observed.rotation = placement, rotation
+        observed.merits, observed.parts = merits, list(parts)
+        return observed
 
 
 def _is_lensed(group: ObservationGroup, index: int) -> bool:

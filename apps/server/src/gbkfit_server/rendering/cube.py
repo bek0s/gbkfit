@@ -5,8 +5,8 @@ ideal cube of channels that hold their light (see GalaxyCube).
 
 import dataclasses
 import math
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, ClassVar
 
 import astropy.units
 import numpy as np
@@ -28,18 +28,19 @@ from gbkfit_server.scene.placement import (
 from gbkfit_server.scene.rotation import Rotation, RotationInfo, major_rotation
 from gbkfit_server.views.cube import Cube
 
-from .context import RenderContext, quiet
-from .field import SIZE, galaxy_centre, load_galaxy, reference_pixel
+from .context import RenderContext
+from .field import galaxy_centre, load_galaxy, reference_pixel
 from .ideal import component_names, lines_cube_options
-from .maps import component_maps
-from .orientation import View, oriented_values
+from .maps import GalaxyRenderRequest, component_maps
+from .orientation import oriented_values
+from .request import galaxy_title
 
 
 __all__ = [
     'CubeAxis',
     'CubeRenderInfo',
     'GalaxyCube',
-    'render_cube'
+    'GalaxyCubeRequest'
 ]
 
 
@@ -72,84 +73,82 @@ class CubeRenderInfo(BaseModel):
 @dataclasses.dataclass
 class GalaxyCube:
     """
-    The cube of a galaxy rendered (see render_cube): the cube, where
-    the galaxy is for it (see Placement), and its rotation along its
-    major axis (see Rotation; None if it has none), as a setup's
-    observation of a cube gives them (see observe_setup).
+    The cube of a galaxy rendered (see GalaxyCubeRequest): the cube,
+    where the galaxy is for it (see Placement), and its rotation along
+    its major axis (see Rotation; None if it has none), as a setup's
+    observation of a cube gives them (see SetupObservedRequest).
     """
     cube: Cube
     placement: Placement
     rotation: Rotation | None
 
 
-def render_cube(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        view: View = 'sky',
-        size: int = SIZE,
-        progress: Callable[[str], None] | None = None
-) -> GalaxyCube:
+@dataclasses.dataclass(frozen=True)
+class GalaxyCubeRequest:
     """
-    Render the cube of a galaxy (as galaxy renders its maps): of its
-    components that emit lines, through an ideal cube of the pixels
-    of its maps, about it, whose channels of velocities (km/s; of
-    the rest of the first line named, if any) hold their light: the
-    velocities of its maps, each within _SIGMAS times its
-    dispersion, of each line, at its redshift (see _cube_axis; at
-    most _NCHANNELS channels, of a round width); with where the
-    galaxy is for it and its rotation along its major axis (see
-    GalaxyCube); telling progress the stage it reaches, if given.
+    The cube of a galaxy to render, asked for as its maps are: over a
+    field about it, as wide as it.
+    """
+    galaxy: GalaxyRenderRequest
 
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the galaxy or the values are not valid, or it has no
-        component that emits lines, or it cannot be rendered.
-    """
-    tell = progress or quiet
-    tell('setting up')
-    galaxy, _, step = load_galaxy(context, project, options, view, size)
-    with input_errors():
-        seen = moving_lines(galaxy)
-        if not seen:
-            raise Invalid(
-                "the galaxy has no component that emits lines and "
-                "moves: a cube sees lines at their velocities")
-        values = oriented_values(galaxy, param_values(galaxy, properties), view)
-        rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
-        group = ObservationGroup(
-            [galaxy], observation_parser.load(
-                [lines_cube_options(seen, size, step, rpix)]),
-            seen=[component_names(galaxy, seen)])
-        extras = Extras()
-        tell('evaluating the maps')
-        group.plan(context.driver()).model_h(values, extras)
-        axis = _cube_axis(galaxy.redshift(), seen)
-        low, high = map(float, axis.on_channels(
-            _velocity_range(component_maps(galaxy, extras))))
-        offsets = _line_offsets(seen)
-        low, high = low + min(offsets), high + max(offsets)
-        width = _round_width((high - low) / (_NCHANNELS - 1))
-        low = math.floor(low / width) * width
-        nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
-        spectral = dict(size=nchannels, step=width, rpix=0, rval=low)
-        group = ObservationGroup(
-            [galaxy], observation_parser.load(
-                [lines_cube_options(seen, size, step, rpix, spectral)]),
-            seen=[component_names(galaxy, seen)])
-        tell('evaluating the cube')
-        data = group.plan(context.driver()).model_h(values)[0]
-    cube_values = np.array(data['spectra'].data, dtype=np.float32)
-    velocities = low + width * np.arange(nchannels)
-    own = galaxy_values(group, 0, values)
-    return GalaxyCube(
-        Cube.of(cube_values, velocities, 'km/s', step),
-        placement_of(galaxy, own, group.observations()[0]),
-        major_rotation(galaxy, own, group.observations()[0]))
+    kind: ClassVar[str] = 'cube'
+
+    @property
+    def title(self) -> str:
+        return f"{galaxy_title(self.galaxy.label)}, cube {self.galaxy.view}"
+
+    def render(self, context: RenderContext) -> GalaxyCube:
+        """
+        Render the cube of the components of the galaxy that emit lines,
+        through an ideal cube of the pixels of its maps, about it, whose
+        channels of velocities (km/s; of the rest of the first line
+        named, if any) hold their light: the velocities of its maps,
+        each within _SIGMAS times its dispersion, of each line, at its
+        redshift (see _cube_axis; at most _NCHANNELS channels, of a
+        round width).
+        """
+        asked, size = self.galaxy, self.galaxy.size
+        context.tell('setting up')
+        galaxy, _, step = load_galaxy(
+            context, asked.project, asked.galaxy, size)
+        with input_errors():
+            seen = moving_lines(galaxy)
+            if not seen:
+                raise Invalid(
+                    "the galaxy has no component that emits lines and "
+                    "moves: a cube sees lines at their velocities")
+            values = oriented_values(
+                galaxy, param_values(galaxy, asked.properties), asked.view)
+            rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
+
+            def through(channels: dict[str, Any] | None) -> ObservationGroup:
+                # The galaxy through an ideal cube of some channels
+                return ObservationGroup(
+                    [galaxy], observation_parser.load([
+                        lines_cube_options(seen, size, step, rpix, channels)]),
+                    seen=[component_names(galaxy, seen)])
+            extras = Extras()
+            context.tell('evaluating the maps')
+            through(None).plan(context.driver).model_h(values, extras)
+            axis = _cube_axis(galaxy.redshift(), seen)
+            low, high = map(float, axis.on_channels(
+                _velocity_range(component_maps(galaxy, extras))))
+            offsets = _line_offsets(seen)
+            low, high = low + min(offsets), high + max(offsets)
+            width = _round_width((high - low) / (_NCHANNELS - 1))
+            low = math.floor(low / width) * width
+            nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
+            group = through(
+                dict(size=nchannels, step=width, rpix=0, rval=low))
+            context.tell('evaluating the cube')
+            data = group.plan(context.driver).model_h(values)[0]
+        cube_values = np.array(data['spectra'].data, dtype=np.float32)
+        velocities = low + width * np.arange(nchannels)
+        own = galaxy_values(group, 0, values)
+        return GalaxyCube(
+            Cube.of(cube_values, velocities, 'km/s', step),
+            placement_of(galaxy, own, group.observations()[0]),
+            major_rotation(galaxy, own, group.observations()[0]))
 
 
 def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:

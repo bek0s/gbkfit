@@ -6,8 +6,8 @@ data it is paired with, if any.
 
 import dataclasses
 import os
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, ClassVar
 
 import numpy as np
 from pydantic import BaseModel
@@ -32,8 +32,9 @@ from gbkfit_server.scene.rotation import Rotation, RotationInfo
 from gbkfit_server.views.cube import Cube
 from gbkfit_server.views.instruments import psf_axes
 
-from .context import RenderContext, quiet
+from .context import RenderContext
 from .notes import NotedWarnings
+from .request import galaxy_title
 
 
 __all__ = [
@@ -44,8 +45,8 @@ __all__ = [
     'ObservedArray',
     'ObservedArrayInfo',
     'ObservedInfo',
-    'collect_observed',
-    'observe_galaxy'
+    'ObservedRequest',
+    'collect_observed'
 ]
 
 
@@ -153,7 +154,7 @@ class ObservedArray:
 @dataclasses.dataclass
 class Merits:
     """
-    The merits of a setup evaluated (see observe_setup): the
+    The merits of a setup evaluated (see SetupObservedRequest): the
     reduced chi-square of the data of its observations with data, as a
     fit of its free parameters counts it (see FitStatistics),
     and of each of its observations, in their order, its label and that
@@ -167,7 +168,7 @@ class Merits:
 @dataclasses.dataclass
 class Observed:
     """
-    A galaxy as an observation sees it (see observe_galaxy): the type
+    A galaxy as an observation sees it (see ObservedRequest): the type
     of the observation (e.g. 'pixel_spectra'), its arrays (the model of
     each item, and the data and errors of the data, if it has them), the
     velocities of its channels (km/s; None without a spectral axis), the
@@ -201,106 +202,6 @@ class Observed:
     parts: list[str] = dataclasses.field(default_factory=list)
 
 
-def observe_galaxy(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        observation: str | Mapping[str, Any],
-        dataset: str | Mapping[str, Any] | None = None,
-        shift: tuple[float, float] | None = None,
-        noise: bool = False,
-        progress: Callable[[str], None] | None = None
-) -> Observed:
-    """
-    Evaluate a galaxy of the options of a piece of a project, at the
-    values of its parameters of the given properties (the defaults
-    for the others, also of the observation), through an observation
-    of the project (by name, or its options, e.g. as it is edited:
-    the pieces it names, its PSF, LSF and noise, in place), paired
-    with a dataset if given (a piece of the project by name, or its
-    options; the data win, as in a setup: their sampling replaces
-    that of the observation): its model on the grid of the
-    observation, through its instrument and line of sight, the data,
-    if any, and where the galaxy is for it (see Placement); without
-    the offsets of the observation, if any, which place it among the
-    others of a fit; the galaxy moved on the sky by the given shift,
-    if any (x, y; arcsec; see _shifted); with noise, also as it
-    would be measured once, with the noise of the observation, if it
-    has one (its arrays of the kind 'mock'; the same draw each
-    time); telling progress the stage it reaches, if given.
-
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the galaxy, the observation, the dataset or the values
-        are not valid, or the observation cannot see the galaxy
-        (e.g. a thick disk along a flat line of sight).
-    """
-    tell = progress or quiet
-    tell('setting up')
-    opened = context.workspace.open_project(project)
-    root = opened.path
-    notes: list[str] = []
-    # The dataset at the place of the observation, as a setup pairs
-    # them: the pieces resolved in place
-    config: dict[str, Any] = dict(observations=[
-        observation if isinstance(observation, str)
-        else dict(observation)])
-    if dataset is not None:
-        config['datasets'] = [dataset]
-    with input_errors():
-        # The notes of the picture: not those of the observation
-        # and its data alone, which are their own problems,
-        # see Observations.describe
-        resolved = gbkfit.project.resolve(
-            config, os.path.join(root, 'observe.yaml'), opened)
-        with paths_relative_to(root):
-            data = None if dataset is None else dataset_parser.load(
-                resolved.config['datasets'][0])
-            # Alone, its own frame places the galaxy: the library
-            # refuses offsets then
-            alone = dict(resolved.config['observations'][0])
-            alone.pop('offsets', None)
-            seen = observation_parser.load([alone], dataset=[data])
-        with NotedWarnings(notes):
-            with paths_relative_to(root):
-                galaxy = galaxy_parser.load(dict(options))
-            group = ObservationGroup([galaxy], seen)
-            values = _shifted(
-                galaxy, param_values(group, properties), shift)
-            plan = group.plan(context.driver())
-            mock = None
-            if noise and seen[0].noise() is not None:
-                tell('drawing its noise')
-                ((mock,),) = draw_mocks(
-                    plan, values, nsamples=_MOCK_SAMPLES, seed=0)
-            tell('evaluating')
-            outputs = (
-                gbkfit.setup.evaluation_outputs(
-                    plan, [data], None, values, model=True,
-                    residuals=False)
-                | gbkfit.setup.data_outputs(plan, [data]))
-    # The notes name an observation without a name by its position
-    if isinstance(observation, str):
-        notes = [note.replace(
-            f"'{group.observation_label(0)}'", f"'{observation}'")
-            for note in notes]
-    lines = lines_in_cube(seen[0], galaxy, values)
-    observed = collect_observed(
-        seen[0], outputs, None, notes, lines, (1, 2, 3))
-    light = seen[0].data_unit()
-    observed.arrays += [] if mock is None else [
-        ObservedArray('mock', item, _item_unit(item, light), _cube_of(
-            np.asarray(data.data(), dtype=np.float32), observed.velocities,
-            lines))
-        for item, data in mock.items()]
-    observed.placement = placement_of(galaxy, values, seen[0])
-    return observed
-
-
 def _item_unit(item: str, light: Any) -> str:
     """
     Return the unit of an item of an observation, of the unit of its
@@ -313,6 +214,107 @@ def _item_unit(item: str, light: Any) -> str:
     return '' if unit is None else str(unit)
 
 
+class ObservedRequest(BaseModel):
+    """
+    A galaxy to observe (see Renders.observed): the project of its
+    piece, its options and the values of its parameters (as a galaxy to
+    render; the defaults for those not given, also of the observation),
+    the observation of the project that sees it, by name, or its options
+    (e.g. as it is edited), and the dataset it is paired with, if any (a
+    piece of the project by name, or its options); a shift of the galaxy
+    on the sky, if any (x, y; arcsec: e.g. as it is dragged in a
+    picture; see Renders.observed); whether its model is given with the
+    noise of the observation too, if it has one; and what the galaxy is,
+    for the pages that show the renders that run long.
+    """
+    project: str
+    galaxy: dict[str, Any]
+    properties: dict[str, Any] = {}
+    observation: str | dict[str, Any]
+    dataset: str | dict[str, Any] | None = None
+    shift: tuple[float, float] | None = None
+    noise: bool = False
+    label: str | None = None
+
+    kind: ClassVar[str] = 'observed'
+
+    @property
+    def title(self) -> str:
+        seen = self.observation if isinstance(self.observation, str) \
+            else "an observation"
+        return f"{galaxy_title(self.label)} through {seen}"
+
+    def render(self, context: RenderContext) -> Observed:
+        """
+        Evaluate the galaxy through the observation, through its
+        instrument and line of sight: its model on the grid of the
+        observation, the data, if any (they win, as in a setup: their
+        sampling replaces that of the observation), and where the galaxy
+        is for it (see Placement); without the offsets of the
+        observation, if any, which place it among the others of a fit;
+        with noise, also as it would be measured once, with the noise of
+        the observation, if it has one (its arrays of the kind 'mock';
+        the same draw each time).
+        """
+        context.tell('setting up')
+        opened = context.workspace.open_project(self.project)
+        root = opened.path
+        notes: list[str] = []
+        # The dataset at the place of the observation, as a setup pairs
+        # them: the pieces resolved in place
+        config: dict[str, Any] = dict(observations=[self.observation])
+        if self.dataset is not None:
+            config['datasets'] = [self.dataset]
+        with input_errors():
+            # The notes of the picture: not those of the observation
+            # and its data alone, which are their own problems,
+            # see Observations.describe
+            resolved = gbkfit.project.resolve(
+                config, os.path.join(root, 'observe.yaml'), opened)
+            with paths_relative_to(root):
+                data = None if self.dataset is None else dataset_parser.load(
+                    resolved.config['datasets'][0])
+                # Alone, its own frame places the galaxy: the library
+                # refuses offsets then
+                alone = dict(resolved.config['observations'][0])
+                alone.pop('offsets', None)
+                seen, = observation_parser.load([alone], dataset=[data])
+            with NotedWarnings(notes):
+                with paths_relative_to(root):
+                    galaxy = galaxy_parser.load(self.galaxy)
+                group = ObservationGroup([galaxy], [seen])
+                values = _shifted(
+                    galaxy, param_values(group, self.properties), self.shift)
+                plan = group.plan(context.driver)
+                mock = None
+                if self.noise and seen.noise() is not None:
+                    context.tell('drawing its noise')
+                    ((mock,),) = draw_mocks(
+                        plan, values, nsamples=_MOCK_SAMPLES, seed=0)
+                context.tell('evaluating')
+                outputs = (
+                    gbkfit.setup.evaluation_outputs(
+                        plan, [data], None, values, model=True,
+                        residuals=False)
+                    | gbkfit.setup.data_outputs(plan, [data]))
+        # The notes name an observation without a name by its position
+        if isinstance(self.observation, str):
+            notes = [note.replace(
+                f"'{group.observation_label(0)}'", f"'{self.observation}'")
+                for note in notes]
+        lines = lines_in_cube(seen, galaxy, values)
+        observed = collect_observed(
+            seen, outputs, None, notes, lines, (1, 2, 3))
+        light = seen.data_unit()
+        observed.arrays += [] if mock is None else [
+            ObservedArray('mock', item, _item_unit(item, light), _cube_of(
+                np.asarray(data.data(), dtype=np.float32),
+                observed.velocities, lines))
+            for item, data in mock.items()]
+        observed.placement = placement_of(galaxy, values, seen)
+        return observed
+
+
 def collect_observed(
         observation: Any,
         outputs: Mapping[str, Any],
@@ -323,7 +325,7 @@ def collect_observed(
 ) -> Observed:
     """
     Return what an observation sees of an evaluation
-    (see observe_galaxy): the model, data and errors of its items
+    (see ObservedRequest): the model, data and errors of its items
     among the outputs (of the observation of the label, if given; else
     all of them; of the given numbers of axes: the views of a fit do not
     draw those of one, e.g. a moment of each region), the velocities of

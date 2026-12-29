@@ -6,10 +6,10 @@ of the samples of its parameters.
 
 import dataclasses
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import gbkfit.outputs
 import gbkfit.setup
@@ -19,7 +19,7 @@ from gbkfit.params import ParamEvaluationError, ParamSpace
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.radius import largest_radius
 
-from .context import RenderContext, quiet
+from .context import RenderContext
 from .curves import (
     MassScale,
     MassScaleInfo,
@@ -27,20 +27,20 @@ from .curves import (
     finite_list,
     mass_scales_of,
 )
+from .request import file_title
 from .setup import current_texts, setup_texts
 
 
 __all__ = [
     'FitCurves',
     'FitCurvesInfo',
-    'run_curves',
-    'setup_curves'
+    'RunCurvesRequest',
+    'SetupCurvesRequest'
 ]
 
 
-# The most samples of the parameters of a fit of the bands of its
-# curves, and the quantiles of their bands (of 1 sigma of a Gaussian)
-_NSAMPLES = 100
+# The quantiles of the bands of the curves of a fit (of 1 sigma of a
+# Gaussian)
 _BAND = (0.1587, 0.8413)
 
 # The products of a fit that have samples of its parameters, the best
@@ -85,66 +85,69 @@ class FitCurves:
     masses: list[MassScale]
 
 
-def run_curves(
-        context: RenderContext,
-        run: str,
-        samples: int = _NSAMPLES,
-        galaxy: int = 0,
-        progress: Callable[[str], None] | None = None
-) -> FitCurves:
+class RunCurvesRequest(BaseModel):
     """
-    Return the curves of the galaxy of the given index of a run (a
-    folder of the workspace) at its best fit (its fit/restart.yaml
-    at its starts, of an older version of the format in the current
-    one; see current_texts), and their bands of the samples of its
-    parameters, if it has any, of at most the given number of them,
-    evenly spread in their weight, with the scales of its mass
-    (see FitCurves); telling progress the stage it reaches, if
-    given.
-
-    Raises
-    ------
-    NotFound
-        If the folder is not a run.
-    Invalid
-        If the run has no best fit or no such galaxy, or its
-        configuration has an error.
+    A run whose curves to give (see Renders.run_curves): its folder,
+    relative to the workspace, the index of its galaxy whose they are,
+    and the most samples of its parameters of their bands.
     """
-    record = context.workspace.open_run(run)
-    with input_errors():
-        best = record.products('restart_config')
-        if not best:
-            raise Invalid(f"the run '{run}' has no best fit")
-        filename = record.filename(best[0])
-        return _fit_curves(
-            filename, current_texts(filename), galaxy, record, samples,
-            progress or quiet)
+    run: str
+    galaxy: int = Field(0, ge=0)
+    samples: int = Field(100, ge=1, le=1000)
+
+    kind: ClassVar[str] = 'run_curves'
+
+    @property
+    def title(self) -> str:
+        return f"the curves of {self.run.split('/runs/')[-1]}"
+
+    def render(self, context: RenderContext) -> FitCurves:
+        """
+        Return the curves of the galaxy at the best fit of the run (its
+        fit/restart.yaml at its starts, of an older version of the
+        format in the current one; see current_texts), and their bands
+        of the samples of its parameters, if it has any, evenly spread
+        in their weight, with the scales of its mass (see FitCurves).
+        """
+        record = context.workspace.open_run(self.run)
+        with input_errors():
+            best = record.products('restart_config')
+            if not best:
+                raise Invalid(f"the run '{self.run}' has no best fit")
+            filename = record.filename(best[0])
+            return _fit_curves(
+                filename, current_texts(filename), self.galaxy, record,
+                self.samples, context.tell)
 
 
-def setup_curves(
-        context: RenderContext,
-        path: str,
-        setup: Mapping[str, Any],
-        galaxy: int = 0,
-        progress: Callable[[str], None] | None = None
-) -> FitCurves:
+class SetupCurvesRequest(BaseModel):
     """
-    Return the curves of the galaxy of the given index of a setup of
-    the given options, as the file of a path of a project (relative
-    to the workspace; e.g. as it is edited), at the starts of its
-    parameters, with the scales of its mass (see FitCurves); telling
-    progress the stage it reaches, if given.
-
-    Raises
-    ------
-    Invalid
-        If the setup has no such galaxy, or an error.
+    A setup whose curves to give at the starts of its parameters
+    (see Renders.setup_curves): as SetupRequest, with the index of its
+    galaxy whose they are.
     """
-    filename = context.workspace.path(path)
-    with input_errors():
-        return _fit_curves(
-            filename, setup_texts(filename, setup), galaxy, None, 0,
-            progress or quiet)
+    path: str
+    setup: dict[str, Any]
+    galaxy: int = Field(0, ge=0)
+
+    kind: ClassVar[str] = 'setup_curves'
+
+    @property
+    def title(self) -> str:
+        return f"the curves of {file_title(self.path)}"
+
+    def render(self, context: RenderContext) -> FitCurves:
+        """
+        Return the curves of the galaxy of the setup of the given
+        options, as the file of the path (e.g. as it is edited), at the
+        starts of its parameters, with the scales of its mass (see
+        FitCurves).
+        """
+        filename = context.workspace.path(self.path)
+        with input_errors():
+            return _fit_curves(
+                filename, setup_texts(filename, self.setup), self.galaxy,
+                None, 0, context.tell)
 
 
 def _fit_curves(

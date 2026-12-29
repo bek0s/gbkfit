@@ -19,14 +19,14 @@ from gbkfit_server.describe.devices import devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.processes import frames
-from gbkfit_server.rendering.context import RenderContext
-from gbkfit_server.rendering.cube import render_cube
-from gbkfit_server.rendering.maps import render_galaxy
+from gbkfit_server.rendering.cube import GalaxyCubeRequest
+from gbkfit_server.rendering.maps import GalaxyRenderRequest
 from gbkfit_server.rendering.pool import RenderPool
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.workspace import Workspace
 
+from stand_ins import render_context
 from waiting import until
 
 
@@ -52,11 +52,10 @@ SLOW_VALUES = dict(
     vpt_rt=3, vpt_vt=200, dpt_a=20)
 
 
-def render_args(galaxy, values):
-    """
-    The arguments of the render of a galaxy of the project 'study'.
-    """
-    return dict(project='study', options=galaxy, properties=values)
+def maps_of(galaxy, values, label=None):
+    """The maps of a galaxy of the project 'study', to render."""
+    return GalaxyRenderRequest(
+        project='study', galaxy=galaxy, properties=values, label=label)
 
 
 def test_a_long_render_is_announced_and_can_be_stopped(root):
@@ -71,20 +70,21 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         pool = RenderPool(Workspace(root), events, size=1, moment=0.2)
         try:
             slow = asyncio.create_task(pool.render(
-                'galaxy', render_args(SLOW, SLOW_VALUES), 'galaxy slow'))
+                maps_of(SLOW, SLOW_VALUES, 'slow')))
             # Announced, and running: not waiting for its worker to
             # start
             await until(lambda: any(
                 r['stage'] == 'evaluating' for r in pool.running()))
             info, = pool.running()
-            assert (info['what'], info['kind']) == ('galaxy slow', 'galaxy')
+            assert (info['what'], info['kind']) == (
+                'galaxy slow, sky', 'galaxy')
             pool.cancel(info['id'])
             with pytest.raises(Cancelled):
                 await slow
             assert pool.running() == []
             # Its worker was stopped: another renders the next
             result = await pool.render(
-                'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
+                maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'light' in result.maps
         finally:
             await pool.close()
@@ -100,7 +100,7 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
         pool = RenderPool(Workspace(root), Events(), size=1, moment=60)
         try:
             slow = asyncio.create_task(pool.render(
-                'galaxy', render_args(SLOW, SLOW_VALUES), 'galaxy slow'))
+                maps_of(SLOW, SLOW_VALUES, 'slow')))
             await asyncio.sleep(0.5)
 
             async def gone():
@@ -108,9 +108,7 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
             # The one worker renders the slow one: this one waits, and
             # its client has gone
             with pytest.raises(Cancelled):
-                await pool.render(
-                    'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk',
-                    gone)
+                await pool.render(maps_of(DISK, DISK_VALUES, 'disk'), gone)
             assert not slow.done()
             slow.cancel()
         finally:
@@ -123,12 +121,10 @@ def test_the_errors_of_a_render_are_its_own(root):
         pool = RenderPool(Workspace(root), Events())
         try:
             with pytest.raises(Invalid, match="component"):
-                await pool.render(
-                    'galaxy', render_args(dict(components=[]), {}),
-                    'galaxy empty')
+                await pool.render(maps_of(dict(components=[]), {}))
             # The worker goes on
             result = await pool.render(
-                'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
+                maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'light' in result.maps
         finally:
             await pool.close()
@@ -139,13 +135,13 @@ def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
     async def main():
         pool = RenderPool(Workspace(root), Events())
         try:
-            with pytest.raises(Failed, match="nonsense"):
-                await pool.render(
-                    'galaxy', dict(nonsense=1), 'galaxy disk')
+            with pytest.raises(Failed, match='NoneType'):
+                await pool.render(GalaxyRenderRequest.model_construct(
+                    project=None, galaxy=DISK))
         finally:
             await pool.close()
     asyncio.run(main())
-    assert "Traceback" in caplog.text and "nonsense" in caplog.text
+    assert 'Traceback' in caplog.text and 'NoneType' in caplog.text
 
 
 def test_a_client_renders_and_cancels(root, token):
@@ -184,19 +180,16 @@ def card():
 
 @pytest.fixture
 def on_processor(root):
-    """What renders share, for the workspace, on the processor."""
-    context = RenderContext(Workspace(root))
-    context.use(dict(type='host'))
-    return context
+    """The context of a render on the processor."""
+    return render_context(Workspace(root), dict(type='host'))
 
 
 @pytest.mark.cuda
 def test_the_maps_of_a_card_are_those_of_the_processor(
         root, card, on_processor):
-    on_card = RenderContext(Workspace(root))
-    on_card.use(card)
+    on_card = render_context(Workspace(root), card)
     maps, expected = (
-        render_galaxy(context, **render_args(DISK, DISK_VALUES)).maps
+        maps_of(DISK, DISK_VALUES).render(context).maps
         for context in (on_card, on_processor))
     assert maps.keys() == expected.keys()
     for name, values in maps.items():
@@ -209,13 +202,12 @@ def test_a_worker_renders_a_cube_on_a_card(root, card, on_processor):
     async def main():
         pool = RenderPool(Workspace(root), Events(), lambda: card)
         try:
-            return await pool.render(
-                'cube', render_args(DISK, DISK_VALUES), 'cube disk')
+            return await pool.render(GalaxyCubeRequest(maps_of(DISK, DISK_VALUES)))
         finally:
             await pool.close()
     cube = asyncio.run(main()).cube
-    expected = render_cube(
-        on_processor, **render_args(DISK, DISK_VALUES)).cube
+    expected = GalaxyCubeRequest(
+        maps_of(DISK, DISK_VALUES)).render(on_processor).cube
     np.testing.assert_allclose(
         cube.values, expected.values, atol=1e-3 * expected.values.max())
 
@@ -226,7 +218,7 @@ def test_a_worker_that_renders_nothing_is_ended(root):
 
         async def render():
             disk = await pool.render(
-                'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
+                maps_of(DISK, DISK_VALUES, 'disk'))
             worker, = pool._workers
             return worker, disk.maps['light']
         try:

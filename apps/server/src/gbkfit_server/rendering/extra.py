@@ -1,37 +1,37 @@
 """The extra outputs of the evaluation of a galaxy (see GalaxyExtra)."""
 
 import dataclasses
-from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, ClassVar, Literal
 
 import numpy as np
+from pydantic import BaseModel
 
 import gbkfit.units
 from gbkfit_server.errors import Invalid
 
-from .context import RenderContext, quiet
-from .field import SIZE
+from .context import RenderContext
 from .ideal import evaluate_galaxy
-from .orientation import View
+from .request import galaxy_title
 
 
 __all__ = [
     'GalaxyExtra',
+    'GalaxyExtraRequest',
     'extra_unit',
-    'extra_values',
-    'render_extra'
+    'extra_values'
 ]
 
 
 @dataclasses.dataclass
 class GalaxyExtra:
     """
-    An extra output of the evaluation of a galaxy (see render_extra):
-    its name, ids, title, description and unit (as the library gives
-    them; '' if none), its values (an array: e.g. a map, ny by nx, or a
-    cube with a depth axis, nz by ny by nx), the size of its pixels
-    across (step; arcsec) and along its depth (depth_step; None without
-    a depth axis), and the centre of its maps on the sky (x, y; arcsec).
+    An extra output of the evaluation of a galaxy (see
+    GalaxyExtraRequest): its name, ids, title, description and unit (as
+    the library gives them; '' if none), its values (an array: e.g. a
+    map, ny by nx, or a cube with a depth axis, nz by ny by nx), the
+    size of its pixels across (step; arcsec) and along its depth
+    (depth_step; None without a depth axis), and the centre of its maps
+    on the sky (x, y; arcsec).
     """
     name: str
     ids: dict[str, str]
@@ -44,48 +44,50 @@ class GalaxyExtra:
     centre: tuple[float, float]
 
 
-def render_extra(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        name: str,
-        ids: Mapping[str, str],
-        view: View = 'sky',
-        size: int = SIZE,
-        progress: Callable[[str], None] | None = None
-) -> GalaxyExtra:
+class GalaxyExtraRequest(BaseModel):
     """
-    Render an extra output of the evaluation of a galaxy (as galaxy
-    renders its maps; see gbkfit.model.Extras): that of the name and
-    the ids given (e.g. 'vdata' of the component 'gas'), telling
-    progress the stage it reaches, if given.
+    An extra output of a galaxy to render (see Renders.extra): as
+    GalaxyRenderRequest, with the name and the ids of the output
+    (see the list of a render of the galaxy).
+    """
+    project: str
+    galaxy: dict[str, Any]
+    properties: dict[str, Any] = {}
+    name: str
+    ids: dict[str, str] = {}
+    view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
+    size: int = 160
+    label: str | None = None
 
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the galaxy or the values are not valid, it cannot be
-        rendered, or its evaluation has no such output.
-    """
-    tell = progress or quiet
-    seen = evaluate_galaxy(
-        context, project, options, properties, view, size, tell)
-    found = [
-        x for x in seen.extras if x.name == name and x.ids == dict(ids)
-        and extra_values(x.value) is not None]
-    if not found:
-        raise Invalid(f"the galaxy has no extra output {name} of {ids}")
-    extra = found[0]
-    coords = getattr(extra.value, 'coords', None)
-    depth = None if coords is None or len(coords.step) < 3 \
-        else float(coords.step[2])
-    return GalaxyExtra(
-        extra.name, extra.ids, extra.title, extra.description,
-        extra_unit(extra.value),
-        np.asarray(extra_values(extra.value), dtype=np.float32),
-        seen.step, depth, seen.centre)
+    kind: ClassVar[str] = 'extra'
+
+    @property
+    def title(self) -> str:
+        return f"{galaxy_title(self.label)}, {self.name} {self.view}"
+
+    def render(self, context: RenderContext) -> GalaxyExtra:
+        """
+        Render the output of the name and the ids given (e.g. 'vdata' of
+        the component 'gas') of the evaluation of the galaxy (see
+        gbkfit.model.Extras).
+        """
+        seen = evaluate_galaxy(
+            context, self.project, self.galaxy, self.properties, self.view,
+            self.size)
+        extra, values = next((
+            (x, values) for x in seen.extras
+            if x.name == self.name and x.ids == self.ids
+            and (values := extra_values(x.value)) is not None), (None, None))
+        if extra is None:
+            raise Invalid(
+                f"the galaxy has no extra output {self.name} of {self.ids}")
+        coords = getattr(extra.value, 'coords', None)
+        depth = None if coords is None or len(coords.step) < 3 \
+            else float(coords.step[2])
+        return GalaxyExtra(
+            extra.name, extra.ids, extra.title, extra.description,
+            extra_unit(extra.value), np.asarray(values, dtype=np.float32),
+            seen.step, depth, seen.centre)
 
 
 def extra_values(value: Any) -> np.ndarray | None:

@@ -120,9 +120,9 @@ def test_the_renders_are_told_and_cancelled_in_the_loop(
 def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):
     heard = []
 
-    async def render(kind, args, what, gone):
+    async def render(request, gone):
         await gone()
-        heard.append(what)
+        heard.append(request.title)
         raise Cancelled("the client went away")
     monkeypatch.setattr(server.renders, 'render', render)
 

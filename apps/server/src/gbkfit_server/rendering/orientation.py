@@ -29,7 +29,9 @@ View = Literal['sky', 'face-on', 'edge-on']
 ORIENTATIONS = {'face-on': (0, 0), 'edge-on': (90, 90)}
 
 
-def oriented_values(galaxy: Galaxy, values: dict[str, Any], view: View) -> dict:
+def oriented_values(
+        galaxy: Galaxy, values: dict[str, Any], view: View
+) -> dict[str, Any]:
     """
     Return the values of a galaxy seen in a view: turned as a whole
     (see view_turn), every ring of every component with an orientation

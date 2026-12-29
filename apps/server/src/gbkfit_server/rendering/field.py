@@ -14,19 +14,16 @@ from gbkfit_server.scene.placement import middle_value, placing_frame
 from gbkfit_server.scene.radius import largest_radius
 
 from .context import RenderContext
-from .orientation import ORIENTATIONS, View
 
 
 __all__ = [
-    'SIZE',
     'galaxy_centre',
     'load_galaxy',
     'reference_pixel'
 ]
 
 
-# The pixels across a render, and the most of them
-SIZE = 160
+# The most pixels across a render
 _MOST = 512
 
 # The field of a render: this times the largest radius of the galaxy
@@ -39,7 +36,6 @@ def load_galaxy(
         context: RenderContext,
         project: str,
         options: Mapping[str, Any],
-        view: View,
         size: int
 ) -> tuple[Galaxy, float, float]:
     """
@@ -52,11 +48,8 @@ def load_galaxy(
     NotFound
         If the project does not exist.
     Invalid
-        If the view or the size is not one, or the galaxy is not
-        valid.
+        If the size is not one, or the galaxy is not valid.
     """
-    if view not in ('sky', *ORIENTATIONS):
-        raise Invalid(f"unknown view {view!r}")
     if not 16 <= size <= _MOST:
         raise Invalid(f"the size must be from 16 to {_MOST}; it is {size}")
     root = context.workspace.open_project(project).path

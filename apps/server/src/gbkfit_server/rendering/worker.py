@@ -4,8 +4,8 @@ a workspace, one at a time (see gbkfit_server.processes.worker):
 
     python -m gbkfit_server.rendering.worker WORKSPACE
 
-A request is the kind of a render, the arguments of its function (see
-renders.KINDS), and the driver that it is on (see RenderContext.use).
+What it is asked is something to render (see RenderRequest), and the
+configuration of the driver that it is on (see RenderContext).
 """
 
 import functools
@@ -29,17 +29,14 @@ def main() -> None:
     from gbkfit_server.workspace.workspace import Workspace
 
     from .context import RenderContext
-    from .renders import KINDS
 
     log = logging.getLogger('gbkfit')
     log.setLevel(logging.INFO)
     log.addHandler(log_handler())
-    context = RenderContext(Workspace(sys.argv[1]))
-    for kind, args, driver in channel.requests():
-        context.use(driver)
-        channel.answer(functools.partial(
-            KINDS[kind], context, **args, progress=channel.tell))
-        context.release()
+    workspace = Workspace(sys.argv[1])
+    for request, driver in channel.requests():
+        with RenderContext(workspace, driver, channel.tell) as context:
+            channel.answer(functools.partial(request.render, context))
 
 
 if __name__ == '__main__':

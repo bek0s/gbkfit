@@ -4,11 +4,9 @@ frames (see frames).
 """
 
 import dataclasses
-from typing import Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, Response, status
-from pydantic import BaseModel, Field
 
 from gbkfit_server.api.dependencies import (
     FRAME_RESPONSES,
@@ -16,16 +14,28 @@ from gbkfit_server.api.dependencies import (
     ServerDep,
 )
 from gbkfit_server.processes import frames
-from gbkfit_server.rendering.cube import CubeRenderInfo
-from gbkfit_server.rendering.fit_curves import FitCurvesInfo
+from gbkfit_server.rendering.cube import CubeRenderInfo, GalaxyCubeRequest
+from gbkfit_server.rendering.extra import GalaxyExtraRequest
+from gbkfit_server.rendering.fit_curves import (
+    FitCurvesInfo,
+    RunCurvesRequest,
+    SetupCurvesRequest,
+)
+from gbkfit_server.rendering.maps import GalaxyRenderRequest
 from gbkfit_server.rendering.observed import (
     MeritsInfo,
     ObservationMeritsInfo,
     Observed,
     ObservedArrayInfo,
     ObservedInfo,
+    ObservedRequest,
 )
 from gbkfit_server.rendering.pool import RenderInfo
+from gbkfit_server.rendering.setup import (
+    SetupFluxesRequest,
+    SetupObservedRequest,
+)
+from gbkfit_server.rendering.volume import GalaxyVolumeRequest
 from gbkfit_server.scene.fluxes import FluxesInfo
 from gbkfit_server.scene.placement import PlacementInfo
 from gbkfit_server.scene.rotation import RotationInfo
@@ -38,128 +48,6 @@ __all__ = [
 
 
 router = APIRouter()
-
-
-class SetupFluxesRequest(BaseModel):
-    """
-    A setup whose fluxes to give at the starts of its parameters
-    (see Renders.setup_fluxes): as SetupRequest (without its options,
-    as its file has it: e.g. the best fit of a run, its
-    fit/restart.yaml), with the index of its observation that sees it.
-    """
-    path: str
-    setup: dict[str, Any] | None = None
-    observation: int = 0
-
-
-class SetupCurvesRequest(BaseModel):
-    """
-    A setup whose curves to give at the starts of its parameters
-    (see Renders.setup_curves): as SetupRequest, with the index of its
-    galaxy whose they are.
-    """
-    path: str
-    setup: dict[str, Any]
-    galaxy: int = Field(0, ge=0)
-
-
-class SetupObservedRequest(SetupFluxesRequest):
-    """
-    A setup to observe at the starts of its parameters
-    (see Renders.setup_observed), with the part of its model whose light
-    to see alone, by name (one of those of ObservedInfo; null: all of
-    it).
-    """
-    part: str | None = None
-
-
-class GalaxyVolumeRequest(BaseModel):
-    """
-    A galaxy to render in 3d (see Renders.volume): as
-    GalaxyRenderRequest, but always face-on.
-    """
-    project: str
-    galaxy: dict[str, Any]
-    properties: dict[str, Any] = {}
-    size: int = 96
-    label: str | None = None
-
-
-class GalaxyExtraRequest(BaseModel):
-    """
-    An extra output of a galaxy to render (see Renders.extra): as
-    GalaxyRenderRequest, with the name and the ids of the output
-    (see the list of a render of the galaxy).
-    """
-    project: str
-    galaxy: dict[str, Any]
-    properties: dict[str, Any] = {}
-    name: str
-    ids: dict[str, str] = {}
-    view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
-    size: int = 160
-    label: str | None = None
-
-
-class GalaxyRenderRequest(BaseModel):
-    """
-    A galaxy to render (see Renders.galaxy): the project of its piece,
-    its options (its files relative to the project), the values of its
-    parameters (numbers, or lists of them for vectors; the defaults for
-    those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
-    the pixels across, and the width and the centre of its field
-    (arcsec; x and y as the model measures them), if given (by default,
-    about the galaxy, and as wide as it); and what it is, for the
-    pages that show the renders that run long (e.g. the name of its
-    piece).
-    """
-    project: str
-    galaxy: dict[str, Any]
-    properties: dict[str, Any] = {}
-    view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
-    size: int = 160
-    field: float | None = None
-    centre: tuple[float, float] | None = None
-    label: str | None = None
-
-
-class ObservedRequest(BaseModel):
-    """
-    A galaxy to observe (see Renders.observed): the project of its
-    piece, its options and the values of its parameters (as a galaxy to
-    render; the defaults for those not given, also of the observation),
-    the observation of the project that sees it, by name, or its options
-    (e.g. as it is edited), and the dataset it is paired with, if any (a
-    piece of the project by name, or its options); a shift of the galaxy
-    on the sky, if any (x, y; arcsec: e.g. as it is dragged in a
-    picture; see Renders.observed); whether its model is given with the
-    noise of the observation too, if it has one; and what the galaxy is,
-    for the pages that show the renders that run long.
-    """
-    project: str
-    galaxy: dict[str, Any]
-    properties: dict[str, Any] = {}
-    observation: str | dict[str, Any]
-    dataset: str | dict[str, Any] | None = None
-    shift: tuple[float, float] | None = None
-    noise: bool = False
-    label: str | None = None
-
-
-class RunCurvesRequest(BaseModel):
-    """
-    A run whose curves to give (see Renders.run_curves): its folder,
-    relative to the workspace, the index of its galaxy whose they are,
-    and the most samples of its parameters of their bands.
-    """
-    run: str
-    galaxy: int = Field(0, ge=0)
-    samples: int = Field(100, ge=1, le=1000)
-
-
-def _what(label: str | None) -> str:
-    """Return what a render of a galaxy renders, for the pages."""
-    return f"galaxy {label}" if label else "a galaxy"
 
 
 @router.post(
@@ -181,12 +69,7 @@ async def view_galaxy(
     see MassScale). The render is cancelled if the client goes away
     (see RenderPool).
     """
-    render = await server.renders.render('galaxy', dict(
-        project=request.project, options=request.galaxy,
-        properties=request.properties, view=request.view,
-        size=request.size, field=request.field, centre=request.centre),
-        f"{_what(request.label)}, {request.view}",
-        gone)
+    render = await server.renders.render(request, gone)
     header = dict(
         step=render.step, size=render.size, centre=render.centre,
         vsys=render.vsys, curves=render.curves, problems=render.problems,
@@ -210,10 +93,7 @@ async def view_galaxy_volume(
     voxel of its plane (zero). The render is cancelled if the client
     goes away (see RenderPool).
     """
-    volume = await server.renders.render('volume', dict(
-        project=request.project, options=request.galaxy,
-        properties=request.properties, size=request.size),
-        f"{_what(request.label)} in 3d", gone)
+    volume = await server.renders.render(request, gone)
     header = dict(
         step=volume.step, depth_step=volume.depth_step, zero=volume.zero)
     return Response(
@@ -234,12 +114,7 @@ async def view_galaxy_extra(
     and the centre of its maps (x, y; arcsec). The render is cancelled
     if the client goes away (see RenderPool).
     """
-    extra = await server.renders.render('extra', dict(
-        project=request.project, options=request.galaxy,
-        properties=request.properties, name=request.name, ids=request.ids,
-        view=request.view, size=request.size),
-        f"{_what(request.label)}, {request.name} {request.view}",
-        gone)
+    extra = await server.renders.render(request, gone)
     header = dict(
         name=extra.name, ids=extra.ids, title=extra.title,
         description=extra.description, unit=extra.unit, step=extra.step,
@@ -260,13 +135,11 @@ async def view_galaxy_cube(
     is for it and its rotation along its major axis. The render is
     cancelled if the client goes away (see RenderPool).
     """
-    rendered = await server.renders.render('cube', dict(
-        project=request.project, options=request.galaxy,
-        properties=request.properties, view=request.view,
-        size=request.size),
-        f"{_what(request.label)}, cube {request.view}",
-        gone)
+    rendered = await server.renders.render(
+        GalaxyCubeRequest(request), gone)
     cube = rendered.cube
+    # Known, of a cube that is rendered
+    assert cube.step is not None
     nchannels, ny, nx = cube.values.shape
     rotation = None if rendered.rotation is None \
         else RotationInfo.model_validate(
@@ -292,14 +165,7 @@ async def view_observed(
     for the observation. The render is cancelled if the client goes away
     (see RenderPool).
     """
-    seen = request.observation if isinstance(request.observation, str) \
-        else "an observation"
-    observed = await server.renders.render('observed', dict(
-        project=request.project, options=request.galaxy,
-        properties=request.properties, observation=request.observation,
-        dataset=request.dataset, shift=request.shift, noise=request.noise),
-        f"{_what(request.label)} through {seen}",
-        gone)
+    observed = await server.renders.render(request, gone)
     return _observed_info(server, observed)
 
 
@@ -313,10 +179,7 @@ async def view_run_curves(
     (see Renders.run_curves). The render is cancelled if the client goes
     away (see RenderPool).
     """
-    curves = await server.renders.render('run_curves', dict(
-        run=request.run, samples=request.samples, galaxy=request.galaxy),
-        f"the curves of {request.run.split('/runs/')[-1]}",
-        gone)
+    curves = await server.renders.render(request, gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
 
 
@@ -329,10 +192,7 @@ async def view_setup_curves(
     options at the starts of its parameters (see Renders.setup_curves).
     The render is cancelled if the client goes away (see RenderPool).
     """
-    curves = await server.renders.render(
-        'setup_curves', request.model_dump(),
-        f"the curves of {request.path.rsplit('/', 1)[-1]}",
-        gone)
+    curves = await server.renders.render(request, gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
 
 
@@ -347,10 +207,7 @@ async def view_setup_observed(
     model alone: keep its arrays as /views/observed does, and return
     them with its merits.
     """
-    observed = await server.renders.render(
-        'setup_observed', request.model_dump(),
-        f"{request.path.rsplit('/', 1)[-1]} at its start",
-        gone)
+    observed = await server.renders.render(request, gone)
     return _observed_info(server, observed)
 
 
@@ -366,10 +223,7 @@ async def view_setup_fluxes(
     component; null of an observation without light in pixels on the
     sky.
     """
-    fluxes = await server.renders.render(
-        'setup_fluxes', request.model_dump(),
-        f"the fluxes of {request.path.rsplit('/', 1)[-1]}",
-        gone)
+    fluxes = await server.renders.render(request, gone)
     return None if fluxes is None else FluxesInfo.model_validate(
         fluxes, from_attributes=True)
 

@@ -4,7 +4,7 @@ fine pixels, no PSF, LSF or noise.
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 import gbkfit.model
@@ -62,14 +62,14 @@ def evaluate_galaxy(
         properties: Mapping[str, Any],
         view: View,
         size: int,
-        tell: Callable[[str], None],
         field: float | None = None,
         centre: tuple[float, float] | None = None
 ) -> _Evaluated:
     """
     Evaluate a galaxy of the options of a piece of a project through
     its ideal observations (see _stand_ins), seen as given, over a
-    field of a width and centre, if given (see galaxy).
+    field of a width and centre (arcsec, x and y as the model measures
+    them), if given; by default, about the galaxy, and as wide as it.
 
     Raises
     ------
@@ -79,8 +79,8 @@ def evaluate_galaxy(
         If the galaxy or the values are not valid, or it cannot be
         evaluated (e.g. it has no component that emits light).
     """
-    tell('setting up')
-    galaxy, radius, step = load_galaxy(context, project, options, view, size)
+    context.tell('setting up')
+    galaxy, radius, step = load_galaxy(context, project, options, size)
     if field is not None:
         if not field > 0:
             raise Invalid(f"the field must be wider than 0; it is {field}")
@@ -90,12 +90,13 @@ def evaluate_galaxy(
     with input_errors():
         values = param_values(galaxy, properties)
         centre = centre or galaxy_centre(galaxy, values)
-        group = _stand_ins(galaxy, size, step, reference_pixel(size, step, centre))
+        group = _stand_ins(
+            galaxy, size, step, reference_pixel(size, step, centre))
         if group is None:
             raise NoLight("the galaxy has no component that emits light")
-        plan = group.plan(context.driver())
+        plan = group.plan(context.driver)
         extras = Extras()
-        tell('evaluating')
+        context.tell('evaluating')
         plan.model_h(oriented_values(galaxy, values, view), extras)
     return _Evaluated(galaxy, values, extras, radius, step, centre)
 
@@ -206,7 +207,9 @@ def _moving_stars(component: Component) -> bool:
     return component.moves() and orbit_weights(component) is None
 
 
-def component_names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:
+def component_names(
+        galaxy: Galaxy, components: list[Component]
+) -> list[str] | None:
     """
     Return the names of components of a galaxy, as the option seen of
     its group names them (see ObservationGroup); None for a galaxy of

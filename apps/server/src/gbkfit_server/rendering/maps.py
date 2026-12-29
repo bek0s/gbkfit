@@ -5,28 +5,28 @@ dispersion, of each component and of all, through an ideal observation
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, ClassVar, Literal
 
 import numpy as np
+from pydantic import BaseModel
 
 from gbkfit.model import Extras, Galaxy
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.placement import systemic_velocity
 
-from .context import RenderContext, quiet
+from .context import RenderContext
 from .curves import MassScale, curves_of, mass_scales_of
 from .extra import extra_unit, extra_values
-from .field import SIZE, galaxy_centre, load_galaxy
+from .field import galaxy_centre, load_galaxy
 from .ideal import NoLight, evaluate_galaxy
-from .orientation import View
+from .request import galaxy_title
 
 
 __all__ = [
     'GalaxyRender',
-    'component_maps',
-    'render_galaxy'
+    'GalaxyRenderRequest',
+    'component_maps'
 ]
 
 
@@ -60,8 +60,8 @@ class GalaxyRender:
     not isotropic, 'dispersion_gas:tan'), with the problems of the
     curves that could not be drawn; the extra outputs of the evaluation
     (see gbkfit.model.Extras: of each, its name, ids, title,
-    description, unit and number of dimensions; see render_extra); and
-    the scales of the components of its mass.
+    description, unit and number of dimensions; see GalaxyExtraRequest);
+    and the scales of the components of its mass.
     """
     step: float
     size: int
@@ -74,90 +74,77 @@ class GalaxyRender:
     masses: list[MassScale]
 
 
-def render_galaxy(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        view: View = 'sky',
-        size: int = SIZE,
-        field: float | None = None,
-        centre: tuple[float, float] | None = None,
-        progress: Callable[[str], None] | None = None
-) -> GalaxyRender:
+class GalaxyRenderRequest(BaseModel):
     """
-    Render a galaxy of the options of a piece of a project, at the
-    values of its parameters of the given properties (numbers, or
-    lists of them for vectors; the defaults for the others), telling
-    progress the stage it reaches, if given (e.g. 'evaluating');
-    over a field of the given width and centre (arcsec, x and y as
-    the model measures them), if given (by default, about the
-    galaxy, and as wide as it). A galaxy that emits no light
-    (e.g. of mass alone) has its curves but no maps (see _unlit).
-
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the galaxy or the values are not valid, or it cannot be
-        rendered.
+    A galaxy to render (see Renders.galaxy): the project of its piece,
+    its options (its files relative to the project), the values of its
+    parameters (numbers, or lists of them for vectors; the defaults for
+    those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
+    the pixels across, and the width and the centre of its field
+    (arcsec; x and y as the model measures them), if given (by default,
+    about the galaxy, and as wide as it); and what it is, for the
+    pages that show the renders that run long (e.g. the name of its
+    piece).
     """
-    tell = progress or quiet
-    try:
-        seen = evaluate_galaxy(
-            context, project, options, properties, view, size, tell, field,
-            centre)
-    except NoLight:
-        return _unlit(context, project, options, properties, view, size, tell)
-    maps = component_maps(seen.galaxy, seen.extras)
-    tell('drawing the curves')
-    curves, problems = curves_of(seen.galaxy, seen.values, seen.radius)
-    listed = [
-        dict(name=x.name, ids=x.ids, title=x.title,
-             description=x.description, unit=extra_unit(x.value),
-             ndim=values.ndim)
-        for x in seen.extras
-        if (values := extra_values(x.value)) is not None]
-    return GalaxyRender(
-        seen.step, size, seen.centre,
-        systemic_velocity(seen.galaxy, seen.values),
-        maps, curves, problems, listed,
-        mass_scales_of(seen.galaxy, seen.values, seen.radius))
+    project: str
+    galaxy: dict[str, Any]
+    properties: dict[str, Any] = {}
+    view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
+    size: int = 160
+    field: float | None = None
+    centre: tuple[float, float] | None = None
+    label: str | None = None
 
+    kind: ClassVar[str] = 'galaxy'
 
-def _unlit(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        view: View,
-        size: int,
-        tell: Callable[[str], None]
-) -> GalaxyRender:
-    """
-    Render a galaxy that emits no light (e.g. of mass alone, as the
-    rotation curve of a galaxy is fitted by): its curves, to its
-    largest radius (of the components it has, which only dim; else to
-    the reach of curves_of), and no maps.
+    @property
+    def title(self) -> str:
+        return f"{galaxy_title(self.label)}, {self.view}"
 
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the galaxy or the values are not valid.
-    """
-    galaxy, radius, step = load_galaxy(context, project, options, view, size)
-    with input_errors():
-        values = param_values(galaxy, properties)
-    tell('drawing the curves')
-    reach = radius if galaxy.components() else None
-    curves, problems = curves_of(galaxy, values, reach)
-    return GalaxyRender(
-        step, size, galaxy_centre(galaxy, values),
-        systemic_velocity(galaxy, values),
-        {}, curves, problems, [], mass_scales_of(galaxy, values, reach))
+    def render(self, context: RenderContext) -> GalaxyRender:
+        """
+        Render the maps and the curves of the galaxy; of one that emits
+        no light (e.g. of mass alone), its curves.
+        """
+        try:
+            seen = evaluate_galaxy(
+                context, self.project, self.galaxy, self.properties,
+                self.view, self.size, self.field, self.centre)
+        except NoLight:
+            return self._unlit(context)
+        maps = component_maps(seen.galaxy, seen.extras)
+        context.tell('drawing the curves')
+        curves, problems = curves_of(seen.galaxy, seen.values, seen.radius)
+        listed = [
+            dict(name=x.name, ids=x.ids, title=x.title,
+                 description=x.description, unit=extra_unit(x.value),
+                 ndim=values.ndim)
+            for x in seen.extras
+            if (values := extra_values(x.value)) is not None]
+        return GalaxyRender(
+            seen.step, self.size, seen.centre,
+            systemic_velocity(seen.galaxy, seen.values),
+            maps, curves, problems, listed,
+            mass_scales_of(seen.galaxy, seen.values, seen.radius))
+
+    def _unlit(self, context: RenderContext) -> GalaxyRender:
+        """
+        Render a galaxy that emits no light (e.g. of mass alone, as the
+        rotation curve of a galaxy is fitted by): its curves, to its
+        largest radius (of the components it has, which only dim; else
+        to the reach of curves_of), and no maps.
+        """
+        galaxy, radius, step = load_galaxy(
+            context, self.project, self.galaxy, self.size)
+        with input_errors():
+            values = param_values(galaxy, self.properties)
+        context.tell('drawing the curves')
+        reach = radius if galaxy.components() else None
+        curves, problems = curves_of(galaxy, values, reach)
+        return GalaxyRender(
+            step, self.size, galaxy_centre(galaxy, values),
+            systemic_velocity(galaxy, values),
+            {}, curves, problems, [], mass_scales_of(galaxy, values, reach))
 
 
 def component_maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:

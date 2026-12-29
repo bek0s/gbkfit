@@ -1,11 +1,11 @@
 """
-The renders of the server (see renders), each in a worker of a pool (see
-worker): the server stays free while they work, and a render can be
-stopped, its worker ended and another started in its place (native code
-cannot be interrupted in a thread). A render that runs longer than a
-moment is announced to the pages (events 'render'), with the stage it
-reaches, so that they can show it and cancel it; a quick one is not, so
-that the renders of a slider do not crowd the pages.
+The renders of the server (see RenderRequest), each in a worker of a
+pool (see worker): the server stays free while they work, and a render
+can be stopped, its worker ended and another started in its place
+(native code cannot be interrupted in a thread). A render that runs
+longer than a moment is announced to the pages (events 'render'), with
+the stage it reaches, so that they can show it and cancel it; a quick
+one is not, so that quick renders in a row do not crowd the pages.
 
 A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
@@ -21,7 +21,7 @@ import dataclasses
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Protocol
 
 from pydantic import BaseModel
@@ -30,6 +30,8 @@ from gbkfit_server.errors import Cancelled, Failed, NotFound, ServiceError
 from gbkfit_server.events import Events
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.workspace.workspace import Workspace
+
+from .request import RenderRequest
 
 
 __all__ = [
@@ -59,18 +61,17 @@ class RenderInfo(BaseModel):
 
 class Renderer(Protocol):
     """
-    What renders for the server (see renders): the workers of a pool
-    (see RenderPool), which says what its methods do.
+    What renders for the server: the workers of a pool (see RenderPool),
+    which says what its methods do.
     """
 
-    async def render(
+    async def render[Result](
             self,
-            kind: str,
-            args: Mapping[str, Any],
-            what: str,
+            request: RenderRequest[Result],
             gone: Callable[[], Awaitable[None]] | None = None
-    ) -> Any:
+    ) -> Result:
         """Render, and return the result."""
+        ...
 
     def running(self) -> list[dict[str, Any]]:
         """Return the renders that run long."""
@@ -89,16 +90,13 @@ class Renderer(Protocol):
 @dataclasses.dataclass(eq=False)
 class Render:
     """
-    A render: its id, what it renders (for people, e.g. "galaxy
-    ngc2403"), its kind and arguments (see renders.KINDS), its result to
-    come, the stage it has reached ('waiting' for a worker, then those
-    of the render), when it started (time.monotonic), whether it has
-    been announced (see the module), and the worker that does it.
+    A render: its id, what was asked, its result to come, the stage it
+    has reached ('waiting' for a worker, then those of the render), when
+    it started (time.monotonic), whether it has been announced (see the
+    module), and the worker that does it.
     """
     id: str
-    what: str
-    kind: str
-    args: dict[str, Any]
+    request: RenderRequest[Any]
     result: asyncio.Future[Any]
     stage: str = 'waiting'
     started: float = dataclasses.field(default_factory=time.monotonic)
@@ -134,8 +132,8 @@ class Render:
         stage and the seconds since it started.
         """
         return dict(
-            id=self.id, what=self.what, kind=self.kind, stage=self.stage,
-            elapsed=round(self.elapsed(), 1))
+            id=self.id, what=self.request.title, kind=self.request.kind,
+            stage=self.stage, elapsed=round(self.elapsed(), 1))
 
 
 class RenderPool:
@@ -151,7 +149,7 @@ class RenderPool:
     driver : Callable, optional
         A function that gives the configuration of the driver of the
         renders, asked at each render (e.g. a preference of the user);
-        None for the default (see RenderContext.use).
+        None for the default (see RenderContext).
     size : int, optional
         The most workers at once (renders at once).
     moment : float, optional
@@ -185,17 +183,14 @@ class RenderPool:
         self._works: set[asyncio.Task[None]] = set()
         self._closed = False
 
-    async def render(
+    async def render[Result](
             self,
-            kind: str,
-            args: Mapping[str, Any],
-            what: str,
+            request: RenderRequest[Result],
             gone: Callable[[], Awaitable[None]] | None = None
-    ) -> Any:
+    ) -> Result:
         """
-        Render in a worker (kind and args: see renders.KINDS), and
-        return the result; cancel the render if its client goes away
-        (what gone waits for; see the module).
+        Render in a worker, and return the result; cancel the render if
+        its client goes away (what gone waits for; see the module).
 
         Raises
         ------
@@ -206,7 +201,7 @@ class RenderPool:
             If the render was cancelled (see cancel).
         """
         render = Render(
-            uuid.uuid4().hex[:12], what, kind, dict(args),
+            uuid.uuid4().hex[:12], request,
             asyncio.get_running_loop().create_future())
         self._renders[render.id] = render
         self._waiting.append(render)
@@ -275,7 +270,8 @@ class RenderPool:
         runs, drop its result, and stop it if stop, or if it has run
         longer than the moment.
         """
-        render.fail(Cancelled(f"the render of {render.what} was cancelled"))
+        render.fail(Cancelled(
+            f"the render of {render.request.title} was cancelled"))
         if render in self._waiting:
             self._waiting.remove(render)
         elif render.worker is not None \
@@ -331,12 +327,13 @@ class RenderPool:
         render.worker, render.stage = worker, 'starting'
         try:
             result = await worker.ask(
-                (render.kind, render.args, self._driver()),
+                (render.request, self._driver()),
                 lambda stage: self._reach(render, stage))
         except WorkerEnded as e:
             self._forget(worker)
             render.fail(Failed(
-                f"the worker of the render of {render.what} ended:\n{e}"))
+                f"the worker of the render of {render.request.title} "
+                f"ended:\n{e}"))
         except ServiceError as e:
             render.fail(e)
         else:

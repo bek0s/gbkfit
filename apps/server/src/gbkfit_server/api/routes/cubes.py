@@ -23,7 +23,8 @@ router = APIRouter()
 
 
 @router.get(
-    '/views/channel/{path:path}', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/channel/{path:path}', response_class=Response,
+    responses=FRAME_RESPONSES)
 def view_channel(
         server: ServerDep, path: str, hdu: int, channel: int,
         reading: ReadingDep
@@ -79,7 +80,8 @@ def view_spectrum(
 
 
 @router.get(
-    '/views/moments/{path:path}', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/moments/{path:path}', response_class=Response,
+    responses=FRAME_RESPONSES)
 def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
@@ -158,7 +160,8 @@ def view_fits(
 
 
 @router.get(
-    '/views/pv/{path:path}', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/pv/{path:path}', response_class=Response,
+    responses=FRAME_RESPONSES)
 def view_pv(
         server: ServerDep, path: str, hdu: int, pa: float,
         reading: ReadingDep, x: float | None = None, y: float | None = None,
