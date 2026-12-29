@@ -12,7 +12,8 @@ import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
 import { MapPanel, useMapLook } from '@/shared/map/MapPanel';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
-import { Failure, Note } from '@/shared/ui/state/Note';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { PlotKey } from '@/shared/ui/view/PlotKey';
@@ -80,11 +81,9 @@ export function NoiseExample({
   if (!values) {
     return (
       <Picture label="An example of the noise">
-        {error ? (
-          <Failure className="rs-undrawn">{error}</Failure>
-        ) : (
-          <Note className="rs-undrawn">{couldDraw ? 'Drawing…' : 'Nothing to draw yet'}</Note>
-        )}
+        <Empty>
+          {error ? <Failure>{error}</Failure> : couldDraw ? 'Drawing…' : 'Nothing to draw yet'}
+        </Empty>
       </Picture>
     );
   }

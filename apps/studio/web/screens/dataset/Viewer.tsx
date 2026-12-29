@@ -28,6 +28,7 @@ import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useMaps, type DatasetOf } from '@/shared/api/queries';
 import { frameOf } from '@/shared/lib/sky';
 import type { Region } from '@/shared/map/useZoom';
+import { Empty } from '@/shared/ui/state/Empty';
 import { HeaderView, type HeaderSource } from './HeaderView';
 
 export interface Selection {
@@ -92,7 +93,7 @@ export function DatasetViewer({
     sources.length > 0
       ? [{ key: 'header', title: 'Header', content: <HeaderView sources={sources} /> }]
       : [];
-  if (shape === null) return <Empty resolved={resolved} />;
+  if (shape === null) return <NoData resolved={resolved} />;
   if (kind === 'cube') {
     const key = shown[0].key;
     const crop = edits && cropRegion(edits, shape);
@@ -211,7 +212,7 @@ function useSame<T>(items: T[]): T[] {
 }
 
 // What the view shows without data to look at
-function Empty({ resolved }: { resolved: Resolved }) {
+function NoData({ resolved }: { resolved: Resolved }) {
   const { kind, slots, draft, arrays } = resolved;
   const chosen = slots.find((slot) => draft.items[slot.key].files.data !== undefined);
   let title = 'No data yet';
@@ -234,10 +235,5 @@ function Empty({ resolved }: { resolved: Resolved }) {
       text = `${count} ${count === 1 ? 'axis' : 'axes'}, needs ${KINDS[kind].ndim}`;
     }
   }
-  return (
-    <div className="ds-empty">
-      <p>{title}</p>
-      {text && <p>{text}</p>}
-    </div>
-  );
+  return <Empty title={title}>{text}</Empty>;
 }

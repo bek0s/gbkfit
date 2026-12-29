@@ -64,6 +64,7 @@ import { Fact, Row, RowsCaption } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
+import { Empty } from '@/shared/ui/state/Empty';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
@@ -703,11 +704,7 @@ function FigureName({
 
 // In the place of a figure that is not drawn: why
 function Undrawn({ error, text }: { error: string | null; text?: string | null }) {
-  return error ? (
-    <Failure className="rs-undrawn">{error}</Failure>
-  ) : (
-    <Note className="rs-undrawn">{text ?? 'Drawing…'}</Note>
-  );
+  return <Empty>{error ? <Failure>{error}</Failure> : (text ?? 'Drawing…')}</Empty>;
 }
 
 // The room of a PSF about its map (px): the cuts at its sides, at least and

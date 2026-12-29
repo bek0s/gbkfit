@@ -2706,9 +2706,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   width: 62px;
   height: 28px;
 }
-.rs-undrawn {
-  margin: auto;
-}
 /* (a PSF: its map, the cuts along x over it and along y at its side, the
    offsets from its centre hung about it, and its colour bar) */
 .psf-place {
@@ -2950,11 +2947,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   position: relative;
   flex: 1;
   min-height: 0;
-}
-.gx-curves-empty {
-  margin: auto;
-  color: var(--muted);
-  font: var(--text-body);
 }
 .gx-grid {
   stroke: var(--line);
@@ -3636,21 +3628,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
    which starts at one edge in every part (--named: the room of the name) */
 .ds-screen {
   --named: 76px;
-}
-.ds-empty {
-  margin: auto;
-  max-width: 440px;
-  padding: 24px;
-  text-align: center;
-  color: var(--fg2);
-  font: var(--text-body);
-}
-.ds-empty p {
-  margin: 0;
-}
-.ds-empty p + p {
-  margin-top: 4px;
-  color: var(--muted);
 }
 /* (the kind of a new one) */
 .ds-kind {
