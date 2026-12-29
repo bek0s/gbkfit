@@ -1,9 +1,11 @@
 """The routes that describe and draw lenses."""
 
 import math
+import pathlib
 
 import numpy as np
 import pytest
+from astropy.io import fits
 
 from answers import described, read_arrays, rendered
 
@@ -136,3 +138,24 @@ def test_a_lens_shows_its_critical_curves_and_caustics(client):
     response = rendered(
         client, 'lens', LENS, values=dict(sie_theta_e=1), size=32)
     assert response.status_code == 422
+
+
+def test_a_lens_of_maps_is_drawn_from_the_files_of_its_project(client, root):
+    # Those of a sheet that halves the distances, on pixels of 0.5
+    # arcsec about the origin
+    y, x = np.mgrid[-20:21, -20:21] * 0.5
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CRPIX1=21, CRPIX2=21,
+        CDELT1=-0.5 / 3600, CDELT2=0.5 / 3600, CUNIT1='deg', CUNIT2='deg'))
+    data = pathlib.Path(root, 'study/data')
+    data.mkdir(exist_ok=True)
+    fits.writeto(data / 'alpha_x.fits', x / 2, header)
+    fits.writeto(data / 'alpha_y.fits', y / 2, header)
+    lens = dict(name='lens', redshift=0.5, pieces=[dict(
+        type='deflection_map', alpha_x='data/alpha_x.fits',
+        alpha_y='data/alpha_y.fits', rval=[0, 0])])
+    _, deflection = read_arrays(rendered(
+        client, 'lens', lens, size=17, half_width=4, centre=[0, 0]))
+    y, x = np.mgrid[-4:4:17j, -4:4:17j]
+    np.testing.assert_allclose(deflection['alpha_x'], x / 2, atol=1e-9)
+    np.testing.assert_allclose(deflection['alpha_y'], y / 2, atol=1e-9)

@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from pydantic import Field
 
+from gbkfit.config import paths_relative_to
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
@@ -114,11 +115,12 @@ def view_lens(
     Invalid
         If the lens or its values are not valid.
     """
-    options = piece_options(
-        workspace.open_project(request.project), 'lenses', request.content)
+    project = workspace.open_project(request.project)
+    options = piece_options(project, 'lenses', request.content)
     hidden = request.hidden
     with input_errors():
-        made = Lens.load(dict(options))
+        with paths_relative_to(project.path):
+            made = Lens.load(dict(options))
         values = ParamSpace.from_properties(
             made.pdescs(), dict(request.values)).evaluate()
     values = {
