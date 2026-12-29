@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { offsetText, offsetTicks, psfMapOf } from './psfMap';
 
 // A map of 9 x 9 pixels of a size, dark but for its centre and the pixels given
-function drawn(step: [number, number], bright: [x: number, y: number][] = []) {
-  const values = Array.from({ length: 9 }, () => Array<number>(9).fill(0));
-  values[4][4] = 1;
-  for (const [x, y] of bright) values[y][x] = 0.4;
-  return { values, step, beam_area: 1, fwhm: 1, axes: null };
+function drawn(pixel_scale: [number, number], bright: [x: number, y: number][] = []) {
+  const values = new Float32Array(81);
+  values[4 * 9 + 4] = 1;
+  for (const [x, y] of bright) values[y * 9 + x] = 0.4;
+  return { values, shape: [9, 9] as [number, number], pixel_scale };
 }
 
 describe('the map of a PSF', () => {

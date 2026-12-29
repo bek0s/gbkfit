@@ -3,24 +3,23 @@ The routes of what the library says of options: of galaxies, lenses,
 observations, the parts they share, fitters and setups.
 """
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from gbkfit_server.api.dependencies import ServerDep
-from gbkfit_server.describe import shared_parts
-from gbkfit_server.describe.galaxies import GalaxyInfo
-from gbkfit_server.describe.lenses import LensInfo
-from gbkfit_server.describe.observations import (
-    DatasetGivesInfo,
-    ObservationInfo,
+from gbkfit_server.describe.dataset_sampling import (
+    DatasetSampling,
+    DatasetSamplingRequest,
 )
+from gbkfit_server.describe.galaxies import GalaxyInfo
+from gbkfit_server.describe.instruments import LSFDescription, PSFDescription
+from gbkfit_server.describe.lenses import LensInfo
+from gbkfit_server.describe.observations import ObservationDescription
 from gbkfit_server.describe.setups import SetupInfo
-from gbkfit_server.describe.shared_parts import PartInfo
 from gbkfit_server.model import Problem, Problems
-from gbkfit_server.scene.sampling import SamplingInfo
-from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.drafts import Draft, ObservationDraft
 
 
 __all__ = [
@@ -55,39 +54,6 @@ class LensRequest(BaseModel):
     """
     project: str
     lens: dict[str, Any]
-
-
-class ObservationRequest(BaseModel):
-    """
-    An observation to describe, alone (without data): its project, and
-    the observation (a piece of the project by name, or its options: the
-    pieces it names, of the project; its files relative to it).
-    """
-    project: str
-    observation: str | dict[str, Any]
-
-
-class DatasetGivesRequest(BaseModel):
-    """
-    A dataset to copy into an observation of a type
-    (see Observations.of_dataset): the project, the dataset (a piece of
-    the project by name, or its options), and the type of the
-    observation (null for that of such data).
-    """
-    project: str
-    dataset: str | dict[str, Any]
-    type: str | None = None
-
-
-class PartRequest(BaseModel):
-    """
-    A part that observations share to describe: the project of its
-    piece, its family (a PSF, an LSF or a noise) and its options (its
-    files relative to the project).
-    """
-    project: str
-    family: Literal['psf', 'lsf', 'noise']
-    part: dict[str, Any]
 
 
 class SetupRequest(BaseModel):
@@ -135,62 +101,48 @@ def lens_parameters(server: ServerDep, request: LensRequest) -> LensInfo:
         from_attributes=True)
 
 
-@router.post('/observations/describe')
+@router.post('/descriptions/observation')
 def describe_observation(
-        server: ServerDep, request: ObservationRequest) -> ObservationInfo:
+        server: ServerDep, body: ObservationDraft) -> ObservationDescription:
     """
-    Describe an observation of a project alone, without data, as the
-    library does: its problems, each at the path of its option (see
-    gbkfit's describe_observation), and what it takes from the data of a
-    fit (see ObservationInfo). The problems of the data it is paired
-    with are of the setups that pair them (see /setups/describe).
+    Describe an observation alone, with the pieces that it names: what
+    it samples, on its own or as a dataset does, its PSF and its LSF,
+    and its problems (those with its data are of the setups that pair
+    them).
     """
-    return ObservationInfo.model_validate(
-        server.observations.describe(request.project, request.observation),
-        from_attributes=True)
+    return server.descriptions.observation(body)
 
 
-@router.post('/observations/sampling')
-def observation_sampling(
-        server: ServerDep, request: ObservationRequest) -> SamplingInfo:
+@router.post('/descriptions/dataset-sampling')
+def describe_dataset_sampling(
+        server: ServerDep, body: DatasetSamplingRequest) -> DatasetSampling:
     """
-    Return the sampling of an observation of the options of a piece of a
-    project alone (with the pieces it names): its field on the sky (its
-    centre as the model measures positions, which galaxies are placed
-    by, and its size), its slit or its regions, and its channels, as far
-    as the library can make it (see Observations.sampling).
+    Return the options of an observation that samples as a dataset does,
+    with the PSF of the beam of its data.
     """
-    return SamplingInfo.model_validate(
-        server.observations.sampling(request.project, request.observation),
-        from_attributes=True)
+    return server.descriptions.dataset_sampling(body)
 
 
-@router.post('/observations/of-dataset')
-def observation_of_dataset(
-        server: ServerDep, request: DatasetGivesRequest) -> DatasetGivesInfo:
-    """
-    Return what a dataset gives an observation of a type (by default
-    that of such data), to copy into it (e.g. a mock observation like
-    those data, without them): the options of its sampling and the
-    Gaussian of its beam (see Observations.of_dataset).
-    """
-    return DatasetGivesInfo.model_validate(
-        server.observations.of_dataset(
-            request.project, request.dataset, request.type),
-        from_attributes=True)
+@router.post('/descriptions/psf')
+def describe_psf(server: ServerDep, body: Draft) -> PSFDescription:
+    """Describe a PSF: its width, and its problems."""
+    return server.descriptions.psf(body)
 
 
-@router.post('/observations/parts/describe')
-def describe_part(server: ServerDep, request: PartRequest) -> PartInfo:
+@router.post('/descriptions/lsf')
+def describe_lsf(server: ServerDep, body: Draft) -> LSFDescription:
     """
-    Describe a part that observations share (a PSF, an LSF or a noise)
-    of the options of a piece of a project: its problems, each at the
-    path of its option, and the units of the widths of an LSF.
+    Describe an LSF: the units of its widths, which say what it needs to
+    be drawn (e.g. those of wavelength the rest of a line), its width on
+    an axis of velocities, and its problems.
     """
-    return PartInfo.model_validate(
-        shared_parts.describe_part(
-            server.workspace, request.project, request.family, request.part),
-        from_attributes=True)
+    return server.descriptions.lsf(body)
+
+
+@router.post('/descriptions/noise')
+def describe_noise(server: ServerDep, body: Draft) -> Problems:
+    """Return the problems of a noise."""
+    return server.descriptions.noise(body)
 
 
 @router.post('/descriptions/fitter')

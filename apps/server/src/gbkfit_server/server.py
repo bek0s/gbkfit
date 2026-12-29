@@ -17,7 +17,6 @@ from gbkfit_server.background import Repeated
 from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.galaxies import Galaxies
 from gbkfit_server.describe.lenses import Lenses
-from gbkfit_server.describe.observations import Observations
 from gbkfit_server.describe.setups import Setups
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
@@ -54,7 +53,6 @@ from gbkfit_server.runs.preparations import (
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
-from gbkfit_server.views.instruments import Responses
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.setup_lines import SetupLines
@@ -141,12 +139,10 @@ class Server:
     runs : KnownRuns
     control : RunControl
     details : Details
-    responses : Responses
     descriptions : Descriptions
     datasets : Datasets
     galaxies : Galaxies
     lenses : Lenses
-    observations : Observations
     setups : Setups
     recipes : Recipes
     exports : Exports
@@ -180,13 +176,10 @@ class Server:
         self.control = RunControl(
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
-        self.responses = Responses(self.workspace)
         self.descriptions = Descriptions(self.workspace)
         self.datasets = Datasets(self.workspace)
-        lines = SetupLines()
-        self.galaxies = Galaxies(self.workspace, lines)
+        self.galaxies = Galaxies(self.workspace, SetupLines())
         self.lenses = Lenses(self.workspace)
-        self.observations = Observations(self.workspace, lines)
         self.setups = Setups(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)

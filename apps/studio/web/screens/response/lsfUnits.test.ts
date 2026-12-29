@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { KMS } from '@/shared/lib/units';
 import { unitsOf } from './lsfUnits';
 
 const KINDS = { wavelength: ['Angstrom', 'nm'], frequency: ['GHz'], velocity: ['km/s'] };
@@ -6,8 +7,8 @@ const width = (unit: string, kind: string) => ({ unit, kind });
 
 describe('the units of the widths of an LSF', () => {
   it('are km/s by itself, of velocities and of a point', () => {
-    expect(unitsOf([width('m/s', 'velocity')], KINDS)).toMatchObject({ own: 'km/s', rest: null });
-    expect(unitsOf([], KINDS)).toMatchObject({ own: 'km/s', rest: null, areOfChannels: false });
+    expect(unitsOf([width('m/s', 'velocity')], KINDS)).toMatchObject({ own: KMS, rest: null });
+    expect(unitsOf([], KINDS)).toMatchObject({ own: KMS, rest: null, areOfChannels: false });
   });
 
   it('need the rest of a line, of wavelengths and frequencies', () => {

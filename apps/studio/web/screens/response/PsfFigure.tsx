@@ -1,28 +1,23 @@
-import type { Options } from '@/entities/library/schema';
-import { usePsfView } from '@/shared/api/queries';
+import { usePsfDrawing } from '@/entities/response/queries';
+import type { PsfRequest } from '@/shared/api/contract';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { PictureBody } from '@/shared/ui/view/Picture';
-import { pairOf, type Step } from './drawnOn';
 import { FigureName, Undrawn } from './FigureName';
 import { PsfPlot } from './PsfPlot';
 import type { Scale } from './scale';
 
 // A PSF drawn by the server; while it cannot be, the last drawing of it, dimmed
 export function PsfFigure({
-  project,
-  options,
-  step,
+  asked,
   scale,
   problem,
 }: {
-  project: string;
-  options: Options;
-  step: Step;
+  asked: PsfRequest | null;
   scale: Scale;
   // What is wrong with what it is drawn on
   problem: string | null;
 }) {
-  const view = usePsfView(project, options, pairOf(step));
+  const view = usePsfDrawing(asked);
   const psf = useLast(view.data);
   const error = useLastError(view)?.message ?? null;
   const why = psf ? error : null;

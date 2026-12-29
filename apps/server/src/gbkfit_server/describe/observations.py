@@ -1,262 +1,243 @@
 """
-The observations of the projects, as their screens show them: the
-problems of an observation of the options of a piece alone, without
-data, as the library finds them (see gbkfit.setup.describe_observation;
-those of the data it is paired with are of the setups that pair them)
-and what it takes from those data (see ObservationDescription); its
-sampling (see Sampling); and what a dataset gives an observation of a
-kind (its sampling and its beam, see DatasetGives), to copy it.
+What the library says of an observation alone, without data: its
+problems (those of the data it is paired with are of the setups that
+pair them), what it samples, and its instrument.
 """
 
-import dataclasses
 import os
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any, NamedTuple
 
-from pydantic import BaseModel
+import numpy as np
 
 import gbkfit.project
+import gbkfit.setup
 from gbkfit.config import ConfigProblem, collect_problems, start_config
-from gbkfit.dataset import Dataset
 from gbkfit.model import LineCatalogue
 from gbkfit.observation import Observation, ObservationSky, observation_parser
-from gbkfit.setup import describe_observation
-from gbkfit_server.errors import input_errors
-from gbkfit_server.model import Problem
+from gbkfit_server.errors import MISTAKES, Invalid
+from gbkfit_server.model import Options, Problems
+from gbkfit_server.processes.arrays import Arrays
+from gbkfit_server.scene.responses import LSFChannels
 from gbkfit_server.scene.sampling import (
+    NO_SAMPLING,
     Sampling,
-    channels_of,
-    field_of,
     nregions_of,
-    regions_of,
-    slit_of,
+    region_map,
+    sampling_of,
 )
-from gbkfit_server.workspace.reader import load_dataset
-from gbkfit_server.workspace.setup_lines import SetupLines
-from gbkfit_server.workspace.workspace import Workspace
+from gbkfit_server.workspace.drafts import PieceOrOptions
+from gbkfit_server.workspace.reader import piece_options
 
+from .instruments import (
+    LSFDescription,
+    PSFDescription,
+    describe_lsf,
+    describe_psf,
+)
 from .problems import problem_of
 
 
 __all__ = [
-    'DatasetGives',
-    'DatasetGivesInfo',
     'ObservationDescription',
-    'ObservationInfo',
-    'Observations'
+    'Regions',
+    'describe_observation',
+    'draw_regions'
 ]
 
 
-class ObservationInfo(BaseModel):
+class ObservationDescription(Problems):
+    """What the library says of an observation alone, without data."""
+    from_data: tuple[str, ...]
     """
-    An observation alone, without data: its problems, the options that
-    it takes from the data of a fit ([] of one that gives its own
-    sampling), and whether its model can have missing values where the
-    data have some (null if it cannot be made).
+    The options that it takes from the data of a fit, of one that gives
+    none of those it needs without them (e.g. neither pixels nor
+    channels), which is then no problem.
     """
-    problems: list[Problem]
-    from_data: list[str]
-    missing_values: bool | None
+    can_miss_values: bool | None
+    """
+    Whether its model can have no value where the data have none; null:
+    it cannot be made.
+    """
+    sampling: Sampling
+    """Its own, or of the dataset given."""
+    psf: PSFDescription | None
+    """null: it has none that can be read."""
+    lsf: LSFDescription | None
+    """
+    At the rest and on the channels of the observation; null: it has
+    none that can be read.
+    """
 
 
-class DatasetGivesInfo(BaseModel):
+class Regions(Arrays):
     """
-    What a dataset gives an observation of a kind, to copy into it: the
-    type of that kind, the options of its sampling (null for one that is
-    only taken from the data, e.g. their regions), and its PSF (the
-    Gaussian of the beam of the data; null if they have none, or one for
-    each channel, with why in psf_note).
+    The regions of an observation of data in regions: the array
+    'regions', the one of each pixel of its field (ny, nx; from 0; NaN:
+    of none).
     """
-    type: str
-    sampling: dict[str, Any]
-    psf: dict[str, Any] | None
-    psf_note: str | None
+    nregions: int
 
 
-@dataclasses.dataclass
-class ObservationDescription:
+class _Made(NamedTuple):
     """
-    An observation as the library describes it alone, without data: its
-    problems, each at the path of its option; the options that it takes
-    from the data of a fit, of one that gives none of those of its kind
-    that are needed without data (e.g. neither pixels nor channels:
-    that they are not given is then no problem); and whether its model
-    can have missing values where the data have some (None if it cannot
-    be made; see ObservationSky.model_can_have_missing_values).
+    An observation as the library makes it alone.
+
+    Attributes
+    ----------
+    problems : list of ConfigProblem
+        Its problems, each at the path of its option.
+    from_data : tuple of str
+        The options that it takes from data (see
+        ObservationDescription).
+    can_miss_values : bool or None
+        See ObservationDescription.
+    observation : Observation or None
+        The observation, on its own sampling or on that given; None if
+        it cannot be made, or is given none.
     """
-    problems: list[Problem]
-    from_data: list[str]
-    missing_values: bool | None
+    problems: list[ConfigProblem]
+    from_data: tuple[str, ...]
+    can_miss_values: bool | None
+    observation: Observation | None
 
 
-@dataclasses.dataclass
-class DatasetGives:
+def describe_observation(
+        project: gbkfit.project.Project, content: PieceOrOptions,
+        lines: LineCatalogue, given: Options | None = None
+) -> ObservationDescription:
     """
-    What a dataset gives an observation of a kind, to copy into it: the
-    type of that kind; the options of its sampling (see
-    Observation.data_options; None for one that cannot be copied, only
-    taken from the data, e.g. their regions); and its PSF, the Gaussian
-    of the beam of the data, if they have one beam (None, with why in
-    psf_note, if not).
-    """
-    type: str
-    sampling: dict[str, Any]
-    psf: dict[str, Any] | None
-    psf_note: str | None
-
-
-class Observations:
-    """
-    The observations of the projects of a workspace.
+    Describe an observation of a project alone (a piece of it, or the
+    options of one), with the lines that it may name.
 
     Parameters
     ----------
-    workspace : Workspace
-        The workspace.
-    lines : SetupLines
-        The lines that an observation may name.
+    given : dict, optional
+        The sampling of a dataset (see DatasetSampling), for one that
+        takes its own from data.
     """
+    made = _made(project, content, lines, given)
+    sampling = NO_SAMPLING if made.observation is None \
+        else sampling_of(made.observation)
+    options = _options_of(project, content)
+    psf = _part(project, options, 'psf', 'psfs')
+    lsf = _part(project, options, 'lsf', 'lsfs')
+    spectral = options.get('spectral')
+    rest = spectral.get('rest') if isinstance(spectral, Mapping) else None
+    channels = LSFChannels(
+        rest=rest if isinstance(rest, str) else None,
+        data_width=None if sampling.channels is None
+        else abs(sampling.channels.width))
+    return ObservationDescription(
+        problems=tuple(
+            problem_of(problem, ('observations', 0))
+            for problem in made.problems),
+        from_data=made.from_data, can_miss_values=made.can_miss_values,
+        sampling=sampling,
+        psf=None if psf is None else describe_psf(psf, project.path),
+        lsf=None if lsf is None
+        else describe_lsf(lsf, project.path, channels))
 
-    def __init__(self, workspace: Workspace, lines: SetupLines):
-        self._workspace = workspace
-        self._lines = lines
 
-    def describe(
-            self, project: str, observation: str | Mapping[str, Any]
-    ) -> ObservationDescription:
-        """
-        Describe an observation of a project alone, without data: a
-        piece of it by name, or the options of one (with the pieces it
-        names, of the project), as the library does (see
-        describe_observation and ObservationDescription).
+def draw_regions(
+        project: gbkfit.project.Project, content: PieceOrOptions,
+        lines: LineCatalogue, given: Options | None = None
+) -> tuple[Regions, dict[str, np.ndarray]]:
+    """
+    Draw the regions of an observation of a project alone (see
+    describe_observation).
 
-        Raises
-        ------
-        NotFound
-            If the project does not exist.
-        """
-        opened = self._workspace.open_project(project)
-        problems, options = _resolved(opened, observation)
-        made = None
-        from_data = []
-        if options is not None:
-            lines = self._lines.of(opened)
-            problems, made = _made(opened, options, lines)
-            needed, from_data = _taken_from_data(options)
-            if from_data:
-                problems = [
-                    problem for problem in problems
-                    if tuple(problem.path) not in needed]
-                # Its model, of the sampling that its kind starts with
-                _, made = _made(opened, options | _start_of(
-                    options['type'], from_data), lines)
-        return ObservationDescription(
-            [problem_of(problem, ('observations', 0)) for problem in problems],
-            from_data,
-            made.model_can_have_missing_values()
-            if isinstance(made, ObservationSky) else None)
+    Raises
+    ------
+    Invalid
+        If it cannot be made, or it is not of data in regions.
+    """
+    made = _made(project, content, lines, given).observation
+    if (nregions := nregions_of(made)) is None:
+        raise Invalid("the observation has no regions")
+    regions = region_map(made)
+    return Regions(nregions=nregions), dict(
+        regions=np.where(regions < 0, np.nan, regions))
 
-    def sampling(
-            self, project: str, observation: str | Mapping[str, Any]
-    ) -> Sampling:
-        """
-        Return the sampling of an observation of the options of a piece
-        of a project alone (with the pieces it names, of the project):
-        its field, slit or regions on the sky and its channels, as far
-        as the library can make it (none of them, for an observation it
-        cannot make).
 
-        Raises
-        ------
-        NotFound
-            If the project does not exist.
-        """
-        opened = self._workspace.open_project(project)
-        _, options = _resolved(opened, observation)
-        made = None if options is None \
-            else _made(opened, options, self._lines.of(opened))[1]
-        if made is None:
-            return Sampling()
-        return Sampling(
-            field_of(made), channels_of(made), slit_of(made),
-            regions_of(made), nregions_of(made))
+def _made(
+        project: gbkfit.project.Project, content: PieceOrOptions,
+        lines: LineCatalogue, given: Options | None = None
+) -> _Made:
+    """Make an observation alone (see describe_observation)."""
+    problems, options = _resolved(project, content)
+    if options is None:
+        return _Made(problems, (), None, None)
 
-    def of_dataset(
-            self,
-            project: str,
-            dataset: str | Mapping[str, Any],
-            type_: str | None = None
-    ) -> DatasetGives:
-        """
-        Return what a dataset (a piece of a project by name, or its
-        options) gives an observation of a type, by default that of
-        such data: the options of its sampling and its beam
-        (see DatasetGives).
+    def make(sampling: Mapping[str, Any]) -> tuple[list[ConfigProblem], Any]:
+        # An option given as null is only taken from the data of a fit
+        description = gbkfit.setup.describe_observation({
+            key: value for key, value in (options | dict(sampling)).items()
+            if key not in sampling or value is not None
+        }, project.path, lines)
+        return list(description.problems), description.observation
 
-        Raises
-        ------
-        NotFound
-            If the project does not exist.
-        Invalid
-            If the type is not one of an observation, or the dataset
-            cannot be read, or is of another kind of data.
-        """
-        data = load_dataset(self._workspace.open_project(project), dataset)
-        with input_errors():
-            kind = _kind_of(data) if type_ is None else cast(
-                type[Observation], observation_parser.registered_class(type_))
-            sampling = dict.fromkeys(
-                key for key in kind.options_from_data(data) if key != 'unit'
-            ) | kind.data_options(data)
-        type_ = kind.type()
-        beams = [item.beam() for item in data.values()]
-        beams = [beam for beam in beams if beam is not None]
-        if not beams:
-            return DatasetGives(
-                type_, sampling, None, "the data have no beam")
-        beam = beams[0]
-        if beam.spectral is not None:
-            return DatasetGives(
-                type_, sampling, None,
-                "the data have a beam for each channel, which a table of "
-                "the PSF gives (prep psf_casa_beams)")
-        psf = dict(
-            type='gauss', bmaj=float(beam.bmaj), bmin=float(beam.bmin),
-            bpa=float(beam.bpa))
-        return DatasetGives(type_, sampling, psf, None)
+    problems, made = make({})
+    needed, from_data = _taken_from_data(options)
+    typical = made
+    if from_data:
+        problems = [
+            problem for problem in problems
+            if tuple(problem.path) not in needed]
+        # Its model, of the sampling that its kind starts with
+        _, typical = make(_start_of(options['type'], from_data))
+        if given is not None:
+            _, made = make(given)
+    return _Made(
+        problems, tuple(from_data),
+        typical.model_can_have_missing_values()
+        if isinstance(typical, ObservationSky) else None, made)
+
+
+def _options_of(
+        project: gbkfit.project.Project, content: PieceOrOptions
+) -> Options:
+    """Return the options of an observation; {} if it has none."""
+    try:
+        return piece_options(project, 'observations', content)
+    except MISTAKES:
+        return {}
+
+
+def _part(
+        project: gbkfit.project.Project, options: Options, key: str,
+        folder: str
+) -> Options | None:
+    """
+    Return the options of a part of the instrument of an observation, a
+    piece of a folder or in place; None without one that can be read.
+    """
+    instrument = options.get('instrument')
+    part = instrument.get(key) if isinstance(instrument, Mapping) else None
+    if not isinstance(part, (str, dict)):
+        return None
+    try:
+        return piece_options(project, folder, part)
+    except MISTAKES:
+        return None
 
 
 def _resolved(
-        project: gbkfit.project.Project, observation: str | Mapping[str, Any]
+        project: gbkfit.project.Project, content: PieceOrOptions
 ) -> tuple[list[ConfigProblem], dict[str, Any] | None]:
     """
-    Return the options of an observation of a project (a piece by name,
-    or the options of one) with the pieces it names in place, None if
-    they cannot be read, and their problems.
+    Return the options of an observation of a project with the pieces it
+    names in place, None if they cannot be read, and their problems.
     """
     resolved = None
     # As the observation of a setup
     with collect_problems() as problems:
         resolved = gbkfit.project.resolve(
             dict(observations=[
-                observation if isinstance(observation, str)
-                else dict(observation)]),
+                content if isinstance(content, str) else dict(content)]),
             os.path.join(project.path, 'observe.yaml'), project)
     return list(problems), \
         None if resolved is None else resolved.config['observations'][0]
-
-
-def _made(
-        project: gbkfit.project.Project, options: Mapping[str, Any],
-        lines: LineCatalogue
-) -> tuple[list[ConfigProblem], Any]:
-    """
-    Return the problems of an observation of options (see _resolved)
-    alone, without data, and the observation, if the library could make
-    it, with the lines that it may name (see describe_observation).
-    """
-    description = describe_observation(options, project.path, lines)
-    return list(description.problems), description.observation
 
 
 def _taken_from_data(
@@ -290,11 +271,3 @@ def _start_of(type_: str, names: list[str]) -> dict[str, Any]:
     """
     start = start_config(observation_parser.registered_class(type_))
     return {key: start[key] for key in names if key in start}
-
-
-def _kind_of(data: Dataset) -> type[Observation]:
-    """Return the class of the observations of the kind of a dataset."""
-    return next(
-        kind for kind in observation_parser.registered_classes().values()
-        if issubclass(kind, Observation)
-        and isinstance(data, kind.dataset_class))

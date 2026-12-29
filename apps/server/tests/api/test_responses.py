@@ -1,100 +1,152 @@
-"""The routes that draw PSFs and LSFs."""
+"""The routes that describe and draw PSFs and LSFs."""
 
 import os
 
 import numpy as np
+import pytest
 from astropy.io import fits
 
+from answers import described, read_arrays, rendered
 
-def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
-    psf = client.post('/api/v1/views/psf', json=dict(
-        project='study', options=dict(type='gauss', sigma=1.0))).json()
-    values = np.array(psf['values'])
+
+def drawn_psf(client, options, **more):
+    """What is said of a PSF drawn, and its values."""
+    header, arrays = read_arrays(rendered(client, 'psf', options, **more))
+    return header, arrays['values']
+
+
+def drawn_lsf(client, options, **more):
+    """An LSF, drawn."""
+    response = rendered(client, 'lsf', options, **more)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_a_psf_is_drawn_with_its_widths(client, root):
+    header, values = drawn_psf(client, dict(type='gauss', sigma=1.0))
     assert values.shape[0] == values.shape[1] and values.shape[0] > 100
-    assert np.isclose(values.sum(), 1, atol=1e-4)
-    assert np.isclose(psf['fwhm'], 2 * np.sqrt(2 * np.log(2)), rtol=1e-6)
-    assert psf['axes'][2] is None
-    assert np.allclose(psf['axes'][:2], psf['fwhm'], rtol=0.01)
+    assert values.sum() == pytest.approx(1, abs=1e-4)
+    fwhm = 2 * np.sqrt(2 * np.log(2))
+    assert header['fwhm'] == pytest.approx(fwhm)
+    assert header['width'] == dict(
+        fwhm_major=pytest.approx(fwhm, rel=0.01),
+        fwhm_minor=pytest.approx(fwhm, rel=0.01), position_angle=None)
     # Of an elliptical one, its widths along its axes, and its angle
-    beam = client.post('/api/v1/views/psf', json=dict(
-        project='study', options=dict(
-            type='gauss', bmaj=6, bmin=3, bpa=30))).json()
-    assert np.allclose(beam['axes'], [6, 3, 30], rtol=0.01)
+    header, _ = drawn_psf(client, dict(type='gauss', bmaj=6, bmin=3, bpa=30))
+    assert header['width'] == dict(
+        fwhm_major=pytest.approx(6, rel=0.01),
+        fwhm_minor=pytest.approx(3, rel=0.01),
+        position_angle=pytest.approx(30, rel=0.01))
     # On the pixels of data
-    psf = client.post('/api/v1/views/psf', json=dict(
-        project='study', options=dict(type='gauss', sigma=1.0),
-        step=[0.5, 0.5])).json()
-    assert psf['step'] == [0.5, 0.5] and len(psf['values']) < 100
-    kms = '10 km/s'
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(type='gauss', sigma=kms))).json()
-    assert np.isclose(lsf['fwhm'], 10 * 2 * np.sqrt(2 * np.log(2)), rtol=1e-3)
-    # A Hanning smoothing, of the channels it is drawn on: of the data
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(type='convolution', lsfs=[
-            dict(type='gauss', sigma=kms), dict(type='hanning')]),
-        step=10)).json()
-    assert lsf['step'] == 10
-    # A width in Angstrom spans km/s by the rest of a line, given
-    angstrom = dict(type='gauss', fwhm='2.5 Angstrom')
-    response = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=angstrom))
-    assert response.status_code == 422
-    assert "its rest" in response.json()['detail']
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=angstrom, rest='6562.8 Angstrom')).json()
-    assert np.isclose(lsf['fwhm'], 299792.458 * 2.5 / 6562.8, rtol=1e-3)
-    response = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=angstrom, rest='6562.8'))
-    assert response.status_code == 422
-    assert "the rest of a spectral axis" in response.json()['detail']
-    assert lsf['unit'] == 'km/s'
-    # Or on channels of its own unit, of no rest
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=angstrom, unit='Angstrom')).json()
-    assert lsf['unit'] == 'Angstrom'
-    assert np.isclose(lsf['fwhm'], 2.5, rtol=1e-3)
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(type='gauss', fwhm='2 pix'),
-        unit='pix')).json()
-    assert np.isclose(lsf['fwhm'], 2, rtol=1e-3)
-    # In pixels, of the channels of the data, drawn on finer ones
-    lsf = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(type='gauss', fwhm='2 pix'),
-        channel=20)).json()
-    assert lsf['step'] < 20 and np.isclose(lsf['fwhm'], 40, rtol=1e-3)
-    hanning = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(type='hanning'), channel=20)).json()
-    assert np.isclose(np.sum(hanning['values']), 1, atol=1e-4)
-    assert hanning['fwhm'] is None
-    for request, message in [
-            (dict(unit='pix', channel=2), "of width 1"),
-            (dict(unit='Angstrom', rest='6562.8 Angstrom'), "axis of velocities"),
-            (dict(unit='Hz'), "spans no length")]:
-        response = client.post('/api/v1/views/lsf', json=dict(
-            project='study', options=angstrom) | request)
-        assert response.status_code == 422
-        assert message in response.json()['detail'], response.json()
+    header, values = drawn_psf(
+        client, dict(type='gauss', sigma=1.0), pixel_scale=[0.5, 0.5])
+    assert header['pixel_scale'] == [0.5, 0.5] and len(values) < 100
     # Of an image of the project, relative to it
     os.makedirs(os.path.join(root, 'study/data'), exist_ok=True)
     y, x = np.mgrid[-10:11, -10:11]
     fits.writeto(os.path.join(root, 'study/data/psf.fits'),
                  np.exp(-(x * x + y * y) / 8.0))
-    image = client.post('/api/v1/views/psf', json=dict(
-        project='study', options=dict(
-            type='image', file='data/psf.fits', step=[0.2, 0.2]))).json()
-    assert np.isclose(np.array(image['values']).sum(), 1, atol=1e-4)
-    for options, message in [
-            (dict(type='gauss'), 'sigma'),
-            (dict(type='gauss', sigma=-1), 'sigma'),
-            (dict(type='image', file='../../x.fits'), 'out of the workspace')]:
-        response = client.post('/api/v1/views/psf', json=dict(
-            project='study', options=options))
-        assert response.status_code == 422
-        assert message in response.json()['detail'], response.json()
-    response = client.post('/api/v1/views/lsf', json=dict(
-        project='study', options=dict(
-            type='gauss', sigma='10 km/s'),
-        step=0.001))
+    _, values = drawn_psf(client, dict(
+        type='image', file='data/psf.fits', step=[0.2, 0.2]))
+    assert values.sum() == pytest.approx(1, abs=1e-4)
+
+
+@pytest.mark.parametrize('options, message', [
+    (dict(type='gauss'), 'sigma'),
+    (dict(type='gauss', sigma=-1), 'sigma'),
+    (dict(type='image', file='../../x.fits'), 'out of the workspace')])
+def test_what_is_no_psf_is_not_drawn(client, options, message):
+    response = rendered(client, 'psf', options)
     assert response.status_code == 422
-    assert "channels of 0.001 km/s" in response.json()['detail']
+    assert message in response.json()['detail']
+
+
+def test_an_lsf_is_drawn_with_its_width(client):
+    kms = '10 km/s'
+    lsf = drawn_lsf(client, dict(type='gauss', sigma=kms))
+    assert lsf['unit'] == 'km s-1'
+    assert lsf['fwhm'] == pytest.approx(
+        10 * 2 * np.sqrt(2 * np.log(2)), rel=1e-3)
+    # A Hanning smoothing, of the channels it is drawn on: of the data
+    lsf = drawn_lsf(client, dict(type='convolution', lsfs=[
+        dict(type='gauss', sigma=kms), dict(type='hanning')]),
+        channel_width=10)
+    assert lsf['channel_width'] == 10
+    # A width in Angstrom spans km/s by the rest of a line, given
+    angstrom = dict(type='gauss', fwhm='2.5 Angstrom')
+    lsf = drawn_lsf(client, angstrom, rest='6562.8 Angstrom')
+    assert lsf['fwhm'] == pytest.approx(299792.458 * 2.5 / 6562.8, rel=1e-3)
+    # Or on channels of its own unit, of no rest
+    lsf = drawn_lsf(client, angstrom, unit='Angstrom')
+    assert lsf['unit'] == 'Angstrom'
+    assert lsf['fwhm'] == pytest.approx(2.5, rel=1e-3)
+    pixels = dict(type='gauss', fwhm='2 pix')
+    assert drawn_lsf(client, pixels, unit='pix')['fwhm'] \
+        == pytest.approx(2, rel=1e-3)
+    # In pixels, of the channels of the data, drawn on finer ones
+    lsf = drawn_lsf(client, pixels, data_channel_width=20)
+    assert lsf['channel_width'] < 20
+    assert lsf['fwhm'] == pytest.approx(40, rel=1e-3)
+    lsf = drawn_lsf(client, dict(type='hanning'), data_channel_width=20)
+    assert np.sum(lsf['values']) == pytest.approx(1, abs=1e-4)
+    assert lsf['fwhm'] is None
+
+
+@pytest.mark.parametrize('channels, message', [
+    (dict(), "its rest"),
+    (dict(rest='6562.8'), "the rest of a spectral axis"),
+    (dict(unit='pix', data_channel_width=2), "of width 1"),
+    (dict(unit='Angstrom', rest='6562.8 Angstrom'), "axis of velocities"),
+    (dict(unit='Hz'), "spans no length"),
+    (dict(rest='6562.8 Angstrom', channel_width=0.001),
+     "channels of 0.001 km/s")])
+def test_an_lsf_is_not_drawn_on_channels_that_do_not_go_with_it(
+        client, channels, message):
+    response = rendered(
+        client, 'lsf', dict(type='gauss', fwhm='2.5 Angstrom'), **channels)
+    assert response.status_code == 422
+    assert message in response.json()['detail']
+
+
+def test_a_psf_is_described(client):
+    info = described(client, 'psf', dict(type='gauss', sigma=1.5))
+    assert info['problems'] == [] and info['width_problem'] is None
+    assert info['width']['fwhm_major'] == pytest.approx(3.53, rel=0.01)
+    # One with an error has none
+    info = described(client, 'psf', dict(type='gauss', sigma=-2))
+    [problem] = info['problems']
+    assert (problem['severity'], problem['path']) == ('error', ['sigma'])
+    assert problem['message'].startswith('must be greater than 0')
+    assert info['width'] is None and info['width_problem'] is None
+
+
+def test_an_lsf_is_described(client):
+    # With the units of its widths, which tell what it needs to be drawn
+    # (a rest, of Angstrom; the width of the channels, of the Hanning
+    # smoothing's channels), and its width on an axis of velocities, or
+    # why it cannot be known; none of one with an error
+    info = described(client, 'lsf', dict(type='gauss', fwhm='15 km/s'))
+    assert info['units'] == [dict(unit='km s-1', kind='velocity')]
+    assert info['fwhm'] == dict(
+        value=pytest.approx(15, rel=1e-3), unit='km s-1')
+    info = described(client, 'lsf', dict(type='convolution', lsfs=[
+        dict(type='gauss', fwhm='2 Angstrom'), dict(type='hanning')]))
+    assert info['units'] == [
+        dict(unit='Angstrom', kind='wavelength'),
+        dict(unit='pix', kind='pixels')]
+    assert info['fwhm'] is None and "its rest" in info['fwhm_problem']
+    info = described(client, 'lsf', dict(type='gauss', sigma='2 arcsec'))
+    assert info['units'] is info['fwhm_problem'] is None
+    assert info['problems'][0]['severity'] == 'error'
+
+
+def test_a_noise_and_a_fitter_are_checked(client):
+    noise = dict(type='gauss', rms=0.01)
+    assert described(client, 'noise', noise) == dict(problems=[])
+    [problem] = described(client, 'noise', noise | dict(rms=-1))['problems']
+    assert problem['path'] == ['rms']
+    fitter = dict(type='scipy.least_squares')
+    assert described(client, 'fitter', fitter) == dict(problems=[])
+    [problem] = described(
+        client, 'fitter', fitter | dict(nonsense=1))['problems']
+    assert 'nonsense' in problem['message']

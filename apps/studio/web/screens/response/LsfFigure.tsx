@@ -1,6 +1,5 @@
-import type { Options } from '@/entities/library/schema';
-import type { LsfViewInfo } from '@/shared/api/contract';
-import { useLsfView, type LsfAt } from '@/shared/api/queries';
+import { useLsfDrawing } from '@/entities/response/queries';
+import type { LsfRequest, LsfView } from '@/shared/api/contract';
 import { widthAt } from '@/shared/lib/contour';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
@@ -14,9 +13,10 @@ import { SCALES, scaled, type Scale } from './scale';
 
 // How an LSF is drawn
 export interface LsfDrawing {
-  at: LsfAt;
-  // Whether what the drawing needs is known
-  isReady: boolean;
+  // null: what it needs is not known
+  asked: LsfRequest | null;
+  // That of its channels
+  unit: string;
   // What is wrong with its options, which leaves its last drawing, dimmed
   error: string | null;
   // Why it cannot be drawn there, which leaves none
@@ -29,24 +29,20 @@ const FEWEST = 11;
 
 // An LSF drawn by the server about its centre, or why it is not
 export function LsfFigure({
-  project,
-  options,
   drawing,
   scale,
   problem,
 }: {
-  project: string;
-  options: Options;
   drawing: LsfDrawing;
   scale: Scale;
   // What is wrong with what it is drawn on
   problem: string | null;
 }) {
-  const { at, isReady, wanting } = drawing;
-  const view = useLsfView(project, options, at, isReady);
-  const last = useLast(isReady ? view.data : undefined);
+  const { asked, wanting } = drawing;
+  const view = useLsfDrawing(asked);
+  const last = useLast(asked ? view.data : undefined);
   const lsf = wanting === null ? last : undefined;
-  const error = drawing.error ?? (isReady ? (view.error?.message ?? null) : null);
+  const error = drawing.error ?? (asked ? (view.error?.message ?? null) : null);
   return (
     <PictureBody stale={error !== null}>
       <FigureName
@@ -68,8 +64,8 @@ export function LsfFigure({
 
 // Its FWHM is marked where the server measured one: one narrower than a channel
 // has none
-function LsfPlot({ lsf, scale }: { lsf: LsfViewInfo; scale: Scale }) {
-  const { step, fwhm } = lsf;
+function LsfPlot({ lsf, scale }: { lsf: LsfView; scale: Scale }) {
+  const { channel_width: step, fwhm } = lsf;
   const unit = unitText(lsf.unit);
   const { limits, half, faintest } = SCALES[scale];
   const beside = Array<number>(Math.max(0, Math.ceil((FEWEST - lsf.values.length) / 2))).fill(0);

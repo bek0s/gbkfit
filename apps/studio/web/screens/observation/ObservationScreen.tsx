@@ -8,8 +8,9 @@
 // problems the library finds in it, alone, and what it notes as it
 // makes the picture are at their rows, and counted in the bar. Its
 // options are edited as a whole, and saved or reverted (see useEditedBlock).
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { useDatasetGives, useGivenByDataset } from '@/entities/dataset/queries';
+import { datasetSamplingQuery, useDatasetSampling } from '@/entities/dataset/queries';
 import {
   isObject,
   memberOf,
@@ -21,29 +22,26 @@ import {
   type Options,
 } from '@/entities/library/schema';
 import {
+  ellipseOf,
   hasOption,
   instrumentParts,
   likeDataset,
   objectAt,
-  psfEllipse,
   textAt,
   withSampling,
 } from '@/entities/observation/observationOptions';
+import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
+import { useLsfDrawing } from '@/entities/response/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import type { Piece } from '@/shared/api/contract';
-import {
-  useLsfView,
-  useObservationDescription,
-  useObservationSampling,
-  usePsfView,
-} from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
+import { KMS } from '@/shared/lib/units';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
@@ -77,57 +75,46 @@ export function ObservationScreen({ name }: { name: string }) {
   const psfQuery = usePiece(project, 'psfs', named('psfs', instrument.psf));
   const lsfQuery = usePiece(project, 'lsfs', named('lsfs', instrument.lsf));
   const noiseQuery = usePiece(project, 'noise', named('noise', options?.noise));
-  const psfPiece = psfQuery.data?.content;
-  const lsfPiece = lsfQuery.data?.content;
-  const noisePiece = noiseQuery.data?.content;
-  const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
-  const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
-  // (its problems as the library finds them, alone; asked again as the
-  // pieces it names change)
-  const pieces = [psfPiece, lsfPiece, noisePiece];
-  const described = useObservationDescription(project, options, pieces);
+  const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfQuery.data?.content;
+  // (its problems as the library finds them, alone)
+  const alone = options ? { project, content: options } : null;
+  const described = useObservationDescription(alone);
   // (of one that takes its sampling from the data of a fit: the first
   // dataset it is paired with, and the observation on the sampling of it)
   const fromData = described.data?.from_data ?? [];
   const pair = fromData.length > 0 ? info?.pairs.find((p) => p.observation === name) : undefined;
-  const givenByData = useGivenByDataset(
-    project,
-    pair?.dataset ?? null,
-    String(options?.type ?? ''),
+  const givenByData = useDatasetSampling(
+    pair ? { project, dataset: pair.dataset, type: String(options?.type ?? '') } : null,
   );
   const onData = pair ? givenByData.data?.sampling : undefined;
   const sampled = useMemo(
     () => (options && onData ? withSampling(options, onData) : options),
     [options, onData],
   );
-  const sampling = useObservationSampling(project, sampled, pieces);
-  // (the widths of its PSF and LSF as the server draws them: the LSF of
-  // its channels, which widths in channels and Hanning smoothing are of)
-  const psfView = usePsfView(
-    project,
-    psfOptions ?? {},
-    null,
-    psfOptions !== undefined && typeof psfOptions.type === 'string',
-  );
-  const spectral = options ? objectAt(options, 'spectral') : {};
-  const channel = sampling.data?.channels?.step ?? null;
-  const lsfAt = {
-    step: null,
-    rest: textAt(spectral, 'rest'),
-    unit: null,
-    channel: channel === null ? null : Math.abs(channel),
-  };
-  const lsfView = useLsfView(
-    project,
-    lsfOptions ?? {},
-    lsfAt,
-    lsfOptions !== undefined && typeof lsfOptions.type === 'string',
+  const paired = alone && pair ? { ...alone, dataset: pair.dataset } : null;
+  const ofPair = useObservationDescription(paired);
+  const { data: { sampling } = {}, isPlaceholderData: isOld } = pair ? ofPair : described;
+  // (its LSF drawn on its channels, which widths in channels and Hanning
+  // smoothing are of)
+  const channel = sampling?.channels ? Math.abs(sampling.channels.width) : null;
+  const lsfDrawing = useLsfDrawing(
+    lsfOptions
+      ? {
+          project,
+          content: lsfOptions,
+          rest: textAt(objectAt(options ?? {}, 'spectral'), 'rest'),
+          unit: KMS,
+          data_channel_width: channel,
+        }
+      : null,
   );
 
   // (a dataset copied: all that it gives, or the beam of its data as the
   // PSF; what went wrong, at the row of what was copied, until the next
   // edit)
-  const gives = useDatasetGives();
+  const client = useQueryClient();
+  const givenBy = (dataset: string, type?: string) =>
+    client.fetchQuery(datasetSamplingQuery({ project, dataset, type }));
   const [copyProblem, setCopyProblem] = useState<Problem | null>(null);
   // (what the library notes as it makes the picture, warnings)
   const [notes, setNotes] = useState<string[]>([]);
@@ -138,7 +125,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const copyDataset = async (dataset: string) => {
     if (!options) return;
     try {
-      set(likeDataset(options, await gives.mutateAsync({ project, dataset }), defs));
+      set(likeDataset(options, await givenBy(dataset), defs));
     } catch (e) {
       setCopyProblem({
         severity: 'error',
@@ -150,8 +137,8 @@ export function ObservationScreen({ name }: { name: string }) {
   const copyBeam = async (dataset: string) => {
     if (!options) return;
     try {
-      const given = await gives.mutateAsync({ project, type: String(options.type), dataset });
-      if (!given.psf) throw new Error(given.psf_note ?? 'the data have no beam');
+      const given = await givenBy(dataset, String(options.type));
+      if (!given.psf) throw new Error(given.psf_problem ?? 'the data have no beam');
       set(withKey(options, 'instrument', { ...instrument, psf: given.psf }));
     } catch (e) {
       setCopyProblem({
@@ -192,15 +179,11 @@ export function ObservationScreen({ name }: { name: string }) {
   // e.g. the width of its LSF in km/s)
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;
   const datasets = blocks.datasets ?? [];
-  const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes);
+  const psfWidth = described.data?.psf?.width;
+  const psf = instrument.psf != null && psfWidth ? ellipseOf(psfWidth) : null;
   const widths = {
-    psf: psfText(psf, sampling.data?.field?.step[0] ?? null),
-    lsf:
-      instrument.lsf == null
-        ? null
-        : lsfView.data
-          ? lsfText(lsfView.data.fwhm, channel === null ? null : Math.abs(channel))
-          : null,
+    psf: psfText(psf, sampling?.field?.pixel_scale[0] ?? null),
+    lsf: instrument.lsf != null && lsfDrawing.data ? lsfText(lsfDrawing.data.fwhm, channel) : null,
   };
   // (the observation in the picture: without the parts hidden; without a
   // PSF, without its unit too, of light per beam, which needs one)
@@ -231,7 +214,7 @@ export function ObservationScreen({ name }: { name: string }) {
                       <SamplingSections
                         options={options}
                         member={member}
-                        sampling={sampling.data}
+                        sampling={sampling}
                         onChange={set}
                         datasets={datasets.map((name) => ({
                           name,
@@ -271,12 +254,12 @@ export function ObservationScreen({ name }: { name: string }) {
                 pair={pair ?? null}
                 unsampled={unsampled}
                 kindTitle={title('observation', options.type)}
-                sampling={sampling.data}
+                observation={{ asked: paired ?? { project, content: options }, sampling, isOld }}
                 hasPsf={instrument.psf != null}
                 psf={hidden.has('psf') ? null : psf}
                 lsf={
-                  instrument.lsf != null && !hidden.has('lsf') && lsfView.data
-                    ? { values: lsfView.data.values, step: lsfView.data.step }
+                  instrument.lsf != null && !hidden.has('lsf') && lsfDrawing.data
+                    ? { values: lsfDrawing.data.values, step: lsfDrawing.data.channel_width }
                     : null
                 }
                 hasNoise={options.noise != null}

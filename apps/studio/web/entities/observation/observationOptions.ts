@@ -18,6 +18,7 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
+import type { PsfWidth } from '@/shared/api/contract';
 
 // The options of an observation by the section of the sheet that sets them
 // (which section shows an option; every rule of them is the library's):
@@ -336,7 +337,8 @@ export interface Ellipse {
   angle: number;
 }
 
-// The ellipse of a PSF as the server measures it (see PSFViewInfo.axes)
-export function psfEllipse(axes: (number | null)[] | null | undefined): Ellipse | null {
-  return axes ? { major: axes[0]!, minor: axes[1]!, angle: axes[2] ?? 0 } : null;
-}
+export const ellipseOf = (width: PsfWidth): Ellipse => ({
+  major: width.fwhm_major,
+  minor: width.fwhm_minor,
+  angle: width.position_angle ?? 0,
+});

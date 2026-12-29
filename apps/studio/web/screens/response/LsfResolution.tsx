@@ -1,5 +1,5 @@
-import type { Options } from '@/entities/library/schema';
-import { useLsfView } from '@/shared/api/queries';
+import { useLsfDrawing } from '@/entities/response/queries';
+import type { Draft } from '@/shared/api/contract';
 import { RowsCaption } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { InVelocity } from './InVelocity';
@@ -11,27 +11,19 @@ import { Widths } from './Widths';
 // that needs the channels of the data are only in velocity, unless they are all in
 // channels.
 export function LsfResolution({
-  project,
   name,
-  options,
+  lsf,
   units,
-  isKnown,
 }: {
-  project: string;
   name: string;
-  options: Options;
+  // null: its units are not known yet
+  lsf: Draft | null;
   units: LsfUnits;
-  // Whether the units are of these options: those of the options before stand in
-  // while the library describes these
-  isKnown: boolean;
 }) {
   const isAsGiven = units.own !== null && (!units.areOfChannels || units.own === 'pix');
   const isInVelocity = units.rest !== null || units.areOfChannels;
-  const given = useLsfView(
-    project,
-    options,
-    { step: null, rest: null, unit: units.own === 'km/s' ? null : units.own, channel: null },
-    isAsGiven && isKnown,
+  const given = useLsfDrawing(
+    lsf && isAsGiven && units.own !== null ? { ...lsf, unit: units.own } : null,
   ).data;
   const hasBoth = isAsGiven && isInVelocity;
   return (
@@ -41,15 +33,7 @@ export function LsfResolution({
         <Widths lsf={isAsGiven ? given : undefined} isVelocity={!isInVelocity} />
       )}
       {hasBoth && <RowsCaption>In velocity</RowsCaption>}
-      {isInVelocity && (
-        <InVelocity
-          project={project}
-          name={name}
-          options={options}
-          units={units}
-          isKnown={isKnown}
-        />
-      )}
+      {isInVelocity && <InVelocity name={name} lsf={lsf} units={units} />}
     </Section>
   );
 }

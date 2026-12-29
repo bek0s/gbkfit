@@ -58,7 +58,8 @@ def lines_in_cube(
     edges = [-np.inf] + [
         (centres[a[-1]] + centres[b[0]]) / 2
         for a, b in itertools.pairwise(groups)] + [np.inf]
-    velocities = channels.first + channels.step * np.arange(channels.size)
+    velocities = channels.first \
+        + channels.width * np.arange(channels.nchannels)
     low, high = velocities.min(), velocities.max()
     found = {}
     for group, (start, end) in zip(

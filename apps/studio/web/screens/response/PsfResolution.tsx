@@ -1,34 +1,25 @@
-import type { Options } from '@/entities/library/schema';
-import { usePsfView } from '@/shared/api/queries';
+import type { PsfView } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { Fact } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
-import { pairOf, type Step } from './drawnOn';
 
 // The resolution of a PSF: its widths along its axes, and the area of its beam
-export function PsfResolution({
-  project,
-  options,
-  step,
-}: {
-  project: string;
-  options: Options;
-  step: Step;
-}) {
-  const psf = usePsfView(project, options, pairOf(step)).data;
-  const [major, minor, angle] = psf?.axes ?? [];
+// (undefined: it is not known yet)
+export function PsfResolution({ psf }: { psf: PsfView | undefined }) {
+  const width = psf?.width ?? null;
+  const angle = width?.position_angle ?? null;
   return (
     <Section id="psf-resolution" title="Resolution">
       <Fact label="FWHM" about="The full width at half maximum, along the major and the minor axes">
         {psf === undefined
           ? '—'
-          : major === undefined || minor === undefined
+          : width === null
             ? 'none (a point)'
-            : angle == null
-              ? `${significant(major, 3)}″, round`
-              : `${significant(major, 3)}″ × ${significant(minor, 3)}″`}
+            : angle === null
+              ? `${significant(width.fwhm_major, 3)}″, round`
+              : `${significant(width.fwhm_major, 3)}″ × ${significant(width.fwhm_minor, 3)}″`}
       </Fact>
-      {angle != null && (
+      {angle !== null && (
         <Fact
           label="Major axis"
           about="The position angle of the major axis"

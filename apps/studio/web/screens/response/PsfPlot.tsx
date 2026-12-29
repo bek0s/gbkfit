@@ -1,6 +1,6 @@
 import { useElementSize } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import type { PsfViewInfo } from '@/shared/api/contract';
+import type { PsfDrawing } from '@/entities/response/queries';
 import { widthAt, type Width } from '@/shared/lib/contour';
 import { readable } from '@/shared/lib/format';
 import { ColourBar } from '@/shared/map/ColourBar';
@@ -29,7 +29,7 @@ interface Cut {
 // The map of a PSF, as large as its place allows, with its cuts along x, over it,
 // and along y, at its side: through its peak, through the pixel clicked, which
 // stays, and through the one under the pointer
-export function PsfPlot({ psf, scale }: { psf: PsfViewInfo; scale: Scale }) {
+export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: Scale }) {
   const map = useMemo(() => psfMapOf(psf, scale), [psf, scale]);
   const { limits, numbers, half } = SCALES[scale];
   const {

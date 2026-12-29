@@ -46,7 +46,7 @@ export function useGalaxyShown(
   const [dx, dy] = shift ?? [0, 0];
   const width = widthOf(field);
   useEffect(() => {
-    if (knobs === null && width !== null) setKnobs(startKnobs(width, slit?.angle));
+    if (knobs === null && width !== null) setKnobs(startKnobs(width, slit?.position_angle));
   }, [knobs, width, slit]);
 
   const piece = usePiece(project, 'galaxies', picked).data;

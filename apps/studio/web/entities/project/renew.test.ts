@@ -1,0 +1,66 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { expect, it, vi } from 'vitest';
+import { call } from '@/shared/api/client';
+import type { PieceSummary, Project } from '@/shared/api/contract';
+import { draftQuery } from '@/shared/api/drafts';
+import { projectQuery } from './renew';
+
+vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
+
+const piece = (folder: PieceSummary['folder'], name: string, modified: string): PieceSummary => ({
+  folder,
+  name,
+  file: `study/${folder}/${name}.yaml`,
+  type: null,
+  modified,
+});
+
+const project = (revision: string, pieces: PieceSummary[]): Project => ({
+  path: 'study',
+  name: 'study',
+  problem: null,
+  revision,
+  is_older: false,
+  has_notes: false,
+  pieces,
+  links: [],
+  pairs: [],
+});
+
+it('what is worked out of a draft is anew as a piece that it may name changes', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const indexes = [
+    project('1', [piece('psfs', 'beam', '1')]),
+    project('2', [piece('psfs', 'beam', '2')]),
+  ];
+  const asked: string[] = [];
+  vi.mocked(call).mockImplementation(((_: string, path: string) => {
+    if (path === '/projects/{project}') return Promise.resolve(indexes.shift());
+    asked.push(path);
+    return Promise.resolve({ problems: [] });
+  }) as never);
+
+  const content = { instrument: { psf: 'beam' } };
+  const observation = draftQuery('/descriptions/observation', { project: 'study', content });
+  const elsewhere = draftQuery('/descriptions/observation', { project: 'other', content });
+  const hidden = draftQuery('/descriptions/observation', { project: 'study', content: 'image' });
+  const psf = draftQuery('/descriptions/psf', { project: 'study', content });
+  await client.fetchQuery(projectQuery('study'));
+  await Promise.all([
+    client.fetchQuery(elsewhere),
+    client.fetchQuery(hidden),
+    client.fetchQuery(psf),
+  ]);
+  const stop = new QueryObserver(client, observation).subscribe(() => {});
+  await vi.waitFor(() => expect(client.getQueryData(observation.queryKey)).toBeDefined());
+  asked.length = 0;
+
+  await client.fetchQuery({ ...projectQuery('study'), staleTime: 0 });
+  await vi.waitFor(() => expect(client.isFetching()).toBe(0));
+  stop();
+  // That on the screen is asked again, that which is not is forgotten
+  expect(asked).toEqual(['/descriptions/observation']);
+  expect(client.getQueryData(hidden.queryKey)).toBeUndefined();
+  expect(client.getQueryData(elsewhere.queryKey)).toBeDefined();
+  expect(client.getQueryData(psf.queryKey)).toBeDefined();
+});

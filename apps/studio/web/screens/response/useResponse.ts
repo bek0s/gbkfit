@@ -1,8 +1,8 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useProjectPath } from '@/entities/project/place';
+import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import { usePartDescription } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { typedStep, type DrawnOn, type Family } from './drawnOn';
 import { useGrid } from './useGrid';
@@ -25,7 +25,10 @@ export function useResponse(family: Family, name: string) {
   const grid = useGrid(project, family, of);
   const step = on.source === 'typed' ? typedStep(on.x, on.y, family) : grid.step;
 
-  const { data, error, isPlaceholderData } = usePartDescription(project, family, drawn);
+  const draft = drawn ? { project, content: drawn } : null;
+  const ofPsf = usePsfDescription(family === 'psf' ? draft : null);
+  const ofLsf = useLsfDescription(family === 'lsf' ? draft : null);
+  const { data, error, isPlaceholderData } = family === 'psf' ? ofPsf : ofLsf;
   const problems = useMemo<Problem[]>(
     () => [
       ...(data?.problems ?? []),
@@ -46,9 +49,10 @@ export function useResponse(family: Family, name: string) {
     grid,
     step,
     problems,
+    draft,
     // The units of the widths of an LSF without an error; those of the options
     // before stand in while these are described
-    widths: data?.widths ?? null,
+    units: ofLsf.data?.units ?? null,
     isDescribed: data !== undefined && !isPlaceholderData,
   };
 }

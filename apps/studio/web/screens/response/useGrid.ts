@@ -6,9 +6,9 @@ import { kindOfType } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
+import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import type { DopplerConvention, Medium, Reading, SpectralKind } from '@/shared/api/contract';
-import { useObservationSampling } from '@/shared/api/queries';
 import { GRID_WORDS, type Family, type GridSource, type Step } from './drawnOn';
 
 export interface Grid {
@@ -40,13 +40,13 @@ export function useGrid(project: string, family: Family, of: GridSource | null):
 function useObservationGrid(project: string, family: Family, name: string | null): Grid {
   const piece = usePiece(project, 'observations', name);
   const options = piece.data?.content;
-  const sampling = useObservationSampling(project, options);
+  const described = useObservationDescription(options ? { project, content: options } : null);
   if (name === null) return NO_GRID;
-  if (piece.isLoading || sampling.isLoading) return reading(name);
+  if (piece.isLoading || described.isLoading) return reading(name);
   if (options === undefined) return { ...NO_GRID, problem: `Cannot read ${name}` };
-  const { field = null, channels = null } = sampling.data ?? {};
+  const { field = null, channels = null } = described.data?.sampling ?? {};
   const step: Step =
-    family === 'psf' ? field && field.step.map(Math.abs) : channels && [Math.abs(channels.step)];
+    family === 'psf' ? field && field.pixel_scale : channels && [Math.abs(channels.width)];
   return {
     step,
     rest: textAt(objectAt(options, 'spectral'), 'rest'),
@@ -54,8 +54,8 @@ function useObservationGrid(project: string, family: Family, name: string | null
     problem:
       step !== null
         ? null
-        : sampling.error
-          ? `${name}: ${sampling.error.message}`
+        : described.error
+          ? `${name}: ${described.error.message}`
           : `${name} gives no ${GRID_WORDS[family].parts}`,
   };
 }

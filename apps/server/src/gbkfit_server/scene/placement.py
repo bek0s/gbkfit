@@ -85,7 +85,7 @@ def placement_of(
     channels = channels_of(observation)
     if velocity is not None and channels is not None:
         low, high = sorted((channels.first, channels.last))
-        half = abs(channels.step) / 2
+        half = abs(channels.width) / 2
         in_channels = low - half <= velocity <= high + half
     return Placement(
         centre=centre, position_angle=posa, position_angle_range=posa_range,

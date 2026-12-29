@@ -1,16 +1,30 @@
 import { describe, expect, it } from 'vitest';
+import type { Channels, SkyField } from '@/shared/api/contract';
+import { KMS } from '@/shared/lib/units';
 import { errorsText, gridText } from './words';
 
 describe('the grid of an observation', () => {
-  const pair = (x: number, y: number): [number, number] => [x, y];
-  const field = {
-    pixels: pair(44, 40),
-    step: pair(8, 8),
-    centre: pair(0, 0),
-    size: pair(352, 320),
-    rota: 0,
+  const field: SkyField = {
+    nx: 44,
+    ny: 40,
+    pixel_scale: [8, 8],
+    centre: [0, 0],
+    width: 352,
+    height: 320,
+    rotation: 0,
   };
-  const channels = { size: 40, step: -12, first: 200, last: 656 };
+  const channels: Channels = {
+    quantity: 'velocity',
+    unit: KMS,
+    convention: null,
+    medium: null,
+    frame: null,
+    rest: null,
+    first: 200,
+    last: 656,
+    width: -12,
+    nchannels: 40,
+  };
 
   it('is its pixels and its channels', () => {
     expect(gridText({ field, channels, nregions: null })).toBe('44 × 40 px of 8″, 40 × 12 km/s');

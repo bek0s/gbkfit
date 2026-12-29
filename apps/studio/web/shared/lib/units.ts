@@ -1,5 +1,8 @@
 // The units of values as the Studio writes them (see unitText)
 
+/** The unit of velocities, as the server writes it. */
+export const KMS = 'km s-1';
+
 // (the names of units that have a symbol)
 const SYMBOLS: Record<string, string> = {
   deg: '°',

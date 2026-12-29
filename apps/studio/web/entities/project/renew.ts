@@ -11,6 +11,7 @@ import type {
   ProjectName,
   RenamedPiece,
 } from '@/shared/api/contract';
+import { isOfDraft, type DraftPath } from '@/shared/api/drafts';
 import { keys } from '@/shared/api/queries';
 import { BLOCK_FOLDERS, hasValues } from './blockKinds';
 import { changesOf } from './changes';
@@ -62,6 +63,7 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
   for (const folder of new Set(changed.map((piece) => piece.folder))) {
     ask(piecesKey(project, folder));
     renewEvaluations(client, project, folder);
+    renewDrafts(client, project, folder);
   }
   if (changed.some(({ folder }) => folder !== 'setups' && folder !== 'comparisons'))
     renewSetups(client);
@@ -79,6 +81,36 @@ function renewSetups(client: QueryClient): void {
     client.removeQueries({ queryKey, type: 'inactive' });
     void client.invalidateQueries({ queryKey });
   }
+}
+
+// The folders of the pieces that what the server works out of a draft reads (see
+// draftQuery), by its path, if it reads any: those that the draft names, itself by
+// its name, and the setups for the lines that they declare
+const OF_OBSERVATION: PieceFolder[] = [
+  'observations',
+  'psfs',
+  'lsfs',
+  'noise',
+  'datasets',
+  'setups',
+];
+const READ: Partial<Record<DraftPath, PieceFolder[]>> = {
+  '/descriptions/observation': OF_OBSERVATION,
+  '/renders/regions': OF_OBSERVATION,
+  '/descriptions/dataset-sampling': ['datasets'],
+};
+
+// What the server worked out of the drafts of a project, anew, as a piece that it
+// reads changed. That on the screen is asked again, the other forgotten, so that none
+// shows the old values first
+function renewDrafts(client: QueryClient, project: string, folder: PieceFolder): void {
+  const isOld = ({ queryKey }: { queryKey: readonly unknown[] }) => {
+    if (!isOfDraft(queryKey)) return false;
+    const [, path, body] = queryKey;
+    return body?.project === project && READ[path]?.includes(folder) === true;
+  };
+  client.removeQueries({ predicate: isOld, type: 'inactive' });
+  void client.invalidateQueries({ predicate: isOld });
 }
 
 // After a change in a project: its index is read again (see readProject)

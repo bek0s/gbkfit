@@ -7,6 +7,7 @@
 // name it. Its picture is an example of it (see NoiseExample). Its edits
 // are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
+import { useNoiseDescription } from '@/entities/observation/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
@@ -14,7 +15,6 @@ import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
-import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
@@ -30,7 +30,7 @@ export function NoiseScreen({ name }: { name: string }) {
   // (its problems, as its options settle; a failure to describe them is
   // one more, at its options)
   const [settled] = useDebouncedValue(options, 300);
-  const described = usePartDescription(project, 'noise', settled);
+  const described = useNoiseDescription(settled ? { project, content: settled } : null);
   const problems: Problem[] = [
     ...(described.data?.problems ?? []),
     ...(described.error

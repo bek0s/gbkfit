@@ -13,7 +13,9 @@ import gbkfit.project
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import Dataset, dataset_parser
 from gbkfit_server.errors import input_errors
+from gbkfit_server.model import Options
 
+from .drafts import PieceOrOptions
 from .file_states import FileStates
 from .named_files import named_files
 
@@ -22,6 +24,7 @@ __all__ = [
     'ReadDataset',
     'ResolvedPieces',
     'load_dataset',
+    'piece_options',
     'read_dataset',
     'resolve_pieces'
 ]
@@ -41,6 +44,22 @@ class ResolvedPieces:
     """
     config: dict[str, Any]
     files: FileStates
+
+
+def piece_options(
+        project: gbkfit.project.Project, folder: str, content: PieceOrOptions
+) -> Options:
+    """
+    Return the options of a piece of a folder of a project, by its name,
+    or as they are given.
+
+    Raises
+    ------
+    ValueError
+        If the project has no such piece, or it cannot be read.
+    """
+    return project.piece(folder, content) if isinstance(content, str) \
+        else content
 
 
 def resolve_pieces(

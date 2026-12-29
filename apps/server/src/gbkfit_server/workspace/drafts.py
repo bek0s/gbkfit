@@ -9,6 +9,7 @@ from gbkfit_server.model import Model, Options
 __all__ = [
     'Draft',
     'GalaxyDraft',
+    'ObservationDraft',
     'PieceOrOptions',
     'SetupDraft'
 ]
@@ -30,6 +31,16 @@ class GalaxyDraft(Model):
     content: PieceOrOptions
     values: Options = {}
     """Those of its parameters; the defaults for the others."""
+
+
+class ObservationDraft(Model):
+    """An observation of a project."""
+    project: str
+    content: PieceOrOptions
+    dataset: PieceOrOptions | None = None
+    """
+    What gives it the sampling that it takes from data; null: nothing.
+    """
 
 
 class SetupDraft(Model):

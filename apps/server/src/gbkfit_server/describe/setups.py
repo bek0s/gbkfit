@@ -27,13 +27,7 @@ from gbkfit.params import (
 )
 from gbkfit_server.model import Problem
 from gbkfit_server.scene.placement import off_observations
-from gbkfit_server.scene.sampling import (
-    Sampling,
-    SamplingInfo,
-    channels_of,
-    field_of,
-    nregions_of,
-)
+from gbkfit_server.scene.sampling import Sampling, sampling_of
 from gbkfit_server.workspace.workspace import Workspace
 
 from .owners import parameter_owners
@@ -103,7 +97,7 @@ class SetupInfo(BaseModel):
     """
     parameters: list[SetupParamInfo]
     problems: list[Problem]
-    observations: list[SamplingInfo] = []
+    observations: list[Sampling] = []
     fit_refusal: str | None = None
     errors: list[list[DataErrorsInfo] | None] = []
     derived: dict[str, str] = {}
@@ -222,9 +216,8 @@ class Setups:
                 solve=solve_parser.dump(FLUX_SCALE_SOLVE)
                 if name in solvable else None,
                 step_scale=scales.get(name)))
-        observations = [] if group is None else [
-            Sampling(field_of(o), channels_of(o), nregions=nregions_of(o))
-            for o in group.observations()]
+        observations = [] if group is None else list(
+            map(sampling_of, group.observations()))
         likelihoods = description.likelihoods
         errors = [] if likelihoods is None else _errors(likelihoods)
         return SetupDescription(

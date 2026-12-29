@@ -1,13 +1,7 @@
 // What the page reads from the server and changes on it, with the keys of
 // its cache (which the events of the server refresh, see
 // app/stream.ts).
-import {
-  keepPreviousData,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { call } from './client';
 import type { DataArray, GalaxyRenderInfo } from './contract';
@@ -71,25 +65,6 @@ export function useSetupCurves(
   });
 }
 
-// A PSF of options of a block of a project drawn on pixels of a size
-// (arcsec; null: of its own scale), with its width; the last drawn stays
-// while the next comes
-export function usePsfView(
-  project: string,
-  options: Record<string, unknown>,
-  step: [number, number] | null,
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: keys.view('psf', project, JSON.stringify(options), step?.join() ?? ''),
-    enabled,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/views/psf', { signal, body: { project, options, step } }),
-  });
-}
-
 // A lens of the options of a piece, as the library describes it: its
 // parameters, by the names of the lens, and its problems (see the
 // server's LensInfo)
@@ -105,65 +80,6 @@ export function useLensDescription(project: string, lens: Record<string, unknown
       ...(await call('post', '/lenses/describe', { signal, body: { project, lens: lens ?? {} } })),
       of: lens ?? {},
     }),
-  });
-}
-
-// An observation of options of a piece of a project alone, without data,
-// as the library describes it (see the server's /observations/describe):
-// its problems, and the options it takes from the data of a fit; of the
-// pieces it names too (depends: what they are, read by the caller, which
-// its key takes)
-export function useObservationDescription(
-  project: string,
-  observation: Record<string, unknown> | undefined,
-  depends: unknown = null,
-) {
-  return useQuery({
-    queryKey: keys.view(
-      'observation-describe',
-      project,
-      JSON.stringify(observation ?? null),
-      JSON.stringify(depends),
-    ),
-    enabled: observation !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/observations/describe', {
-        signal,
-        body: { project, observation: observation ?? {} },
-      }),
-  });
-}
-
-// The same, once, of an observation by name or of its options: resolves to
-// what the library says of it
-export function useDescribeObservation(project: string) {
-  return useMutation({
-    mutationFn: (observation: string | Record<string, unknown>) =>
-      call('post', '/observations/describe', { body: { project, observation } }),
-  });
-}
-
-// A part that observations share (a PSF, an LSF or a noise) of options of
-// a piece of a project as the library describes it: its problems, and of
-// an LSF with no error, the units of its widths with their kinds (see the
-// server's /observations/parts/describe)
-export function usePartDescription(
-  project: string,
-  family: 'psf' | 'lsf' | 'noise',
-  part: Record<string, unknown> | undefined,
-) {
-  return useQuery({
-    queryKey: keys.view('part-describe', project, family, JSON.stringify(part ?? null)),
-    enabled: part !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/observations/parts/describe', {
-        signal,
-        body: { project, family, part: part ?? {} },
-      }),
   });
 }
 
@@ -256,45 +172,6 @@ export function useLensView(
 
 // A view of a lens (see useLensView)
 export type LensView = NonNullable<ReturnType<typeof useLensView>['data']>;
-
-// How an LSF is drawn (see the server's LSFRequest): on channels of a
-// width (null: of its own scale), of velocities (km/s) at the rest of a
-// line (e.g. '6562.8 Angstrom'; null: none, which its widths in a unit of
-// wavelength or frequency need), or of another unit (e.g. 'Angstrom', or
-// 'pix': channels; null: km/s), its widths in pixels and its Hanning
-// smoothing of channels of the data of a width (null: those it is drawn
-// on)
-export type LsfAt = {
-  step: number | null;
-  rest: string | null;
-  unit: string | null;
-  channel: number | null;
-};
-
-// An LSF of options of a block of a project drawn as given, with its width
-export function useLsfView(
-  project: string,
-  options: Record<string, unknown>,
-  at: LsfAt,
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: keys.view(
-      'lsf',
-      project,
-      JSON.stringify(options),
-      at.step ?? '',
-      at.rest ?? '',
-      at.unit ?? '',
-      at.channel ?? '',
-    ),
-    enabled,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/views/lsf', { signal, body: { project, options, ...at } }),
-  });
-}
 
 // A galaxy of options of a block of a project as the library describes it:
 // the parameters it has, and its problems; the last stays while the next
@@ -534,33 +411,3 @@ function setupDescriptionQuery(path: string, setup: Record<string, unknown> | un
 // The field of a render of a galaxy: its width and its centre (x, y;
 // arcsec, as the model measures positions)
 type GalaxyField = { width: number; centre: [number, number] };
-
-// The sampling of an observation of options of a piece of a project alone
-// (see the server's /observations/sampling): its field on the sky and its
-// channels, as far as the library can make it; the last stays while the
-// next comes
-export function useObservationSampling(
-  project: string,
-  observation: Record<string, unknown> | undefined,
-  depends: unknown = null,
-) {
-  return useQuery({
-    queryKey: keys.view(
-      'observation-sampling',
-      project,
-      JSON.stringify(observation ?? null),
-      JSON.stringify(depends),
-    ),
-    enabled: observation !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/observations/sampling', {
-        signal,
-        body: { project, observation: observation ?? {} },
-      }),
-  });
-}
-
-// The sampling of an observation (see useObservationSampling)
-export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSampling>['data']>;

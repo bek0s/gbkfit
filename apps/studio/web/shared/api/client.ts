@@ -57,14 +57,20 @@ type Args<O> = object extends Given<O> ? [given?: Given<O>] : [given: Given<O>];
 
 // An answer of arrays: what it says of them, and these by their names (views
 // of the bytes of the answer, not copies)
-interface Header {
+export interface Header {
   dtype: '<f4' | '<f8';
   arrays: ArrayEntry[];
 }
-interface Frame<H extends Header> {
+export interface Frame<H extends Header> {
   header: H;
   arrays: ReadonlyMap<string, H['dtype'] extends '<f8' ? Float64Array : Float32Array>;
 }
+
+// An array of an answer that has it, with its shape, as numpy has it
+export const arrayIn = <H extends Header>({ header, arrays }: Frame<H>, name: string) => ({
+  values: arrays.get(name)!,
+  shape: header.arrays.find((entry) => entry.name === name)!.shape,
+});
 
 type Content<O> = O extends { responses: infer R }
   ? {

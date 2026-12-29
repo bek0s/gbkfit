@@ -1,9 +1,10 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
-import type { Options } from '@/entities/library/schema';
+import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
-import { useLsfView } from '@/shared/api/queries';
-import { unitText } from '@/shared/lib/units';
+import { useLsfDrawing } from '@/entities/response/queries';
+import type { Draft } from '@/shared/api/contract';
+import { KMS, unitText } from '@/shared/lib/units';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { UnitMenu } from '@/shared/ui/field/UnitMenu';
@@ -21,19 +22,16 @@ import { Widths } from './Widths';
 // frequency, and the width of the channels, for those of channels. A calculator,
 // which changes nothing else.
 export function InVelocity({
-  project,
   name,
-  options,
+  lsf,
   units,
-  isKnown,
 }: {
-  project: string;
   name: string;
-  options: Options;
-  units: LsfUnits;
   // See LsfResolution
-  isKnown: boolean;
+  lsf: Draft | null;
+  units: LsfUnits;
 }) {
+  const project = useProjectPath();
   const [of, setOf] = useState<GridSource | null>(null);
   const grid = useGrid(project, 'lsf', of);
 
@@ -53,11 +51,8 @@ export function InVelocity({
   const rest = needsRest ? (of ? grid.rest : (settledRest ?? null)) : null;
   const channel = needsChannel ? (of ? widthOf(grid.step) : (settledChannel ?? null)) : null;
   const isReady = (!needsRest || rest !== null) && (!needsChannel || channel !== null);
-  const view = useLsfView(
-    project,
-    options,
-    { step: null, rest, unit: null, channel },
-    isReady && isKnown,
+  const view = useLsfDrawing(
+    lsf && isReady ? { ...lsf, rest, unit: KMS, data_channel_width: channel } : null,
   );
   const lacks = [
     ...(needsRest && rest === null ? ['no rest of a line'] : []),

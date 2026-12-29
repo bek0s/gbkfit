@@ -3,188 +3,104 @@ The sampling of an observation: its field, its slit or its regions on
 the sky, and its channels (see Sampling).
 """
 
-import dataclasses
 import math
 from typing import Any
 
 import numpy as np
-from pydantic import BaseModel
 
-from gbkfit.grid import Grid, SpectralAxis, sky_positions
+from gbkfit.grid import Grid, SpectralAxis, SpectralCoords, sky_positions
 from gbkfit.observation import (
     ObservationRegionMoments,
     ObservationRegionSpectra,
     ObservationSky,
     ObservationSlitSpectra,
 )
+from gbkfit_server.model import Model, Point
+
+from .axes import Channels, velocities_of
 
 
 __all__ = [
-    'Channels',
-    'ChannelsInfo',
-    'Field',
-    'FieldInfo',
-    'RegionMap',
-    'RegionMapInfo',
+    'NO_SAMPLING',
     'Sampling',
-    'SamplingInfo',
+    'SkyField',
     'Slit',
-    'SlitInfo',
     'channel_velocities',
     'channels_of',
     'field_of',
     'nregions_of',
-    'regions_of',
-    'slit_of'
+    'region_map',
+    'sampling_of'
 ]
 
 
-class FieldInfo(BaseModel):
+class SkyField(Model):
     """
-    The field of an observation on the sky (see Field): its centre (x,
-    y; arcsec, as the model measures positions, from its reference
-    pixel, which can be off the image), its width and height (arcsec),
-    the rotation of its pixels (degrees), and its pixels: how many
-    across and up, and their size (arcsec).
+    The field of an observation on the sky, as the model measures
+    positions: from the reference pixel of its grid, which can be off
+    the image.
     """
-    centre: tuple[float, float]
-    size: tuple[float, float]
-    rota: float
-    pixels: tuple[int, int]
-    step: tuple[float, float]
-
-
-class SlitInfo(BaseModel):
-    """
-    The slit of an observation on the sky (see Slit): its centre (x, y;
-    arcsec), its length and width (arcsec), and its position angle, the
-    way the positions along it increase (degrees).
-    """
-    centre: tuple[float, float]
-    length: float
+    centre: Point
+    """arcsec"""
     width: float
-    angle: float
+    """arcsec"""
+    height: float
+    """arcsec"""
+    rotation: float
+    """The position angle of its +y axis; degrees."""
+    nx: int
+    ny: int
+    pixel_scale: Point
+    """The size of its pixels; arcsec."""
 
 
-class RegionMapInfo(BaseModel):
-    """
-    The regions of an observation of data in regions over its field: a
-    map of it (its pixels across and up), and the region of each pixel
-    (x fastest; 0-based, -1: in none; the smallest of those that
-    overlap).
-    """
-    pixels: tuple[int, int]
-    region: list[int]
+class Slit(Model):
+    """The slit of an observation on the sky."""
+    centre: Point
+    """arcsec, as the model measures positions."""
+    length: float
+    """arcsec"""
+    width: float
+    """arcsec"""
+    position_angle: float
+    """The way that the positions along it increase; degrees."""
 
 
-class ChannelsInfo(BaseModel):
+class Sampling(Model):
     """
-    The channels of an observation: the velocities of the first and the
-    last (km/s), their width (km/s) and their number.
+    What an observation samples; null: it has none, or it is not known
+    (e.g. of an observation with an error).
     """
-    first: float
-    last: float
-    step: float
-    size: int
-
-
-class SamplingInfo(BaseModel):
-    """
-    The sampling of an observation alone, as far as the library can make
-    it (null for what it has not, or cannot be made): its field on the
-    sky, its channels, its slit, and its regions and their number (of
-    those of a setup, no slit and no map of the regions).
-    """
-    field: FieldInfo | None
-    channels: ChannelsInfo | None
-    slit: SlitInfo | None
-    regions: RegionMapInfo | None
+    field: SkyField | None
+    channels: Channels | None
+    slit: Slit | None
     nregions: int | None
+    """The number of its regions."""
 
 
-@dataclasses.dataclass
-class Field:
-    """
-    The field of an observation on the sky: its centre (x, y; arcsec, as
-    the model measures positions: from the reference pixel of its grid,
-    see sky_positions; not that pixel itself, which can be off the
-    image), its width and height (arcsec), the rotation of its pixels on
-    the sky (degrees; see Coords.rota), and its pixels: how many across
-    and up, and their size (arcsec).
-    """
-    centre: tuple[float, float]
-    size: tuple[float, float]
-    rota: float
-    pixels: tuple[int, int]
-    step: tuple[float, float]
-
-
-@dataclasses.dataclass
-class Slit:
-    """
-    The slit of an observation on the sky: its centre (x, y; arcsec, as
-    the model measures positions, see Field), its length and its width
-    (arcsec), and its position angle, the way the positions along it
-    increase (degrees).
-    """
-    centre: tuple[float, float]
-    length: float
-    width: float
-    angle: float
-
-
-@dataclasses.dataclass
-class RegionMap:
-    """
-    The regions of an observation of data in regions over its field: a
-    map of it of so many pixels across and up, and the region of each
-    (x fastest; -1: in none).
-    """
-    pixels: tuple[int, int]
-    region: list[int]
-
-
-@dataclasses.dataclass
-class Channels:
-    """
-    The channels of an observation: the velocities of the first and of
-    the last (km/s, in the convention of its spectral axis), their width
-    (km/s) and their number.
-    """
-    first: float
-    last: float
-    step: float
-    size: int
-
-
-@dataclasses.dataclass
-class Sampling:
-    """
-    The sampling of an observation, as far as it is known (None for what
-    it has not, or what cannot be known, e.g. of an observation with a
-    problem): its field on the sky (of a grid of pixels on the sky), its
-    channels, its slit, and its regions and their number.
-    """
-    field: Field | None = None
-    channels: Channels | None = None
-    slit: Slit | None = None
-    regions: RegionMap | None = None
-    nregions: int | None = None
-
+# That of an observation that cannot be made
+NO_SAMPLING = Sampling(field=None, channels=None, slit=None, nregions=None)
 
 # The pixels across a map of apertures, about: fine enough for the shape
-# of a fibre of a few pixels of the observation (see RegionMap)
+# of a fibre of a few pixels of the observation (see region_map)
 _MAP_PIXELS = 256
 
 # The observations of data in regions
 _IN_REGIONS = (ObservationRegionMoments, ObservationRegionSpectra)
 
 
-def field_of(observation: Any) -> Field | None:
+def sampling_of(observation: Any) -> Sampling:
+    """Return what an observation samples."""
+    return Sampling(
+        field=field_of(observation), channels=channels_of(observation),
+        slit=_slit_of(observation), nregions=nregions_of(observation))
+
+
+def field_of(observation: Any) -> SkyField | None:
     """
-    Return the field of an observation on the sky (see Field): of its
-    grid of pixels on the sky, if it has one whose first two axes are x
-    and y; else None.
+    Return the field of an observation on the sky: of its grid of pixels
+    on the sky, if it has one whose first two axes are x and y; else
+    None.
     """
     if not isinstance(observation, ObservationSky):
         return None
@@ -199,14 +115,15 @@ def field_of(observation: Any) -> Field | None:
     centre = (float(x[0, 0] + x[-1, -1]) / 2, float(y[0, 0] + y[-1, -1]) / 2)
     nx, ny = grid.size[:2]
     step = (abs(float(grid.coords.step[0])), abs(float(grid.coords.step[1])))
-    return Field(
-        centre, (nx * step[0], ny * step[1]), float(grid.coords.rota),
-        (int(nx), int(ny)), step)
+    return SkyField(
+        centre=centre, width=nx * step[0], height=ny * step[1],
+        rotation=float(grid.coords.rota), nx=int(nx), ny=int(ny),
+        pixel_scale=step)
 
 
 def channels_of(observation: Any) -> Channels | None:
     """
-    Return the channels of an observation (see Channels), if it has a
+    Return the channels of an observation, of velocities, if it has a
     spectral axis of a known number of them; else None.
     """
     spectral = observation.spectral() \
@@ -216,8 +133,12 @@ def channels_of(observation: Any) -> Channels | None:
     velocities, step = channel_velocities(spectral), spectral.step()
     if velocities is None or step is None:
         return None
+    known = SpectralCoords(
+        spectral.rest(), spectral.medium(), spectral.convention(),
+        spectral.frame())
     return Channels(
-        float(velocities[0]), float(velocities[-1]), step, len(velocities))
+        **dict(velocities_of(known)), first=float(velocities[0]),
+        last=float(velocities[-1]), width=step, nchannels=len(velocities))
 
 
 def channel_velocities(axis: SpectralAxis) -> np.ndarray | None:
@@ -241,8 +162,8 @@ def nregions_of(observation: Any) -> int | None:
         if isinstance(observation, _IN_REGIONS) else None
 
 
-def slit_of(observation: Any) -> Slit | None:
-    """Return the slit of an observation (see Slit), if it has one."""
+def _slit_of(observation: Any) -> Slit | None:
+    """Return the slit of an observation, if it has one."""
     if not isinstance(observation, ObservationSlitSpectra):
         return None
     size, coords = observation.grid().size[0], observation.grid().coords
@@ -251,21 +172,21 @@ def slit_of(observation: Any) -> Slit | None:
     angle = np.radians(observation.slit_pa())
     # From north through east, x to the west
     return Slit(
-        (float(-np.sin(angle)) * middle, float(np.cos(angle)) * middle),
-        size * abs(step), float(observation.slit_width()),
-        float(observation.slit_pa()))
+        centre=(
+            float(-np.sin(angle)) * middle, float(np.cos(angle)) * middle),
+        length=size * abs(step), width=float(observation.slit_width()),
+        position_angle=float(observation.slit_pa()))
 
 
-def regions_of(observation: Any) -> RegionMap | None:
+def region_map(observation: Any) -> np.ndarray:
     """
-    Return the regions of an observation of data in regions, on a map of
-    its field (see RegionMap), None of the others: bins on their pixels,
-    apertures on finer ones. A pixel is in the region that covers at
-    least half of it, the smallest of those that overlap; a region too
-    small for that has the pixel that it covers the most.
+    Return the region of each pixel of a map of the field of an
+    observation of data in regions (ny, nx; 0-based, -1: in none; see
+    nregions_of): bins on their pixels, apertures on finer ones. A
+    pixel is in the region that covers at least half of it, the smallest
+    of those that overlap; a region too small for that has the pixel
+    that it covers the most.
     """
-    if not isinstance(observation, _IN_REGIONS):
-        return None
     regions, grid = observation.regions(), observation.grid().spatial()
     if regions.grid() is None:
         grid = _finer(grid, max(1, _MAP_PIXELS // max(grid.size)))
@@ -276,7 +197,7 @@ def regions_of(observation: Any) -> RegionMap | None:
         row = slice(weights.indptr[i], weights.indptr[i + 1])
         pixels, covered = weights.indices[row], weights.data[row]
         region[pixels[covered >= min(0.5, covered.max(initial=0))]] = i
-    return RegionMap((int(grid.size[0]), int(grid.size[1])), region.tolist())
+    return region.reshape(grid.size[1], grid.size[0])
 
 
 def _finer(grid: Grid, factor: int) -> Grid:

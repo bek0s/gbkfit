@@ -34,6 +34,15 @@ def described(client, kind, content, **more):
     return response.json()
 
 
+def rendered(client, kind, content, **more):
+    """
+    Return the answer to a client of the API that draws a piece of the
+    project 'study', of its options (or its name).
+    """
+    return client.post(f'/api/v1/renders/{kind}', json=dict(
+        project='study', content=content) | more)
+
+
 def names_in(project, folder):
     """Return the names of the pieces of a folder, of a project."""
     return [

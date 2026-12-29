@@ -1,4 +1,8 @@
-"""The routes of the renders, each in a worker (see RenderPool)."""
+"""
+The routes of pictures and curves of options. Those that evaluate a
+model work in a worker (see RenderPool), are cancelled if the client
+goes away, and once they run long can be stopped by anyone.
+"""
 
 from typing import Annotated
 
@@ -6,6 +10,7 @@ from fastapi import APIRouter, Path, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
+from gbkfit_server.describe.observations import Regions
 from gbkfit_server.processes.arrays import encode_arrays
 from gbkfit_server.rendering.extra import GalaxyExtraInfo, GalaxyExtraRequest
 from gbkfit_server.rendering.fit_curves import (
@@ -18,6 +23,15 @@ from gbkfit_server.rendering.volume import (
     GalaxyVolumeInfo,
     GalaxyVolumeRequest,
 )
+from gbkfit_server.views.instruments import (
+    LSFRequest,
+    LSFView,
+    PSFRequest,
+    PSFView,
+    view_lsf,
+    view_psf,
+)
+from gbkfit_server.workspace.drafts import ObservationDraft
 
 
 __all__ = [
@@ -107,6 +121,35 @@ async def view_setup_curves(
     """
     curves = await server.renders.render(request, gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
+
+
+@router.post(
+    '/renders/psf', response_class=ArraysResponse,
+    responses=arrays_of(PSFView))
+def render_psf(server: ServerDep, body: PSFRequest) -> ArraysResponse:
+    """
+    Draw a PSF, on pixels of a size or of its own scale, with the solid
+    angle of its beam and its widths.
+    """
+    return ArraysResponse(encode_arrays(*view_psf(server.workspace, body)))
+
+
+@router.post('/renders/lsf')
+def render_lsf(server: ServerDep, body: LSFRequest) -> LSFView:
+    """
+    Draw an LSF, on channels of a width or of its own scale, with its
+    width.
+    """
+    return view_lsf(server.workspace, body)
+
+
+@router.post(
+    '/renders/regions', response_class=ArraysResponse,
+    responses=arrays_of(Regions))
+def render_regions(
+        server: ServerDep, body: ObservationDraft) -> ArraysResponse:
+    """Draw the regions of an observation of data in regions."""
+    return ArraysResponse(encode_arrays(*server.descriptions.regions(body)))
 
 
 @router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)

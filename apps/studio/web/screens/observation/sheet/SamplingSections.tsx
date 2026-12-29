@@ -9,7 +9,7 @@ import {
 import { useOptionsScope } from '@/features/options/context';
 import { FROM_DATA } from '@/features/options/option';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
-import type { ObservationSampling } from '@/shared/api/queries';
+import type { Sampling, SkyField } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Section } from '@/shared/ui/sheet/Section';
@@ -35,7 +35,7 @@ export function SamplingSections({
   options: Options;
   // The schema of its kind
   member: Schema;
-  sampling: ObservationSampling | undefined;
+  sampling: Sampling | undefined;
   onChange: (options: Options) => void;
   datasets: NamedDataset[];
   onCopy: (dataset: string) => void;
@@ -133,22 +133,23 @@ const CopyField = ({ children }: { children: ReactNode }) => (
 
 // The field and the velocities of a sampling, e.g. '684″, 200 to 656 km/s'; of one
 // that is from the data, its channels, which no row says
-function samplingText(sampling: ObservationSampling | undefined, isFromData: boolean): string {
+function samplingText(sampling: Sampling | undefined, isFromData: boolean): string {
   const { field = null, channels = null } = sampling ?? {};
   const parts = isFromData
     ? [
         FROM_DATA.toLowerCase(),
-        channels && `${channels.size} channels of ${readable(Math.abs(channels.step), 3)} km/s`,
+        channels &&
+          `${channels.nchannels} channels of ${readable(Math.abs(channels.width), 3)} km/s`,
       ]
     : [
-        field && sizeText(field.size),
+        field && sizeText(field),
         channels && `${readable(channels.first, 4)} to ${readable(channels.last, 4)} km/s`,
       ];
   return parts.filter(Boolean).join(', ');
 }
 
 // The size of a field, one number if it is a square
-function sizeText([width, height]: number[]): string {
+function sizeText({ width, height }: SkyField): string {
   const isSquare = Math.abs(width - height) < 1e-6 * width;
   return `${readable(width, 3)}″${isSquare ? '' : ` × ${readable(height, 3)}″`}`;
 }

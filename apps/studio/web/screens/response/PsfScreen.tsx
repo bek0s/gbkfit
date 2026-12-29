@@ -1,4 +1,4 @@
-import { usePsfView } from '@/shared/api/queries';
+import { usePsfDrawing } from '@/entities/response/queries';
 import { pairOf } from './drawnOn';
 import { PsfFigure } from './PsfFigure';
 import { PsfResolution } from './PsfResolution';
@@ -7,23 +7,16 @@ import { useResponse } from './useResponse';
 
 export function PsfScreen({ name }: { name: string }) {
   const response = useResponse('psf', name);
-  const { project, drawn, grid, step } = response;
-  const psf = usePsfView(project, drawn ?? {}, pairOf(step), drawn !== undefined).data;
+  const { draft, grid, step } = response;
+  const asked = draft && { ...draft, pixel_scale: pairOf(step) };
+  const psf = usePsfDrawing(asked).data;
   return (
     <ResponseScreen
       response={response}
-      used={psf?.step ?? null}
+      used={psf?.pixel_scale ?? null}
       unit="″"
-      figure={(options, scale) => (
-        <PsfFigure
-          project={project}
-          options={options}
-          step={step}
-          scale={scale}
-          problem={grid.problem}
-        />
-      )}
-      resolution={(options) => <PsfResolution project={project} options={options} step={step} />}
+      figure={(_, scale) => <PsfFigure asked={asked} scale={scale} problem={grid.problem} />}
+      resolution={() => <PsfResolution psf={psf} />}
     />
   );
 }

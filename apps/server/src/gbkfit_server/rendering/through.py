@@ -259,8 +259,8 @@ def _shift_into(
     width = field_width(largest_radius(galaxy))
     x, y = (theirs - own for theirs, own in zip(
         field.centre, centre, strict=True))
-    is_seen = abs(x) < (field.size[0] + width) / 2 \
-        and abs(y) < (field.size[1] + width) / 2
+    is_seen = abs(x) < (field.width + width) / 2 \
+        and abs(y) < (field.height + width) / 2
     return (0, 0) if is_seen else (x, y)
 
 

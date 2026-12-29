@@ -21,7 +21,6 @@ import { regionName } from '@/entities/observation/regions';
 import { slitSpectra } from '@/entities/observation/slit';
 import { seesLines } from '@/entities/observation/testGalaxy';
 import { LinePick } from '@/features/viewers/LinePick';
-import type { ObservationSampling } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { nextField } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -55,7 +54,7 @@ import {
 } from './useObservedGalaxy';
 import { useObservedMap } from './useObservedMap';
 import { useObservedSpectra } from './useObservedSpectra';
-import { useSampled, type Sampled } from './useSampled';
+import { useSampled, type Sampled, type SampledObservation } from './useSampled';
 import { useSpectrumShown } from './useSpectrumShown';
 
 export function ObservationPicture({
@@ -63,7 +62,7 @@ export function ObservationPicture({
   options,
   kindTitle,
   canDraw,
-  sampling,
+  observation,
   pair,
   unsampled,
   hasPsf,
@@ -80,7 +79,7 @@ export function ObservationPicture({
   kindTitle: string;
   // Whether none of its problems is an error; null: not known yet
   canDraw: boolean | null;
-  sampling: ObservationSampling | undefined;
+  observation: SampledObservation;
   // Of one that takes its sampling from the data of a fit: the dataset it is drawn
   // on, and the fit that pairs them; or why it has none
   pair: Pair | null;
@@ -101,7 +100,7 @@ export function ObservationPicture({
   const isSlit = type === 'slit_spectra';
   // An image, of light alone
   const isImage = type === 'pixel_brightness';
-  const sampled = useSampled(sampling);
+  const { sampled, isReading } = useSampled(observation);
   const { field, slit, inRegions } = sampled;
   const fieldWidth = widthOf(field);
 
@@ -198,7 +197,7 @@ export function ObservationPicture({
 
   if (!isDrawn(type)) return <NoPicture title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
   if (!seen && (!couldDraw || !field))
-    return couldDraw && sampling === undefined ? (
+    return couldDraw && isReading ? (
       <NoPicture title="Reading the observation…" />
     ) : (
       <NothingToDraw unsampled={unsampled} />

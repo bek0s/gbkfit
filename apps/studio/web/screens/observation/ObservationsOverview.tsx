@@ -13,12 +13,14 @@
 import { useMemo, type ReactNode } from 'react';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
-import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
+import { noiseOf, objectAt, pairOf } from '@/entities/observation/observationOptions';
+import { useNoiseDescription, useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
+import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import {
   BlockLink,
   BlockRow,
@@ -33,16 +35,10 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { FROM_DATA } from '@/features/options/option';
-import {
-  useLsfView,
-  useObservationDescription,
-  useObservationSampling,
-  usePartDescription,
-  usePsfView,
-  type LsfAt,
-} from '@/shared/api/queries';
+import type { LsfDescription, PsfDescription } from '@/shared/api/contract';
+import type { Problem } from '@/shared/lib/problems';
 import { inSentence, significant } from '@/shared/lib/format';
-import { hasError } from '@/shared/lib/problems';
+import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -140,15 +136,10 @@ export function ObservationsOverview() {
           names={names}
           none={`No ${inSentence(tab.title)} yet`}
         >
-          {(row) => (
-            <PartRow
-              project={project}
-              folder={folder}
-              defs={defs}
-              modified={modifiedOf(row.name)}
-              {...row}
-            />
-          )}
+          {(row) => {
+            const Row = PART_ROWS[folder];
+            return <Row project={project} defs={defs} modified={modifiedOf(row.name)} {...row} />;
+          }}
         </BlockTable>
       )}
     </ScreenFrame>
@@ -181,9 +172,7 @@ function ObservationRow({
   const named = (folder: string, value: unknown) =>
     typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
 
-  // (its PSF, LSF and noise: of the project, or given in place; its LSF at
-  // the rest of the observation, which its widths of wavelength or
-  // frequency need, and of its channels, which those in channels do)
+  // (its PSF, LSF and noise: of the project, or given in place)
   const instrument = options ? objectAt(options, 'instrument') : {};
   const psfPiece = usePiece(project, 'psfs', named('psfs', instrument.psf)).data?.content;
   const lsfPiece = usePiece(project, 'lsfs', named('lsfs', instrument.lsf)).data?.content;
@@ -191,14 +180,9 @@ function ObservationRow({
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   const noiseOptions = isObject(options?.noise) ? options.noise : noisePiece;
-  const pieceOptions = [psfPiece, lsfPiece, noisePiece];
-  const rest = textAt(objectAt(options ?? {}, 'spectral'), 'rest');
-  const channel = useObservationSampling(project, options, pieceOptions).data?.channels?.step;
-  const psf = usePartSize(project, 'psf', psfOptions);
-  const lsf = usePartSize(project, 'lsf', lsfOptions, {
-    rest,
-    channel: channel === undefined ? null : Math.abs(channel),
-  });
+  const described = useObservationDescription(options ? { project, content: options } : null);
+  const psf = psfSize(described.data?.psf);
+  const lsf = lsfSize(described.data?.lsf);
 
   const none = <NoValue reading={options === undefined} />;
   const kindTitle = options ? title('observation', options.type) : null;
@@ -222,7 +206,6 @@ function ObservationRow({
     named('lsfs', instrument.lsf) !== null,
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
-  const described = useObservationDescription(project, options, pieceOptions);
   const problems = problemsOf({ ...described, data: described.data?.problems });
   // (a size that it has not: that of the data of a fit, or none)
   const unsized = (key: string) =>
@@ -254,14 +237,14 @@ function ObservationRow({
         value={instrument.psf}
         exists={named('psfs', instrument.psf) !== null}
         text={psfText ?? none}
-        tip={hasError(problems) ? null : psf.error}
+        tip={psf.error}
       />
       <PartCell
         folder="lsfs"
         value={instrument.lsf}
         exists={named('lsfs', instrument.lsf) !== null}
         text={lsfText ?? none}
-        tip={hasError(problems) ? null : lsf.error}
+        tip={lsf.error}
       />
       <PartCell
         folder="noise"
@@ -319,30 +302,88 @@ function partText(
 // ---------------------------------------------------------------------------
 // The shared parts: PSFs, LSFs and noise
 
-// (modified: when its file last changed, ISO 8601; null: not known)
+interface PartRowProps extends TableRow {
+  project: string;
+  defs: Defs | undefined;
+  // When its file last changed (ISO 8601; null: not known)
+  modified: string | null;
+}
+
+function PsfRow(props: PartRowProps) {
+  const options = usePiece(props.project, 'psfs', props.name).data?.content;
+  const described = usePsfDescription(
+    options ? { project: props.project, content: options } : null,
+  );
+  return (
+    <PartRow
+      {...props}
+      folder="psfs"
+      family="psf"
+      options={options}
+      size={psfSize(described.data)}
+      problems={problemsOf({ ...described, data: described.data?.problems })}
+    />
+  );
+}
+
+// (its width as its options give it: at no rest, which one of wavelength or
+// frequency needs)
+function LsfRow(props: PartRowProps) {
+  const options = usePiece(props.project, 'lsfs', props.name).data?.content;
+  const described = useLsfDescription(
+    options ? { project: props.project, content: options } : null,
+  );
+  return (
+    <PartRow
+      {...props}
+      folder="lsfs"
+      family="lsf"
+      options={options}
+      size={lsfSize(described.data)}
+      problems={problemsOf({ ...described, data: described.data?.problems })}
+    />
+  );
+}
+
+function NoiseRow(props: PartRowProps) {
+  const options = usePiece(props.project, 'noise', props.name).data?.content;
+  const described = useNoiseDescription(
+    options ? { project: props.project, content: options } : null,
+  );
+  return (
+    <PartRow
+      {...props}
+      folder="noise"
+      family="noise"
+      options={options}
+      size={noiseLevel(options)}
+      problems={problemsOf({ ...described, data: described.data?.problems })}
+    />
+  );
+}
+
+const PART_ROWS = { psfs: PsfRow, lsfs: LsfRow, noise: NoiseRow };
+
 function PartRow({
   project,
   folder,
+  family,
   name,
   defs,
   modified,
   focus,
   onValues,
+  options,
+  size,
+  problems,
 }: {
-  project: string;
   folder: Exclude<Folder, 'observations'>;
-  defs: Defs | undefined;
-  modified: string | null;
-} & TableRow) {
-  const options = usePiece(project, folder, name).data?.content;
-  const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
-  // (of an LSF, as its widths give it: at no rest, which those of
-  // wavelength or frequency cannot be drawn at)
-  const drawn = usePartSize(project, family === 'noise' ? null : family, options);
-  const size = family === 'noise' ? noiseLevel(options) : drawn;
+  family: 'psf' | 'lsf' | 'noise';
+  options: Options | undefined;
+  size: Size;
+  problems: readonly Problem[];
+} & PartRowProps) {
   const none = <NoValue reading={options === undefined} />;
-  const described = usePartDescription(project, family, options);
-  const problems = problemsOf({ ...described, data: described.data?.problems });
   const kindTitle =
     options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
   const time = timeOf(modified);
@@ -354,9 +395,7 @@ function PartRow({
   return (
     <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
       <td>{kindTitle ?? none}</td>
-      <NumberCell title={(!hasError(problems) && size.error) || undefined}>
-        {size.text ?? none}
-      </NumberCell>
+      <NumberCell title={size.error ?? undefined}>{size.text ?? none}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );
@@ -374,49 +413,26 @@ interface Size {
   error: string | null;
 }
 
-// The size of a PSF or an LSF of its options (none: not read yet; of a
-// family of none, nothing), as the server draws it: of a PSF, its FWHM
-// (arcsec: one number if round, else its axes; it sorts by the FWHM of
-// its area); of an LSF, its FWHM in the unit of its axis (at a rest and
-// of channels of a width, if given)
-function usePartSize(
-  project: string,
-  family: 'psf' | 'lsf' | null,
-  options: Options | undefined,
-  at: Pick<LsfAt, 'rest' | 'channel'> = { rest: null, channel: null },
-): Size {
-  const drawable = options !== undefined && typeof options.type === 'string';
-  const psf = usePsfView(project, options ?? {}, null, drawable && family === 'psf');
-  const lsf = useLsfView(
-    project,
-    options ?? {},
-    { ...at, step: null, unit: null },
-    drawable && family === 'lsf',
-  );
-  if (family === 'psf' && drawable) {
-    const [major, minor] = psf.data?.axes ?? [];
-    if (typeof major === 'number' && typeof minor === 'number') {
-      const round = Math.abs(major - minor) <= 0.01 * major;
-      return {
-        text: round
-          ? `${significant(major, 3)}″`
-          : `${significant(major, 3)}″ × ${significant(minor, 3)}″`,
-        value: Math.sqrt(major * minor),
-        error: null,
-      };
-    }
-    return { text: null, value: null, error: psf.error?.message ?? null };
-  }
-  if (family === 'lsf' && drawable) {
-    const fwhm = lsf.data?.fwhm;
-    if (typeof fwhm === 'number')
-      return { text: `${significant(fwhm, 3)} ${lsf.data?.unit}`, value: fwhm, error: null };
-    return { text: null, value: null, error: lsf.error?.message ?? null };
-  }
-  return NO_SIZE;
+const NO_SIZE: Size = { text: null, value: null, error: null };
+
+// The FWHM of a PSF (arcsec: one number if it is round, else those of its
+// axes; it sorts by the FWHM of its area)
+function psfSize(psf: PsfDescription | null | undefined): Size {
+  if (!psf?.width) return { ...NO_SIZE, error: psf?.width_problem ?? null };
+  const { fwhm_major: major, fwhm_minor: minor } = psf.width;
+  const isRound = Math.abs(major - minor) <= 0.01 * major;
+  return {
+    text: `${significant(major, 3)}″${isRound ? '' : ` × ${significant(minor, 3)}″`}`,
+    value: Math.sqrt(major * minor),
+    error: null,
+  };
 }
 
-const NO_SIZE: Size = { text: null, value: null, error: null };
+function lsfSize(lsf: LsfDescription | null | undefined): Size {
+  if (!lsf?.fwhm) return { ...NO_SIZE, error: lsf?.fwhm_problem ?? null };
+  const { value, unit } = lsf.fwhm;
+  return { text: `${significant(value, 3)} ${unitText(unit)}`, value, error: null };
+}
 
 // The level of a noise of its options: the dispersion it is of, or that it
 // is of an error map

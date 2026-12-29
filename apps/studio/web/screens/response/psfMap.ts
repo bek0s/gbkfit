@@ -1,6 +1,6 @@
 // The map of a PSF as it is shown: a square of the sky about its centre, and what
 // is drawn on it.
-import type { PsfViewInfo } from '@/shared/api/contract';
+import type { PsfDrawing } from '@/entities/response/queries';
 import { contourPath } from '@/shared/lib/contour';
 import type { Region } from '@/shared/map/pixels';
 import { ticks } from '@/shared/plot/ticks';
@@ -22,16 +22,20 @@ export interface PsfMap {
   half: string;
 }
 
-export function psfMapOf({ values: rows, step }: PsfViewInfo, scale: Scale): PsfMap {
-  const [ny, nx] = [rows.length, rows[0]?.length ?? 0];
-  const flat = rows.flat();
+export function psfMapOf(
+  { values, shape, pixel_scale: step }: Pick<PsfDrawing, 'values' | 'shape' | 'pixel_scale'>,
+  scale: Scale,
+): PsfMap {
+  const [ny, nx] = shape;
+  const flat = Array.from(values);
+  const rows = Array.from({ length: ny }, (_, y) => flat.slice(y * nx, (y + 1) * nx));
   // Not Math.max(...flat), which overflows the stack on a large map
   const peak = flat.reduce((a, b) => Math.max(a, b), -Infinity);
   const centre: Pixel = [Math.floor(nx / 2), Math.floor(ny / 2)];
   return {
     rows,
     values: Float32Array.from(scaled(flat, peak, scale)),
-    shape: [ny, nx],
+    shape,
     peak,
     centre,
     step,

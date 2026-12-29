@@ -1,9 +1,6 @@
-// The slit of an observation (as the server's /observations/sampling says
-// it) in its picture (see ObservationPicture): the way along it on the
-// sky, the positions of its spectra, and its lines.
-import type { ObservationSampling } from '@/shared/api/queries';
-
-type Slit = NonNullable<ObservationSampling['slit']>;
+// The slit of an observation in its picture (see ObservationPicture): the
+// way along it on the sky, the positions of its spectra, and its lines.
+import type { Slit } from '@/shared/api/contract';
 
 // The spectra along a slit: a row of the positions (arcsec along it) for
 // each channel (km/s)
@@ -16,7 +13,7 @@ export interface SlitSpectra {
 
 // The way the positions along a slit increase, on the sky (x to the west, y
 // to the north)
-function wayOf({ angle }: Slit): [number, number] {
+function wayOf({ position_angle: angle }: Slit): [number, number] {
   return [-Math.sin((angle * Math.PI) / 180), Math.cos((angle * Math.PI) / 180)];
 }
 

@@ -82,28 +82,26 @@ def test_a_project_gives_the_datasets_of_its_observations(client, root):
 
 
 def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
+    def sampling(dataset='map', **type_):
+        return client.post('/api/v1/descriptions/dataset-sampling', json=dict(
+            project='study', dataset=dataset) | type_)
     write_data(root)
-    given = client.post('/api/v1/observations/of-dataset', json=dict(
-        project='study', type='pixel_brightness', dataset='map')).json()
+    given = sampling(type='pixel_brightness').json()
     assert given['sampling']['size'] == [6, 5]
     assert given['sampling']['step'] == pytest.approx([1, 1])
-    assert given['psf'] is None and 'no beam' in given['psf_note']
+    assert given['psf'] is None and 'no beam' in given['psf_problem']
     # The kind of observations of such data, by default
-    assert given == client.post('/api/v1/observations/of-dataset', json=dict(
-        project='study', dataset='map')).json()
+    assert given == sampling().json()
     assert given['type'] == 'pixel_brightness'
     # A beam in the header: the Gaussian of it
     with fits.open(pathlib.Path(root, 'study/data/map.fits'), 'update') \
             as hdus:
         hdus[0].header.update(BMAJ=3 / 3600, BMIN=2 / 3600, BPA=20)
-    given = client.post('/api/v1/observations/of-dataset', json=dict(
-        project='study', type='pixel_brightness', dataset='map')).json()
+    given = sampling(type='pixel_brightness').json()
     assert given['psf'] == dict(
         type='gauss', bmaj=pytest.approx(3), bmin=pytest.approx(2),
         bpa=pytest.approx(20))
     # Data of another kind, or none, are refused
     for type_, dataset in (('pixel_spectra', 'map'), (
             'pixel_brightness', 'nosuch')):
-        response = client.post('/api/v1/observations/of-dataset', json=dict(
-            project='study', type=type_, dataset=dataset))
-        assert response.status_code in (404, 422)
+        assert sampling(dataset, type=type_).status_code == 422

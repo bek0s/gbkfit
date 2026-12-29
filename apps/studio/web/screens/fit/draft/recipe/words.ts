@@ -1,10 +1,8 @@
 // What the library says of the observations of a recipe, in a few words.
+import type { Sampling } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import type { SetupDescription } from './context';
-
-// The sampling of an observation as the fit makes it: that of its data, if it has any
-type Sampling = SetupDescription['observations'][number];
 
 // The errors of the data of an observation as the fit counts them, of each item
 type DataErrors = NonNullable<SetupDescription['errors'][number]>;
@@ -18,10 +16,10 @@ export function gridText({
 }: Pick<Sampling, 'field' | 'channels' | 'nregions'>): string {
   const regions = nregions !== null && `${nregions} region${nregions === 1 ? '' : 's'}`;
   const pixels =
-    field && `${field.pixels[0]} × ${field.pixels[1]} px of ${significant(field.step[0], 3)}″`;
+    field && `${field.nx} × ${field.ny} px of ${significant(field.pixel_scale[0], 3)}″`;
   return [
     regions || pixels,
-    channels && `${channels.size} × ${significant(Math.abs(channels.step), 3)} km/s`,
+    channels && `${channels.nchannels} × ${significant(Math.abs(channels.width), 3)} km/s`,
   ]
     .filter(Boolean)
     .join(', ');

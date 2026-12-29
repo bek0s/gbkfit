@@ -1,6 +1,7 @@
 // What the units of the widths of an LSF tell of it: the axis it is drawn along,
 // and what its widths need to be in km/s.
-import type { WidthInfo } from '@/shared/api/contract';
+import type { WidthUnit } from '@/shared/api/contract';
+import { KMS } from '@/shared/lib/units';
 
 // The kinds of units, as the library names them: those whose widths span km/s by
 // the rest of a line, those of velocities, and those of the channels of the data
@@ -24,7 +25,7 @@ export interface LsfUnits {
 // Until the library has described it
 export const NOT_KNOWN: LsfUnits = { own: null, rest: null, areOfChannels: false, given: [] };
 
-export function unitsOf(widths: WidthInfo[], unitsByKind: Record<string, string[]>): LsfUnits {
+export function unitsOf(widths: WidthUnit[], unitsByKind: Record<string, string[]>): LsfUnits {
   const byRest = widths.filter(({ kind }) => BY_REST.includes(kind ?? ''));
   const kinds = BY_REST.filter((kind) => byRest.some((width) => width.kind === kind));
   return {
@@ -43,10 +44,10 @@ export function unitsOf(widths: WidthInfo[], unitsByKind: Record<string, string[
 
 // The first of its widths, or channels if they are all in pixels, or km/s if it
 // has none, e.g. a point
-function ownOf(widths: WidthInfo[]): string | null {
+function ownOf(widths: WidthUnit[]): string | null {
   const given = widths.filter(({ kind }) => kind !== PIXELS);
-  if (given.length === 0) return widths.length > 0 ? 'pix' : 'km/s';
+  if (given.length === 0) return widths.length > 0 ? 'pix' : KMS;
   const [{ kind, unit }] = given;
   if (given.some((width) => width.kind !== kind)) return null;
-  return kind === VELOCITY ? 'km/s' : unit;
+  return kind === VELOCITY ? KMS : unit;
 }

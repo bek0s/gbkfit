@@ -1,9 +1,11 @@
-// What the server makes of the datasets of a project.
-import { useMutation, useQuery } from '@tanstack/react-query';
+// What the server makes of the datasets of a project: what they give an observation,
+// and their pictures.
+import { useQuery } from '@tanstack/react-query';
 import { ofData, useViews } from '@/entities/evaluation/queries';
 import { useProject } from '@/entities/project/queries';
 import { call } from '@/shared/api/client';
-import type { DataFileSource } from '@/shared/api/contract';
+import type { DataFileSource, DatasetSamplingRequest } from '@/shared/api/contract';
+import { draftQuery } from '@/shared/api/drafts';
 import { keys } from '@/shared/api/queries';
 
 // A dataset of a project drawn small (see the server's /datasets/picture):
@@ -37,39 +39,14 @@ export function useDatasetPicture(
   });
 }
 
-// What a dataset of a project gives an observation of a type (none: of
-// that of such data), to copy into it (see the server's
-// /observations/of-dataset): that type, the options of its sampling, and
-// the Gaussian of its beam, if it has one
-interface DatasetGivesAsked {
-  project: string;
-  dataset: string;
-  type?: string;
-}
+/** What a dataset gives an observation of a type (none: of that of such data). */
+export const datasetSamplingQuery = (asked: DatasetSamplingRequest | null) => ({
+  ...draftQuery('/descriptions/dataset-sampling', asked),
+  placeholderData: undefined,
+});
 
-export function useDatasetGives() {
-  return useMutation({
-    mutationFn: ({ project, dataset, type }: DatasetGivesAsked) =>
-      call('post', '/observations/of-dataset', { body: { project, dataset, type } }),
-  });
-}
-
-// The same, as a dataset is (read anew as it is saved, by its time, as its
-// project gives it; none: nothing)
-export function useGivenByDataset(project: string, dataset: string | null, type: string) {
-  const saved = useProject(project).data?.pieceOf('datasets', dataset ?? '')?.modified ?? '';
-  return useQuery({
-    queryKey: keys.view('dataset-gives', project, dataset ?? '', type, saved),
-    enabled: dataset !== null,
-    retry: false,
-    staleTime: Infinity,
-    queryFn: ({ signal }) =>
-      call('post', '/observations/of-dataset', {
-        signal,
-        body: { project, dataset: dataset ?? '', type },
-      }),
-  });
-}
+export const useDatasetSampling = (asked: DatasetSamplingRequest | null) =>
+  useQuery(datasetSamplingQuery(asked));
 
 // The values of maps of files, in their order (undefined until read)
 export function useMapsOfFiles(maps: DataFileSource[]): (Float32Array | undefined)[] {

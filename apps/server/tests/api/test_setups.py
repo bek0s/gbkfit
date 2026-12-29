@@ -136,8 +136,8 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
     content['datasets'] = ['map']
     [observation] = client.post('/api/v1/setups/describe', json=dict(
         path=setup, setup=content)).json()['observations']
-    assert observation['field']['pixels'] == [6, 5]
-    assert observation['field']['step'] == pytest.approx([1, 1])
+    assert (observation['field']['nx'], observation['field']['ny']) == (6, 5)
+    assert observation['field']['pixel_scale'] == pytest.approx([1, 1])
     assert observation['channels'] is None
 
 

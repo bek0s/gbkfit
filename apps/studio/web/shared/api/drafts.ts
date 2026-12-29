@@ -6,7 +6,7 @@ import { call } from './client';
 import type { paths } from './contract';
 
 /** Those that are asked for by a value, not by a file that is sent. */
-type DraftPath = Extract<keyof paths, `/descriptions/${string}` | `/renders/${string}`> &
+export type DraftPath = Extract<keyof paths, `/descriptions/${string}` | `/renders/${string}`> &
   keyof {
     [P in keyof paths as paths[P] extends Asked<unknown> ? P : never]: true;
   };
@@ -15,7 +15,14 @@ interface Asked<Body> {
   post: { requestBody: { content: { 'application/json': Body } } };
 }
 
-type DraftBody<P extends DraftPath> = paths[P] extends Asked<infer Body> ? Body : never;
+export type DraftBody<P extends DraftPath> = paths[P] extends Asked<infer Body> ? Body : never;
+
+const KIND = 'draft';
+
+/** Whether a key of the cache is that of what is worked out of a draft. */
+export const isOfDraft = (
+  queryKey: readonly unknown[],
+): queryKey is readonly [string, DraftPath, { project?: string } | null] => queryKey[0] === KIND;
 
 /**
  * What the server works out by a path, of a body (null: of nothing). As the
@@ -23,7 +30,7 @@ type DraftBody<P extends DraftPath> = paths[P] extends Asked<infer Body> ? Body 
  */
 export const draftQuery = <P extends DraftPath>(path: P, body: DraftBody<P> | null) =>
   queryOptions({
-    queryKey: ['draft', path, body] as const,
+    queryKey: [KIND, path, body] as const,
     queryFn:
       body === null ? skipToken : ({ signal }) => call('post', path, { body, signal } as never),
     placeholderData: keepPreviousData,

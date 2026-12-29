@@ -1,26 +1,25 @@
 // The regions of an observation of data in regions (fibres, apertures or
 // bins), as its picture shows them (see ObservationPicture): the region
-// of each pixel of a map of its field (as the server's
-// /observations/sampling says it: 0-based, -1 in none; x fastest), what
-// each region sees, on its pixels, and the lines about them.
-import type { ObservationSampling } from '@/shared/api/queries';
+// of each pixel of a map of its field, what each region sees, on its
+// pixels, and the lines about them.
 import type { SkyFrame } from '@/shared/lib/sky';
 
-// The region of each pixel of a map of the field of an observation, the
-// pixels of this map, how many times finer they are than those of the
-// observation, and how many regions it has
-export interface InRegions {
-  region: number[];
-  pixels: number[];
-  finer: number;
+// The region of a pixel that is in none
+export const NOWHERE = -1;
+
+// The region of each pixel of a map of the field of an observation (from 0;
+// NOWHERE: of none; x fastest), the pixels of this map, and how many regions
+// the observation has
+export interface RegionMap {
+  region: ArrayLike<number>;
+  pixels: [nx: number, ny: number];
   count: number;
 }
 
-export function inRegionsOf(sampling: ObservationSampling | undefined): InRegions | undefined {
-  const { regions, field, nregions } = sampling ?? {};
-  return regions && field && nregions
-    ? { ...regions, finer: regions.pixels[0] / field.pixels[0], count: nregions }
-    : undefined;
+// The same, and how many times finer its pixels are than those of the
+// observation
+export interface InRegions extends RegionMap {
+  finer: number;
 }
 
 // The region of the pixel picked, or by default that in the middle of the
@@ -33,9 +32,9 @@ export function regionOr(pixel: [number, number] | null, inRegions: InRegions): 
     : Math.max(regionAt([Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)], inRegions), 0);
 }
 
-// The region of a pixel of their map (-1: in none), and its name
+// The region of a pixel of their map, and its name
 function regionAt([x, y]: [number, number], { region, pixels: [nx, ny] }: InRegions): number {
-  return x < nx && y < ny ? region[y * nx + x] : -1;
+  return x < nx && y < ny ? region[y * nx + x] : NOWHERE;
 }
 
 export function regionName(pixel: [number, number], inRegions: InRegions): string | null {
@@ -101,7 +100,7 @@ export function noiseOfRegions(
 }
 
 // A value of each region, on the pixels of their map (NaN in none)
-export function onPixels(values: Float32Array, region: number[]): Float32Array {
+export function onPixels(values: Float32Array, region: ArrayLike<number>): Float32Array {
   return Float32Array.from(region, (one) => (one < 0 ? NaN : (values[one] ?? NaN)));
 }
 
@@ -110,7 +109,7 @@ export function onPixels(values: Float32Array, region: number[]): Float32Array {
 // picture has it (at); of regions that are not of whole pixels (isRound:
 // e.g. fibres), from the middle of a side to the middle of the next
 export function outlineOf(
-  region: number[],
+  region: ArrayLike<number>,
   nx: number,
   one: number | null,
   at: (corner: [number, number]) => [number, number],
@@ -118,7 +117,7 @@ export function outlineOf(
 ): string {
   const ny = region.length / nx;
   const regionAt = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= nx || y >= ny ? -1 : region[y * nx + x];
+    x < 0 || y < 0 || x >= nx || y >= ny ? NOWHERE : region[y * nx + x];
   const isApart = (a: number, b: number) => a !== b && (one === null || a === one || b === one);
   const lines: string[] = [];
   const draw = (...ends: [number, number][]) =>

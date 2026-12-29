@@ -300,6 +300,45 @@
         }
       }
     },
+    "/descriptions/dataset-sampling": {
+      "post": {
+        "summary": "Describe Dataset Sampling",
+        "description": "Return the options of an observation that samples as a dataset does,\nwith the PSF of the beam of its data.",
+        "operationId": "describe_dataset_sampling",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetSamplingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSampling"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/descriptions/fitter": {
       "post": {
         "summary": "Describe Fitter",
@@ -322,6 +361,162 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/lsf": {
+      "post": {
+        "summary": "Describe Lsf",
+        "description": "Describe an LSF: the units of its widths, which say what it needs to\nbe drawn (e.g. those of wavelength the rest of a line), its width on\nan axis of velocities, and its problems.",
+        "operationId": "describe_lsf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LSFDescription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/noise": {
+      "post": {
+        "summary": "Describe Noise",
+        "description": "Return the problems of a noise.",
+        "operationId": "describe_noise",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/observation": {
+      "post": {
+        "summary": "Describe Observation",
+        "description": "Describe an observation alone, with the pieces that it names: what\nit samples, on its own or as a dataset does, its PSF and its LSF,\nand its problems (those with its data are of the setups that pair\nthem).",
+        "operationId": "describe_observation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationDescription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/psf": {
+      "post": {
+        "summary": "Describe Psf",
+        "description": "Describe a PSF: its width, and its problems.",
+        "operationId": "describe_psf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PSFDescription"
                 }
               }
             }
@@ -971,162 +1166,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Notes"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/observations/describe": {
-      "post": {
-        "summary": "Describe Observation",
-        "description": "Describe an observation of a project alone, without data, as the\nlibrary does: its problems, each at the path of its option (see\ngbkfit's describe_observation), and what it takes from the data of a\nfit (see ObservationInfo). The problems of the data it is paired\nwith are of the setups that pair them (see /setups/describe).",
-        "operationId": "describe_observation",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ObservationInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/observations/of-dataset": {
-      "post": {
-        "summary": "Observation Of Dataset",
-        "description": "Return what a dataset gives an observation of a type (by default\nthat of such data), to copy into it (e.g. a mock observation like\nthose data, without them): the options of its sampling and the\nGaussian of its beam (see Observations.of_dataset).",
-        "operationId": "observation_of_dataset",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetGivesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatasetGivesInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/observations/parts/describe": {
-      "post": {
-        "summary": "Describe Part",
-        "description": "Describe a part that observations share (a PSF, an LSF or a noise)\nof the options of a piece of a project: its problems, each at the\npath of its option, and the units of the widths of an LSF.",
-        "operationId": "describe_part",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PartRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PartInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/observations/sampling": {
-      "post": {
-        "summary": "Observation Sampling",
-        "description": "Return the sampling of an observation of the options of a piece of a\nproject alone (with the pieces it names): its field on the sky (its\ncentre as the model measures positions, which galaxies are placed\nby, and its size), its slit or its regions, and its channels, as far\nas the library can make it (see Observations.sampling).",
-        "operationId": "observation_sampling",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SamplingInfo"
                 }
               }
             }
@@ -2125,6 +2164,123 @@
         }
       }
     },
+    "/renders/lsf": {
+      "post": {
+        "summary": "Render Lsf",
+        "description": "Draw an LSF, on channels of a width or of its own scale, with its\nwidth.",
+        "operationId": "render_lsf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LSFRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LSFView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/psf": {
+      "post": {
+        "summary": "Render Psf",
+        "description": "Draw a PSF, on pixels of a size or of its own scale, with the solid\nangle of its beam and its widths.",
+        "operationId": "render_psf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PSFRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/PSFView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/regions": {
+      "post": {
+        "summary": "Render Regions",
+        "description": "Draw the regions of an observation of data in regions.",
+        "operationId": "render_regions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/Regions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/renders/{id}/stop": {
       "post": {
         "summary": "Stop Render",
@@ -2929,84 +3085,6 @@
         }
       }
     },
-    "/views/lsf": {
-      "post": {
-        "summary": "View Lsf",
-        "description": "Draw an LSF of the options of a piece of a project, on channels of a\nwidth or of its own scale, of velocities (at the rest of a line, if\ngiven) or of a unit given, with its width.",
-        "operationId": "view_lsf",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LSFRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LSFViewInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/psf": {
-      "post": {
-        "summary": "View Psf",
-        "description": "Draw a PSF of the options of a piece of a project, on pixels of a\nsize or of its own scale, with the solid angle of its beam and its\nwidth.",
-        "operationId": "view_psf",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PSFRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PSFViewInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/views/run-curves": {
       "post": {
         "summary": "View Run Curves",
@@ -3371,35 +3449,6 @@
         ],
         "title": "Channels",
         "description": "Even channels, by their coordinates."
-      },
-      "ChannelsInfo": {
-        "properties": {
-          "first": {
-            "type": "number",
-            "title": "First"
-          },
-          "last": {
-            "type": "number",
-            "title": "Last"
-          },
-          "step": {
-            "type": "number",
-            "title": "Step"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "first",
-          "last",
-          "step",
-          "size"
-        ],
-        "title": "ChannelsInfo",
-        "description": "The channels of an observation: the velocities of the first and the\nlast (km/s), their width (km/s) and their number."
       },
       "ComponentPart": {
         "properties": {
@@ -3875,89 +3924,6 @@
         "title": "DataFileSource",
         "description": "An array of a file of data."
       },
-      "DatasetGivesInfo": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "sampling": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Sampling"
-          },
-          "psf": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Psf"
-          },
-          "psf_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Psf Note"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "sampling",
-          "psf",
-          "psf_note"
-        ],
-        "title": "DatasetGivesInfo",
-        "description": "What a dataset gives an observation of a kind, to copy into it: the\ntype of that kind, the options of its sampling (null for one that is\nonly taken from the data, e.g. their regions), and its PSF (the\nGaussian of the beam of the data; null if they have none, or one for\neach channel, with why in psf_note)."
-      },
-      "DatasetGivesRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "dataset": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "additionalProperties": true,
-                "type": "object"
-              }
-            ],
-            "title": "Dataset"
-          },
-          "type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Type"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "dataset"
-        ],
-        "title": "DatasetGivesRequest",
-        "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the dataset (a piece of\nthe project by name, or its options), and the type of the\nobservation (null for that of such data)."
-      },
       "DatasetPictureInfo": {
         "properties": {
           "key": {
@@ -4064,6 +4030,83 @@
         ],
         "title": "DatasetRequest",
         "description": "A dataset to check: the project of its piece, and its options (its\nfiles relative to the project)."
+      },
+      "DatasetSampling": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "That of the observation."
+          },
+          "sampling": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its sampling; null for one that is only taken from the data\nof a fit (e.g. their regions)."
+          },
+          "psf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That of the beam of the data; null: see psf_problem."
+          },
+          "psf_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Psf Problem",
+            "description": "Why the data give no PSF; null: they do."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "sampling",
+          "psf",
+          "psf_problem"
+        ],
+        "title": "DatasetSampling",
+        "description": "The options of an observation that samples as a dataset does."
+      },
+      "DatasetSamplingRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "That of the observation; null: that of such data."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "dataset"
+        ],
+        "title": "DatasetSamplingRequest",
+        "description": "A dataset whose sampling an observation takes."
       },
       "DatasetSource": {
         "properties": {
@@ -4760,80 +4803,6 @@
         ],
         "title": "ExtraOutputInfo",
         "description": "An extra output of the evaluation of a galaxy, to ask for."
-      },
-      "FieldInfo": {
-        "properties": {
-          "centre": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Centre"
-          },
-          "size": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Size"
-          },
-          "rota": {
-            "type": "number",
-            "title": "Rota"
-          },
-          "pixels": {
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Pixels"
-          },
-          "step": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Step"
-          }
-        },
-        "type": "object",
-        "required": [
-          "centre",
-          "size",
-          "rota",
-          "pixels",
-          "step"
-        ],
-        "title": "FieldInfo",
-        "description": "The field of an observation on the sky (see Field): its centre (x,\ny; arcsec, as the model measures positions, from its reference\npixel, which can be off the image), its width and height (arcsec),\nthe rotation of its pixels (degrees), and its pixels: how many\nacross and up, and their size (arcsec)."
       },
       "FileAxis": {
         "properties": {
@@ -6446,18 +6415,75 @@
         "title": "ImportRequest",
         "description": "A file of data of the workspace to copy into a project."
       },
+      "LSFDescription": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WidthUnit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units",
+            "description": "Those of its widths; null: it has an error."
+          },
+          "fwhm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its full width at half maximum on an axis of velocities; null: it is\na point or has several peaks, or it has an error or a fwhm_problem."
+          },
+          "fwhm_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fwhm Problem",
+            "description": "Why it cannot be measured (e.g. it needs the rest of a line)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "units",
+          "fwhm",
+          "fwhm_problem"
+        ],
+        "title": "LSFDescription",
+        "description": "What the library says of an LSF."
+      },
       "LSFRequest": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
           },
-          "options": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Options"
+          "content": {
+            "$ref": "#/components/schemas/Options"
           },
-          "step": {
+          "channel_width": {
             "anyOf": [
               {
                 "type": "number"
@@ -6466,7 +6492,8 @@
                 "type": "null"
               }
             ],
-            "title": "Step"
+            "title": "Channel Width",
+            "description": "In the unit; null: of its own scale."
           },
           "rest": {
             "anyOf": [
@@ -6477,20 +6504,16 @@
                 "type": "null"
               }
             ],
-            "title": "Rest"
+            "title": "Rest",
+            "description": "That of the line it is drawn at, as text (e.g. '6562.8 Angstrom'),\nwhich widths of wavelength or frequency need; null: none."
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "type": "string",
+            "title": "Unit",
+            "description": "That of the channels: of velocities, or of its widths, or 'pix', of\nchannels of the data.",
+            "default": "km s-1"
           },
-          "channel": {
+          "data_channel_width": {
             "anyOf": [
               {
                 "type": "number"
@@ -6499,29 +6522,32 @@
                 "type": "null"
               }
             ],
-            "title": "Channel"
+            "title": "Data Channel Width",
+            "description": "That of the data, which widths in pixels and a Hanning smoothing are\nof, in the unit; null: they are those it is drawn on."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "options"
+          "content"
         ],
         "title": "LSFRequest",
-        "description": "An LSF to draw: the project of its piece, its options (its files\nrelative to the project), the width of the channels (none: of its\nown scale), the rest of the line it is drawn at\n(e.g. '6562.8 Angstrom'; widths in a unit of wavelength or frequency\nneed it), the unit of the channels: km/s (velocities) by default, or\nanother, which draws it as its widths give it (e.g. 'Angstrom', or\n'pix': channels of the data; without a rest), and the width of the\nchannels of the data, which its widths in pixels and its Hanning\nsmoothing are of (none: those it is drawn on)."
+        "description": "An LSF to draw."
       },
-      "LSFViewInfo": {
+      "LSFView": {
         "properties": {
           "values": {
             "items": {
               "type": "number"
             },
             "type": "array",
-            "title": "Values"
+            "title": "Values",
+            "description": "They sum to 1."
           },
-          "step": {
+          "channel_width": {
             "type": "number",
-            "title": "Step"
+            "title": "Channel Width"
           },
           "fwhm": {
             "anyOf": [
@@ -6532,22 +6558,25 @@
                 "type": "null"
               }
             ],
-            "title": "Fwhm"
+            "title": "Fwhm",
+            "description": "null: a point, or it has several peaks."
           },
           "unit": {
             "type": "string",
-            "title": "Unit"
+            "title": "Unit",
+            "description": "Of the widths."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "values",
-          "step",
+          "channel_width",
           "fwhm",
           "unit"
         ],
-        "title": "LSFViewInfo",
-        "description": "An LSF drawn on channels (see Responses.lsf): its values (they sum\nto 1), the width of the channels, its full width at half maximum\n(none for a point), and the unit of both (e.g. 'km/s')."
+        "title": "LSFView",
+        "description": "An LSF drawn on channels."
       },
       "LensInfo": {
         "properties": {
@@ -7662,7 +7691,7 @@
         "title": "NotesText",
         "description": "A text for the notes of a project."
       },
-      "ObservationInfo": {
+      "ObservationDescription": {
         "properties": {
           "problems": {
             "items": {
@@ -7676,9 +7705,10 @@
               "type": "string"
             },
             "type": "array",
-            "title": "From Data"
+            "title": "From Data",
+            "description": "The options that it takes from the data of a fit, of one that gives\nnone of those it needs without them (e.g. neither pixels nor\nchannels), which is then no problem."
           },
-          "missing_values": {
+          "can_miss_values": {
             "anyOf": [
               {
                 "type": "boolean"
@@ -7687,44 +7717,78 @@
                 "type": "null"
               }
             ],
-            "title": "Missing Values"
+            "title": "Can Miss Values",
+            "description": "Whether its model can have no value where the data have none; null:\nit cannot be made."
+          },
+          "sampling": {
+            "$ref": "#/components/schemas/Sampling",
+            "description": "Its own, or of the dataset given."
+          },
+          "psf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PSFDescription"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it has none that can be read."
+          },
+          "lsf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LSFDescription"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At the rest and on the channels of the observation; null: it has\nnone that can be read."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
           "from_data",
-          "missing_values"
+          "can_miss_values",
+          "sampling",
+          "psf",
+          "lsf"
         ],
-        "title": "ObservationInfo",
-        "description": "An observation alone, without data: its problems, the options that\nit takes from the data of a fit ([] of one that gives its own\nsampling), and whether its model can have missing values where the\ndata have some (null if it cannot be made)."
+        "title": "ObservationDescription",
+        "description": "What the library says of an observation alone, without data."
       },
-      "ObservationRequest": {
+      "ObservationDraft": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
           },
-          "observation": {
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "dataset": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PieceOrOptions"
               },
               {
-                "additionalProperties": true,
-                "type": "object"
+                "type": "null"
               }
             ],
-            "title": "Observation"
+            "description": "What gives it the sampling that it takes from data; null: nothing."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "observation"
+          "content"
         ],
-        "title": "ObservationRequest",
-        "description": "An observation to describe, alone (without data): its project, and\nthe observation (a piece of the project by name, or its options: the\npieces it names, of the project; its files relative to it)."
+        "title": "ObservationDraft",
+        "description": "An observation of a project."
       },
       "ObservationStatistics": {
         "properties": {
@@ -7784,72 +7848,99 @@
         "additionalProperties": true,
         "type": "object"
       },
+      "PSFDescription": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PSFWidth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it is a point, or it has an error or a width_problem."
+          },
+          "width_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Problem",
+            "description": "Why its width cannot be measured."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "width",
+          "width_problem"
+        ],
+        "title": "PSFDescription",
+        "description": "What the library says of a PSF."
+      },
       "PSFRequest": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
           },
-          "options": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Options"
+          "content": {
+            "$ref": "#/components/schemas/Options"
           },
-          "step": {
+          "pixel_scale": {
             "anyOf": [
               {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
+                "$ref": "#/components/schemas/Point"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Step"
+            "description": "The size of the pixels, arcsec; null: of its own scale."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "options"
+          "content"
         ],
         "title": "PSFRequest",
-        "description": "A PSF to draw: the project of its piece, its options (its files\nrelative to the project), and the size of the pixels (x, y; arcsec;\nnone: of its own scale)."
+        "description": "A PSF to draw."
       },
-      "PSFViewInfo": {
+      "PSFView": {
         "properties": {
-          "values": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
             "items": {
-              "items": {
-                "type": "number"
-              },
-              "type": "array"
+              "$ref": "#/components/schemas/ArrayEntry"
             },
             "type": "array",
-            "title": "Values"
+            "title": "Arrays",
+            "default": []
           },
-          "step": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Step"
+          "pixel_scale": {
+            "$ref": "#/components/schemas/Point",
+            "description": "arcsec"
           },
           "beam_area": {
             "anyOf": [
@@ -7860,7 +7951,8 @@
                 "type": "null"
               }
             ],
-            "title": "Beam Area"
+            "title": "Beam Area",
+            "description": "The solid angle of its beam, arcsec^2; null: a point."
           },
           "fwhm": {
             "anyOf": [
@@ -7871,50 +7963,33 @@
                 "type": "null"
               }
             ],
-            "title": "Fwhm"
+            "title": "Fwhm",
+            "description": "Of the round Gaussian of that area, arcsec; null: a point."
           },
-          "axes": {
+          "width": {
             "anyOf": [
               {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                ],
-                "type": "array",
-                "maxItems": 3,
-                "minItems": 3
+                "$ref": "#/components/schemas/PSFWidth"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Axes"
+            "description": "As measured; null: a point."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "values",
-          "step",
+          "dtype",
+          "arrays",
+          "pixel_scale",
           "beam_area",
           "fwhm",
-          "axes"
+          "width"
         ],
-        "title": "PSFViewInfo",
-        "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
+        "title": "PSFView",
+        "description": "A PSF drawn on pixels: the array 'values' (ny, nx; y up), which sums\nto 1."
       },
       "PSFWidth": {
         "properties": {
@@ -8218,38 +8293,6 @@
         "title": "ParamInfo",
         "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
       },
-      "PartInfo": {
-        "properties": {
-          "problems": {
-            "items": {
-              "$ref": "#/components/schemas/Problem"
-            },
-            "type": "array",
-            "title": "Problems"
-          },
-          "widths": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/WidthInfo"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Widths"
-          }
-        },
-        "type": "object",
-        "required": [
-          "problems",
-          "widths"
-        ],
-        "title": "PartInfo",
-        "description": "A part that observations share as the library describes it (see\nObservations.describe_part): its problems, and of an LSF with no\nerror, the units of its widths, which tell what it needs to be drawn\n(e.g. Angstrom, of wavelength: a rest of a line)."
-      },
       "PartLight": {
         "properties": {
           "galaxy": {
@@ -8316,36 +8359,6 @@
         ],
         "title": "PartLight",
         "description": "The light of a line of a component of a galaxy."
-      },
-      "PartRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "family": {
-            "type": "string",
-            "enum": [
-              "psf",
-              "lsf",
-              "noise"
-            ],
-            "title": "Family"
-          },
-          "part": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Part"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "family",
-          "part"
-        ],
-        "title": "PartRequest",
-        "description": "A part that observations share to describe: the project of its\npiece, its family (a PSF, an LSF or a noise) and its options (its\nfiles relative to the project)."
       },
       "Piece": {
         "properties": {
@@ -10011,37 +10024,37 @@
         "title": "RefusedView",
         "description": "A view that cannot be made: the others of its call are."
       },
-      "RegionMapInfo": {
+      "Regions": {
         "properties": {
-          "pixels": {
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Pixels"
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
           },
-          "region": {
+          "arrays": {
             "items": {
-              "type": "integer"
+              "$ref": "#/components/schemas/ArrayEntry"
             },
             "type": "array",
-            "title": "Region"
+            "title": "Arrays",
+            "default": []
+          },
+          "nregions": {
+            "type": "integer",
+            "title": "Nregions"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "pixels",
-          "region"
+          "dtype",
+          "arrays",
+          "nregions"
         ],
-        "title": "RegionMapInfo",
-        "description": "The regions of an observation of data in regions over its field: a\nmap of it (its pixels across and up), and the region of each pixel\n(x fastest; 0-based, -1: in none; the smallest of those that\noverlap)."
+        "title": "Regions",
+        "description": "The regions of an observation of data in regions: the array\n'regions', the one of each pixel of its field (ny, nx; from 0; NaN:\nof none)."
       },
       "RenamedPiece": {
         "properties": {
@@ -10804,12 +10817,12 @@
         "title": "Runs",
         "description": "The runs of the fits of a project, by setup and number."
       },
-      "SamplingInfo": {
+      "Sampling": {
         "properties": {
           "field": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FieldInfo"
+                "$ref": "#/components/schemas/SkyField"
               },
               {
                 "type": "null"
@@ -10819,7 +10832,7 @@
           "channels": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChannelsInfo"
+                "$ref": "#/components/schemas/Channels"
               },
               {
                 "type": "null"
@@ -10829,17 +10842,7 @@
           "slit": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SlitInfo"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "regions": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RegionMapInfo"
+                "$ref": "#/components/schemas/Slit"
               },
               {
                 "type": "null"
@@ -10855,19 +10858,20 @@
                 "type": "null"
               }
             ],
-            "title": "Nregions"
+            "title": "Nregions",
+            "description": "The number of its regions."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "field",
           "channels",
           "slit",
-          "regions",
           "nregions"
         ],
-        "title": "SamplingInfo",
-        "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky, its channels, its slit, and its regions and their number (of\nthose of a setup, no slit and no map of the regions)."
+        "title": "Sampling",
+        "description": "What an observation samples; null: it has none, or it is not known\n(e.g. of an observation with an error)."
       },
       "Series": {
         "items": {
@@ -11006,7 +11010,7 @@
           },
           "observations": {
             "items": {
-              "$ref": "#/components/schemas/SamplingInfo"
+              "$ref": "#/components/schemas/Sampling"
             },
             "type": "array",
             "title": "Observations",
@@ -11315,6 +11319,54 @@
         "title": "SetupRequest",
         "description": "A setup to describe: its path (of a project, relative to the\nworkspace) and its options (e.g. as it is edited, not saved yet)."
       },
+      "SkyField": {
+        "properties": {
+          "centre": {
+            "$ref": "#/components/schemas/Point",
+            "description": "arcsec"
+          },
+          "width": {
+            "type": "number",
+            "title": "Width",
+            "description": "arcsec"
+          },
+          "height": {
+            "type": "number",
+            "title": "Height",
+            "description": "arcsec"
+          },
+          "rotation": {
+            "type": "number",
+            "title": "Rotation",
+            "description": "The position angle of its +y axis; degrees."
+          },
+          "nx": {
+            "type": "integer",
+            "title": "Nx"
+          },
+          "ny": {
+            "type": "integer",
+            "title": "Ny"
+          },
+          "pixel_scale": {
+            "$ref": "#/components/schemas/Point",
+            "description": "The size of its pixels; arcsec."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "centre",
+          "width",
+          "height",
+          "rotation",
+          "nx",
+          "ny",
+          "pixel_scale"
+        ],
+        "title": "SkyField",
+        "description": "The field of an observation on the sky, as the model measures\npositions: from the reference pixel of its grid, which can be off\nthe image."
+      },
       "SkyFrame": {
         "properties": {
           "reference_pixel": {
@@ -11341,44 +11393,38 @@
         "title": "SkyFrame",
         "description": "Where pixels are on the sky, about the point that a model measures\npositions from."
       },
-      "SlitInfo": {
+      "Slit": {
         "properties": {
           "centre": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Centre"
+            "$ref": "#/components/schemas/Point",
+            "description": "arcsec, as the model measures positions."
           },
           "length": {
             "type": "number",
-            "title": "Length"
+            "title": "Length",
+            "description": "arcsec"
           },
           "width": {
             "type": "number",
-            "title": "Width"
+            "title": "Width",
+            "description": "arcsec"
           },
-          "angle": {
+          "position_angle": {
             "type": "number",
-            "title": "Angle"
+            "title": "Position Angle",
+            "description": "The way that the positions along it increase; degrees."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "centre",
           "length",
           "width",
-          "angle"
+          "position_angle"
         ],
-        "title": "SlitInfo",
-        "description": "The slit of an observation on the sky (see Slit): its centre (x, y;\narcsec), its length and width (arcsec), and its position angle, the\nway the positions along it increase (degrees)."
+        "title": "Slit",
+        "description": "The slit of an observation on the sky."
       },
       "Snapshot": {
         "properties": {
@@ -12082,7 +12128,7 @@
         "type": "object",
         "title": "WholeField"
       },
-      "WidthInfo": {
+      "WidthUnit": {
         "properties": {
           "unit": {
             "type": "string",
@@ -12097,16 +12143,18 @@
                 "type": "null"
               }
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "What it is of (e.g. 'wavelength'); null: of channels."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "unit",
           "kind"
         ],
-        "title": "WidthInfo",
-        "description": "A unit of the widths of an LSF, and its kind (see the library's\nWIDTH_KINDS; e.g. Angstrom, of wavelength)."
+        "title": "WidthUnit",
+        "description": "A unit that widths of an LSF are given in."
       },
       "WorkspaceFolder": {
         "properties": {
