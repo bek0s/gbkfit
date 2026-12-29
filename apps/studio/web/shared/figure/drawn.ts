@@ -127,6 +127,13 @@ function boxOf(
   const parts: SVGElement[] = [];
   const radius = parseFloat(style.borderTopLeftRadius) || 0;
   const frame = { x, y, width, height, rx: Math.min(radius, width / 2, height / 2) };
+  // Its shadow all about it, e.g. of a scale bar, as a halo: a figure has no blur
+  const glow = style.boxShadow.match(/^(rgba?\([^)]*\)) 0px 0px ([\d.]+)px 0px$/);
+  if (glow) {
+    const out = Number(glow[2]) / 2;
+    const about = { x: x - out, y: y - out, width: width + 2 * out, height: height + 2 * out };
+    parts.push(shape('rect', { ...about, fill: glow[1] }));
+  }
   // (as filtered: grey, e.g. the ramp of the data under contours)
   const shown = /grayscale\((1|100%)\)/.test(style.filter) ? grey : (colour: string) => colour;
   if (!transparent(style.backgroundColor))

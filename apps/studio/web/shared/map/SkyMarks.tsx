@@ -64,16 +64,18 @@ function BeamMark({
   turn: [number, number];
 }) {
   const side = `${(major / width) * 100}%`;
+  const shape = {
+    cx: 50,
+    cy: 50,
+    rx: (50 * minor) / major,
+    ry: 50,
+    transform: `rotate(${(Math.atan2(dx, dy) * 180) / Math.PI} 50 50)`,
+  };
   return (
     <svg className={styles.beam} viewBox="0 0 100 100" style={{ width: side, height: side }}>
       <title>{`${name}: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${readable(angle, 3)}°`}</title>
-      <ellipse
-        cx={50}
-        cy={50}
-        rx={(50 * minor) / major}
-        ry={50}
-        transform={`rotate(${(Math.atan2(dx, dy) * 180) / Math.PI} 50 50)`}
-      />
+      <ellipse className={styles.halo} {...shape} />
+      <ellipse {...shape} />
     </svg>
   );
 }
@@ -118,6 +120,7 @@ export function Compass({ rota = 0 }: { rota?: number }) {
   ];
   // The corner off the edges of the box on the sides that the arms go
   const [x, y] = [0, 1].map((i) => 32 - Math.max(0, ...arms.map(({ at }) => at[i])));
+  const lines = `M${arms.map(({ arm }) => `${x + arm[0]} ${y + arm[1]}`).join(`L${x} ${y}L`)}`;
   return (
     <svg
       className={styles.compass}
@@ -125,7 +128,8 @@ export function Compass({ rota = 0 }: { rota?: number }) {
       role="img"
       aria-label={`North ${rota === 0 ? 'up, east left' : `turned by ${readable(rota, 3)}°`}`}
     >
-      <path d={`M${arms.map(({ arm }) => `${x + arm[0]} ${y + arm[1]}`).join(`L${x} ${y}L`)}`} />
+      <path className={styles.halo} d={lines} />
+      <path d={lines} />
       {arms.map(({ text, at }) => (
         <text key={text} x={x + at[0]} y={y + at[1] + 4} textAnchor="middle">
           {text}
