@@ -14,6 +14,7 @@ import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { rankedByBic } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
+import { warningsOfFit } from '@/entities/run/states';
 import {
   BlockRow,
   BlockTable,
@@ -109,7 +110,7 @@ function ComparisonRow({
       <td>
         {best ? (
           <>
-            {best} <Warned warnings={first.run.warnings} />
+            {best} <Warned warnings={warningsOfFit(first.run)} />
           </>
         ) : (
           none

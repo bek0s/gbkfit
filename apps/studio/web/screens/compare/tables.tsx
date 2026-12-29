@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { valueGroups } from '@/entities/fit/groups';
 import { bicBehind, rankedByBic } from '@/entities/run/merits';
 import { errorsText, EVIDENCE_NOTE, evidenceText, valueText } from '@/entities/run/result';
+import { warningsOfFit } from '@/entities/run/states';
 import { comparedTable } from '@/entities/run/tables';
 import { apart, comparedValues, type ComparedValue } from '@/entities/run/values';
 import { BoardBar } from '@/features/board/BoardBar';
@@ -154,7 +155,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   const merits = meritsOf(known, datasets).filter(
     ({ isLate, numbers }) => isLate || numbers.some((number) => number !== null),
   );
-  const warnings = known.map((k) => k.fit?.warnings ?? null);
+  const warnings = known.map((k) => k.fit && warningsOfFit(k.fit));
   const table = (): Cell[][] => [
     ['result', ...merits.map(({ title }) => title), 'Ended'],
     ...results.map((result, i) => [

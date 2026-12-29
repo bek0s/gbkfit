@@ -11,6 +11,7 @@ import { isObject, titleOf } from '@/entities/library/schema';
 import { meritOf, progressText } from '@/entities/run/progress';
 import { useRunLight } from '@/entities/run/queries';
 import { errorsOf, EVIDENCE_NOTE, evidenceText } from '@/entities/run/result';
+import { warningsOfFit } from '@/entities/run/states';
 import type { AnyRun, EvaluationStatistics, FitResult } from '@/shared/api/contract';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
@@ -38,15 +39,12 @@ export function RunStatistics({
       : null;
   const number = (value: number | null | undefined) =>
     value == null || !Number.isFinite(value) ? null : grouped(value);
-  const isStopped =
-    run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
   // (of one that was stopped, that it was, not that it did not converge)
   const wrong = [
     ...(run.stopped === null ? [] : [run.stopped]),
-    ...(result?.warnings ?? [])
+    ...(result ? warningsOfFit(result) : [])
       .filter(({ kind }) => run.stopped === null || kind !== 'not_converged')
       .map(({ message }) => message),
-    ...(isStopped ? ['its bootstrap was stopped'] : []),
   ];
   const facts: [string, ReactNode, string?][] = [
     ['χ²ᵣ', statistics?.reduced_chi2 == null ? null : significant(statistics.reduced_chi2, 4)],
@@ -82,6 +80,15 @@ export function RunStatistics({
     ['Ended', 'updated' in run.entry ? when(run.entry.updated) : null],
     ['Folder', run.entry.id],
   ];
+  const isStopped =
+    run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
+  // What to know of the errors of its result
+  const ofErrors = [
+    ...(isStopped ? ['its bootstrap was stopped'] : []),
+    ...(result?.warnings ?? [])
+      .filter(({ kind }) => kind === 'small_errors')
+      .map(({ message }) => message),
+  ];
   return (
     <div className={styles.statistics}>
       {wrong.map((line) => (
@@ -99,6 +106,11 @@ export function RunStatistics({
             </div>
           ))}
       </dl>
+      {ofErrors.length > 0 && (
+        <p className={styles.wrong} role="note">
+          {upperFirst(ofErrors.join('; '))}
+        </p>
+      )}
       {result && run.bestFit && (
         <Light
           run={run.entry}

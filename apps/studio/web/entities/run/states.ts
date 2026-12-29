@@ -29,6 +29,14 @@ export function withProgress<R extends AnyRun>(
   return runs.map((one) => (one.id === runId && 'progress' in one ? { ...one, progress } : one));
 }
 
+/**
+ * What is wrong with a fit, of the warnings of its result: not that its errors
+ * are too small, which its statistics say.
+ */
+export function warningsOfFit({ warnings }: { warnings: FitWarning[] }): FitWarning[] {
+  return warnings.filter(({ kind }) => kind !== 'small_errors');
+}
+
 /** Whether the fit of a run converged, by its result. */
 export function hasConverged({ warnings }: FittedRun): boolean {
   return !warnings.some(({ kind }) => kind === 'not_converged');
@@ -68,7 +76,7 @@ export interface Signed {
 export function signOf(run: AnyRun): Signed {
   const [word, sign, state] = SIGNS[run.state];
   if ('problem' in run && run.problem !== null) return { word, sign, state, warning: run.problem };
-  const warnings = run.state === 'complete' ? run.warnings : [];
+  const warnings = run.state === 'complete' ? warningsOfFit(run) : [];
   const warned = warnedText(warnings);
   return warned === null
     ? { word, sign, state, warning: null }
@@ -96,5 +104,4 @@ const WARNED: Partial<Record<string, string>> = {
   not_minimum: 'not at a minimum',
   unconstrained: 'not constrained',
   limits: 'at a limit',
-  small_errors: 'errors too small',
 };

@@ -28,7 +28,7 @@ import { inProject, inWorkspace } from '@/entities/project/paths';
 import { go, useProjectPath } from '@/entities/project/place';
 import { bicBehind } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
-import { hasResult, signOf } from '@/entities/run/states';
+import { hasResult, signOf, warningsOfFit } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
@@ -99,7 +99,7 @@ export function CompareScreen({ name }: { name: string }) {
           ? isRead
             ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }]
             : []
-          : (hasResult(run) ? run.warnings : []).map(({ message }) => ({
+          : (hasResult(run) ? warningsOfFit(run) : []).map(({ message }) => ({
               severity: 'warning',
               path: ['runs', i],
               message,
@@ -347,6 +347,7 @@ function ResultLine({
 }) {
   const { fitted: run } = result;
   const fit = run && hasResult(run) ? run : null;
+  const wrong = fit ? warningsOfFit(fit) : [];
   const chi2 = fit?.statistics.reduced_chi2 ?? null;
   const title = titleOfResult(result);
   return (
@@ -367,7 +368,7 @@ function ResultLine({
             {chi2 !== null && `χ²ᵣ ${significant(chi2, 4)}, `}
             {behind !== null &&
               (Math.round(behind) === 0 ? 'best, ' : `ΔBIC +${grouped(behind)}, `)}
-            {fit.warnings.length ? <Warned warnings={fit.warnings} /> : 'converged'}
+            {wrong.length ? <Warned warnings={wrong} /> : 'converged'}
           </span>
         )}
         {run === null ? (

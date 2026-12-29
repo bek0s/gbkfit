@@ -24,7 +24,7 @@ const ended = (more: Partial<EndedRun> = {}): EndedRun => ({
   problem: null,
   ...more,
 });
-const warning = (kind: 'limits' | 'not_minimum', message: string) => ({
+const warning = (kind: 'limits' | 'not_minimum' | 'small_errors', message: string) => ({
   kind,
   message,
   elements: [],
@@ -57,6 +57,13 @@ describe('the state of a run', () => {
       warning: 'it stopped before\nat b',
     });
     expect(signOf(ended({ state: 'stopped', warnings })).word).toBe('Stopped');
+  });
+
+  it('does not say of a fit that went well that its errors are too small', () => {
+    const small = warning('small_errors', 'its errors are too small');
+    expect(signOf(ended({ warnings: [small] }))).toEqual(signOf(ended()));
+    const warnings = [warning('limits', 'at b'), small];
+    expect(signOf(ended({ warnings }))).toMatchObject({ word: 'At a limit', warning: 'at b' });
   });
 });
 
