@@ -65,7 +65,7 @@ import {
   useFitterOptions,
 } from '@/features/options/fitterOptions';
 import { OptionsContext } from '@/features/options/context';
-import { OptionRows } from '@/features/options/OptionRow';
+import { MemberOptions } from '@/features/options/OptionRow';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
@@ -789,9 +789,8 @@ function LikelihoodBlock({ setup, draft, defs, isFixed }: BlockProps) {
                 summary={countText(optionKeys.filter((key) => own?.[key] != null).length)}
               >
                 <Fixed isFixed={isFixed}>
-                  <OptionRows
-                    node={member}
-                    keys={optionKeys}
+                  <MemberOptions
+                    family="likelihood"
                     value={own ?? { type }}
                     path={['likelihoods']}
                     onChange={set}

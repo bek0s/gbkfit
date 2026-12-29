@@ -1,12 +1,11 @@
 // The bootstrap of a fit (its section bootstrap; see the library's
 // BootstrapOptions), off while there is none: whether its errors come from
 // refits of its model plus its residuals redrawn, and the options of those,
-// a row each (see OptionRows). How the residuals are redrawn is a choice of
+// a row each. How the residuals are redrawn is a choice of
 // the library's schemes, or the library's own for each dataset (auto).
 import { withoutKey, type Options } from '@/entities/fit/recipe';
 import {
   isObject,
-  memberOf,
   optionAbout,
   optionTitle,
   propertiesOf,
@@ -16,7 +15,7 @@ import {
 } from '@/entities/library/schema';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
-import { OptionRow, OptionRows } from '@/features/options/OptionRow';
+import { MemberOptions, OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { ReadBox } from '@/shared/ui/field/Box';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';
@@ -111,7 +110,6 @@ function SchemeRows({
   const ctx = useOptionsScope();
   const path = ['bootstrap', 'scheme'];
   const own = isObject(value) && typeof value.type === 'string' ? value : null;
-  const member = own && memberOf(ctx.defs, 'bootstrap_scheme', own.type);
   return (
     <ProblemField path={path} label={title}>
       {isObject(value) && !own ? (
@@ -144,14 +142,8 @@ function SchemeRows({
           }
         />
       )}
-      {own && member && (
-        <OptionRows
-          node={member}
-          keys={Object.keys(propertiesOf(member)).filter((key) => key !== 'type')}
-          value={own}
-          path={path}
-          onChange={onChange}
-        />
+      {own && (
+        <MemberOptions family="bootstrap_scheme" value={own} path={path} onChange={onChange} />
       )}
     </ProblemField>
   );
