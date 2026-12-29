@@ -34,3 +34,33 @@ export function usedSlots(info: KindInfo, draft: Draft): Slot[] {
   const given = present.filter((slot) => !isEmpty(draft.items[slot.key]));
   return given.length > 0 ? given : present;
 }
+
+// A draft with an item given. Errors given of it, by a file or by one value, are instead of
+// those that prep would make: of its noise, or of noise added.
+export function withItem(draft: Draft, key: string, item: Item): Draft {
+  const next = withItems(draft, { ...draft.items, [key]: item });
+  const { noise, added } = next.edits;
+  const areGiven = item.files.error !== undefined || item.errorValue !== null;
+  return areGiven && (noise || added !== '')
+    ? { ...next, edits: { ...next.edits, noise: false, added: '', seed: '' } }
+    : next;
+}
+
+export function withoutItem(draft: Draft, key: string): Draft {
+  const { [key]: _gone, ...items } = draft.items;
+  return withItems(draft, items);
+}
+
+// The spectral axis, the edits and the footprint of a draft are of the data of its items: of
+// what their headers leave to say, and of their pixels and channels. They start again as the
+// data of an item are another file or array, or go, so that nothing said of one file is taken
+// for another. An item added keeps them, and so does another plane of an array, whose header
+// and pixels are the same.
+function withItems(draft: Draft, items: Draft['items']): Draft {
+  const areOthers = Object.entries(draft.items).some(([key, item]) => {
+    const before = item.files.data;
+    const after = items[key]?.files.data;
+    return before !== undefined && (after?.file !== before.file || after?.array !== before.array);
+  });
+  return areOthers ? { ...NO_DRAFT, items } : { ...draft, items };
+}

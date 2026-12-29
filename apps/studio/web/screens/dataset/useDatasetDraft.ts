@@ -5,7 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sameAxes } from '@/entities/dataset/arrays';
-import { newDraft, usedSlots, type Draft } from '@/entities/dataset/draft';
+import { newDraft, usedSlots, withItem, withoutItem, type Draft } from '@/entities/dataset/draft';
 import { useDataFiles } from '@/entities/dataset/files';
 import type { FileArray, Item } from '@/entities/dataset/item';
 import { KINDS, type Kind } from '@/entities/dataset/kinds';
@@ -176,19 +176,8 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
     kind,
     draft,
     setKind: (next) => next !== kind && edit(() => ({ kind: next, draft: newDraft(next) })),
-    setItem: (key, item) =>
-      change((now) => {
-        const next = withItems(now, { ...now.items, [key]: item });
-        // (errors of a file: none made from the noise)
-        return item.files.error !== undefined && next.edits.noise
-          ? { ...next, edits: { ...next.edits, noise: false } }
-          : next;
-      }),
-    removeItem: (key) =>
-      change((now) => {
-        const { [key]: _gone, ...items } = now.items;
-        return withItems(now, items);
-      }),
+    setItem: (key, item) => change((now) => withItem(now, key, item)),
+    removeItem: (key) => change((now) => withoutItem(now, key)),
     setSpectral: (spectral) => change((now) => ({ ...now, spectral })),
     setEdits: (edits) => change((now) => ({ ...now, edits })),
     setFootprint: (footprint) => change((now) => ({ ...now, footprint })),
@@ -214,25 +203,9 @@ export function dataKey(items: Record<string, Item>): string {
   );
 }
 
-// A draft with other items. Its spectral axis, its edits and its footprint
-// are of the data of its items (what their headers leave to say, their
-// pixels and channels): if the data of an item are another file or array,
-// or go, they start again, so that nothing said of one file is taken for
-// another, until the new file is known to have the same axes (see
-// useKeptOver; an item added keeps them, and so does another plane of the
-// array: its header and its pixels are the same).
-function withItems(now: Draft, items: Record<string, Item>): Draft {
-  const changed = Object.entries(now.items).some(([key, item]) => {
-    const before = item.files.data;
-    const after = items[key]?.files.data;
-    return before !== undefined && (after?.file !== before.file || after?.array !== before.array);
-  });
-  return changed ? { items, spectral: NO_SPECTRAL, edits: NO_EDITS } : { ...now, items };
-}
-
 // Keeps the spectral axis and the edits of a draft as its data become
 // another file (or array) of the same axes, e.g. the same cube without its
-// continuum: withItems starts them again, and they come back once the new
+// continuum: withItem starts them again, and they come back once the new
 // file is described (see sameAxes)
 export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolved) {
   const items = Object.entries(draft.items);
