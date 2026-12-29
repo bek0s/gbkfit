@@ -19,6 +19,7 @@ import { FileInput } from './inputs/FileInput';
 import { GroupRows, GroupsRows } from './inputs/GroupRows';
 import { KeptValue } from './inputs/KeptValue';
 import { MeasureInput } from './inputs/MeasureInput';
+import { MemberForm, type MemberProps } from './inputs/MemberForm';
 import { MemberRows, MembersRows } from './inputs/MemberRows';
 import { NamesInput } from './inputs/NamesInput';
 import { NumberOption } from './inputs/NumberOption';
@@ -138,3 +139,6 @@ export function OptionRows({ node, keys, value, onChange, path }: RowsProps) {
       />
     ));
 }
+
+// The options of a member of a family that has a sheet or a section of its own
+export const MemberOptions = (props: MemberProps) => <MemberForm {...props} Rows={OptionRows} />;

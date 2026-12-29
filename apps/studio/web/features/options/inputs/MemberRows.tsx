@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formsOf, isObject, retyped, typesOf } from '@/entities/library/schema';
+import { isObject, retyped, typesOf } from '@/entities/library/schema';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { RowGroup } from '@/shared/ui/sheet/Row';
 import { useOptionsScope } from '../context';
@@ -7,9 +7,10 @@ import type { HasRows, InputProps, Option } from '../option';
 import { OptionLine } from '../OptionLine';
 import type { Choice } from '../reading';
 import { ItemRows, RemoveItem } from './ItemRows';
+import { MemberForm } from './MemberForm';
 
 // A member of a family, e.g. a weight function: its type, a menu, with the
-// choices beside the types, and its options, a row each under it
+// choices beside the types, and its options under it (see MemberForm)
 export const MemberRows = ({
   reading: { family, choices },
   ...rest
@@ -59,7 +60,6 @@ function Member({
   const types = typesOf(defs, family);
   const own = isObject(value) ? value : null;
   const chosen = choices.find((choice) => choice.value === value);
-  const form = own && formsOf(defs, family, own).form;
   const text = own
     ? (types.find((type) => type.value === own.type)?.label ?? String(own.type ?? ''))
     : (chosen?.title ?? 'None');
@@ -95,14 +95,9 @@ function Member({
         </>
       }
     >
-      {own && form && (
+      {own && (
         <RowGroup>
-          <Rows
-            node={form}
-            value={own}
-            path={path}
-            onChange={(next) => onChange({ ...next, type: own.type })}
-          />
+          <MemberForm family={family} value={own} onChange={onChange} path={path} Rows={Rows} />
         </RowGroup>
       )}
     </OptionLine>

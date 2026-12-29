@@ -21,7 +21,7 @@ import {
 import { objectAt, type Ellipse } from '@/entities/observation/observationOptions';
 import { openBlock } from '@/entities/project/place';
 import { useOptionsScope } from '@/features/options/context';
-import { OwnRows } from '@/features/options/OwnRows';
+import { MemberOptions } from '@/features/options/OptionRow';
 import { axesText, readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
@@ -260,7 +260,7 @@ export function PartRows({
 }) {
   const ctx = useOptionsScope();
   if (isObject(value))
-    return <OwnRows family={part.key} path={path} value={value} onChange={onChange} />;
+    return <MemberOptions family={part.key} path={path} value={value} onChange={onChange} />;
   if (typeof value !== 'string') return null;
   const { folder } = part;
   const canOpen = folder !== null && (ctx.blocks[folder] ?? []).includes(value);
