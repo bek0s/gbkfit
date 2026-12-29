@@ -13,7 +13,13 @@ from pathlib import Path
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
-from gbkfit_server.errors import InUse, Invalid, NotFound, OtherFormat
+from gbkfit_server.errors import (
+    InUse,
+    Invalid,
+    NotFound,
+    OtherFormat,
+    WrongState,
+)
 
 from .changes import ProjectChanged, RenamedPiece
 from .names import is_searched, run_name_of
@@ -164,6 +170,8 @@ class Workspace:
         InUse
             If it has written nothing yet: it waits or starts, unless it
             failed before it did.
+        WrongState
+            If its manifest cannot be read.
         """
         path = self.path(relative)
         if not os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
@@ -174,7 +182,7 @@ class Workspace:
         try:
             return gbkfit.outputs.open(path)
         except ValueError as e:
-            raise NotFound(str(e)) from e
+            raise WrongState(str(e)) from e
 
     @contextlib.contextmanager
     def writing(

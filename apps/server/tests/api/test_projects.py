@@ -130,7 +130,7 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     # Its copy is a project as it was, and is never written over
     assert paths(client) == ['study', 'study_old']
     assert client.get('/api/v1/projects/study_old').json()['is_older']
-    assert migrated().status_code == 422
+    assert migrated().json()['type'] == 'wrong-state'
     make_older(root)
     assert migrated().json()['backup'] == 'study_old_2'
     assert files(pathlib.Path(root, 'study_old')) == before

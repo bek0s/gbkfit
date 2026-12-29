@@ -24,6 +24,7 @@ from gbkfit_server.errors import (
     Invalid,
     NotFound,
     ServiceError,
+    WrongState,
     input_errors,
 )
 from gbkfit_server.model import Model, Options
@@ -143,13 +144,13 @@ class Details:
         ------
         NotFound
             If there is no such run.
-        Invalid
+        WrongState
             If its folder does not say what it is.
         """
         async with self._runs.reading:
             known = await self._runs.find(run)
         if isinstance(known.told, UnreadableRun):
-            raise Invalid(known.told.problem)
+            raise WrongState(known.told.problem)
         return await asyncio.to_thread(
             self._read, known, self._runs.told(known))
 

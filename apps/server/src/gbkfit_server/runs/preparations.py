@@ -27,7 +27,13 @@ from gbkfit.config import (
 )
 from gbkfit_server.describe.catalogue import PreparationTask
 from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
-from gbkfit_server.errors import InUse, Invalid, NotFound, refusal
+from gbkfit_server.errors import (
+    InUse,
+    Invalid,
+    NotFound,
+    WrongState,
+    refusal,
+)
 from gbkfit_server.events import Publisher
 from gbkfit_server.model import Model, Options, Problem, Time, now
 from gbkfit_server.workspace.changes import ProjectChanged
@@ -248,7 +254,7 @@ class Preparations:
             If there is none of the id.
         InUse
             If it waits or runs.
-        Invalid
+        WrongState
             If it is not a preview whose files are there.
         """
         work = self._work(id_)
@@ -256,7 +262,7 @@ class Preparations:
             raise InUse(f"the preparation {id_} is waiting or running")
         async with self._keeping:
             if not work.known.is_preview or work.written is None:
-                raise Invalid(
+                raise WrongState(
                     f"the preparation {id_} is not a preview whose files are "
                     f"there (complete, and not removed)")
             try:

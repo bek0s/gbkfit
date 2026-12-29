@@ -123,7 +123,8 @@ def test_a_run_has_its_name_as_it_is_asked_for(client):
         time.sleep(0.1)
     assert (now['state'], now['can_resume']) == ('complete', False)
     refused = client.post('/api/v1/runs/study/runs/disk/1/resume')
-    assert refused.status_code == 422
+    assert refused.status_code == 409
+    assert refused.json()['type'] == 'wrong-state'
     assert refused.json()['detail'] == (
         "disk, run 1 cannot go on: it is complete")
 
@@ -250,7 +251,7 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     for path in (notes, elsewhere):
         path.parent.mkdir(parents=True)
         path.write_text('mine')
-    assert delete('study/runs/disk/2').status_code == 422
+    assert delete('study/runs/disk/2').json()['type'] == 'wrong-state'
     for path in ('study', 'study/runs', 'study/runs/disk', 'study/data/3',
                  'study/runs/disk/1/fit', 'study/runs/disk/9', '../out'):
         assert delete(path).status_code in (404, 422), path

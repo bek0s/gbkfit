@@ -19,6 +19,7 @@ from gbkfit_server.errors import (
     InUse,
     Invalid,
     NotFound,
+    WrongState,
     input_errors,
     refusal,
 )
@@ -106,7 +107,7 @@ class RunControl:
             If there is no such run.
         OtherFormat
             If its project is of an older version.
-        Invalid
+        WrongState
             If it cannot go on.
         """
         async with self._runs.reading:
@@ -115,7 +116,7 @@ class RunControl:
                 return self._runs.told(known)
             self._workspace.check_current(run)
             if (why := known.not_resumed) is not None:
-                raise Invalid(
+                raise WrongState(
                     f"{known.place.name} cannot go on: {why}")
             await asyncio.to_thread(self._take_up, known)
         self._begin(known)
@@ -132,7 +133,7 @@ class RunControl:
         ------
         NotFound
             If there is no such run.
-        Invalid
+        WrongState
             If it is to be paused, and could not go on.
         InUse
             If it is running on another machine.
@@ -298,7 +299,7 @@ class RunControl:
         if is_pause and known.state in ('running', 'stopping') \
                 and known.own_files is not None \
                 and (why := known.not_resumed) is not None:
-            raise Invalid(
+            raise WrongState(
                 f"{known.place.name} could not go on after a pause: {why}")
         match known.state:
             case 'queued':

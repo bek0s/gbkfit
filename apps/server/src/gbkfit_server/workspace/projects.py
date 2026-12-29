@@ -11,7 +11,13 @@ from pathlib import Path
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.tasks.migrate import migrate
-from gbkfit_server.errors import Exists, Invalid, input_errors, refusal
+from gbkfit_server.errors import (
+    Exists,
+    Invalid,
+    WrongState,
+    input_errors,
+    refusal,
+)
 from gbkfit_server.model import Model
 
 from .names import alternatives, check_project_name, temporary_beside
@@ -201,15 +207,16 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
     ------
     NotFound
         If the project does not exist.
+    WrongState
+        If it is of the current version.
     Invalid
-        If it is of the current version, or it cannot be copied or
-        rewritten: it is then as it was, unless the error names the
-        copy.
+        If it cannot be copied or rewritten: it is then as it was,
+        unless the error names the copy.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
         if project.version() == FORMAT_VERSION:
-            raise Invalid(f"the project '{relative}' is up to date")
+            raise WrongState(f"the project '{relative}' is up to date")
         refused = f"cannot update the project '{relative}'"
         try:
             copy = _copy_beside(project.path)

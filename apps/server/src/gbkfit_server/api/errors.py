@@ -42,16 +42,23 @@ IF_MATCH = ('header', 'if-match')
 ERROR_TYPES: dict[ErrorType, tuple[HTTPStatus, str]] = {
     'invalid': (
         HTTPStatus.UNPROCESSABLE_ENTITY,
-        "It has a mistake, or what it is about is in no state for it."),
+        "It has a mistake, or a file that it is about has."),
     'unauthorized': (
         HTTPStatus.UNAUTHORIZED, "It has no valid token."),
     'not-found': (
         HTTPStatus.NOT_FOUND, "What it is about is not there."),
+    'method-not-allowed': (
+        HTTPStatus.METHOD_NOT_ALLOWED,
+        "Its path has no such method; `Allow` names those that it has."),
     'exists': (
         HTTPStatus.CONFLICT, "The name that it gives is taken."),
     'in-use': (
         HTTPStatus.CONFLICT,
         "What it is about waits or runs, or something names it."),
+    'wrong-state': (
+        HTTPStatus.CONFLICT,
+        "What it is about is in no state for it, e.g. to go on with a run "
+        "that is complete."),
     'other-format': (
         HTTPStatus.CONFLICT,
         "Its project is of an older GBKFIT, and is migrated first "
@@ -70,6 +77,11 @@ ERROR_TYPES: dict[ErrorType, tuple[HTTPStatus, str]] = {
     'failed': (
         HTTPStatus.INTERNAL_SERVER_ERROR,
         "The server failed at it; its log says more.")}
+
+# The types of the errors that the framework tells by their status
+_FRAMEWORK_TYPES: dict[int, ErrorType] = {
+    HTTPStatus.NOT_FOUND: 'not-found',
+    HTTPStatus.METHOD_NOT_ALLOWED: 'method-not-allowed'}
 
 
 class ErrorInfo(Model):
@@ -156,8 +168,8 @@ def _info_of(error: Exception) -> ErrorInfo:
                 problems=problems)
         case HTTPException():
             return _info(
-                'not-found' if error.status_code == HTTPStatus.NOT_FOUND
-                else 'invalid', error.detail, status=error.status_code)
+                _FRAMEWORK_TYPES.get(error.status_code, 'invalid'),
+                error.detail)
     return _info(
         'unavailable' if is_unavailable(error) else 'failed',
         error_message(error))
@@ -185,11 +197,9 @@ def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
 
 
 def _info(
-        type_: ErrorType, detail: str, status: int | None = None,
-        problems: tuple[Problem, ...] = ()
+        type_: ErrorType, detail: str, problems: tuple[Problem, ...] = ()
 ) -> ErrorInfo:
-    """Return an error of a type, by default of the status of it."""
+    """Return an error of a type."""
     return ErrorInfo(
         type=type_, title=type_.replace('-', ' ').capitalize(),
-        status=status or ERROR_TYPES[type_][0], detail=detail,
-        problems=problems)
+        status=ERROR_TYPES[type_][0], detail=detail, problems=problems)

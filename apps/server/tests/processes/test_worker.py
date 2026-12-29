@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from gbkfit_server.errors import Failed, Invalid
+from gbkfit_server.errors import Failed, Invalid, WrongState
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 
 
@@ -15,7 +15,7 @@ from gbkfit_server.processes.worker import WorkerChannel
 
 channel = WorkerChannel()
 print("a word of an import")
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import Invalid, WrongState
 
 class Refused(Invalid):
     pass
@@ -25,6 +25,8 @@ def work(request):
     print("a word of the work", file=sys.stderr, flush=True)
     if request == 'refuse':
         raise Refused("not this")
+    if request == 'forbid':
+        raise WrongState("not now")
     if request == 'break':
         raise TypeError("a mistake of the code")
     if request == 'end':
@@ -51,10 +53,12 @@ def test_a_worker_answers_one_request_after_another(folder, caplog):
         with pytest.raises(Invalid, match='not this') as refusal:
             await worker.ask('refuse', stages.append)
         assert refusal.type is Invalid
+        with pytest.raises(WrongState, match='not now'):
+            await worker.ask('forbid', stages.append)
         with pytest.raises(Failed, match='a mistake of the code'):
             await worker.ask('break', stages.append)
         assert await worker.ask('a', stages.append) == 'aa'
-        assert stages == ['working'] * 4
+        assert stages == ['working'] * 5
         with pytest.raises(WorkerEnded, match='a word of the work'):
             await worker.ask('end', stages.append)
         assert worker.has_ended

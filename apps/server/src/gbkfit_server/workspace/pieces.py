@@ -376,7 +376,7 @@ def delete_piece(
         If the project does not exist, or has no such piece.
     Changed
         If the piece is of another revision.
-    Invalid
+    WrongState
         If a run that is to go cannot (see delete_runs); nothing is
         then deleted.
     """

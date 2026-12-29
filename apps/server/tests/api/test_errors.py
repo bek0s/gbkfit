@@ -85,7 +85,7 @@ def test_a_request_of_no_route_is_answered_as_the_others(client):
         == (404, 'not-found')
     response = client.delete('/api/v1/server')
     assert (response.status_code, response.json()['type']) \
-        == (405, 'invalid')
+        == (405, 'method-not-allowed')
     assert 'GET' in response.headers['allow'].split(', ')
     # All those of the path, which are of several routes
     response = client.post('/api/v1/pieces/galaxies/disk')

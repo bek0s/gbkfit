@@ -84,8 +84,8 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
         footprint=None)]
     assert not pathlib.Path(root, files.data).exists()
     # Kept once
-    assert client.post(
-        f'/api/v1/preparations/{done.id}/keep').status_code == 422
+    refused = client.post(f'/api/v1/preparations/{done.id}/keep')
+    assert refused.json()['type'] == 'wrong-state'
     assert client.get(f'/api/v1/preparations/{done.id}').json() == kept
     assert client.get('/api/v1/preparations/none').status_code == 404
     record = record_of(client, 'study/data/prep_image.fits')
@@ -161,7 +161,7 @@ def test_a_preview_is_gone_with_its_project(client, preview):
     assert client.delete('/api/v1/projects/study').status_code == 204
     path = f'/api/v1/preparations/{preview.id}'
     assert client.get(path).json()['files'] == []
-    assert client.post(f'{path}/keep').status_code == 422
+    assert client.post(f'{path}/keep').json()['type'] == 'wrong-state'
 
 
 def test_previews_not_kept_are_removed_as_newer_ones_end(
@@ -174,8 +174,8 @@ def test_previews_not_kept_are_removed_as_newer_ones_end(
     files = [pathlib.Path(root, one.files[0].data) for one in done]
     assert [file.exists() for file in files] == [False, True, True, True]
     assert server.preparations.all()[0].files == ()
-    assert client.post(
-        f'/api/v1/preparations/{done[0].id}/keep').status_code == 422
+    refused = client.post(f'/api/v1/preparations/{done[0].id}/keep')
+    assert refused.json()['type'] == 'wrong-state'
 
 
 def test_a_cube_is_prepared_into_the_project(client, folder, prepare):

@@ -30,6 +30,7 @@ __all__ = [
     'ServiceError',
     'Unauthorized',
     'Unavailable',
+    'WrongState',
     'input_errors',
     'is_unavailable',
     'message_of',
@@ -56,9 +57,9 @@ _FOR_THE_COMMAND = re.compile(
     r'^\[[^\]]*\] |^params\.properties\.|\b[A-Za-z]+Error: ')
 
 type ErrorType = Literal[
-    'invalid', 'unauthorized', 'not-found', 'exists', 'in-use',
-    'other-format', 'changed', 'revision-needed', 'cancelled',
-    'unavailable', 'failed']
+    'invalid', 'unauthorized', 'not-found', 'method-not-allowed', 'exists',
+    'in-use', 'wrong-state', 'other-format', 'changed', 'revision-needed',
+    'cancelled', 'unavailable', 'failed']
 
 
 class ServiceError(Exception):
@@ -103,6 +104,14 @@ class Exists(ServiceError):
 class InUse(ServiceError):
     """What a request changes is in use (e.g. a run of it is going)."""
     type = 'in-use'
+
+
+class WrongState(ServiceError):
+    """
+    What a request is about is in no state for it (e.g. to go on with a
+    run that is complete).
+    """
+    type = 'wrong-state'
 
 
 class OtherFormat(ServiceError):

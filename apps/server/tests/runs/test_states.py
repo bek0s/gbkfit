@@ -198,19 +198,19 @@ TABLE = [
     (queued, 'queued', 'gone', 'gone', 'queued', 'in-use'),
     (started, 'starting', 'gone', 'gone', 'starting', 'in-use'),
     (running, 'running', 'stopped', 'paused', 'running', 'in-use'),
-    (running_least_squares, 'running', 'stopped', 'invalid', 'running',
+    (running_least_squares, 'running', 'stopped', 'wrong-state', 'running',
      'in-use'),
     (stopping, 'stopping', 'stopping', 'stopping', 'stopping', 'in-use'),
     (elsewhere, 'running', 'in-use', 'in-use', 'running', 'in-use'),
-    (complete, 'complete', 'complete', 'complete', 'invalid', 'gone'),
+    (complete, 'complete', 'complete', 'complete', 'wrong-state', 'gone'),
     (failed, 'failed', 'failed', 'failed', 'starting', 'gone'),
     (dead, 'failed', 'failed', 'failed', 'starting', 'gone'),
     (killed, 'failed', 'failed', 'failed', 'starting', 'gone'),
-    (broke, 'failed', 'failed', 'failed', 'invalid', 'gone'),
+    (broke, 'failed', 'failed', 'failed', 'wrong-state', 'gone'),
     (stopped, 'stopped', 'stopped', 'stopped', 'starting', 'gone'),
-    (least_squares, 'stopped', 'stopped', 'stopped', 'invalid', 'gone'),
+    (least_squares, 'stopped', 'stopped', 'stopped', 'wrong-state', 'gone'),
     (paused, 'paused', 'stopped', 'paused', 'starting', 'gone'),
-    (empty, 'unreadable', 'unreadable', 'unreadable', 'invalid', 'gone'),
+    (empty, 'unreadable', 'unreadable', 'unreadable', 'wrong-state', 'gone'),
     (paused_queued, 'queued', 'paused', 'paused', 'queued', 'in-use'),
     (paused_starting, 'starting', 'paused', 'paused', 'starting', 'in-use'),
     (paused_running, 'running', 'stopped', 'paused', 'running', 'in-use'),
@@ -243,7 +243,7 @@ def test_what_can_be_done_with_a_run(
                 lambda: control.stop(run, is_pause=True),
                 lambda: control.resume(run),
                 lambda: control.delete(run)][action]
-            if expected in ('in-use', 'invalid'):
+            if expected in ('in-use', 'wrong-state'):
                 with pytest.raises(ServiceError) as error:
                     await act()
                 assert error.value.type == expected

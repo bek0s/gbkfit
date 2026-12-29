@@ -20,15 +20,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from gbkfit.config import error_message
-from gbkfit_server.errors import (
-    Failed,
-    InUse,
-    Invalid,
-    NotFound,
-    OtherFormat,
-    ServiceError,
-    Unavailable,
-)
+from gbkfit_server.errors import Failed, Invalid, ServiceError
 
 from . import messages
 from .module import ModuleProcess
@@ -42,10 +34,6 @@ __all__ = [
 
 
 _log = logging.getLogger(__name__)
-
-# The errors of a request that a worker answers with: of the classes
-# that the server knows, not of its own (e.g. of a galaxy without light)
-_REFUSALS = (Invalid, InUse, NotFound, OtherFormat, Unavailable)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -216,7 +204,7 @@ class WorkerChannel:
         """
         try:
             message = messages.encode(_Answer(work()))
-        except _REFUSALS as e:
+        except ServiceError as e:
             message = messages.encode(_Error(_known(e)))
         # A mistake of the code, or of the library: the worker goes on
         except Exception as e:  # noqa: BLE001
@@ -232,8 +220,13 @@ class WorkerChannel:
 
 
 def _known(refusal: ServiceError) -> ServiceError:
-    """Return a refusal as one of the classes that the server knows."""
+    """
+    Return a refusal as one of the module of the errors: the server does
+    not know the classes of the worker (e.g. of a galaxy without light).
+    """
     if isinstance(refusal, Invalid):
         return Invalid(str(refusal), refusal.problems)
-    kind = next(each for each in _REFUSALS if isinstance(refusal, each))
+    kind = next(
+        each for each in type(refusal).__mro__
+        if each.__module__ == ServiceError.__module__)
     return kind(str(refusal))

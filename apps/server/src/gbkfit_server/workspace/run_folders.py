@@ -16,7 +16,7 @@ from pathlib import Path
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import WrongState
 
 from .names import run_name
 from .text_files import write_text
@@ -62,7 +62,7 @@ def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
 
     Raises
     ------
-    Invalid
+    WrongState
         If one is not the folder of a run.
     """
     for run in runs:
@@ -70,7 +70,7 @@ def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
             try:
                 gbkfit.outputs.open(run.path)
             except ValueError as e:
-                raise Invalid(
+                raise WrongState(
                     f"{run_name(run.setup, run.number)} is not deleted: {e}"
                 ) from e
     for run in runs:

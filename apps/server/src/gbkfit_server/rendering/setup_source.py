@@ -20,6 +20,7 @@ from gbkfit_server.describe.problems import problem_of
 from gbkfit_server.errors import (
     InUse,
     Invalid,
+    WrongState,
     input_errors,
     plain_message,
 )
@@ -101,7 +102,7 @@ class SetupSource:
             If there is no such run.
         InUse
             If it waits or runs, and has no best fit yet.
-        Invalid
+        WrongState
             If it ended without one.
         OtherFormat
             If its project is of an older version.
@@ -112,7 +113,7 @@ class SetupSource:
         if (kind := best_fit_kind(record)) is None:
             if record.state == 'running':
                 raise InUse(f"{run_name_of(run)} has no best fit yet")
-            raise Invalid(f"{run_name_of(run)} has no best fit")
+            raise WrongState(f"{run_name_of(run)} has no best fit")
         filename = record.filename(record.product(kind))
         # Its manifest says when it has a solution
         manifest = os.path.join(workspace.path(run), gbkfit.outputs.MANIFEST)

@@ -192,9 +192,12 @@ def test_a_sampler_starts_from_no_value(client, root):
 def test_a_run_that_does_not_say_what_it_is_is_refused(client, root):
     pathlib.Path(root, RUN).mkdir(parents=True)
     refused = get(client)
-    assert refused.status_code == 422
+    assert refused.json()['type'] == 'wrong-state'
     assert refused.json()['detail'] == (
         "it never started, or failed before it wrote anything")
+    pathlib.Path(root, RUN, 'gbkfit.json').write_text('{', encoding='utf-8')
+    for what in ('', '/progress', '/recipe', '/light', '/curves'):
+        assert get(client, what=what).json()['type'] == 'wrong-state', what
     assert get(client, 'study/runs/disk/2').status_code == 404
 
 
