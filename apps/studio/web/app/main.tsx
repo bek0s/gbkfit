@@ -17,6 +17,7 @@ import { renewCubes } from '@/shared/api/madeCubes';
 import { App } from './App';
 import { loadPreferences } from '@/shared/api/preferences';
 import { loadWorkspace } from '@/shared/api/workspace';
+import { preloadScreens } from './screens';
 import { mantineTheme, resolver, schemeManager, useTheme } from '@/shared/design/theme';
 
 takeToken();
@@ -59,4 +60,5 @@ void Promise.all([loadPreferences(), loadWorkspace()]).then(() => {
       </Themed>
     </StrictMode>,
   );
+  preloadScreens();
 });

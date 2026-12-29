@@ -135,7 +135,15 @@ type RestUnits = { kinds: Record<string, string[]>; unit: string };
 // before stand in while these are described)
 type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean; known: boolean };
 
-export function ResponseScreen({ family, name }: { family: Family; name: string }) {
+export function PsfScreen({ name }: { name: string }) {
+  return <ResponseScreen family="psf" name={name} />;
+}
+
+export function LsfScreen({ name }: { name: string }) {
+  return <ResponseScreen family="lsf" name={name} />;
+}
+
+function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const project = useProjectPath();
   const folder = `${family}s` as const;
   const edited = useEditedBlock(project, folder, name);

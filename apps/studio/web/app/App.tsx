@@ -3,7 +3,7 @@
 // the rail of its sections down the left, the stage, with one screen at a
 // time, and the bar at the foot (what the server does, and what is under
 // the pointer). A screen that fails leaves the rest as it is.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BLOCK_KINDS, type Block } from '@/entities/project/blockKinds';
 import { blockNow } from '@/entities/project/memory';
 import { memoryNow } from '@/entities/project/memoryStore';
@@ -11,8 +11,6 @@ import { overviewOf, type Screen } from '@/entities/project/navigation';
 import { blockMoved, followProjects, go, usePlace, useProjectPath } from '@/entities/project/place';
 import { NewBlockDialog } from '@/features/blocks/NewBlock';
 import { DraftQuestions } from '@/features/drafts/DraftQuestions';
-import { NewDataset } from '@/screens/dataset/DatasetScreen';
-import { Home } from '@/screens/home/Home';
 import { Welcome } from '@/screens/home/Welcome';
 import { useProject, useProjects } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
@@ -26,7 +24,7 @@ import { Rail } from './frame/Rail';
 import { SettingsDialog, useTabMark } from './frame/Settings';
 import { StatusBar } from './frame/StatusBar';
 import { useServerEvents } from './liveEvents';
-import { BLOCK_SCREENS, SECTION_SCREENS } from './screens';
+import { BLOCK_SCREENS, NewDatasetScreen, SECTION_SCREENS } from './screens';
 
 export function App() {
   const { project, screen, visit } = usePlace();
@@ -49,7 +47,13 @@ export function App() {
             key={visit}
             failed={(message) => <p className="error screen-error">The screen failed: {message}</p>}
           >
-            {project === null ? <Welcome /> : <ScreenView screen={screen} />}
+            {project === null ? (
+              <Welcome />
+            ) : (
+              <Suspense>
+                <ScreenView screen={screen} />
+              </Suspense>
+            )}
           </ErrorBoundary>
         </main>
         <StatusBar connection={connection} />
@@ -74,7 +78,7 @@ function ScreenView({ screen }: { screen: Screen }) {
   if (!info.data) return info.error && <p className="error screen-error">{info.error.message}</p>;
   switch (screen.kind) {
     case 'home':
-      return <Home />;
+      return <SECTION_SCREENS.home />;
     case 'section': {
       const Overview = SECTION_SCREENS[screen.key];
       return <Overview />;
@@ -82,7 +86,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case 'block':
       return <BlockView folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
-      return <NewDataset />;
+      return <NewDatasetScreen />;
   }
 }
 

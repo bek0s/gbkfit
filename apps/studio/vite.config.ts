@@ -12,7 +12,16 @@ export default defineConfig({
   base: './',
   // (the alias @/ of tsconfig.json)
   resolve: { tsconfigPaths: true },
-  build: { outDir: 'src/gbkfit_studio/page', emptyOutDir: true },
+  build: {
+    outDir: 'src/gbkfit_studio/page',
+    emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // (what several screens use is one file, not one for each part)
+        codeSplitting: { groups: [{ name: 'parts', test: /\/web\//, minShareCount: 2 }] },
+      },
+    },
+  },
   server: {
     proxy: { '/api': { target: process.env.GBKFIT_SERVER ?? 'http://127.0.0.1:8765', ws: true } },
   },
