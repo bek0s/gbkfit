@@ -27,6 +27,7 @@ from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Options, Point
 from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import piece_options
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -109,14 +110,15 @@ def view_lens(
     Raises
     ------
     NotFound
-        If the project does not exist.
+        If the project or the lens does not exist.
     Invalid
         If the lens or its values are not valid.
     """
-    workspace.open_project(request.project)
+    options = piece_options(
+        workspace.open_project(request.project), 'lenses', request.content)
     hidden = request.hidden
     with input_errors():
-        made = Lens.load(dict(request.content))
+        made = Lens.load(dict(options))
         values = ParamSpace.from_properties(
             made.pdescs(), dict(request.values)).evaluate()
     values = {

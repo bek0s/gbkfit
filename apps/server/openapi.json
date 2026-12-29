@@ -4396,7 +4396,7 @@
             "title": "Project"
           },
           "content": {
-            "$ref": "#/components/schemas/Options"
+            "$ref": "#/components/schemas/PieceOrOptions"
           }
         },
         "additionalProperties": false,
@@ -4406,7 +4406,7 @@
           "content"
         ],
         "title": "Draft",
-        "description": "A piece of a project, by its options."
+        "description": "A piece of a project."
       },
       "EndedRun": {
         "properties": {
@@ -6716,7 +6716,7 @@
             "title": "Project"
           },
           "content": {
-            "$ref": "#/components/schemas/Options"
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
           "channel_width": {
             "anyOf": [
@@ -6937,7 +6937,7 @@
             "title": "Project"
           },
           "content": {
-            "$ref": "#/components/schemas/Options"
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
           "values": {
             "$ref": "#/components/schemas/Options",
@@ -8070,7 +8070,7 @@
             "title": "Project"
           },
           "content": {
-            "$ref": "#/components/schemas/Options"
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
           "pixel_scale": {
             "anyOf": [

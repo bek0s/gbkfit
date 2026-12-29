@@ -15,28 +15,24 @@ __all__ = [
 ]
 
 
-# A piece of a project by its name, or the options of one
+# A piece of a project, by its name or by its options
 type PieceOrOptions = str | Options
 
 
 class Draft(Model):
-    """A piece of a project, by its options."""
-    project: str
-    content: Options
-
-
-class GalaxyDraft(Model):
-    """A galaxy of a project."""
+    """A piece of a project."""
     project: str
     content: PieceOrOptions
+
+
+class GalaxyDraft(Draft):
+    """A galaxy of a project."""
     values: Options = {}
     """Those of its parameters; the defaults for the others."""
 
 
-class ObservationDraft(Model):
+class ObservationDraft(Draft):
     """An observation of a project."""
-    project: str
-    content: PieceOrOptions
     dataset: PieceOrOptions | None = None
     """
     What gives it the sampling that it takes from data; null: nothing.

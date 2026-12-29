@@ -6,13 +6,13 @@ it: other pieces, and their datasets.
 import dataclasses
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import gbkfit.project
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import Dataset, dataset_parser
-from gbkfit_server.errors import input_errors
+from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.model import Options
 
 from .drafts import PieceOrOptions
@@ -55,25 +55,44 @@ def piece_options(
 
     Raises
     ------
-    ValueError
-        If the project has no such piece, or it cannot be read.
+    NotFound
+        If the project has no such piece.
+    Invalid
+        If it cannot be read.
     """
-    return project.piece(folder, content) if isinstance(content, str) \
-        else content
+    _check_there(project, folder, content)
+    with input_errors():
+        return project.piece(folder, content) \
+            if isinstance(content, str) else content
+
+
+def _check_there(
+        project: gbkfit.project.Project, folder: str, content: PieceOrOptions
+) -> None:
+    """Check that a project has a piece that is given by its name."""
+    if isinstance(content, str) and content not in project.names(folder):
+        raise NotFound(f"no piece '{content}' of {folder}")
 
 
 def resolve_pieces(
-        project: gbkfit.project.Project, config: Mapping[str, Any]
+        project: gbkfit.project.Project,
+        config: Mapping[str, Sequence[PieceOrOptions]]
 ) -> ResolvedPieces:
     """
     Put the pieces of a project where a configuration names them, by its
-    sections (see gbkfit.project.resolve).
+    sections, each of the folder of its name (see
+    gbkfit.project.resolve).
 
     Raises
     ------
+    NotFound
+        If the project has no such piece.
     ConfigError
-        If the project has no such piece, or it cannot be read.
+        If one cannot be read, or names another that is not there.
     """
+    for folder, contents in config.items():
+        for content in contents:
+            _check_there(project, folder, content)
     since = time.time_ns()
     # A file that is not there, the source of what is in place
     resolved = gbkfit.project.resolve(
@@ -95,7 +114,7 @@ class ReadDataset:
 
 
 def read_dataset(
-        project: gbkfit.project.Project, dataset: str | Mapping[str, Any]
+        project: gbkfit.project.Project, dataset: PieceOrOptions
 ) -> ReadDataset:
     """
     Read a dataset of a project: a piece of it by name, or the options
@@ -103,6 +122,8 @@ def read_dataset(
 
     Raises
     ------
+    NotFound
+        If the project has no such dataset.
     Invalid
         If the dataset cannot be read.
     """
@@ -115,7 +136,7 @@ def read_dataset(
 
 
 def load_dataset(
-        project: gbkfit.project.Project, dataset: str | Mapping[str, Any]
+        project: gbkfit.project.Project, dataset: PieceOrOptions
 ) -> Dataset:
     """Return a dataset of a project (see read_dataset)."""
     return read_dataset(project, dataset).dataset

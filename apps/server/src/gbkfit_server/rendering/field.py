@@ -36,9 +36,9 @@ def load_galaxy(
     Raises
     ------
     NotFound
-        If the project does not exist.
+        If the project does not exist, or has no galaxy of the name.
     Invalid
-        If the galaxy is not valid, or the project has none of the name.
+        If the galaxy is not valid.
     """
     opened = context.workspace.open_project(project)
     with input_errors(), paths_relative_to(opened.path):

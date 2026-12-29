@@ -17,7 +17,6 @@ from gbkfit_server.workspace.drafts import (
     Draft,
     GalaxyDraft,
     ObservationDraft,
-    PieceOrOptions,
     SetupDraft,
 )
 from gbkfit_server.workspace.named_pieces import piece_options
@@ -57,7 +56,8 @@ __all__ = [
 class Descriptions:
     """
     What the library says of the pieces and the setups of the projects
-    of a workspace. Each raises NotFound if there is no such project.
+    of a workspace. Each raises NotFound if there is no such project, or
+    no such piece in it.
 
     Parameters
     ----------
@@ -73,27 +73,20 @@ class Descriptions:
         """Describe a galaxy."""
         project = self._workspace.open_project(draft.project)
         return describe_galaxy(
-            draft.content, project.path, self._lines.of(project))
+            piece_options(project, 'galaxies', draft.content), project.path,
+            self._lines.of(project))
 
     def galaxy_values(self, draft: GalaxyDraft) -> Problems:
-        """
-        Return the problems of the values of a galaxy.
-
-        Raises
-        ------
-        Invalid
-            If the project has no galaxy of the name given.
-        """
+        """Return the problems of the values of a galaxy."""
         project = self._workspace.open_project(draft.project)
-        with input_errors():
-            options = piece_options(project, 'galaxies', draft.content)
         return galaxy_value_problems(
-            options, project.path, self._lines.of(project), draft.values)
+            piece_options(project, 'galaxies', draft.content), project.path,
+            self._lines.of(project), draft.values)
 
     def lens(self, draft: Draft) -> LensDescription:
         """Describe a lens."""
-        self._workspace.open_project(draft.project)
-        return describe_lens(draft.content)
+        options, _ = self._piece(draft, 'lenses')
+        return describe_lens(options)
 
     def observation(self, draft: ObservationDraft) -> ObservationDescription:
         """
@@ -122,20 +115,19 @@ class Descriptions:
 
     def psf(self, draft: Draft) -> PSFDescription:
         """Describe a PSF."""
-        return describe_psf(draft.content, self._folder(draft))
+        return describe_psf(*self._piece(draft, 'psfs'))
 
     def lsf(self, draft: Draft) -> LSFDescription:
         """Describe an LSF."""
-        return describe_lsf(
-            draft.content, self._folder(draft), LSFChannels())
+        return describe_lsf(*self._piece(draft, 'lsfs'), LSFChannels())
 
     def noise(self, draft: Draft) -> Problems:
         """Return the problems of a noise."""
-        return self._problems(noise_parser, draft)
+        return _problems(noise_parser, *self._piece(draft, 'noise'))
 
     def fitter(self, draft: Draft) -> Problems:
         """Return the problems of a fitter."""
-        return self._problems(fitter_parser, draft)
+        return _problems(fitter_parser, *self._piece(draft, 'fitters'))
 
     def setup(self, draft: SetupDraft) -> SetupDescription:
         """Describe a setup, saved or not."""
@@ -170,22 +162,32 @@ class Descriptions:
             request.type)
 
     def _sampled(self, draft: ObservationDraft) -> tuple[
-            gbkfit.project.Project, PieceOrOptions, LineCatalogue,
-            Options | None]:
+            gbkfit.project.Project, Options, LineCatalogue, Options | None]:
         """
-        Return the project of an observation, the observation, the lines
+        Return the project of an observation, its options, the lines
         that it may name, and the sampling that a dataset gives it.
         """
         project = self._workspace.open_project(draft.project)
         given = None if draft.dataset is None \
             else dataset_sampling(project, draft.dataset).sampling
-        return project, draft.content, self._lines.of(project), given
+        return project, piece_options(
+            project, 'observations', draft.content), \
+            self._lines.of(project), given
 
-    def _folder(self, draft: Draft) -> str:
-        """Return the folder of the project of a piece."""
-        return self._workspace.open_project(draft.project).path
+    def _piece(self, draft: Draft, folder: str) -> tuple[Options, str]:
+        """
+        Return the options of a piece of a folder of its project, and
+        the path of the project.
+        """
+        project = self._workspace.open_project(draft.project)
+        return piece_options(project, folder, draft.content), project.path
 
-    def _problems(self, parser: TypedParser, draft: Draft) -> Problems:
-        """Return the problems of a piece that a parser makes."""
-        problems, _ = loaded(parser, draft.content, self._folder(draft))
-        return Problems(problems=problems)
+
+def _problems(
+        parser: TypedParser, options: Options, folder: str) -> Problems:
+    """
+    Return the problems of a part that a parser makes, its files
+    relative to a folder.
+    """
+    problems, _ = loaded(parser, options, folder)
+    return Problems(problems=problems)

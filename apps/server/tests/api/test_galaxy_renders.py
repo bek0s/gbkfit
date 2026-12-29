@@ -386,7 +386,6 @@ def test_a_galaxy_is_rendered_over_a_field_given(client):
 @pytest.mark.parametrize('galaxy, request_, message', [
     (dict(components=[]), {}, "at least one component"),
     (RENDERED, dict(values=dict(nonsense=1)), "unknown parameters"),
-    ('nowhere', {}, "nowhere"),
     (RENDERED, dict(view='sideways'), None)])
 def test_invalid_renders_are_refused(client, galaxy, request_, message):
     response = rendered(client, 'galaxy-maps', galaxy, **request_)

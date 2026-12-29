@@ -11,6 +11,7 @@ import gbkfit.dataset
 from gbkfit.config import ConfigProblem, config_leaves, paths_relative_to
 from gbkfit_server.model import Problems
 from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import piece_options
 from gbkfit_server.workspace.workspace import Workspace
 
 from .problems import problem_of
@@ -53,10 +54,11 @@ def _problems(
         check: Callable[[Mapping[str, Any]], Sequence[ConfigProblem]]
 ) -> Problems:
     """Return the problems that a check finds in a dataset."""
-    folder = workspace.open_project(draft.project).path
-    for leaf in config_leaves(draft.content, gbkfit.dataset.Dataset):
+    project = workspace.open_project(draft.project)
+    options = piece_options(project, 'datasets', draft.content)
+    for leaf in config_leaves(options, gbkfit.dataset.Dataset):
         if leaf.kind == 'file':
             workspace.path(os.path.join(draft.project, leaf.value))
-    with paths_relative_to(folder):
-        problems = check(draft.content)
+    with paths_relative_to(project.path):
+        problems = check(options)
     return Problems(problems=tuple(map(problem_of, problems)))

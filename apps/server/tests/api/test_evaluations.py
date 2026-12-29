@@ -100,8 +100,8 @@ def test_what_cannot_be_evaluated_is_refused(client, disk):
     def status(of):
         return client.post(
             '/api/v1/evaluations', json=dict(of=of)).status_code
-    assert status(through('none', 'disk')) == 422
-    assert status(through('image', 'none')) == 422
+    assert status(through('none', 'disk')) == 404
+    assert status(through('image', 'none')) == 404
     assert status(through('image', 'disk', project='none')) == 404
     assert status(setup_of(disk, observation=1)) == 422
     assert status(setup_of(None, name='none')) == 404

@@ -23,6 +23,7 @@ from gbkfit_server.scene.responses import (
     psf_width,
 )
 from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import piece_options
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -102,7 +103,7 @@ def view_psf(
     Invalid
         If it is not a PSF, or it cannot be drawn.
     """
-    psf = _read(workspace, request, psf_parser, PSF)
+    psf = _read(workspace, request, 'psfs', psf_parser, PSF)
     drawing = draw_psf(psf, request.pixel_scale)
     try:
         area = psf.beam_area()
@@ -128,7 +129,7 @@ def view_lsf(workspace: Workspace, request: LSFRequest) -> LSFView:
         If it is not an LSF, or it cannot be drawn (see draw_lsf).
     """
     drawing = draw_lsf(
-        _read(workspace, request, lsf_parser, LSF), LSFChannels(
+        _read(workspace, request, 'lsfs', lsf_parser, LSF), LSFChannels(
             request.channel_width, request.rest, request.unit,
             request.data_channel_width))
     return LSFView(
@@ -138,22 +139,24 @@ def view_lsf(workspace: Workspace, request: LSFRequest) -> LSFView:
 
 
 def _read(
-        workspace: Workspace, draft: Draft, parser: TypedParser, base: type
+        workspace: Workspace, draft: Draft, folder: str, parser: TypedParser,
+        base: type
 ) -> Any:
     """
-    Return a response of a family (its parser and its class), its files
-    relative to its project.
+    Return a response, a piece of a folder, of a family (its parser and
+    its class), its files relative to its project.
 
     Raises
     ------
     NotFound
-        If the project does not exist.
+        If the project or the piece does not exist.
     Invalid
         If its options are not valid, or a file is out of the workspace.
     """
-    folder = workspace.open_project(draft.project).path
-    for leaf in config_leaves(draft.content, base):
+    project = workspace.open_project(draft.project)
+    options = piece_options(project, folder, draft.content)
+    for leaf in config_leaves(options, base):
         if leaf.kind == 'file':
             workspace.path(os.path.join(draft.project, leaf.value))
-    with input_errors(str), paths_relative_to(folder):
-        return parser.load(dict(draft.content))
+    with input_errors(str), paths_relative_to(project.path):
+        return parser.load(dict(options))

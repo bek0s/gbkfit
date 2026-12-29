@@ -34,7 +34,7 @@ def test_a_dataset_is_drawn_small(client, root):
         type='pixel_brightness', data='data/map.fits', step=[2, 1]))
     assert header['pixel_ratio'] == pytest.approx(0.5)
     assert client.post('/api/v1/renders/dataset-thumbnail', json=dict(
-        project='study', dataset='nothing')).status_code == 422
+        project='study', dataset='nothing')).status_code == 404
 
 
 def test_a_dataset_is_drawn_again_only_once_its_file_changes(
@@ -198,6 +198,5 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
         type='gauss', bmaj=pytest.approx(3), bmin=pytest.approx(2),
         bpa=pytest.approx(20))
     # Data of another kind, or none, are refused
-    for type_, dataset in (('pixel_spectra', 'map'), (
-            'pixel_brightness', 'nosuch')):
-        assert sampling(dataset, type=type_).status_code == 422
+    assert sampling('map', type='pixel_spectra').status_code == 422
+    assert sampling('none', type='pixel_brightness').status_code == 404

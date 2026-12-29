@@ -26,8 +26,6 @@ from gbkfit_server.scene.sampling import (
     region_map,
     sampling_of,
 )
-from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.named_pieces import piece_options
 
 from .instruments import (
     LSFDescription,
@@ -103,12 +101,12 @@ class _Made(NamedTuple):
 
 
 def describe_observation(
-        project: gbkfit.project.Project, content: PieceOrOptions,
+        project: gbkfit.project.Project, options: Options,
         lines: LineCatalogue, given: Options | None = None
 ) -> ObservationDescription:
     """
-    Describe an observation of a project alone (a piece of it, or the
-    options of one), with the lines that it may name.
+    Describe an observation of a project alone, by its options, with the
+    lines that it may name.
 
     Parameters
     ----------
@@ -116,10 +114,9 @@ def describe_observation(
         The sampling of a dataset (see DatasetSampling), for one that
         takes its own from data.
     """
-    made = _made(project, content, lines, given)
+    made = _made(project, options, lines, given)
     sampling = NO_SAMPLING if made.observation is None \
         else sampling_of(made.observation)
-    options = _options_of(project, content)
     psf = _part(project, options, 'psf', 'psfs')
     lsf = _part(project, options, 'lsf', 'lsfs')
     spectral = options.get('spectral')
@@ -140,7 +137,7 @@ def describe_observation(
 
 
 def draw_regions(
-        project: gbkfit.project.Project, content: PieceOrOptions,
+        project: gbkfit.project.Project, options: Options,
         lines: LineCatalogue, given: Options | None = None
 ) -> tuple[Regions, dict[str, np.ndarray]]:
     """
@@ -152,7 +149,7 @@ def draw_regions(
     Invalid
         If it cannot be made, or it is not of data in regions.
     """
-    made = _made(project, content, lines, given).observation
+    made = _made(project, options, lines, given).observation
     if (nregions := nregions_of(made)) is None:
         raise Invalid("the observation has no regions")
     regions = region_map(made)
@@ -161,47 +158,37 @@ def draw_regions(
 
 
 def _made(
-        project: gbkfit.project.Project, content: PieceOrOptions,
+        project: gbkfit.project.Project, options: Options,
         lines: LineCatalogue, given: Options | None = None
 ) -> _Made:
     """Make an observation alone (see describe_observation)."""
-    problems, options = _resolved(project, content)
-    if options is None:
+    problems, whole = _resolved(project, options)
+    if whole is None:
         return _Made(problems, (), None, None)
 
     def make(sampling: Mapping[str, Any]) -> tuple[list[ConfigProblem], Any]:
         # An option given as null is only taken from the data of a fit
         description = gbkfit.setup.describe_observation({
-            key: value for key, value in (options | dict(sampling)).items()
+            key: value for key, value in (whole | dict(sampling)).items()
             if key not in sampling or value is not None
         }, project.path, lines)
         return list(description.problems), description.observation
 
     problems, made = make({})
-    needed, from_data = _taken_from_data(options)
+    needed, from_data = _taken_from_data(whole)
     typical = made
     if from_data:
         problems = [
             problem for problem in problems
             if tuple(problem.path) not in needed]
         # Its model, of the sampling that its kind starts with
-        _, typical = make(_start_of(options['type'], from_data))
+        _, typical = make(_start_of(whole['type'], from_data))
         if given is not None:
             _, made = make(given)
     return _Made(
         problems, tuple(from_data),
         typical.model_can_have_missing_values()
         if isinstance(typical, ObservationSky) else None, made)
-
-
-def _options_of(
-        project: gbkfit.project.Project, content: PieceOrOptions
-) -> Options:
-    """Return the options of an observation; {} if it has none."""
-    try:
-        return piece_options(project, 'observations', content)
-    except MISTAKES:
-        return {}
 
 
 def _part(
@@ -217,13 +204,13 @@ def _part(
     if not isinstance(part, (str, dict)):
         return None
     try:
-        return piece_options(project, folder, part)
+        return project.piece(folder, part) if isinstance(part, str) else part
     except MISTAKES:
         return None
 
 
 def _resolved(
-        project: gbkfit.project.Project, content: PieceOrOptions
+        project: gbkfit.project.Project, options: Options
 ) -> tuple[list[ConfigProblem], dict[str, Any] | None]:
     """
     Return the options of an observation of a project with the pieces it
@@ -233,8 +220,7 @@ def _resolved(
     # As the observation of a setup
     with collect_problems() as problems:
         resolved = gbkfit.project.resolve(
-            dict(observations=[
-                content if isinstance(content, str) else dict(content)]),
+            dict(observations=[dict(options)]),
             os.path.join(project.path, 'observe.yaml'), project)
     return list(problems), \
         None if resolved is None else resolved.config['observations'][0]
