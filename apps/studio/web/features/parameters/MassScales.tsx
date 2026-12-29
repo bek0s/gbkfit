@@ -7,6 +7,7 @@
 import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import styles from './MassScales.module.css';
 
 // One that its component has
 type KnownScale = MassScale & { value: number };
@@ -26,7 +27,7 @@ export function MassScales({
   const known = scales.filter((scale): scale is KnownScale => scale.value !== null);
   if (known.length === 0) return null;
   return (
-    <p className="mass-scales">
+    <p className={styles.scales}>
       {label && `${label}: `}
       {known.map((scale, i) => (
         <span key={scale.name} title={`${scale.name}, as the derived values of a fit call it`}>

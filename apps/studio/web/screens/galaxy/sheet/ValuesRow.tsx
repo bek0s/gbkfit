@@ -18,6 +18,7 @@ import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Slider } from '@/shared/ui/field/Slider';
 import { Row } from '@/shared/ui/sheet/Row';
+import styles from './ValuesRow.module.css';
 
 // (more values than this have no graph, nor points on their small curve)
 const MOST_POINTS = 64;
@@ -117,7 +118,7 @@ export function ValuesRow({
       />
       {open && (
         <PasteColumns size={param.size} radii={radii} onPaste={paste}>
-          <div className="gm-values">
+          <div className={styles.values}>
             {param.size <= MOST_POINTS && (
               <Graph
                 param={param}
@@ -200,12 +201,12 @@ function SmallCurve({
     (v) => height - edge - ((v - low) / (high - low || 1)) * (height - 2 * edge),
   );
   return (
-    <span className="gm-small-curve" title={title}>
+    <span className={styles.curve} title={title}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <path d={pathThrough(x.map((at, i) => [at, y[i]]))} />
         {values.length <= MOST_POINTS && (
           <path
-            className="gm-small-points"
+            className={styles.points}
             d={x.map((at, i) => `M${at.toFixed(1)},${y[i].toFixed(1)}h0`).join('')}
           />
         )}
@@ -286,7 +287,7 @@ function Graph({
   const [first, last] = radii ? [radii[0], radii[radii.length - 1]] : [1, values.length];
   const across = ticks(first, last, 4).filter((at) => radii || Number.isInteger(at));
   return (
-    <div className="gm-graph" ref={ref} title="Drag a point, or draw across them">
+    <div className={styles.graph} ref={ref} title="Drag a point, or draw across them">
       {width > 0 && (
         <svg
           width={width}

@@ -16,14 +16,16 @@ import { partsOfType, type ComponentTypes } from '@/entities/galaxy/parts';
 import { getAt, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param } from '@/entities/parameter/params';
 import { MassScales } from '@/features/parameters/MassScales';
-import { Finder } from '@/features/parameters/ParamList';
+import { Finder } from '@/features/parameters/Finder';
 import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
+import { RowList, RowOfList } from '@/shared/ui/list/RowList';
 import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
 import { Note } from '@/shared/ui/state/Note';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ParamLine, type NumbersContext } from './Numbers';
+import styles from './Params.module.css';
 
 type Filter = 'all' | 'changed' | 'tied' | 'ring';
 
@@ -137,7 +139,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
 
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
-    <div className="gp">
+    <>
       <Finder query={query} onQuery={setQuery} onLeave={rows.focus}>
         <Segments
           label="Which parameters"
@@ -149,16 +151,9 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
           onChange={setFilter}
         />
       </Finder>
-      <div
-        className="gp-list"
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
-        tabIndex={0}
-        {...rows.listProps}
-        aria-label="The parameters"
-        aria-activedescendant={rows.current ? `gp-${rows.current}` : undefined}
-      >
+      <RowList label="The parameters" rows={rows}>
         {blocks.length === 0 && (
-          <Note small className="gp-none">
+          <Note small className={styles.none}>
             {params.length
               ? 'None found'
               : draft.isReading
@@ -170,7 +165,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
           <SheetBlock key={block.key}>
             <SheetHead>
               {block.colour && (
-                <i className="gp-dot" style={{ background: `var(--${block.colour})` }} />
+                <i className={styles.dot} style={{ background: `var(--${block.colour})` }} />
               )}
               {block.title}
             </SheetHead>
@@ -181,7 +176,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
                   ? ringRadii(getAt(options, ['components', p.owner[1], 'rnodes']))
                   : [];
               return (
-                <div key={p.name} id={`gp-${p.name}`} data-name={p.name}>
+                <RowOfList key={p.name} name={p.name}>
                   <ParamLine
                     ctx={ctx}
                     param={p}
@@ -196,12 +191,12 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
                       scales={masses.filter((scale) => scale.component === mass)}
                     />
                   )}
-                </div>
+                </RowOfList>
               );
             })}
           </SheetBlock>
         ))}
-      </div>
-    </div>
+      </RowList>
+    </>
   );
 }

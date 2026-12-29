@@ -1,0 +1,49 @@
+@layer screens {
+  /* It stays in sight over the list */
+  .finder {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 9px var(--in);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .field {
+    flex: 1 1 120px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 5px 0 9px;
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    background: var(--field);
+  }
+  .field:focus-within {
+    border-color: var(--accent);
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: var(--text-label);
+    outline: none;
+  }
+  .key {
+    display: inline-block;
+    margin: 0 4px 0 0;
+    padding: 1px 5px;
+    border: 1px solid var(--line2);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    color: var(--muted);
+    font: var(--text-data-small);
+    line-height: 14px;
+  }
+}

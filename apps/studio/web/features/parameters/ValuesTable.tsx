@@ -15,8 +15,9 @@ import { isColumn, PASTE_NOTE, pastedValues } from '@/entities/parameter/pasted'
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
+import styles from './ValuesTable.module.css';
 
-// The height of a line (px; see .vt in styles.css), the most lines in
+// The height of a line (px; see .line in its styles), the most lines in
 // sight, and those made beyond them, on each side
 const LINE = 24;
 const SHOWN = 10;
@@ -50,7 +51,7 @@ export function ValuesTable({
   return (
     <div
       role="presentation"
-      className="vt"
+      className={styles.table}
       data-own-click
       style={{ maxHeight: SHOWN * LINE }}
       title={PASTE_NOTE}
@@ -59,8 +60,10 @@ export function ValuesTable({
     >
       {first > 0 && <div style={{ height: first * LINE }} />}
       {Array.from({ length: last - first }, (_, i) => first + i).map((line) => (
-        <div key={line} className="vt-line" data-line={line}>
-          <span className="vt-place">{radii ? `${significant(radii[line], 4)}″` : line + 1}</span>
+        <div key={line} className={styles.line} data-line={line}>
+          <span className={styles.place}>
+            {radii ? `${significant(radii[line], 4)}″` : line + 1}
+          </span>
           {cells(line)}
         </div>
       ))}

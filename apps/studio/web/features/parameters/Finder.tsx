@@ -1,11 +1,10 @@
-// What the lists of parameters share (of a galaxy, of a new run, of a run):
-// what finds one, over the list.
 import { useRef, type ReactNode } from 'react';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
+import styles from './Finder.module.css';
 
-// The field that finds parameters by their titles or names; / goes to it
-// from anywhere on the page but a field, and Escape clears it and leaves it
-// (onLeave); beside it, what else of the list is chosen
+// The field that finds parameters by their titles or names, over a list of them;
+// / goes to it from anywhere on the page but a field, and Escape clears it and
+// leaves it. Beside it is what else of the list is chosen.
 export function Finder({
   query,
   onQuery,
@@ -29,8 +28,8 @@ export function Finder({
     input.current?.focus();
   });
   return (
-    <div className="gp-finder">
-      <label className="gp-find">
+    <div className={styles.finder}>
+      <label className={styles.field}>
         <input
           ref={input}
           value={query}
@@ -43,7 +42,7 @@ export function Finder({
             onLeave?.();
           }}
         />
-        <kbd className="gp-kbd">/</kbd>
+        <kbd className={styles.key}>/</kbd>
       </label>
       {children}
     </div>

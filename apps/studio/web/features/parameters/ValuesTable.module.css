@@ -1,0 +1,30 @@
+@layer screens {
+  /* A line of a fixed height each, on the columns of the grid that the table
+     is in */
+  .table {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .table > * {
+    grid-column: 1 / -1;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    height: 24px;
+  }
+  .place {
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+  .line > [data-box] {
+    height: 22px;
+    padding: 0 6px;
+    font: var(--text-data-small);
+  }
+}

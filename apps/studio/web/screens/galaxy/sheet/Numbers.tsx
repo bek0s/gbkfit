@@ -21,7 +21,9 @@ import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { settled } from '@/shared/lib/values';
 import { Row } from '@/shared/ui/sheet/Row';
+import { Note } from '@/shared/ui/state/Note';
 import type { GalaxyDraft } from '../useGalaxyDraft';
+import styles from './Numbers.module.css';
 import { ValuesRow } from './ValuesRow';
 
 export interface NumbersContext {
@@ -144,7 +146,7 @@ export function ParamLine({
               onNumber={untie}
             />
             {now.length > 0 && (
-              <span className="gm-now" title="Its value now">
+              <span className={styles.now} title="Its value now">
                 {valuesText(now)}
               </span>
             )}
@@ -157,9 +159,9 @@ export function ParamLine({
     <Row
       {...row}
       control={
-        <span className="gm-words" title="By element, solved from the data, or by a transform">
+        <Note inline title="By element, solved from the data, or by a transform">
           Set in its params
-        </span>
+        </Note>
       }
     />
   );

@@ -1,0 +1,10 @@
+@layer screens {
+  .scales {
+    margin: 2px 0 6px;
+    color: var(--muted);
+    font: var(--text-caption);
+  }
+  .scales > span > span {
+    white-space: nowrap;
+  }
+}

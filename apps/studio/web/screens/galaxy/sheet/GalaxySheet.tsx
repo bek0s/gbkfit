@@ -107,6 +107,7 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { Chip } from '@/shared/ui/text/Chip';
 import { Tag } from '@/shared/ui/text/Tag';
 import type { DescribedGalaxy, GalaxyDraft } from '../useGalaxyDraft';
+import styles from './GalaxySheet.module.css';
 import { DirectionMark } from './Marks';
 import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';
 
@@ -311,7 +312,7 @@ export function Model({
   );
   return (
     <OptionsContext value={scope}>
-      <div className="gm">
+      <div className={styles.model}>
         <GalaxyBlock ctx={ctx} />
 
         <SheetBlock>
@@ -564,9 +565,7 @@ function MovedByMass({ draft, components }: { draft: GalaxyDraft; components: Op
       label="Components it moves"
       about={`Those of the velocity “${titled(draft.defs, 'vpt', 'mass').label}”, or that move by the Jeans equations or orbits: the others move as their own velocity says`}
       control={
-        <span className="gm-words">
-          {moved.map((i) => componentName(components[i], i)).join(', ') || 'none'}
-        </span>
+        <Note inline>{moved.map((i) => componentName(components[i], i)).join(', ') || 'none'}</Note>
       }
     />
   );
@@ -871,18 +870,18 @@ function Group({
   const head = (
     <button
       type="button"
-      className="gm-item-head"
+      className={styles.itemHead}
       aria-expanded={fold.open}
       title={[!fold.open && (values || summary), 'Alt: every item'].filter(Boolean).join('\n')}
       onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}
     >
       <Chevron open={fold.open} />
       <b title={[description, keys].filter(Boolean).join('\n') || undefined}>{title}</b>
-      <span className="gm-item-sum">{summary}</span>
+      <span className={styles.summary}>{summary}</span>
     </button>
   );
   return (
-    <div className="gm-item" data-open={fold.open || undefined}>
+    <div className={styles.item} data-open={fold.open || undefined}>
       {path ? (
         <ProblemField path={path} catches={other} label={title}>
           {head}
@@ -891,9 +890,9 @@ function Group({
         head
       )}
       {fold.open && (
-        <div className="gm-item-body">
+        <div className={styles.itemBody}>
           {children}
-          {add && <div className="gm-adds">{add}</div>}
+          {add && <div className={styles.adds}>{add}</div>}
         </div>
       )}
     </div>
@@ -1209,10 +1208,10 @@ function ComponentBody({
   return (
     <>
       {SECTIONS.filter((s) => groups[s.key].length > 0 || feet[s.key].length > 0).map((s) => (
-        <section key={s.key} className="gm-sec" aria-label={sectionTitle(s)}>
-          <div className="gm-cap">{sectionTitle(s)}</div>
+        <section key={s.key} className={styles.section} aria-label={sectionTitle(s)}>
+          <div className={styles.caption}>{sectionTitle(s)}</div>
           {groups[s.key]}
-          {feet[s.key].length > 0 && <div className="gm-adds">{feet[s.key]}</div>}
+          {feet[s.key].length > 0 && <div className={styles.adds}>{feet[s.key]}</div>}
         </section>
       ))}
     </>
@@ -1695,7 +1694,7 @@ function TraitGroup({
       }
     >
       {items.map((item, i) => (
-        <div key={i} className="gm-trait">
+        <div key={i} className={styles.trait}>
           <ItemLine
             ctx={ctx}
             part={part}
@@ -1710,7 +1709,7 @@ function TraitGroup({
         </div>
       ))}
       {heights && shared && (
-        <div className="gm-trait">
+        <div className={styles.trait}>
           <HeightLine ctx={ctx} part={heights} place={place} index={0} rings={rings} all />
         </div>
       )}
@@ -1734,7 +1733,7 @@ function OneItem({
 }) {
   const item = getAt(ctx.options, path);
   return (
-    <div className="gm-trait">
+    <div className={styles.trait}>
       <ItemLine
         ctx={ctx}
         part={part}
@@ -2041,7 +2040,7 @@ function MassPiece({
                     onChange={(choice) => set([...path, option], choice)}
                   />
                 ) : (
-                  <span className="gm-words">No component of its kind</span>
+                  <Note inline>No component of its kind</Note>
                 )
               }
             />
@@ -2123,7 +2122,7 @@ function RingsRows({
   };
   const positive = (v: number) => Number.isFinite(v) && v > 0;
   return (
-    <div className="gm-rings">
+    <div className={styles.rings}>
       <Row
         label="Radii"
         control={
@@ -2186,7 +2185,7 @@ function RingsRows({
         </>
       )}
       {radii.length > 0 && (
-        <div className="gm-ring-line" title={radii.map((r) => `${r}″`).join(', ')}>
+        <div className={styles.ringLine} title={radii.map((r) => `${r}″`).join(', ')}>
           {radii.map((r, i) => (
             <i key={i} style={{ left: `${(r / (max || 1)) * 100}%` }} />
           ))}
@@ -2368,8 +2367,8 @@ function NameChips({
   children: ReactNode;
 }) {
   return (
-    <div className="gm-chips">
-      {names.length === 0 && <span className="gm-none">{none}</span>}
+    <div className={styles.chips}>
+      {names.length === 0 && <span className={styles.none}>{none}</span>}
       {names.map((name, i) => (
         <Chip
           key={name}

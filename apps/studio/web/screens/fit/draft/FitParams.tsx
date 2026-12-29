@@ -29,10 +29,11 @@ import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
 import { usePieces } from '@/entities/piece/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
-import { Finder } from '@/features/parameters/ParamList';
+import { Finder } from '@/features/parameters/Finder';
 import { searchOf } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button/Button';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
+import { RowList, RowOfList } from '@/shared/ui/list/RowList';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
@@ -164,14 +165,7 @@ export function FitParams({
     <div className="fit-params">
       <Finder query={query} onQuery={setQuery} onLeave={rows.focus} />
       <ProblemField path={['params']} label="The parameters">
-        <div
-          className="gp-list"
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
-          tabIndex={0}
-          {...rows.listProps}
-          aria-label="The parameters"
-          aria-activedescendant={rows.current ? `fit-${rows.current}` : undefined}
-        >
+        <RowList label="The parameters" rows={rows}>
           {leftovers.length > 0 && (
             <Leftovers
               keys={leftovers}
@@ -209,7 +203,7 @@ export function FitParams({
               </h2>
               {g.params.map((p) => (
                 <ProblemField key={p.name} path={pathOf(p)} label={p.title ?? p.name}>
-                  <div id={`fit-${p.name}`} data-name={p.name}>
+                  <RowOfList name={p.name}>
                     <FitRow
                       param={{ ...asParam(p), solve: p.solve, step_scale: p.step_scale }}
                       setting={settings.get(p.name)!}
@@ -243,7 +237,7 @@ export function FitParams({
                       onTying={(isTying) => setTying(isTying ? p.name : null)}
                       onSolved={(solved) => edits.setSolved(p, solved)}
                     />
-                  </div>
+                  </RowOfList>
                 </ProblemField>
               ))}
             </section>
@@ -264,7 +258,7 @@ export function FitParams({
               />
             </>
           )}
-        </div>
+        </RowList>
       </ProblemField>
     </div>
   );

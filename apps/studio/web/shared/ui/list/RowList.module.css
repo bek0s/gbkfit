@@ -1,0 +1,15 @@
+@layer parts {
+  .list {
+    display: grid;
+    outline: none;
+    border-radius: 6px;
+  }
+  .list:focus-visible:not(:has([data-part='row'][data-current])) {
+    box-shadow: 0 0 0 2px var(--sel);
+  }
+  .list [data-part='row'][data-current] {
+    box-shadow:
+      calc(-1 * var(--in)) 0 0 var(--sel),
+      var(--in) 0 0 var(--sel);
+  }
+}

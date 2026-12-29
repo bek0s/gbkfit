@@ -17,7 +17,7 @@ import {
 import type { ResultValue } from '@/entities/fit/resultValues';
 import type { FitRun } from '@/entities/fit/run';
 import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
-import { Finder } from '@/features/parameters/ParamList';
+import { Finder } from '@/features/parameters/Finder';
 import type { SetupObserved } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';

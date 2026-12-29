@@ -1,0 +1,66 @@
+@layer screens {
+  /* A parameter of several values has a small curve of them in the place of
+     a slider, and, opened, their graph, a row for all of them and a table,
+     on the columns of the rows */
+  .curve svg {
+    display: block;
+    width: 100%;
+    height: 18px;
+  }
+  .curve path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .curve .points {
+    stroke-width: 4.5;
+    stroke-linecap: round;
+  }
+  .values {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--box) calc(var(--control) - var(--box));
+    padding: 4px 0 10px;
+  }
+  .values > * {
+    grid-column: 1 / -1;
+  }
+  .graph svg {
+    display: block;
+    cursor: ns-resize;
+    touch-action: none;
+    overflow: visible;
+  }
+  .graph rect {
+    fill: var(--bg);
+    stroke: var(--line2);
+  }
+  .graph text {
+    fill: var(--fg2);
+    font: var(--text-tick);
+  }
+  .graph line {
+    stroke: var(--line2);
+  }
+  .graph path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+  .graph circle {
+    fill: var(--bg);
+    stroke: var(--accent);
+    stroke-width: 1.8;
+  }
+  .graph circle[data-on] {
+    fill: var(--accent);
+  }
+  .graph p {
+    height: 18px;
+    margin: 2px 0 0;
+    font: var(--text-label);
+    color: var(--muted);
+    text-align: right;
+  }
+}

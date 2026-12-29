@@ -2,6 +2,7 @@
 // traits of a galaxy (see the directions of the library's traits), drawn in
 // the colour of their text.
 import type { ReactNode } from 'react';
+import styles from './Marks.module.css';
 
 // The marks of the directions, by name: around the centre (tan), away from
 // it in the plane (rad), up (ver), towards the observer (los), away from
@@ -16,7 +17,7 @@ const DIRECTIONS: Record<string, ReactNode> = {
   ),
   rad: (
     <>
-      <circle className="gm-mark-dot" cx="2.6" cy="6" r="1.3" />
+      <circle className={styles.dot} cx="2.6" cy="6" r="1.3" />
       <path d="M5.2 6h5.6M8.4 3.6 10.8 6 8.4 8.4" />
     </>
   ),
@@ -24,12 +25,12 @@ const DIRECTIONS: Record<string, ReactNode> = {
   los: (
     <>
       <circle cx="6" cy="6" r="4.4" />
-      <circle className="gm-mark-dot" cx="6" cy="6" r="1.2" />
+      <circle className={styles.dot} cx="6" cy="6" r="1.2" />
     </>
   ),
   out: (
     <>
-      <circle className="gm-mark-dot" cx="2.8" cy="9.2" r="1.3" />
+      <circle className={styles.dot} cx="2.8" cy="9.2" r="1.3" />
       <path d="M4.8 7.2 10.2 1.8M6.6 1.8h3.6v3.6" />
     </>
   ),
@@ -42,7 +43,7 @@ export function DirectionMark({ direction }: { direction: string }) {
   const mark = DIRECTIONS[direction];
   if (!mark) return null;
   return (
-    <svg className="gm-dmark" viewBox="0 0 12 12" aria-hidden="true">
+    <svg className={styles.mark} viewBox="0 0 12 12" aria-hidden="true">
       {mark}
     </svg>
   );
