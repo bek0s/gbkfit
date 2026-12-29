@@ -15,10 +15,13 @@ export const BAR = 36;
 export const HANG = 46;
 export const FOOT = 34;
 
-// The least height of a plot, less its name and its numbers, and the least
-// side of a map (px)
+// The least height of a plot, less its name and its numbers; and the least
+// side of a map, under which the maps of several models do not all have to
+// be seen at once, and that which they then have at most (px)
 const PLOT = 120;
 const LEAST = 96;
+const SMALL = 130;
+const ROLLED = 240;
 
 export interface Room {
   width: number;
@@ -104,8 +107,9 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
 
 // The side of the maps of a room, and whether they are in a row each kind
 // (see arranged). All of them are seen at once, with a spectrum, if they
-// can be; or, of a view that rolls, each row of them is, no smaller than
-// they are in the other views.
+// can be, and are not too small so (else each model beside its residuals,
+// and the view rolls); or, of a view that rolls, each row of them is, no
+// smaller than they are in the other views.
 export function sideOf({ width, height }: Room, slots: Slot[], several: boolean, rolls = false): { side: number; wide: boolean } {
   const residuals = slots.filter(({ kind }) => kind === 'residual').length;
   const others = slots.length - residuals;
@@ -120,6 +124,7 @@ export function sideOf({ width, height }: Room, slots: Slot[], several: boolean,
   const rows = several ? others : Math.ceil((slots.length + 1) / 2);
   const narrow = Math.min((width - HANG - 6) / 2, (height - rows * row - (rows - 1) * GAP) / rows);
   const isWide = wide >= 0.87 * narrow;
+  if (several && Math.max(wide, narrow) < SMALL) return { side: Math.floor(Math.max(LEAST, Math.min(ROLLED, (width - HANG - 6) / 2))), wide: false };
   return { side: Math.floor(Math.max(LEAST, isWide ? wide : narrow)), wide: isWide };
 }
 

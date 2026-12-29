@@ -61,6 +61,12 @@ describe('the size of the maps', () => {
     }
   });
 
+  it('is not small for several models, which then do not all fit in the room', () => {
+    const slots: Slot[] = [ONE[0], ...[0, 1, 2].flatMap((model): Slot[] => [{ kind: 'model', model }, { kind: 'residual', model }])];
+    expect(sideOf({ width: 440, height: 700 }, slots, true)).toEqual({ side: 194, wide: false });
+    expect(sideOf({ width: 890, height: 700 }, slots, true).wide).toBe(true);
+  });
+
   it('is that of the other views where a view rolls', () => {
     const room = { width: 990, height: 770 };
     expect(sideOf(room, ONE, false, true)).toEqual(sideOf(room, ONE, false));
