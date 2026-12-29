@@ -1,15 +1,9 @@
 // Edits of the pieces of a galaxy, its components and the parts of its mass:
 // added, copied, renamed and removed.
-import {
-  asList,
-  freshName,
-  setAt,
-  startOf,
-  type Defs,
-  type Options,
-} from '@/entities/library/schema';
+import { asList, setAt, startOf, type Defs, type Options } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
 import type { Param } from '@/entities/parameter/param';
+import { freeName } from '@/shared/lib/freeName';
 import { componentName, componentsOf } from './components';
 import type { EditedGalaxy, GalaxyChange } from './edited';
 import { inPlace, insertedAt, removedFrom } from './moves';
@@ -31,9 +25,9 @@ export function namesOfPieces(options: Options): Record<PieceList, string[]> {
 // its type: a galaxy of several has them all named, and their parameters
 // with them
 const nameFor = (components: Options[], index: number): string =>
-  freshName(
-    components.map((c) => c.name),
+  freeName(
     components[index].type ? nameBase(String(components[index].type)) : `component${index + 1}`,
+    components.map((c) => c.name),
   );
 
 // A component of a type added after the others, under a name; and those named
@@ -45,9 +39,9 @@ export function withComponent(
 ): { change: GalaxyChange; name: string; named: { from: string; to: string }[] } {
   const before = componentsOf(options);
   const components = before.map((c, i) => (nameOf(c) ? c : { ...c, name: nameFor(before, i) }));
-  const name = freshName(
-    components.map((c) => c.name),
+  const name = freeName(
     nameBase(type),
+    components.map((c) => c.name),
   );
   const added = { ...startOf(defs, 'component', type), name };
   return {
@@ -70,7 +64,7 @@ export function withComponentCopied(
   const components = componentsOf(options);
   const component = components[index];
   const own = nameOf(component) ?? nameFor(components, index);
-  const name = freshName([...components.map((c) => c.name), own], `${own}_copy`);
+  const name = freeName(`${own}_copy`, [...components.map((c) => c.name), own]);
   // (the parameters of one without a name have no prefix)
   const prefix = nameOf(component) ? `${own}_` : '';
   const copied = ownedBy(params, ['components', index])
@@ -120,11 +114,11 @@ export function withMass(
     .map(([key]) => [key, followed]);
   const extra: Options = Object.fromEntries(references);
   const names = mass.map((m) => m.name);
-  const name = freshName(
-    names,
+  const name = freeName(
     typeof extra.component === 'string' && !names.includes(extra.component)
       ? extra.component
       : nameBase(type),
+    names,
   );
   const added = startOf(defs, 'mass_component', type, [], { ...extra, name });
   return {

@@ -8,12 +8,13 @@ import { useDefs, useDevices } from '@/entities/library/queries';
 import { startOf, type Defs, type Options } from '@/entities/library/schema';
 import { useCreateBlock } from '@/entities/piece/queries';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
-import { freeName } from '@/entities/project/names';
+import { blockNameOf } from '@/entities/project/names';
 import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
 import { takenNames } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { inSentence } from '@/shared/lib/format';
+import { freeName } from '@/shared/lib/freeName';
 import { createStore, useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';
 import { PlusIcon } from '@/shared/ui/icons/icons';
@@ -106,7 +107,7 @@ export function useMake() {
       takesEdits = false,
     ) => {
       const make = async () => {
-        const name = freeName(like, takenNames(index, folder));
+        const name = freeName(blockNameOf(like), takenNames(index, folder));
         try {
           await create({ folder, name, content: options ?? STARTS[folder](defs, driver) });
         } catch (error) {

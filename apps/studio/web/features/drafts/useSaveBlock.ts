@@ -3,13 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCreateBlock, useUpdateBlock } from '@/entities/piece/queries';
 import { hasValues, type Block } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf, type Reference } from '@/entities/project/links';
-import { freeName } from '@/entities/project/names';
+import { blockNameOf } from '@/entities/project/names';
 import { leaveThen, openNew, reopen } from '@/entities/project/place';
 import { takenNames } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { pieceKey, projectChanged, projectQuery } from '@/entities/project/renew';
 import { ANY, ApiError } from '@/shared/api/client';
 import type { Piece, PieceContent } from '@/shared/api/contract';
+import { freeName } from '@/shared/lib/freeName';
 import { isSame } from '@/shared/lib/same';
 import { handOver } from './handedOver';
 import { askToOverwrite, sharedBlock, type SharedAnswer } from './questions';
@@ -78,7 +79,7 @@ export function useSaveBlock(
     baseRef.current = written.revision;
   };
   const saveAsNew = async (has: PieceContent, later: () => unknown) => {
-    const block = { folder, name: freeName(name, takenNames(info, folder)) };
+    const block = { folder, name: freeName(blockNameOf(name), takenNames(info, folder)) };
     await create.mutateAsync({ ...block, ...has });
     leaveThen(() => {
       const edited = later();

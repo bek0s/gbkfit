@@ -1,9 +1,10 @@
 // The edits of the pieces of a lens, with the properties of their parameters, which are
 // named after them. The library gives the parameters of a piece.
-import { freshName, type Options } from '@/entities/library/schema';
+import type { Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
 import type { LensParameter } from '@/shared/api/contract';
+import { freeName } from '@/shared/lib/freeName';
 import { paramName } from './params';
 import { pieceName, piecesOf } from './pieces';
 
@@ -17,7 +18,7 @@ const withPieces = (options: Options, pieces: Options[]): Options => ({ ...optio
 // A lens with a piece of a type more, under a name that no other has
 export function withPieceAdded(options: Options, type: string): { options: Options; name: string } {
   const pieces = piecesOf(options);
-  const name = freshName(pieces.map(pieceName), type);
+  const name = freeName(type, pieces.map(pieceName));
   // A piece has the name of its type by default
   const piece = name === type ? { type } : { type, name };
   return { options: withPieces(options, [...pieces, piece]), name };

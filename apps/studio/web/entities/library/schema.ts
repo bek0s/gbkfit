@@ -7,6 +7,7 @@
 // are in features/options.
 
 import type { ValidRange } from '@/shared/api/contract';
+import { freeName } from '@/shared/lib/freeName';
 import { isValid } from '@/shared/lib/values';
 
 export type Schema = { [key: string]: unknown };
@@ -299,15 +300,6 @@ export function withKey(options: Options, key: string, value: unknown): Options 
   return rest;
 }
 
-// A name not taken by others, of a base (base, base2, base3, ...)
-export function freshName(taken: Iterable<unknown>, base: string): string {
-  const names = new Set(taken);
-  for (let i = 1; ; i++) {
-    const name = i === 1 ? base : `${base}${i}`;
-    if (!names.has(name)) return name;
-  }
-}
-
 // ---------------------------------------------------------------------
 // Options read and changed by paths of keys and indices (e.g.
 // ['components', 0, 'vptraits', 1]), each change a copy. Several options
@@ -392,7 +384,7 @@ export function startOf(
   const member = memberOf(defs, family, type);
   const start: Options = { type, ...startOfMember(member), ...extra };
   if (requiredOf(member).includes('name') && start.name === undefined)
-    start.name = freshName(names, type);
+    start.name = freeName(type, names);
   return start;
 }
 

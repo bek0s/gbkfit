@@ -6,12 +6,13 @@ import {
   withPieceRenamed,
 } from '@/entities/lens/edits';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
-import { freshName, typesOf, withKey, type Options } from '@/entities/library/schema';
+import { typesOf, withKey, type Options } from '@/entities/library/schema';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
 import { PartsBlock } from '@/features/parts/PartsBlock';
 import type { LensParameter } from '@/shared/api/contract';
 import { pieceColour } from '@/shared/design/palette';
+import { freeName } from '@/shared/lib/freeName';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import type { LensDraft } from '../useLensDraft';
 import type { PiecesView } from '../usePiecesView';
@@ -54,7 +55,7 @@ export function PiecesBlock({
     view.rename(from, to);
   };
   const duplicate = (name: string) => {
-    const copy = freshName(names, `${name}_copy`);
+    const copy = freeName(`${name}_copy`, names);
     edit((now) => withPieceCopied(now, name, copy, paramsOf(name)));
     view.show(copy);
   };

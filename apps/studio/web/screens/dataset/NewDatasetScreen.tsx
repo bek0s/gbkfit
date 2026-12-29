@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { newDraft } from '@/entities/dataset/draft';
-import { suggestName } from '@/entities/dataset/names';
+import { datasetNameOf } from '@/entities/dataset/names';
 import { useCreateBlock } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
@@ -8,6 +8,7 @@ import { HeadMenu } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { handOver } from '@/features/drafts/handedOver';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
+import { freeName } from '@/shared/lib/freeName';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
@@ -36,7 +37,7 @@ export function NewDatasetScreen() {
     .map((slot) => editor.state.draft.items[slot.key].files.data?.file)
     .find((file) => file !== undefined);
   useEffect(() => {
-    if (!isNamed) setTyped(firstFile ? suggestName(firstFile, taken) : '');
+    if (!isNamed) setTyped(firstFile ? freeName(datasetNameOf(firstFile), taken) : '');
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names taken change as this one is added
   }, [firstFile, isNamed]);
   const name = typed.trim();

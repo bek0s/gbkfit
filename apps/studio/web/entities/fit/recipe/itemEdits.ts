@@ -4,7 +4,8 @@
 import type { Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
-import { freeName } from '@/entities/project/names';
+import { blockNameOf } from '@/entities/project/names';
+import { freeName } from '@/shared/lib/freeName';
 import { withDataset, withDatasets } from './datasets';
 import { withDepthRenamed } from './depthOrder';
 import { itemsOf, itemValue, namesOfItems, type Item, type Section } from './items';
@@ -37,10 +38,10 @@ export function withItemPlaced(
     withItems(to, section, [...itemsOf(to, section), { name, piece, options: null }], valued);
   if (section === 'galaxies' && items.length === 0) return add(setup, null);
   if (section === 'lenses' || items.length > 1 || items[0].name !== null)
-    return add(setup, freeName(piece, namesOfItems(setup)));
-  const first = freeName(items[0].piece ?? 'galaxy', namesOfItems(setup));
+    return add(setup, freeName(blockNameOf(piece), namesOfItems(setup)));
+  const first = freeName(blockNameOf(items[0].piece ?? 'galaxy'), namesOfItems(setup));
   const named = withItemName(setup, section, 0, first, parameters, valued);
-  return add(named, freeName(piece, namesOfItems(named)));
+  return add(named, freeName(blockNameOf(piece), namesOfItems(named)));
 }
 
 // The setup with an item of a section given another name, or none, given the names of its

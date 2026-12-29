@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { asList, freshName, getAt, setAt } from '@/entities/library/schema';
+import { asList, getAt, setAt } from '@/entities/library/schema';
 import { ringRadii, withOpacitiesInStep } from './components';
 
 test('an option of one item or a list reads as a list', () => {
@@ -30,11 +30,6 @@ test('setAt changes a copy, and keeps the form of a list', () => {
   expect(one.components).toEqual([{ name: 'b' }]);
   expect(setAt(one, ['components', 0], undefined)).toEqual({});
   expect(setAt({ a: 1, b: 2 }, ['a'], undefined)).toEqual({ b: 2 });
-});
-
-test('fresh names are not taken', () => {
-  expect(freshName([], 'disk')).toBe('disk');
-  expect(freshName(['disk', 'disk2'], 'disk')).toBe('disk3');
 });
 
 test('the rings of every form', () => {
