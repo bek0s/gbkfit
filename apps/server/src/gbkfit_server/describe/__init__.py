@@ -7,7 +7,8 @@ to choose from.
   galaxies, lenses, observations, instruments and setups, each in a
   module of its name; with what they share (see parameters, owners and
   problems).
-- Of all the setups of a project, for a list of them (see setup_checks).
+- Of all the setups or the datasets of a project, for a list of them
+  (see checks, setup_checks and dataset_checks).
 - Of data: of files, by their headers (see data_files), of datasets, and
   of what one gives an observation (see dataset_sampling).
 - Of the result of a fit: its parameters (see fitted_parameters), and

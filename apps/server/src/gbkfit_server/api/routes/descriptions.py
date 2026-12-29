@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.describe.dataset_checks import DatasetChecks
 from gbkfit_server.describe.dataset_sampling import (
     DatasetSampling,
     DatasetSamplingRequest,
@@ -154,3 +155,16 @@ def setup_checks(
     """
     checks, nleft = server.setup_checks.of(project, first)
     return SetupChecks(checks=checks, nleft=nleft)
+
+
+@router.get('/dataset-checks')
+def dataset_checks(
+        server: ServerDep, project: str, first: First = ()) -> DatasetChecks:
+    """
+    Return what each dataset of a project is, as it is saved: the arrays
+    of its files, by their headers, and what is wrong with it. It
+    answers as /setup-checks does, soon, and is to be asked again while
+    some are left.
+    """
+    checks, nleft = server.dataset_checks.of(project, first)
+    return DatasetChecks(checks=checks, nleft=nleft)

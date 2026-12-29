@@ -6,8 +6,10 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+from gbkfit.tasks.prep import Preparation, write_preparation
 from gbkfit_server.workspace.named_pieces import read_dataset
 
+import pieces
 from answers import described, read_arrays
 from builders import write_data
 
@@ -56,6 +58,77 @@ def test_a_dataset_is_drawn_again_only_once_its_file_changes(
     fits.writeto(path, fits.getdata(path) * 2, fits.getheader(path),
                  overwrite=True)
     assert np.all(thumbnail(8) == 2)
+
+
+def test_the_datasets_of_a_project_are_checked(client, root):
+    # The array that each option names, as its dataset reads it, and
+    # what is wrong with it; again once a file has changed
+    def checks():
+        while True:
+            answer = client.get(
+                '/api/v1/dataset-checks', params=dict(project='study')
+            ).json()
+            if answer['nleft'] == 0:
+                return {check['name']: check for check in answer['checks']}
+    write_data(root)
+    data = pathlib.Path(root, 'study/data')
+    fits.HDUList([
+        fits.PrimaryHDU(), fits.ImageHDU(np.ones((5, 6)), name='FLUX'),
+        fits.ImageHDU(np.ones((4, 4)), name='IVAR')
+    ]).writeto(data / 'two.fits')
+    write_preparation(Preparation(
+        'prep_pixel_moments', {}, dict(file_d=[str(data / 'two.fits')]),
+        '2026-01-02T03:04:05+00:00', '1.0'))
+    pieces.create(client, 'datasets', 'maps', dict(
+        type='pixel_moments',
+        moment0=dict(
+            data=dict(file='data/two.fits', hdu='flux'), unit='Jy',
+            error=dict(file='data/two.fits', hdu='IVAR')),
+        moment1=dict(
+            data=dict(file='data/two.fits', hdu=5), mask='data/no.fits')))
+    pathlib.Path(root, 'study/datasets/odd.yaml').write_text(
+        '- 1', encoding='utf-8')
+    found = checks()
+    assert list(found) == ['map', 'maps', 'odd']
+    assert found['odd']['problems'] and not found['odd']['files']
+    (file,) = found['map']['files']
+    assert file['option'] == ['data'] and not file['is_prepared']
+    (array,) = client.post('/api/v1/descriptions/data-file', json=dict(
+        file='study/data/map.fits', reading=dict(plane=0))
+    ).json()['arrays']
+    assert file['array'] == array
+    dataset = pieces.read(client, 'datasets', 'maps').json()['content']
+    assert found['maps']['problems'] == described(
+        client, 'dataset', dataset)['problems']
+    files = {tuple(file['option']): file for file in found['maps']['files']}
+    flux = files['moment0', 'data']
+    assert (flux['array']['name'], flux['array']['unit']) == ('FLUX', 'Jy')
+    assert flux['is_prepared']
+    assert files['moment0', 'error']['array']['shape'] == [4, 4]
+    assert files['moment1', 'data']['problem'] == 'no array 5 in it'
+    assert 'no.fits' in files['moment1', 'mask']['problem']
+    # The file that was missing comes
+    fits.writeto(data / 'no.fits', np.ones((5, 6)))
+    files = checks()['maps']['files']
+    assert files[-1]['array']['shape'] == [5, 6]
+
+
+def test_the_grid_that_a_dataset_states_is_not_missing_in_its_files(
+        client, root):
+    # A header of the types of its axes alone
+    header = fits.Header(dict(CTYPE1='RA---TAN', CTYPE2='DEC--TAN'))
+    fits.writeto(
+        pathlib.Path(root, 'study/data/map.fits'), np.ones((5, 6)), header)
+
+    def problems(name, **grid):
+        pieces.create(client, 'datasets', name, dict(
+            type='pixel_brightness', data='data/map.fits', **grid))
+        checks = client.get('/api/v1/dataset-checks', params=dict(
+            project='study', first=[name])).json()['checks']
+        (check,) = (check for check in checks if check['name'] == name)
+        return check['files'][0]['array']['problems']
+    assert problems('bare')
+    assert not problems('stated', step=[1, 1], rpix=[0, 0], rval=[0, 0])
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):

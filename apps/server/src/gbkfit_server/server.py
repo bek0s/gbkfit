@@ -5,6 +5,7 @@ serves (see api).
 
 import asyncio
 import contextlib
+import functools
 import os
 import uuid
 from collections.abc import AsyncGenerator, Iterable
@@ -15,6 +16,7 @@ from pydantic import Field
 
 from gbkfit_server.background import Repeated
 from gbkfit_server.describe.checks import Checker
+from gbkfit_server.describe.dataset_checks import DatasetCheck, check_dataset
 from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.setup_checks import SetupCheck, check_setup
 from gbkfit_server.errors import Invalid
@@ -139,6 +141,7 @@ class Server:
     details : Details
     descriptions : Descriptions
     setup_checks : Checker
+    dataset_checks : Checker
     thumbnails : Thumbnails
     recipes : Recipes
     exports : Exports
@@ -175,6 +178,9 @@ class Server:
         self.descriptions = Descriptions(self.workspace)
         self.setup_checks = Checker[SetupCheck](
             self.workspace, 'setups', check_setup)
+        self.dataset_checks = Checker[DatasetCheck](
+            self.workspace, 'datasets',
+            functools.partial(check_dataset, self.workspace))
         self.thumbnails = Thumbnails(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)

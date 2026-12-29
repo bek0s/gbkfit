@@ -136,6 +136,61 @@
         }
       }
     },
+    "/dataset-checks": {
+      "get": {
+        "summary": "Dataset Checks",
+        "description": "Return what each dataset of a project is, as it is saved: the arrays\nof its files, by their headers, and what is wrong with it. It\nanswers as /setup-checks does, soon, and is to be asked again while\nsome are left.",
+        "operationId": "dataset_checks",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Those to check first, in this order.",
+              "default": [],
+              "title": "First"
+            },
+            "description": "Those to check first, in this order."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetChecks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/descriptions/data-file": {
       "post": {
         "summary": "Describe File",
@@ -4097,6 +4152,109 @@
         ],
         "title": "DataFileSource",
         "description": "An array of a file of data."
+      },
+      "DatasetCheck": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetFile"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "In the order of its options."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "name",
+          "files"
+        ],
+        "title": "DatasetCheck",
+        "description": "What a dataset is, as it is saved. Its problems are those of how its\nfiles fit together; those of each array are its own."
+      },
+      "DatasetChecks": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetCheck"
+            },
+            "type": "array",
+            "title": "Checks",
+            "description": "In the order of their names, but those not checked yet."
+          },
+          "nleft": {
+            "type": "integer",
+            "title": "Nleft",
+            "description": "How many these are: they are checked as it is asked again."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "checks",
+          "nleft"
+        ],
+        "title": "DatasetChecks",
+        "description": "The datasets of a project, checked."
+      },
+      "DatasetFile": {
+        "properties": {
+          "option": {
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "That names it (e.g. ('moment1', 'mask'))."
+          },
+          "array": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that it names; null: it cannot be read."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it cannot be read; null: it can."
+          },
+          "is_prepared": {
+            "type": "boolean",
+            "title": "Is Prepared",
+            "description": "Whether there is a record of how it was prepared."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option",
+          "array",
+          "problem",
+          "is_prepared"
+        ],
+        "title": "DatasetFile",
+        "description": "A file of an array of a dataset, as the dataset reads it."
       },
       "DatasetSampling": {
         "properties": {
