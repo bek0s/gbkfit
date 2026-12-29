@@ -28,12 +28,12 @@ from gbkfit_server.workspace.subjects import GalaxyAlone
 from gbkfit_server.workspace.workspace import Workspace
 
 from answers import read_arrays
+from slow_galaxy import SLOW, SLOW_VALUES
 from stand_ins import render_context
 from waiting import until
 
 
-# A thin gas disk, which renders at once, and a thick disk of many
-# clouds, which renders for seconds or more
+# A thin gas disk, which renders at once
 DISK = dict(components=[dict(
     type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 11, 2)), rptraits=dict(type='exponential'),
@@ -42,16 +42,6 @@ DISK = dict(components=[dict(
 DISK_VALUES = dict(
     xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=3, vpt_rt=2,
     vpt_vt=150, dpt_a=20)
-SLOW = dict(components=[dict(
-    type='line_thick_disk', loose=False, tilted=False,
-    rnodes=list(range(0, 41, 2)), rptraits=dict(type='exponential'),
-    rhtraits=dict(type='sech2', zmax=6),
-    vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    clouds=dict(type='fixed_flux', cflux=1e-6))])
-SLOW_VALUES = dict(
-    xpos=0, ypos=0, posa=0, incl=45, vsys=0, rpt_a=1, rpt_s=8, rht_s=1,
-    vpt_rt=3, vpt_vt=200, dpt_a=20)
 
 
 def maps_of(galaxy, values, title=''):

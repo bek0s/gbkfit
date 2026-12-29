@@ -2,20 +2,26 @@
 Tests for the command gbkfit-server: how it starts, or why it cannot.
 """
 
+import concurrent.futures
 import json
 import re
 import signal
 import socket
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 import pytest
 
 from gbkfit_server.main import main
 
+from slow_galaxy import SLOW, SLOW_VALUES
 
-def test_it_serves_at_the_link_it_prints_until_stopped(root):
+
+@pytest.fixture
+def serving(root):
+    """The command, serving the workspace, and what opens a path."""
     # At any port that is free (0)
     command = [sys.executable, '-m', 'gbkfit_server', root, '--port', '0']
     with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as server:
@@ -24,22 +30,44 @@ def test_it_serves_at_the_link_it_prints_until_stopped(root):
             link = re.fullmatch(
                 r'(http://127.0.0.1:\d+)/(\?token=\S+)',
                 server.stderr.readline().strip())
-            # The server listens already: the request waits for it
-            with urllib.request.urlopen(
-                    f'{link[1]}/api/v1/projects{link[2]}', timeout=60) \
-                    as response:
-                [project] = json.load(response)
-                assert project['path'] == 'study'
-            # It stops also while a page follows its events
-            with urllib.request.urlopen(
-                    f'{link[1]}/api/v1/events{link[2]}', timeout=60) \
-                    as events:
-                assert events.readline().startswith(
-                    b'data: {"type":"snapshot"')
-                server.send_signal(signal.SIGINT)
-                assert server.wait(timeout=20) == 0
+
+            def opened(path, body=None):
+                """The answer; the server listens already: it waits."""
+                return urllib.request.urlopen(urllib.request.Request(
+                    f'{link[1]}/api/v1{path}{link[2]}',
+                    None if body is None else json.dumps(body).encode(),
+                    {'Content-Type': 'application/json'}), timeout=60)
+            yield server, opened
         finally:
             server.kill()
+
+
+def test_it_serves_at_the_link_it_prints_until_stopped(serving):
+    server, opened = serving
+    with opened('/projects') as response:
+        [project] = json.load(response)
+        assert project['path'] == 'study'
+    # It stops also while a page follows its events
+    with opened('/events') as events:
+        assert events.readline().startswith(b'data: {"type":"snapshot"')
+        server.send_signal(signal.SIGINT)
+        assert server.wait(timeout=20) == 0
+
+
+def test_it_stops_without_waiting_for_a_render(serving):
+    server, opened = serving
+    with concurrent.futures.ThreadPoolExecutor(1) as clients, \
+            opened('/events') as events:
+        render = clients.submit(opened, '/renders/galaxy-maps', dict(
+            project='study', content=SLOW, values=SLOW_VALUES))
+        # Until it is told to run long
+        while b'"stage":"evaluating"' not in events.readline():
+            pass
+        server.send_signal(signal.SIGINT)
+        assert server.wait(timeout=20) == 0
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            render.result()
+        assert refused.value.code == 409
 
 
 @pytest.mark.parametrize('port, message', [

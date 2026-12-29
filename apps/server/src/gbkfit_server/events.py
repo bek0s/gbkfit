@@ -86,6 +86,7 @@ class Events[Event: Model]:
         """End the events of every subscriber, once it has had them."""
         for queue in self._queues:
             queue.shutdown()
+        self._queues.clear()
 
 
 async def _taken[Event](

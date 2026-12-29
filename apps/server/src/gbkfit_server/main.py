@@ -24,9 +24,8 @@ from importlib.metadata import version
 import uvicorn
 
 from gbkfit_server.api import create_app
-from gbkfit_server.events import Events
 from gbkfit_server.runs.executor import LocalExecutor
-from gbkfit_server.server import Server, ServerEvent
+from gbkfit_server.server import Server
 
 
 def _make_parser() -> argparse.ArgumentParser:
@@ -101,22 +100,19 @@ def main() -> None:
             target=webbrowser.open, args=[link], daemon=True).start()
     app = uvicorn.Config(create_app(server, token), log_level='warning')
     with contextlib.suppress(KeyboardInterrupt):
-        _WebServer(app, server.events).run([listener])
+        _WebServer(app, server).run([listener])
 
 
 class _WebServer(uvicorn.Server):
-    """
-    A web server that ends the events as it stops: it waits for every
-    response, and a page that is open follows them for ever.
-    """
+    """A web server that ends the long answers of a server first."""
 
-    def __init__(self, config: uvicorn.Config, events: Events[ServerEvent]):
+    def __init__(self, config: uvicorn.Config, server: Server):
         super().__init__(config)
-        self._events = events
+        self._server = server
 
     async def shutdown(
             self, sockets: list[socket.socket] | None = None) -> None:
-        self._events.close()
+        self._server.end_answers()
         await super().shutdown(sockets)
 
 

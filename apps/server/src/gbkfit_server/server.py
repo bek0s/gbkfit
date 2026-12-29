@@ -251,6 +251,15 @@ class Server:
                 await stack.enter_async_context(part)
             yield
 
+    def end_answers(self) -> None:
+        """
+        End what is being answered and can take long: the events, which
+        go on for ever, and the renders. A web server that stops waits
+        for all its answers before the block of running ends.
+        """
+        self.events.close()
+        self.renders.close()
+
     def _project_changed(self, event: ProjectChanged) -> None:
         """
         Tell the clients that a project was written in, whichever thread

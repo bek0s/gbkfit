@@ -70,6 +70,9 @@ class RendersHere:
     async def release(self, unused):
         """There is no worker to end."""
 
+    def close(self):
+        """Every render ends by itself."""
+
     async def __aenter__(self):
         return self
 

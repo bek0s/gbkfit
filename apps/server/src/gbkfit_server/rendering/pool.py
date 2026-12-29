@@ -115,6 +115,9 @@ class Renderer(Protocol):
     async def release(self, unused: float) -> None:
         """Release what was not used for a time (s)."""
 
+    def close(self) -> None:
+        """Cancel every render, and do no more."""
+
 
 @dataclasses.dataclass(eq=False)
 class _Asked:
@@ -247,8 +250,11 @@ class RenderPool:
             The error of the render (e.g. Invalid, of its galaxy), or
             Failed if its worker ended.
         Cancelled
-            If the render was cancelled (see stop).
+            If the render was cancelled (see stop), or the pool is
+            closed.
         """
+        if self._closed:
+            raise _cancelled(request)
         render = _Asked(
             uuid.uuid4().hex[:12], request,
             asyncio.get_running_loop().create_future())
@@ -316,10 +322,14 @@ class RenderPool:
         self._do(self._starts, self._start())
         return self
 
-    async def __aexit__(self, *_: object) -> None:
+    def close(self) -> None:
+        """Cancel every render, and do no more."""
         self._closed = True
         for render in list(self._renders.values()):
             self._cancel(render, stop=True)
+
+    async def __aexit__(self, *_: object) -> None:
+        self.close()
         for start in self._starts:
             start.cancel()
         await asyncio.gather(*self._starts, return_exceptions=True)
@@ -335,8 +345,7 @@ class RenderPool:
         runs, drop its result, and stop it: at once if stop, or if it
         has run longer than the moment, or else once the moment is over.
         """
-        render.fail(Cancelled(
-            f"the render of {render.request.title} was cancelled"))
+        render.fail(_cancelled(render.request))
         if render in self._waiting:
             self._waiting.remove(render)
         elif stop or render.known is not None:
@@ -546,3 +555,8 @@ class RenderPool:
             title=render.request.title, stage=render.stage,
             state=render.state(), started=render.started)
         self._events.publish(RenderChanged(render=render.known))
+
+
+def _cancelled(request: RenderRequest[Any]) -> Cancelled:
+    """Return the error of a render that is cancelled."""
+    return Cancelled(f"the render of {request.title} was cancelled")
