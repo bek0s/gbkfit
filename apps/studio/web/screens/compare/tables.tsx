@@ -1,8 +1,9 @@
-// The tables of a comparison, a column each result: their merits, with what
-// differs between their recipes under them; and their best values with their
-// errors, marked where one differs from the best of them by more than their
-// errors, and where one ended at a limit of its range. Export saves each as
-// a file.
+// The tables of a comparison. The merits of its results, a row each result,
+// so that those of a kind are under each other however many results there
+// are; under them, a column each result, what differs between their recipes.
+// And their best values with their errors, a column each result, marked
+// where one differs from the best of them by more than their errors, and
+// where one ended at a limit of its range. Export saves each as a file.
 import type { CSSProperties, ReactNode } from 'react';
 import { csvText, type Cell } from '../../components/csv';
 import { duration, grouped, readable, significant } from '../../components/format';
@@ -25,6 +26,18 @@ interface TableProps {
   name: string;
 }
 
+// A result, as a table names it: with the datasets it fitted, if the results
+// fitted several
+function ResultName({ result, several }: { result: CompareResult; several: boolean }) {
+  return (
+    <>
+      <i className="board-dot" style={{ background: result.colour }} />
+      {result.short}
+      {several && <small>{result.datasets.map(({ name }) => name).join(', ')}</small>}
+    </>
+  );
+}
+
 // A row: what it is of (with its unit; more in its tooltip), and a cell of
 // each result
 interface Row {
@@ -44,9 +57,7 @@ function ResultTable({ title, about, results, rows, several }: { title: string; 
             <th aria-label={title} />
             {results.map((result) => (
               <th key={result.run} data-hidden={result.isHidden || undefined} title={result.title}>
-                <i className="board-dot" style={{ background: result.colour }} />
-                {result.short}
-                {several && <small>{result.datasets.map(({ name }) => name).join(', ')}</small>}
+                <ResultName result={result} several={several} />
               </th>
             ))}
           </tr>
@@ -83,9 +94,12 @@ function Tables({ name, table, children }: { name: string; table: () => Cell[][]
 // ---------------------------------------------------------------------------
 // The merits
 
-// A merit of each result: its number, for a file, and as it is written
+// A merit of each result: its number, for a file, and as it is written. One
+// that no result has is left out, unless it is known only a while after the
+// others: its place is kept, so that nothing moves as it comes.
 interface Merit {
   title: string;
+  isLate?: boolean;
   about?: string;
   numbers: Cell[];
   text: (number: number, index: number) => ReactNode;
@@ -95,20 +109,44 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   const results = known.map((k) => k.result);
   const several = datasets.length > 1;
   const differences = useDifferences(results);
-  const merits = meritsOf(known, datasets).filter(({ numbers }) => numbers.some((number) => number !== null));
+  const merits = meritsOf(known, datasets).filter(({ isLate, numbers }) => isLate || numbers.some((number) => number !== null));
   const warnings = known.map((k) => (k.fit ? warningsOf(k.fit) : null));
-  const rows: Row[] = [
-    ...merits.map(({ title, about, numbers, text }) => ({ key: title, title, about, cells: numbers.map((number, i) => (typeof number === 'number' ? text(number, i) : '–')) })),
-    { key: 'ended', title: 'Ended', cells: warnings.map((each) => (each === null ? '–' : each.length ? <Warned warnings={each} /> : 'converged')) },
-  ];
   const table = (): Cell[][] => [
-    ['merit', ...results.map((result) => result.name)],
-    ...merits.map(({ title, numbers }) => [title, ...numbers]),
-    ['Ended', ...warnings.map((each) => (each === null ? null : each.map(({ message }) => message).join('; ') || 'converged'))],
+    ['result', ...merits.map(({ title }) => title), 'Ended'],
+    ...results.map((result, i) => [result.name, ...merits.map(({ numbers }) => numbers[i]), warnings[i] && (warnings[i].map(({ message }) => message).join('; ') || 'converged')]),
   ];
   return (
     <Tables name={`${name}-merits`} table={table}>
-      <ResultTable title="Merits" results={results} rows={rows} several={several} />
+      <section className="compare-table compare-merits">
+        <PictureName title="Merits" />
+        <table>
+          <thead>
+            <tr>
+              <th>Result</th>
+              {merits.map(({ title, about }) => (
+                <th key={title} title={about}>
+                  {title}
+                </th>
+              ))}
+              <th>Ended</th>
+            </tr>
+          </thead>
+          <tbody>
+            {results.map((result, i) => (
+              <tr key={result.run} data-hidden={result.isHidden || undefined}>
+                <th scope="row" title={result.title}>
+                  <ResultName result={result} several={several} />
+                </th>
+                {merits.map(({ title, numbers, text }) => {
+                  const number = numbers[i];
+                  return <td key={title}>{typeof number === 'number' ? text(number, i) : '–'}</td>;
+                })}
+                <td>{warnings[i] === null ? '–' : warnings[i].length ? <Warned warnings={warnings[i]} /> : 'converged'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       {differences.length > 0 && <ResultTable title="Recipe differences" results={results} rows={differences.map(({ title, values }) => ({ key: title, title, cells: values.map((value) => value ?? '–') }))} several={false} />}
     </Tables>
   );
@@ -127,7 +165,7 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
   };
   const whole = (value: number) => grouped(value);
   return [
-    ...datasets.map((dataset): Merit => ({ title: several ? `χ²ᵣ of ${dataset}` : 'χ²ᵣ', numbers: of((k) => (observationOf(k.result, dataset) === undefined ? null : chi2On(k, dataset))), text: (value) => significant(value, 4) })),
+    ...datasets.map((dataset): Merit => ({ title: several ? `χ²ᵣ of ${dataset}` : 'χ²ᵣ', isLate: true, numbers: of((k) => (observationOf(k.result, dataset) === undefined ? null : chi2On(k, dataset))), text: (value) => significant(value, 4) })),
     { title: 'χ²', about: ofAll, numbers: best('chi2'), text: whole },
     { title: 'AIC', about: ofAll, numbers: best('aic'), text: whole },
     { title: 'BIC', about: ofAll, numbers: best('bic'), text: whole },

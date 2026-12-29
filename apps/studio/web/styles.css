@@ -519,7 +519,7 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .posterior-bar { fill: var(--accent); opacity: 0.85; }
 
 /* a comparison: its datasets and its results, in its sheet; and its tables,
-   a column each result, beside its pictures */
+   a column each result (its merits: a row each), beside its pictures */
 .compare-dataset .sh-piece-head { grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; }
 .compare-dataset .sh-fold { display: none; }
 .compare-result { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto auto; gap: 0 8px; padding: 9px calc(var(--in) - 6px) 9px var(--in); }
@@ -529,14 +529,20 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .compare-gone { color: var(--err); }
 .compare-warned { color: var(--warn); }
 .compare-table { min-width: 0; width: fit-content; max-width: 100%; overflow-x: auto; }
+/* (its title, and what each row is of, stay as the rest scrolls sideways) */
+.compare-table > .picture-name { position: sticky; left: 0; width: fit-content; }
 /* (each column as wide in every table, so that those of a result line up) */
 .compare-table table { --what: clamp(110px, 13vw, 200px); --result: clamp(150px, 12vw, 200px); table-layout: fixed; width: calc(var(--what) + var(--results) * var(--result)); border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .compare-table :is(th, td) { height: 30px; padding: 5px 0 5px 20px; border-bottom: 1px solid var(--line); color: var(--fg); font: var(--text-body); text-align: right; overflow-wrap: break-word; }
 .compare-table thead th { border-color: var(--line2); vertical-align: top; color: var(--fg2); font: var(--text-label); }
-.compare-table thead small { display: block; color: var(--muted); font: var(--text-caption); }
-.compare-table :is(th, td):first-child { position: sticky; left: 0; width: var(--what); padding-left: 0; background: var(--bg); color: var(--fg2); text-align: left; }
+.compare-table thead small, .compare-merits th small { display: block; color: var(--muted); font: var(--text-caption); }
+.compare-table :is(th, td):first-child { position: sticky; left: 0; width: var(--what); padding: 5px 8px 5px 0; background: var(--bg); color: var(--fg2); text-align: left; }
 .compare-table small { color: var(--muted); font-size: inherit; }
 .compare-table [data-hidden] { opacity: .5; }
+.compare-merits table { table-layout: auto; width: auto; }
+.compare-merits :is(th, td):not(:first-child) { padding-left: 16px; }
+.compare-merits :is(td, tbody th) { white-space: nowrap; }
+.compare-merits th:first-child { width: auto; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .compare-value { padding: 1px 4px; margin-right: -4px; border-radius: 4px; }
 .compare-value[data-differs] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent); }
 
