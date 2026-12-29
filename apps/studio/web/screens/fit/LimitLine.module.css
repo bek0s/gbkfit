@@ -1,0 +1,26 @@
+@layer screens {
+  /* A mark is as tall as the room of the line but its edges, --line-height */
+  .line {
+    --height: var(--line-height, 14px);
+    position: relative;
+    display: block;
+    height: var(--height);
+  }
+  .line::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--height) / 2 - 1px);
+    height: 2px;
+    background: var(--line2);
+  }
+  .line i {
+    position: absolute;
+    top: calc((var(--height) - min(var(--height), 10px)) / 2);
+    width: 2px;
+    height: min(var(--height), 10px);
+    margin-left: -1px;
+    background: var(--fg);
+  }
+}

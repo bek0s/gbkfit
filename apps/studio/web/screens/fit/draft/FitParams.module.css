@@ -1,0 +1,95 @@
+@layer screens {
+  /* The parameters are rows under the head of what they are of, which stays in
+     sight; the columns after their names are by the width of the sheet */
+  .params {
+    --param-columns: 74px 72px 56px 56px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  @media (max-width: 1499px) {
+    .params {
+      --param-columns: 66px 66px 50px 48px;
+    }
+  }
+  @media (max-width: 1179px) {
+    .params {
+      --param-columns: 60px 55px 39px 46px;
+    }
+  }
+  @media (max-width: 1039px) {
+    .params {
+      --param-columns: 58px 53px 37px 46px;
+    }
+  }
+
+  .head {
+    position: sticky;
+    top: 46px;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--param-columns);
+    align-items: center;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 var(--in);
+    background: var(--panel);
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .group:not(:first-child) > .head {
+    margin-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+  .head > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font: var(--text-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .head > :nth-child(2) {
+    padding-right: 9px;
+    text-align: right;
+  }
+  .head > :nth-child(3) {
+    padding-left: 16px;
+    white-space: nowrap;
+  }
+  .head > :nth-child(n + 4) {
+    text-align: right;
+  }
+
+  /* What the file has beside the values, and the values of no parameter,
+     have a head without columns */
+  .head:has(> b) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .written {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 5px var(--in);
+    color: var(--fg2);
+    font: var(--text-data);
+    overflow-wrap: anywhere;
+  }
+  .written > :first-child:not(:only-child) {
+    flex: 1;
+    min-width: 0;
+  }
+  .left b {
+    color: var(--err);
+  }
+  .nothing {
+    padding: 14px var(--in);
+    overflow-wrap: anywhere;
+  }
+}

@@ -17,7 +17,6 @@
 // place of the slider. One solved from the data (a flux scale) says so, and
 // opened, its prior.
 import type { ReactNode } from 'react';
-import { limitPlace } from '@/entities/fit/limits';
 import {
   isObject,
   memberOf,
@@ -60,6 +59,8 @@ import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';
 import { isOwnClick } from '@/shared/ui/hooks/clicks';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
+import { LimitLine } from '../LimitLine';
+import styles from './FitParamRow.module.css';
 
 // The characters that the boxes of a row show, at most
 const CHARS = { value: 7, limit: 7, option: 8 };
@@ -123,7 +124,7 @@ export function FitRow(props: FitRowProps) {
   const row = (
     <div
       role="presentation"
-      className="fit-param"
+      className={styles.row}
       data-open={open || undefined}
       data-current={current || undefined}
       data-line={several ? 0 : undefined}
@@ -131,8 +132,8 @@ export function FitRow(props: FitRowProps) {
         if (!isOwnClick(event)) onOpen();
       }}
     >
-      <div className="fit-param-title">
-        <Chevron open={open} className="fit-param-chevron" />
+      <div className={styles.title}>
+        <Chevron open={open} className={styles.chevron} />
         <b title={[param.desc, param.name].filter(Boolean).join('\n')}>
           {name}
           {unit && <i>{unit}</i>}
@@ -154,7 +155,7 @@ export function FitRow(props: FitRowProps) {
         />
       ) : !('values' in setting) ? (
         <span
-          className="fit-param-set"
+          className={styles.set}
           title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}
         >
           {settingText(setting)}
@@ -191,12 +192,14 @@ export function FitRow(props: FitRowProps) {
             free={!free ? false : setting.held ? 'mixed' : true}
             onFree={onFree}
           />
-          {free && <LimitLine {...props} values={setting.values} />}
+          {free && (
+            <LimitLine className={styles.limits} limits={limits(props)} values={setting.values} />
+          )}
         </>
       )}
       {open && (
-        <div className="fit-param-more">
-          <span className="fit-param-name" data-own-click title="Its name in the files">
+        <div className={styles.more}>
+          <span className={styles.name} data-own-click title="Its name in the files">
             {param.name}
           </span>
           {!several && 'values' in setting && setting.values.length > 0 && (
@@ -349,7 +352,7 @@ function FreeBox({
   return (
     <button
       type="button"
-      className="fit-free"
+      className={styles.free}
       role="checkbox"
       aria-checked={free}
       aria-label={`${name}: free in the fit`}
@@ -428,21 +431,6 @@ function LimitBox({
   );
 }
 
-// Where the value is between its limits (of several: each)
-function LimitLine({ param, property, values }: FitRowProps & { values: number[] }) {
-  const [min, max] = limits({ param, property });
-  return (
-    <span className="fit-line">
-      {min !== null &&
-        max !== null &&
-        max > min &&
-        values.map((value, i) => (
-          <i key={i} style={{ left: `${limitPlace([min, max], value)}%` }} />
-        ))}
-    </span>
-  );
-}
-
 // A min or a max, typed, or cleared (then that of the description of its
 // parameter, if any)
 function LimitInput({
@@ -463,7 +451,7 @@ function LimitInput({
   const given = limitsOf(param, [null, null])[end === 'min' ? 0 : 1];
   return (
     <NumberInput
-      className={`fit-${end}`}
+      className={end === 'min' ? styles.min : styles.max}
       value={numberOf(own) ?? undefined}
       label={`${end === 'min' ? 'Min' : 'Max'} of ${name}`}
       placeholder={
@@ -512,7 +500,7 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
     onSet(withFreeOption(property, end, limit));
   };
   return (
-    <div className="fit-slide" data-free={free || undefined} data-bad={bad || undefined}>
+    <div className={styles.track} data-free={free || undefined} data-bad={bad || undefined}>
       <Slider
         at={placeIn(span, value)}
         label={param.title ?? param.name}
@@ -520,7 +508,7 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
       >
         {free && (
           <div
-            className="fit-zone"
+            className={styles.zone}
             style={{
               left: min === null ? 0 : trackPlace(placeIn(span, min)),
               right: max === null ? 0 : trackPlace(1 - placeIn(span, max)),
@@ -537,7 +525,7 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
             limit !== null && (
               <div
                 key={end}
-                className="fit-wall"
+                className={styles.wall}
                 title={`Drag the ${end}`}
                 style={{ left: trackPlace(placeIn(span, limit)) }}
                 {...dragsAlong((at) => dragWall(end, valueIn(span, at)))}
@@ -587,7 +575,7 @@ function FreeLines({
     onClick: () => setPrior(undefined),
   };
   return (
-    <div className="fit-param-more" data-off={!free || undefined}>
+    <div className={styles.more} data-off={!free || undefined}>
       <Line title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
         <ChoiceBox
           label={`The prior of ${name}`}
@@ -668,10 +656,10 @@ function Line({
 }) {
   return (
     <>
-      <span className="fit-param-label" data-inner={isInner || undefined} title={about}>
+      <span className={styles.label} data-inner={isInner || undefined} title={about}>
         {title}
       </span>
-      <div className="fit-param-held">{children}</div>
+      <div className={styles.held}>{children}</div>
     </>
   );
 }
@@ -817,7 +805,7 @@ function SetBy({ from, takeOut }: FitRowProps) {
     <Line title="Set by">
       <span>{from ?? 'nothing yet'}</span>
       {takeOut && (
-        <button type="button" className="fit-param-out" onClick={takeOut.onClick}>
+        <button type="button" className={styles.out} onClick={takeOut.onClick}>
           {takeOut.text}
         </button>
       )}
@@ -842,7 +830,7 @@ function PriorMark({ property, path, defs }: FitRowProps) {
       : `Prior: ${priorText(titleOf(defs, 'prior', String(type)), options)}`;
   return (
     <svg
-      className="fit-prior"
+      className={styles.prior}
       data-bad={bad || undefined}
       viewBox="0 0 13 10"
       role="img"

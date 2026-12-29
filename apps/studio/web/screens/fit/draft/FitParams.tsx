@@ -13,6 +13,7 @@
 // typing the value, Enter sets it; F frees or fixes it; T types an
 // expression that it follows; Enter opens it (and closes it); Escape closes
 // it; / finds.
+import clsx from 'clsx';
 import { useRef, useState } from 'react';
 import { asParam, groupsOf, type SetupParam } from '@/entities/fit/groups';
 import {
@@ -38,6 +39,7 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitParamRow';
+import styles from './FitParams.module.css';
 import { useItemOptions } from './RecipeTab';
 
 // The reach of the sliders of the lengths and positions of a fit that have
@@ -162,7 +164,7 @@ export function FitParams({
   });
 
   return (
-    <div className="fit-params">
+    <div className={styles.params}>
       <Finder query={query} onQuery={setQuery} onLeave={rows.focus} />
       <ProblemField path={['params']} label="The parameters">
         <RowList label="The parameters" rows={rows}>
@@ -178,7 +180,7 @@ export function FitParams({
             />
           )}
           {groups.length === 0 && (
-            <Note className="fit-nothing">
+            <Note className={styles.nothing}>
               {params.length
                 ? 'None found'
                 : isReading
@@ -187,8 +189,8 @@ export function FitParams({
             </Note>
           )}
           {groups.map((g) => (
-            <section key={g.key} className="fit-params-group">
-              <h2 className="fit-params-head">
+            <section key={g.key} className={styles.group}>
+              <h2 className={styles.head}>
                 <span>
                   <b>{g.title}</b> {g.sub}
                 </span>
@@ -280,12 +282,12 @@ function useValuesBefore(project: string, pieces: string[]): Record<string, Opti
 function Written({ title, note, lines }: { title: string; note: string; lines: string[] }) {
   if (lines.length === 0) return null;
   return (
-    <section className="fit-params-group">
-      <h2 className="fit-params-head" title={note}>
+    <section className={styles.group}>
+      <h2 className={styles.head} title={note}>
         <b>{title}</b>
       </h2>
       {lines.map((line) => (
-        <p key={line} className="fit-written">
+        <p key={line} className={styles.written}>
           {line}
         </p>
       ))}
@@ -312,8 +314,8 @@ function Leftovers({
   onRemove: (keys: string[]) => void;
 }) {
   return (
-    <section className="fit-params-group fit-left">
-      <h2 className="fit-params-head">
+    <section className={clsx(styles.group, styles.left)}>
+      <h2 className={styles.head}>
         <b>No longer in the model</b>
         {keys.length > 1 && (
           <Button kind="small" onClick={() => onRemove(keys)}>
@@ -322,7 +324,7 @@ function Leftovers({
         )}
       </h2>
       {keys.map((key) => (
-        <p key={key} className="fit-written">
+        <p key={key} className={styles.written}>
           <span>{key}</span>
           <span>{settingText(settingOf(properties, { name: key, default: null }))}</span>
           <Button kind="small" onClick={() => onRemove([key])}>
