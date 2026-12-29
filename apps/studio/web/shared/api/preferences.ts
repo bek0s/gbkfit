@@ -19,8 +19,9 @@ let values: Values = {};
 // or kept)
 let status: { file: string | null; problem: string | null } = { file: null, problem: null };
 // (the changes sent and not yet answered: until they are, what the server
-// tells is older than what the page has)
+// tells is older than what the page has; and why one of them failed)
 let sending = 0;
+let failure: string | null = null;
 const followers = new Set<() => void>();
 
 function take(next: Values, file: string | null = status.file): void {
@@ -51,23 +52,30 @@ export function preferencesChanged(next: Preferences): void {
   if (sending === 0) take(next.values, next.file);
 }
 
-// Set a preference (null: not set), and send it to the server
+// Set a preference (null: not set), and send it to the server. As the last of
+// those on their way is answered, they are read again: the answers can come
+// in another order, and one that was not kept is as it was before.
 export function setPreference(name: string, value: unknown): void {
   const next = { ...values };
   if (value === null) delete next[name];
   else next[name] = value;
   take(next);
+  void send({ [name]: value });
+}
+
+async function send(changes: Record<string, unknown>): Promise<void> {
   sending += 1;
-  call('patch', '/preferences', { body: { [name]: value } }).then(
-    (answer) => {
-      sending -= 1;
-      preferencesChanged(answer);
-    },
-    (error: unknown) => {
-      sending -= 1;
-      fail(reason(error));
-    },
-  );
+  try {
+    await call('patch', '/preferences', { body: changes });
+  } catch (error) {
+    failure = reason(error);
+  }
+  sending -= 1;
+  if (sending > 0) return;
+  const why = failure;
+  failure = null;
+  await loadPreferences();
+  if (why !== null) fail(why);
 }
 
 // A preference, or a fallback if it is not set or not valid
