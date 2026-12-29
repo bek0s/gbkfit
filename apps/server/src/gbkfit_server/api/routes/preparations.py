@@ -31,7 +31,7 @@ async def start_preparation(
 
 
 @router.get('/preparations/{id}')
-async def preparation(server: ServerDep, id_: _Id) -> Preparation:
+async def read_preparation(server: ServerDep, id_: _Id) -> Preparation:
     """Return a preparation, as the events tell it when it changes."""
     return server.preparations.get(id_)
 

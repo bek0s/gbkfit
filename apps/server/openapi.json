@@ -7,9 +7,12 @@
   "paths": {
     "/data-files": {
       "post": {
-        "summary": "Import Data",
+        "tags": [
+          "data"
+        ],
+        "summary": "Import Data File",
         "description": "Copy a file of data of the workspace into a project. The same file\nis not copied again: it is the one that the project has.",
-        "operationId": "import_data",
+        "operationId": "import_data_file",
         "requestBody": {
           "content": {
             "application/json": {
@@ -46,9 +49,12 @@
     },
     "/data-files/{file}": {
       "delete": {
-        "summary": "Delete Data",
+        "tags": [
+          "data"
+        ],
+        "summary": "Delete Data File",
         "description": "Delete a file of data of a project (of its folder data), unless the\nproject names it (a piece, a setup or a run) or a preparation uses\nit.",
-        "operationId": "delete_data",
+        "operationId": "delete_data_file",
         "parameters": [
           {
             "name": "file",
@@ -79,9 +85,12 @@
     },
     "/data-headers/{file}": {
       "get": {
-        "summary": "Header",
+        "tags": [
+          "data"
+        ],
+        "summary": "Read Data Header",
         "description": "Return the header of an array of a file of data: of an HDU, by its\nindex or its name (EXTNAME), or else of the first with an array.",
-        "operationId": "header",
+        "operationId": "read_data_header",
         "parameters": [
           {
             "name": "file",
@@ -138,9 +147,12 @@
     },
     "/dataset-checks": {
       "get": {
-        "summary": "Dataset Checks",
+        "tags": [
+          "descriptions"
+        ],
+        "summary": "Check Datasets",
         "description": "Return what each dataset of a project is, as it is saved: the arrays\nof its files, by their headers, and what is wrong with it. It\nanswers as /setup-checks does, soon, and is to be asked again while\nsome are left.",
-        "operationId": "dataset_checks",
+        "operationId": "check_datasets",
         "parameters": [
           {
             "name": "project",
@@ -193,9 +205,12 @@
     },
     "/descriptions/data-file": {
       "post": {
-        "summary": "Describe File",
+        "tags": [
+          "descriptions"
+        ],
+        "summary": "Describe Data File",
         "description": "Describe a file of data from its headers, its arrays as a dataset of\nthem is to read them, and how it was prepared.",
-        "operationId": "describe_file",
+        "operationId": "describe_data_file",
         "requestBody": {
           "content": {
             "application/json": {
@@ -232,6 +247,9 @@
     },
     "/descriptions/dataset": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Dataset",
         "description": "Return the problems of the files of a dataset, from their headers\nalone (e.g. errors of another shape than their data).",
         "operationId": "describe_dataset",
@@ -271,6 +289,9 @@
     },
     "/descriptions/dataset-sampling": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Dataset Sampling",
         "description": "Return the options of an observation that samples as a dataset does,\nwith the PSF of the beam of its data.",
         "operationId": "describe_dataset_sampling",
@@ -310,6 +331,9 @@
     },
     "/descriptions/dataset-values": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Dataset Values",
         "description": "Return the problems of the values of a dataset, which are read, of\none whose files have none (e.g. a cube with a continuum).",
         "operationId": "describe_dataset_values",
@@ -349,6 +373,9 @@
     },
     "/descriptions/fitter": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Fitter",
         "description": "Return the problems of a fitter.",
         "operationId": "describe_fitter",
@@ -388,6 +415,9 @@
     },
     "/descriptions/galaxy": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Galaxy",
         "description": "Describe a galaxy: its parameters, and its problems. Of one with an\nerror, the parameters of its parts that have none.",
         "operationId": "describe_galaxy",
@@ -427,6 +457,9 @@
     },
     "/descriptions/galaxy-values": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Galaxy Values",
         "description": "Return the problems of the options of a galaxy at the values of its\nparameters (e.g. a largest height that cuts the density of a disk);\nnone of a galaxy or of values that are not valid, whose errors its\ndescription and its renders say.",
         "operationId": "describe_galaxy_values",
@@ -466,6 +499,9 @@
     },
     "/descriptions/lens": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Lens",
         "description": "Describe a lens: its parameters, and its problems.",
         "operationId": "describe_lens",
@@ -505,6 +541,9 @@
     },
     "/descriptions/lsf": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Lsf",
         "description": "Describe an LSF: the units of its widths, which say what it needs to\nbe drawn (e.g. those of wavelength the rest of a line), its width on\nan axis of velocities, and its problems.",
         "operationId": "describe_lsf",
@@ -544,6 +583,9 @@
     },
     "/descriptions/noise": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Noise",
         "description": "Return the problems of a noise.",
         "operationId": "describe_noise",
@@ -583,6 +625,9 @@
     },
     "/descriptions/observation": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Observation",
         "description": "Describe an observation alone, with the pieces that it names: what\nit samples, on its own or as a dataset does, its PSF and its LSF,\nand its problems (those with its data are of the setups that pair\nthem).",
         "operationId": "describe_observation",
@@ -622,6 +667,9 @@
     },
     "/descriptions/psf": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Psf",
         "description": "Describe a PSF: its width, and its problems.",
         "operationId": "describe_psf",
@@ -661,6 +709,9 @@
     },
     "/descriptions/setup": {
       "post": {
+        "tags": [
+          "descriptions"
+        ],
         "summary": "Describe Setup",
         "description": "Describe a setup, as it is saved or as it is edited: its parameters,\neach with what gives it its properties, what its observations sample\nas a fit makes them, the errors of its data, and its problems.",
         "operationId": "describe_setup",
@@ -700,9 +751,12 @@
     },
     "/devices": {
       "get": {
-        "summary": "Devices",
+        "tags": [
+          "server"
+        ],
+        "summary": "List Devices",
         "description": "Return the devices of the machine that evaluate models: its\nprocessor, then the graphics cards that can be used.",
-        "operationId": "devices",
+        "operationId": "list_devices",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -713,7 +767,7 @@
                     "$ref": "#/components/schemas/Device"
                   },
                   "type": "array",
-                  "title": "Response Devices"
+                  "title": "Response List Devices"
                 }
               }
             }
@@ -733,6 +787,9 @@
     },
     "/evaluations": {
       "post": {
+        "tags": [
+          "evaluations"
+        ],
         "summary": "Evaluate",
         "description": "Evaluate a galaxy, a setup or a run through an observation, and\nreturn what is known of it, with views of it and of its data. A\nmodel evaluated is kept for a while: the next views of it are cut\nat once.",
         "operationId": "evaluate",
@@ -772,9 +829,12 @@
     },
     "/evaluations/fits": {
       "post": {
-        "summary": "Evaluation Fits",
+        "tags": [
+          "evaluations"
+        ],
+        "summary": "Evaluate As Fits",
         "description": "Return an array of an evaluation as a FITS file, with its world\ncoordinates and what it is of.",
-        "operationId": "evaluation_fits",
+        "operationId": "evaluate_as_fits",
         "requestBody": {
           "content": {
             "application/json": {
@@ -812,6 +872,9 @@
     },
     "/events": {
       "get": {
+        "tags": [
+          "events"
+        ],
         "summary": "Follow Events",
         "description": "Follow the events of the server: a snapshot of all that they change\nfirst, then each change. The `data` of each event is the JSON of a\n`ServerEvent`; its `type` says which. Those of the runs are of the\nruns that this server started, and of the projects whose runs were\nasked for.\n\nWhat happened between two connections is not told: after each\nsnapshot a client reads again what it has of projects, of runs\n(`GET /runs`, which also asks for their events) and of their\nprogress and logs. Of two answers or events of one thing, the one of\nthe higher `order` is the newer, also after the server started anew.",
         "operationId": "follow_events",
@@ -841,9 +904,12 @@
     },
     "/export-files/{setup}": {
       "get": {
-        "summary": "Export Files",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Export Setup",
         "description": "Return the recipe of a setup, as it is saved, as a zip that runs on\nanother computer: its configuration and, if so asked, the files that\nit names. It is made on the disk: the files can be large.",
-        "operationId": "export_files",
+        "operationId": "export_setup",
         "parameters": [
           {
             "name": "setup",
@@ -901,9 +967,12 @@
     },
     "/exports/{setup}": {
       "get": {
-        "summary": "Export",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Describe Export",
         "description": "Return what the recipe of a setup, as it is saved, is exported with\n(see /export-files).",
-        "operationId": "export",
+        "operationId": "describe_export",
         "parameters": [
           {
             "name": "setup",
@@ -950,9 +1019,12 @@
     },
     "/folders/{folder}": {
       "get": {
-        "summary": "Folder",
+        "tags": [
+          "data"
+        ],
+        "summary": "List Folder",
         "description": "Return a folder ('.': the workspace), to choose a file in it.",
-        "operationId": "folder",
+        "operationId": "list_folder",
         "parameters": [
           {
             "name": "folder",
@@ -990,9 +1062,12 @@
     },
     "/library": {
       "get": {
-        "summary": "Library",
+        "tags": [
+          "library"
+        ],
+        "summary": "Read Library",
         "description": "Return what the library has to choose from. It is large and seldom\nchanges: a client that sends back its ETag is told if it did not.",
-        "operationId": "library",
+        "operationId": "read_library",
         "parameters": [
           {
             "name": "if-none-match",
@@ -1034,9 +1109,12 @@
     },
     "/lines": {
       "get": {
-        "summary": "Lines",
+        "tags": [
+          "library"
+        ],
+        "summary": "List Lines",
         "description": "Return the emission lines of the catalogue, with their rests in some\nunits and their velocities from a rest, if asked for: near, e.g.\n'6562.8 Angstrom', in the medium of the wavelengths, vacuum by\ndefault.",
-        "operationId": "lines",
+        "operationId": "list_lines",
         "parameters": [
           {
             "name": "units",
@@ -1094,7 +1172,7 @@
                   "items": {
                     "$ref": "#/components/schemas/LineRest"
                   },
-                  "title": "Response Lines"
+                  "title": "Response List Lines"
                 }
               }
             }
@@ -1114,6 +1192,9 @@
     },
     "/migrations": {
       "post": {
+        "tags": [
+          "projects"
+        ],
         "summary": "Migrate Project",
         "description": "Bring a project made with an older GBKFIT to the current format, in\nplace, beside a copy of it as it was. Not while a run or a\npreparation of it waits or is running.",
         "operationId": "migrate_project",
@@ -1153,9 +1234,12 @@
     },
     "/notes/{project}": {
       "get": {
-        "summary": "Notes",
+        "tags": [
+          "projects"
+        ],
+        "summary": "Read Notes",
         "description": "Return the notes of a project.",
-        "operationId": "notes",
+        "operationId": "read_notes",
         "parameters": [
           {
             "name": "project",
@@ -1191,6 +1275,9 @@
         }
       },
       "put": {
+        "tags": [
+          "projects"
+        ],
         "summary": "Write Notes",
         "description": "Write the notes of a project.",
         "operationId": "write_notes",
@@ -1250,9 +1337,12 @@
     },
     "/piece-text": {
       "post": {
-        "summary": "Piece Text",
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Format Piece",
         "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it: YAML in block style.",
-        "operationId": "piece_text",
+        "operationId": "format_piece",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1289,9 +1379,12 @@
     },
     "/pieces": {
       "get": {
-        "summary": "Pieces",
+        "tags": [
+          "pieces"
+        ],
+        "summary": "List Pieces",
         "description": "Return the pieces (or the setups) of a folder of a project, by their\nnames.",
-        "operationId": "pieces",
+        "operationId": "list_pieces",
         "parameters": [
           {
             "name": "project",
@@ -1342,7 +1435,7 @@
                       }
                     ]
                   },
-                  "title": "Response Pieces"
+                  "title": "Response List Pieces"
                 }
               }
             }
@@ -1360,6 +1453,9 @@
         }
       },
       "post": {
+        "tags": [
+          "pieces"
+        ],
         "summary": "Create Piece",
         "description": "Create a piece (or a setup) of a project: of its content, of the\ntemplate of its folder, or a copy of another.",
         "operationId": "create_piece",
@@ -1418,9 +1514,12 @@
     },
     "/pieces/{folder}/{name}": {
       "get": {
-        "summary": "Piece",
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Read Piece",
         "description": "Return a piece (or a setup) of a project.",
-        "operationId": "piece",
+        "operationId": "read_piece",
         "parameters": [
           {
             "name": "folder",
@@ -1487,6 +1586,9 @@
         }
       },
       "put": {
+        "tags": [
+          "pieces"
+        ],
         "summary": "Write Piece",
         "description": "Write what a piece (or a setup) has: its options that change (its\ncomments stay), and the values of a galaxy or a lens, all or none.",
         "operationId": "write_piece",
@@ -1575,6 +1677,9 @@
         }
       },
       "patch": {
+        "tags": [
+          "pieces"
+        ],
         "summary": "Rename Piece",
         "description": "Rename a piece (or a setup), and what names it with it; a galaxy or\na lens with its values, and a setup with its runs. Not while a run\nof a setup waits or is running.",
         "operationId": "rename_piece",
@@ -1663,6 +1768,9 @@
         }
       },
       "delete": {
+        "tags": [
+          "pieces"
+        ],
         "summary": "Delete Piece",
         "description": "Delete a piece (or a setup): what names it still does, and its files\nof data stay, as do the runs of a setup, unless they are to go with\nit. Not while a run of a setup waits or is running.",
         "operationId": "delete_piece",
@@ -1746,9 +1854,12 @@
     },
     "/preferences": {
       "get": {
-        "summary": "Preferences",
+        "tags": [
+          "server"
+        ],
+        "summary": "Read Preferences",
         "description": "Return the preferences of the user of the pages.",
-        "operationId": "preferences",
+        "operationId": "read_preferences",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1773,6 +1884,9 @@
         }
       },
       "patch": {
+        "tags": [
+          "server"
+        ],
         "summary": "Update Preferences",
         "description": "Set preferences, and keep the others: each value replaces that of\nits name, and null removes it. The clients are told (the event\n'preferences').",
         "operationId": "update_preferences",
@@ -1812,6 +1926,9 @@
     },
     "/preparations": {
       "post": {
+        "tags": [
+          "preparations"
+        ],
         "summary": "Start Preparation",
         "description": "Prepare files of data for a project, as soon as those asked for\nbefore are: the events tell how it goes. They are kept as imported\nfiles are (an identical file is used again, and a name that is taken\ngets a number), with the record of how they were prepared.",
         "operationId": "start_preparation",
@@ -1851,9 +1968,12 @@
     },
     "/preparations/{id}": {
       "get": {
-        "summary": "Preparation",
+        "tags": [
+          "preparations"
+        ],
+        "summary": "Read Preparation",
         "description": "Return a preparation, as the events tell it when it changes.",
-        "operationId": "preparation",
+        "operationId": "read_preparation",
         "parameters": [
           {
             "name": "id",
@@ -1891,6 +2011,9 @@
     },
     "/preparations/{id}/keep": {
       "post": {
+        "tags": [
+          "preparations"
+        ],
         "summary": "Keep Preparation",
         "description": "Keep the files of a preview; return it with the files kept.",
         "operationId": "keep_preparation",
@@ -1931,6 +2054,9 @@
     },
     "/preparations/{id}/stop": {
       "post": {
+        "tags": [
+          "preparations"
+        ],
         "summary": "Stop Preparation",
         "description": "Cancel a preparation, unless it has ended.",
         "operationId": "stop_preparation",
@@ -1964,9 +2090,12 @@
     },
     "/projects": {
       "get": {
-        "summary": "Projects",
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Projects",
         "description": "Return the projects of the workspace, by their paths.",
-        "operationId": "projects",
+        "operationId": "list_projects",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1977,7 +2106,7 @@
                     "$ref": "#/components/schemas/ProjectName"
                   },
                   "type": "array",
-                  "title": "Response Projects"
+                  "title": "Response List Projects"
                 }
               }
             }
@@ -1995,6 +2124,9 @@
         }
       },
       "post": {
+        "tags": [
+          "projects"
+        ],
         "summary": "Create Project",
         "description": "Create a project, with the folders of its pieces.",
         "operationId": "create_project",
@@ -2034,9 +2166,12 @@
     },
     "/projects/{project}": {
       "get": {
-        "summary": "Project",
+        "tags": [
+          "projects"
+        ],
+        "summary": "Read Project",
         "description": "Return the index of a project: its pieces, and how they name each\nother.",
-        "operationId": "project",
+        "operationId": "read_project",
         "parameters": [
           {
             "name": "project",
@@ -2072,6 +2207,9 @@
         }
       },
       "patch": {
+        "tags": [
+          "projects"
+        ],
         "summary": "Rename Project",
         "description": "Move a project to another folder of the workspace; not while a run\nor a preparation of it waits or is running.",
         "operationId": "rename_project",
@@ -2120,6 +2258,9 @@
         }
       },
       "delete": {
+        "tags": [
+          "projects"
+        ],
         "summary": "Delete Project",
         "description": "Delete a project and all its files (its data and runs too); not\nwhile a run or a preparation of it waits or is running.",
         "operationId": "delete_project",
@@ -2153,9 +2294,12 @@
     },
     "/recipe-changes": {
       "post": {
-        "summary": "Recipe Changes",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Compare Recipes",
         "description": "Return what changed from a recipe to another: each that of a setup,\nwith the pieces that it names in place, or that of a run. Whatever\ndoes not change what is fitted is left out (e.g. its driver).",
-        "operationId": "recipe_changes",
+        "operationId": "compare_recipes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2192,6 +2336,9 @@
     },
     "/renders/dataset-thumbnail": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Dataset Thumbnail",
         "description": "Draw a dataset small, as a picture of what it is: of a cube, its\nlight; of maps, its velocities, if it has them, else its first map.",
         "operationId": "render_dataset_thumbnail",
@@ -2231,6 +2378,9 @@
     },
     "/renders/galaxy-curves": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Galaxy Curves",
         "description": "Draw the curves of a galaxy along its radius (e.g. the rotation of\nits disks and the circular velocity of its mass), with the scales of\nits mass.",
         "operationId": "render_galaxy_curves",
@@ -2270,6 +2420,9 @@
     },
     "/renders/galaxy-extra": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Galaxy Extra",
         "description": "Draw an extra output of a galaxy, one of those that its maps come\nwith.",
         "operationId": "render_galaxy_extra",
@@ -2309,6 +2462,9 @@
     },
     "/renders/galaxy-maps": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Galaxy Maps",
         "description": "Draw the maps of a galaxy, through an ideal observation: the light,\nthe velocities and the dispersion of each of its components and of\nall of them.",
         "operationId": "render_galaxy_maps",
@@ -2348,6 +2504,9 @@
     },
     "/renders/galaxy-volume": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Galaxy Volume",
         "description": "Draw the light of a galaxy in 3d, face-on.",
         "operationId": "render_galaxy_volume",
@@ -2387,6 +2546,9 @@
     },
     "/renders/lens": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Lens",
         "description": "Draw what a lens makes of a source behind it: its deflection over a\nfield, its critical curves and its caustics.",
         "operationId": "render_lens",
@@ -2426,6 +2588,9 @@
     },
     "/renders/lsf": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Lsf",
         "description": "Draw an LSF, on channels of a width or of its own scale, with its\nwidth.",
         "operationId": "render_lsf",
@@ -2465,6 +2630,9 @@
     },
     "/renders/psf": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Psf",
         "description": "Draw a PSF, on pixels of a size or of its own scale, with the solid\nangle of its beam and its widths.",
         "operationId": "render_psf",
@@ -2504,6 +2672,9 @@
     },
     "/renders/regions": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Regions",
         "description": "Draw the regions of an observation of data in regions.",
         "operationId": "render_regions",
@@ -2543,6 +2714,9 @@
     },
     "/renders/setup-curves": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Render Setup Curves",
         "description": "Draw the curves of a galaxy of a setup, as it is saved or as it is\nedited, at the starts of its parameters.",
         "operationId": "render_setup_curves",
@@ -2582,6 +2756,9 @@
     },
     "/renders/{id}/stop": {
       "post": {
+        "tags": [
+          "renders"
+        ],
         "summary": "Stop Render",
         "description": "Stop a render that runs long, whoever asked for it: its request is\nanswered with 'cancelled'. One that has ended stays as it is.",
         "operationId": "stop_render",
@@ -2615,9 +2792,12 @@
     },
     "/runs": {
       "get": {
-        "summary": "Get Runs",
+        "tags": [
+          "runs"
+        ],
+        "summary": "List Runs",
         "description": "Return the runs of a project, whoever started them. From then on the\nevents tell what changes of them.",
-        "operationId": "get_runs",
+        "operationId": "list_runs",
         "parameters": [
           {
             "name": "project",
@@ -2653,6 +2833,9 @@
         }
       },
       "post": {
+        "tags": [
+          "runs"
+        ],
         "summary": "Start Run",
         "description": "Fit a setup, as it and its pieces are saved now, as soon as there is\nroom for it; the events tell how it goes.",
         "operationId": "start_run",
@@ -2692,9 +2875,12 @@
     },
     "/runs/{run}": {
       "get": {
-        "summary": "Run",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run",
         "description": "Return a run with its recipe and its result: each value of its best\nsolution, with the one error that it is quoted by.",
-        "operationId": "run",
+        "operationId": "read_run",
         "parameters": [
           {
             "name": "run",
@@ -2730,6 +2916,9 @@
         }
       },
       "delete": {
+        "tags": [
+          "runs"
+        ],
         "summary": "Delete Run",
         "description": "Delete a run with all its files, once it has ended; the comparisons\nthat name it lose it.",
         "operationId": "delete_run",
@@ -2763,9 +2952,12 @@
     },
     "/runs/{run}/curves": {
       "get": {
-        "summary": "Run Curves",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Curves",
         "description": "Return the curves of a galaxy of a run at its best fit, with their\nbands over no more than so many samples of its parameters, if it has\nany, and the scales of its mass with their errors.",
-        "operationId": "run_curves",
+        "operationId": "read_run_curves",
         "parameters": [
           {
             "name": "run",
@@ -2826,9 +3018,12 @@
     },
     "/runs/{run}/light": {
       "get": {
-        "summary": "Run Light",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Light",
         "description": "Return the light of a run at its best fit, as one of its\nobservations sees it: that of each line of each component, with and\nwithout the dust.",
-        "operationId": "run_light",
+        "operationId": "read_run_light",
         "parameters": [
           {
             "name": "run",
@@ -2877,9 +3072,12 @@
     },
     "/runs/{run}/log": {
       "get": {
-        "summary": "Run Log",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Log",
         "description": "Return the log of a run, or what is new of it after its end as it\nwas read before.",
-        "operationId": "run_log",
+        "operationId": "read_run_log",
         "parameters": [
           {
             "name": "run",
@@ -2928,9 +3126,12 @@
     },
     "/runs/{run}/posterior": {
       "get": {
-        "summary": "Run Posterior",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Posterior",
         "description": "Return the samples of the posterior of a run, of its free elements:\nthe array 'samples', (elements, samples).",
-        "operationId": "run_posterior",
+        "operationId": "read_run_posterior",
         "parameters": [
           {
             "name": "run",
@@ -2968,9 +3169,12 @@
     },
     "/runs/{run}/progress": {
       "get": {
-        "summary": "Run Progress",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Progress",
         "description": "Return the reports of a fit since it started; the events tell those\nthat come after.",
-        "operationId": "run_progress",
+        "operationId": "read_run_progress",
         "parameters": [
           {
             "name": "run",
@@ -3008,9 +3212,12 @@
     },
     "/runs/{run}/recipe": {
       "get": {
-        "summary": "Run Recipe",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Read Run Recipe",
         "description": "Return the text of the recipe of a run, as it ran or, if it waits,\nis to run.",
-        "operationId": "run_recipe",
+        "operationId": "read_run_recipe",
         "parameters": [
           {
             "name": "run",
@@ -3048,6 +3255,9 @@
     },
     "/runs/{run}/resume": {
       "post": {
+        "tags": [
+          "runs"
+        ],
         "summary": "Resume Run",
         "description": "Go on with a run that ended before its fit did, as soon as there is\nroom. It can be sent twice.",
         "operationId": "resume_run",
@@ -3088,6 +3298,9 @@
     },
     "/runs/{run}/stop": {
       "post": {
+        "tags": [
+          "runs"
+        ],
         "summary": "Stop Run",
         "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on. One that waits, or has not\nbegun, is as if it had not been asked for. It can be sent twice.",
         "operationId": "stop_run",
@@ -3131,9 +3344,12 @@
     },
     "/server": {
       "get": {
-        "summary": "Server Identity",
+        "tags": [
+          "server"
+        ],
+        "summary": "Read Server",
         "description": "Return which server this is, and the folder that it serves.",
-        "operationId": "server_identity",
+        "operationId": "read_server",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3160,9 +3376,12 @@
     },
     "/setup-checks": {
       "get": {
-        "summary": "Setup Checks",
+        "tags": [
+          "descriptions"
+        ],
+        "summary": "Check Setups",
         "description": "Return what is wrong with each setup of a project, as it is saved,\nor why it cannot be fitted. Those of many setups take a while to\ncheck: it answers soon with those that are, and is to be asked again\nwhile some are left.",
-        "operationId": "setup_checks",
+        "operationId": "check_setups",
         "parameters": [
           {
             "name": "project",
@@ -3215,9 +3434,12 @@
     },
     "/uploads/{name}": {
       "post": {
-        "summary": "Upload Data",
+        "tags": [
+          "data"
+        ],
+        "summary": "Upload Data File",
         "description": "Keep a file of data, sent as the body, in a project, by its name\n(see the import of a file).",
-        "operationId": "upload_data",
+        "operationId": "upload_data_file",
         "parameters": [
           {
             "name": "name",
@@ -3275,9 +3497,12 @@
     },
     "/views": {
       "post": {
-        "summary": "View",
+        "tags": [
+          "evaluations"
+        ],
+        "summary": "Cut Views",
         "description": "Return views of a model, of a file of data or of a dataset, in the\norder asked for. One that cannot be made says why, and the others\nare made.",
-        "operationId": "view",
+        "operationId": "cut_views",
         "requestBody": {
           "content": {
             "application/json": {

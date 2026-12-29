@@ -16,6 +16,7 @@ from . import (
     pieces,
     preparations,
     projects,
+    recipes,
     renders,
     runs,
     server,
@@ -28,7 +29,9 @@ __all__ = [
 
 
 router = APIRouter()
+# Each with the name of its subject, by which the contract groups them
 for module in (
         server, library, projects, pieces, data, descriptions,
-        evaluations, renders, runs, preparations, events):
-    router.include_router(module.router)
+        evaluations, renders, runs, recipes, preparations, events):
+    router.include_router(
+        module.router, tags=[module.__name__.rpartition('.')[2]])

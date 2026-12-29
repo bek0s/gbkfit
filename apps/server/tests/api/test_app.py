@@ -55,6 +55,20 @@ def test_the_contract_is_that_of_the_api():
     assert json.loads(CONTRACT.read_text()) == openapi()
 
 
+def test_an_operation_is_called_by_a_verb_and_is_of_a_subject():
+    operations = [
+        operation for path in openapi()['paths'].values()
+        for operation in path.values()]
+    names = [operation['operationId'] for operation in operations]
+    assert len(set(names)) == len(names)
+    assert {name.split('_')[0] for name in names} == {
+        'check', 'compare', 'create', 'cut', 'delete', 'describe',
+        'evaluate', 'export', 'follow', 'format', 'import', 'keep', 'list',
+        'migrate', 'read', 'rename', 'render', 'resume', 'start', 'stop',
+        'update', 'upload', 'write'}
+    assert all(len(operation['tags']) == 1 for operation in operations)
+
+
 def test_an_answer_without_content_is_of_no_type(client):
     for path in ('/pieces/setups/disk?project=study', '/projects/study'):
         answer = client.delete(

@@ -22,13 +22,13 @@ router = APIRouter()
 
 
 @router.get('/server')
-def server_identity(server: ServerDep, pages: PagesDep) -> ServerIdentity:
+def read_server(server: ServerDep, pages: PagesDep) -> ServerIdentity:
     """Return which server this is, and the folder that it serves."""
     return server.identity(pages)
 
 
 @router.get('/devices')
-def devices() -> tuple[Device, ...]:
+def list_devices() -> tuple[Device, ...]:
     """
     Return the devices of the machine that evaluate models: its
     processor, then the graphics cards that can be used.
@@ -37,7 +37,7 @@ def devices() -> tuple[Device, ...]:
 
 
 @router.get('/preferences')
-def preferences(server: ServerDep) -> Preferences:
+def read_preferences(server: ServerDep) -> Preferences:
     """Return the preferences of the user of the pages."""
     return server.preferences.read()
 

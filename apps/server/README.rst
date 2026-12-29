@@ -57,7 +57,8 @@ An event (e.g. of a run that changed)
     What publishes it is given a ``Publisher`` of it: ``pyright`` tells if
     ``ServerEvent`` lacks it.
 A route
-    In the module of its subject in ``api/routes``. What it takes and
+    In the module of its subject in ``api/routes``; the name of its
+    function, a verb first, is that of its operation. What it takes and
     answers are shapes (see ``model.Model``) of the package that does the
     work.
 

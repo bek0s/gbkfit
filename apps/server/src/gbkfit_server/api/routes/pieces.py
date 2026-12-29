@@ -41,7 +41,7 @@ router = APIRouter()
 
 
 @router.get('/pieces')
-def pieces(
+def list_pieces(
         server: ServerDep, project: str, folder: PieceFolder
 ) -> tuple[Piece | UnreadablePiece, ...]:
     """
@@ -61,7 +61,7 @@ def create_piece(server: ServerDep, new: NewPiece, response: Response) -> Piece:
 
 
 @router.get('/pieces/{folder:folder}/{name:path}')
-def piece(
+def read_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         response: Response
 ) -> Piece:
@@ -120,7 +120,7 @@ def delete_piece(
 
 
 @router.post('/piece-text')
-def piece_text(piece: PieceContent) -> PieceText:
+def format_piece(piece: PieceContent) -> PieceText:
     """
     Return the text of a piece of its options (e.g. of a dataset, to
     copy it), as a project writes it: YAML in block style.

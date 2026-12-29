@@ -1,6 +1,6 @@
 """
 The routes of what the library says of the pieces and the setups of
-projects, saved or as they are edited.
+projects, saved or as they are edited, and of files of data.
 """
 
 from typing import Annotated
@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.describe import data_files
+from gbkfit_server.describe.data_files import DataFile, DataFileRequest
 from gbkfit_server.describe.dataset_checks import DatasetChecks
 from gbkfit_server.describe.dataset_sampling import (
     DatasetSampling,
@@ -144,8 +146,17 @@ def describe_dataset_sampling(
     return server.descriptions.dataset_sampling(body)
 
 
+@router.post('/descriptions/data-file')
+def describe_data_file(server: ServerDep, body: DataFileRequest) -> DataFile:
+    """
+    Describe a file of data from its headers, its arrays as a dataset of
+    them is to read them, and how it was prepared.
+    """
+    return data_files.describe_data_file(server.workspace, body)
+
+
 @router.get('/setup-checks')
-def setup_checks(
+def check_setups(
         server: ServerDep, project: str, first: First = ()) -> SetupChecks:
     """
     Return what is wrong with each setup of a project, as it is saved,
@@ -158,7 +169,7 @@ def setup_checks(
 
 
 @router.get('/dataset-checks')
-def dataset_checks(
+def check_datasets(
         server: ServerDep, project: str, first: First = ()) -> DatasetChecks:
     """
     Return what each dataset of a project is, as it is saved: the arrays

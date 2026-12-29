@@ -53,7 +53,7 @@ async def evaluate(
 @router.post(
     '/evaluations/fits', response_class=FitsResponse,
     responses={200: {'content': {'application/fits': {'schema': BINARY}}}})
-async def evaluation_fits(
+async def evaluate_as_fits(
         server: ServerDep, body: FitsRequest, gone: GoneDep) -> Response:
     """
     Return an array of an evaluation as a FITS file, with its world
@@ -64,7 +64,7 @@ async def evaluation_fits(
 
 @router.post(
     '/views', response_class=ArraysResponse, responses=arrays_of(Views))
-async def view(
+async def cut_views(
         server: ServerDep, body: ViewsRequest, gone: GoneDep) -> Response:
     """
     Return views of a model, of a file of data or of a dataset, in the

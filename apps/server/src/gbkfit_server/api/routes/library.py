@@ -22,7 +22,7 @@ router = APIRouter()
 @router.get('/library', response_model=Library, responses={
     status.HTTP_304_NOT_MODIFIED: dict(
         description="The client has it already (If-None-Match)")})
-def library(
+def read_library(
         response: Response,
         if_none_match: Annotated[str, Header()] = ''
 ) -> Library | Response:
@@ -46,7 +46,7 @@ def _library_tag() -> str:
 
 
 @router.get('/lines')
-def lines(
+def list_lines(
         units: Annotated[tuple[str, ...], Query()] = (),
         medium: Medium | None = None, near: str | None = None
 ) -> tuple[LineRest, ...]:

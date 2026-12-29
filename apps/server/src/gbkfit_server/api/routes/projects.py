@@ -24,7 +24,7 @@ router = APIRouter()
 
 
 @router.get('/projects')
-def projects(server: ServerDep) -> tuple[ProjectName, ...]:
+def list_projects(server: ServerDep) -> tuple[ProjectName, ...]:
     """Return the projects of the workspace, by their paths."""
     return project_folders.list_projects(server.workspace)
 
@@ -37,7 +37,7 @@ def create_project(server: ServerDep, new: ProjectPath) -> Project:
 
 
 @router.get('/projects/{project:path}')
-def project(server: ServerDep, project: str) -> Project:
+def read_project(server: ServerDep, project: str) -> Project:
     """
     Return the index of a project: its pieces, and how they name each
     other.
@@ -83,7 +83,7 @@ def migrate_project(server: ServerDep, request: MigrationRequest) -> Migration:
 
 
 @router.get('/notes/{project:path}')
-def notes(server: ServerDep, project: str) -> Notes:
+def read_notes(server: ServerDep, project: str) -> Notes:
     """Return the notes of a project."""
     return project_folders.read_notes(server.workspace, project)
 
