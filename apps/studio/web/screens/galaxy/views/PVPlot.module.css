@@ -15,14 +15,14 @@
 
   .diagram {
     position: absolute;
-    image-rendering: pixelated;
   }
-  .over {
+  .axes,
+  .model {
     position: absolute;
     inset: 0;
-    touch-action: none;
+    pointer-events: none;
   }
-  .model {
+  .model path {
     fill: none;
     stroke: var(--ink);
     stroke-width: 1.4;

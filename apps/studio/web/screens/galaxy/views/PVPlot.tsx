@@ -7,16 +7,15 @@
 // major axis (vsys + v(R) sin i, of the sign of the side), if given. What
 // the pointer is over shows in the bar at the foot of the page.
 import { useElementSize } from '@mantine/hooks';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { PVDiagram } from '@/entities/evaluation/views';
-import { useRamp } from '@/shared/design/ramp';
-import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
-import { nearestIndex } from '@/shared/lib/series';
+import { within } from '@/shared/lib/numbers';
+import { edgesOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { ColourBar } from '@/shared/map/ColourBar';
-import { setInk } from '@/shared/map/ink';
-import { paintRaster } from '@/shared/map/paint';
+import { MapView } from '@/shared/map/MapView';
+import type { Pixel } from '@/shared/map/pixels';
 import type { Scale } from '@/shared/map/scale';
 import { AxisText, BottomAxis, ValueAxis } from '@/shared/plot/Axes';
 import { INSET } from '@/shared/plot/frame';
@@ -36,21 +35,12 @@ export function PVPlot({
   scale: Scale;
 }) {
   const { ref, width, height } = useElementSize();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const ramp = useRamp();
-  const tokens = useTokens();
-  const [at, setAt] = useState<{ i: number; j: number } | null>(null);
-  const npositions = pv.positions.length;
-  const nchannels = pv.spectral.length;
+  const [at, setAt] = useState<Pixel | null>(null);
+  const [nx, ny] = [pv.positions.length, pv.spectral.length];
   const step = pv.step ?? 1;
   const unit = pv.step === null ? 'px' : '″';
-  const positions = pv.positions.map((p) => p * step);
-  const [pLow, pHigh] = [positions[0] ?? 0, positions[npositions - 1] ?? 1];
-  const [vLow, vHigh] = [Math.min(...pv.spectral), Math.max(...pv.spectral)];
   const plotW = Math.max(10, width - INSET.left - INSET.right);
   const plotH = Math.max(10, height - INSET.top - INSET.bottom);
-  const x = (p: number) => INSET.left + ((p - pLow) / (pHigh - pLow || 1)) * plotW;
-  const y = (v: number) => INSET.top + ((vHigh - v) / (vHigh - vLow || 1)) * plotH;
   const light = useMemo(
     () =>
       lightOn(
@@ -59,94 +49,90 @@ export function PVPlot({
       ),
     [pv, scale],
   );
-
-  // The diagram with its highest velocity at the top, a pixel without light
-  // in the lowest colour, and one without a value clear
-  useEffect(() => {
-    const rising = pv.spectral[nchannels - 1] >= pv.spectral[0];
-    const drawn = new Float32Array(npositions * nchannels);
-    for (let c = 0; c < nchannels; c++)
-      for (let i = 0; i < npositions; i++) {
-        const value = pv.values[c * npositions + i];
+  // The rows with the highest velocity at the top, and a pixel without light in the lowest
+  // colour
+  const isRising = pv.spectral[ny - 1] >= pv.spectral[0];
+  const channelAt = (row: number) => (isRising ? row : ny - 1 - row);
+  const drawn = useMemo(
+    () =>
+      pv.values.map((_, k) => {
+        const row = Math.floor(k / nx);
+        const value = pv.values[(isRising ? row : ny - 1 - row) * nx + (k % nx)];
         const lit = light.on(value);
-        drawn[(rising ? c : nchannels - 1 - c) * npositions + i] =
-          Number.isFinite(value) && !Number.isFinite(lit) ? light.range[0] : lit;
-      }
-    const raster = { values: drawn, nx: npositions, ny: nchannels };
-    paintRaster(canvas.current!, raster, { ramp, range: light.range });
-    setInk(canvas.current!, tokens);
-  }, [pv, light, npositions, nchannels, ramp, tokens]);
+        return Number.isFinite(value) && !Number.isFinite(lit) ? light.range[0] : lit;
+      }),
+    [pv, light, nx, ny, isRising],
+  );
 
+  // The values at the outer edges of the pixels, and the places of others between them, as
+  // fractions from the left and from the top
+  const [pLow, pHigh] = edgesOf(pv.positions, step);
+  const [vLow, vHigh] = edgesOf(pv.spectral).toSorted((a, b) => a - b);
+  const xOf = (position: number) => (position - pLow) / (pHigh - pLow);
+  const yOf = (velocity: number) => (vHigh - velocity) / (vHigh - vLow);
   const modelPath =
     model &&
     pathThrough(
       model
         .filter((m) => m.position >= pLow && m.position <= pHigh && Number.isFinite(m.velocity))
-        .map((m) => [x(m.position), y(Math.min(vHigh, Math.max(vLow, m.velocity)))] as const),
+        .map(
+          (m) => [xOf(m.position) * plotW, yOf(within(m.velocity, vLow, vHigh)) * plotH] as const,
+        ),
     );
-  const read = at && {
-    position: positions[at.i],
-    velocity: pv.spectral[at.j],
-    value: pv.values[at.j * npositions + at.i],
-  };
+  const value = at && pv.values[channelAt(at[1]) * nx + at[0]];
   return (
     <div className={styles.plot}>
       <div className={styles.area} ref={ref}>
-        {/* (always there, so that it is drawn as the diagram comes) */}
-        <canvas
-          ref={canvas}
-          data-drawing
+        <div
           className={styles.diagram}
           style={{ left: INSET.left, top: INSET.top, width: plotW, height: plotH }}
-        />
-        {width > 0 && height > 0 && (
-          <svg
-            className={styles.over}
-            data-drawing
-            width={width}
-            height={height}
-            onPointerMove={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              const fx = (event.clientX - box.left - INSET.left) / plotW;
-              const fy = (event.clientY - box.top - INSET.top) / plotH;
-              if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return setAt(null);
-              const i = Math.min(npositions - 1, Math.round(fx * (npositions - 1)));
-              const v = vHigh - fy * (vHigh - vLow);
-              setAt({ i, j: nearestIndex(pv.spectral, v) ?? 0 });
-            }}
-            onPointerLeave={() => setAt(null)}
+        >
+          <MapView
+            values={drawn}
+            shape={[ny, nx]}
+            range={light.range}
+            onHover={setAt}
+            label="Position and velocity"
           >
+            {modelPath && (
+              <svg className={styles.model} width={plotW} height={plotH} data-drawing>
+                <path d={modelPath} />
+              </svg>
+            )}
+          </MapView>
+        </div>
+        {width > 0 && height > 0 && (
+          <svg className={styles.axes} data-drawing width={width} height={height}>
             <g transform={`translate(${INSET.left} ${INSET.top})`}>
               <AxisText x={-INSET.left} y={-8}>
                 {unitText(pv.unit)}
               </AxisText>
               <ValueAxis
                 ticks={ticks(vLow, vHigh, 4)}
-                yOf={(v) => y(v) - INSET.top}
+                yOf={(v) => yOf(v) * plotH}
                 width={plotW}
                 hasLines={false}
               />
               <BottomAxis
                 ticks={ticks(pLow, pHigh, Math.max(2, Math.floor(plotW / 70)))}
-                xOf={(p) => x(p) - INSET.left}
+                xOf={(p) => xOf(p) * plotW}
                 size={[plotW, plotH]}
                 textOf={(p) => readable(p, 3)}
                 title={`along the axis, ${unit}`}
                 keepsIn="none"
               />
             </g>
-            {modelPath && <path className={styles.model} d={modelPath} />}
           </svg>
         )}
       </div>
       <div style={{ padding: `0 ${INSET.right}px 0 ${INSET.left}px` }}>
         <ColourBar range={light.bar} scale={scale} unit="" />
       </div>
-      {read && (
+      {at && (
         <InPlace name="readout">
-          {readable(read.position, 3)}
-          {unit} · {readable(read.velocity, 4)} {unitText(pv.unit)} ·{' '}
-          {Number.isFinite(read.value) ? readable(read.value, 3) : 'no value'}
+          {readable(pv.positions[at[0]] * step, 3)}
+          {unit} · {readable(pv.spectral[channelAt(at[1])], 4)} {unitText(pv.unit)} ·{' '}
+          {Number.isFinite(value) ? readable(value!, 3) : 'no value'}
         </InPlace>
       )}
     </div>
