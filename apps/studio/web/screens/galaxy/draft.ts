@@ -196,10 +196,14 @@ export function useGalaxyDraft(project: string, name: string) {
     setHistory((h) => (h.present === state ? { ...h, present: null } : h));
   };
 
+  // (a step of the history, undone like any other)
   const revert = useCallback(() => {
+    if (!saved) return;
     gesture.current = null;
-    if (saved) restore(saved);
-    setHistory({ past: [], present: null, future: [] });
+    restore(saved);
+    setHistory(({ past, present, future }) =>
+      present === null ? { past, present, future } : { past: [...past, present].slice(-HISTORY), present: null, future: [] },
+    );
   }, [saved]);
 
   return {

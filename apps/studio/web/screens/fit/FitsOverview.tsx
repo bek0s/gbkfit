@@ -190,7 +190,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
             <ToolButton
               label={`Run ${name}`}
               title={failed ?? (errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server')}
-              data-bad={failed !== undefined || undefined}
+              bad={failed !== undefined}
               disabled={errors || refusal !== null || described.isPending || submit.isPending}
               onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
             >

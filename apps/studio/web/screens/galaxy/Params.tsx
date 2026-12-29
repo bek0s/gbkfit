@@ -15,6 +15,7 @@ import { Finder } from '../../components/ParamList';
 import { settingOf, type Param } from '../../components/params';
 import { getAt, type Defs, type Options } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
+import { isShortcut } from '../../components/useStepKeys';
 import type { GalaxyDraft } from './draft';
 import { ParamLine, type NumbersContext } from './Numbers';
 import { componentName, componentsOf, ringRadii } from './options';
@@ -115,6 +116,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
       if ((event.key === 'Enter' || event.key === 'Escape') && (event.target as HTMLElement).matches('input.sh-num')) requestAnimationFrame(() => list.current?.focus());
       return;
     }
+    if (isShortcut(event)) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step !== undefined) {
       event.preventDefault();

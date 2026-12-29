@@ -7,12 +7,13 @@
 // pixels of a ratio of their height to their width), its pixels sharp.
 import { useEffect, useRef } from 'react';
 import { useDatasetPicture } from '../api/queries';
-import { rampColour, rampStops, useColourMap } from './colours';
+import { rampColour, rampStops, useColourMap, useScheme } from './colours';
 import { robustRange } from './MapPanel';
 
 export function Thumbnail({ values, width, height, diverging = false, ratio = 1, size = 44, label }: { values: Float32Array | null; width: number; height: number; diverging?: boolean; ratio?: number; size?: number; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  // (drawn again as the user's map changes)
+  // (drawn again in the colours of another theme, scheme or colour map)
+  const scheme = useScheme();
   const map = useColourMap();
   useEffect(() => {
     const element = canvas.current;
@@ -35,7 +36,7 @@ export function Thumbnail({ values, width, height, diverging = false, ratio = 1,
       }
     }
     context.putImageData(image, 0, 0);
-  }, [values, width, height, diverging, map]);
+  }, [values, width, height, diverging, scheme, map]);
   const scale = size / Math.max(width, height * ratio, 1);
   return (
     <span className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }}>

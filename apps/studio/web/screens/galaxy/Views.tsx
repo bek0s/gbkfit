@@ -31,7 +31,7 @@ import { Caret } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { ChoiceBox } from '../../components/ui/rows';
-import { BeforeError, Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
+import { BeforeError, Picture, TextTool, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { coloursOf, type Part } from './colours';
 import { LIGHT_SCALES } from './light';
@@ -270,10 +270,10 @@ export function Views(props: ViewsProps) {
           />
           <DropMenu label="Add a view" width={340} entries={viewEntries(null, data, addView)} target={<AddButton what="view" title="Add a view (drag its head to place it)" />} />
           {isolated !== null && (
-            <button type="button" className="tool-menu gv-alone" title="Show all in the views" onClick={onShowAll}>
+            <TextTool title="Show all in the views" onClick={onShowAll}>
               {isolated} alone
               <ClearIcon />
-            </button>
+            </TextTool>
           )}
           <span className="gv-status">{why === 'problems' ? <BeforeError why="The galaxy has an error" /> : isRendering && 'Rendering…'}</span>
         </ToolBar>

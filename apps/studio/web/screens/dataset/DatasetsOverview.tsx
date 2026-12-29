@@ -63,11 +63,10 @@ function DatasetRow({ project, name, modified, focus, onValues }: { project: str
   const resolved = useResolved(kind ?? 'cube', draft);
   // (of a dataset of several maps, the first)
   const [key, item] = Object.entries(draft.items)[0] ?? [];
-  const arrays = key === undefined ? undefined : resolved.arrays[key];
-  const array = arrays?.found.data;
-  const failed = arrays?.errors.data;
+  const array = key === undefined ? undefined : resolved.arrays[key]?.found.data;
   const maps = kind === 'moments' ? Object.keys(draft.items).length : null;
-  const reading = options === undefined || (array === undefined && failed === undefined);
+  // (of a kind with no screen, nothing is read)
+  const reading = options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
   const none = <NoValue reading={reading} />;
   const preparation = usePreparation(item?.files.data?.file ?? null);
   const problems = useDatasetProblems(project, resolved, info !== undefined && !isReading(resolved));
