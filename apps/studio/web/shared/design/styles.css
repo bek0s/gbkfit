@@ -2680,16 +2680,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 :is(.gm-trait, .gm-rings):is(:hover, :focus-within) [data-part='control'] > [data-part='remove'] {
   opacity: 1;
 }
-/* (options as a form: other options of an item, or those no row takes) */
-.gm-object {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.gm-object > :first-child {
-  flex: 1;
-  min-width: 0;
-}
 .gm-ring-line {
   position: relative;
   height: 9px;
@@ -2703,11 +2693,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   height: 8px;
   transform: translateX(-50%);
   background: var(--accent);
-}
-.gm-form {
-  margin: 0 0 6px 6px;
-  padding-left: 10px;
-  border-left: 2px solid var(--line2);
 }
 /* (the lines or the bands of a component, in the place of a box) */
 .gm-none {

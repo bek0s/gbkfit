@@ -3,12 +3,13 @@ import { TextInput } from '@/shared/ui/field/TextInput';
 import type { InputProps } from '../option';
 
 // Names: typed, apart by commas or spaces, or, of those known, a menu in which
-// each is in or out. `none` is what none of them means.
+// each is in or out. `none` is what none of them means: by default, all, but of
+// an option whose default is a list without any.
 export function NamesInput({
-  option: { title, about },
+  option: { title, about, fallback },
   value,
   known,
-  none = 'all',
+  none = Array.isArray(fallback) ? 'none' : 'all',
   onChange,
 }: Omit<InputProps<'names'>, 'reading'> & { known?: string[]; none?: string }) {
   const names = Array.isArray(value) ? value.map(String) : [];

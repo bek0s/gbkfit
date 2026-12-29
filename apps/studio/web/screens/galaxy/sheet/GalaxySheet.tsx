@@ -80,7 +80,6 @@ import { ownedBy, settingOf, type OwnerMap, type Param } from '@/entities/parame
 import { useProjectBands } from '@/features/options/Bands';
 import { OptionsContext } from '@/features/options/context';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
-import { SchemaForm } from '@/features/options/SchemaForm';
 import { MassScales } from '@/features/parameters/MassScales';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
@@ -1157,7 +1156,7 @@ function ComponentBody({
           foldOf={foldOf}
         />,
       );
-    } else if (section === 'geometry') {
+    } else if (section === 'geometry' && part.family !== null) {
       // (the profile and shape of a spheroid)
       const removable = part.optional && has(part);
       groups[section].push(
@@ -1171,24 +1170,14 @@ function ComponentBody({
             has(part) ? undefined : <AddPart ctx={ctx} part={part} base={base} onAdded={shown} />
           }
           fold={foldOf(part.option)}
-          summary={
-            !has(part) ? 'none' : part.family === null ? 'on' : itemsText(defs, part, component)
-          }
+          summary={has(part) ? itemsText(defs, part, component) : 'none'}
         >
-          {part.family !== null && has(part) && (
+          {has(part) && (
             <OneItem
               ctx={ctx}
               part={part}
               path={path}
               rings={rings}
-              onRemove={removable ? () => ctx.set(path, undefined) : undefined}
-            />
-          )}
-          {part.family === null && has(part) && (
-            <ObjectItem
-              ctx={ctx}
-              part={part}
-              path={path}
               onRemove={removable ? () => ctx.set(path, undefined) : undefined}
             />
           )}
@@ -1331,70 +1320,17 @@ function RingsGroup({
 }
 
 // Options of an item (e.g. of a component, of the gravity) that no part
-// takes (e.g. the file of particles): a row each those that can be, the
-// others as a form
-function OtherOptions({
-  ctx,
-  owner,
-  family = 'component',
-  base,
+// takes (e.g. the file of particles), a row each
+const OtherOptions = ({
   keys,
+  ...item
 }: {
   ctx: Ctx;
   owner: Options;
   family?: string;
   base: Path;
   keys: string[];
-}) {
-  const { defs, set, project } = ctx;
-  const properties = propertiesOfType(defs, owner.type, family);
-  const simple = keys.filter((key) => lineable(properties[key] ?? {}));
-  const rest = keys.filter((key) => !simple.includes(key));
-  const node =
-    rest.length > 0
-      ? restOf(
-          defs,
-          memberOf(defs, family, owner.type),
-          new Set(Object.keys(properties).filter((key) => !rest.includes(key))),
-        )
-      : null;
-  return (
-    <>
-      {simple.map((key) => (
-        <OptionLine key={key} ctx={ctx} owner={owner} family={family} base={base} option={key} />
-      ))}
-      {node && defs && (
-        <div className="gm-form">
-          <SchemaForm
-            defs={defs}
-            node={node}
-            project={project}
-            value={Object.fromEntries(
-              rest.filter((key) => owner[key] !== undefined).map((key) => [key, owner[key]]),
-            )}
-            onChange={(next) => set(base, { ...omitKeys(owner, new Set(rest)), ...next }, inPlace)}
-          />
-        </div>
-      )}
-    </>
-  );
-}
-
-// Whether an option can be set in a row of its own (see OptionLine): a
-// yes or no, a choice of a few, a name, a short text, or a number
-function lineable(node: Schema): boolean {
-  if (
-    node.type === 'boolean' ||
-    choicesOf(node) ||
-    typeof node.references === 'string' ||
-    isText(node)
-  )
-    return true;
-  const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter(
-    (b) => b.type !== 'null',
-  );
-  return branches.length === 1 && (branches[0].type === 'number' || branches[0].type === 'integer');
-}
+}) => keys.map((key) => <OptionLine key={key} {...item} option={key} />);
 
 // What adds a part that a component does not have (e.g. '+ Add selection'):
 // of one type, at once; else its types to choose from
@@ -1968,37 +1904,6 @@ function HeightLine({
         />
       )}
     </>
-  );
-}
-
-// Options of their own (e.g. the clouds of a disk), as a form
-function ObjectItem({
-  ctx,
-  part,
-  path,
-  onRemove,
-}: {
-  ctx: Ctx;
-  part: PartInfo;
-  path: Path;
-  onRemove?: () => void;
-}) {
-  const { defs, options, set, project } = ctx;
-  const value = getAt(options, path);
-  if (!defs || !part.def || !defs[part.def]) return null;
-  return (
-    <div className="gm-form gm-object">
-      <SchemaForm
-        defs={defs}
-        def={part.def}
-        project={project}
-        value={isObject(value) ? value : {}}
-        onChange={(next) => set(path, next)}
-      />
-      {onRemove && (
-        <RemoveButton label={`Remove the ${part.title.toLowerCase()}`} onClick={onRemove} />
-      )}
-    </div>
   );
 }
 
@@ -2591,24 +2496,8 @@ function LinesLine({
   );
 }
 
-// Whether an option is a plain text (or none): of no format (e.g. not a
-// unit, a file or an expression), which a box holds
-function isText(node: Schema): boolean {
-  const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter(
-    (b) => b.type !== 'null',
-  );
-  return (
-    branches.length > 0 &&
-    branches.every((b) => b.type === 'string' && b.format === undefined && b.enum === undefined)
-  );
-}
-
 function numberOr(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
-}
-
-function omitKeys(options: Options, keys: Set<string>): Options {
-  return Object.fromEntries(Object.entries(options).filter(([key]) => !keys.has(key)));
 }
 
 // The radii of the rings (or shells) of a component in a few words: how
