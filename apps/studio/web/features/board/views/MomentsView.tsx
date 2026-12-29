@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
 import { LinePick } from '@/features/viewers/LinePick';
-import { Failure } from '@/shared/ui/state/Note';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
 import { useMomentMaps } from '../reads';
@@ -24,23 +23,19 @@ export function MomentsView(props: ViewProps) {
           {hasData ? 'Computed from the cube, not fitted' : 'Computed from the cube'}
         </span>
       </BoardBar>
-      <BoardBody rolls caption={captionOf(models, several)}>
+      <BoardBody rolls failed={failed} caption={captionOf(models, several)}>
         {(room) =>
-          failed ? (
-            <Failure>{failed}</Failure>
-          ) : (
-            kinds.map((kind, i) => (
-              <MapBlock
-                key={kind.key}
-                {...props}
-                kind={kind}
-                room={room}
-                hasSky={i === 0}
-                hover={hover}
-                onHover={setHover}
-              />
-            ))
-          )
+          kinds.map((kind, i) => (
+            <MapBlock
+              key={kind.key}
+              {...props}
+              kind={kind}
+              room={room}
+              hasSky={i === 0}
+              hover={hover}
+              onHover={setHover}
+            />
+          ))
         }
       </BoardBody>
     </>

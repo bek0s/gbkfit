@@ -60,7 +60,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
   useEscape(pixel ? () => pick(null) : null);
 
   const mode = modeOf(first, state.mode);
-  const planes = useCubeChannel(models, channel, mode);
+  const { planes, failed } = useCubeChannel(models, channel, mode);
   const range = (hasData ? planes.data : planes.models[0].model)?.display_range ?? null;
   const contours = state.contours
     ? contoursOf(
@@ -89,7 +89,10 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
           onAfter={channel < nchannels - 1 ? () => setChannel(channel + 1) : undefined}
         />
       </BoardBar>
-      <BoardBody caption={captionOf(models, several, state.contours ? { hasErrors } : null)}>
+      <BoardBody
+        failed={failed}
+        caption={captionOf(models, several, state.contours ? { hasErrors } : null)}
+      >
         {(room) => {
           const layout = layoutIn(room, slots, several);
           return (

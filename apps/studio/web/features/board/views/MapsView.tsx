@@ -18,7 +18,7 @@ const REACH = 0.45;
 export function MapsView(props: ViewProps) {
   const { models, several, state, marks, onMarks, field } = props;
   const { frame } = field;
-  const kinds = useItemMaps(models, state.mode);
+  const { kinds, failed } = useItemMaps(models, state.mode);
   const [hover, setHover] = useState<MapHover>(null);
   const [nx, ny] = pixelsOf(kinds[0].item);
   // At first along the major axis of the model that the maps are about,
@@ -36,7 +36,7 @@ export function MapsView(props: ViewProps) {
   return (
     <>
       <BoardBar field={field} />
-      <BoardBody rolls caption={captionOf(models, several)}>
+      <BoardBody rolls failed={failed} caption={captionOf(models, several)}>
         {(room) => (
           <>
             {kinds.map((kind, i) => (

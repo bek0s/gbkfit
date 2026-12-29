@@ -14,7 +14,7 @@ export function SlitView(props: ViewProps) {
   const [first] = items;
   const hasErrors = first.kinds.includes('error');
   const mode = modeOf(first, state.mode);
-  const diagram = useSlitSpectra(models, mode);
+  const { diagram, failed } = useSlitSpectra(models, mode);
   // Its positions are in arcsec, if they are known
   const step = models[0].evaluated.slit_positions && 1;
   return (
@@ -22,7 +22,11 @@ export function SlitView(props: ViewProps) {
       <BoardBar>
         <ContoursTool state={state} onState={onState} hasErrors={hasErrors} />
       </BoardBar>
-      <BoardBody rolls caption={captionOf(models, several, state.contours ? { hasErrors } : null)}>
+      <BoardBody
+        rolls
+        failed={failed}
+        caption={captionOf(models, several, state.contours ? { hasErrors } : null)}
+      >
         {(room) => (
           <CutBlocks
             {...props}

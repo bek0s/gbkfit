@@ -21,7 +21,7 @@ const HEIGHT = 250;
 export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
   const [item] = models[0].evaluated.items;
   const [nchannels, nregions] = item.shape;
-  const spectra = useRegionSpectra(models);
+  const { spectra, failed } = useRegionSpectra(models);
   // The spectrum of a region in the array of those of all
   const spectrumOf = (region: number) => (values: Float32Array) =>
     Array.from({ length: nchannels }, (_, c) => values[c * nregions + region]);
@@ -53,7 +53,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
           />
         )}
       </BoardBar>
-      <BoardBody rolls caption={captionOf(models, several)}>
+      <BoardBody rolls failed={failed} caption={captionOf(models, several)}>
         {() => (
           <div
             className={styles.regions}

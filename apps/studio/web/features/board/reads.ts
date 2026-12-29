@@ -1,5 +1,6 @@
 // What the views of a board ask the server for, each as what it compares (see
-// Compared). The pictures and the plots take these and ask for nothing.
+// Compared), and why it could not be read, if it failed. The pictures and the
+// plots take these and ask for nothing.
 import {
   FIRST_MOMENTS,
   lineShown,
@@ -66,15 +67,15 @@ function usePlanes(
   itemOf: (model: BoardModel) => EvaluatedItem,
   channel: number,
   mode?: ResidualMode,
-): Compared<Plane> {
-  const { views } = useViews<'planes'>(
+): { planes: Compared<Plane>; failed?: string } {
+  const { views, error } = useViews<'planes'>(
     models.map((model, m) => ({
       viewed: model.evaluated,
       view: { view: 'planes', item: itemOf(model).name, kinds: kindsOf(m, mode), channel },
     })),
     pictureKey(models, mode),
   );
-  return compared(views, (plane) => plane, mode);
+  return { planes: compared(views, (plane) => plane, mode), failed: error?.message };
 }
 
 const firstItem = ({ evaluated }: BoardModel) => evaluated.items[0];
@@ -162,9 +163,12 @@ export function useCuts(
 }
 
 // The diagram of the spectra of a slit
-export function useSlitSpectra(models: BoardModel[], mode: ResidualMode): Compared<PVDiagram> {
-  const planes = usePlanes(models, firstItem, 0, mode);
-  return mapped(planes, (plane) => alongSlit(plane, models[0].evaluated));
+export function useSlitSpectra(
+  models: BoardModel[],
+  mode: ResidualMode,
+): { diagram: Compared<PVDiagram>; failed?: string } {
+  const { planes, failed } = usePlanes(models, firstItem, 0, mode);
+  return { diagram: mapped(planes, (plane) => alongSlit(plane, models[0].evaluated)), failed };
 }
 
 const alongSlits = new WeakMap<Plane, PVDiagram>();
@@ -190,8 +194,13 @@ function alongSlit(
 }
 
 // The spectra of regions, those of all of them in an array
-export const useRegionSpectra = (models: BoardModel[]): Compared<Float32Array> =>
-  mapped(usePlanes(models, firstItem, 0), ({ values }) => values);
+export function useRegionSpectra(models: BoardModel[]): {
+  spectra: Compared<Float32Array>;
+  failed?: string;
+} {
+  const { planes, failed } = usePlanes(models, firstItem, 0);
+  return { spectra: mapped(planes, ({ values }) => values), failed };
+}
 
 const drawn = (values: Float32Array | undefined): Drawn | undefined => values && { values };
 
@@ -262,14 +271,17 @@ const MAPS: ArrayKind[] = ['data', 'error', 'model', 'residual', 'wresidual'];
 
 // The maps of an observation of maps. Their residuals are read both ways, so
 // that going from one to the other waits for nothing.
-export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[] {
+export function useItemMaps(
+  models: BoardModel[],
+  mode: ResidualMode,
+): { kinds: MapKind[]; failed?: string } {
   const items = models[0].evaluated.items.filter(isPlane);
   const asked = items.flatMap((item) =>
     models
       .filter(({ evaluated }) => evaluated.items.some(({ name }) => name === item.name))
       .map((model) => ({ item, model })),
   );
-  const { views } = useViews<'planes'>(
+  const { views, error } = useViews<'planes'>(
     asked.map(({ item, model }) => ({
       viewed: model.evaluated,
       view: { view: 'planes', item: item.name, kinds: MAPS, channel: 0 },
@@ -296,5 +308,5 @@ export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[]
       },
     };
   });
-  return partsWhereLit(models, kinds);
+  return { kinds: partsWhereLit(models, kinds), failed: error?.message };
 }
