@@ -5,8 +5,7 @@
 // started once the preferences of the user (see api/preferences.ts) and
 // the folder that the server serves (see api/workspace.ts) are read, so
 // that it starts in them.
-import '@mantine/core/styles.css';
-import '@/shared/design/styles.css';
+import '@/shared/design/layers.css';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useMemo, type ReactNode } from 'react';

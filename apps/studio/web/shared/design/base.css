@@ -1,0 +1,46 @@
+/* The elements of the page as they are without any style of a part. Every
+   colour is a token, a CSS variable of the theme and scheme in use, and
+   every text has a role, --text-<role> (see theme.ts and fonts.ts). */
+:root {
+  color-scheme: dark;
+}
+:root[data-mantine-color-scheme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+/* What the page needs: a narrower window scrolls sideways. */
+#root {
+  min-width: 900px;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--text-body);
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+input {
+  font: inherit;
+  color: inherit;
+}
+h1 {
+  margin: 2px 0 0;
+  font: var(--text-title);
+  text-wrap: balance;
+}
+h2 {
+  margin: 0;
+  font: var(--text-heading);
+}

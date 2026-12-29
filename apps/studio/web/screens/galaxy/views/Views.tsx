@@ -21,7 +21,6 @@ import {
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from 'dockview-react';
-import 'dockview-react/dist/styles/dockview.css';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { coloursOf, type Part } from '@/entities/galaxy/colours';
 import { componentsOf } from '@/entities/galaxy/components';

@@ -9,51 +9,10 @@
 /* (the type: every text has a role, --text-<role>, e.g. font:
    var(--text-label); see fonts.ts. The only sizes written here are those
    of signs drawn as icons, e.g. a plus) */
-:root {
-  color-scheme: dark;
-}
-:root[data-mantine-color-scheme='light'] {
-  color-scheme: light;
-}
 
-* {
-  box-sizing: border-box;
-}
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
-/* (what the page needs: a narrower window scrolls sideways) */
-#root {
-  min-width: 900px;
-}
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font: var(--text-body);
-}
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
+/* what cannot be used, of Mantine too */
 button:disabled {
   cursor: default;
-}
-input {
-  font: inherit;
-  color: inherit;
-}
-h1 {
-  margin: 2px 0 0;
-  font: var(--text-title);
-  text-wrap: balance;
-}
-h2 {
-  margin: 0;
-  font: var(--text-heading);
 }
 
 /* the frame: the bar over the rail and the stage, and the bar at the foot;
@@ -444,7 +403,7 @@ h2 {
 .activity {
   max-height: 60vh;
   overflow: auto;
-  padding: 5px !important;
+  padding: 5px;
 }
 .activity h3 {
   margin: 0;
@@ -1153,7 +1112,7 @@ h2 {
   width: 52px;
 }
 .tool-panel {
-  padding: 6px 12px 12px !important;
+  padding: 6px 12px 12px;
   font: var(--text-body);
 }
 .tool-panel h3 {
@@ -6820,7 +6779,7 @@ button.sh-num[aria-expanded='true'] {
 .problem-list {
   max-height: 60vh;
   overflow: auto;
-  padding: 4px !important;
+  padding: 4px;
 }
 .problem-list-item {
   width: 100%;

@@ -4,6 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GBKFIT Studio</title>
+    <!-- The layers of the styles (see web/shared/design/layers.css) in their
+         order, said before any of them comes: the build splits the styles in
+         files, and the first that names a layer would set its place. -->
+    <style>
+      @layer base, vendor, parts, screens;
+    </style>
     <!-- (the mark of the logo in the accent of the theme, set by the page:
          see web/app/frame/Settings.tsx) -->
     <link rel="icon" href="data:,">
