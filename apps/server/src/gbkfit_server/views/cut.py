@@ -6,7 +6,6 @@ said of each (see answers), with its arrays.
 import dataclasses
 import math
 from collections.abc import Hashable, Iterable, Mapping, Sequence
-from typing import Literal
 
 import numpy as np
 
@@ -32,6 +31,7 @@ from .answers import (
 from .cubes import ArrayKind, Cube, Cubes
 from .measures import (
     GROW,
+    MomentMethod,
     channel_range,
     cube_extent,
     cube_range,
@@ -69,8 +69,6 @@ _FITTED = ('h3', 'h4')
 
 # The kinds of the arrays that hold light, whose colours have a range
 _LIGHT = ('data', 'model', 'mock')
-
-type _Method = Literal['moments', 'gauss_hermite']
 
 # What is said of a view, or of several, and their arrays by their names
 type CutView = tuple[ViewAnswer, dict[str, np.ndarray]]
@@ -356,7 +354,7 @@ def _moments(
     """Return moment maps of cubes, of the voxels of a signal."""
     channels = _Channels.of(seen, request)
     # Measured together, but for those that are fitted
-    methods: set[_Method] = {
+    methods: set[MomentMethod] = {
         'gauss_hermite' if name in _FITTED else 'moments'
         for name in request.maps}
     maps, arrays = [], {}
@@ -436,7 +434,7 @@ class _Channels:
 
 def _moments_of(
         seen: _Seen, kind: LightKind, signal: _Signal,
-        channels: _Channels, method: _Method
+        channels: _Channels, method: MomentMethod
 ) -> Mapping[str, np.ndarray]:
     """
     Return the moment maps of a cube that a method measures, by their

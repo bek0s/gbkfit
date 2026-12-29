@@ -62,7 +62,8 @@ class FitsRequest(Model):
     kind: ArrayKind = 'model'
 
 
-# What can be looked at
+# What can be looked at: a subject or data, all in one union, as a
+# discriminator does not look into another
 type Source = Annotated[
     GalaxyAlone | GalaxyThrough | SetupModel | RunModel
     | DataFileSource | DatasetSource, Field(discriminator='kind')]

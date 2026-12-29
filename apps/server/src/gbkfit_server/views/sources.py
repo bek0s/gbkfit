@@ -1,11 +1,11 @@
 """
 What can be looked at that is no model: an array of a file of data, and
-a dataset of a project (see DataSource).
+a dataset of a project.
 """
 
 import contextlib
 import time
-from typing import Annotated, Literal
+from typing import Literal
 
 import astropy.wcs
 import astropy.wcs.utils
@@ -37,7 +37,6 @@ from .cubes import ArrayKind, Cube, Cubes
 
 __all__ = [
     'DataFileSource',
-    'DataSource',
     'DatasetSource'
 ]
 
@@ -105,11 +104,11 @@ class DataFileSource(Model):
                 f"nor a map: its shape is {values.shape}")
         cube = Cube(
             np.asarray(values, dtype=np.float32), unit,
-            _spectral_axis(path, wcs, values.shape[0])
+            _axis_of_array(path, wcs, values.shape[0])
             if values.ndim == 3 else None, self.error_kind)
         return Cubes(
             self.model_dump_json(), {'array': {'data': cube}},
-            FileStates.of([path], since), _pixel_scale_of(wcs))
+            FileStates.of([path], since), _scale_of_array(wcs))
 
 
 class DatasetSource(Model):
@@ -149,11 +148,7 @@ class DatasetSource(Model):
             items[name] = kinds
         return Cubes(
             self.model_dump_json(), items, read.files,
-            _pixel_scale(read.dataset))
-
-
-type DataSource = Annotated[
-    DataFileSource | DatasetSource, Field(discriminator='kind')]
+            _scale_of_dataset(read.dataset))
 
 
 def _unit_of(
@@ -176,7 +171,7 @@ def _unit_text(unit: AnyUnit | None) -> Unit:
     return None if unit is None else format_unit(unit)
 
 
-def _spectral_axis(
+def _axis_of_array(
         path: str, wcs: astropy.wcs.WCS | None, nchannels: int
 ) -> SpectralAxis | None:
     """
@@ -203,7 +198,7 @@ def _spectral_axis(
         quantity=quantity, unit=unit, values=tuple(values.tolist()))
 
 
-def _pixel_scale_of(wcs: astropy.wcs.WCS | None) -> float | None:
+def _scale_of_array(wcs: astropy.wcs.WCS | None) -> float | None:
     """Return the size of the pixels of an array (arcsec), if known."""
     if wcs is None or not wcs.has_celestial:
         return None
@@ -221,7 +216,7 @@ def _axis_of_dataset(dataset: Dataset) -> SpectralAxis | None:
         else velocity_axis(grid.centres(grid.spectral_axis))
 
 
-def _pixel_scale(dataset: Dataset) -> float | None:
+def _scale_of_dataset(dataset: Dataset) -> float | None:
     """Return the size of the pixels of a dataset (arcsec), if any."""
     if not isinstance(dataset, DatasetGrid):
         return None

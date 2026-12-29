@@ -11,11 +11,13 @@ import numpy as np
 
 import gbkfit.moments
 from gbkfit import prep
+from gbkfit.io import ErrorKind
 from gbkfit_server.errors import Invalid
 
 
 __all__ = [
     'GROW',
+    'MomentMethod',
     'channel_range',
     'cube_extent',
     'cube_range',
@@ -46,6 +48,9 @@ _LIGHT_FRACTION = 0.5
 _SAMPLES = 1_000_000
 _PERCENTILES = (50, 99.9)
 
+# How moments are measured (see gbkfit.moments.moment_maps)
+type MomentMethod = Literal['moments', 'gauss_hermite']
+
 
 def sum_of(pixels: np.ndarray) -> np.ndarray:
     """
@@ -59,7 +64,7 @@ def sum_of(pixels: np.ndarray) -> np.ndarray:
         for channel in pixels])
 
 
-def error_of_sum(errors: np.ndarray, kind: str) -> float:
+def error_of_sum(errors: np.ndarray, kind: ErrorKind) -> float:
     """
     Return the error of the sum of the pixels of a channel, of their
     errors of a kind (a power of their standard deviations), as
@@ -108,7 +113,7 @@ def moments_of(
         values: np.ndarray,
         velocities: np.ndarray,
         signal: np.ndarray,
-        method: Literal['moments', 'gauss_hermite'] = 'moments'
+        method: MomentMethod = 'moments'
 ) -> dict[str, np.ndarray]:
     """
     Return the moment maps of a cube of values at velocities (km/s), by
@@ -138,7 +143,7 @@ def model_moments_of(
         velocities: np.ndarray,
         signal: np.ndarray,
         noise: np.ndarray,
-        method: Literal['moments', 'gauss_hermite'] = 'moments'
+        method: MomentMethod = 'moments'
 ) -> dict[str, np.ndarray]:
     """
     Return the moment maps of a cube of values of a model (see
