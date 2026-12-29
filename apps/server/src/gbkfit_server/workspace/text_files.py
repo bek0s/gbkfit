@@ -21,13 +21,15 @@ from gbkfit.utils.pathutils import write_atomic
 __all__ = [
     'all_or_none',
     'copy_text',
+    'options_of',
     'read_yaml_quietly',
     'write_text'
 ]
 
 
-# How many texts of pieces are kept as options: the latest used
-_TEXTS = 1024
+# How many texts of pieces are kept as options: the latest used, enough
+# for a project of a thousand fits
+_TEXTS = 8192
 
 
 def write_text(path: str | os.PathLike, text: str) -> None:
@@ -71,19 +73,24 @@ def all_or_none(files: Iterable[Path]) -> Generator[None]:
 def read_yaml_quietly(path: Path) -> Any:
     """
     Return the options of a file of YAML (or JSON, which YAML reads),
-    to read only (see _options_of); none if it cannot be read.
+    to read only (see options_of); none if it cannot be read.
     """
     try:
-        return _options_of(path.read_text(encoding='utf-8'))
+        return options_of(path.read_text(encoding='utf-8'))
     except (OSError, ruamel.yaml.YAMLError):
         return None
 
 
 @functools.lru_cache(_TEXTS)
-def _options_of(text: str) -> Any:
+def options_of(text: str) -> Any:
     """
     Return the options of a text of YAML, kept, and so never to be
     changed: many pieces of a project are alike (e.g. the galaxies of a
     survey), and each text is read once.
+
+    Raises
+    ------
+    YAMLError
+        If it is not YAML.
     """
     return ruamel.yaml.YAML(typ='safe').load(text)

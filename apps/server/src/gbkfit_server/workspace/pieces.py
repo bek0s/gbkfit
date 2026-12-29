@@ -35,7 +35,7 @@ from .piece_files import (
 )
 from .revisions import ANY, check_revision, revision_of
 from .run_folders import check_ended, delete_runs, move_runs
-from .text_files import all_or_none, copy_text
+from .text_files import all_or_none, copy_text, options_of
 from .workspace import Workspace
 
 
@@ -400,7 +400,7 @@ def delete_piece(
 def _read_options(workspace: Workspace, relative: str) -> dict[str, Any]:
     """
     Return the options of a file of a workspace: of a piece, or of the
-    configuration of a run.
+    configuration of a run; to read only (see options_of).
 
     Raises
     ------
@@ -413,7 +413,7 @@ def _read_options(workspace: Workspace, relative: str) -> dict[str, Any]:
     try:
         text = workspace.read_text(relative)
         options = json.loads(text) if relative.endswith('.json') \
-            else ruamel.yaml.YAML(typ='safe').load(text)
+            else options_of(text)
     except (ruamel.yaml.YAMLError, ValueError) as e:
         raise Invalid(f"cannot read '{relative}': {e}") from e
     if not isinstance(options, dict):
