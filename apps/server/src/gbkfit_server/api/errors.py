@@ -61,7 +61,10 @@ class ErrorInfo(Model):
     detail: str
     """What happened, for people."""
     problems: tuple[Problem, ...] = ()
-    """What is wrong with what was sent, each with its path in it."""
+    """
+    What is wrong with the options, each with its path in them: in what
+    was sent, or in the piece or the setup that the request is about.
+    """
 
 
 # What the routes declare of their errors

@@ -4569,7 +4569,7 @@
             },
             "type": "array",
             "title": "Problems",
-            "description": "What is wrong with what was sent, each with its path in it.",
+            "description": "What is wrong with the options, each with its path in them: in what\nwas sent, or in the piece or the setup that the request is about.",
             "default": []
           }
         },

@@ -14,7 +14,7 @@ from pathlib import Path
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
-from gbkfit_server.errors import Invalid, NotFound, OtherFormat
+from gbkfit_server.errors import InUse, Invalid, NotFound, OtherFormat
 
 from .changes import ProjectChanged, RenamedPiece
 from .revisions import project_revision
@@ -121,12 +121,28 @@ class Workspace:
             If this gbkfit does not read its format (e.g. a newer one).
         """
         path = self.path(relative)
+        if not os.path.isfile(os.path.join(path, gbkfit.project.MARKER)):
+            raise NotFound(f"no project '{relative}'")
         try:
             return gbkfit.project.open(path)
         except ValueError as e:
-            is_project = os.path.isfile(
-                os.path.join(path, gbkfit.project.MARKER))
-            raise (OtherFormat if is_project else NotFound)(str(e)) from e
+            raise OtherFormat(str(e)) from e
+
+    def open_current_project(self, relative: str) -> gbkfit.project.Project:
+        """
+        Open a project, to use its setups or to add to it.
+
+        Raises
+        ------
+        NotFound
+            If the folder is not a project (e.g. it was renamed).
+        OtherFormat
+            If it is of an older version of the format, or of one newer
+            than this gbkfit reads.
+        """
+        project = self.open_project(relative)
+        self._check_current(project)
+        return project
 
     def open_run(self, relative: str) -> gbkfit.outputs.Run:
         """
@@ -136,10 +152,16 @@ class Workspace:
         ------
         NotFound
             If the folder is not a run (e.g. it was deleted).
+        InUse
+            If it has written nothing yet: it waits or starts, unless it
+            failed before it did.
         """
         path = self.path(relative)
         if not os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
-            raise NotFound(_no_run(relative))
+            name = _run_name(relative)
+            if name is not None and os.path.isdir(path):
+                raise InUse(f"{name} has written nothing yet")
+            raise NotFound(f"no {name or f"run '{relative}'"}")
         try:
             return gbkfit.outputs.open(path)
         except ValueError as e:
@@ -173,7 +195,7 @@ class Workspace:
         """
         with self.locked(self.path(relative)) as project:
             if project is None:
-                raise NotFound(f"{relative} is not a project, nor in one")
+                raise NotFound(f"no project '{relative}'")
             if not older:
                 self._check_current(project)
             yield
@@ -194,10 +216,10 @@ class Workspace:
         OtherFormat
             If the project is of a version newer than this gbkfit reads.
         """
-        project = self._project_of(path)
+        project = self.project_of(path)
         folder = os.path.dirname(path) if project is None else project.path
         with self._locks.setdefault(folder, threading.RLock()):
-            project = self._project_of(path)
+            project = self.project_of(path)
             if folder in self._writing:
                 # In another block of its thread, which tells
                 yield project
@@ -242,7 +264,7 @@ class Workspace:
         Invalid
             If it is out of the workspace.
         """
-        project = self._project_of(self.path(relative))
+        project = self.project_of(self.path(relative))
         if project is not None:
             self._check_current(project)
 
@@ -253,7 +275,7 @@ class Workspace:
                 f"the project '{self.relative(project.path)}' was made with "
                 f"an older GBKFIT: update it first")
 
-    def _project_of(self, path: str) -> gbkfit.project.Project | None:
+    def project_of(self, path: str) -> gbkfit.project.Project | None:
         """
         Return the project of a path (absolute), if it is in one.
 
@@ -296,8 +318,10 @@ class Workspace:
         return path
 
 
-def _no_run(relative: str) -> str:
-    """Say that a folder has no run, by its fit and its number."""
+def _run_name(relative: str) -> str | None:
+    """
+    Return what people call the run of a folder, by its setup and its
+    number; None if it is not one of runs.
+    """
     run = re.search(r'(?:^|/)runs/(.+)/(\d+)$', relative)
-    return f"no run '{relative}'" if run is None \
-        else f"no run {run[2]} of {run[1]}"
+    return None if run is None else f"run {run[2]} of {run[1]}"

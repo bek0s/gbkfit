@@ -106,5 +106,7 @@ def test_a_recipe_of_a_missing_file_is_not_exported(client, root, fitted):
     pathlib.Path(root, 'study/data/map.fits').unlink()
     response = client.get(
         '/api/v1/exports/disk', params=dict(project='study'))
-    assert response.status_code == 404
-    assert "'data/map.fits', which is missing" in response.json()['detail']
+    assert response.status_code == 422
+    [problem] = response.json()['problems']
+    assert problem['path'] == ['datasets', 0, 'data']
+    assert problem['message'] == "no file 'data/map.fits'"

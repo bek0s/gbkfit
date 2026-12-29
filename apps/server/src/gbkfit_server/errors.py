@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Generator
 from typing import ClassVar, Literal
 
-from gbkfit.config import ConfigError, error_message
+from gbkfit.config import ConfigError, error_message, user_problems
 
 from .model import Problem
 
@@ -75,7 +75,8 @@ class Invalid(ServiceError):
     message : str
         What is wrong.
     problems : tuple of Problem, optional
-        The same of each option that is, with its path in the request.
+        The same of each option that is, with its path: in the request,
+        or in the piece or the setup that it is about.
     """
     type = 'invalid'
 
@@ -149,7 +150,10 @@ def refusal(error: Exception, message: str) -> ServiceError:
         return Unavailable(message)
     if isinstance(error, FileExistsError):
         return Exists(message)
-    return Invalid(message)
+    return Invalid(message, tuple(
+        Problem(severity='error', path=tuple(problem.path),
+                message=plain_message(problem.message))
+        for problem in user_problems(error) or () if problem.path))
 
 
 def plain_message(message: str) -> str:

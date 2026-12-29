@@ -16,7 +16,13 @@ import gbkfit.outputs
 import gbkfit.project
 import gbkfit.setup
 from gbkfit.config import FORMAT_VERSION, config_text
-from gbkfit_server.errors import Invalid, input_errors, plain_message
+from gbkfit_server.describe.problems import problem_of
+from gbkfit_server.errors import (
+    InUse,
+    Invalid,
+    input_errors,
+    plain_message,
+)
 from gbkfit_server.model import Options
 from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
@@ -70,8 +76,10 @@ class SetupSource:
         ------
         NotFound
             If there is no such project, or no such setup saved.
+        OtherFormat
+            If the project is of an older version.
         """
-        opened = workspace.open_project(project)
+        opened = workspace.open_current_project(project)
         if content is None:
             return cls(setup_file(opened, name), opened)
         with input_errors():
@@ -90,13 +98,20 @@ class SetupSource:
         ------
         NotFound
             If there is no such run.
+        InUse
+            If it waits or runs, and has no best fit yet.
         Invalid
-            If it has no best fit yet.
+            If it ended without one.
+        OtherFormat
+            If its project is of an older version.
         """
         since = time.time_ns()
         record = workspace.open_run(run)
+        workspace.check_current(run)
         if (kind := best_fit_kind(record)) is None:
-            raise Invalid(f"the run '{run}' has no best fit yet")
+            if record.state == 'running':
+                raise InUse(f"the run '{run}' has no best fit yet")
+            raise Invalid(f"the run '{run}' has no best fit")
         filename = record.filename(record.product(kind))
         # Its manifest says when it has a solution
         manifest = os.path.join(workspace.path(run), gbkfit.outputs.MANIFEST)
@@ -122,7 +137,8 @@ class SetupSource:
         description = gbkfit.setup.describe(self.filename, self._texts())
         for problem in description.problems:
             if problem.severity == 'error':
-                raise Invalid(plain_message(str(problem)))
+                raise Invalid(
+                    plain_message(str(problem)), (problem_of(problem),))
         return description
 
     def _texts(self) -> Mapping[str, str] | None:

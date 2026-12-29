@@ -111,14 +111,14 @@ def requests_of_projects():
 def test_a_project_that_is_gone_is_not_found(client, path, request_):
     response = client.post(path, json=request_)
     assert response.status_code == 404
-    assert 'gone is not a project' in response.json()['detail']
+    assert response.json()['detail'] == "no project 'gone'"
 
 
 def test_what_a_project_that_is_gone_had_is_not_found(client):
     for path in ('projects/gone', 'runs?project=gone'):
         response = client.get(f'/api/v1/{path}')
         assert response.status_code == 404
-        assert 'gone is not a project' in response.json()['detail']
+        assert response.json()['detail'] == "no project 'gone'"
     response = client.get('/api/v1/runs/gone%2Fruns%2Fdisk%2F1/curves')
     assert response.status_code == 404
     assert response.json()['detail'] == 'no run 1 of disk'

@@ -13,8 +13,8 @@ from typing import IO, Any
 
 import gbkfit.setup
 from gbkfit.config import FORMAT_VERSION, config_text
-from gbkfit_server.errors import NotFound, input_errors
-from gbkfit_server.model import Model
+from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.model import Model, Problem
 from gbkfit_server.workspace.named_files import NamedFile, named_files
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.workspace import Workspace
@@ -134,13 +134,15 @@ class Exports:
         Raises
         ------
         NotFound
-            If there is no such project or setup, or a file that it
-            names does not exist.
+            If there is no such project or setup.
+        OtherFormat
+            If the project is of an older version.
         Invalid
             If the setup cannot be read (e.g. a piece it names has an
-            error).
+            error), or names a file that does not exist.
         """
-        filename = setup_file(self._workspace.open_project(project), setup)
+        filename = setup_file(
+            self._workspace.open_current_project(project), setup)
         with input_errors(str):
             read = gbkfit.setup.read_config(filename)
         name = setup.replace('/', '-')
@@ -164,8 +166,9 @@ def _recipe_file(named: NamedFile, taken: set[str]) -> RecipeFile:
     number if another file has it (e.g. 'data/2/cube.fits').
     """
     if not os.path.exists(named.path):
-        raise NotFound(
-            f"the recipe names the file '{named.given}', which is missing")
+        message = f"no file '{named.given}'"
+        raise Invalid(message, (Problem(
+            severity='error', path=named.option, message=message),))
     base = os.path.basename(named.path)
     name, number = f'{_FOLDER}/{base}', 2
     while name in taken:

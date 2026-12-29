@@ -52,7 +52,7 @@ def test_a_piece_is_created_with_its_content_and_read(client, root):
         == f'"{piece["revision"]}"'
     missing = pieces.read(client, 'datasets', 'no').json()
     assert (missing['type'], missing['detail']) == (
-        'not-found', "the project has no piece 'no' of datasets")
+        'not-found', "no piece 'no' of datasets")
 
 
 def test_json_pieces_are_pieces_too(client, root):

@@ -202,7 +202,7 @@ def test_moment_maps_are_prepared_with_one_mask(client, folder, prepare):
     assert np.isfinite(prepared).sum() == 18
 
 
-def test_what_is_wrong_with_a_preparation_is_said(client, prepare):
+def test_what_is_wrong_with_a_preparation_is_said(client, folder, prepare):
     # An option that is not valid, before it starts
     def refused(**given):
         response = client.post('/api/v1/preparations', json=dict(
@@ -217,10 +217,13 @@ def test_what_is_wrong_with_a_preparation_is_said(client, prepare):
         task='prep_pixel_moments',
         options=dict(file_d='study/data/mom0.fits')).startswith(
             'file_d: must be of type Sequence')
+    assert refused(options=dict(file_d='study/data/none.fits')) \
+        == "file_d: no file 'study/data/none.fits'"
     # What only its task finds, in its words
+    (folder / 'text.fits').write_text('no image', encoding='utf-8')
     done = prepare('prep_pixel_brightness', options_of(
-        file_d='study/data/missing.fits'))
+        file_d='study/data/text.fits'))
     assert done.state == 'failed'
-    assert 'missing.fits' in done.problem
+    assert 'text.fits' in done.problem
     assert done.problem in done.log_end
     assert client.post('/api/v1/preparations/none/stop').status_code == 404

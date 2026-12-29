@@ -22,6 +22,7 @@ from typing import Any
 from gbkfit.config import error_message
 from gbkfit_server.errors import (
     Failed,
+    InUse,
     Invalid,
     NotFound,
     OtherFormat,
@@ -44,7 +45,7 @@ _log = logging.getLogger(__name__)
 
 # The errors of a request that a worker answers with: of the classes
 # that the server knows, not of its own (e.g. of a galaxy without light)
-_REFUSALS = (Invalid, NotFound, OtherFormat, Unavailable)
+_REFUSALS = (Invalid, InUse, NotFound, OtherFormat, Unavailable)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -216,8 +217,7 @@ class WorkerChannel:
         try:
             message = messages.encode(_Answer(work()))
         except _REFUSALS as e:
-            kind = next(each for each in _REFUSALS if isinstance(e, each))
-            message = messages.encode(_Error(kind(str(e))))
+            message = messages.encode(_Error(_known(e)))
         # A mistake of the code, or of the library: the worker goes on
         except Exception as e:  # noqa: BLE001
             message = messages.encode(_Error(
@@ -229,3 +229,11 @@ class WorkerChannel:
         for part in message:
             self._out.write(part)
         self._out.flush()
+
+
+def _known(refusal: ServiceError) -> ServiceError:
+    """Return a refusal as one of the classes that the server knows."""
+    if isinstance(refusal, Invalid):
+        return Invalid(str(refusal), refusal.problems)
+    kind = next(each for each in _REFUSALS if isinstance(refusal, each))
+    return kind(str(refusal))

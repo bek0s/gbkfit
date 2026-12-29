@@ -8,6 +8,7 @@ import asyncio
 import dataclasses
 import datetime
 import logging
+import os
 import shutil
 import uuid
 from collections.abc import Mapping
@@ -26,9 +27,9 @@ from gbkfit.config import (
     with_files,
 )
 from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
-from gbkfit_server.errors import Invalid, NotFound, refusal
+from gbkfit_server.errors import InUse, Invalid, NotFound, refusal
 from gbkfit_server.events import Publisher
-from gbkfit_server.model import Model, Options, Time
+from gbkfit_server.model import Model, Options, Problem, Time
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -168,15 +169,14 @@ class Preparations:
         NotFound
             If the project does not exist.
         OtherFormat
-            If it is of an older version (see Workspace.check_current).
+            If it is of an older version.
         Invalid
             If an option is not one of the task, or not valid; or if
             another request had the id of this one.
         """
         if (asked := self._asked.work_of(request)) is not None:
             return asked.known
-        project = self._workspace.open_project(request.project)
-        self._workspace.check_current(request.project)
+        project = self._workspace.open_current_project(request.project)
         options = _checked(self._workspace, request.task, request.options)
         id_ = uuid.uuid4().hex[:12]
         folder = Path(project.path, 'data', f'.prep-{id_}')
@@ -224,10 +224,14 @@ class Preparations:
         ------
         NotFound
             If there is none of the id.
+        InUse
+            If it waits or runs.
         Invalid
-            If it is not a complete preview whose files are there.
+            If it is not a preview whose files are there.
         """
         work = self._work(id_)
+        if work.is_going:
+            raise InUse(f"the preparation {id_} is waiting or running")
         if not work.known.is_preview or work.written is None:
             raise Invalid(
                 f"the preparation {id_} is not a preview whose files are "
@@ -377,8 +381,8 @@ def _checked(
     Raises
     ------
     Invalid
-        If an option is not of its type, or names a file out of the
-        workspace.
+        If an option is not of its type, or names a file that does not
+        exist or is out of the workspace.
     """
     types = option_types(gbkfit.tasks.task_function(task))
     # An option that the task does not take is the error of the task
@@ -392,14 +396,21 @@ def _checked_option(
         workspace: Workspace, key: str, value: Any, type_: Any) -> Any:
     """Return an option of an annotation (see _checked)."""
     try:
-        if any(leaf.kind == 'file' for leaf in config_leaves(value, type_)):
+        files = [
+            leaf.value for leaf in config_leaves(value, type_)
+            if leaf.kind == 'file']
+        if files:
             value = from_config(
                 with_files(value, type_, workspace.path), type_)
-        problem = type_problem(value, type_)
+        missing = [
+            file for file in files if not os.path.exists(workspace.path(file))]
+        problem = f"no file '{missing[0]}'" if missing \
+            else type_problem(value, type_)
     except ConfigError as e:
         problem = str(e)
     if problem:
-        raise Invalid(f"{key}: {problem}")
+        raise Invalid(f"{key}: {problem}", (Problem(
+            severity='error', path=('options', key), message=problem),))
     return value
 
 

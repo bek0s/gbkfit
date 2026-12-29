@@ -27,7 +27,6 @@ from .files import (
     EndedFacts,
     FileState,
     RunFiles,
-    manifest_time,
     read_files,
 )
 from .models import (
@@ -359,15 +358,6 @@ class KnownRuns:
             and launch.texts is not None
         return launch if is_new else None
 
-    def is_unwritten(self, run: str) -> bool:
-        """
-        Return whether a run that this server started, by its folder,
-        has written nothing.
-        """
-        known = self._runs.get(run)
-        return known is not None and known.launch is not None \
-            and manifest_time(known.place.path) is None
-
     def busy(self, relative: str) -> int:
         """
         Return how many runs that this server starts, or has a process
@@ -393,10 +383,7 @@ class KnownRuns:
     def _place_of(self, run: str) -> Place:
         """Return where a run is, by its folder; raise NotFound."""
         path = self._workspace.path(run)
-        try:
-            project = gbkfit.project.find(path)
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        project = self._workspace.project_of(path)
         if project is None:
             raise NotFound(f"no run '{run}'")
         setup, number = os.path.split(

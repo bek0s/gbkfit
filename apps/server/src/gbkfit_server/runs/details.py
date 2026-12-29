@@ -20,6 +20,7 @@ from gbkfit_server.describe.fitted_parameters import (
     fitted_parameters,
 )
 from gbkfit_server.errors import (
+    InUse,
     Invalid,
     NotFound,
     ServiceError,
@@ -208,9 +209,10 @@ class Details:
         Open a run; None if it has written nothing yet, or failed before
         it did.
         """
-        if self._runs.is_unwritten(run):
+        try:
+            return self._workspace.open_run(run)
+        except InUse:
             return None
-        return self._workspace.open_run(run)
 
     def _read(self, known: KnownRun, run: Run) -> RunDetail:
         """Read a run as it was told."""

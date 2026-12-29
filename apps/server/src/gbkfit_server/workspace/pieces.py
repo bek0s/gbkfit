@@ -523,7 +523,7 @@ def _existing(
     except ValueError as e:
         raise Invalid(str(e)) from e
     if not files[folder].is_file():
-        raise NotFound(f"the project has no piece '{name}' of {folder}")
+        raise NotFound(f"no piece '{name}' of {folder}")
     return files
 
 

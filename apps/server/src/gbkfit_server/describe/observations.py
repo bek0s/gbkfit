@@ -149,10 +149,15 @@ def draw_regions(
     Invalid
         If it cannot be made, or it is not of data in regions.
     """
-    made = _made(project, options, lines, given).observation
-    if (nregions := nregions_of(made)) is None:
-        raise Invalid("the observation has no regions")
-    regions = region_map(made)
+    made = _made(project, options, lines, given)
+    if (nregions := nregions_of(made.observation)) is None:
+        problems = tuple(
+            problem_of(problem, ('observations', 0))
+            for problem in made.problems if problem.severity == 'error')
+        raise Invalid(
+            '; '.join(problem.message for problem in problems)
+            or "the observation has no regions", problems)
+    regions = region_map(made.observation)
     return Regions(nregions=nregions), dict(
         regions=np.where(regions < 0, np.nan, regions))
 

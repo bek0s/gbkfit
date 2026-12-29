@@ -26,7 +26,7 @@ def test_an_error_says_its_type_and_what_happened(client):
     response = client.get('/api/v1/projects/gone')
     assert response.headers['content-type'] == 'application/problem+json'
     error = response.json()
-    assert 'gone is not a project' in error.pop('detail')
+    assert error.pop('detail') == "no project 'gone'"
     assert error == dict(
         type='not-found', title='Not found', status=404, problems=[])
 

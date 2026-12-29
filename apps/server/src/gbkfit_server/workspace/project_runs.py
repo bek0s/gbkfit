@@ -1,6 +1,5 @@
 """How a run of a project is deleted, with what names it."""
 
-import gbkfit.project
 from gbkfit_server.errors import NotFound
 
 from .comparisons import replace_runs
@@ -30,10 +29,7 @@ def delete_run(workspace: Workspace, relative: str) -> None:
     """
     with workspace.writing(relative):
         path = workspace.path(relative)
-        try:
-            project = gbkfit.project.find(path)
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        project = workspace.project_of(path)
         runs = [] if project is None \
             else [run for run in project.runs() if run.path == path]
         if project is None or not runs:

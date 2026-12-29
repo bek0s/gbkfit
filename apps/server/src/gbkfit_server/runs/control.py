@@ -120,6 +120,8 @@ class RunControl:
         ------
         NotFound
             If there is no such run.
+        OtherFormat
+            If its project is of an older version.
         Invalid
             If it cannot go on.
         """
@@ -127,6 +129,7 @@ class RunControl:
             known = await self._runs.find(run)
             if known.is_going or known.state == 'queued':
                 return self._runs.told(known)
+            self._workspace.check_current(run)
             if (why := known.not_resumed) is not None:
                 raise Invalid(
                     f"the run {_name(known)} cannot go on: {why}")

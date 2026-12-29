@@ -62,7 +62,7 @@ class Recipes:
     def _configuration(self, recipe: Recipe) -> dict[str, Any]:
         """Return the configuration of a recipe (see changes)."""
         if isinstance(recipe, SetupRecipe):
-            project = self._workspace.open_project(recipe.project)
+            project = self._workspace.open_current_project(recipe.project)
             return _read(setup_file(project, recipe.setup))
         if (launch := self._runs.launch_of(recipe.run)) is not None:
             return _read(launch.setup_file, launch.texts)
