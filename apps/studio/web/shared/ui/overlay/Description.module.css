@@ -1,0 +1,8 @@
+@layer parts {
+  .description {
+    margin-top: 2px;
+    font: var(--text-caption);
+    color: var(--muted);
+    white-space: normal;
+  }
+}

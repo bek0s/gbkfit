@@ -2,10 +2,11 @@
 // its button, shown as the pointer is on the item, or where the item is
 // right-clicked (or, of the menu key, under the button).
 import { useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { Menu, PointMenu } from './Menu';
+import type { MenuEntry } from './entries';
 import { IconButton } from '../button/IconButton';
 import { MoreIcon } from '../icons/icons';
 import styles from './itemMenu.module.css';
-import { DropMenu, PointMenu, type MenuEntry } from './overlays';
 
 // The menu (label: its name; title: what the tooltip of its button says it
 // does; item: what has the focus again once it closes), and what its item
@@ -41,9 +42,9 @@ export function useItemMenu({
   const menu = (
     // (a right click on the menu itself is not one on its item)
     <div ref={box} className={styles.menu} onContextMenu={(event) => event.stopPropagation()}>
-      <DropMenu
+      <Menu
         label={label}
-        at="end"
+        side="end"
         returnFocus={false}
         entries={entries}
         target={

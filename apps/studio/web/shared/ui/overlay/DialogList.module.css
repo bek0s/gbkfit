@@ -1,0 +1,31 @@
+@layer parts {
+  .list {
+    max-height: 30vh;
+    overflow: auto;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--line2);
+    border-radius: 7px;
+    list-style: none;
+    font: var(--text-body);
+  }
+  .list[data-faint] {
+    opacity: 0.55;
+  }
+  .item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+  }
+  .name {
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+  }
+  .note {
+    flex: none;
+    font: var(--text-data-small);
+    color: var(--muted);
+  }
+}

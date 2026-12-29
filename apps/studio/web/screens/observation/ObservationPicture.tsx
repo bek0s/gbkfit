@@ -647,6 +647,7 @@ export function ObservationPicture({
             <PictureName title="Galaxy shown">
               <span className="picture-name-end">
                 <ToolMenu
+                  side="end"
                   label="The galaxy of the picture"
                   text={picked ?? 'Test galaxy'}
                   width={280}

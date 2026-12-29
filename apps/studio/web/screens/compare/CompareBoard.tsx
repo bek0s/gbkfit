@@ -9,9 +9,10 @@ import { Board, type OwnView } from '@/features/board/Board';
 import { changes, CurvesView, type CurvePlotted } from '@/features/board/CurvesView';
 import { withBands, type FitCurves } from '@/features/board/fitCurves';
 import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
-import { PickTool, useBoardState } from '@/features/board/parts';
+import { useBoardState } from '@/features/board/parts';
 import { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/CurvePlot';
+import { ToolMenu } from '@/shared/ui/view/views';
 import {
   chi2On,
   observationOf,
@@ -88,7 +89,7 @@ export function CompareBoard({
       name={[name, ...(datasets.length > 1 ? [dataset] : [])].join('-')}
       first={
         datasets.length > 1 && (
-          <PickTool
+          <ToolMenu
             label="The dataset"
             text={dataset}
             entries={datasets.map((each) => {

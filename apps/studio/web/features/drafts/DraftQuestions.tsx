@@ -3,7 +3,7 @@
 import { leaving } from '@/entities/project/place';
 import { useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { changedElsewhere, sharedBlock } from './questions';
 import { SharedBlockDialog } from './SharedBlockDialog';
 
@@ -24,17 +24,16 @@ export function DraftQuestions({ project }: { project: string }) {
 
 function LeaveDialog({ onAnswer }: { onAnswer: (answer: true | null) => void }) {
   return (
-    <Dialog title="Leave without saving?" onClose={() => onAnswer(null)}>
-      <div className="dialog-form">
-        <p>This screen has edits that are not saved. If you leave it, they are lost.</p>
-        <div className="dialog-actions">
-          <Button onClick={() => onAnswer(null)}>Stay</Button>
-          <Button kind="danger" onClick={() => onAnswer(true)}>
-            Leave
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+    <FormDialog
+      title="Leave without saving?"
+      action="Leave"
+      kind="danger"
+      leave="Stay"
+      onSubmit={() => onAnswer(true)}
+      onClose={() => onAnswer(null)}
+    >
+      <p>This screen has edits that are not saved. If you leave it, they are lost.</p>
+    </FormDialog>
   );
 }
 
@@ -44,20 +43,18 @@ function ChangedDialog({
   onAnswer: (answer: 'reload' | 'overwrite' | null) => void;
 }) {
   return (
-    <Dialog title="Changed elsewhere" onClose={() => onAnswer(null)}>
-      <div className="dialog-form">
-        <p>
-          It was changed in another tab or program after you opened it. Reload drops your edits;
-          Overwrite drops the other changes.
-        </p>
-        <div className="dialog-actions">
-          <Button onClick={() => onAnswer(null)}>Cancel</Button>
-          <Button onClick={() => onAnswer('reload')}>Reload</Button>
-          <Button kind="danger" onClick={() => onAnswer('overwrite')}>
-            Overwrite
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+    <FormDialog
+      title="Changed elsewhere"
+      action="Overwrite"
+      kind="danger"
+      others={<Button onClick={() => onAnswer('reload')}>Reload</Button>}
+      onSubmit={() => onAnswer('overwrite')}
+      onClose={() => onAnswer(null)}
+    >
+      <p>
+        It was changed in another tab or program after you opened it. Reload drops your edits;
+        Overwrite drops the other changes.
+      </p>
+    </FormDialog>
   );
 }

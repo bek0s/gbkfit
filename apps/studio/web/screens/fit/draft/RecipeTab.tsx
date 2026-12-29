@@ -81,7 +81,7 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox, Fact, Row } from '@/shared/ui/field/fields';
 import { Choices } from '@/shared/ui/field/inputs';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/more';
 import { AddMenu, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';

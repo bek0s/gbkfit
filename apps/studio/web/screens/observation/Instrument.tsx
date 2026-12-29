@@ -25,7 +25,8 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { Row } from '@/shared/ui/field/fields';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { EyeButton } from '@/shared/ui/sheet/pieces';
 import { Section } from '@/shared/ui/sheet/section';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -203,11 +204,10 @@ export function PartPick({
         ? 'Not given'
         : 'None';
   return (
-    <DropMenu
+    <Menu
       label={`The ${part.what}`}
       width={300}
-      search
-      filters
+      search="by-section"
       entries={[
         {
           label: 'None',

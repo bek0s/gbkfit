@@ -10,7 +10,8 @@ import { Button } from '../button/Button';
 import { IconButton } from '../button/IconButton';
 import { ZoomWholeIcon } from '../icons/icons';
 import { AfterSign, BeforeSign, Caret, MinusSign, PlusSign } from '../icons/signs';
-import { DropMenu, type MenuEntry } from '../overlay/overlays';
+import { Menu } from '../overlay/Menu';
+import type { MenuEntry } from '../overlay/entries';
 
 // (isStale: whether what it draws is of before an error, and dimmed; of a
 // part of it alone, data-stale on the element of the part)
@@ -232,7 +233,7 @@ export function ViewTabs<T extends string>({
 function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
   const shown = entries.find((entry) => 'current' in entry && entry.current);
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={320}
       entries={entries}
@@ -246,22 +247,25 @@ function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
   );
 }
 
-// A button of the tools that opens a menu
+// A menu of the tools: what it is of, or what is chosen in it, in a button.
+// It drops from the right of one at the end of the tools.
 export function ToolMenu({
   label,
   text,
   entries,
+  side,
   width,
 }: {
   label: string;
   text: string;
   entries: MenuEntry[];
+  side?: 'start' | 'end';
   width?: number;
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
-      at="end"
+      side={side}
       width={width}
       entries={entries}
       target={

@@ -36,7 +36,7 @@ import {
 } from '@/shared/lib/problems';
 import { Button } from '../button/Button';
 import { useRefused } from '../field/refused';
-import { DropPanel } from '../overlay/overlays';
+import { DropPanel } from '../overlay/DropPanel';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
 // A field that fixes problems: its place, its element (to bring into view)

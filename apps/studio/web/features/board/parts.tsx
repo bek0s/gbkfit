@@ -24,11 +24,11 @@ import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
 import { HANG } from '@/shared/plot/frame';
 import { ticks, tickText } from '@/shared/plot/ticks';
-import { Button } from '@/shared/ui/button/Button';
 import { Check } from '@/shared/ui/field/inputs';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/views';
 import { arranged, GAP, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
@@ -169,37 +169,13 @@ export function BoardBar({
       end={
         <>
           {field && <MapField look={field} />}
-          <ToolMenu label="Export" text="Export" entries={[...entries, ...more]} />
+          <ToolMenu side="end" label="Export" text="Export" entries={[...entries, ...more]} />
         </>
       }
     >
       {ofObservation && first}
       {children}
     </ToolBar>
-  );
-}
-
-// A menu of the tools that says what is chosen in it
-export function PickTool({
-  label,
-  text,
-  entries,
-}: {
-  label: string;
-  text: string;
-  entries: MenuEntry[];
-}) {
-  return (
-    <DropMenu
-      label={label}
-      entries={entries}
-      target={
-        <Button kind="framed" title={label}>
-          {text}
-          <Caret />
-        </Button>
-      }
-    />
   );
 }
 
@@ -498,9 +474,9 @@ export function ResidualBar({
   const shown = shownMode(item, mode);
   const inData = unit || 'as the data';
   const units = item.residual ? (
-    <DropMenu
+    <Menu
       label="The unit of the residual"
-      at="end"
+      side="end"
       entries={[
         {
           label: 'σ',

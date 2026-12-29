@@ -2980,147 +2980,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin-top: 10px;
 }
 
-/* dialogs */
-/* (Mantine's modal and menu, as the page shows them: see shared/ui) */
-.ui-dialog .mantine-Modal-title {
-  font: var(--text-subtitle);
-}
-.ui-dialog .mantine-Modal-body {
-  display: grid;
-  gap: 12px;
-}
-.ui-menu {
-  font: var(--text-body);
-  padding: 5px;
-  --icon-size: 16px;
-  --icon-color: var(--fg2);
-}
-.ui-menu .mantine-Menu-item {
-  padding: 6px 9px;
-  border-radius: 5px;
-}
-.ui-menu .mantine-Menu-item[data-hovered],
-.ui-menu .mantine-Menu-item:hover:not([data-disabled]) {
-  background: var(--panel2);
-}
-.ui-menu .mantine-Menu-divider,
-.ui-menu-line {
-  margin: 5px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.ui-removable .mantine-Menu-itemSection {
-  margin-right: -4px;
-}
-.ui-point-menu {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.ui-menu .mantine-Menu-item[data-current] {
-  background: var(--sel);
-}
-.ui-menu-description {
-  margin-top: 2px;
-  font: var(--text-caption);
-  color: var(--muted);
-  white-space: normal;
-}
-/* (a menu of a list: never taller than MENU_MOST, see overlays.tsx, or
-   than the window lets it be, and scrolled; one of many items, a field at
-   its top that finds them, over the list, which scrolls) */
-.ui-menu-scroll {
-  max-height: min(420px, 70vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.ui-search-menu {
-  display: flex;
-  flex-direction: column;
-  padding: 4px;
-}
-/* (Mantine draws the field as a strip from edge to edge of the menu: here
-   a field of its own, inside the menu, in line with the items) */
-.ui-search-menu .mantine-Combobox-search {
-  width: 100%;
-  margin: 0 0 4px;
-  border-width: 1px;
-  border-radius: var(--mantine-radius-default);
-}
-.ui-search-options {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.ui-search-menu .mantine-Combobox-option {
-  padding: 6px 10px;
-  border-radius: 4px;
-}
-.ui-search-menu .mantine-Combobox-option[data-combobox-selected],
-.ui-search-menu .mantine-Combobox-option:hover:not([data-combobox-disabled]) {
-  background: var(--panel2);
-  color: var(--fg);
-}
-.ui-search-menu .mantine-Combobox-option[data-current] {
-  background: var(--sel);
-}
-.ui-search-menu .mantine-Combobox-option[data-combobox-disabled] {
-  opacity: 0.5;
-}
-.ui-search-menu .mantine-Combobox-groupLabel {
-  font: var(--text-label);
-  color: var(--muted);
-}
-.ui-search-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ui-search-option > span:nth-of-type(1) {
-  min-width: 0;
-  margin-right: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* (the filter chips of a menu that finds: of each section, in its tone) */
-.ui-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 4px;
-}
-.ui-filter {
-  height: 22px;
-  padding: 0 10px;
-  border: 1px solid var(--line2);
-  border-radius: 999px;
-  background: none;
-  color: var(--muted);
-  font: var(--text-caption);
-  cursor: pointer;
-}
-.ui-filter:hover {
-  color: var(--fg);
-}
-/* (pressed: filled in the colour of what it shows, e.g. a role of the
-   components; 'All', of no colour, raised) */
-.ui-filter[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--filter-tone);
-  color: var(--bg);
-}
-.ui-filter[aria-pressed='true']:not([data-tone]) {
-  border-color: var(--line2);
-  background: var(--raise);
-  color: var(--fg);
-}
-.ui-filter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 /* (a choice of a few: a track, the one chosen raised from it) */
 .ui-segments {
   padding: 2px;
@@ -3170,11 +3029,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow: hidden;
   visibility: hidden;
   font-weight: 600;
-}
-.ui-menu .mantine-Menu-label {
-  padding: 7px 9px 3px;
-  font: var(--text-label);
-  color: var(--muted);
 }
 /* the settings: the sections at the left, the settings of one at the
    right, and the file they are kept in under them */
@@ -3397,62 +3251,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   border-radius: 3px;
   border: 1px solid var(--line);
 }
-.dialog-form {
-  display: grid;
-  gap: 10px;
-}
-.dialog-form label {
-  display: block;
-  margin-bottom: 5px;
-  font: var(--text-label);
-  color: var(--muted);
-}
-.dialog-form input:not([type='checkbox']) {
-  border: 1px solid var(--line2);
-  background: var(--field);
-  border-radius: 7px;
-  padding: 6px 8px;
-  font: var(--text-data);
-}
 .mono {
   font-family: var(--mono);
-}
-.dialog-form p {
-  margin: 0;
-}
-/* (a list in a dialog, see DialogList) */
-.dialog-list {
-  max-height: 30vh;
-  overflow: auto;
-  margin: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--line2);
-  border-radius: 7px;
-  list-style: none;
-  font: var(--text-body);
-}
-.dialog-list li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 3px 0;
-}
-.dialog-list .mono {
-  overflow-wrap: anywhere;
-}
-.dialog-list small {
-  flex: none;
-  font: var(--text-data-small);
-  color: var(--muted);
-}
-.dialog-list[data-faint] {
-  opacity: 0.55;
-}
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* (a value that a form of the schema cannot edit, see SchemaForm) */

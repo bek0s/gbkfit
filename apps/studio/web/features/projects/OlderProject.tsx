@@ -3,8 +3,7 @@
 import { usePlace } from '@/entities/project/place';
 import { projectName } from '@/entities/project/projects';
 import { useMigrateProject, useProject } from '@/shared/api/queries';
-import { Button } from '@/shared/ui/button/Button';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 
 // What an action that writes in an older project says instead
@@ -19,30 +18,21 @@ export function useOlder(): boolean {
 export function UpdateDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const update = useMigrateProject();
   return (
-    <Dialog
+    <FormDialog
       title={
         <>
           Update project <Named>{projectName(project)}</Named>?
         </>
       }
+      action={update.isPending ? 'Updating…' : 'Update'}
+      disabled={update.isPending}
+      error={update.error}
+      onSubmit={() => update.mutate(project, { onSuccess: onClose })}
       onClose={onClose}
     >
-      <div className="dialog-form">
-        <p>
-          A copy as it is now is kept beside it: <Named>{projectName(project)}_old</Named>
-        </p>
-        {update.error && <p className="error">{update.error.message}</p>}
-        <div className="dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            kind="primary"
-            disabled={update.isPending}
-            onClick={() => update.mutate(project, { onSuccess: onClose })}
-          >
-            {update.isPending ? 'Updating…' : 'Update'}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      <p>
+        A copy as it is now is kept beside it: <Named>{projectName(project)}_old</Named>
+      </p>
+    </FormDialog>
   );
 }

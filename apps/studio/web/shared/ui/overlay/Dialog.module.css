@@ -1,0 +1,22 @@
+@layer parts {
+  .title {
+    font: var(--text-subtitle);
+  }
+  .body {
+    display: grid;
+    gap: 12px;
+  }
+
+  .form {
+    display: grid;
+    gap: 10px;
+  }
+  .form p {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}

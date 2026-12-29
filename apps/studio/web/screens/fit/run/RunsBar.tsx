@@ -17,7 +17,7 @@ import { useRunProgress, useRuns } from '@/shared/api/queries';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
 import { CompareRunsMenu } from './CompareRunsMenu';
 
 // How many of the newest runs a window shows, by its width (px)
@@ -118,7 +118,7 @@ export function RunsBar({
         </button>
       ))}
       {runs.length > shown.length && (
-        <DropMenu
+        <Menu
           label="All runs"
           width={300}
           entries={runs.toReversed().map((run) => ({

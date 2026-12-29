@@ -20,7 +20,8 @@ import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { BackIcon, ForwardIcon, Logo } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Place } from '@/shared/ui/slots';
 import { GoToButton } from './GoTo';
 import { ProjectMenu } from './ProjectMenu';
@@ -114,7 +115,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
     })),
   ];
   return (
-    <DropMenu
+    <Menu
       label={many}
       entries={entries}
       width={340}

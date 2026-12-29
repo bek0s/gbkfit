@@ -3,7 +3,7 @@
 // block of them under its head (its title, how many, what unfolds and
 // folds them all and what adds one; see FoldAll, AddMenu), each a line
 // that unfolds into its body (see PieceHead).
-import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { Button } from '../button/Button';
 import { IconButton } from '../button/IconButton';
 import {
@@ -14,7 +14,8 @@ import {
   ShownSign,
   UnfoldAllSign,
 } from '../icons/signs';
-import { DropMenu, type MenuEntry } from '../overlay/overlays';
+import { Menu } from '../overlay/Menu';
+import type { MenuEntry } from '../overlay/entries';
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
@@ -146,10 +147,10 @@ export function PieceHead({
       {eye === undefined ? <span className="sh-eye-room" /> : eye}
       {entries.length > 0 && (
         <span role="presentation" onClick={stop} onKeyDown={stop}>
-          <DropMenu
+          <Menu
             label={`The ${kind} ${name}`}
             width={240}
-            at="end"
+            side="end"
             // (its rename gives the focus to the field of its name)
             returnFocus={false}
             entries={entries}
@@ -306,20 +307,20 @@ export function AddMenu({
   label,
   entries,
   width = 300,
-  filters = false,
+  search,
 }: {
   label: string;
   entries: MenuEntry[];
   width?: number;
-  filters?: boolean;
+  search?: ComponentProps<typeof Menu>['search'];
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={width}
-      at="end"
+      side="end"
       entries={entries}
-      filters={filters}
+      search={search}
       target={<AddButton title={label} />}
     />
   );

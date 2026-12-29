@@ -53,7 +53,8 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { NumberField, Segments } from '@/shared/ui/field/inputs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { FoldScope } from '@/shared/ui/sheet/fold';
 import { PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
 import { Section } from '@/shared/ui/sheet/section';
@@ -140,9 +141,9 @@ export function Files({
       actions={
         onItem &&
         absent.length > 0 && (
-          <DropMenu
+          <Menu
             label="Add map"
-            at="end"
+            side="end"
             entries={absent.map((slot) => ({
               label: slotName(slot),
               onClick: () => onItem(slot.key, EMPTY_ITEM),

@@ -14,7 +14,8 @@ import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import type { ArrayInfo } from '@/shared/api/contract';
 import type { Severity } from '@/shared/lib/problems';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { MiddleCut } from '@/shared/ui/text/truncate';
 import type { FileSource } from './FileSources';
 
@@ -120,7 +121,7 @@ export function SourceButton({
   marked?: Severity | null;
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={300}
       entries={entries}
@@ -164,7 +165,7 @@ export function ArrayButton({
   onChoose: (array: ArrayInfo) => void;
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={300}
       entries={arrayEntries(arrays, current, onChoose, taken)}
@@ -199,7 +200,7 @@ export function PlaneButton({
   const images = imagesOf(array);
   if (array === undefined || images.length === 0) return null;
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={240}
       entries={images.map((label, i) => ({

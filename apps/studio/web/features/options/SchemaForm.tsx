@@ -49,7 +49,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox, Track } from '@/shared/ui/field/fields';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 // What the rows share: the definitions of the schema, the project (the

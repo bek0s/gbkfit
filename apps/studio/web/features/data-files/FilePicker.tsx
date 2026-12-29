@@ -8,7 +8,7 @@ import { sizeText } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
 import { NavItem } from '@/shared/ui/list/NavItem';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { Dialog, DialogActions } from '@/shared/ui/overlay/Dialog';
 
 const WORKSPACE = '.';
 
@@ -62,9 +62,9 @@ export function FilePicker({
         {listing.error && <p className="note">{listing.error.message}</p>}
         {listing.data && files.length === 0 && <p className="note">No FITS files here</p>}
       </div>
-      <div className="dialog-actions">
+      <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-      </div>
+      </DialogActions>
     </Dialog>
   );
 }

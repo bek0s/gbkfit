@@ -14,7 +14,7 @@ import {
 import { useDeleteData, useDescriptions } from '@/shared/api/queries';
 import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
@@ -68,27 +68,23 @@ export function MadeFrom({
       )}
       {remove.error && <p className="error">{remove.error.message}</p>}
       {confirming && (
-        <Dialog
+        <FormDialog
           title={one ? 'Delete original' : `Delete ${present.length} originals`}
+          action="Delete"
+          kind="danger"
+          disabled={remove.isPending}
+          onSubmit={() => void deleteAll()}
           onClose={() => setConfirming(false)}
         >
-          <div className="dialog-form">
-            {present.map((path) => (
-              <p key={path} className="mono">
-                {inProject(path, project)}
-              </p>
-            ))}
-            <p>
-              The dataset keeps its copies. It cannot be prepared again from {one ? 'it' : 'them'}.
+          {present.map((path) => (
+            <p key={path} className="mono">
+              {inProject(path, project)}
             </p>
-            <div className="dialog-actions">
-              <Button onClick={() => setConfirming(false)}>Cancel</Button>
-              <Button kind="danger" disabled={remove.isPending} onClick={() => void deleteAll()}>
-                Delete
-              </Button>
-            </div>
-          </div>
-        </Dialog>
+          ))}
+          <p>
+            The dataset keeps its copies. It cannot be prepared again from {one ? 'it' : 'them'}.
+          </p>
+        </FormDialog>
       )}
     </div>
   );

@@ -19,7 +19,7 @@ import { useReadModel } from '@/shared/api/queries';
 import { fileNameOf, save } from '@/shared/lib/save';
 import { pixelRatio } from '@/shared/lib/sky';
 import { useZoom } from '@/shared/map/useZoom';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import {
   BeforeError,
   Picture,

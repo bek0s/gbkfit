@@ -38,7 +38,8 @@ import type { Problem } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { MoreIcon } from '@/shared/ui/icons/icons';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -384,9 +385,9 @@ function ResultLine({
         )}
       </div>
       {run && <EyeButton what={title} isHidden={isHidden} onClick={onHide} />}
-      <DropMenu
+      <Menu
         label={title}
-        at="end"
+        side="end"
         entries={[
           ...(run
             ? [

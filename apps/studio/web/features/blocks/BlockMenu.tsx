@@ -26,7 +26,10 @@ import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { MoreIcon } from '@/shared/ui/icons/icons';
-import { Dialog, DialogList, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Dialog, FormDialog } from '@/shared/ui/overlay/Dialog';
+import { DialogList } from '@/shared/ui/overlay/DialogList';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Named } from '@/shared/ui/text/Named';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 
@@ -144,9 +147,9 @@ export function HeadMenu({
   entries: MenuEntry[];
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
-      at="end"
+      side="end"
       returnFocus={false}
       entries={entries}
       target={
@@ -337,52 +340,46 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
       },
     );
   return (
-    <Dialog
+    <FormDialog
       title={
         <>
           Delete {what} <Named>{name}</Named>?
         </>
       }
+      action={runs.length > 0 ? 'Delete with runs' : 'Delete'}
+      kind="danger"
+      disabled={references.isPending || remove.isPending}
+      error={remove.error}
+      others={
+        runs.length > 0 && (
+          <Button disabled={remove.isPending} onClick={() => deleteWith([])}>
+            Delete, keep runs
+          </Button>
+        )
+      }
+      onSubmit={() => deleteWith(runs)}
       onClose={onClose}
     >
-      <div className="dialog-form">
-        {named.length > 0 && (
-          <>
-            <p>Used by {countsText(named)}:</p>
-            <DialogList
-              label="What uses it"
-              items={named.map((block) => ({
-                key: `${block.folder}/${block.name}`,
-                name: block.name,
-                note: isMixed && inSentence(kindOf(block.folder).one),
-              }))}
-            />
-          </>
-        )}
-        {folder === 'datasets' && <p>Its data files stay in the project.</p>}
-        {runs.length > 0 && <p>It has {runs.length === 1 ? 'a run' : `${runs.length} runs`}.</p>}
-        {comparing.length > 0 && (
-          <p>
-            Its runs are compared in <NamedList names={comparing} />
-          </p>
-        )}
-        {remove.error && <p className="error">{remove.error.message}</p>}
-        <div className="dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          {runs.length > 0 && (
-            <Button disabled={remove.isPending} onClick={() => deleteWith([])}>
-              Delete, keep runs
-            </Button>
-          )}
-          <Button
-            kind="danger"
-            disabled={references.isPending || remove.isPending}
-            onClick={() => deleteWith(runs)}
-          >
-            {runs.length > 0 ? 'Delete with runs' : 'Delete'}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      {named.length > 0 && (
+        <>
+          <p>Used by {countsText(named)}:</p>
+          <DialogList
+            label="What uses it"
+            items={named.map((block) => ({
+              key: `${block.folder}/${block.name}`,
+              name: block.name,
+              note: isMixed && inSentence(kindOf(block.folder).one),
+            }))}
+          />
+        </>
+      )}
+      {folder === 'datasets' && <p>Its data files stay in the project.</p>}
+      {runs.length > 0 && <p>It has {runs.length === 1 ? 'a run' : `${runs.length} runs`}.</p>}
+      {comparing.length > 0 && (
+        <p>
+          Its runs are compared in <NamedList names={comparing} />
+        </p>
+      )}
+    </FormDialog>
   );
 }

@@ -16,7 +16,9 @@ import { workspace } from '@/shared/api/workspace';
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/field/TextField';
 import { Caret } from '@/shared/ui/icons/signs';
-import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Named } from '@/shared/ui/text/Named';
 
 export function ProjectMenu() {
@@ -50,7 +52,7 @@ export function ProjectMenu() {
   if (workspace().is_project) return <span className="bar-alone">{projectName(project)}</span>;
   return (
     <>
-      <DropMenu
+      <Menu
         label="The projects"
         returnFocus={false}
         entries={entries}
@@ -75,37 +77,26 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
   const [path, setPath] = useState(project);
   const folder = path.trim();
   return (
-    <Dialog title="Rename project" onClose={onClose}>
-      <form
-        className="dialog-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!folder || folder === project) return;
-          rename.mutate(
-            { path: project, to: folder },
-            {
-              onSuccess: (moved) => {
-                onClose();
-                projectMoved(project, moved.path);
-              },
+    <FormDialog
+      title="Rename project"
+      action="Rename"
+      disabled={!folder || folder === project || rename.isPending}
+      error={rename.error}
+      onSubmit={() =>
+        rename.mutate(
+          { path: project, to: folder },
+          {
+            onSuccess: (moved) => {
+              onClose();
+              projectMoved(project, moved.path);
             },
-          );
-        }}
-      >
-        <TextField value={path} label="Name" onChange={setPath} />
-        {rename.error && <p className="error">{rename.error.message}</p>}
-        <div className="dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            kind="primary"
-            type="submit"
-            disabled={!folder || folder === project || rename.isPending}
-          >
-            Rename
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+          },
+        )
+      }
+      onClose={onClose}
+    >
+      <TextField value={path} label="Name" onChange={setPath} />
+    </FormDialog>
   );
 }
 
@@ -114,45 +105,36 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
   const remove = useDeleteProject();
   const [typed, setTyped] = useState('');
   return (
-    <Dialog
+    <FormDialog
       title={
         <>
           Delete project <Named>{project}</Named>?
         </>
       }
+      action="Delete"
+      kind="danger"
+      disabled={typed !== project || remove.isPending}
+      error={remove.error}
+      onSubmit={() =>
+        remove.mutate(project, {
+          onSuccess: () => {
+            onClose();
+            projectMoved(project, null);
+          },
+        })
+      }
       onClose={onClose}
     >
-      <form
-        className="dialog-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (typed !== project) return;
-          remove.mutate(project, {
-            onSuccess: () => {
-              onClose();
-              projectMoved(project, null);
-            },
-          });
-        }}
-      >
-        <p>This cannot be undone.</p>
-        <TextField
-          value={typed}
-          label={
-            <>
-              Type <Named>{project}</Named> to confirm
-            </>
-          }
-          onChange={setTyped}
-        />
-        {remove.error && <p className="error">{remove.error.message}</p>}
-        <div className="dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button kind="danger" type="submit" disabled={typed !== project || remove.isPending}>
-            Delete
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+      <p>This cannot be undone.</p>
+      <TextField
+        value={typed}
+        label={
+          <>
+            Type <Named>{project}</Named> to confirm
+          </>
+        }
+        onChange={setTyped}
+      />
+    </FormDialog>
   );
 }

@@ -15,7 +15,9 @@ import { createStore, useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
-import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Dialog } from '@/shared/ui/overlay/Dialog';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { BLOCK_ICONS } from './blockIcons';
 
 // The folders of the new blocks the menu makes: the data, how they are
@@ -60,7 +62,7 @@ export function NewMenu() {
     })),
   ]);
   return (
-    <DropMenu
+    <Menu
       label="New"
       entries={entries}
       target={

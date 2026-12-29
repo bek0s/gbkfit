@@ -5,9 +5,9 @@
 // configurations hold.
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
-import { DropMenu } from '../overlay/overlays';
 import { splitQuantity } from './inputs';
 import { Caret } from '../icons/signs';
+import { Menu } from '../overlay/Menu';
 
 // The number and the unit of a quantity of a text (none: undefined), and
 // what sets each. The unit picked while there is no number is that of the
@@ -55,7 +55,7 @@ export function UnitMenu({
       <UnitField label={label} unit={unit} onChange={onChange} onDone={() => setTyping(false)} />
     );
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={200}
       // (its last entry gives the focus to the field that takes its place)

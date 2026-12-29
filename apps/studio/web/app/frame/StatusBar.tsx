@@ -19,7 +19,7 @@ import {
 } from '@/shared/api/queries';
 import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { DropPanel } from '@/shared/ui/overlay/overlays';
+import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import { Place } from '@/shared/ui/slots';
 import type { Connection } from '../eventMessages';
 

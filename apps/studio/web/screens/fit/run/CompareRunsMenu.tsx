@@ -15,7 +15,8 @@ import { useMake } from '@/features/blocks/NewBlock';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useFittedRuns, useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
 import { CompareIcon } from '@/shared/ui/icons/icons';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 
 export function CompareRunsMenu({
   project,
@@ -73,9 +74,9 @@ export function CompareRunsMenu({
       : []),
   ];
   return (
-    <DropMenu
+    <Menu
       label="Compare runs"
-      at="end"
+      side="end"
       width={280}
       entries={entries}
       target={

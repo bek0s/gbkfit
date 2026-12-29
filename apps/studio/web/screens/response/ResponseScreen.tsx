@@ -57,7 +57,7 @@ import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
 import { useEscape } from '@/shared/ui/hooks/keys';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { InPlace } from '@/shared/ui/slots';
@@ -418,6 +418,7 @@ function DrawnOn({
         {isPsf ? '″' : unitText(unit)}
       </span>
       <ToolMenu
+        side="end"
         label={`The ${of} it is drawn on`}
         text={drawn.source === 'own' ? 'Fine' : drawn.source === 'typed' ? 'Typed' : drawn.name}
         entries={[

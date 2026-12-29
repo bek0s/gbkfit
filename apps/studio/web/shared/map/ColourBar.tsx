@@ -17,7 +17,8 @@ import {
 } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
 import { ticks, tickText } from '@/shared/plot/ticks';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { onScale, type Scale } from './scale';
 import { isStretched, stretched, UNSTRETCHED, type Stretch } from './stretch';
 
@@ -119,7 +120,7 @@ export function ColourBar({
             title="Two colours about the middle (a value such as 0): the same whatever the colour map"
           />
         ) : (
-          <DropMenu
+          <Menu
             label="Colours"
             entries={entries}
             target={

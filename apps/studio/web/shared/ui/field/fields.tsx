@@ -15,9 +15,10 @@ import { fitted, significant } from '@/shared/lib/format';
 import { snap } from '@/shared/lib/values';
 import { isOwnClick } from '../hooks/clicks';
 import { handleProps } from '../hooks/drag';
-import { DropMenu, type MenuEntry } from '../overlay/overlays';
 import { useRefusal } from './refused';
 import { Caret, Chevron } from '../icons/signs';
+import { Menu } from '../overlay/Menu';
+import type { MenuEntry } from '../overlay/entries';
 
 // A row: what it is (its title, its unit after it, or a menu of its units,
 // and a line under it), its box, and what is beside the box (e.g. a
@@ -389,7 +390,7 @@ export function ChoiceBox({
   returnFocus?: boolean;
 }) {
   return (
-    <DropMenu
+    <Menu
       label={label}
       width={
         width ??
@@ -397,7 +398,7 @@ export function ChoiceBox({
           ? DESCRIBED
           : undefined)
       }
-      search={search}
+      search={search ? 'always' : 'auto'}
       returnFocus={returnFocus}
       entries={entries}
       target={

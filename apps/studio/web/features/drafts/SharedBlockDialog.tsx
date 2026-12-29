@@ -8,7 +8,8 @@ import type { Reference } from '@/entities/project/links';
 import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { Dialog, DialogList } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
+import { DialogList } from '@/shared/ui/overlay/DialogList';
 import { Named } from '@/shared/ui/text/Named';
 import type { SharedAnswer, SharedBlock } from './questions';
 
@@ -24,37 +25,30 @@ export function SharedBlockDialog({
   const kind = inSentence(kindOf(folder).one);
   const stateOf = useFitStates(project, users, locksRuns);
   return (
-    <Dialog
+    <FormDialog
       title={
         <>
           <Named>{name}</Named> is used by {countsText(users)}
         </>
       }
+      action={`Save in all ${users.length}`}
+      others={<Button onClick={() => onAnswer('new')}>Save as new {kind}</Button>}
+      onSubmit={() => onAnswer('all')}
       onClose={() => onAnswer(null)}
     >
-      <div className="dialog-form">
-        <p>
-          Saving it changes the {kind} in all of them. To keep them as they are, save it as a new{' '}
-          {kind}.
-        </p>
-        <DialogList
-          label="What uses it"
-          items={users.map((user) => ({
-            key: `${user.folder}/${user.name}`,
-            name: user.name,
-            note:
-              user.folder === 'setups' ? stateOf(user.name) : inSentence(kindOf(user.folder).one),
-          }))}
-        />
-        <div className="dialog-actions">
-          <Button onClick={() => onAnswer(null)}>Cancel</Button>
-          <Button onClick={() => onAnswer('new')}>Save as new {kind}</Button>
-          <Button kind="primary" onClick={() => onAnswer('all')}>
-            Save in all {users.length}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      <p>
+        Saving it changes the {kind} in all of them. To keep them as they are, save it as a new{' '}
+        {kind}.
+      </p>
+      <DialogList
+        label="What uses it"
+        items={users.map((user) => ({
+          key: `${user.folder}/${user.name}`,
+          name: user.name,
+          note: user.folder === 'setups' ? stateOf(user.name) : inSentence(kindOf(user.folder).one),
+        }))}
+      />
+    </FormDialog>
   );
 }
 

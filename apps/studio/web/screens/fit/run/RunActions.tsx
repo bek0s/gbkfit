@@ -14,8 +14,7 @@ import {
   useStopRun,
   useSubmitJob,
 } from '@/shared/api/queries';
-import { Button } from '@/shared/ui/button/Button';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 
 // The sign of the state of a run, in its colour, with what it says on
@@ -119,32 +118,24 @@ export function DeleteRunDialog({
   const remove = useDeleteRun(project);
   const comparing = useComparing(project, [entry.run]);
   return (
-    <Dialog
+    <FormDialog
       title={
         <>
           Delete run {entry.number} of <Named>{entry.setup}</Named>?
         </>
       }
+      action="Delete"
+      kind="danger"
+      disabled={remove.isPending}
+      error={remove.error}
+      onSubmit={() => remove.mutate(entry.run, { onSuccess: onDeleted })}
       onClose={onClose}
     >
-      <div className="dialog-form">
-        {comparing.length > 0 && (
-          <p>
-            Compared in <NamedList names={comparing} />
-          </p>
-        )}
-        {remove.error && <p className="error">{remove.error.message}</p>}
-        <div className="dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            kind="danger"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(entry.run, { onSuccess: onDeleted })}
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      {comparing.length > 0 && (
+        <p>
+          Compared in <NamedList names={comparing} />
+        </p>
+      )}
+    </FormDialog>
   );
 }

@@ -16,7 +16,7 @@ import { setPreference } from '@/shared/api/preferences';
 import { useDevices } from '@/shared/api/queries';
 import { Button } from '@/shared/ui/button/Button';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
 
 const PROCESSOR: Options = { type: 'host' };
 
@@ -56,9 +56,9 @@ export function DeviceMenu({
     if (device !== chosen) onChange(device.driver);
   };
   return (
-    <DropMenu
+    <Menu
       label="Where the fit runs"
-      at="end"
+      side="end"
       entries={devices.map((device) => ({
         label: deviceName(device, devices),
         description: memoryText(device),

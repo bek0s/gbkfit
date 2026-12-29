@@ -1,0 +1,48 @@
+@layer parts {
+  .menu {
+    --icon-size: 16px;
+    --icon-color: var(--fg2);
+    padding: 5px;
+    font: var(--text-body);
+  }
+  /* A menu with a submenu does not scroll: it would clip the submenu, which
+     is drawn within it. */
+  .menu[data-scrolls] {
+    max-height: min(420px, 70vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .item {
+    padding: 6px 9px;
+    border-radius: 5px;
+  }
+  .item[data-hovered],
+  .item:hover:not([data-disabled]) {
+    background: var(--panel2);
+  }
+  .item[data-current] {
+    background: var(--sel);
+  }
+  .item[data-removable] > :last-child {
+    margin-right: -4px;
+  }
+
+  .label {
+    padding: 7px 9px 3px;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .line {
+    margin: 5px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .point {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+}

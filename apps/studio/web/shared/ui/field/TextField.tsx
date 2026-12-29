@@ -1,5 +1,6 @@
 import { TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
+import styles from './TextField.module.css';
 
 // The field of a dialog that asks for a text (e.g. a name), which has the
 // focus as the dialog opens. Its label is for readers of screens if it is a
@@ -19,6 +20,7 @@ export function TextField({
   return (
     <TextInput
       size="xs"
+      classNames={{ label: styles.label, input: styles.input }}
       value={value}
       placeholder={placeholder}
       label={isWords ? undefined : label}

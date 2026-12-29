@@ -43,7 +43,7 @@ import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropMenu } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
 import { countText, MoreRows } from '@/shared/ui/sheet/more';
 import { Section } from '@/shared/ui/sheet/section';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -146,9 +146,9 @@ export function SamplingSections({
   const shown = [...first, ...keys.filter((key) => !placed.includes(key) && !first.includes(key))];
   const set = (key: string, value: unknown) => onChange(withKey(options, key, value));
   const copy = (
-    <DropMenu
+    <Menu
       label="Copy a dataset"
-      at="end"
+      side="end"
       width={260}
       entries={[
         ...(datasets.length > 0

@@ -15,7 +15,7 @@ import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/CurvesView';
 import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
 import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
-import { PickTool, useBoardState, type BoardState } from '@/features/board/parts';
+import { useBoardState, type BoardState } from '@/features/board/parts';
 import {
   useComponentTypes,
   useRunCurves,
@@ -28,8 +28,9 @@ import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { useLast, useLastError } from '@/shared/lib/useLast';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { useProblemList } from '@/shared/ui/state/Problems';
+import { ToolMenu } from '@/shared/ui/view/views';
 import type { PictureText } from '@/shared/ui/view/views';
 import { ProgressView } from './run/Live';
 import { PosteriorView } from './run/Posterior';
@@ -150,7 +151,7 @@ function ObservedBoard({
       first={
         <>
           {count > 1 && (
-            <PickTool
+            <ToolMenu
               label="The observation"
               text={label(index)}
               entries={observations.map(({ type }, i) => ({
@@ -168,7 +169,7 @@ function ObservedBoard({
             />
           )}
           {(shown?.parts?.length ?? 0) > 1 && (
-            <PickTool
+            <ToolMenu
               label="A part of the model, beside the data"
               text={part ?? 'Whole model'}
               entries={[null, ...shown!.parts!].map((each) => ({
@@ -274,7 +275,7 @@ function Curves({
       }
     >
       {choices.length > 1 && (
-        <PickTool
+        <ToolMenu
           label="What the curves are of"
           text={label(chosen)}
           entries={choices.map((of) => ({

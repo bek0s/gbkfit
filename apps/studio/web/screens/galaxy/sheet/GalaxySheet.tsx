@@ -89,7 +89,8 @@ import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { Chevron } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { Chip } from '@/shared/ui/text/Chip';
@@ -355,7 +356,12 @@ export function Model({
             {components.length > 0 && <span className="sh-count">{components.length}</span>}
             <span className="sh-acts">
               {foldAll('component', componentKeys)}
-              <AddMenu label="Add a component" width={320} entries={componentEntries} filters />
+              <AddMenu
+                label="Add a component"
+                width={320}
+                entries={componentEntries}
+                search="by-section"
+              />
             </span>
           </h3>
         </ProblemField>
@@ -1443,7 +1449,7 @@ function AddTyped({
       />
     );
   return (
-    <DropMenu
+    <Menu
       label={`Add ${what}`}
       width={300}
       entries={types.map((t) => ({
@@ -2589,7 +2595,7 @@ function BandsLine({
       ) : known.length === 0 ? (
         <AddButton title={title} onClick={() => setNaming(true)} />
       ) : (
-        <DropMenu
+        <Menu
           label="Add a band"
           width={260}
           returnFocus={false}
@@ -2635,7 +2641,7 @@ function LinesLine({
       }
       onRemove={(i) => onChange(asGiven(lines.toSpliced(i, 1)))}
     >
-      <DropMenu
+      <Menu
         label="Add a line"
         width={260}
         entries={catalogue

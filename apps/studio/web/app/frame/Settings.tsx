@@ -30,7 +30,7 @@ import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Check, Segments } from '@/shared/ui/field/inputs';
 import { CheckIcon } from '@/shared/ui/icons/icons';
 import { NavItem } from '@/shared/ui/list/NavItem';
-import { Dialog } from '@/shared/ui/overlay/overlays';
+import { Dialog } from '@/shared/ui/overlay/Dialog';
 import { setSheetSide, useSheetSide, type SheetSide } from '@/shared/ui/sheet/sheet';
 
 const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;

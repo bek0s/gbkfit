@@ -44,7 +44,7 @@ import { Check, NumberField, Segments } from '@/shared/ui/field/inputs';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
-import { DropPanel } from '@/shared/ui/overlay/overlays';
+import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import {
   Stepper,
   ToolBar,

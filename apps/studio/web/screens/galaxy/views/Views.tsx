@@ -51,7 +51,8 @@ import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
-import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddButton } from '@/shared/ui/sheet/pieces';
 import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
 import { LIGHT_SCALES } from './light';
@@ -328,6 +329,7 @@ export function Views(props: ViewsProps) {
             <>
               {render && <WholeField render={render} zoom={zoomOf('sky')} />}
               <ToolMenu
+                side="end"
                 label="How the light is drawn"
                 text="Display"
                 width={190}
@@ -371,7 +373,7 @@ export function Views(props: ViewsProps) {
             onAgain={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
             label="A preset of views"
           />
-          <DropMenu
+          <Menu
             label="Add a view"
             width={340}
             entries={viewEntries(null, data, addView)}
@@ -606,7 +608,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
         (event.target as HTMLElement).closest('button, label') && event.stopPropagation()
       }
     >
-      <DropMenu
+      <Menu
         label="What the view shows"
         width={340}
         entries={viewEntries(kind, data, choose)}
@@ -631,6 +633,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
           </span>
           <span className="gv-switch-menu">
             <ToolMenu
+              side="end"
               label="What of it the view shows"
               text={chosen}
               width={160}

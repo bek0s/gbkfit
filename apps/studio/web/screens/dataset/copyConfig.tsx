@@ -4,7 +4,7 @@
 // at the foot.
 import { useState, type ReactNode } from 'react';
 import { usePieceText } from '@/shared/api/queries';
-import type { MenuEntry } from '@/shared/ui/overlay/overlays';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
 
 export function useCopyConfig(options: Record<string, unknown> | undefined): {

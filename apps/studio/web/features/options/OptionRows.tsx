@@ -40,7 +40,7 @@ import { IconButton } from '@/shared/ui/button/IconButton';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
 import { Caret, LinkedSign, RemoveSign, UnlinkedSign } from '@/shared/ui/icons/signs';
-import { DropMenu } from '@/shared/ui/overlay/overlays';
+import { Menu } from '@/shared/ui/overlay/Menu';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { FileBox, SchemaOption } from './SchemaForm';
 
@@ -1167,7 +1167,7 @@ function ChoiceValueRow({
     />
   );
   const menu = (
-    <DropMenu
+    <Menu
       label={`Its ${heading.toLowerCase()}: a choice, or a value of its own`}
       width={260}
       entries={entries}
