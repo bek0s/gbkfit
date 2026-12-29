@@ -44,6 +44,21 @@ const FAINTEST = 0.005;
 // window, each at most as long as the space between them
 const ARROWS_ACROSS = 18;
 
+// The widths of the line of an arrow and of its halo, and the size of its head (px)
+const LINE = 1.3;
+const HALO = 3.6;
+const HEAD = 8;
+
+// The marker of the head on a line of a width, which its size is given in
+const headOn = (width: number) => ({
+  viewBox: '0 0 6 6',
+  refX: 5,
+  refY: 3,
+  markerWidth: HEAD / width,
+  markerHeight: HEAD / width,
+  orient: 'auto',
+});
+
 // The pixels across a render: about half those of the map on the screen,
 // in steps (so that a small change of the window does not render again).
 // A galaxy with depth (a thick disk, a cone, a spheroid) is rendered on a
@@ -309,31 +324,15 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
   return (
     <Marks>
       <defs>
-        <marker
-          id={`${marker}-arrow`}
-          viewBox="0 0 6 6"
-          refX="5"
-          refY="3"
-          markerWidth="4"
-          markerHeight="4"
-          orient="auto"
-        >
+        <marker id={`${marker}-arrow`} {...headOn(LINE)}>
           <path className={styles.head} d="M0,0 L6,3 L0,6 z" />
         </marker>
-        <marker
-          id={`${marker}-halo`}
-          viewBox="-1 -1 8 8"
-          refX="5"
-          refY="3"
-          markerWidth="3"
-          markerHeight="3"
-          orient="auto"
-        >
-          <path className={styles.head} d="M0,0 L6,3 L0,6 z" />
+        <marker id={`${marker}-halo`} {...headOn(HALO)} overflow="visible">
+          <path className={styles.haloHead} d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
       {/* Each over a halo, to read on light and dark alike */}
-      <g className={styles.halo}>
+      <g className={styles.halo} strokeWidth={HALO}>
         {arrows.map((a) => (
           <line
             key={a.key}
@@ -345,7 +344,7 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
           />
         ))}
       </g>
-      <g className={styles.arrows}>
+      <g className={styles.arrows} strokeWidth={LINE}>
         {arrows.map((a) => (
           <line
             key={a.key}
