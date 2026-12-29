@@ -149,10 +149,11 @@ export function FitParams({
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
   const rows = useRowList(order, (event, name) => {
     const key = event.key.toLowerCase();
-    if (key === 'escape') setOpened(null);
-    if (key !== 'enter' && key !== 'f' && key !== 't') return;
+    const isClosing = key === 'escape' && opened !== null;
+    if (!isClosing && key !== 'enter' && key !== 'f' && key !== 't') return;
     event.preventDefault();
-    if (key === 'enter') toggle(name);
+    if (isClosing) setOpened(null);
+    else if (key === 'enter') toggle(name);
     else if (key === 't') setTying(name);
     else {
       const setting = settings.get(name)!;

@@ -176,10 +176,8 @@ export function CubeViewer({
       onSelection(region);
     },
   });
-  useEscape(() => {
-    onBand(null);
-    pick(null);
-  });
+  useEscape(band && (() => onBand(null)));
+  useEscape(picked && (() => pick(null)));
 
   return (
     <>

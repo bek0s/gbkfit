@@ -24,7 +24,15 @@ export function DropPanel({
   const close = () => setOpen(false);
   useEscape(open ? close : null);
   return (
-    <Popover opened={open} onChange={setOpen} position={position} offset={5} width={width}>
+    <Popover
+      opened={open}
+      onChange={setOpen}
+      position={position}
+      offset={5}
+      width={width}
+      // A field in it has a use for it first
+      closeOnEscape={false}
+    >
       <Popover.Target>{cloneElement(target, { onClick: () => setOpen(!open) })}</Popover.Target>
       <Popover.Dropdown className={className} aria-label={label}>
         {children(close)}

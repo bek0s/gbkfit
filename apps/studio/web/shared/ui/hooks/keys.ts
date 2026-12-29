@@ -1,5 +1,5 @@
 // The keys pressed anywhere on the page.
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useId } from 'react';
 
 // Whether a key goes with one that makes it a command of the browser, e.g.
 // Alt+Left, back
@@ -36,9 +36,34 @@ export function useControlKeys(act: (key: string, event: KeyboardEvent) => boole
   });
 }
 
-// What Escape does (null: nothing now)
+// What has a use for Escape of its own: a field puts back what it had, a menu closes
+const LEFT_BY_ESCAPE =
+  'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable], [role="menu"], [role="listbox"]';
+
+const isDialogOpen = () => document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+
+// Those that Escape does something for now, the last to ask at the end
+const escapes: string[] = [];
+
+// What Escape does (null: nothing now). A press does one thing: what the last to ask does
+// with it, unless a field, a menu or a dialog has a use for it.
 export function useEscape(onEscape: (() => void) | null): void {
-  useWindowKey(onEscape && ((event) => event.key === 'Escape' && onEscape()));
+  const id = useId();
+  const isAsked = onEscape !== null;
+  useEffect(() => {
+    if (!isAsked) return;
+    escapes.push(id);
+    return () => void escapes.splice(escapes.indexOf(id), 1);
+  }, [isAsked, id]);
+  useWindowKey(
+    onEscape &&
+      ((event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || escapes.at(-1) !== id) return;
+        if ((event.target as HTMLElement).closest?.(LEFT_BY_ESCAPE) || isDialogOpen()) return;
+        event.preventDefault();
+        onEscape();
+      }),
+  );
 }
 
 // What has a use for the arrow keys of its own

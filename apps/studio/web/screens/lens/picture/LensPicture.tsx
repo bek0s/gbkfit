@@ -10,7 +10,7 @@ import { significant } from '@/shared/lib/format';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { KeyLine } from '@/shared/plot/PlotKey';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
-import { useWindowKey } from '@/shared/ui/hooks/keys';
+import { useEscape } from '@/shared/ui/hooks/keys';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
@@ -71,9 +71,7 @@ export function LensPicture({
   const [hasCurves, setHasCurves] = useState(true);
   const [hasHandles, setHasHandles] = useState(true);
   const shown = hasHandles ? handles : null;
-  useWindowKey((event) => {
-    if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) onClearPick();
-  });
+  useEscape(selected === null ? null : onClearPick);
   return (
     <Picture label="The picture of the lens" stale={note?.isBad || isLate}>
       <ViewTabs label="What the image plane shows" items={MODES} value={mode} onChange={setMode} />

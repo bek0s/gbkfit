@@ -111,7 +111,10 @@ export function Params() {
   const order = blocks.flatMap((block) => block.params.map((p) => p.name));
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
   const rows = useRowList(order, (event, name, typeIn) => {
-    if (event.key === 'Escape') setOpened(null);
+    if (event.key === 'Escape' && opened !== null) {
+      setOpened(null);
+      event.preventDefault();
+    }
     if (event.key !== 'Enter' && event.key.toLowerCase() !== 't') return;
     event.preventDefault();
     const several =

@@ -36,6 +36,6 @@ export function useMapLook(
   const selection = kept ? kept.selection : own && rescale(own.box, own.of, [nx, ny]);
   const select = (box: Region | null) =>
     kept ? kept.onSelection(box) : setOwn(box && { box, of: [nx, ny] });
-  useEscape(() => select(null));
+  useEscape(selection && (() => select(null)));
   return { shape, frame, zoom, selection, select, isSelecting, setSelecting };
 }
