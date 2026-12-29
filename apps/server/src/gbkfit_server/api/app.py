@@ -5,8 +5,10 @@ token (see security), with the responses to its errors; and its pages
 """
 
 import contextlib
+import functools
 from collections.abc import AsyncGenerator, Callable, Mapping
 from importlib.metadata import version
+from typing import Any
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -23,6 +25,7 @@ from gbkfit_server.errors import (
 )
 from gbkfit_server.server import Server
 
+from .contract import contract_of
 from .pages import installed_pages
 from .routes import router
 from .security import authorize
@@ -96,7 +99,10 @@ def create_app(
                 else server.running():
             yield
 
-    app = FastAPI(title="GBKFIT server", version='1', lifespan=lifespan)
+    app = FastAPI(
+        title="GBKFIT server", version='1', lifespan=lifespan,
+        generate_unique_id_function=lambda route: route.name)
+    app.openapi = functools.partial(contract_of, app)
     app.state.server = server
     app.include_router(
         router, prefix=API, dependencies=[Depends(authorize(token))])
@@ -131,13 +137,9 @@ def create_app(
     return app
 
 
-def openapi() -> dict:
-    """
-    Return the schema of the API (its contract, openapi.json), in the
-    order of its paths, whatever that of the routes.
-    """
-    contract = create_app(None, '', {}).openapi()
-    return contract | dict(paths=dict(sorted(contract['paths'].items())))
+def openapi() -> dict[str, Any]:
+    """Return the contract of the API (openapi.json)."""
+    return create_app(None, '', {}).openapi()
 
 
 def _responder(

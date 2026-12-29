@@ -145,9 +145,7 @@ export type Velocity = components['schemas']['DopplerConvention'];
 // (what the values of a spectral axis whose header gives it a type FITS
 // does not define are said to be; see the server's describe)
 export type SpectralKindOption = NonNullable<
-  NonNullable<
-    operations['describe_api_v1_describe__path__get']['parameters']['query']
-  >['spectral_kind']
+  NonNullable<operations['describe']['parameters']['query']>['spectral_kind']
 >;
 
 // The medium of wavelengths (see the library's Medium)
