@@ -8,7 +8,16 @@
 // than SEARCHED) has a field at its top that finds them, and a list at
 // most MENU_MOST tall.
 import { Combobox, Menu, Modal, Popover, useCombobox, type PopoverProps } from '@mantine/core';
-import { cloneElement, Fragment, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import {
+  cloneElement,
+  Fragment,
+  useEffect,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 // The most a menu that finds is tall (px), and the most items a menu (or
 // a list, e.g. of a popover) has without a field to find them
@@ -48,9 +57,26 @@ const fittedList = fittedTo(MENU_MOST);
 const MENU_WIDEST = 420;
 
 // (wide: for more than a form, e.g. the settings)
-export function Dialog({ title, onClose, wide, children }: { title: ReactNode; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Dialog({
+  title,
+  onClose,
+  wide,
+  children,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Modal opened onClose={onClose} title={title} size={wide ? 640 : 'md'} yOffset="12vh" className="ui-dialog">
+    <Modal
+      opened
+      onClose={onClose}
+      title={title}
+      size={wide ? 640 : 'md'}
+      yOffset="12vh"
+      className="ui-dialog"
+    >
       {children}
     </Modal>
   );
@@ -59,7 +85,15 @@ export function Dialog({ title, onClose, wide, children }: { title: ReactNode; o
 // A list in a dialog, which scrolls if it is long: names, as their files
 // have them, each with a few words at its end (e.g. its size); faint, of
 // what is left out
-export function DialogList({ label, items, isFaint = false }: { label: string; items: { key: string; name: string; note: ReactNode }[]; isFaint?: boolean }) {
+export function DialogList({
+  label,
+  items,
+  isFaint = false,
+}: {
+  label: string;
+  items: { key: string; name: string; note: ReactNode }[];
+  isFaint?: boolean;
+}) {
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keys scroll it
     <ul className="dialog-list" aria-label={label} tabIndex={0} data-faint={isFaint || undefined}>
@@ -123,7 +157,17 @@ export function DropPanel({
 // (e.g. of what was opened last) can be taken off it: by a × under the
 // mouse, or the Delete key
 export type MenuEntry =
-  | { label: string; onClick: () => void; current?: boolean; icon?: ReactNode; picture?: ReactNode; description?: string; disabled?: boolean; onRemove?: () => void; removeLabel?: string }
+  | {
+      label: string;
+      onClick: () => void;
+      current?: boolean;
+      icon?: ReactNode;
+      picture?: ReactNode;
+      description?: string;
+      disabled?: boolean;
+      onRemove?: () => void;
+      removeLabel?: string;
+    }
   | { line: true }
   // (a heading; with a tone, a CSS colour, its filter chip takes it, see
   // DropMenu's filters)
@@ -163,8 +207,19 @@ export function DropMenu({
   if (search || entries.filter((entry) => 'label' in entry).length > SEARCHED) {
     // (a menu that finds has no submenus: their entries are under their
     // label, as a section)
-    const flat = entries.flatMap((entry) => ('entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry]));
-    return <SearchMenu target={target} entries={flat} label={label} position={position} width={width ?? FOUND} filters={filters} />;
+    const flat = entries.flatMap((entry) =>
+      'entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry],
+    );
+    return (
+      <SearchMenu
+        target={target}
+        entries={flat}
+        label={label}
+        position={position}
+        width={width ?? FOUND}
+        filters={filters}
+      />
+    );
   }
   return (
     <Menu
@@ -175,7 +230,11 @@ export function DropMenu({
       middlewares={fitted}
       // (a menu with a submenu does not scroll: a scrolling menu would clip
       // its submenu, which is drawn within it; such a menu is short)
-      classNames={{ dropdown: entries.some((entry) => 'entries' in entry) ? 'ui-menu' : 'ui-menu ui-menu-scroll' }}
+      classNames={{
+        dropdown: entries.some((entry) => 'entries' in entry)
+          ? 'ui-menu'
+          : 'ui-menu ui-menu-scroll',
+      }}
       aria-label={label}
     >
       <Menu.Target>{target}</Menu.Target>
@@ -187,9 +246,27 @@ export function DropMenu({
 // A menu at a point (e.g. where a right click was, in the box of the
 // element it is in, which is positioned), open until an entry is chosen or
 // it is closed
-export function PointMenu({ at, entries, label, onClose }: { at: [number, number]; entries: MenuEntry[]; label: string; onClose: () => void }) {
+export function PointMenu({
+  at,
+  entries,
+  label,
+  onClose,
+}: {
+  at: [number, number];
+  entries: MenuEntry[];
+  label: string;
+  onClose: () => void;
+}) {
   return (
-    <Menu opened onChange={(open) => !open && onClose()} position="bottom-start" offset={2} middlewares={fitted} classNames={{ dropdown: 'ui-menu ui-menu-scroll' }} aria-label={label}>
+    <Menu
+      opened
+      onChange={(open) => !open && onClose()}
+      position="bottom-start"
+      offset={2}
+      middlewares={fitted}
+      classNames={{ dropdown: 'ui-menu ui-menu-scroll' }}
+      aria-label={label}
+    >
       <Menu.Target>
         <span className="ui-point-menu" style={{ left: at[0], top: at[1] }} />
       </Menu.Target>
@@ -209,14 +286,23 @@ function menuItems(entries: MenuEntry[]): ReactNode {
         <Menu.Sub.Target>
           <Menu.Sub.Item>{entry.label}</Menu.Sub.Item>
         </Menu.Sub.Target>
-        <Menu.Sub.Dropdown className="ui-menu ui-menu-scroll">{menuItems(entry.entries)}</Menu.Sub.Dropdown>
+        <Menu.Sub.Dropdown className="ui-menu ui-menu-scroll">
+          {menuItems(entry.entries)}
+        </Menu.Sub.Dropdown>
       </Menu.Sub>
     ) : 'line' in entry ? (
       <Menu.Divider key={`line-${i}`} />
     ) : entry.onRemove ? (
       <RemovableItem key={`${entry.label}-${i}`} entry={entry} onRemove={entry.onRemove} />
     ) : (
-      <Menu.Item key={`${entry.label}-${i}`} onClick={entry.onClick} disabled={entry.disabled} leftSection={entry.icon} rightSection={entry.picture} data-current={entry.current || undefined}>
+      <Menu.Item
+        key={`${entry.label}-${i}`}
+        onClick={entry.onClick}
+        disabled={entry.disabled}
+        leftSection={entry.icon}
+        rightSection={entry.picture}
+        data-current={entry.current || undefined}
+      >
         {entry.label}
         {entry.description && <div className="ui-menu-description">{entry.description}</div>}
       </Menu.Item>
@@ -235,7 +321,8 @@ function RemovableItem({ entry, onRemove }: { entry: Action; onRemove: () => voi
       onClick={entry.onClick}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Delete') onRemove();
-        else if (event.key === 'Enter' || event.key === ' ') (event.currentTarget as HTMLElement).click();
+        else if (event.key === 'Enter' || event.key === ' ')
+          (event.currentTarget as HTMLElement).click();
       }}
       rightSection={<RemoveButton label={entry.removeLabel ?? 'Remove'} onRemove={onRemove} />}
     >
@@ -324,17 +411,30 @@ function SearchMenu({
     }
   }
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = (action: Action) => words.every((word) => `${action.label} ${action.description ?? ''}`.toLowerCase().includes(word));
+  const found = (action: Action) =>
+    words.every((word) =>
+      `${action.label} ${action.description ?? ''}`.toLowerCase().includes(word),
+    );
   const shown = groups
     .filter((group) => only === null || group.section === only)
     .map((group) => ({ ...group, items: group.items.filter((i) => found(actions[i])) }))
     .filter((group) => group.items.length > 0);
-  const chips = filters ? [{ section: null as string | null, tone: undefined as string | undefined }, ...groups.filter((g) => g.section !== null)] : [];
+  const chips = filters
+    ? [
+        { section: null as string | null, tone: undefined as string | undefined },
+        ...groups.filter((g) => g.section !== null),
+      ]
+    : [];
   const options = (items: number[]) =>
     items.map((i) => {
       const action = actions[i];
       return (
-        <Combobox.Option key={i} value={String(i)} disabled={action.disabled} data-current={action.current || undefined}>
+        <Combobox.Option
+          key={i}
+          value={String(i)}
+          disabled={action.disabled}
+          data-current={action.current || undefined}
+        >
           <span className="ui-search-option">
             {action.icon}
             <span>{action.label}</span>
@@ -347,7 +447,13 @@ function SearchMenu({
   return (
     <Combobox
       store={combobox}
-      position={isAbove && position !== 'left-start' ? (position === 'bottom-end' ? 'top-end' : 'top-start') : position}
+      position={
+        isAbove && position !== 'left-start'
+          ? position === 'bottom-end'
+            ? 'top-end'
+            : 'top-start'
+          : position
+      }
       width={width}
       offset={4}
       middlewares={fittedList}
@@ -357,7 +463,12 @@ function SearchMenu({
         actions[Number(value)].onClick();
       }}
     >
-      <Combobox.Target withAriaAttributes={false}>{cloneElement(target as ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>, { onClick: toggle })}</Combobox.Target>
+      <Combobox.Target withAriaAttributes={false}>
+        {cloneElement(
+          target as ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>,
+          { onClick: toggle },
+        )}
+      </Combobox.Target>
       <Combobox.Dropdown aria-label={label}>
         <Combobox.Search
           value={query}

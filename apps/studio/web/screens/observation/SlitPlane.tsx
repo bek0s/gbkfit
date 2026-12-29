@@ -54,10 +54,34 @@ export function SlitPlane({
         onCursor={setHover}
         onPick={([position]) => onPick(position)}
         label="The spectra along the slit"
-        lines={picked !== null && <rect className="map-mark" x={picked} y={0} width={1} height={nchannels} />}
-        axes={spectra && <CutAxes size={[side, side]} across={edgesOf(positions)} up={edgesOf(velocities)} unit="″" upUnit="km/s" />}
+        lines={
+          picked !== null && (
+            <rect className="map-mark" x={picked} y={0} width={1} height={nchannels} />
+          )
+        }
+        axes={
+          spectra && (
+            <CutAxes
+              size={[side, side]}
+              across={edgesOf(positions)}
+              up={edgesOf(velocities)}
+              unit="″"
+              upUnit="km/s"
+            />
+          )
+        }
       />
-      {hover && <InPlace name="readout">{[`${readable(positions[hover[0]], 3)}″ along the slit`, `${readable(velocities[hover[1]], 4)} km/s`, Number.isFinite(value) && `${readable(value!, 4)}${unit ? ` ${unit}` : ''}`].filter(Boolean).join(' · ')}</InPlace>}
+      {hover && (
+        <InPlace name="readout">
+          {[
+            `${readable(positions[hover[0]], 3)}″ along the slit`,
+            `${readable(velocities[hover[1]], 4)} km/s`,
+            Number.isFinite(value) && `${readable(value!, 4)}${unit ? ` ${unit}` : ''}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </InPlace>
+      )}
     </div>
   );
 }

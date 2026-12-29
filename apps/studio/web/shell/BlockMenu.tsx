@@ -9,7 +9,14 @@
 // screen.
 import { Tooltip } from '@mantine/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { useBlockPath, useCopyBlock, useDeleteBlock, useProject, useReferences, useRenameBlock } from '../api/queries';
+import {
+  useBlockPath,
+  useCopyBlock,
+  useDeleteBlock,
+  useProject,
+  useReferences,
+  useRenameBlock,
+} from '../api/queries';
 import { useComparing } from '../components/comparison';
 import { inSentence } from '../components/format';
 import { MoreIcon } from '../components/icons';
@@ -31,7 +38,13 @@ type Draft = Pick<Saving, 'dirty' | 'save'>;
 // draft: it as its screen has it, if on it: with edits, it is exported
 // once they are saved, and without, as it is completed there; more: the
 // entries of its screen, before what deletes it
-export function useBlockActions(project: string, folder: string, name: string, draft?: Draft, more: MenuEntry[] = []) {
+export function useBlockActions(
+  project: string,
+  folder: string,
+  name: string,
+  draft?: Draft,
+  more: MenuEntry[] = [],
+) {
   const { go } = useStudio();
   const [renaming, setRenaming] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -41,17 +54,36 @@ export function useBlockActions(project: string, folder: string, name: string, d
   const older = useOlder();
   const exported = folder === 'setups';
   // (the copy opens)
-  const duplicate = () => copy.mutate(path, { onSuccess: (made) => go({ kind: 'block', ...made }) });
+  const duplicate = () =>
+    copy.mutate(path, { onSuccess: (made) => go({ kind: 'block', ...made }) });
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     { label: 'Duplicate', onClick: duplicate },
-    ...(exported ? [{ label: 'Export recipe…', onClick: () => void (draft?.save() ?? Promise.resolve()).then(() => setExporting(true), () => undefined), ...(draft?.dirty ? { disabled: true, description: 'Save it first' } : {}) }] : []),
+    ...(exported
+      ? [
+          {
+            label: 'Export recipe…',
+            onClick: () =>
+              void (draft?.save() ?? Promise.resolve()).then(
+                () => setExporting(true),
+                () => undefined,
+              ),
+            ...(draft?.dirty ? { disabled: true, description: 'Save it first' } : {}),
+          },
+        ]
+      : []),
     ...more,
     { label: 'Delete…', onClick: () => setDeleting(true) },
   ].map((entry) => (older ? { ...entry, disabled: true, description: UPDATE_FIRST } : entry));
   const title = exported ? 'Rename, duplicate, export, delete' : 'Rename, duplicate, delete';
   const dialog = deleting ? (
-    <DeleteDialog project={project} folder={folder} name={name} path={path} onClose={() => setDeleting(false)} />
+    <DeleteDialog
+      project={project}
+      folder={folder}
+      name={name}
+      path={path}
+      onClose={() => setDeleting(false)}
+    />
   ) : exporting ? (
     <ExportRecipeDialog path={path} onClose={() => setExporting(false)} />
   ) : copy.error ? (
@@ -62,8 +94,21 @@ export function useBlockActions(project: string, folder: string, name: string, d
   return { path, entries, title, renaming, setRenaming, dialog };
 }
 
-export function useBlockHead(project: string, folder: string, name: string, draft?: Draft, more?: MenuEntry[]) {
-  const { path, entries, title: does, renaming, setRenaming, dialog } = useBlockActions(project, folder, name, draft, more);
+export function useBlockHead(
+  project: string,
+  folder: string,
+  name: string,
+  draft?: Draft,
+  more?: MenuEntry[],
+) {
+  const {
+    path,
+    entries,
+    title: does,
+    renaming,
+    setRenaming,
+    dialog,
+  } = useBlockActions(project, folder, name, draft, more);
   // (one just made opens with its name to be typed)
   const { unnamed, setUnnamed } = useStudio();
   const isUnnamed = unnamed?.folder === folder && unnamed.name === name;
@@ -73,7 +118,17 @@ export function useBlockHead(project: string, folder: string, name: string, draf
     setUnnamed(null);
   }, [isUnnamed, setRenaming, setUnnamed]);
   const what = inSentence(kindOf(folder));
-  const title = <BlockTitle key={name} project={project} folder={folder} name={name} path={path} renaming={renaming} onRenaming={setRenaming} />;
+  const title = (
+    <BlockTitle
+      key={name}
+      project={project}
+      folder={folder}
+      name={name}
+      path={path}
+      renaming={renaming}
+      onRenaming={setRenaming}
+    />
+  );
   const menu = (
     <>
       <HeadMenu label={`The ${what}`} title={does} entries={entries} />
@@ -84,7 +139,15 @@ export function useBlockHead(project: string, folder: string, name: string, draf
 }
 
 // The menu at the end of the actions of a screen (title: what it does)
-export function HeadMenu({ label, title, entries }: { label: string; title: string; entries: MenuEntry[] }) {
+export function HeadMenu({
+  label,
+  title,
+  entries,
+}: {
+  label: string;
+  title: string;
+  entries: MenuEntry[];
+}) {
   return (
     <DropMenu
       label={label}
@@ -116,10 +179,24 @@ function BlockTitle({
   onRenaming: (renaming: boolean) => void;
 }) {
   const what = inSentence(kindOf(folder));
-  if (renaming) return <TitleInput project={project} folder={folder} name={name} path={path} onDone={() => onRenaming(false)} />;
+  if (renaming)
+    return (
+      <TitleInput
+        project={project}
+        folder={folder}
+        name={name}
+        path={path}
+        onDone={() => onRenaming(false)}
+      />
+    );
   return (
     <h1 className="block-title">
-      <span role="presentation" className="block-title-box" title={`Rename the ${what}`} onClick={() => onRenaming(true)}>
+      <span
+        role="presentation"
+        className="block-title-box"
+        title={`Rename the ${what}`}
+        onClick={() => onRenaming(true)}
+      >
         <span className="block-title-text">{name}</span>
       </span>
     </h1>
@@ -156,7 +233,14 @@ function TitleInput(props: RenameProps) {
 export function NameInput(props: RenameProps) {
   const { error, inputProps } = useRenaming(props);
   return (
-    <Tooltip label={error} opened={error !== null} position="top-start" multiline maw={360} classNames={{ tooltip: 'problem-tip' }}>
+    <Tooltip
+      label={error}
+      opened={error !== null}
+      position="top-start"
+      multiline
+      maw={360}
+      classNames={{ tooltip: 'problem-tip' }}
+    >
       <input className="name-input-row" data-error={error !== null || undefined} {...inputProps} />
     </Tooltip>
   );
@@ -246,7 +330,8 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const what = inSentence(kindOf(folder));
   // (of a fit: its runs, by their folders, which it asks about)
   const allRuns = useProject(project).data?.runs ?? [];
-  const runs = folder === 'setups' ? allRuns.filter((run) => run.setup === name).map((run) => run.path) : [];
+  const runs =
+    folder === 'setups' ? allRuns.filter((run) => run.setup === name).map((run) => run.path) : [];
   const comparing = useComparing(project, runs);
   const deleteWith = (gone: string[]) =>
     remove.mutate(
@@ -271,7 +356,14 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
         {named.length > 0 && (
           <>
             <p>Used by {countsText(named)}:</p>
-            <DialogList label="What uses it" items={named.map((block) => ({ key: `${block.folder}/${block.name}`, name: block.name, note: isMixed && inSentence(kindOf(block.folder)) }))} />
+            <DialogList
+              label="What uses it"
+              items={named.map((block) => ({
+                key: `${block.folder}/${block.name}`,
+                name: block.name,
+                note: isMixed && inSentence(kindOf(block.folder)),
+              }))}
+            />
           </>
         )}
         {folder === 'datasets' && <p>Its data files stay in the project.</p>}
@@ -289,7 +381,11 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
               Delete, keep runs
             </Button>
           )}
-          <Button kind="danger" disabled={references.isPending || remove.isPending} onClick={() => deleteWith(runs)}>
+          <Button
+            kind="danger"
+            disabled={references.isPending || remove.isPending}
+            onClick={() => deleteWith(runs)}
+          >
             {runs.length > 0 ? 'Delete with runs' : 'Delete'}
           </Button>
         </div>

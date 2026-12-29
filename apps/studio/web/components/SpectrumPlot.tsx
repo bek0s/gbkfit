@@ -105,9 +105,11 @@ export function SpectrumPlot({
   const [x0, x1] = [Math.min(...shownXs) - half, Math.max(...shownXs) + half];
   const [y0, y1] = limits !== null && limits[1] > limits[0] ? limits : valueRange(values, window);
   const X = (x: number) => ((x - x0) / (x1 - x0 || 1)) * plotWidth;
-  const Y = (y: number) => plotHeight * (1 - FOOTROOM - (1 - HEADROOM - FOOTROOM) * ((y - y0) / (y1 - y0 || 1)));
+  const Y = (y: number) =>
+    plotHeight * (1 - FOOTROOM - (1 - HEADROOM - FOOTROOM) * ((y - y0) / (y1 - y0 || 1)));
   // The edges of a channel, halfway to its neighbours, on the plot
-  const edge = (i: number, side: -1 | 1) => Math.min(plotWidth, Math.max(0, X(xs[i] + (side * step) / 2)));
+  const edge = (i: number, side: -1 | 1) =>
+    Math.min(plotWidth, Math.max(0, X(xs[i] + (side * step) / 2)));
   // (each channel a step from edge to edge; a channel without a value
   // breaks the line)
   const lines: string[] = [];
@@ -148,7 +150,12 @@ export function SpectrumPlot({
   const valueTicks = ticks(y0, y1, Math.min(6, Math.max(2, Math.floor(plotHeight / 36))));
   const axisTicks = ticks(x0, x1, Math.max(2, Math.floor(plotWidth / 60)));
   const shown = dragged ?? band;
-  const [left, right] = shown ? [Math.min(edge(shown[0], -1), edge(shown[1], 1)), Math.max(edge(shown[0], -1), edge(shown[1], 1))] : [0, 0];
+  const [left, right] = shown
+    ? [
+        Math.min(edge(shown[0], -1), edge(shown[1], 1)),
+        Math.max(edge(shown[0], -1), edge(shown[1], 1)),
+      ]
+    : [0, 0];
   return (
     <div className="spectrum" ref={place}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the arrow keys step through its channels */}
@@ -179,7 +186,8 @@ export function SpectrumPlot({
           // (the band to where the pointer is let go: the last drawn may
           // lag behind it)
           const now = channelAt(event.clientX);
-          if (dragged !== null) onBand?.([Math.min(start.channel, now), Math.max(start.channel, now)]);
+          if (dragged !== null)
+            onBand?.([Math.min(start.channel, now), Math.max(start.channel, now)]);
           else onPick?.(now);
           setDragged(null);
         }}
@@ -198,7 +206,13 @@ export function SpectrumPlot({
         {shown && (
           <>
             <rect className="out" x={0} y={0} width={Math.max(0, left)} height={plotHeight} />
-            <rect className="out" x={right} y={0} width={Math.max(0, plotWidth - right)} height={plotHeight} />
+            <rect
+              className="out"
+              x={right}
+              y={0}
+              width={Math.max(0, plotWidth - right)}
+              height={plotHeight}
+            />
           </>
         )}
         {marked &&
@@ -207,14 +221,25 @@ export function SpectrumPlot({
           ))}
         {valueTicks.map((value) => (
           <g key={value}>
-            <line className={zero && value === 0 ? 'zero' : 'grid'} x1={0} x2={plotWidth} y1={Y(value)} y2={Y(value)} />
+            <line
+              className={zero && value === 0 ? 'zero' : 'grid'}
+              x1={0}
+              x2={plotWidth}
+              y1={Y(value)}
+              y2={Y(value)}
+            />
             <text x={-6} y={Y(value) + 4} textAnchor="end">
               {tickText(value, valueTicks)}
             </text>
           </g>
         ))}
         {axisTicks.map((value) => (
-          <text key={value} x={X(value)} y={plotHeight + 15} textAnchor={X(value) < 12 ? 'start' : X(value) > plotWidth - 12 ? 'end' : 'middle'}>
+          <text
+            key={value}
+            x={X(value)}
+            y={plotHeight + 15}
+            textAnchor={X(value) < 12 ? 'start' : X(value) > plotWidth - 12 ? 'end' : 'middle'}
+          >
             {readable(value, 6)}
           </text>
         ))}
@@ -223,13 +248,21 @@ export function SpectrumPlot({
         </text>
         {width !== null && (
           <>
-            <line className="width" x1={X(xs[0] + width.from * step)} x2={X(xs[0] + width.to * step)} y1={Y(width.level)} y2={Y(width.level)} />
+            <line
+              className="width"
+              x1={X(xs[0] + width.from * step)}
+              x2={X(xs[0] + width.to * step)}
+              y1={Y(width.level)}
+              y2={Y(width.level)}
+            />
             <text x={X(xs[0] + width.to * step) + 10} y={Y(width.level) - 5}>
               {width.label}
             </text>
           </>
         )}
-        {channel !== null && inWindow(channel) && <line className="now" x1={X(xs[channel])} x2={X(xs[channel])} y1={0} y2={plotHeight} />}
+        {channel !== null && inWindow(channel) && (
+          <line className="now" x1={X(xs[channel])} x2={X(xs[channel])} y1={0} y2={plotHeight} />
+        )}
         <clipPath id={clip}>
           <rect x={0} y={0} width={plotWidth} height={plotHeight} />
         </clipPath>
@@ -237,7 +270,12 @@ export function SpectrumPlot({
           {lines.map((points, i) => (
             <polyline key={i} points={points} />
           ))}
-          {curve && <polyline className="curve" points={curve.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')} />}
+          {curve && (
+            <polyline
+              className="curve"
+              points={curve.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')}
+            />
+          )}
         </g>
       </svg>
       {onScrub &&
@@ -246,7 +284,11 @@ export function SpectrumPlot({
           <Grip
             left={X(xs[channel])}
             height={plotHeight}
-            text={spectral ? `${readable(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
+            text={
+              spectral
+                ? `${readable(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}`
+                : `channel ${channel}`
+            }
             onAt={(clientX) => {
               const now = channelAt(clientX);
               if (now !== channel) onScrub(now);
@@ -264,7 +306,14 @@ export function SpectrumPlot({
             {channel < i0 ? '‹' : '›'}
           </button>
         ))}
-      {opened && <PointMenu at={opened.at} entries={opened.entries} label="The spectrum" onClose={() => setOpened(null)} />}
+      {opened && (
+        <PointMenu
+          at={opened.at}
+          entries={opened.entries}
+          label="The spectrum"
+          onClose={() => setOpened(null)}
+        />
+      )}
       {children}
     </div>
   );
@@ -272,7 +321,17 @@ export function SpectrumPlot({
 
 // The grip of the line of the channel shown, at its top, which a drag moves
 // (to where the pointer is on the screen), a bubble then naming the channel
-export function Grip({ left, height, text, onAt }: { left: number; height: number; text: string; onAt: (clientX: number) => void }) {
+export function Grip({
+  left,
+  height,
+  text,
+  onAt,
+}: {
+  left: number;
+  height: number;
+  text: string;
+  onAt: (clientX: number) => void;
+}) {
   const [dragged, setDragged] = useState(false);
   return (
     <span
@@ -296,7 +355,10 @@ export function Grip({ left, height, text, onAt }: { left: number; height: numbe
 
 // The range of the values of the channels of a window of a spectrum (all of
 // them by default), with 0 in it ((0, 1) if none has a value)
-export function valueRange(values: (number | null)[], window: [number, number] | null = null): [number, number] {
+export function valueRange(
+  values: (number | null)[],
+  window: [number, number] | null = null,
+): [number, number] {
   const [i0, i1] = window ?? [0, values.length - 1];
   const finite = values.slice(i0, i1 + 1).filter((v): v is number => v !== null);
   return finite.length ? [Math.min(0, ...finite), Math.max(...finite)] : [0, 1];

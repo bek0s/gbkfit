@@ -39,7 +39,12 @@ export function itemsOf(setup: Options, section: Section): Item[] {
   const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
   return list.map((item): Item => {
     if (typeof item === 'string') return { name: null, piece: item, options: null };
-    if (isObject(item) && typeof item.use === 'string') return { name: typeof item.name === 'string' ? item.name : null, piece: item.use, options: null };
+    if (isObject(item) && typeof item.use === 'string')
+      return {
+        name: typeof item.name === 'string' ? item.name : null,
+        piece: item.use,
+        options: null,
+      };
     const options = isObject(item) ? item : {};
     return { name: typeof options.name === 'string' ? options.name : null, piece: null, options };
   });
@@ -51,15 +56,32 @@ export const IN_PLACE = 'written in the fit';
 export const itemLabel = (item: Item) => item.name ?? item.piece ?? IN_PLACE;
 
 // Whether an item has another name in the fit than its piece
-export const isRenamed = (item: Item) => item.name !== null && item.piece !== null && item.name !== item.piece;
+export const isRenamed = (item: Item) =>
+  item.name !== null && item.piece !== null && item.name !== item.piece;
 
 // What the items of a fit and its datasets are called, by their paths
 export function placesOf(setup: Options): Place[] {
-  const kinds: [Section, string][] = [['galaxies', 'galaxy'], ['lenses', 'lens'], ['observations', 'observation']];
-  const items = kinds.flatMap(([section, kind]) => itemsOf(setup, section).map((item, i) => ({ path: [section, i], label: `The ${kind} ${itemLabel(item)}` })));
+  const kinds: [Section, string][] = [
+    ['galaxies', 'galaxy'],
+    ['lenses', 'lens'],
+    ['observations', 'observation'],
+  ];
+  const items = kinds.flatMap(([section, kind]) =>
+    itemsOf(setup, section).map((item, i) => ({
+      path: [section, i],
+      label: `The ${kind} ${itemLabel(item)}`,
+    })),
+  );
   const datasets = itemsOf(setup, 'observations').flatMap((_, i) => {
     const dataset = datasetOf(setup, i);
-    return dataset === null ? [] : [{ path: ['datasets', i], label: `The dataset ${typeof dataset === 'string' ? dataset : IN_PLACE}` }];
+    return dataset === null
+      ? []
+      : [
+          {
+            path: ['datasets', i],
+            label: `The dataset ${typeof dataset === 'string' ? dataset : IN_PLACE}`,
+          },
+        ];
   });
   return [...items, ...datasets];
 }
@@ -77,7 +99,9 @@ function itemLayer(item: Item): unknown {
 
 // The galaxies and lenses of a setup that are pieces
 function pieceItems(setup: Options): Item[] {
-  return (['galaxies', 'lenses'] as const).flatMap((section) => itemsOf(setup, section)).filter((item) => item.piece !== null);
+  return (['galaxies', 'lenses'] as const)
+    .flatMap((section) => itemsOf(setup, section))
+    .filter((item) => item.piece !== null);
 }
 
 function layersOf(setup: Options): unknown[] {
@@ -94,7 +118,10 @@ function isOwn(layer: unknown): layer is Options {
 // layer, not a list (e.g. of a fit written by hand), stays so while it is
 // the only one
 function withLayers(setup: Options, layers: unknown[]): Options {
-  return { ...setup, params: isObject(setup.params) && layers.length === 1 && isOwn(layers[0]) ? layers[0] : layers };
+  return {
+    ...setup,
+    params: isObject(setup.params) && layers.length === 1 && isOwn(layers[0]) ? layers[0] : layers,
+  };
 }
 
 export function ownProperties(setup: Options): Options {
@@ -145,11 +172,19 @@ export function withOwnProperty(setup: Options, key: string, property: unknown):
 // value solved from the data, each by its solve (see the server's
 // SetupParamInfo), written in the fit's own layer; and without the solves
 // of the scales it no longer has. Given its parameters, as it is.
-export function withSolves(setup: Options, params: { name: string; properties: Options; solve: Options | null }[]): Options {
+export function withSolves(
+  setup: Options,
+  params: { name: string; properties: Options; solve: Options | null }[],
+): Options {
   const own = ownProperties(setup);
   const unset = params.filter((p) => needsSolve(p) && !(p.name in own));
-  const gone = leftoverKeys(setup, params).filter((key) => key.endsWith('_flux_scale') && isObject(own[key]) && 'solve' in own[key]);
-  const solved = unset.reduce((next, p) => withOwnProperty(next, p.name, { solve: p.solve }), setup);
+  const gone = leftoverKeys(setup, params).filter(
+    (key) => key.endsWith('_flux_scale') && isObject(own[key]) && 'solve' in own[key],
+  );
+  const solved = unset.reduce(
+    (next, p) => withOwnProperty(next, p.name, { solve: p.solve }),
+    setup,
+  );
   return gone.reduce((next, key) => withOwnProperty(next, key, undefined), solved);
 }
 
@@ -164,12 +199,24 @@ export function needsSolve(param: { properties: Options; solve: Options | null }
 // without saved values (see valued) has its layer too, for the fit to have
 // them once they are saved; but not one that the setup had without it: a
 // fit written by hand can give all the values itself.
-export function withItems(setup: Options, section: Section, items: Item[], valued: Set<string>): Options {
+export function withItems(
+  setup: Options,
+  section: Section,
+  items: Item[],
+  valued: Set<string>,
+): Options {
   const next = { ...setup, [section]: items.map(itemValue) };
   const layers = layersOf(setup).map((layer) => JSON.stringify(layer));
-  const before = pieceItems(setup).map((item) => ({ piece: item.piece!, layer: JSON.stringify(itemLayer(item)) }));
-  const without = before.filter(({ piece, layer }) => !valued.has(piece) && !layers.includes(layer)).map(({ piece }) => piece);
-  const laid = pieceItems(next).filter((item) => !without.includes(item.piece!)).map(itemLayer);
+  const before = pieceItems(setup).map((item) => ({
+    piece: item.piece!,
+    layer: JSON.stringify(itemLayer(item)),
+  }));
+  const without = before
+    .filter(({ piece, layer }) => !valued.has(piece) && !layers.includes(layer))
+    .map(({ piece }) => piece);
+  const laid = pieceItems(next)
+    .filter((item) => !without.includes(item.piece!))
+    .map(itemLayer);
   const kept = layersOf(setup).filter((_, i) => !before.some(({ layer }) => layer === layers[i]));
   return withLayers(next, [...laid, ...kept]);
 }
@@ -178,23 +225,43 @@ export function withItems(setup: Options, section: Section, items: Item[], value
 // written by hand can leave it out, and give all the values itself)
 export function layeredPieces(setup: Options): Set<string> {
   const layers = layersOf(setup).map((layer) => JSON.stringify(layer));
-  return new Set(pieceItems(setup).flatMap((item) => (layers.includes(JSON.stringify(itemLayer(item))) ? [item.piece!] : [])));
+  return new Set(
+    pieceItems(setup).flatMap((item) =>
+      layers.includes(JSON.stringify(itemLayer(item))) ? [item.piece!] : [],
+    ),
+  );
 }
 
 // The setup with an item of a section renamed (or named, from none), and
 // what names it: the layers of its values, the keys of the fit's own
 // layer of its parameters and the ties to them (their prefix, given the
 // names of its parameters before), and the depth order
-export function withItemName(setup: Options, section: Section, index: number, name: string | null, parameters: string[], valued: Set<string>): Options {
+export function withItemName(
+  setup: Options,
+  section: Section,
+  index: number,
+  name: string | null,
+  parameters: string[],
+  valued: Set<string>,
+): Options {
   const items = itemsOf(setup, section);
   const old = items[index].name;
   const prefix = (n: string | null) => (n === null ? '' : `${n}_`);
-  items[index] = { ...items[index], name, options: items[index].options && { ...items[index].options, name: name ?? undefined } };
+  items[index] = {
+    ...items[index],
+    name,
+    options: items[index].options && { ...items[index].options, name: name ?? undefined },
+  };
   let next = withItems(setup, section, items, valued);
-  const renamed = (text: string) => (parameters.includes(keyName(text)) ? prefix(name) + text.slice(prefix(old).length) : text);
+  const renamed = (text: string) =>
+    parameters.includes(keyName(text)) ? prefix(name) + text.slice(prefix(old).length) : text;
   for (const [key, property] of Object.entries(ownProperties(next))) {
     const own = typeof property === 'string' ? withNames(property, renamed) : property;
-    next = withOwnProperty(renamed(key) === key ? next : withOwnProperty(next, key, undefined), renamed(key), own);
+    next = withOwnProperty(
+      renamed(key) === key ? next : withOwnProperty(next, key, undefined),
+      renamed(key),
+      own,
+    );
   }
   if (section === 'galaxies' && old !== null) next = withDepthRenamed(next, old, name);
   if (section === 'galaxies') next = withSeenRenamed(next, old, name);
@@ -205,16 +272,30 @@ export function withItemName(setup: Options, section: Section, index: number, na
 // the fit's own layer of its parameters (given their names), and of a
 // galaxy, its place in the depth order and what the observations see of
 // it (one that saw nothing else sees everything)
-export function withoutItem(setup: Options, section: Section, index: number, parameters: string[], valued: Set<string>): Options {
+export function withoutItem(
+  setup: Options,
+  section: Section,
+  index: number,
+  parameters: string[],
+  valued: Set<string>,
+): Options {
   const items = itemsOf(setup, section);
   const old = items[index].name;
-  let next = withItems(setup, section, items.filter((_, i) => i !== index), valued);
+  let next = withItems(
+    setup,
+    section,
+    items.filter((_, i) => i !== index),
+    valued,
+  );
   for (const key of Object.keys(ownProperties(next))) {
     if (parameters.includes(keyName(key))) next = withOwnProperty(next, key, undefined);
   }
   if (section === 'galaxies' && old !== null) {
     const others = (names: string[]) => names.filter((entry) => entry.split('.', 1)[0] !== old);
-    next = withSeens(withDepthRenamed(next, old, null), seensOf(next).map((names) => (names && others(names).length ? others(names) : null)));
+    next = withSeens(
+      withDepthRenamed(next, old, null),
+      seensOf(next).map((names) => (names && others(names).length ? others(names) : null)),
+    );
   }
   return next;
 }
@@ -225,7 +306,8 @@ export function withoutItem(setup: Options, section: Section, index: number, par
 // none is no order
 function withDepthRenamed(setup: Options, old: string, name: string | null): Options {
   if (!Array.isArray(setup.depth_order)) return setup;
-  const renamed = (names: unknown[]) => names.flatMap((n) => (n !== old ? [n] : name === null ? [] : [name]));
+  const renamed = (names: unknown[]) =>
+    names.flatMap((n) => (n !== old ? [n] : name === null ? [] : [name]));
   const order = setup.depth_order.flatMap((item) => {
     const group = isObject(item) ? Object.entries(item) : [];
     if (group.length !== 1 || !Array.isArray(group[0][1])) return renamed([item]);
@@ -244,7 +326,9 @@ export function depthText(order: unknown[]): string {
   return order
     .map((item) => {
       const group = isObject(item) ? Object.entries(item) : [];
-      return group.length === 1 && Array.isArray(group[0][1]) ? `${group[0][0]} (${group[0][1].join(', ')})` : String(item);
+      return group.length === 1 && Array.isArray(group[0][1])
+        ? `${group[0][0]} (${group[0][1].join(', ')})`
+        : String(item);
     })
     .join(' › ');
 }
@@ -262,7 +346,10 @@ function withSeenRenamed(setup: Options, old: string | null, name: string | null
     return entry !== old ? entry : name;
   };
   const renamed = (names: string[]) => names.map(rename).filter((entry) => entry !== null);
-  return withSeens(setup, seensOf(setup).map((names) => (names && renamed(names).length ? renamed(names) : null)));
+  return withSeens(
+    setup,
+    seensOf(setup).map((names) => (names && renamed(names).length ? renamed(names) : null)),
+  );
 }
 
 // The section datasets: the data of the observations, by position (a
@@ -312,7 +399,9 @@ export function withDatasetsSwapped(setup: Options, first: number, second: numbe
 function seensOf(setup: Options): (string[] | null)[] {
   const value = setup.seen;
   if (!Array.isArray(value)) return [];
-  return value.map((item) => (typeof item === 'string' ? [item] : Array.isArray(item) ? item.map(String) : null));
+  return value.map((item) =>
+    typeof item === 'string' ? [item] : Array.isArray(item) ? item.map(String) : null,
+  );
 }
 
 // What the observation at an index sees (null: everything)
@@ -346,8 +435,16 @@ export function withSeen(setup: Options, index: number, names: string[] | null):
 // everything
 export function withObservation(setup: Options, piece: string, valued: Set<string>): Options {
   const items = itemsOf(setup, 'observations');
-  const next = withItems(setup, 'observations', [...items, { name: null, piece, options: null }], valued);
-  return withSeens(withDatasets(next, datasetsFor(setup, items.length + 1)), seensFor(setup, items.length + 1));
+  const next = withItems(
+    setup,
+    'observations',
+    [...items, { name: null, piece, options: null }],
+    valued,
+  );
+  return withSeens(
+    withDatasets(next, datasetsFor(setup, items.length + 1)),
+    seensFor(setup, items.length + 1),
+  );
 }
 
 // The setup with what a value that the data have and the model has not
@@ -356,21 +453,34 @@ export function withObservation(setup: Options, piece: string, valued: Set<strin
 const MISSING_RESIDUAL = 3;
 
 export function withMissingResidual(setup: Options): Options {
-  return setup.likelihoods === undefined ? { ...setup, likelihoods: { type: 'gauss', missing_residual: MISSING_RESIDUAL } } : setup;
+  return setup.likelihoods === undefined
+    ? { ...setup, likelihoods: { type: 'gauss', missing_residual: MISSING_RESIDUAL } }
+    : setup;
 }
 
 // The setup without the observation at an index, and without its data
 // and what it sees
 export function withoutObservation(setup: Options, index: number, valued: Set<string>): Options {
   const items = itemsOf(setup, 'observations');
-  const next = withItems(setup, 'observations', items.filter((_, i) => i !== index), valued);
-  const kept = <T,>(list: T[]) => list.filter((_, i) => i !== index);
-  return withSeens(withDatasets(next, kept(datasetsFor(setup, items.length))), kept(seensFor(setup, items.length)));
+  const next = withItems(
+    setup,
+    'observations',
+    items.filter((_, i) => i !== index),
+    valued,
+  );
+  const kept = <T>(list: T[]) => list.filter((_, i) => i !== index);
+  return withSeens(
+    withDatasets(next, kept(datasetsFor(setup, items.length))),
+    kept(seensFor(setup, items.length)),
+  );
 }
 
 // What gives a parameter its properties, for people: the fit's own layer
 // (the setup itself), the values of a piece, or none (null)
-export function sourceOf(source: string | null | undefined, setupFile: string): { label: string; own: boolean } | null {
+export function sourceOf(
+  source: string | null | undefined,
+  setupFile: string,
+): { label: string; own: boolean } | null {
   if (!source) return null;
   if (source === setupFile) return { label: 'this fit', own: true };
   const match = /^params\/(.+)\.(yaml|json)$/.exec(source);
@@ -382,16 +492,20 @@ export function sourceOf(source: string | null | undefined, setupFile: string): 
 // properties of every parameter in one layer, e.g. at its best fit), in the
 // fit's own layer; not a tie to a parameter that it has not
 export function withValuesOf(setup: Options, names: string[], recipe: Options): Options {
-  const given = isObject(recipe.params) && isObject(recipe.params.properties) ? recipe.params.properties : {};
+  const given =
+    isObject(recipe.params) && isObject(recipe.params.properties) ? recipe.params.properties : {};
   const ofRun = new Set(Object.keys(given).map(keyName));
   const has = (name: string) => names.includes(keyName(name));
   const isKnown = (property: unknown) => {
     let known = true;
-    if (typeof property === 'string') withNames(property, (name) => ((known &&= has(name) || !ofRun.has(keyName(name))), name));
+    if (typeof property === 'string')
+      withNames(property, (name) => ((known &&= has(name) || !ofRun.has(keyName(name))), name));
     return known;
   };
   const taken = Object.entries(given).filter(([key, property]) => has(key) && isKnown(property));
-  const before = Object.keys(ownProperties(setup)).filter((key) => taken.some(([other]) => keyName(other) === keyName(key)));
+  const before = Object.keys(ownProperties(setup)).filter((key) =>
+    taken.some(([other]) => keyName(other) === keyName(key)),
+  );
   const cleared = before.reduce((next, key) => withOwnProperty(next, key, undefined), setup);
   return taken.reduce((next, [key, property]) => withOwnProperty(next, key, property), cleared);
 }
@@ -399,10 +513,19 @@ export function withValuesOf(setup: Options, names: string[], recipe: Options): 
 // The setup with the fitter and the bootstrap of a run, as its recipe has
 // them (in place); a fitter of the project stays, if it is the same (shared:
 // its options)
-export function withFitterOf(setup: Options, recipe: Options, shared: Options | null | undefined): Options {
-  const isSame = typeof setup.fitter === 'string' && isObject(shared) && hashKey([shared]) === hashKey([recipe.fitter]);
+export function withFitterOf(
+  setup: Options,
+  recipe: Options,
+  shared: Options | null | undefined,
+): Options {
+  const isSame =
+    typeof setup.fitter === 'string' &&
+    isObject(shared) &&
+    hashKey([shared]) === hashKey([recipe.fitter]);
   const next = isSame || recipe.fitter === undefined ? setup : { ...setup, fitter: recipe.fitter };
-  return recipe.bootstrap == null ? withoutKey(next, 'bootstrap') : { ...next, bootstrap: recipe.bootstrap };
+  return recipe.bootstrap == null
+    ? withoutKey(next, 'bootstrap')
+    : { ...next, bootstrap: recipe.bootstrap };
 }
 
 // Options without one of them

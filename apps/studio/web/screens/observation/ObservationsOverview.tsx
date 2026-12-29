@@ -11,11 +11,33 @@
 // library finds them (of an observation, alone), all of them on hover. A
 // click on the head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
-import { blockPath, useBlockPath, useLsfView, useObservationDescription, usePartDescription, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
+import {
+  blockPath,
+  useBlockPath,
+  useLsfView,
+  useObservationDescription,
+  usePartDescription,
+  usePiece,
+  useProject,
+  usePsfView,
+  useSchema,
+} from '../../api/queries';
 import { inSentence, significant } from '../../components/format';
 import { isObject, titleOf, type Defs, type Options } from '../../components/schema';
 import { Tabs, ViewBar } from '../../components/ui/views';
-import { BlockLink, BlockRow, BlockTable, NoValue, problemsOf, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockLink,
+  BlockRow,
+  BlockTable,
+  NoValue,
+  problemsOf,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
 import { FROM_DATA } from '../../components/OptionRows';
@@ -65,23 +87,61 @@ export function ObservationsOverview() {
   const pieces = info?.pieces ?? {};
   const defs = useSchema().data?.$defs as Defs | undefined;
   if (project === null) return null;
-  const tab = TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
+  const tab =
+    TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   const folder = tab.key;
   const names = pieces[folder] ?? [];
   const modified = info?.modified[folder] ?? {};
   return (
     <section className="screen">
       <ViewBar>
-        <Tabs label="The blocks of the section" items={TABS.map(({ key, title, tip }) => ({ value: key, label: title, title: tip, count: (pieces[key] ?? []).length }))} value={folder} onChange={(next) => go(overviewOf(next))} />
+        <Tabs
+          label="The blocks of the section"
+          items={TABS.map(({ key, title, tip }) => ({
+            value: key,
+            label: title,
+            title: tip,
+            count: (pieces[key] ?? []).length,
+          }))}
+          value={folder}
+          onChange={(next) => go(overviewOf(next))}
+        />
       </ViewBar>
       {folder === 'observations' ? (
-        <BlockTable id="observations" columns={OBSERVATION_COLUMNS} names={names} none="No observations yet">
-          {(row) => <ObservationRow project={project} pieces={pieces} defs={defs} modified={modified[row.name] ?? null} {...row} />}
+        <BlockTable
+          id="observations"
+          columns={OBSERVATION_COLUMNS}
+          names={names}
+          none="No observations yet"
+        >
+          {(row) => (
+            <ObservationRow
+              project={project}
+              pieces={pieces}
+              defs={defs}
+              modified={modified[row.name] ?? null}
+              {...row}
+            />
+          )}
         </BlockTable>
       ) : (
         // (one table of each kind: its order and its rows its own)
-        <BlockTable key={folder} id={folder} columns={PART_COLUMNS[folder]} names={names} none={`No ${inSentence(tab.title)} yet`}>
-          {(row) => <PartRow project={project} folder={folder} defs={defs} modified={modified[row.name] ?? null} {...row} />}
+        <BlockTable
+          key={folder}
+          id={folder}
+          columns={PART_COLUMNS[folder]}
+          names={names}
+          none={`No ${inSentence(tab.title)} yet`}
+        >
+          {(row) => (
+            <PartRow
+              project={project}
+              folder={folder}
+              defs={defs}
+              modified={modified[row.name] ?? null}
+              {...row}
+            />
+          )}
         </BlockTable>
       )}
     </section>
@@ -112,7 +172,10 @@ function ObservationRow({
   // (the path of the block of the project a part names; null: none, or
   // given in place)
   const info = useProject(project).data;
-  const pathOf = (folder: string, value: unknown) => (typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? blockPath(project, info, folder, value) : null);
+  const pathOf = (folder: string, value: unknown) =>
+    typeof value === 'string' && (pieces[folder] ?? []).includes(value)
+      ? blockPath(project, info, folder, value)
+      : null;
 
   // (its PSF, LSF and noise: of the project, or given in place; its LSF at
   // the rest of the observation, which its widths of wavelength or
@@ -135,18 +198,40 @@ function ObservationRow({
   const pixelCount = pixels && pixels[0] * pixels[1];
   const channelCount = objectAt(options ?? {}, 'spectral').size;
   const channels = typeof channelCount === 'number' ? channelCount : null;
-  const psfText = partText(instrument.psf, psfOptions, psf, (type) => title('psf', type), pathOf('psfs', instrument.psf) !== null);
-  const lsfText = partText(instrument.lsf, lsfOptions, lsf, (type) => title('lsf', type), pathOf('lsfs', instrument.lsf) !== null);
+  const psfText = partText(
+    instrument.psf,
+    psfOptions,
+    psf,
+    (type) => title('psf', type),
+    pathOf('psfs', instrument.psf) !== null,
+  );
+  const lsfText = partText(
+    instrument.lsf,
+    lsfOptions,
+    lsf,
+    (type) => title('lsf', type),
+    pathOf('lsfs', instrument.lsf) !== null,
+  );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
   const described = useObservationDescription(project, options, [psfPiece, lsfPiece, noisePiece]);
   const problems = problemsOf({ ...described, data: described.data?.problems });
   // (a size that it has not: that of the data of a fit, or none)
-  const unsized = (key: string) => (described.data?.from_data.includes(key) ? <span className="ov-faint">{FROM_DATA}</span> : none);
+  const unsized = (key: string) =>
+    described.data?.from_data.includes(key) ? <span className="ov-faint">{FROM_DATA}</span> : none;
 
   // (what the row sorts by)
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
-    () => ({ name, kind: kindTitle, pixels: pixelCount, channels, psf: psf.value, lsf: lsf.value, noise: noiseText, modified: time }),
+    () => ({
+      name,
+      kind: kindTitle,
+      pixels: pixelCount,
+      channels,
+      psf: psf.value,
+      lsf: lsf.value,
+      noise: noiseText,
+      modified: time,
+    }),
     [name, kindTitle, pixelCount, channels, psf.value, lsf.value, noiseText, time],
   );
   useReportRow(name, row, onValues);
@@ -155,9 +240,26 @@ function ObservationRow({
       <td>{kindTitle ?? none}</td>
       <td className="ov-num">{pixels?.join(' × ') ?? unsized('size')}</td>
       <td className="ov-num">{channels ?? unsized('spectral')}</td>
-      <PartCell folder="psfs" value={instrument.psf} exists={pathOf('psfs', instrument.psf) !== null} text={psfText ?? none} tip={psf.error} />
-      <PartCell folder="lsfs" value={instrument.lsf} exists={pathOf('lsfs', instrument.lsf) !== null} text={lsfText ?? none} tip={lsf.error} />
-      <PartCell folder="noise" value={options?.noise} exists={pathOf('noise', options?.noise) !== null} text={noiseText ?? none} />
+      <PartCell
+        folder="psfs"
+        value={instrument.psf}
+        exists={pathOf('psfs', instrument.psf) !== null}
+        text={psfText ?? none}
+        tip={psf.error}
+      />
+      <PartCell
+        folder="lsfs"
+        value={instrument.lsf}
+        exists={pathOf('lsfs', instrument.lsf) !== null}
+        text={lsfText ?? none}
+        tip={lsf.error}
+      />
+      <PartCell
+        folder="noise"
+        value={options?.noise}
+        exists={pathOf('noise', options?.noise) !== null}
+        text={noiseText ?? none}
+      />
       <TimeCell time={modified} />
     </BlockRow>
   );
@@ -166,7 +268,19 @@ function ObservationRow({
 // A PSF, LSF or noise of an observation: what it is in a few words, and,
 // if it is shared, a link to its block
 // (of one it names that the project does not have, the name alone)
-function PartCell({ folder, value, exists, text, tip }: { folder: string; value: unknown; exists: boolean; text: ReactNode; tip?: string | null }) {
+function PartCell({
+  folder,
+  value,
+  exists,
+  text,
+  tip,
+}: {
+  folder: string;
+  value: unknown;
+  exists: boolean;
+  text: ReactNode;
+  tip?: string | null;
+}) {
   return (
     <td title={tip ?? undefined}>
       <span className="ov-given">
@@ -181,7 +295,13 @@ function PartCell({ folder, value, exists, text, tip }: { folder: string; value:
 // (e.g. 'Gaussian 3.53″'), of its options (of the project, if it has the
 // block it names, or in place); '…' while they are read, none if it has
 // none or they cannot be
-function partText(value: unknown, options: Options | undefined, size: Size, titleOf: (type: unknown) => string, exists: boolean): ReactNode | null {
+function partText(
+  value: unknown,
+  options: Options | undefined,
+  size: Size,
+  titleOf: (type: unknown) => string,
+  exists: boolean,
+): ReactNode | null {
   if (value == null || (typeof value === 'string' && !exists)) return null;
   if (options === undefined) return <NoValue reading />;
   return `${titleOf(options.type)}${size.text ? ` ${size.text}` : ''}`;
@@ -191,7 +311,20 @@ function partText(value: unknown, options: Options | undefined, size: Size, titl
 // The shared parts: PSFs, LSFs and noise
 
 // (modified: when its file last changed, ISO 8601; null: not known)
-function PartRow({ project, folder, name, defs, modified, focus, onValues }: { project: string; folder: Exclude<Folder, 'observations'>; defs: Defs | undefined; modified: string | null } & TableRow) {
+function PartRow({
+  project,
+  folder,
+  name,
+  defs,
+  modified,
+  focus,
+  onValues,
+}: {
+  project: string;
+  folder: Exclude<Folder, 'observations'>;
+  defs: Defs | undefined;
+  modified: string | null;
+} & TableRow) {
   const options = optionsOf(usePiece(useBlockPath(project, folder, name)).data);
   const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
   // (of an LSF, as its widths give it: at no rest, which those of
@@ -201,9 +334,13 @@ function PartRow({ project, folder, name, defs, modified, focus, onValues }: { p
   const none = <NoValue reading={options === undefined} />;
   const described = usePartDescription(project, family, options);
   const problems = problemsOf({ ...described, data: described.data?.problems });
-  const kindTitle = options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
+  const kindTitle =
+    options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
   const time = timeOf(modified);
-  const row = useMemo<RowValues>(() => ({ name, kind: kindTitle, size: size.value, modified: time }), [name, kindTitle, size.value, time]);
+  const row = useMemo<RowValues>(
+    () => ({ name, kind: kindTitle, size: size.value, modified: time }),
+    [name, kindTitle, size.value, time],
+  );
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
@@ -233,21 +370,38 @@ interface Size {
 // (arcsec: one number if round, else its axes; it sorts by the FWHM of
 // its area); of an LSF, its FWHM in the unit of its axis (at a rest, if
 // given)
-function usePartSize(project: string, family: 'psf' | 'lsf' | null, options: Options | undefined, rest: string | null): Size {
+function usePartSize(
+  project: string,
+  family: 'psf' | 'lsf' | null,
+  options: Options | undefined,
+  rest: string | null,
+): Size {
   const drawable = options !== undefined && typeof options.type === 'string';
   const psf = usePsfView(project, options ?? {}, null, drawable && family === 'psf');
-  const lsf = useLsfView(project, options ?? {}, { step: null, rest, unit: null, channel: null }, drawable && family === 'lsf');
+  const lsf = useLsfView(
+    project,
+    options ?? {},
+    { step: null, rest, unit: null, channel: null },
+    drawable && family === 'lsf',
+  );
   if (family === 'psf' && drawable) {
     const [major, minor] = psf.data?.axes ?? [];
     if (typeof major === 'number' && typeof minor === 'number') {
       const round = Math.abs(major - minor) <= 0.01 * major;
-      return { text: round ? `${significant(major, 3)}″` : `${significant(major, 3)}″ × ${significant(minor, 3)}″`, value: Math.sqrt(major * minor), error: null };
+      return {
+        text: round
+          ? `${significant(major, 3)}″`
+          : `${significant(major, 3)}″ × ${significant(minor, 3)}″`,
+        value: Math.sqrt(major * minor),
+        error: null,
+      };
     }
     return { text: null, value: null, error: psf.error?.message ?? null };
   }
   if (family === 'lsf' && drawable) {
     const fwhm = lsf.data?.fwhm;
-    if (typeof fwhm === 'number') return { text: `${significant(fwhm, 3)} ${lsf.data?.unit}`, value: fwhm, error: null };
+    if (typeof fwhm === 'number')
+      return { text: `${significant(fwhm, 3)} ${lsf.data?.unit}`, value: fwhm, error: null };
     return { text: null, value: null, error: lsf.error?.message ?? null };
   }
   return NO_SIZE;
@@ -258,7 +412,8 @@ const NO_SIZE: Size = { text: null, value: null, error: null };
 // The level of a noise of its options: the dispersion it is of, or that it
 // is of an error map
 function noiseLevel(options: Options | undefined): Size {
-  if (typeof options?.rms === 'number') return { text: significant(options.rms, 3), value: options.rms, error: null };
+  if (typeof options?.rms === 'number')
+    return { text: significant(options.rms, 3), value: options.rms, error: null };
   if (options?.error != null) return { text: 'error map', value: null, error: null };
   return NO_SIZE;
 }

@@ -12,9 +12,23 @@ import { DropMenu, type MenuEntry } from './overlays';
 
 // (isStale: whether what it draws is of before an error, and dimmed; of a
 // part of it alone, data-stale on the element of the part)
-export function Picture({ label, className, isStale, children }: { label: string; className?: string; isStale?: boolean; children: ReactNode }) {
+export function Picture({
+  label,
+  className,
+  isStale,
+  children,
+}: {
+  label: string;
+  className?: string;
+  isStale?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className={['picture', className].filter(Boolean).join(' ')} aria-label={label} data-stale={isStale || undefined}>
+    <section
+      className={['picture', className].filter(Boolean).join(' ')}
+      aria-label={label}
+      data-stale={isStale || undefined}
+    >
       {children}
     </section>
   );
@@ -61,7 +75,11 @@ export function Tabs<T extends string>({
   const list = useRef<HTMLDivElement>(null);
   const step = (by: number) => {
     const buttons = [...list.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-    const next = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length];
+    const next =
+      buttons[
+        (buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) %
+          buttons.length
+      ];
     next?.focus();
     next?.click();
   };
@@ -81,7 +99,17 @@ export function Tabs<T extends string>({
       }}
     >
       {items.map((item) => (
-        <button key={item.value} type="button" role="tab" className="tab" aria-selected={item.value === value} tabIndex={item.value === inTabOrder ? 0 : -1} title={item.title} disabled={item.disabled} onClick={() => onChange(item.value)}>
+        <button
+          key={item.value}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={item.value === value}
+          tabIndex={item.value === inTabOrder ? 0 : -1}
+          title={item.title}
+          disabled={item.disabled}
+          onClick={() => onChange(item.value)}
+        >
           <TabText text={item.label} />
           {item.count !== undefined && <small>{item.count}</small>}
         </button>
@@ -160,20 +188,37 @@ export function ViewTabs<T extends string>({
   return (
     <ViewBar>
       <div className="view-tabs" ref={bar}>
-        {items.length > 0 && <Tabs items={items.slice(0, fitting)} value={shown} onChange={onChange} label={label} />}
+        {items.length > 0 && (
+          <Tabs items={items.slice(0, fitting)} value={shown} onChange={onChange} label={label} />
+        )}
         {rest.length > 0 && (
           <MoreTab
             label={`More of ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
-            entries={rest.map(({ value: each, label: name, title, description, disabled }) => ({ label: name, description: description ?? title, disabled, current: each === shown, onClick: () => onChange(each) }))}
+            entries={rest.map(({ value: each, label: name, title, description, disabled }) => ({
+              label: name,
+              description: description ?? title,
+              disabled,
+              current: each === shown,
+              onClick: () => onChange(each),
+            }))}
           />
         )}
-        {texts.length > 0 && <Tabs items={texts.map(({ key, title }) => ({ value: key, label: title }))} value={text} onChange={(key) => onText?.(key)} label="Its texts" />}
+        {texts.length > 0 && (
+          <Tabs
+            items={texts.map(({ key, title }) => ({ value: key, label: title }))}
+            value={text}
+            onChange={(key) => onText?.(key)}
+            label="Its texts"
+          />
+        )}
         <div className="view-tabs-all" ref={all} aria-hidden="true">
-          {[...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)].map((name) => (
-            <span key={name} className="tab">
-              <TabText text={name} />
-            </span>
-          ))}
+          {[...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)].map(
+            (name) => (
+              <span key={name} className="tab">
+                <TabText text={name} />
+              </span>
+            ),
+          )}
         </div>
       </div>
     </ViewBar>
@@ -202,16 +247,49 @@ function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
 // A button of the tools of an icon, pressed while what it turns on is on;
 // its label is its tooltip, unless it has another (e.g. why it is off);
 // bad: what it does failed
-export function ToolButton({ label, title = label, pressed, bad, disabled, onClick, children }: { label: string; title?: string; pressed?: boolean; bad?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+export function ToolButton({
+  label,
+  title = label,
+  pressed,
+  bad,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  title?: string;
+  pressed?: boolean;
+  bad?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" className="tool-button" title={title} aria-label={label} aria-pressed={pressed} data-bad={bad || undefined} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className="tool-button"
+      title={title}
+      aria-label={label}
+      aria-pressed={pressed}
+      data-bad={bad || undefined}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
 }
 
 // A button of the tools of a word, framed
-export function TextTool({ title, onClick, children }: { title?: string; onClick: () => void; children: ReactNode }) {
+export function TextTool({
+  title,
+  onClick,
+  children,
+}: {
+  title?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button type="button" className="tool-text" title={title} onClick={onClick}>
       {children}
@@ -220,7 +298,17 @@ export function TextTool({ title, onClick, children }: { title?: string; onClick
 }
 
 // A button of the tools that opens a menu
-export function ToolMenu({ label, text, entries, width }: { label: string; text: string; entries: MenuEntry[]; width?: number }) {
+export function ToolMenu({
+  label,
+  text,
+  entries,
+  width,
+}: {
+  label: string;
+  text: string;
+  entries: MenuEntry[];
+  width?: number;
+}) {
   return (
     <DropMenu
       label={label}
@@ -245,7 +333,19 @@ const StepSign = ({ path }: { path: string }) => (
 
 // One of many in a row (e.g. a channel), with what steps to the one before
 // and the one after
-export function Stepper({ text, before, after, onBefore, onAfter }: { text: ReactNode; before: string; after: string; onBefore?: () => void; onAfter?: () => void }) {
+export function Stepper({
+  text,
+  before,
+  after,
+  onBefore,
+  onAfter,
+}: {
+  text: ReactNode;
+  before: string;
+  after: string;
+  onBefore?: () => void;
+  onAfter?: () => void;
+}) {
   return (
     <span className="stepper">
       <ToolButton label={before} disabled={!onBefore} onClick={() => onBefore?.()}>
@@ -261,7 +361,19 @@ export function Stepper({ text, before, after, onBefore, onAfter }: { text: Reac
 
 // The field that the maps show: how wide it is, what makes it wider and
 // narrower, and what shows all of it (each off if it does nothing)
-export function FieldTool({ text, whole = 'Show all of the field', onWider, onNarrower, onWhole }: { text: string; whole?: string; onWider?: () => void; onNarrower?: () => void; onWhole?: () => void }) {
+export function FieldTool({
+  text,
+  whole = 'Show all of the field',
+  onWider,
+  onNarrower,
+  onWhole,
+}: {
+  text: string;
+  whole?: string;
+  onWider?: () => void;
+  onNarrower?: () => void;
+  onWhole?: () => void;
+}) {
   return (
     <span className="field-tool">
       <span className="field-steps">

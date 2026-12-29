@@ -21,7 +21,11 @@ export interface FileSource {
 }
 
 // (title: that of the dialog, e.g. 'Choose data file')
-export function useFileSource(project: string, onFile: (path: string) => void, title = 'Choose file'): FileSource {
+export function useFileSource(
+  project: string,
+  onFile: (path: string) => void,
+  title = 'Choose file',
+): FileSource {
   const importing = useImportData(project);
   const [picking, setPicking] = useState(false);
   // The fraction of the file sent while uploading, and why it failed

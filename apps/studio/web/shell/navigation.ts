@@ -19,7 +19,9 @@ export type Screen =
 // The overview that lists the blocks of a folder
 export function overviewOf(folder: string): Screen {
   const key = sectionOfFolder(folder);
-  return sectionNamed(key).groups[0]?.folder === folder ? { kind: 'section', key } : { kind: 'section', key, folder };
+  return sectionNamed(key).groups[0]?.folder === folder
+    ? { kind: 'section', key }
+    : { kind: 'section', key, folder };
 }
 
 // The address of a screen of a project (null: with none open)
@@ -28,8 +30,10 @@ export function address(project: string | null, screen: Screen): string {
 }
 
 function screenAddress(screen: Screen): string {
-  if (screen.kind === 'block') return `block/${screen.folder}/${encodeURIComponent(screen.name)}${screen.run === undefined ? '' : `/run/${screen.run}`}`;
-  if (screen.kind === 'section') return `section/${screen.key}${screen.folder === undefined ? '' : `/${screen.folder}`}`;
+  if (screen.kind === 'block')
+    return `block/${screen.folder}/${encodeURIComponent(screen.name)}${screen.run === undefined ? '' : `/run/${screen.run}`}`;
+  if (screen.kind === 'section')
+    return `section/${screen.key}${screen.folder === undefined ? '' : `/${screen.folder}`}`;
   return screen.kind;
 }
 
@@ -37,17 +41,21 @@ function screenAddress(screen: Screen): string {
 // does not say it, and the home of one that is not of a screen
 export function parseAddress(hash: string): { project: string | null; screen: Screen } {
   const parts = hash.replace(/^#/, '').split('/');
-  if (parts[0] === 'project' && parts.length > 1) return { project: decodeURIComponent(parts[1]), screen: parseScreen(parts.slice(2)) };
+  if (parts[0] === 'project' && parts.length > 1)
+    return { project: decodeURIComponent(parts[1]), screen: parseScreen(parts.slice(2)) };
   return { project: null, screen: parseScreen(parts) };
 }
 
 function parseScreen([kind, ...rest]: string[]): Screen {
-  if (kind === 'block' && rest.length === 2) return { kind, folder: rest[0], name: decodeURIComponent(rest[1]) };
-  if (kind === 'block' && rest.length === 4 && rest[2] === 'run' && /^\d+$/.test(rest[3])) return { kind, folder: rest[0], name: decodeURIComponent(rest[1]), run: Number(rest[3]) };
+  if (kind === 'block' && rest.length === 2)
+    return { kind, folder: rest[0], name: decodeURIComponent(rest[1]) };
+  if (kind === 'block' && rest.length === 4 && rest[2] === 'run' && /^\d+$/.test(rest[3]))
+    return { kind, folder: rest[0], name: decodeURIComponent(rest[1]), run: Number(rest[3]) };
   if (kind === 'new-dataset') return { kind };
   if (kind === 'section' && isSection(rest[0])) {
     if (rest.length === 1) return { kind, key: rest[0] };
-    if (rest.length === 2 && sectionOfFolder(rest[1]) === rest[0]) return { kind, key: rest[0], folder: rest[1] };
+    if (rest.length === 2 && sectionOfFolder(rest[1]) === rest[0])
+      return { kind, key: rest[0], folder: rest[1] };
   }
   return { kind: 'home' };
 }
@@ -58,13 +66,18 @@ function isSection(key: string): key is SectionKey {
 
 // Whether two screens are one, whatever the run they show
 export function sameScreen(a: Screen, b: Screen): boolean {
-  const whole = (screen: Screen) => screenAddress(screen.kind === 'block' ? { ...screen, run: undefined } : screen);
+  const whole = (screen: Screen) =>
+    screenAddress(screen.kind === 'block' ? { ...screen, run: undefined } : screen);
   return whole(a) === whole(b);
 }
 
 // The name that something has now, of one it had: of what it was renamed
 // to since (renames: each old name with the next); null if none exists
-export function nameNow(name: string, renames: Record<string, string>, exists: (name: string) => boolean): string | null {
+export function nameNow(
+  name: string,
+  renames: Record<string, string>,
+  exists: (name: string) => boolean,
+): string | null {
   const seen = new Set<string>();
   let now: string | undefined = name;
   while (now !== undefined && !exists(now)) {

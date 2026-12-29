@@ -91,14 +91,21 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
   }
   // (two to a row: the bar of the data and the models under the last of
   // these, beside that of the residuals if they share its row)
-  const place = (i: number): Cell => ({ row: 2 * Math.floor(i / 2) + 1, column: (i % 2) + 1, span: 1 });
+  const place = (i: number): Cell => ({
+    row: 2 * Math.floor(i / 2) + 1,
+    column: (i % 2) + 1,
+    span: 1,
+  });
   const under = ({ row, column }: Cell, span: number): Cell => ({ row: row + 1, column, span });
   const shared = residuals > 0 && others % 2 === 1;
   const alone = slots.length % 2 === 0;
   return {
     columns: 2,
     places: slots.map((_, i) => place(i)),
-    bar: shared || others === 1 ? under(place(others - 1), 1) : { row: place(others - 1).row + 1, column: 1, span: 2 },
+    bar:
+      shared || others === 1
+        ? under(place(others - 1), 1)
+        : { row: place(others - 1).row + 1, column: 1, span: 2 },
     residualBar: residuals ? under(place(others), 1) : null,
     spectrum: alone ? { row: slots.length + 1, column: 1, span: 2 } : place(slots.length),
     alone,
@@ -110,13 +117,20 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
 // can be, and are not too small so (else each model beside its residuals,
 // and the view rolls); or, of a view that rolls, each row of them is, no
 // smaller than they are in the other views.
-export function sideOf({ width, height }: Room, slots: Slot[], several: boolean, rolls = false): { side: number; wide: boolean } {
+export function sideOf(
+  { width, height }: Room,
+  slots: Slot[],
+  several: boolean,
+  rolls = false,
+): { side: number; wide: boolean } {
   const residuals = slots.filter(({ kind }) => kind === 'residual').length;
   const others = slots.length - residuals;
   const columns = several ? others : slots.length;
   const inRow = (width - (columns - 1) * GAP) / columns;
   const row = OVER + BAR;
-  const wide = several ? Math.min(inRow, (height - 2 * row - GAP) / 2) : Math.min(inRow, height - row - GAP - OVER - FOOT - PLOT);
+  const wide = several
+    ? Math.min(inRow, (height - 2 * row - GAP) / 2)
+    : Math.min(inRow, height - row - GAP - OVER - FOOT - PLOT);
   if (rolls) {
     const isWide = wide >= 150;
     return { side: Math.floor(Math.max(LEAST, isWide ? wide : (width - GAP) / 2)), wide: isWide };
@@ -124,13 +138,21 @@ export function sideOf({ width, height }: Room, slots: Slot[], several: boolean,
   const rows = several ? others : Math.ceil((slots.length + 1) / 2);
   const narrow = Math.min((width - HANG - 6) / 2, (height - rows * row - (rows - 1) * GAP) / rows);
   const isWide = wide >= 0.87 * narrow;
-  if (several && Math.max(wide, narrow) < SMALL) return { side: Math.floor(Math.max(LEAST, Math.min(ROLLED, (width - HANG - 6) / 2))), wide: false };
+  if (several && Math.max(wide, narrow) < SMALL)
+    return {
+      side: Math.floor(Math.max(LEAST, Math.min(ROLLED, (width - HANG - 6) / 2))),
+      wide: false,
+    };
   return { side: Math.floor(Math.max(LEAST, isWide ? wide : narrow)), wide: isWide };
 }
 
 // The height of a spectrum beside maps of a side: as tall as one with its
 // bar, or, in a row of its own, what is left of the room
-export function spectrumHeight({ height }: Room, side: number, { alone, spectrum }: Arrangement): number {
+export function spectrumHeight(
+  { height }: Room,
+  side: number,
+  { alone, spectrum }: Arrangement,
+): number {
   const beside = OVER + side + BAR;
   if (!alone) return beside;
   const rows = (spectrum.row - 1) / 2;

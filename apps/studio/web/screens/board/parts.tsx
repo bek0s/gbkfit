@@ -3,7 +3,14 @@
 // the cursor of its view, their colour bars, the ends of a cut to drag, and
 // what the bar at the foot of the page reads under the pointer.
 import { useElementSize } from '@mantine/hooks';
-import { createContext, useContext, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { SetupObserved } from '../../api/queries';
 import { ColourBar } from '../../components/ColourBar';
 import { UNSTRETCHED, useStretches, type Stretch } from '../../components/colours';
@@ -19,8 +26,27 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { InPlace } from '../../components/ui/places';
 import { ToolBar, ToolMenu } from '../../components/ui/views';
 import { psfEllipse } from '../observation/model';
-import { arranged, GAP, HANG, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
-import { levelsText, residualRange, rmsText, short, type BoardModel, type ItemArrays, type Line, type Pixel, type ResidualMode } from './model';
+import {
+  arranged,
+  GAP,
+  HANG,
+  sideOf,
+  type Arrangement,
+  type Cell,
+  type Room,
+  type Slot,
+} from './layout';
+import {
+  levelsText,
+  residualRange,
+  rmsText,
+  short,
+  type BoardModel,
+  type ItemArrays,
+  type Line,
+  type Pixel,
+  type ResidualMode,
+} from './model';
 
 // ---------------------------------------------------------------------------
 // Its state
@@ -28,7 +54,18 @@ import { levelsText, residualRange, rmsText, short, type BoardModel, type ItemAr
 // The views of a board: of a cube, of maps, of the spectra of a slit and of
 // regions; and of any, the curves of its models; of a run, the posterior of
 // a sampler and its progress; of several, their merits and their values
-export type View = 'cube' | 'pv' | 'moments' | 'maps' | 'slit' | 'regions' | 'curves' | 'posterior' | 'progress' | 'merits' | 'values';
+export type View =
+  | 'cube'
+  | 'pv'
+  | 'moments'
+  | 'maps'
+  | 'slit'
+  | 'regions'
+  | 'curves'
+  | 'posterior'
+  | 'progress'
+  | 'merits'
+  | 'values';
 
 // What the views of an observation mark: the part of its field shown, the
 // channel, the pixel whose spectrum is, the cuts of a cube (along the axes
@@ -45,7 +82,16 @@ export interface Marks {
   region: number;
 }
 
-const NO_MARKS: Marks = { zoom: null, channel: null, pixel: null, cut: 'axes', drawn: null, across: null, line: null, region: 0 };
+const NO_MARKS: Marks = {
+  zoom: null,
+  channel: null,
+  pixel: null,
+  cut: 'axes',
+  drawn: null,
+  across: null,
+  line: null,
+  region: 0,
+};
 
 // What a board shows, kept as it shows other models (e.g. another run of a
 // fit): the view (null: the first), the text in its place (its key; null:
@@ -60,7 +106,13 @@ export interface BoardState {
 }
 
 export function useBoardState() {
-  return useState<BoardState>({ view: null, text: null, contours: false, mode: 'sigma', marks: {} });
+  return useState<BoardState>({
+    view: null,
+    text: null,
+    contours: false,
+    mode: 'sigma',
+    marks: {},
+  });
 }
 
 type Zoom = ReturnType<typeof useZoom>;
@@ -89,7 +141,11 @@ export function marksOf(state: BoardState, key: string): Marks {
 // What the bar of every view of a board has: the tools that come first of
 // those of an observation (e.g. which is shown), and what it exports; and
 // the pictures of the view (what a figure of it is of)
-export const BoardTools = createContext<{ first: ReactNode; entries: MenuEntry[]; body: RefObject<HTMLDivElement | null> } | null>(null);
+export const BoardTools = createContext<{
+  first: ReactNode;
+  entries: MenuEntry[];
+  body: RefObject<HTMLDivElement | null>;
+} | null>(null);
 
 function useBoardTools() {
   const tools = useContext(BoardTools);
@@ -100,7 +156,17 @@ function useBoardTools() {
 // The bar of the tools of a view: those that come first, if it is of the
 // observation, its own, and at its end the field of its maps, if it has
 // one, and Export (more: what it exports of its own)
-export function BoardBar({ field, ofObservation = true, more = [], children }: { field?: ViewProps['field']; ofObservation?: boolean; more?: MenuEntry[]; children?: ReactNode }) {
+export function BoardBar({
+  field,
+  ofObservation = true,
+  more = [],
+  children,
+}: {
+  field?: ViewProps['field'];
+  ofObservation?: boolean;
+  more?: MenuEntry[];
+  children?: ReactNode;
+}) {
   const { first, entries } = useBoardTools();
   return (
     <ToolBar
@@ -118,7 +184,15 @@ export function BoardBar({ field, ofObservation = true, more = [], children }: {
 }
 
 // A menu of the tools that says what is chosen in it
-export function PickTool({ label, text, entries }: { label: string; text: string; entries: MenuEntry[] }) {
+export function PickTool({
+  label,
+  text,
+  entries,
+}: {
+  label: string;
+  text: string;
+  entries: MenuEntry[];
+}) {
   return (
     <DropMenu
       label={label}
@@ -144,10 +218,18 @@ export function Alerts({ lines }: { lines: string[] }) {
 
 // Whether the contours of the models are on every picture (errors: whether
 // the data have errors, which their levels are of)
-export function ContoursTool({ state, onState, errors }: Pick<ViewProps, 'state' | 'onState'> & { errors: boolean }) {
+export function ContoursTool({
+  state,
+  onState,
+  errors,
+}: Pick<ViewProps, 'state' | 'onState'> & { errors: boolean }) {
   return (
     <span title={upperFirst(levelsText(errors))}>
-      <Check label="Model contours" checked={state.contours} onChange={(contours) => onState({ contours })} />
+      <Check
+        label="Model contours"
+        checked={state.contours}
+        onChange={(contours) => onState({ contours })}
+      />
     </span>
   );
 }
@@ -158,7 +240,15 @@ export function ContoursTool({ state, onState, errors }: Pick<ViewProps, 'state'
 // The room of the pictures of a view, which are given its size; rolls: they
 // can be taller than it; caption: what only its figures say (see export),
 // as the page has it elsewhere
-export function BoardBody({ rolls = false, caption = [], children }: { rolls?: boolean; caption?: string[]; children: (room: Room) => ReactNode }) {
+export function BoardBody({
+  rolls = false,
+  caption = [],
+  children,
+}: {
+  rolls?: boolean;
+  caption?: string[];
+  children: (room: Room) => ReactNode;
+}) {
   const { ref, width, height } = useElementSize();
   const { body } = useBoardTools();
   return (
@@ -174,16 +264,34 @@ export function BoardBody({ rolls = false, caption = [], children }: { rolls?: b
 
 // What a figure of the models says of them: the reduced χ² of one (those of
 // several are beside their names), and the levels of the contours, if any
-export function captionOf(models: BoardModel[], several: boolean, contours: boolean, errors: boolean): string[] {
+export function captionOf(
+  models: BoardModel[],
+  several: boolean,
+  contours: boolean,
+  errors: boolean,
+): string[] {
   const { chi2 } = models[0];
-  return [...(!several && chi2 !== null ? [`χ²ᵣ ${significant(chi2, 4)}`] : []), ...(contours ? [`contours of the model ${levelsText(errors)}`] : [])];
+  return [
+    ...(!several && chi2 !== null ? [`χ²ᵣ ${significant(chi2, 4)}`] : []),
+    ...(contours ? [`contours of the model ${levelsText(errors)}`] : []),
+  ];
 }
 
 // The name of a block of pictures (e.g. of a cut), over it, what is said of
 // it (with more in its tooltip), and what else goes beside it
 export const HEAD = 30;
 
-export function BlockHead({ title, about, hint, children }: { title: string; about?: string; hint?: string; children?: ReactNode }) {
+export function BlockHead({
+  title,
+  about,
+  hint,
+  children,
+}: {
+  title: string;
+  about?: string;
+  hint?: string;
+  children?: ReactNode;
+}) {
   return (
     <header className="board-head" title={hint}>
       <h2>{title}</h2>
@@ -194,12 +302,19 @@ export function BlockHead({ title, about, hint, children }: { title: string; abo
 }
 
 // The pictures of the data and the models of a view: those there are
-export function slotsOf(models: BoardModel[], has: { data: boolean; residual: (model: number) => boolean }): Slot[] {
-  const order = [...models.keys()].sort((a, b) => Number(models[b].part ?? false) - Number(models[a].part ?? false));
+export function slotsOf(
+  models: BoardModel[],
+  has: { data: boolean; residual: (model: number) => boolean },
+): Slot[] {
+  const order = [...models.keys()].sort(
+    (a, b) => Number(models[b].part ?? false) - Number(models[a].part ?? false),
+  );
   return [
     ...(has.data ? [{ kind: 'data' as const, model: 0 }] : []),
     ...order.map((model) => ({ kind: 'model' as const, model })),
-    ...order.filter((model) => !models[model].part && has.residual(model)).map((model) => ({ kind: 'residual' as const, model })),
+    ...order
+      .filter((model) => !models[model].part && has.residual(model))
+      .map((model) => ({ kind: 'residual' as const, model })),
   ];
 }
 
@@ -222,7 +337,13 @@ export function slotName({ kind, model }: Slot, models: BoardModel[], several: b
 // What is said of a picture beside its name: of a model, what it is (e.g.
 // at the start values), or of several, the reduced χ² of the data; of
 // residuals (their values), their rms
-export function slotAbout({ kind, model }: Slot, models: BoardModel[], several: boolean, mode: ResidualMode, values: Float32Array | undefined): string | undefined {
+export function slotAbout(
+  { kind, model }: Slot,
+  models: BoardModel[],
+  several: boolean,
+  mode: ResidualMode,
+  values: Float32Array | undefined,
+): string | undefined {
   if (kind === 'data') return undefined;
   if (kind === 'residual') return rmsText(values, mode);
   const { chi2, about } = models[model];
@@ -231,11 +352,17 @@ export function slotAbout({ kind, model }: Slot, models: BoardModel[], several: 
 
 // What a picture shows, for its label
 export function slotLabel({ kind, model }: Slot, models: BoardModel[]): string {
-  return kind === 'data' ? 'The data' : `${models[model].name}${kind === 'residual' ? ', the residual' : ''}`;
+  return kind === 'data'
+    ? 'The data'
+    : `${models[model].name}${kind === 'residual' ? ', the residual' : ''}`;
 }
 
 // (a row of pictures after another has a gap over it, a row of bars none)
-const placeStyle = ({ row, column, span }: Cell): CSSProperties => ({ gridRow: String(row), gridColumn: `${column} / span ${span}`, marginTop: row > 1 && row % 2 === 1 ? GAP : undefined });
+const placeStyle = ({ row, column, span }: Cell): CSSProperties => ({
+  gridRow: String(row),
+  gridColumn: `${column} / span ${span}`,
+  marginTop: row > 1 && row % 2 === 1 ? GAP : undefined,
+});
 
 // Pictures in their grid (see arranged), their colour bars under them, and
 // the spectrum in its place, if they have one (its height the room it is
@@ -262,7 +389,13 @@ export function Pictures({
   // (the numbers of a spectrum in the second column hang in the gap)
   const hangs = spectrum != null && !alone && at.column > 1;
   return (
-    <div className="board-grid" style={{ gridTemplateColumns: hangs ? `${side}px minmax(0, 1fr)` : `repeat(${columns}, ${side}px)`, columnGap: hangs ? HANG + 6 : GAP }}>
+    <div
+      className="board-grid"
+      style={{
+        gridTemplateColumns: hangs ? `${side}px minmax(0, 1fr)` : `repeat(${columns}, ${side}px)`,
+        columnGap: hangs ? HANG + 6 : GAP,
+      }}
+    >
       {slots.map((slot, i) => (
         <div key={`${slot.kind}${slot.model}`} style={placeStyle(places[i])}>
           {picture(slot, i === 0)}
@@ -280,14 +413,26 @@ export function Pictures({
       )}
       {spectrum != null && (
         // (alone, as wide as all of them; else as tall as a row and its bar)
-        <div style={{ ...placeStyle(at), ...(alone ? { gridColumn: `${at.column} / -1` } : { gridRow: `${at.row} / span 2` }) }}>{spectrum}</div>
+        <div
+          style={{
+            ...placeStyle(at),
+            ...(alone ? { gridColumn: `${at.column} / -1` } : { gridRow: `${at.row} / span 2` }),
+          }}
+        >
+          {spectrum}
+        </div>
       )}
     </div>
   );
 }
 
 // The layout of the pictures of a view in its room
-export function layoutIn(room: Room, slots: Slot[], several: boolean, rolls = false): { side: number; layout: Arrangement } {
+export function layoutIn(
+  room: Room,
+  slots: Slot[],
+  several: boolean,
+  rolls = false,
+): { side: number; layout: Arrangement } {
   const { side, wide } = sideOf(room, slots, several, rolls);
   return { side, layout: arranged(slots, several, wide) };
 }
@@ -297,22 +442,59 @@ export function layoutIn(room: Room, slots: Slot[], several: boolean, rolls = fa
 
 // The stretches of the colours of a view: of its data and models, and of
 // its residuals, each kept for a key (e.g. a moment)
-export function useBoardColours(key: string): Record<'values' | 'residual', { stretch: Stretch; onStretch: (stretch: Stretch) => void }> {
+export function useBoardColours(
+  key: string,
+): Record<'values' | 'residual', { stretch: Stretch; onStretch: (stretch: Stretch) => void }> {
   const [values, setValues] = useStretches(`${key}/values`);
   const [residual, setResidual] = useStretches(`${key}/residual`);
-  return { values: { stretch: values, onStretch: setValues }, residual: { stretch: residual, onStretch: setResidual } };
+  return {
+    values: { stretch: values, onStretch: setValues },
+    residual: { stretch: residual, onStretch: setResidual },
+  };
 }
 
 type Colours = ReturnType<typeof useBoardColours>['values'];
 
-export function Bar({ range, diverging = false, unit, colours }: { range: [number, number] | null; diverging?: boolean; unit: ReactNode; colours: Colours }) {
-  return <ColourBar range={range} diverging={diverging} unit={unit} stretch={colours.stretch} onReset={() => colours.onStretch(UNSTRETCHED)} />;
+export function Bar({
+  range,
+  diverging = false,
+  unit,
+  colours,
+}: {
+  range: [number, number] | null;
+  diverging?: boolean;
+  unit: ReactNode;
+  colours: Colours;
+}) {
+  return (
+    <ColourBar
+      range={range}
+      diverging={diverging}
+      unit={unit}
+      stretch={colours.stretch}
+      onReset={() => colours.onStretch(UNSTRETCHED)}
+    />
+  );
 }
 
 // The bar of residuals (data: the range of the colours of the data), its
 // unit a menu of how they are shown: over the noise, if they can be, or in
 // the unit of the data
-export function ResidualBar({ item, mode, onMode, data, unit, colours }: { item: ItemArrays; mode: ResidualMode; onMode: (mode: ResidualMode) => void; data: [number, number] | null; unit: string; colours: Colours }) {
+export function ResidualBar({
+  item,
+  mode,
+  onMode,
+  data,
+  unit,
+  colours,
+}: {
+  item: ItemArrays;
+  mode: ResidualMode;
+  onMode: (mode: ResidualMode) => void;
+  data: [number, number] | null;
+  unit: string;
+  colours: Colours;
+}) {
   const shown = shownMode(item, mode);
   const inData = unit || 'as the data';
   const units = item.residual ? (
@@ -320,11 +502,26 @@ export function ResidualBar({ item, mode, onMode, data, unit, colours }: { item:
       label="The unit of the residual"
       at="end"
       entries={[
-        { label: 'σ', description: 'Over the noise', current: shown === 'sigma', onClick: () => onMode('sigma') },
-        { label: inData, description: 'Data less model', current: shown === 'difference', onClick: () => onMode('difference') },
+        {
+          label: 'σ',
+          description: 'Over the noise',
+          current: shown === 'sigma',
+          onClick: () => onMode('sigma'),
+        },
+        {
+          label: inData,
+          description: 'Data less model',
+          current: shown === 'difference',
+          onClick: () => onMode('difference'),
+        },
       ]}
       target={
-        <button type="button" className="board-unit" title="The unit of the residual" data-export="text">
+        <button
+          type="button"
+          className="board-unit"
+          title="The unit of the residual"
+          data-export="text"
+        >
           {shown === 'sigma' ? 'σ' : inData}
           <Caret />
         </button>
@@ -439,7 +636,12 @@ export function BoardMap({
         ) : (
           <div className="gx-map-wait" />
         )}
-        <svg className="board-over" viewBox={`${x0} ${ny - 1 - y1} ${x1 - x0 + 1} ${y1 - y0 + 1}`} preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          className="board-over"
+          viewBox={`${x0} ${ny - 1 - y1} ${x1 - x0 + 1} ${y1 - y0 + 1}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           {contours.map(({ key, d, colour }) => (
             <g key={key} style={{ stroke: colour }}>
               <path className="board-halo" d={d} />
@@ -447,10 +649,14 @@ export function BoardMap({
             </g>
           ))}
           {lines}
-          {mark && <rect className="board-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />}
+          {mark && (
+            <rect className="board-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />
+          )}
           {cursor && cursor[0] < nx && cursor[1] < ny && (
             <g className="board-cross">
-              <path d={`M${x0} ${ny - cursor[1] - 0.5}H${x1 + 1}M${cursor[0] + 0.5} ${ny - 1 - y1}V${ny - y0}`} />
+              <path
+                d={`M${x0} ${ny - cursor[1] - 0.5}H${x1 + 1}M${cursor[0] + 0.5} ${ny - 1 - y1}V${ny - y0}`}
+              />
               <rect x={cursor[0]} y={ny - 1 - cursor[1]} width={1} height={1} />
             </g>
           )}
@@ -469,7 +675,19 @@ export function BoardMap({
 // channels, with their unit)
 export const CUT_FOOT = 20;
 
-export function CutAxes({ size: [width, height], across, up, unit, upUnit }: { size: [number, number]; across: [number, number]; up: [number, number] | null; unit: string; upUnit: string }) {
+export function CutAxes({
+  size: [width, height],
+  across,
+  up,
+  unit,
+  upUnit,
+}: {
+  size: [number, number];
+  across: [number, number];
+  up: [number, number] | null;
+  unit: string;
+  upUnit: string;
+}) {
   const at = (value: number, [from, to]: [number, number]) => (value - from) / (to - from);
   const marks = (ends: [number, number], count: number) => {
     const [low, high] = [Math.min(...ends), Math.max(...ends)];
@@ -481,7 +699,12 @@ export function CutAxes({ size: [width, height], across, up, unit, upUnit }: { s
         const text = `${short(value)}${unit}`;
         const half = 3.4 * text.length;
         return (
-          <text key={value} x={Math.min(width - half, Math.max(half, at(value, across) * width))} y={15} textAnchor="middle">
+          <text
+            key={value}
+            x={Math.min(width - half, Math.max(half, at(value, across) * width))}
+            y={15}
+            textAnchor="middle"
+          >
             {text}
           </text>
         );
@@ -493,7 +716,12 @@ export function CutAxes({ size: [width, height], across, up, unit, upUnit }: { s
           </text>
         ))}
       {up && (
-        <text x={-HANG + 13} y={-height / 2} transform={`rotate(-90 ${-HANG + 13} ${-height / 2})`} textAnchor="middle">
+        <text
+          x={-HANG + 13}
+          y={-height / 2}
+          transform={`rotate(-90 ${-HANG + 13} ${-height / 2})`}
+          textAnchor="middle"
+        >
           {upUnit}
         </text>
       )}
@@ -519,7 +747,17 @@ export function CutLine({ line: [a, b], ny }: { line: Line; ny: number }) {
 // The ends of a cut across a map (its shape, and the part of it shown),
 // which a drag moves, each to a pixel of the map; the cut changes as they
 // move, and as one is let go (done)
-export function CutEnds({ shape: [ny, nx], zoom, line, onChange }: { shape: [number, number]; zoom: Zoom; line: Line; onChange: (line: Line) => void }) {
+export function CutEnds({
+  shape: [ny, nx],
+  zoom,
+  line,
+  onChange,
+}: {
+  shape: [number, number];
+  zoom: Zoom;
+  line: Line;
+  onChange: (line: Line) => void;
+}) {
   const [x0, x1, y0, y1] = zoom.shown;
   const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
   const pixelAt = (element: Element, clientX: number, clientY: number): Pixel => {
@@ -577,18 +815,27 @@ export function BoardReadout({
   models: { model: BoardModel; value?: number; sigma?: number }[];
   unit: string;
 }) {
-  const known = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
+  const known = (value: number | undefined): value is number =>
+    value !== undefined && Number.isFinite(value);
   const several = models.filter(({ model }) => !model.part).length > 1;
   const texts = [
     ...place,
-    ...(data === undefined ? [] : [known(data) ? `data ${short(data)}${known(error) ? ` ± ${short(error)}` : ''}` : 'no data']),
+    ...(data === undefined
+      ? []
+      : [
+          known(data)
+            ? `data ${short(data)}${known(error) ? ` ± ${short(error)}` : ''}`
+            : 'no data',
+        ]),
     ...models.flatMap(({ model, value, sigma }) => {
       const name = several ? model.name : model.name.toLowerCase();
       if (!known(value)) return [`${name} none`];
       if (model.part || !known(data)) return [`${name} ${short(value)}`];
       const left = short(data - value);
       const over = known(sigma) ? `${short(sigma)}σ` : null;
-      return several ? [`${name} ${short(value)} (residual ${over ?? left})`] : [`${name} ${short(value)}`, `residual ${left}${over ? ` (${over})` : ''}`];
+      return several
+        ? [`${name} ${short(value)} (residual ${over ?? left})`]
+        : [`${name} ${short(value)}`, `residual ${left}${over ? ` (${over})` : ''}`];
     }),
     ...(unit ? [unit] : []),
   ];
@@ -596,6 +843,10 @@ export function BoardReadout({
 }
 
 // The value of a map at a pixel (none of a map not read)
-export function valueAt(values: Float32Array | undefined, nx: number, [x, y]: Pixel): number | undefined {
+export function valueAt(
+  values: Float32Array | undefined,
+  nx: number,
+  [x, y]: Pixel,
+): number | undefined {
   return values?.[y * nx + x];
 }

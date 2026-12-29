@@ -7,7 +7,10 @@ import { usePieceText } from '../../api/queries';
 import type { MenuEntry } from '../../components/ui/overlays';
 import { InPlace } from '../../components/ui/places';
 
-export function useCopyConfig(options: Record<string, unknown> | undefined): { entries: MenuEntry[]; said: ReactNode } {
+export function useCopyConfig(options: Record<string, unknown> | undefined): {
+  entries: MenuEntry[];
+  said: ReactNode;
+} {
   const text = usePieceText();
   const [said, setSaid] = useState<string | null>(null);
   const copy = async (of: Record<string, unknown>) => {

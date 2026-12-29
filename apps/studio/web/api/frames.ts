@@ -24,7 +24,10 @@ interface Entry {
 
 export function decodeFrame(buffer: ArrayBuffer): Frame {
   const length = new DataView(buffer).getUint32(0, false);
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as Record<string, unknown>;
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as Record<
+    string,
+    unknown
+  >;
   const start = 4 + length;
   const entries = (header.arrays ?? []) as (Entry & Record<string, unknown>)[];
   const arrays = entries.map(({ shape, offset, nbytes, ...info }) => ({

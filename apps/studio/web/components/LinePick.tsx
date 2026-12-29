@@ -11,13 +11,29 @@ export function lineShown(lines: string[], chosen: string | null): string | null
 }
 
 // The menu of the lines of a cube (nothing, if there are not several)
-export function LinePick({ lines, chosen, onChoose }: { lines: string[]; chosen: string | null; onChoose: (line: string) => void }) {
+export function LinePick({
+  lines,
+  chosen,
+  onChoose,
+}: {
+  lines: string[];
+  chosen: string | null;
+  onChoose: (line: string) => void;
+}) {
   const shown = lineShown(lines, chosen);
   if (shown === null) return null;
   return (
     <span className="line-pick">
       Line
-      <ChoiceBox label="The line the moments are about" text={shown} entries={lines.map((line) => ({ label: line, current: line === shown, onClick: () => onChoose(line) }))} />
+      <ChoiceBox
+        label="The line the moments are about"
+        text={shown}
+        entries={lines.map((line) => ({
+          label: line,
+          current: line === shown,
+          onClick: () => onChoose(line),
+        }))}
+      />
     </span>
   );
 }

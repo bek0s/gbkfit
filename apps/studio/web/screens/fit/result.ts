@@ -19,7 +19,14 @@ interface Solution {
   // (the errors of the free values, and those that the data do not
   // constrain, which have none; raw_std: those of pixels all independent,
   // none of a run of an older version, whose errors are these)
-  covariance?: { std?: Record<string, number | null>; derived_std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean; raw_std?: Record<string, number | null> } | null;
+  covariance?: {
+    std?: Record<string, number | null>;
+    derived_std?: Record<string, number | null>;
+    unconstrained?: string[];
+    at_bounds?: string[];
+    scaled?: boolean;
+    raw_std?: Record<string, number | null>;
+  } | null;
 }
 
 // Something wrong with a result, in a line, and the free parameters that
@@ -70,7 +77,8 @@ export function estimateOf(result: FitResult, name: string): Estimate {
   const spread = result.bootstrap?.std[name] ?? null;
   if (spread !== null) return { value, below: spread, above: spread };
   const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
-  if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
+  if (low !== null && median !== null && high !== null)
+    return { value: median, below: median - low, above: high - median };
   const std = best.covariance?.std?.[name] ?? best.covariance?.derived_std?.[name] ?? null;
   return { value, below: std, above: std };
 }
@@ -88,10 +96,16 @@ export function rawErrorOf(result: FitResult, name: string): number | null {
 // The limit of its range that a free parameter of a result ended at (null:
 // neither), as the library finds it (see its FitWarning)
 export function limitOf(result: FitResult, name: string): 'min' | 'max' | null {
-  if (!warningsOf(result).some(({ kind, elements }) => kind === 'limits' && elements.includes(name))) return null;
+  if (
+    !warningsOf(result).some(({ kind, elements }) => kind === 'limits' && elements.includes(name))
+  )
+    return null;
   const property = propertyOf(result.params.properties ?? {}, name);
   const value = result.solutions[0].free[name];
-  const to = (limit: 'min' | 'max') => (isObject(property) && typeof property[limit] === 'number' ? Math.abs(value - property[limit]) : Infinity);
+  const to = (limit: 'min' | 'max') =>
+    isObject(property) && typeof property[limit] === 'number'
+      ? Math.abs(value - property[limit])
+      : Infinity;
   return to('min') <= to('max') ? 'min' : 'max';
 }
 
@@ -108,9 +122,33 @@ export function warningsOf(result: FitResult): FitWarning[] {
   // (a run of an older version: what it kept of it)
   const { unconstrained = [], at_bounds = [] } = result.solutions[0]?.covariance ?? {};
   return [
-    ...(result.success ? [] : [{ kind: 'not_converged' as const, message: `it did not converge: ${result.message}`, elements: [] }]),
-    ...(unconstrained.length === 0 ? [] : [{ kind: 'unconstrained' as const, message: `the data do not constrain ${unconstrained.join(', ')}`, elements: unconstrained }]),
-    ...(at_bounds.length === 0 ? [] : [{ kind: 'limits' as const, message: `at a limit: ${at_bounds.join(', ')}`, elements: at_bounds }]),
+    ...(result.success
+      ? []
+      : [
+          {
+            kind: 'not_converged' as const,
+            message: `it did not converge: ${result.message}`,
+            elements: [],
+          },
+        ]),
+    ...(unconstrained.length === 0
+      ? []
+      : [
+          {
+            kind: 'unconstrained' as const,
+            message: `the data do not constrain ${unconstrained.join(', ')}`,
+            elements: unconstrained,
+          },
+        ]),
+    ...(at_bounds.length === 0
+      ? []
+      : [
+          {
+            kind: 'limits' as const,
+            message: `at a limit: ${at_bounds.join(', ')}`,
+            elements: at_bounds,
+          },
+        ]),
   ];
 }
 
@@ -145,7 +183,9 @@ export function unmovedOf(result: FitResult): Set<string> {
   const names = Object.keys(result.solutions[0].free);
   const unmoved = names.filter((name) => {
     const start = startOf(result, name);
-    return start !== null && Math.abs(result.solutions[0].free[name] - start) <= 1e-9 * Math.abs(start);
+    return (
+      start !== null && Math.abs(result.solutions[0].free[name] - start) <= 1e-9 * Math.abs(start)
+    );
   });
   return new Set(unmoved.length < names.length ? unmoved : []);
 }
@@ -155,7 +195,10 @@ export function unmovedOf(result: FitResult): Set<string> {
 export function valueText({ value, below, above }: Estimate): string {
   const error = Math.min(below ?? Infinity, above ?? Infinity);
   const magnitude = (x: number) => Math.floor(Math.log10(Math.abs(x)));
-  const digits = value !== 0 && error > 0 && Number.isFinite(error) ? magnitude(value) - magnitude(error) + 2 : 4;
+  const digits =
+    value !== 0 && error > 0 && Number.isFinite(error)
+      ? magnitude(value) - magnitude(error) + 2
+      : 4;
   return readable(value, Math.min(Math.max(digits, 4), 12));
 }
 
@@ -164,7 +207,10 @@ export function valueText({ value, below, above }: Estimate): string {
 // for being large (see significant)
 export function errorsText({ value, below, above }: Estimate): string {
   if (below === null || above === null) return '';
-  const text = (error: number) => (Math.abs(value) >= 1e6 && error > 0 ? error.toExponential(1).replace('.0e', 'e').replace('e+', 'e') : significant(error, 2));
+  const text = (error: number) =>
+    Math.abs(value) >= 1e6 && error > 0
+      ? error.toExponential(1).replace('.0e', 'e').replace('e+', 'e')
+      : significant(error, 2);
   return below === above ? ` ± ${text(below)}` : ` −${text(below)} +${text(above)}`;
 }
 
@@ -176,7 +222,11 @@ export function propertyOf(properties: Record<string, unknown>, name: string): u
   const property = properties[keyName(name)];
   const index = Number(name.slice(name.indexOf('[') + 1, -1));
   if (!Number.isInteger(index)) return property;
-  return Array.isArray(property) ? property[index] : isObject(property) ? elementAt(property, index) : property;
+  return Array.isArray(property)
+    ? property[index]
+    : isObject(property)
+      ? elementAt(property, index)
+      : property;
 }
 
 // The unit of an element of a parameter of a result (e.g. 'vt[3]'): that

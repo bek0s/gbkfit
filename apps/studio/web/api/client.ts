@@ -62,7 +62,9 @@ function errorMessage(error: unknown, status: number, statusText: string): strin
   const detail = (error as { detail?: unknown } | null | undefined)?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) {
-    const messages = detail.map((item) => (item as { msg?: unknown } | null)?.msg).filter((msg): msg is string => typeof msg === 'string');
+    const messages = detail
+      .map((item) => (item as { msg?: unknown } | null)?.msg)
+      .filter((msg): msg is string => typeof msg === 'string');
     if (messages.length) return messages.join('; ');
   }
   return `${status} ${statusText}`;
@@ -73,9 +75,14 @@ function errorMessage(error: unknown, status: number, statusText: string): strin
 export class Gone extends Error {}
 
 // The data of a response, or its error, with the detail the server gave
-export async function data<T>(request: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+export async function data<T>(
+  request: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
   const { data: value, error, response } = await request;
-  if (error !== undefined || value === undefined) throw new (response.status === 410 ? Gone : Error)(errorMessage(error, response.status, response.statusText));
+  if (error !== undefined || value === undefined)
+    throw new (response.status === 410 ? Gone : Error)(
+      errorMessage(error, response.status, response.statusText),
+    );
   return value;
 }
 
@@ -92,7 +99,11 @@ export function checked<R extends { error?: unknown; response: Response }>(resul
 // /uploads), reporting the fraction sent; resolves to the path of the
 // file. (A request of XMLHttpRequest, as fetch does not report what it
 // has sent.)
-export function upload(project: string, file: File, onProgress: (fraction: number) => void): Promise<string> {
+export function upload(
+  project: string,
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<string> {
   const url = new URL('/api/v1/uploads', window.location.href);
   url.searchParams.set('project', project);
   url.searchParams.set('name', file.name);
@@ -101,7 +112,8 @@ export function upload(project: string, file: File, onProgress: (fraction: numbe
     request.open('POST', url);
     request.setRequestHeader('Authorization', `Bearer ${token}`);
     request.setRequestHeader('Content-Type', 'application/octet-stream');
-    request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    request.upload.onprogress = (event) =>
+      event.lengthComputable && onProgress(event.loaded / event.total);
     request.onload = () => {
       const body = JSON.parse(request.responseText || 'null') as unknown;
       if (request.status === 201 && typeof body === 'string') resolve(body);

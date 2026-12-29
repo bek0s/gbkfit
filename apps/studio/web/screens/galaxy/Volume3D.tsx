@@ -73,7 +73,14 @@ void main() {
 export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   const { ref: box, width, height } = useElementSize();
   const holder = useRef<HTMLDivElement>(null);
-  const scene = useRef<{ renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; controls: OrbitControls; material: THREE.ShaderMaterial; mesh: THREE.Mesh; draw: () => void } | null>(null);
+  const scene = useRef<{
+    renderer: THREE.WebGLRenderer;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    material: THREE.ShaderMaterial;
+    mesh: THREE.Mesh;
+    draw: () => void;
+  } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const colourMap = useColourMap();
   const scheme = useScheme();
@@ -141,14 +148,19 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     let peak = 0;
     for (const v of volume.values) if (v > peak) peak = v;
     const bytes = new Uint8Array(volume.values.length);
-    for (let i = 0; i < bytes.length; i++) bytes[i] = peak > 0 ? Math.round(255 * Math.sqrt(Math.max(0, volume.values[i]) / peak)) : 0;
+    for (let i = 0; i < bytes.length; i++)
+      bytes[i] = peak > 0 ? Math.round(255 * Math.sqrt(Math.max(0, volume.values[i]) / peak)) : 0;
     const texture = new THREE.Data3DTexture(bytes, nx, ny, nz);
     texture.format = THREE.RedFormat;
     texture.type = THREE.UnsignedByteType;
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
-    const size = new THREE.Vector3(nx * volume.step, ny * volume.step, Math.max(nz, 1) * volume.depthStep);
+    const size = new THREE.Vector3(
+      nx * volume.step,
+      ny * volume.step,
+      Math.max(nz, 1) * volume.depthStep,
+    );
     size.divideScalar(Math.max(size.x, size.y, size.z));
     // (the gain of the light: the brightest column along z, face-on, near
     // the end of the ramp, however thin the galaxy is in its box)

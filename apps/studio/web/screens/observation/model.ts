@@ -4,7 +4,20 @@
 // its light and noise), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { firstSentence, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
+import {
+  firstSentence,
+  isObject,
+  memberOf,
+  membersOf,
+  propertiesOf,
+  resolve,
+  startOfMember,
+  typeOf,
+  withKey,
+  type Defs,
+  type Options,
+  type Schema,
+} from '../../components/schema';
 
 // The options of an observation by the section of the sheet that sets them
 // (which section shows an option; every rule of them is the library's):
@@ -13,9 +26,31 @@ import { firstSentence, isObject, memberOf, membersOf, propertiesOf, resolve, st
 // and fast it is made. The others of its kind (e.g. its pixels, its
 // channels, its regions, its UV coverage) are its sampling.
 const SEES_KEYS = ['tracer'];
-export const MATCHING_KEYS = ['unit', 'offsets', 'flux_scale', 'pixel_weights', 'smooth_weights', 'median_size', 'name'];
-export const ACCURACY_KEYS = ['oversampling', 'subpixels', 'depth', 'source_grid', 'dtype', 'fft_dtype'];
-const GROUPED = new Set(['type', 'instrument', 'noise', ...SEES_KEYS, ...MATCHING_KEYS, ...ACCURACY_KEYS]);
+export const MATCHING_KEYS = [
+  'unit',
+  'offsets',
+  'flux_scale',
+  'pixel_weights',
+  'smooth_weights',
+  'median_size',
+  'name',
+];
+export const ACCURACY_KEYS = [
+  'oversampling',
+  'subpixels',
+  'depth',
+  'source_grid',
+  'dtype',
+  'fft_dtype',
+];
+const GROUPED = new Set([
+  'type',
+  'instrument',
+  'noise',
+  ...SEES_KEYS,
+  ...MATCHING_KEYS,
+  ...ACCURACY_KEYS,
+]);
 
 // The options of the sampling that a kind of observation alone has (e.g.
 // the slit of a long slit), in sections of their own, by title
@@ -23,9 +58,17 @@ export const OWN_SECTIONS: { id: string; title: string; keys: string[] }[] = [
   { id: 'moments', title: 'Moments', keys: ['orders', 'method', 'flux_floor'] },
   { id: 'regions', title: 'Regions', keys: ['regions'] },
   { id: 'slit', title: 'Slit', keys: ['slit_pa', 'slit_width', 'sky_rval'] },
-  { id: 'grism', title: 'Grism', keys: ['trace', 'slit_mask', 'exposures', 'sky_sampling', 'resampled'] },
+  {
+    id: 'grism',
+    title: 'Grism',
+    keys: ['trace', 'slit_mask', 'exposures', 'sky_sampling', 'resampled'],
+  },
   { id: 'interferometer', title: 'Interferometer', keys: ['fov', 'coverage', 'transform', 'eps'] },
-  { id: 'profiles', title: 'Profiles', keys: ['functions', 'radii', 'assumed_distance', 'inclination'] },
+  {
+    id: 'profiles',
+    title: 'Profiles',
+    keys: ['functions', 'radii', 'assumed_distance', 'inclination'],
+  },
 ];
 
 // The options of the sampling that place it on the sky (its reference
@@ -46,7 +89,9 @@ export function kindsOf(defs: Defs | undefined): { type: string; title: string; 
     const type = typeOf(m);
     if (type === undefined || seen.has(type)) return [];
     seen.add(type);
-    return [{ type, title: typeof m.title === 'string' ? m.title : type, line: kindLine(m.description) }];
+    return [
+      { type, title: typeof m.title === 'string' ? m.title : type, line: kindLine(m.description) },
+    ];
   });
 }
 
@@ -69,16 +114,28 @@ export function samplingKeys(member: Schema | undefined): string[] {
 // regions); its others stay (e.g. the channels of the cube that maps are
 // measured from)
 export function withSampling(options: Options, sampling: Options): Options {
-  return Object.entries(sampling).reduce((next, [key, value]) => withKey(next, key, value ?? undefined), options);
+  return Object.entries(sampling).reduce(
+    (next, [key, value]) => withKey(next, key, value ?? undefined),
+    options,
+  );
 }
 
 // An observation like a dataset (what the data give one of their kind: see
 // the server's /observations/of-dataset): of their kind, on their
 // sampling, seen with their beam, if they have one; what else it has stays,
 // as its kind takes it
-export function likeDataset(options: Options, given: { type: string; sampling: Options; psf: Options | null }, defs: Defs | undefined): Options {
-  const next = withSampling(options.type === given.type ? options : unsampledAs(options, given.type, defs), given.sampling);
-  return given.psf ? { ...next, instrument: { ...objectAt(next, 'instrument'), psf: given.psf } } : next;
+export function likeDataset(
+  options: Options,
+  given: { type: string; sampling: Options; psf: Options | null },
+  defs: Defs | undefined,
+): Options {
+  const next = withSampling(
+    options.type === given.type ? options : unsampledAs(options, given.type, defs),
+    given.sampling,
+  );
+  return given.psf
+    ? { ...next, instrument: { ...objectAt(next, 'instrument'), psf: given.psf } }
+    : next;
 }
 
 // An observation given another kind, its sampling that which the kind
@@ -87,9 +144,20 @@ export function likeDataset(options: Options, given: { type: string; sampling: O
 function unsampledAs(options: Options, type: string, defs: Defs | undefined): Options {
   const to = memberOf(defs, 'observation', type);
   const { spectral, ...start } = startOfMember(to);
-  const kept = retypedObservation(options, memberOf(defs, 'observation', options.type), to, type, defs);
+  const kept = retypedObservation(
+    options,
+    memberOf(defs, 'observation', options.type),
+    to,
+    type,
+    defs,
+  );
   const others = Object.entries(kept).filter(([key]) => !samplingKeys(to).includes(key));
-  return { type, ...start, ...(isObject(spectral) && { spectral: withKey(spectral, 'size', undefined) }), ...Object.fromEntries(others) };
+  return {
+    type,
+    ...start,
+    ...(isObject(spectral) && { spectral: withKey(spectral, 'size', undefined) }),
+    ...Object.fromEntries(others),
+  };
 }
 
 // Whether a kind has an option (by its schema)
@@ -117,7 +185,11 @@ export function instrumentParts(member: Schema | undefined, defs: Defs | undefin
 // The types of a family that an option of a member takes (e.g. the
 // tracers of a kind): those of the members it names, in order; null if it
 // takes the whole family
-export function familyTypesOf(member: Schema | undefined, key: string, defs: Defs | undefined): string[] | null {
+export function familyTypesOf(
+  member: Schema | undefined,
+  key: string,
+  defs: Defs | undefined,
+): string[] | null {
   const forms = formsOfOption(member, key, defs);
   const types = forms.map(typeOf).filter((t): t is string => typeof t === 'string');
   return types.length > 0 && types.length === forms.length ? types : null;
@@ -128,7 +200,13 @@ export function familyTypesOf(member: Schema | undefined, key: string, defs: Def
 // of those it has otherwise, or that its kind does not have, the new kind
 // has what it starts with (e.g. a slit one number of pixels, for the two of
 // an image); the others are dropped (e.g. for an image, the LSF of a cube)
-export function retypedObservation(options: Options, from: Schema | undefined, to: Schema | undefined, type: string, defs: Defs | undefined): Options {
+export function retypedObservation(
+  options: Options,
+  from: Schema | undefined,
+  to: Schema | undefined,
+  type: string,
+  defs: Defs | undefined,
+): Options {
   const before = from ? propertiesOf(from) : {};
   const after = to ? propertiesOf(to) : {};
   const kept: Options = {};
@@ -137,7 +215,9 @@ export function retypedObservation(options: Options, from: Schema | undefined, t
     const next = keptValue(value, before[key], after[key], defs);
     if (next !== undefined) kept[key] = next;
   }
-  const begun = Object.entries(startOfMember(to)).filter(([key]) => key in options || !(key in before));
+  const begun = Object.entries(startOfMember(to)).filter(
+    ([key]) => key in options || !(key in before),
+  );
   return { type, ...Object.fromEntries(begun), ...kept };
 }
 
@@ -186,7 +266,9 @@ function formsOfNode(node: Schema, defs: Defs): Schema[] {
 // Whether a schema node takes a value of a type of a family: one of its
 // forms is of the type, or is a family with a member of it
 function takesType(node: Schema, type: string, defs: Defs): boolean {
-  return formsOfNode(node, defs).some((form) => typeOf(form) === type || membersOf(form, defs).some((m) => typeOf(m) === type));
+  return formsOfNode(node, defs).some(
+    (form) => typeOf(form) === type || membersOf(form, defs).some((m) => typeOf(m) === type),
+  );
 }
 
 // The form of a schema node that is an object of options, if any
@@ -201,11 +283,20 @@ export function givenCount(options: Options, keys: string[]): number {
 
 // The noise of mock data of its options in a few words: its kind, its
 // level and how it is correlated (e.g. 'Gaussian 0.01 · as the PSF')
-export function noiseOf(options: Options, titleOf: (family: string, type: unknown) => string): string {
+export function noiseOf(
+  options: Options,
+  titleOf: (family: string, type: unknown) => string,
+): string {
   const kind = titleOf('noise', options.type);
-  const level = typeof options.rms === 'number' ? ` ${options.rms}` : options.error != null ? ' of an error map' : '';
+  const level =
+    typeof options.rms === 'number'
+      ? ` ${options.rms}`
+      : options.error != null
+        ? ' of an error map'
+        : '';
   const spatial = options.spatial_correlation;
-  const correlated = spatial === 'instrument' ? ' · as the PSF' : spatial != null ? ' · correlated on the sky' : '';
+  const correlated =
+    spatial === 'instrument' ? ' · as the PSF' : spatial != null ? ' · correlated on the sky' : '';
   return `${kind}${level}${correlated}`;
 }
 

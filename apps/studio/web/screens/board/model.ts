@@ -6,7 +6,14 @@ import type { SetupObserved } from '../../api/queries';
 import { contourPath } from '../../components/contour';
 import { readable, significant } from '../../components/format';
 import { robustRange, type Colours } from '../../components/MapPanel';
-import { directionOf, frameOf, pixelOf, skyAlong, skyOf, type SkyFrame } from '../../components/sky';
+import {
+  directionOf,
+  frameOf,
+  pixelOf,
+  skyAlong,
+  skyOf,
+  type SkyFrame,
+} from '../../components/sky';
 
 // An array of an observation observed (see the server's ObservedArrayInfo)
 export type ObservedArray = SetupObserved['arrays'][number];
@@ -26,7 +33,8 @@ export interface ItemArrays {
 // The arrays of each data item of an observation observed, in the order of
 // its models
 export function itemArrays(observed: SetupObserved): ItemArrays[] {
-  const of = (kind: string, item: string) => observed.arrays.find((array) => array.kind === kind && array.item === item);
+  const of = (kind: string, item: string) =>
+    observed.arrays.find((array) => array.kind === kind && array.item === item);
   return observed.arrays
     .filter((array) => array.kind === 'model')
     .map((model) => ({
@@ -68,7 +76,13 @@ export function kindOf({ observed, items }: BoardModel): Kind {
 
 // The same of an observation not evaluated yet, by its type (null: not
 // known)
-const KINDS: Record<string, Kind> = { pixel_spectra: 'cube', pixel_moments: 'maps', pixel_brightness: 'maps', region_spectra: 'regions', slit_spectra: 'slit' };
+const KINDS: Record<string, Kind> = {
+  pixel_spectra: 'cube',
+  pixel_moments: 'maps',
+  pixel_brightness: 'maps',
+  region_spectra: 'regions',
+  slit_spectra: 'slit',
+};
 
 export function kindOfType(type: string | null | undefined): Kind | null {
   return KINDS[type ?? ''] ?? null;
@@ -81,7 +95,9 @@ export function cubeOf(items: ItemArrays[]): ItemArrays {
 
 // The item that the maps of an observation are of the size of
 export function mapOf(model: BoardModel): ItemArrays {
-  return kindOf(model) === 'cube' ? cubeOf(model.items) : (model.items.find((item) => item.model.shape[2] === 1) ?? model.items[0]);
+  return kindOf(model) === 'cube'
+    ? cubeOf(model.items)
+    : (model.items.find((item) => item.model.shape[2] === 1) ?? model.items[0]);
 }
 
 // The model that a view is about (its axes, its systemic velocity): the
@@ -92,7 +108,10 @@ export function subjectOf(models: BoardModel[]): BoardModel {
 
 // The frame of the pixels of an array of an observation on the sky (none:
 // not known)
-export function frameIn(observed: SetupObserved, array: ObservedArray | undefined): SkyFrame | null {
+export function frameIn(
+  observed: SetupObserved,
+  array: ObservedArray | undefined,
+): SkyFrame | null {
   return frameOf(array?.step, array?.rpix, observed.rota);
 }
 
@@ -114,7 +133,10 @@ export function residualOf(item: ItemArrays, mode: ResidualMode): ObservedArray 
 // The range of the colours of the residuals shown so: over the noise, one
 // for all; of the data minus the model, half the range of the colours of
 // the data, about 0
-export function residualRange(mode: ResidualMode, data: [number, number] | null): [number, number] | null {
+export function residualRange(
+  mode: ResidualMode,
+  data: [number, number] | null,
+): [number, number] | null {
   if (mode === 'sigma') return [-RESIDUAL_SIGMAS, RESIDUAL_SIGMAS];
   if (data === null) return null;
   const half = (data[1] - data[0]) / 2 || 1;
@@ -131,7 +153,9 @@ export function rmsText(values: Float32Array | undefined, mode: ResidualMode): s
     sum += v * v;
     count++;
   }
-  return count ? `rms ${significant(Math.sqrt(sum / count), 2)}${mode === 'sigma' ? 'σ' : ''}` : undefined;
+  return count
+    ? `rms ${significant(Math.sqrt(sum / count), 2)}${mode === 'sigma' ? 'σ' : ''}`
+    : undefined;
 }
 
 // The data minus a model, of maps of one size (none of others), kept with
@@ -142,7 +166,11 @@ export function differenceOf(data: Float32Array, model: Float32Array): Float32Ar
   if (data.length !== model.length) return undefined;
   const kept = differences.get(data) ?? new WeakMap<Float32Array, Float32Array>();
   differences.set(data, kept);
-  if (!kept.has(model)) kept.set(model, data.map((v, i) => v - model[i]));
+  if (!kept.has(model))
+    kept.set(
+      model,
+      data.map((v, i) => v - model[i]),
+    );
   return kept.get(model);
 }
 
@@ -166,7 +194,9 @@ const PEAK_LEVELS = [1 / 16, 1 / 8, 1 / 4, 1 / 2];
 
 // (said as what they are drawn at, e.g. in a tooltip)
 export function levelsText(errors: boolean): string {
-  return errors ? `at ${SIGMA_LEVELS.join(', ')}σ of the data` : `at ${PEAK_LEVELS.map((level) => `1/${1 / level}`).join(', ')} of its brightest`;
+  return errors
+    ? `at ${SIGMA_LEVELS.join(', ')}σ of the data`
+    : `at ${PEAK_LEVELS.map((level) => `1/${1 / level}`).join(', ')} of its brightest`;
 }
 
 // The contours of a map (ny by nx) of a model, a path in its pixels (see
@@ -174,7 +204,12 @@ export function levelsText(errors: boolean): string {
 // or without errors at PEAK_LEVELS of its peak; kept with the map
 const contours = new WeakMap<Float32Array, { of: Float32Array | number; path: string }>();
 
-export function contoursOf(model: Float32Array | undefined, error: Float32Array | undefined, [ny, nx]: [number, number], peak: number): string {
+export function contoursOf(
+  model: Float32Array | undefined,
+  error: Float32Array | undefined,
+  [ny, nx]: [number, number],
+  peak: number,
+): string {
   if (!model || model.length !== nx * ny) return '';
   const of = error ?? peak;
   const kept = contours.get(model);
@@ -200,7 +235,10 @@ export type Pixel = [number, number];
 export type Line = [Pixel, Pixel];
 
 // The pixel of a position on the grid of an observation, if known
-export function pixelAt(frame: SkyFrame | null, position: number[] | null | undefined): Pixel | null {
+export function pixelAt(
+  frame: SkyFrame | null,
+  position: number[] | null | undefined,
+): Pixel | null {
   if (!frame || !position || position.length < 2) return null;
   return pixelOf([position[0], position[1]], frame);
 }
@@ -227,11 +265,27 @@ export function angleOf([[x0, y0], [x1, y1]]: Line, frame: SkyFrame | null): num
 // The cut across a map of a shape (nx, ny) and a frame at a position angle,
 // its ends as far on the sky (a half of its length, in the units of
 // skyAlong) from a pixel, but on the map
-function cutAt([nx, ny]: number[], frame: SkyFrame | null, centre: Pixel, pa: number, half: number): Line {
+function cutAt(
+  [nx, ny]: number[],
+  frame: SkyFrame | null,
+  centre: Pixel,
+  pa: number,
+  half: number,
+): Line {
   const [dx, dy] = directionOf(pa, frame);
   const pixels = half / skyAlong([dx, dy], frame);
   const end = (side: 1 | -1): Pixel => {
-    const reach = Math.min(pixels, ...([[dx, centre[0], nx], [dy, centre[1], ny]] as const).map(([d, c, n]) => (Math.abs(d) < 1e-9 ? Infinity : ((side * d > 0 ? n - 1 : 0) - c) / (side * d))));
+    const reach = Math.min(
+      pixels,
+      ...(
+        [
+          [dx, centre[0], nx],
+          [dy, centre[1], ny],
+        ] as const
+      ).map(([d, c, n]) =>
+        Math.abs(d) < 1e-9 ? Infinity : ((side * d > 0 ? n - 1 : 0) - c) / (side * d),
+      ),
+    );
     return [centre[0] + side * reach * dx, centre[1] + side * reach * dy];
   };
   return [end(-1), end(1)];
@@ -240,9 +294,18 @@ function cutAt([nx, ny]: number[], frame: SkyFrame | null, centre: Pixel, pa: nu
 // The cut across a map through a pixel (or the middle of the map, if it is
 // off it) at a position angle, its ends a fraction of the map from it, or
 // without an angle, across the middle of the map
-export function cutThrough([nx, ny]: number[], frame: SkyFrame | null, pixel: Pixel | null, pa: number | null, fraction: number): Line {
+export function cutThrough(
+  [nx, ny]: number[],
+  frame: SkyFrame | null,
+  pixel: Pixel | null,
+  pa: number | null,
+  fraction: number,
+): Line {
   const middle: Pixel = [(nx - 1) / 2, (ny - 1) / 2];
-  const centre = pixel && pixel[0] >= 0 && pixel[1] >= 0 && pixel[0] <= nx - 1 && pixel[1] <= ny - 1 ? pixel : middle;
+  const centre =
+    pixel && pixel[0] >= 0 && pixel[1] >= 0 && pixel[0] <= nx - 1 && pixel[1] <= ny - 1
+      ? pixel
+      : middle;
   if (pa === null) {
     const y = Math.round((ny - 1) / 2);
     return [
@@ -250,7 +313,13 @@ export function cutThrough([nx, ny]: number[], frame: SkyFrame | null, pixel: Pi
       [Math.round(nx * (0.5 + fraction) - 1), y],
     ];
   }
-  return cutAt([nx, ny], frame, centre, pa, Math.min(nx * skyAlong([1, 0], frame), ny * skyAlong([0, 1], frame)) * fraction);
+  return cutAt(
+    [nx, ny],
+    frame,
+    centre,
+    pa,
+    Math.min(nx * skyAlong([1, 0], frame), ny * skyAlong([0, 1], frame)) * fraction,
+  );
 }
 
 // A cut turned about its middle to a position angle, as long on the sky
@@ -266,11 +335,18 @@ export function middleOfLine([[x0, y0], [x1, y1]]: Line): Pixel {
 // The pixels of a map of a shape (nx, ny) along a cut, the nearest of
 // every step of a pixel along it from its first end, each with its
 // distance from the middle of the cut (pixels)
-export function alongCut([nx, ny]: number[], [[x0, y0], [x1, y1]]: Line): { t: number; x: number; y: number }[] {
+export function alongCut(
+  [nx, ny]: number[],
+  [[x0, y0], [x1, y1]]: Line,
+): { t: number; x: number; y: number }[] {
   const length = Math.hypot(x1 - x0, y1 - y0);
   const steps = Math.max(1, Math.round(length));
   return Array.from({ length: steps + 1 }, (_, k) => k / steps)
-    .map((f) => ({ t: (f - 0.5) * length, x: Math.round(x0 + f * (x1 - x0)), y: Math.round(y0 + f * (y1 - y0)) }))
+    .map((f) => ({
+      t: (f - 0.5) * length,
+      x: Math.round(x0 + f * (x1 - x0)),
+      y: Math.round(y0 + f * (y1 - y0)),
+    }))
     .filter(({ x, y }) => x >= 0 && y >= 0 && x < nx && y < ny);
 }
 
@@ -285,7 +361,9 @@ export function edgesOf(values: number[], step = 1): [number, number] {
 export function nearest(velocities: number[] | null, velocity: number | null): number | null {
   if (!velocities || velocities.length === 0 || velocity === null) return null;
   let best = 0;
-  velocities.forEach((v, i) => Math.abs(v - velocity) < Math.abs(velocities[best] - velocity) && (best = i));
+  velocities.forEach(
+    (v, i) => Math.abs(v - velocity) < Math.abs(velocities[best] - velocity) && (best = i),
+  );
   return best;
 }
 

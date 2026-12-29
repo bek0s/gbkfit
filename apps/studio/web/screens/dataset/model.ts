@@ -12,9 +12,25 @@ import { grouped, significant } from '../../components/format';
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, imagesOf, kept, sameImages } from '../../components/arrays';
-import { memberOf, optionTitle, propertiesOf, requiredOf, resolve, type Defs, type Schema } from '../../components/schema';
+import {
+  memberOf,
+  optionTitle,
+  propertiesOf,
+  requiredOf,
+  resolve,
+  type Defs,
+  type Schema,
+} from '../../components/schema';
 import { unitText } from '../../components/units';
-import type { ErrorKind, MapSource, Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
+import type {
+  ErrorKind,
+  MapSource,
+  Medium,
+  Reading,
+  SpectralKindOption,
+  SpectralOptions,
+  Velocity,
+} from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
@@ -72,9 +88,27 @@ export interface KindInfo extends KindFacts {
 }
 
 export const KINDS: Record<Kind, KindFacts> = {
-  cube: { kind: 'cube', type: 'pixel_spectra', task: 'prep_pixel_spectra', ndim: 3, first: ['cube'] },
-  image: { kind: 'image', type: 'pixel_brightness', task: 'prep_pixel_brightness', ndim: 2, first: ['brightness'] },
-  moments: { kind: 'moments', type: 'pixel_moments', task: 'prep_pixel_moments', ndim: 2, first: ['moment0', 'moment1', 'moment2'] },
+  cube: {
+    kind: 'cube',
+    type: 'pixel_spectra',
+    task: 'prep_pixel_spectra',
+    ndim: 3,
+    first: ['cube'],
+  },
+  image: {
+    kind: 'image',
+    type: 'pixel_brightness',
+    task: 'prep_pixel_brightness',
+    ndim: 2,
+    first: ['brightness'],
+  },
+  moments: {
+    kind: 'moments',
+    type: 'pixel_moments',
+    task: 'prep_pixel_moments',
+    ndim: 2,
+    first: ['moment0', 'moment1', 'moment2'],
+  },
 };
 
 // The slot of the one item of a cube or a flux map (that of the map by the
@@ -98,11 +132,13 @@ const MOMENT_QUANTITIES: Record<string, { quantity: string; colours: Colours }> 
 // order and with its titles.
 export function kindInfo(kind: Kind, defs: Defs): KindInfo {
   if (kind !== 'moments') return { ...KINDS[kind], slots: [ONE_ITEM[kind]] };
-  const slots = dataItemsOf(memberOf(defs, 'dataset', KINDS.moments.type), defs).map(([key, node]): Slot => {
-    const title = optionTitle(node, key);
-    const named = MOMENT_QUANTITIES[key];
-    return { key, title, quantity: named?.quantity, colours: named?.colours ?? 'zero' };
-  });
+  const slots = dataItemsOf(memberOf(defs, 'dataset', KINDS.moments.type), defs).map(
+    ([key, node]): Slot => {
+      const title = optionTitle(node, key);
+      const named = MOMENT_QUANTITIES[key];
+      return { key, title, quantity: named?.quantity, colours: named?.colours ?? 'zero' };
+    },
+  );
   return { ...KINDS.moments, slots };
 }
 
@@ -111,8 +147,11 @@ export function kindInfo(kind: Kind, defs: Defs): KindInfo {
 // (the library's DataFiles: its data, their errors, mask...), e.g. the
 // maps of a dataset of moments
 function dataItemsOf(type: Schema | undefined, defs: Defs): [string, Schema][] {
-  const forms = (node: Schema) => ((node.anyOf as Schema[] | undefined) ?? [node]).map((form) => resolve(form, defs));
-  return Object.entries(propertiesOf(type)).filter(([, node]) => forms(node).some((form) => requiredOf(form).includes('data')));
+  const forms = (node: Schema) =>
+    ((node.anyOf as Schema[] | undefined) ?? [node]).map((form) => resolve(form, defs));
+  return Object.entries(propertiesOf(type)).filter(([, node]) =>
+    forms(node).some((form) => requiredOf(form).includes('data')),
+  );
 }
 
 export function kindOfType(type: unknown): Kind | undefined {
@@ -156,7 +195,13 @@ export interface Item {
   unit: string;
 }
 
-export const EMPTY_ITEM: Item = { files: {}, errorValue: null, errorKind: null, maskKind: null, unit: '' };
+export const EMPTY_ITEM: Item = {
+  files: {},
+  errorValue: null,
+  errorKind: null,
+  maskKind: null,
+  unit: '',
+};
 
 // The spectral axis of a cube, as the user gives it: what its values are
 // where its header gives it a type FITS does not define (e.g. CALIFA's
@@ -179,7 +224,15 @@ export interface Spectral {
   medium: Medium | null;
 }
 
-export const NO_SPECTRAL: Spectral = { kind: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '', medium: null };
+export const NO_SPECTRAL: Spectral = {
+  kind: null,
+  convention: null,
+  line: '',
+  unit: '',
+  redshift: '',
+  axisUnit: '',
+  medium: null,
+};
 
 // What the values of a spectral axis whose header gives it a type FITS
 // does not define can be said to be (see the library's SpectralKind; the
@@ -259,7 +312,11 @@ export interface Draft {
 export const NO_DRAFT: Draft = { items: {}, spectral: NO_SPECTRAL, edits: NO_EDITS };
 
 export function newDraft(kind: Kind): Draft {
-  return { items: Object.fromEntries(KINDS[kind].first.map((key) => [key, EMPTY_ITEM])), spectral: NO_SPECTRAL, edits: NO_EDITS };
+  return {
+    items: Object.fromEntries(KINDS[kind].first.map((key) => [key, EMPTY_ITEM])),
+    spectral: NO_SPECTRAL,
+    edits: NO_EDITS,
+  };
 }
 
 // The slots of the items a draft has, in their order
@@ -316,7 +373,10 @@ export function arraysOf(item: Item, described: (path: string) => Described, ndi
     if (error) arrays.errors[role] = error;
     if (inFile === undefined) continue;
     arrays.inFile[role] = inFile;
-    arrays.found[role] = role === 'data' && chosen.array === undefined ? likeliestData(inFile, ndim) : chosenArray(chosen, inFile);
+    arrays.found[role] =
+      role === 'data' && chosen.array === undefined
+        ? likeliestData(inFile, ndim)
+        : chosenArray(chosen, inFile);
   }
   return arrays;
 }
@@ -333,7 +393,10 @@ interface Footprint {
 
 export const NO_FOOTPRINT: Footprint = { inFile: [], current: true };
 
-export function footprintOf(file: FileArray | undefined, described: (path: string) => Described): Footprint {
+export function footprintOf(
+  file: FileArray | undefined,
+  described: (path: string) => Described,
+): Footprint {
   if (file === undefined) return NO_FOOTPRINT;
   const { arrays: inFile = [], error, current } = described(file.file);
   return { found: chosenArray(file, inFile), inFile, error, current };
@@ -356,7 +419,9 @@ function chosenArray({ array }: FileArray, inFile: ArrayInfo[]): ArrayInfo | und
 
 // Whether the array of a file described is still to be chosen of several
 function toChoose(file: FileArray | undefined, inFile: ArrayInfo[] | undefined): boolean {
-  return file !== undefined && file.array === undefined && inFile !== undefined && inFile.length > 1;
+  return (
+    file !== undefined && file.array === undefined && inFile !== undefined && inFile.length > 1
+  );
 }
 
 // The map of the data of an item, to read it (its array found)
@@ -373,7 +438,12 @@ export function planeToChoose(file: FileArray | undefined, found: ArrayInfo | un
 
 // An array chosen of a file (one of inFile): on the image that another is
 // on (that of the data, for their errors), if it has the same images
-export function fileArray(file: string, inFile: ArrayInfo[], array: ArrayInfo, like: { array?: ArrayInfo; plane?: number }): FileArray {
+export function fileArray(
+  file: string,
+  inFile: ArrayInfo[],
+  array: ArrayInfo,
+  like: { array?: ArrayInfo; plane?: number },
+): FileArray {
   const plane = sameImages(like.array, array) ? like.plane : undefined;
   return { file, array: arrayRef(inFile, array), ...(plane !== undefined ? { plane } : {}) };
 }
@@ -386,7 +456,10 @@ export function withPlane(item: Item, arrays: Arrays, role: Role, plane: number)
   const files = { ...item.files };
   for (const { role: each } of ROLES) {
     const file = files[each];
-    const follows = role === 'data' && [undefined, data?.plane].includes(file?.plane) && sameImages(arrays.found.data, arrays.found[each]);
+    const follows =
+      role === 'data' &&
+      [undefined, data?.plane].includes(file?.plane) &&
+      sameImages(arrays.found.data, arrays.found[each]);
     if (file !== undefined && (each === role || follows)) files[each] = { ...file, plane };
   }
   return { ...item, files };
@@ -414,7 +487,10 @@ type Spectrum = 'wavelength' | 'frequency';
 
 // The units of the rest of a line offered, by what the axis is (those of
 // the units of an axis offered)
-export const LINE_UNITS: Record<Spectrum, string[]> = { wavelength: ['Angstrom', 'nm', 'um', 'm'], frequency: ['GHz', 'MHz', 'kHz', 'Hz'] };
+export const LINE_UNITS: Record<Spectrum, string[]> = {
+  wavelength: ['Angstrom', 'nm', 'um', 'm'],
+  frequency: ['GHz', 'MHz', 'kHz', 'Hz'],
+};
 
 // Whether the channels of an array are of wavelengths or frequencies,
 // which a rest makes velocities, as the library reads them (see the
@@ -425,7 +501,6 @@ export function spectrumOf(array: ArrayInfo | undefined): Spectrum | null {
   return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
 
-
 // What the values of a spectral axis, the first and the last as the header
 // writes them, span in a unit given to them, from the lowest: velocities
 // in km/s, whatever the unit, and the others in it
@@ -434,7 +509,8 @@ export function axisRange(values: ArrayInfo['spectral_values'], unit: string): s
   const isVelocity = unit === 'km/s' || unit === 'm/s';
   const scale = unit === 'm/s' ? 1e-3 : 1;
   const [first, last] = values.map((value) => value * scale).sort((a, b) => a - b);
-  const text = (value: number) => (Math.abs(value) >= 1000 ? grouped(value) : significant(value, 4));
+  const text = (value: number) =>
+    Math.abs(value) >= 1000 ? grouped(value) : significant(value, 4);
   return `${text(first)} to ${text(last)} ${isVelocity ? 'km/s' : unitText(unit)}`;
 }
 
@@ -442,8 +518,12 @@ export function axisRange(values: ArrayInfo['spectral_values'], unit: string): s
 // headers say of them
 export function sameAxes(a: ArrayInfo, b: ArrayInfo): boolean {
   const near = (p: number[] | null | undefined, q: number[] | null | undefined) =>
-    (p ?? []).length === (q ?? []).length && (p ?? []).every((x, i) => Math.abs(x - q![i]) <= 1e-6 * Math.abs(x));
-  return JSON.stringify([a.shape, a.axes, a.axis_units]) === JSON.stringify([b.shape, b.axes, b.axis_units]) && near(a.spectral_values, b.spectral_values);
+    (p ?? []).length === (q ?? []).length &&
+    (p ?? []).every((x, i) => Math.abs(x - q![i]) <= 1e-6 * Math.abs(x));
+  return (
+    JSON.stringify([a.shape, a.axes, a.axis_units]) ===
+      JSON.stringify([b.shape, b.axes, b.axis_units]) && near(a.spectral_values, b.spectral_values)
+  );
 }
 
 // The rest of the spectral axis as GBKFIT takes it (e.g. '6628.43
@@ -462,11 +542,16 @@ export function restOf(spectral: Spectral): string | null {
 // useLineRests), as the rest of a line is typed: 8 digits, within 0.015
 // km/s
 export function catalogueRests(lines: CatalogueLine[]): { name: string; rest: string }[] {
-  return lines.flatMap(({ name, value }) => (typeof value === 'number' ? [{ name, rest: String(Number(value.toPrecision(8))) }] : []));
+  return lines.flatMap(({ name, value }) =>
+    typeof value === 'number' ? [{ name, rest: String(Number(value.toPrecision(8))) }] : [],
+  );
 }
 
 // The line of the catalogue whose rest a typed rest is, if any
-export function catalogueLineOf(rests: { name: string; rest: string }[], line: string): string | null {
+export function catalogueLineOf(
+  rests: { name: string; rest: string }[],
+  line: string,
+): string | null {
   const value = numberOf(line);
   return rests.find(({ rest }) => Number(rest) === value)?.name ?? null;
 }
@@ -474,7 +559,10 @@ export function catalogueLineOf(rests: { name: string; rest: string }[], line: s
 // The spectral axis of the option spectral of a dataset, or of prep,
 // which takes it alike (its rest as GBKFIT writes it, '6628.43 Angstrom')
 function spectralOfOptions(options: unknown): Spectral {
-  const spectral = (options !== null && typeof options === 'object' ? options : {}) as Record<string, unknown>;
+  const spectral = (options !== null && typeof options === 'object' ? options : {}) as Record<
+    string,
+    unknown
+  >;
   const text = (value: unknown) => (typeof value === 'string' ? value : null);
   const [line = '', unit = ''] = text(spectral.rest)?.trim().split(/\s+/, 2) ?? [];
   return {
@@ -527,7 +615,9 @@ export function rangeOf([first, last]: Range, size: number): [number, number] | 
 export function clampRange([first, last]: Range, size: number): Range {
   const clamp = (text: string) => {
     const number = numberOf(text);
-    return number === null || Number.isNaN(number) ? null : Math.min(size - 1, Math.max(0, Math.round(number)));
+    return number === null || Number.isNaN(number)
+      ? null
+      : Math.min(size - 1, Math.max(0, Math.round(number)));
   };
   const [a, b] = [clamp(first), clamp(last)];
   const [low, high] = a !== null && b !== null && a > b ? [b, a] : [a, b];
@@ -535,7 +625,10 @@ export function clampRange([first, last]: Range, size: number): Range {
 }
 
 // The region of the crop (x0, x1, y0, y1, inclusive; null: none)
-export function cropRegion(edits: Edits, [nx, ny]: number[]): [number, number, number, number] | null {
+export function cropRegion(
+  edits: Edits,
+  [nx, ny]: number[],
+): [number, number, number, number] | null {
   const x = rangeOf(edits.x, nx);
   const y = rangeOf(edits.y, ny);
   return x || y ? [...(x ?? [0, nx - 1]), ...(y ?? [0, ny - 1])] : null;
@@ -571,9 +664,14 @@ export function hasEdits(edits: Edits, keys: string[]): boolean {
 // What prep makes the errors of a draft from, if its edits have it make
 // them (of a cube or an image without errors): the noise of each channel,
 // or the noise added
-export function errorsMadeFrom({ kind, slots, draft }: Pick<Resolved, 'kind' | 'slots' | 'draft'>): 'noise' | 'added' | null {
+export function errorsMadeFrom({
+  kind,
+  slots,
+  draft,
+}: Pick<Resolved, 'kind' | 'slots' | 'draft'>): 'noise' | 'added' | null {
   const item = draft.items[slots[0]?.key];
-  if (kind === 'moments' || !item || item.files.error !== undefined || item.errorValue !== null) return null;
+  if (kind === 'moments' || !item || item.files.error !== undefined || item.errorValue !== null)
+    return null;
   if (draft.edits.added.trim()) return 'added';
   return kind === 'cube' && draft.edits.noise ? 'noise' : null;
 }
@@ -607,7 +705,12 @@ export interface Resolved {
 export function problemsOf(resolved: Resolved): Problem[] {
   const problems = [...inputProblems(resolved), ...footprintProblems(resolved)];
   for (const [key, found] of Object.entries(headerProblems(resolved))) {
-    for (const problem of found) problems.push({ severity: problem.severity, path: [key, ...problem.path], message: problem.message });
+    for (const problem of found)
+      problems.push({
+        severity: problem.severity,
+        path: [key, ...problem.path],
+        message: problem.message,
+      });
   }
   const first = firstData(resolved);
   if (first) problems.push(...editProblems(resolved, first));
@@ -618,17 +721,27 @@ export function problemsOf(resolved: Resolved): Problem[] {
 // of a cube or a flux map, under the key of its one item, but the
 // footprint, of the dataset
 export function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
-  return kind === 'moments' || path.length === 0 || path[0] === 'footprint' ? path : [KINDS[kind].first[0], ...path];
+  return kind === 'moments' || path.length === 0 || path[0] === 'footprint'
+    ? path
+    : [KINDS[kind].first[0], ...path];
 }
 
 // Whether a draft waits for the header of a file it names
 export function isReading({ slots, draft, arrays, footprint }: Resolved): boolean {
-  const footprintPending = draft.footprint !== undefined && !footprint.error && (!footprint.current || (footprint.found === undefined && !toChoose(draft.footprint, footprint.inFile)));
+  const footprintPending =
+    draft.footprint !== undefined &&
+    !footprint.error &&
+    (!footprint.current ||
+      (footprint.found === undefined && !toChoose(draft.footprint, footprint.inFile)));
   return (
     footprintPending ||
     slots.some((slot) => {
       const of = arrays[slot.key] ?? NO_ARRAYS;
-      return draft.items[slot.key].files.data !== undefined && !of.errors.data && (of.found.data === undefined || !of.current);
+      return (
+        draft.items[slot.key].files.data !== undefined &&
+        !of.errors.data &&
+        (of.found.data === undefined || !of.current)
+      );
     })
   );
 }
@@ -636,9 +749,13 @@ export function isReading({ slots, draft, arrays, footprint }: Resolved): boolea
 // The problems of the footprint of a draft: of its file
 function footprintProblems({ draft, footprint }: Resolved): Problem[] {
   if (draft.footprint === undefined) return [];
-  if (footprint.error) return [error(['footprint'], `'${draft.footprint.file.split('/').pop()}' unreadable`)];
-  if (toChoose(draft.footprint, footprint.inFile)) return [error(['footprint'], 'footprint array not chosen')];
-  return planeToChoose(draft.footprint, footprint.found) ? [error(['footprint', 'plane'], 'footprint plane not chosen')] : [];
+  if (footprint.error)
+    return [error(['footprint'], `'${draft.footprint.file.split('/').pop()}' unreadable`)];
+  if (toChoose(draft.footprint, footprint.inFile))
+    return [error(['footprint'], 'footprint array not chosen')];
+  return planeToChoose(draft.footprint, footprint.found)
+    ? [error(['footprint', 'plane'], 'footprint plane not chosen')]
+    : [];
 }
 
 // The problems the library finds of the data of each item (by its key),
@@ -647,7 +764,9 @@ function footprintProblems({ draft, footprint }: Resolved): Problem[] {
 export function headerProblems(resolved: Resolved): Record<string, ArrayProblem[]> {
   const { slots, arrays } = resolved;
   if (slots.some((slot) => !(arrays[slot.key] ?? NO_ARRAYS).current)) return {};
-  return Object.fromEntries(slots.map((slot) => [slot.key, arrays[slot.key]?.found.data?.problems ?? []]));
+  return Object.fromEntries(
+    slots.map((slot) => [slot.key, arrays[slot.key]?.found.data?.problems ?? []]),
+  );
 }
 
 // (the data of the first item with data of the number of axes of the kind)
@@ -657,12 +776,17 @@ function firstData({ kind, slots, arrays }: Resolved): ArrayInfo | undefined {
     .find((data) => data !== undefined && kept(data).length === KINDS[kind].ndim);
 }
 
-const error = (path: Problem['path'], message: string): Problem => ({ severity: 'error', path, message });
+const error = (path: Problem['path'], message: string): Problem => ({
+  severity: 'error',
+  path,
+  message,
+});
 
 // What the user is still to give of the files of a draft
 function inputProblems(resolved: Resolved): Problem[] {
   const { kind, slots, draft, arrays } = resolved;
-  if (kind === 'moments' && slots.every((slot) => isEmpty(draft.items[slot.key]))) return [error(['files'], 'no map has data')];
+  if (kind === 'moments' && slots.every((slot) => isEmpty(draft.items[slot.key])))
+    return [error(['files'], 'no map has data')];
   const problems: Problem[] = [];
   for (const slot of slots) {
     const of = arrays[slot.key] ?? NO_ARRAYS;
@@ -670,20 +794,34 @@ function inputProblems(resolved: Resolved): Problem[] {
     const data = of.found.data;
     const file = item.files.data?.file.split('/').pop();
     if (item.files.data === undefined) problems.push(error([slot.key, 'data'], 'missing'));
-    else if (of.errors.data) problems.push(error([slot.key, 'data'], `'${file}' unreadable · ${of.errors.data}`));
+    else if (of.errors.data)
+      problems.push(error([slot.key, 'data'], `'${file}' unreadable · ${of.errors.data}`));
     else if (data !== undefined) {
-      if (planeToChoose(item.files.data, data)) problems.push(error([slot.key, 'data', 'plane'], `plane not chosen · one of ${imagesOf(data).length}`));
+      if (planeToChoose(item.files.data, data))
+        problems.push(
+          error([slot.key, 'data', 'plane'], `plane not chosen · one of ${imagesOf(data).length}`),
+        );
       for (const role of ['error', 'mask'] as const) {
         const array = of.found[role];
         const name = role === 'error' ? 'errors' : 'mask';
-        if (of.errors[role]) problems.push(error([slot.key, role], `${name} unreadable · ${of.errors[role]}`));
-        else if (toChoose(item.files[role], of.inFile[role])) problems.push(error([slot.key, role], `${name} array not chosen`));
-        else if (planeToChoose(item.files[role], array)) problems.push(error([slot.key, role, 'plane'], `${name} plane not chosen`));
-        else if (role === 'error' && array !== undefined && item.errorValue === null && errorKindOf(item, of) === null)
+        if (of.errors[role])
+          problems.push(error([slot.key, role], `${name} unreadable · ${of.errors[role]}`));
+        else if (toChoose(item.files[role], of.inFile[role]))
+          problems.push(error([slot.key, role], `${name} array not chosen`));
+        else if (planeToChoose(item.files[role], array))
+          problems.push(error([slot.key, role, 'plane'], `${name} plane not chosen`));
+        else if (
+          role === 'error' &&
+          array !== undefined &&
+          item.errorValue === null &&
+          errorKindOf(item, of) === null
+        )
           problems.push(error([slot.key, 'error_kind'], 'error kind missing · σ, σ² or 1/σ²'));
       }
-      if (item.errorValue?.trim() === '') problems.push(error([slot.key, 'error'], 'value missing'));
-      else if (item.errorValue !== null && !(Number(item.errorValue) > 0)) problems.push(error([slot.key, 'error'], `error '${item.errorValue}' not > 0`));
+      if (item.errorValue?.trim() === '')
+        problems.push(error([slot.key, 'error'], 'value missing'));
+      else if (item.errorValue !== null && !(Number(item.errorValue) > 0))
+        problems.push(error([slot.key, 'error'], `error '${item.errorValue}' not > 0`));
     }
   }
   return problems;
@@ -714,16 +852,29 @@ function editProblems({ kind, slots, draft, arrays }: Resolved, data: ArrayInfo)
   ] as const;
   for (const [range, size, name] of ranges) {
     const crop = rangeOf(range, size);
-    if (crop && !(0 <= crop[0] && crop[0] <= crop[1] && crop[1] < size)) return [error(['prepare'], `${name} ${crop[0]}–${crop[1]} outside 0–${size - 1}`)];
+    if (crop && !(0 <= crop[0] && crop[0] <= crop[1] && crop[1] < size))
+      return [error(['prepare'], `${name} ${crop[0]}–${crop[1]} outside 0–${size - 1}`)];
   }
   if (kind === 'moments' && hasEdits(edits, keys)) {
-    const errors = keys.filter((key) => draft.items[key].files.error !== undefined && draft.items[key].errorValue === null);
-    const kinds = new Set(errors.map((key) => errorKindOf(draft.items[key], arrays[key] ?? NO_ARRAYS)).filter((k) => k !== null));
+    const errors = keys.filter(
+      (key) => draft.items[key].files.error !== undefined && draft.items[key].errorValue === null,
+    );
+    const kinds = new Set(
+      errors
+        .map((key) => errorKindOf(draft.items[key], arrays[key] ?? NO_ARRAYS))
+        .filter((k) => k !== null),
+    );
     if (kinds.size > 1) return [error(['prepare'], 'error kinds differ · prep needs one')];
   }
   // (sigma clipping leaves out the line emission of a cube with the rest)
   if (kind === 'cube' && keys.some((key) => (edits.values[key]?.sigma ?? '').trim() !== '')) {
-    return [{ severity: 'warning', path: ['prepare'], message: 'outliers σ on a cube · removes line emission' }];
+    return [
+      {
+        severity: 'warning',
+        path: ['prepare'],
+        message: 'outliers σ on a cube · removes line emission',
+      },
+    ];
   }
   return [];
 }
@@ -735,11 +886,20 @@ function editProblems({ kind, slots, draft, arrays }: Resolved, data: ArrayInfo)
 // the plane, of an array of several images; relative to the project), or
 // as prep takes it (relative to the workspace: its path, or its path and
 // its array if its file has others)
-function fileOption(item: Item, arrays: Arrays, role: Role, project: string): Record<string, unknown> | undefined {
+function fileOption(
+  item: Item,
+  arrays: Arrays,
+  role: Role,
+  project: string,
+): Record<string, unknown> | undefined {
   const chosen = item.files[role];
   const array = arrays.found[role];
   if (chosen === undefined || array === undefined || planeToChoose(chosen, array)) return undefined;
-  return { file: inProject(chosen.file, project), hdu: arrayRef(arrays.inFile[role] ?? [], array), ...planeOption(chosen) };
+  return {
+    file: inProject(chosen.file, project),
+    hdu: arrayRef(arrays.inFile[role] ?? [], array),
+    ...planeOption(chosen),
+  };
 }
 
 function planeOption({ plane }: FileArray): { plane?: number } {
@@ -759,7 +919,9 @@ function prepFile(item: Item, arrays: Arrays, role: Role): PrepFile | null {
 // A file as prep takes it: its path, or its path and its array if it has
 // others, or several images
 function arrayFile(chosen: FileArray, inFile: ArrayInfo[], array: ArrayInfo): PrepFile {
-  return inFile.length === 1 && chosen.plane === undefined ? chosen.file : { file: chosen.file, hdu: arrayRef(inFile, array), ...planeOption(chosen) };
+  return inFile.length === 1 && chosen.plane === undefined
+    ? chosen.file
+    : { file: chosen.file, hdu: arrayRef(inFile, array), ...planeOption(chosen) };
 }
 
 // A path of the workspace relative to a project, and back
@@ -785,7 +947,13 @@ function itemOptions(item: Item, arrays: Arrays, project: string): Record<string
     }
   }
   const errorKind = errorKindOf(item, arrays);
-  if (item.errorValue === null && options.error !== undefined && errorKind !== null && errorKind !== 'sigma') options.error_kind = errorKind;
+  if (
+    item.errorValue === null &&
+    options.error !== undefined &&
+    errorKind !== null &&
+    errorKind !== 'sigma'
+  )
+    options.error_kind = errorKind;
   const maskKind = maskKindOf(item, arrays);
   if (options.mask !== undefined && maskKind !== 'valid') options.mask_kind = maskKind;
   if (item.unit.trim() !== '') options.unit = item.unit.trim();
@@ -795,8 +963,15 @@ function itemOptions(item: Item, arrays: Arrays, project: string): Record<string
 // The option of the footprint of a draft (see fileOption), if it has one
 function footprintOption({ draft, footprint }: Resolved, project: string): Record<string, unknown> {
   const { found, inFile } = footprint;
-  if (draft.footprint === undefined || found === undefined || planeToChoose(draft.footprint, found)) return {};
-  return { footprint: { file: inProject(draft.footprint.file, project), hdu: arrayRef(inFile, found), ...planeOption(draft.footprint) } };
+  if (draft.footprint === undefined || found === undefined || planeToChoose(draft.footprint, found))
+    return {};
+  return {
+    footprint: {
+      file: inProject(draft.footprint.file, project),
+      hdu: arrayRef(inFile, found),
+      ...planeOption(draft.footprint),
+    },
+  };
 }
 
 // The options of the dataset of a draft as its files are (no prep)
@@ -804,7 +979,12 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
   const { kind, slots, draft, arrays } = resolved;
   const options: Record<string, unknown> = { type: KINDS[kind].type };
   if (kind === 'moments') {
-    for (const slot of slots) options[slot.key] = itemOptions(draft.items[slot.key], arrays[slot.key] ?? NO_ARRAYS, project);
+    for (const slot of slots)
+      options[slot.key] = itemOptions(
+        draft.items[slot.key],
+        arrays[slot.key] ?? NO_ARRAYS,
+        project,
+      );
     return { ...options, ...footprintOption(resolved, project) };
   }
   const key = KINDS[kind].first[0];
@@ -824,7 +1004,8 @@ const SPECTRAL_OPTIONS = ['kind', 'convention', 'rest', 'unit', 'medium'];
 
 // Options but those of some keys
 function without(options: unknown, keys: string[]): Record<string, unknown> {
-  const all = options !== null && typeof options === 'object' ? (options as Record<string, unknown>) : {};
+  const all =
+    options !== null && typeof options === 'object' ? (options as Record<string, unknown>) : {};
   return Object.fromEntries(Object.entries(all).filter(([key]) => !keys.includes(key)));
 }
 
@@ -832,16 +1013,29 @@ function without(options: unknown, keys: string[]): Record<string, unknown> {
 // and those saved that it does not hold (e.g. a beam, or world coordinates
 // given in place of those of a header), but for reference pixels given if
 // prep made its files (a crop moves them)
-export function savedAgain(info: KindInfo, saved: Record<string, unknown>, options: Record<string, unknown>, prepared: boolean): Record<string, unknown> {
+export function savedAgain(
+  info: KindInfo,
+  saved: Record<string, unknown>,
+  options: Record<string, unknown>,
+  prepared: boolean,
+): Record<string, unknown> {
   const pixels = prepared ? ['rpix'] : [];
   if (info.kind === 'moments') {
     const slots = info.slots.map((slot) => slot.key);
     const merged = { ...options, ...without(saved, ['type', 'footprint', ...slots, ...pixels]) };
-    for (const key of slots) if (options[key] !== undefined) merged[key] = { ...(options[key] as object), ...without(saved[key], ITEM_OPTIONS) };
+    for (const key of slots)
+      if (options[key] !== undefined)
+        merged[key] = { ...(options[key] as object), ...without(saved[key], ITEM_OPTIONS) };
     return merged;
   }
-  const merged = { ...options, ...without(saved, ['type', 'footprint', 'spectral', ...ITEM_OPTIONS, ...pixels]) };
-  const spectral = { ...(options.spectral as object | undefined), ...without(saved.spectral, [...SPECTRAL_OPTIONS, ...pixels]) };
+  const merged = {
+    ...options,
+    ...without(saved, ['type', 'footprint', 'spectral', ...ITEM_OPTIONS, ...pixels]),
+  };
+  const spectral = {
+    ...(options.spectral as object | undefined),
+    ...without(saved.spectral, [...SPECTRAL_OPTIONS, ...pixels]),
+  };
   if (Object.keys(spectral).length > 0) merged.spectral = spectral;
   return merged;
 }
@@ -849,7 +1043,10 @@ export function savedAgain(info: KindInfo, saved: Record<string, unknown>, optio
 // Whether the draft needs prep to be a dataset: only its edits do (a cube
 // of wavelengths becomes velocities by the rest of its dataset)
 export function needsPrep({ slots, draft }: Resolved): boolean {
-  return hasEdits(draft.edits, slots.map((slot) => slot.key));
+  return hasEdits(
+    draft.edits,
+    slots.map((slot) => slot.key),
+  );
 }
 
 export interface PrepRequest {
@@ -859,7 +1056,10 @@ export interface PrepRequest {
 
 // The job of prep of a draft (its edits), writing into the folder data of
 // the project. The draft has no error (see problemsOf).
-export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved, project: string): PrepRequest {
+export function prepRequest(
+  { kind, slots, draft, arrays, footprint }: Resolved,
+  project: string,
+): PrepRequest {
   const { edits } = draft;
   const first = arrays[slots[0].key]?.found.data;
   const shape = first ? kept(first) : [0, 0, 0];
@@ -874,20 +1074,34 @@ export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved,
     nanpad: integerOf(edits.pad),
     dtype: 'float32',
     output_dir: inWorkspace('data', project),
-    file_f: draft.footprint && footprint.found ? arrayFile(draft.footprint, footprint.inFile, footprint.found) : null,
+    file_f:
+      draft.footprint && footprint.found
+        ? arrayFile(draft.footprint, footprint.inFile, footprint.found)
+        : null,
   };
   const files = (key: string) => {
     const item = draft.items[key];
     const of = arrays[key] ?? NO_ARRAYS;
-    return { file_d: prepFile(item, of, 'data'), file_e: prepFile(item, of, 'error'), file_m: prepFile(item, of, 'mask'), kind: errorKindOf(item, of) ?? undefined, maskKind: maskKindOf(item, of), unit: item.unit.trim() || null };
+    return {
+      file_d: prepFile(item, of, 'data'),
+      file_e: prepFile(item, of, 'error'),
+      file_m: prepFile(item, of, 'mask'),
+      kind: errorKindOf(item, of) ?? undefined,
+      maskKind: maskKindOf(item, of),
+      unit: item.unit.trim() || null,
+    };
   };
   const values = (key: string) => {
     const [below, above] = keptValues(edits, key);
-    return { clip_min: below, clip_max: above, sclip_sigma: numberOf(edits.values[key]?.sigma ?? '') };
+    return {
+      clip_min: below,
+      clip_max: above,
+      sclip_sigma: numberOf(edits.values[key]?.sigma ?? ''),
+    };
   };
   if (kind === 'moments') {
     const maps = slots.map((slot) => ({ ...files(slot.key), ...values(slot.key) }));
-    const list = <T,>(of: (map: (typeof maps)[number]) => T | null) => {
+    const list = <T>(of: (map: (typeof maps)[number]) => T | null) => {
       const items = maps.map(of);
       return items.some((item) => item !== null) ? items : null;
     };
@@ -909,12 +1123,27 @@ export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved,
   }
   const key = slots[0].key;
   const own = files(key);
-  const base = { ...common, ...values(key), file_d: own.file_d, file_m: own.file_m, mask_kind: own.maskKind, unit: own.unit };
+  const base = {
+    ...common,
+    ...values(key),
+    file_d: own.file_d,
+    file_m: own.file_m,
+    mask_kind: own.maskKind,
+    unit: own.unit,
+  };
   // (noise added to data without errors, e.g. a simulation without noise)
   const added = own.file_e === null ? numberOf(edits.added) : null;
   const adding = added !== null ? { add_noise: added, seed: integerOf(edits.seed) } : {};
   if (kind === 'image') {
-    return { task: KINDS.image.task, options: { ...base, file_e: own.file_e, error_kind: own.file_e === null ? 'sigma' : own.kind, ...adding } };
+    return {
+      task: KINDS.image.task,
+      options: {
+        ...base,
+        file_e: own.file_e,
+        error_kind: own.file_e === null ? 'sigma' : own.kind,
+        ...adding,
+      },
+    };
   }
   const channels = rangeOf(edits.channels, shape[2]);
   const noise = edits.noise && own.file_e === null && added === null;
@@ -939,7 +1168,11 @@ export type Prepared = Record<string, string | (string | null)[]>;
 // The options of a dataset of the files that prep wrote: their errors are
 // standard deviations (or the one value of the item stays); a prepared
 // cube has velocities in its header
-export function preparedOptions({ kind, slots, draft }: Resolved, prepared: Prepared, project: string): Record<string, unknown> {
+export function preparedOptions(
+  { kind, slots, draft }: Resolved,
+  prepared: Prepared,
+  project: string,
+): Record<string, unknown> {
   const options: Record<string, unknown> = { type: KINDS[kind].type };
   slots.forEach((slot, i) => {
     const of = (key: string) => {
@@ -949,7 +1182,8 @@ export function preparedOptions({ kind, slots, draft }: Resolved, prepared: Prep
     const item: Record<string, unknown> = { data: inProject(of('file_d')!, project) };
     const error = of('file_e');
     if (error !== null) item.error = inProject(error, project);
-    else if (draft.items[slot.key].errorValue !== null) item.error = Number(draft.items[slot.key].errorValue);
+    else if (draft.items[slot.key].errorValue !== null)
+      item.error = Number(draft.items[slot.key].errorValue);
     const mask = of('file_m');
     if (mask !== null) item.mask = inProject(mask, project);
     if (kind === 'moments') options[slot.key] = item;
@@ -967,7 +1201,8 @@ function fileArrayOf(value: unknown, base: (path: string) => string): FileArray 
   if (typeof value === 'string') return { file: base(value), array: 0 };
   if (value !== null && typeof value === 'object') {
     const { file, hdu = 0, plane } = value as { file?: unknown; hdu?: unknown; plane?: unknown };
-    if (typeof file === 'string' && (typeof hdu === 'string' || typeof hdu === 'number')) return { file: base(file), array: hdu, ...(typeof plane === 'number' ? { plane } : {}) };
+    if (typeof file === 'string' && (typeof hdu === 'string' || typeof hdu === 'number'))
+      return { file: base(file), array: hdu, ...(typeof plane === 'number' ? { plane } : {}) };
   }
   return undefined;
 }
@@ -999,12 +1234,17 @@ function itemOfOptions(options: Record<string, unknown>, project: string): Item 
 }
 
 // The draft of a dataset of the project as it is (its files, no edits)
-export function draftOfDataset(info: KindInfo, options: Record<string, unknown>, project: string): Draft {
+export function draftOfDataset(
+  info: KindInfo,
+  options: Record<string, unknown>,
+  project: string,
+): Draft {
   const items: Record<string, Item> = {};
   if (info.kind === 'moments') {
     for (const slot of info.slots) {
       const item = options[slot.key];
-      if (item !== null && typeof item === 'object') items[slot.key] = itemOfOptions(item as Record<string, unknown>, project);
+      if (item !== null && typeof item === 'object')
+        items[slot.key] = itemOfOptions(item as Record<string, unknown>, project);
     }
   } else items[info.first[0]] = itemOfOptions(options, project);
   return {
@@ -1026,23 +1266,35 @@ export interface Preparation {
 
 // The prepared data file of each item of a dataset (paths of the
 // workspace), by key
-export function dataFiles(info: KindInfo, options: Record<string, unknown>, project: string): Record<string, string> {
+export function dataFiles(
+  info: KindInfo,
+  options: Record<string, unknown>,
+  project: string,
+): Record<string, string> {
   const draft = draftOfDataset(info, options, project);
   return Object.fromEntries(
-    Object.entries(draft.items).flatMap(([key, item]) => (item.files.data ? [[key, item.files.data.file]] : [])),
+    Object.entries(draft.items).flatMap(([key, item]) =>
+      item.files.data ? [[key, item.files.data.file]] : [],
+    ),
   );
 }
 
 // The draft of a dataset of prepared files, from the record of their
 // preparation: the original files, and the edits that made them. The
 // dataset gives the items (of moment maps, which map each file is).
-export function draftOfPreparation(info: KindInfo, dataset: Record<string, unknown>, record: Preparation, project: string): Draft {
+export function draftOfPreparation(
+  info: KindInfo,
+  dataset: Record<string, unknown>,
+  record: Preparation,
+  project: string,
+): Draft {
   const { options } = record;
   const files = dataFiles(info, dataset, project);
   const prepared = record.files.file_d;
   // (the index of each item in the lists of prep)
   const index = (key: string) => (Array.isArray(prepared) ? prepared.indexOf(files[key]) : 0);
-  const at = (value: unknown, i: number) => (Array.isArray(value) && info.kind === 'moments' ? value[i] : value);
+  const at = (value: unknown, i: number) =>
+    Array.isArray(value) && info.kind === 'moments' ? value[i] : value;
   const base = (path: string) => path;
   const saved = draftOfDataset(info, dataset, project);
   const items: Record<string, Item> = {};
@@ -1060,7 +1312,11 @@ export function draftOfPreparation(info: KindInfo, dataset: Record<string, unkno
       maskKind: maskKindOption(options.mask_kind),
       unit: typeof unit === 'string' ? unit : (saved.items[key]?.unit ?? ''),
     };
-    for (const [role, option] of [['data', 'file_d'], ['error', 'file_e'], ['mask', 'file_m']] as const) {
+    for (const [role, option] of [
+      ['data', 'file_d'],
+      ['error', 'file_e'],
+      ['mask', 'file_m'],
+    ] as const) {
       const file = fileArrayOf(at(options[option], i), base);
       if (file !== undefined) item.files[role] = file;
     }
@@ -1068,7 +1324,11 @@ export function draftOfPreparation(info: KindInfo, dataset: Record<string, unkno
     if (item.files.error === undefined && error !== null) item.errorValue = error;
     items[key] = item;
     const text = (value: unknown) => (typeof value === 'number' ? String(value) : '');
-    values[key] = { below: text(at(options.clip_min, i)), above: text(at(options.clip_max, i)), sigma: text(at(options.sclip_sigma, i)) };
+    values[key] = {
+      below: text(at(options.clip_min, i)),
+      above: text(at(options.clip_max, i)),
+      sigma: text(at(options.sclip_sigma, i)),
+    };
   }
   const range = (value: unknown, from: number): Range =>
     Array.isArray(value) && typeof value[from] === 'number' && typeof value[from + 1] === 'number'
@@ -1109,11 +1369,15 @@ export function editsInWords(info: KindInfo, draft: Draft, kinds: AxisChoice[]):
   ].filter(Boolean);
   if (crops.length) lines.push(`Cropped to ${crops.join(', ')}`);
   if (edits.noise) lines.push('Errors from the noise of each channel');
-  if (edits.added.trim()) lines.push(`Added Gaussian noise of ${edits.added.trim()}${edits.seed.trim() ? ` (seed ${edits.seed.trim()})` : ''}, its errors`);
+  if (edits.added.trim())
+    lines.push(
+      `Added Gaussian noise of ${edits.added.trim()}${edits.seed.trim() ? ` (seed ${edits.seed.trim()})` : ''}, its errors`,
+    );
   for (const slot of presentSlots(info, draft)) {
     const own = edits.values[slot.key] ?? NO_VALUE_EDITS;
     const of = info.kind === 'moments' ? ` of ${slotName(slot).toLowerCase()}` : '';
-    if (own.below || own.above) lines.push(`Kept the values${of} from ${own.below || '−∞'} to ${own.above || '∞'}`);
+    if (own.below || own.above)
+      lines.push(`Kept the values${of} from ${own.below || '−∞'} to ${own.above || '∞'}`);
     if (own.sigma) lines.push(`Left out the values${of} beyond ${own.sigma}σ`);
   }
   const regions = [
@@ -1130,7 +1394,8 @@ export function editsInWords(info: KindInfo, draft: Draft, kinds: AxisChoice[]):
   const said = kinds.find(({ value }) => value === draft.spectral.kind);
   if (said) lines.push(`Spectral axis read as ${said.title.toLowerCase()}`);
   if (draft.spectral.axisUnit) lines.push(`Spectral axis read in ${draft.spectral.axisUnit}`);
-  if (draft.spectral.medium) lines.push(`Optical velocities of wavelengths in ${draft.spectral.medium}`);
+  if (draft.spectral.medium)
+    lines.push(`Optical velocities of wavelengths in ${draft.spectral.medium}`);
   return lines;
 }
 
@@ -1145,14 +1410,25 @@ export function draftOfPrepared({ slots, draft }: Resolved, prepared: Prepared):
       return (Array.isArray(value) ? value[i] : value) ?? null;
     };
     const files: Item['files'] = {};
-    for (const [role, key] of [['data', 'file_d'], ['error', 'file_e'], ['mask', 'file_m']] as const) {
+    for (const [role, key] of [
+      ['data', 'file_d'],
+      ['error', 'file_e'],
+      ['mask', 'file_m'],
+    ] as const) {
       const file = of(key);
       if (file !== null) files[role] = { file, array: 0 };
     }
     const own = draft.items[slot.key];
-    items[slot.key] = { files, errorValue: files.error ? null : own.errorValue, errorKind: 'sigma', maskKind: 'valid', unit: '' };
+    items[slot.key] = {
+      files,
+      errorValue: files.error ? null : own.errorValue,
+      errorKind: 'sigma',
+      maskKind: 'valid',
+      unit: '',
+    };
   });
-  const footprint = typeof prepared.file_f === 'string' ? { file: prepared.file_f, array: 0 } : undefined;
+  const footprint =
+    typeof prepared.file_f === 'string' ? { file: prepared.file_f, array: 0 } : undefined;
   return { items, spectral: NO_SPECTRAL, edits: NO_EDITS, footprint };
 }
 

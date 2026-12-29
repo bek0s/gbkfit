@@ -13,7 +13,17 @@
 // fold (see ui/fold) can say the worst of
 // the problems inside it, e.g. on the head of a folded section.
 import { Tooltip } from '@mantine/core';
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { isWithin, openFolds, useFold, type Fold } from './ui/fold';
 import { DropPanel } from './ui/overlays';
@@ -41,7 +51,9 @@ export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolea
 // (e.g. '[pieces.0] ', or 'params.properties.' of a parameter) nor the
 // names of the errors of Python (e.g. 'ValueError: ')
 export function problemText(message: string): string {
-  return message.replace(/^\[[^\]]*\] |^params\.properties\./, '').replace(/\b[A-Za-z]+Error: /g, '');
+  return message
+    .replace(/^\[[^\]]*\] |^params\.properties\./, '')
+    .replace(/\b[A-Za-z]+Error: /g, '');
 }
 
 // A field that fixes problems: its path, its name in the list of the
@@ -76,7 +88,8 @@ const Context = createContext<Registry | null>(null);
 
 const keyOf = (path: Path) => JSON.stringify(path);
 
-const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length && prefix.every((part, i) => part === path[i]);
+const startsWith = (path: Path, prefix: Path) =>
+  prefix.length <= path.length && prefix.every((part, i) => part === path[i]);
 
 // The home of a problem among the fields: that whose path, or the prefix
 // it catches, starts the most of its path (the path, of the same length;
@@ -84,8 +97,12 @@ const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length &&
 function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'>[]): Path | null {
   let best: Path | null = null;
   let length = -1;
-  for (const home of homes) if (startsWith(path, home.path) && home.path.length > length) [best, length] = [home.path, home.path.length];
-  for (const home of homes) if (home.catches && startsWith(path, home.catches) && home.catches.length > length) [best, length] = [home.path, home.catches.length];
+  for (const home of homes)
+    if (startsWith(path, home.path) && home.path.length > length)
+      [best, length] = [home.path, home.path.length];
+  for (const home of homes)
+    if (home.catches && startsWith(path, home.catches) && home.catches.length > length)
+      [best, length] = [home.path, home.catches.length];
   return best;
 }
 
@@ -98,7 +115,8 @@ const NO_PLACES: Place[] = [];
 // what it is in that field, if the field holds more (e.g. "The parameters
 // › disk_incl", "The galaxy ngc › components #2 › rnodes")
 export function placeText(path: Path, home: { path: Path; label: string } | null): string {
-  const inside = home === null ? path : startsWith(path, home.path) ? path.slice(home.path.length) : [];
+  const inside =
+    home === null ? path : startsWith(path, home.path) ? path.slice(home.path.length) : [];
   const parts: string[] = home === null ? [] : [home.label];
   inside.forEach((part, i) => {
     // (a place in a list goes with the name of the list)
@@ -110,12 +128,22 @@ export function placeText(path: Path, home: { path: Path; label: string } | null
 
 // Errors first, then warnings, each in the order given
 function bySeverity(problems: readonly Problem[]): Problem[] {
-  return [...problems].sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'));
+  return [...problems].sort(
+    (a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'),
+  );
 }
 
 // (places: the names of parts of what the screen is of, by their paths, for
 // the problems whose fields have not been shown yet, e.g. of another tab)
-export function ProblemsProvider({ problems, places = NO_PLACES, children }: { problems: readonly Problem[]; places?: readonly Place[]; children: ReactNode }) {
+export function ProblemsProvider({
+  problems,
+  places = NO_PLACES,
+  children,
+}: {
+  problems: readonly Problem[];
+  places?: readonly Place[];
+  children: ReactNode;
+}) {
   // (the fields registered, by the key of their path; as they mount and
   // go, the problems find their homes again)
   const fields = useRef(new Map<string, Home>());
@@ -185,7 +213,10 @@ export function ProblemsProvider({ problems, places = NO_PLACES, children }: { p
     );
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the version is that of the fields
   }, [problems, version]);
-  const value = useMemo(() => ({ problems, homes, register, lookup, placeOf, lead, setReveal, shown }), [problems, homes, register, lookup, placeOf, lead, setReveal, shown]);
+  const value = useMemo(
+    () => ({ problems, homes, register, lookup, placeOf, lead, setReveal, shown }),
+    [problems, homes, register, lookup, placeOf, lead, setReveal, shown],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -207,7 +238,9 @@ export function useProblemReveal(open: (path: Path) => void) {
 
 // The first control of an element that can take the focus, if any
 function firstControl(element: HTMLElement): HTMLElement | null {
-  const controls = element.querySelectorAll<HTMLElement>('input:not([type="hidden"]), button, select, textarea, [tabindex]:not([tabindex="-1"])');
+  const controls = element.querySelectorAll<HTMLElement>(
+    'input:not([type="hidden"]), button, select, textarea, [tabindex]:not([tabindex="-1"])',
+  );
   return [...controls].find((control) => !control.matches(':disabled')) ?? null;
 }
 
@@ -222,11 +255,24 @@ function useProblemHome(path: Path, label: string, catches?: Path) {
   const catchKey = catches && keyOf(catches);
   const [element, setElement] = useState<HTMLElement | null>(null);
   useLayoutEffect(
-    () => register(key, { path: JSON.parse(key) as Path, label, catches: catchKey ? (JSON.parse(catchKey) as Path) : undefined, element, fold }),
+    () =>
+      register(key, {
+        path: JSON.parse(key) as Path,
+        label,
+        catches: catchKey ? (JSON.parse(catchKey) as Path) : undefined,
+        element,
+        fold,
+      }),
     [register, key, label, catchKey, element, fold],
   );
   const own = bySeverity(problems.filter((problem) => homes.get(problem) === key));
-  return { ref: setElement, problems: own, severity: own[0]?.severity ?? null, messages: own.map((problem) => problem.message), shown: shown === key && own.length > 0 };
+  return {
+    ref: setElement,
+    problems: own,
+    severity: own[0]?.severity ?? null,
+    messages: own.map((problem) => problem.message),
+    shown: shown === key && own.length > 0,
+  };
 }
 
 // The worst severity of the problems whose homes are in a fold (null:
@@ -252,7 +298,11 @@ const FieldProblems = createContext<readonly Problem[]>([]);
 function useFieldProblemsAt(path: Path | null, exact: boolean): Problem[] {
   const problems = useContext(FieldProblems);
   if (path === null) return [];
-  return bySeverity(problems.filter((problem) => (exact ? keyOf(problem.path) === keyOf(path) : startsWith(problem.path, path))));
+  return bySeverity(
+    problems.filter((problem) =>
+      exact ? keyOf(problem.path) === keyOf(path) : startsWith(problem.path, path),
+    ),
+  );
 }
 
 // The worst severity of the problems of the field around at a path (null:
@@ -266,7 +316,19 @@ export function useProblemsAt(path: Path | null, exact = false): Severity | null
 // by a rule at its side while it has any, which it says on hover, or
 // while it is shown; what it holds can mark the parts they are of (see
 // useProblemsAt)
-export function ProblemField({ path, label, catches, className, children }: { path: Path; label: string; catches?: Path; className?: string; children: ReactNode }) {
+export function ProblemField({
+  path,
+  label,
+  catches,
+  className,
+  children,
+}: {
+  path: Path;
+  label: string;
+  catches?: Path;
+  className?: string;
+  children: ReactNode;
+}) {
   const home = useProblemHome(path, label, catches);
   return (
     <Tooltip
@@ -280,7 +342,12 @@ export function ProblemField({ path, label, catches, className, children }: { pa
       classNames={{ tooltip: 'problem-tip' }}
       events={{ hover: true, focus: true, touch: true }}
     >
-      <div ref={home.ref} className={['problem-field', className].filter(Boolean).join(' ')} data-severity={home.severity ?? undefined} data-shown={home.shown || undefined}>
+      <div
+        ref={home.ref}
+        className={['problem-field', className].filter(Boolean).join(' ')}
+        data-severity={home.severity ?? undefined}
+        data-shown={home.shown || undefined}
+      >
         <FieldProblems.Provider value={home.problems}>{children}</FieldProblems.Provider>
       </div>
     </Tooltip>
@@ -289,7 +356,12 @@ export function ProblemField({ path, label, catches, className, children }: { pa
 
 export function ProblemSign({ severity }: { severity: Severity }) {
   return (
-    <svg className="problem-sign" data-severity={severity} viewBox="0 0 16 16" aria-label={severity}>
+    <svg
+      className="problem-sign"
+      data-severity={severity}
+      viewBox="0 0 16 16"
+      aria-label={severity}
+    >
       {severity === 'error' ? (
         <>
           <circle cx="8" cy="8" r="6.5" />
@@ -308,11 +380,21 @@ export function ProblemSign({ severity }: { severity: Severity }) {
 // The problems, worst first, each with the label of its field (empty if
 // none is shown), where it is (see placeText) and what leads to it (as the
 // list of ProblemCounter): e.g. what a picture that cannot be drawn names
-export function useProblemList(): { problem: Problem; label: string; place: string; lead: () => void }[] {
+export function useProblemList(): {
+  problem: Problem;
+  label: string;
+  place: string;
+  lead: () => void;
+}[] {
   const { problems, homes, lookup, placeOf, lead } = useRegistry();
   return bySeverity(problems).map((problem) => {
     const key = homes.get(problem);
-    return { problem, label: (key && lookup(key)?.label) ?? '', place: placeOf(problem), lead: () => lead(problem) };
+    return {
+      problem,
+      label: (key && lookup(key)?.label) ?? '',
+      place: placeOf(problem),
+      lead: () => lead(problem),
+    };
   });
 }
 
@@ -322,7 +404,11 @@ export function useProblemList(): { problem: Problem; label: string; place: stri
 // are of no field (e.g. of its file)
 export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[] }) {
   const { problems } = useRegistry();
-  const others = ofScreen.map((message) => ({ problem: { severity: 'warning' as const, message }, place: '', lead: null }));
+  const others = ofScreen.map((message) => ({
+    problem: { severity: 'warning' as const, message },
+    place: '',
+    lead: null,
+  }));
   const refused = useRefused().map(({ label, message, element }) => ({
     problem: { severity: 'error' as const, message },
     place: label,
@@ -343,11 +429,19 @@ export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[
       className="problem-list"
       target={
         <>
-          <span data-severity="error" data-none={errors === 0 || undefined} aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}`}>
+          <span
+            data-severity="error"
+            data-none={errors === 0 || undefined}
+            aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}`}
+          >
             <ProblemSign severity="error" />
             {errors}
           </span>
-          <span data-severity="warning" data-none={warnings === 0 || undefined} aria-label={`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}>
+          <span
+            data-severity="warning"
+            data-none={warnings === 0 || undefined}
+            aria-label={`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
+          >
             <ProblemSign severity="warning" />
             {warnings}
           </span>

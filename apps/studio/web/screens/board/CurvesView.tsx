@@ -27,7 +27,10 @@ export interface CurvePlotted {
 // Whether a curve changes with the radius
 export function changes({ values }: Curve): boolean {
   const known = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  return known.length > 1 && Math.max(...known) - Math.min(...known) > 1e-6 * Math.max(...known.map(Math.abs));
+  return (
+    known.length > 1 &&
+    Math.max(...known) - Math.min(...known) > 1e-6 * Math.max(...known.map(Math.abs))
+  );
 }
 
 export function CurvesView({
@@ -51,10 +54,17 @@ export function CurvesView({
   children?: ReactNode;
 }) {
   const shown = plots.filter(({ curves }) => curves.length > 0);
-  const asTable = () => save(new Blob([csvText(curvesTable(shown, radius))], { type: 'text/csv' }), `${name.replace(/[^\w.-]+/g, '_')}.csv`);
+  const asTable = () =>
+    save(
+      new Blob([csvText(curvesTable(shown, radius))], { type: 'text/csv' }),
+      `${name.replace(/[^\w.-]+/g, '_')}.csv`,
+    );
   return (
     <>
-      <BoardBar ofObservation={false} more={shown.length ? [{ label: 'Curves as CSV', onClick: asTable }] : []}>
+      <BoardBar
+        ofObservation={false}
+        more={shown.length ? [{ label: 'Curves as CSV', onClick: asTable }] : []}
+      >
         {children}
       </BoardBar>
       <Alerts lines={alerts} />
@@ -63,10 +73,19 @@ export function CurvesView({
       ) : (
         <BoardBody rolls>
           {(room) => {
-            const height = Math.max(LEAST, Math.floor((room.height - (shown.length - 1) * GAP) / Math.max(2, shown.length)));
+            const height = Math.max(
+              LEAST,
+              Math.floor((room.height - (shown.length - 1) * GAP) / Math.max(2, shown.length)),
+            );
             return shown.map(({ title, unit, log, curves }) => (
               <figure key={title} className="board-figure" style={{ height }}>
-                <PictureName title={title} about={[...(curves.some(({ band }) => band) ? ['±1σ'] : []), ...(log ? ['logarithmic'] : [])].join(', ')} />
+                <PictureName
+                  title={title}
+                  about={[
+                    ...(curves.some(({ band }) => band) ? ['±1σ'] : []),
+                    ...(log ? ['logarithmic'] : []),
+                  ].join(', ')}
+                />
                 <div className="board-curves" style={{ height: height - OVER }}>
                   <CurvePlot curves={curves} radius={radius} unit={unit} log={log} empty="" />
                 </div>

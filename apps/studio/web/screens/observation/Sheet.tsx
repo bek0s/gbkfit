@@ -13,8 +13,32 @@ import { useLines, type ObservationSampling } from '../../api/queries';
 import { BandRows } from '../../components/Bands';
 import { readable } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
-import { formsOf, memberOf, optionAbout, propertiesOf, resolve, typesOf, withKey, type Options, type Schema } from '../../components/schema';
-import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, OWN_SECTIONS, PLACE_KEYS, retypedObservation, samplingKeys, withPath } from './model';
+import {
+  formsOf,
+  memberOf,
+  optionAbout,
+  propertiesOf,
+  resolve,
+  typesOf,
+  withKey,
+  type Options,
+  type Schema,
+} from '../../components/schema';
+import {
+  ACCURACY_KEYS,
+  CHANNEL_KEYS,
+  familyTypesOf,
+  givenCount,
+  hasOption,
+  kindsOf,
+  MATCHING_KEYS,
+  objectAt,
+  OWN_SECTIONS,
+  PLACE_KEYS,
+  retypedObservation,
+  samplingKeys,
+  withPath,
+} from './model';
 import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { Caret } from '../../components/ui/basics';
 import { countText, MoreRows } from '../../components/ui/more';
@@ -27,7 +51,17 @@ import { PartPick, PartRows, type PartOf } from './Instrument';
 // ---------------------------------------------------------------------------
 // The kind
 
-export function KindBlock({ ctx, options, member, onChange }: { ctx: RowsContext; options: Options; member: Schema | undefined; onChange: (options: Options) => void }) {
+export function KindBlock({
+  ctx,
+  options,
+  member,
+  onChange,
+}: {
+  ctx: RowsContext;
+  options: Options;
+  member: Schema | undefined;
+  onChange: (options: Options) => void;
+}) {
   const kinds = kindsOf(ctx.defs);
   const current = kinds.find((k) => k.type === options.type);
   return (
@@ -40,14 +74,26 @@ export function KindBlock({ ctx, options, member, onChange }: { ctx: RowsContext
           box={
             <ChoiceBox
               label="Its kind"
-              text={current?.title ?? (options.type === undefined ? 'Choose' : String(options.type))}
+              text={
+                current?.title ?? (options.type === undefined ? 'Choose' : String(options.type))
+              }
               title={typeof member?.description === 'string' ? member.description : undefined}
               width={320}
               entries={kinds.map((k) => ({
                 label: k.title,
                 description: k.line,
                 current: k.type === options.type,
-                onClick: () => k.type !== options.type && onChange(retypedObservation(options, member, memberOf(ctx.defs, 'observation', k.type), k.type, ctx.defs)),
+                onClick: () =>
+                  k.type !== options.type &&
+                  onChange(
+                    retypedObservation(
+                      options,
+                      member,
+                      memberOf(ctx.defs, 'observation', k.type),
+                      k.type,
+                      ctx.defs,
+                    ),
+                  ),
               }))}
             />
           }
@@ -89,7 +135,10 @@ export function SamplingSections({
 }) {
   const properties = propertiesOf(member);
   const all = samplingKeys(member);
-  const own = OWN_SECTIONS.map((section) => ({ ...section, keys: section.keys.filter((key) => all.includes(key)) })).filter(({ keys }) => keys.length > 0);
+  const own = OWN_SECTIONS.map((section) => ({
+    ...section,
+    keys: section.keys.filter((key) => all.includes(key)),
+  })).filter(({ keys }) => keys.length > 0);
   const keys = all.filter((key) => !own.some((section) => section.keys.includes(key)));
   const first = FIRST_KEYS.filter((key) => keys.includes(key));
   const placed = keys.filter((key) => PLACE_KEYS.includes(key));
@@ -102,13 +151,31 @@ export function SamplingSections({
       width={260}
       entries={[
         ...(datasets.length > 0
-          ? [{ section: 'Datasets' }, ...datasets.map(({ name, kind }) => ({ label: name, description: kind, onClick: () => onCopy(name) }))]
+          ? [
+              { section: 'Datasets' },
+              ...datasets.map(({ name, kind }) => ({
+                label: name,
+                description: kind,
+                onClick: () => onCopy(name),
+              })),
+            ]
           : [{ label: 'No datasets yet', onClick: () => {}, disabled: true }]),
         { line: true },
-        { label: 'By default', description: 'Removes its sampling options', onClick: () => onChange(Object.fromEntries(Object.entries(options).filter(([key]) => !all.includes(key)))) },
+        {
+          label: 'By default',
+          description: 'Removes its sampling options',
+          onClick: () =>
+            onChange(
+              Object.fromEntries(Object.entries(options).filter(([key]) => !all.includes(key))),
+            ),
+        },
       ]}
       target={
-        <button type="button" className="section-menu" title="Copy the kind, sampling and beam of a dataset">
+        <button
+          type="button"
+          className="section-menu"
+          title="Copy the kind, sampling and beam of a dataset"
+        >
           Copy from
           <Caret />
         </button>
@@ -125,7 +192,16 @@ export function SamplingSections({
   return (
     <>
       {own.map(({ id, title, keys }, i) => {
-        const rows = <OptionRows ctx={ctx} node={member} keys={keys} value={options} path={[]} onChange={onChange} />;
+        const rows = (
+          <OptionRows
+            ctx={ctx}
+            node={member}
+            keys={keys}
+            value={options}
+            path={[]}
+            onChange={onChange}
+          />
+        );
         return (
           <Section key={id} id={`ob-${id}`} title={title} actions={copyInOwn && i === 0 && copy}>
             {copyInOwn && i === 0 ? home(rows) : rows}
@@ -133,19 +209,54 @@ export function SamplingSections({
         );
       })}
       {keys.length > 0 && (
-        <Section id="ob-sampling" title="Sampling" note={samplingText(sampling, keys.some((key) => ctx.fromData?.includes(key)))} actions={copy}>
+        <Section
+          id="ob-sampling"
+          title="Sampling"
+          note={samplingText(
+            sampling,
+            keys.some((key) => ctx.fromData?.includes(key)),
+          )}
+          actions={copy}
+        >
           {home(
             <>
               {shown.map((key) =>
                 key === 'spectral' ? (
-                  <ChannelRows key={key} ctx={ctx} node={properties.spectral} value={objectAt(options, 'spectral')} onChange={(value) => set('spectral', Object.keys(value).length ? value : undefined)} />
+                  <ChannelRows
+                    key={key}
+                    ctx={ctx}
+                    node={properties.spectral}
+                    value={objectAt(options, 'spectral')}
+                    onChange={(value) =>
+                      set('spectral', Object.keys(value).length ? value : undefined)
+                    }
+                  />
                 ) : (
-                  <OptionRow key={key} ctx={ctx} name={key} node={properties[key]} value={options[key]} path={[key]} onChange={(value) => set(key, value)} />
+                  <OptionRow
+                    key={key}
+                    ctx={ctx}
+                    name={key}
+                    node={properties[key]}
+                    value={options[key]}
+                    path={[key]}
+                    onChange={(value) => set(key, value)}
+                  />
                 ),
               )}
               {placed.length > 0 && (
-                <MoreRows id="ob-place" title="On the sky" summary={countText(givenCount(options, placed))}>
-                  <OptionRows ctx={ctx} node={member} keys={placed} value={options} path={[]} onChange={onChange} />
+                <MoreRows
+                  id="ob-place"
+                  title="On the sky"
+                  summary={countText(givenCount(options, placed))}
+                >
+                  <OptionRows
+                    ctx={ctx}
+                    node={member}
+                    keys={placed}
+                    value={options}
+                    path={[]}
+                    onChange={onChange}
+                  />
                 </MoreRows>
               )}
             </>,
@@ -160,23 +271,66 @@ export function SamplingSections({
 // km/s'); of one from the data, its channels, which no row has
 function samplingText(sampling: ObservationSampling | undefined, isFromData: boolean): string {
   const { field = null, channels = null } = sampling ?? {};
-  if (isFromData) return [FROM_DATA.toLowerCase(), channels && `${channels.size} channels of ${readable(Math.abs(channels.step), 3)} km/s`].filter(Boolean).join(', ');
+  if (isFromData)
+    return [
+      FROM_DATA.toLowerCase(),
+      channels && `${channels.size} channels of ${readable(Math.abs(channels.step), 3)} km/s`,
+    ]
+      .filter(Boolean)
+      .join(', ');
   const [w, h] = field?.size ?? [0, 0];
-  const across = field && (Math.abs(w - h) < 1e-6 * w ? `${readable(w, 3)}″` : `${readable(w, 3)}″ × ${readable(h, 3)}″`);
-  return [across, channels && `${readable(channels.first, 4)} to ${readable(channels.last, 4)} km/s`].filter(Boolean).join(', ');
+  const across =
+    field &&
+    (Math.abs(w - h) < 1e-6 * w ? `${readable(w, 3)}″` : `${readable(w, 3)}″ × ${readable(h, 3)}″`);
+  return [
+    across,
+    channels && `${readable(channels.first, 4)} to ${readable(channels.last, 4)} km/s`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 // The rows of a spectral axis: its channels (how many, how wide, the
 // velocity of the reference one, and their convention), and its other
 // options, shown as asked
-function ChannelRows({ ctx, node, value, onChange }: { ctx: RowsContext; node: Schema; value: Options; onChange: (value: Options) => void }) {
-  const axis = (((resolve(node, ctx.defs).anyOf ?? []) as Schema[]).map((n) => resolve(n, ctx.defs)).find((n) => n.properties) ?? resolve(node, ctx.defs)) as Schema;
+function ChannelRows({
+  ctx,
+  node,
+  value,
+  onChange,
+}: {
+  ctx: RowsContext;
+  node: Schema;
+  value: Options;
+  onChange: (value: Options) => void;
+}) {
+  const axis = (((resolve(node, ctx.defs).anyOf ?? []) as Schema[])
+    .map((n) => resolve(n, ctx.defs))
+    .find((n) => n.properties) ?? resolve(node, ctx.defs)) as Schema;
   const more = Object.keys(propertiesOf(axis)).filter((key) => !CHANNEL_KEYS.includes(key));
   return (
     <ProblemField path={['spectral']} label="Channels">
-      <OptionRows ctx={ctx} node={axis} keys={CHANNEL_KEYS} value={value} path={['spectral']} onChange={onChange} />
-      <MoreRows id="ob-channels-more" title="More of the channels" summary={countText(givenCount(value, more))}>
-        <OptionRows ctx={ctx} node={axis} keys={more} value={value} path={['spectral']} onChange={onChange} />
+      <OptionRows
+        ctx={ctx}
+        node={axis}
+        keys={CHANNEL_KEYS}
+        value={value}
+        path={['spectral']}
+        onChange={onChange}
+      />
+      <MoreRows
+        id="ob-channels-more"
+        title="More of the channels"
+        summary={countText(givenCount(value, more))}
+      >
+        <OptionRows
+          ctx={ctx}
+          node={axis}
+          keys={more}
+          value={value}
+          path={['spectral']}
+          onChange={onChange}
+        />
       </MoreRows>
     </ProblemField>
   );
@@ -203,13 +357,33 @@ export function LightSection({
   const properties = propertiesOf(member);
   return (
     <Section id="ob-light" title={hasOption(member, 'tracer') ? 'Light and noise' : 'Noise'}>
-      {hasOption(member, 'tracer') && <TracerRows ctx={ctx} options={options} member={member} onChange={onChange} />}
+      {hasOption(member, 'tracer') && (
+        <TracerRows ctx={ctx} options={options} member={member} onChange={onChange} />
+      )}
       {hasOption(member, 'noise') && (
         <ProblemField path={['noise']} label="Noise">
-          <Row title="Noise" titleProps={{ title: optionAbout(properties.noise, 'noise') }} box={<PartPick ctx={ctx} part={NOISE} value={options.noise} onChange={(next) => onChange(withKey(options, 'noise', next))} />} />
+          <Row
+            title="Noise"
+            titleProps={{ title: optionAbout(properties.noise, 'noise') }}
+            box={
+              <PartPick
+                ctx={ctx}
+                part={NOISE}
+                value={options.noise}
+                onChange={(next) => onChange(withKey(options, 'noise', next))}
+              />
+            }
+          />
           {options.noise != null && (
             <div className="ob-group">
-              <PartRows ctx={ctx} part={NOISE} path={['noise']} value={options.noise} shared={noise} onChange={(next) => onChange(withKey(options, 'noise', next))} />
+              <PartRows
+                ctx={ctx}
+                part={NOISE}
+                path={['noise']}
+                value={options.noise}
+                shared={noise}
+                onChange={(next) => onChange(withKey(options, 'noise', next))}
+              />
             </div>
           )}
         </ProblemField>
@@ -222,19 +396,38 @@ export function LightSection({
 
 // The noise of its mock data: none, one of the project (shared by name),
 // or its own, of a type
-const NOISE: PartOf = { key: 'noise', title: 'Noise', what: 'noise model', folder: 'noise', none: 'No mock data' };
+const NOISE: PartOf = {
+  key: 'noise',
+  title: 'Noise',
+  what: 'noise model',
+  folder: 'noise',
+  none: 'No mock data',
+};
 
 // What its data trace of the light of the components: its tracer (lines, a
 // continuum in a band, or the velocities of stars), by default that of its
 // kind, and the options of its type (the lines of the catalogue to choose
 // from; none: all of them); the band of an image also by default
-function TracerRows({ ctx, options, member, onChange }: { ctx: RowsContext; options: Options; member: Schema; onChange: (options: Options) => void }) {
+function TracerRows({
+  ctx,
+  options,
+  member,
+  onChange,
+}: {
+  ctx: RowsContext;
+  options: Options;
+  member: Schema;
+  onChange: (options: Options) => void;
+}) {
   const catalogue = (useLines().data ?? []) as { name: string }[];
   const value = options.tracer;
   const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
   const taken = familyTypesOf(member, 'tracer', ctx.defs);
   const types = typesOf(ctx.defs, 'tracer', taken);
-  const own = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Options) : null;
+  const own =
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Options)
+      : null;
   // (that in use: the first that the kind takes, by default)
   const used: Options = own ?? { type: taken?.[0] };
   const form = formsOf(ctx.defs, 'tracer', used).form;
@@ -252,14 +445,27 @@ function TracerRows({ ctx, options, member, onChange }: { ctx: RowsContext; opti
             text={own ? (typed?.label ?? String(own.type)) : <span data-default>By default</span>}
             entries={[
               { label: 'By default', current: value == null, onClick: () => set(undefined) },
-              ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => set({ type: t.value }) })),
+              ...types.map((t) => ({
+                label: t.label,
+                description: t.description,
+                current: own?.type === t.value,
+                onClick: () => set({ type: t.value }),
+              })),
             ]}
           />
         }
       />
       {(properties.band !== undefined || rows.length > 0) && (
         <div className="ob-group">
-          {properties.band && <BandRows ctx={ctx} node={properties.band} value={used.band} path={['tracer', 'band']} onChange={(next) => set(withKey(used, 'band', next))} />}
+          {properties.band && (
+            <BandRows
+              ctx={ctx}
+              node={properties.band}
+              value={used.band}
+              path={['tracer', 'band']}
+              onChange={(next) => set(withKey(used, 'band', next))}
+            />
+          )}
           {rows.map((key) => (
             <OptionRow
               key={key}
@@ -281,39 +487,75 @@ function TracerRows({ ctx, options, member, onChange }: { ctx: RowsContext; opti
 
 // The offsets of its frame that a fit can fit, an option of two switches
 const OFFSETS = [
-  { key: 'position', title: 'Fit a position offset', description: 'A shift of its frame on the sky, fitted ({name}_dx, {name}_dy).' },
-  { key: 'velocity', title: 'Fit a velocity offset', description: 'A shift of its velocities, fitted ({name}_dv).' },
+  {
+    key: 'position',
+    title: 'Fit a position offset',
+    description: 'A shift of its frame on the sky, fitted ({name}_dx, {name}_dy).',
+  },
+  {
+    key: 'velocity',
+    title: 'Fit a velocity offset',
+    description: 'A shift of its velocities, fitted ({name}_dv).',
+  },
 ];
 
 // How its model is matched to the data a fit pairs it with: its unit is
 // said while the rest is not shown
-function MatchingRows({ ctx, options, properties, onChange }: { ctx: RowsContext; options: Options; properties: Record<string, Schema>; onChange: (options: Options) => void }) {
+function MatchingRows({
+  ctx,
+  options,
+  properties,
+  onChange,
+}: {
+  ctx: RowsContext;
+  options: Options;
+  properties: Record<string, Schema>;
+  onChange: (options: Options) => void;
+}) {
   const keys = MATCHING_KEYS.filter((key) => key in properties);
   if (keys.length === 0) return null;
   const offsets = objectAt(options, 'offsets');
-  const others = givenCount(options, keys.filter((key) => key !== 'unit'));
-  const summary = typeof options.unit === 'string' ? [`unit ${unitText(options.unit)}`, others > 0 && countText(others)].filter(Boolean).join(', ') : countText(others);
+  const others = givenCount(
+    options,
+    keys.filter((key) => key !== 'unit'),
+  );
+  const summary =
+    typeof options.unit === 'string'
+      ? [`unit ${unitText(options.unit)}`, others > 0 && countText(others)]
+          .filter(Boolean)
+          .join(', ')
+      : countText(others);
   return (
     <MoreRows id="ob-matching" title="Matching the data" summary={summary}>
       {keys.map((key) =>
         key === 'offsets' ? (
           <ProblemField key={key} path={['offsets']} label="Offsets">
             {/* (of velocities, of data that have them) */}
-            {OFFSETS.filter((offset) => offset.key !== 'velocity' || 'spectral' in properties).map((offset) => (
-              <OptionRow
-                key={offset.key}
-                ctx={ctx}
-                name={offset.key}
-                title={offset.title}
-                node={{ type: 'boolean', default: false, description: offset.description }}
-                value={offsets[offset.key]}
-                path={['offsets', offset.key]}
-                onChange={(value) => onChange(withPath(options, ['offsets', offset.key], value))}
-              />
-            ))}
+            {OFFSETS.filter((offset) => offset.key !== 'velocity' || 'spectral' in properties).map(
+              (offset) => (
+                <OptionRow
+                  key={offset.key}
+                  ctx={ctx}
+                  name={offset.key}
+                  title={offset.title}
+                  node={{ type: 'boolean', default: false, description: offset.description }}
+                  value={offsets[offset.key]}
+                  path={['offsets', offset.key]}
+                  onChange={(value) => onChange(withPath(options, ['offsets', offset.key], value))}
+                />
+              ),
+            )}
           </ProblemField>
         ) : (
-          <OptionRow key={key} ctx={ctx} name={key} node={properties[key]} value={options[key]} path={[key]} onChange={(value) => onChange(withKey(options, key, value))} />
+          <OptionRow
+            key={key}
+            ctx={ctx}
+            name={key}
+            node={properties[key]}
+            value={options[key]}
+            path={[key]}
+            onChange={(value) => onChange(withKey(options, key, value))}
+          />
         ),
       )}
     </MoreRows>
@@ -321,12 +563,33 @@ function MatchingRows({ ctx, options, properties, onChange }: { ctx: RowsContext
 }
 
 // How accurately and fast its model is made
-function AccuracyRows({ ctx, options, member, onChange }: { ctx: RowsContext; options: Options; member: Schema; onChange: (options: Options) => void }) {
+function AccuracyRows({
+  ctx,
+  options,
+  member,
+  onChange,
+}: {
+  ctx: RowsContext;
+  options: Options;
+  member: Schema;
+  onChange: (options: Options) => void;
+}) {
   const keys = ACCURACY_KEYS.filter((key) => hasOption(member, key));
   if (keys.length === 0) return null;
   return (
-    <MoreRows id="ob-accuracy" title="Accuracy and speed" summary={countText(givenCount(options, keys))}>
-      <OptionRows ctx={ctx} node={member} keys={keys} value={options} path={[]} onChange={onChange} />
+    <MoreRows
+      id="ob-accuracy"
+      title="Accuracy and speed"
+      summary={countText(givenCount(options, keys))}
+    >
+      <OptionRows
+        ctx={ctx}
+        node={member}
+        keys={keys}
+        value={options}
+        path={[]}
+        onChange={onChange}
+      />
     </MoreRows>
   );
 }

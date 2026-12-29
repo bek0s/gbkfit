@@ -83,7 +83,11 @@ export function followPreferences(onChange: () => void): () => void {
 }
 
 // A preference, followed as it changes
-export function usePreference<T>(name: string, valid: (value: unknown) => value is T, fallback: T): T {
+export function usePreference<T>(
+  name: string,
+  valid: (value: unknown) => value is T,
+  fallback: T,
+): T {
   const all = useSyncExternalStore(followPreferences, () => values);
   const value = all[name];
   return valid(value) ? value : fallback;

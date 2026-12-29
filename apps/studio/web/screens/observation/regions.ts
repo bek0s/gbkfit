@@ -18,7 +18,9 @@ export interface InRegions {
 
 export function inRegionsOf(sampling: ObservationSampling | undefined): InRegions | undefined {
   const { regions, field, nregions } = sampling ?? {};
-  return regions && field && nregions ? { ...regions, finer: regions.pixels[0] / field.pixels[0], count: nregions } : undefined;
+  return regions && field && nregions
+    ? { ...regions, finer: regions.pixels[0] / field.pixels[0], count: nregions }
+    : undefined;
 }
 
 // The region of the pixel picked, or by default that in the middle of the
@@ -26,7 +28,9 @@ export function inRegionsOf(sampling: ObservationSampling | undefined): InRegion
 export function regionOr(pixel: [number, number] | null, inRegions: InRegions): number {
   const [nx, ny] = inRegions.pixels;
   const picked = pixel ? regionAt(pixel, inRegions) : -1;
-  return picked >= 0 ? picked : Math.max(regionAt([Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)], inRegions), 0);
+  return picked >= 0
+    ? picked
+    : Math.max(regionAt([Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)], inRegions), 0);
 }
 
 // The region of a pixel of their map (-1: in none), and its name
@@ -40,7 +44,11 @@ export function regionName(pixel: [number, number], inRegions: InRegions): strin
 }
 
 // The lines about them, or about one (see outlineOf)
-export function linesOf({ region, pixels, finer }: InRegions, one: number | null, at: (corner: [number, number]) => [number, number]): string {
+export function linesOf(
+  { region, pixels, finer }: InRegions,
+  one: number | null,
+  at: (corner: [number, number]) => [number, number],
+): string {
   return outlineOf(region, pixels[0], one, at, finer > 1);
 }
 
@@ -49,7 +57,11 @@ type RegionMaps = Record<'intensity' | 'velocity' | 'dispersion', Float32Array>;
 // The light of the spectra of regions (a row of them for each channel),
 // its mean velocity and its dispersion, over channels of velocities (km/s):
 // of each region, of its channels above its floor (none: all of them)
-export function momentsOfRegions(spectra: Float32Array, velocities: number[], floors: Float32Array | null): RegionMaps {
+export function momentsOfRegions(
+  spectra: Float32Array,
+  velocities: number[],
+  floors: Float32Array | null,
+): RegionMaps {
   const nregions = spectra.length / velocities.length;
   const width = velocities.length > 1 ? Math.abs(velocities[1] - velocities[0]) : 1;
   const of = () => new Float32Array(nregions).fill(NaN);
@@ -74,11 +86,16 @@ export function momentsOfRegions(spectra: Float32Array, velocities: number[], fl
 
 // The dispersion of the noise of each region: of its spectrum with noise
 // about that without
-export function noiseOfRegions(noisy: Float32Array, model: Float32Array, nregions: number): Float32Array {
+export function noiseOfRegions(
+  noisy: Float32Array,
+  model: Float32Array,
+  nregions: number,
+): Float32Array {
   const nchannels = model.length / nregions;
   return Float32Array.from({ length: nregions }, (_, r) => {
     let sum = 0;
-    for (let c = 0; c < nchannels; c++) sum += (noisy[c * nregions + r] - model[c * nregions + r]) ** 2;
+    for (let c = 0; c < nchannels; c++)
+      sum += (noisy[c * nregions + r] - model[c * nregions + r]) ** 2;
     return Math.sqrt(sum / nchannels);
   });
 }
@@ -92,17 +109,38 @@ export function onPixels(values: Float32Array, region: number[]): Float32Array {
 // them, as an SVG path: each corner of a pixel (0 to nx, 0 to ny) where a
 // picture has it (at); of regions that are not of whole pixels (isRound:
 // e.g. fibres), from the middle of a side to the middle of the next
-export function outlineOf(region: number[], nx: number, one: number | null, at: (corner: [number, number]) => [number, number], isRound = false): string {
+export function outlineOf(
+  region: number[],
+  nx: number,
+  one: number | null,
+  at: (corner: [number, number]) => [number, number],
+  isRound = false,
+): string {
   const ny = region.length / nx;
-  const regionAt = (x: number, y: number) => (x < 0 || y < 0 || x >= nx || y >= ny ? -1 : region[y * nx + x]);
+  const regionAt = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= nx || y >= ny ? -1 : region[y * nx + x];
   const isApart = (a: number, b: number) => a !== b && (one === null || a === one || b === one);
   const lines: string[] = [];
-  const draw = (...ends: [number, number][]) => lines.push(`M${ends.map((end) => at(end).map((v) => +v.toPrecision(6)).join(' ')).join('L')}`);
+  const draw = (...ends: [number, number][]) =>
+    lines.push(
+      `M${ends
+        .map((end) =>
+          at(end)
+            .map((v) => +v.toPrecision(6))
+            .join(' '),
+        )
+        .join('L')}`,
+    );
   for (let y = 0; y <= ny; y++) {
     for (let x = 0; x <= nx; x++) {
       // (the pixels about a corner, and the sides between them that meet at
       // it, each to its middle)
-      const [lowerLeft, lowerRight, upperLeft, upperRight] = [regionAt(x - 1, y - 1), regionAt(x, y - 1), regionAt(x - 1, y), regionAt(x, y)];
+      const [lowerLeft, lowerRight, upperLeft, upperRight] = [
+        regionAt(x - 1, y - 1),
+        regionAt(x, y - 1),
+        regionAt(x - 1, y),
+        regionAt(x, y),
+      ];
       const sides: [number, number][] = [];
       if (isApart(lowerLeft, upperLeft)) sides.push([x - 0.5, y]);
       if (isApart(lowerRight, upperRight)) sides.push([x + 0.5, y]);
@@ -117,7 +155,10 @@ export function outlineOf(region: number[], nx: number, one: number | null, at: 
 
 // Where a corner of a pixel of a field of so many pixels is, on its picture
 // (from its centre, along its pixels; arcsec; see SkyPlane)
-export function placeInPicture([nx, ny]: number[], { step }: SkyFrame): (corner: [number, number]) => [number, number] {
+export function placeInPicture(
+  [nx, ny]: number[],
+  { step }: SkyFrame,
+): (corner: [number, number]) => [number, number] {
   return ([x, y]) => [(x - nx / 2) * Math.abs(step[0]), (y - ny / 2) * Math.abs(step[1])];
 }
 

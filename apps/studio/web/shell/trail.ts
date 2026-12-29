@@ -7,7 +7,8 @@ import { useCallback, useState } from 'react';
 
 const LAST = 'gbkfit-studio:last-entry';
 
-const numberOf = (state: unknown): number | undefined => (state as { entry?: number } | null)?.entry;
+const numberOf = (state: unknown): number | undefined =>
+  (state as { entry?: number } | null)?.entry;
 
 function start(): { at: number; last: number } {
   const at = numberOf(window.history.state) ?? 0;

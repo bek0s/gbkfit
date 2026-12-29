@@ -80,11 +80,17 @@ export function MapsViewer({
   const fitted = useDatasetMap(isData ? dataset : null, map.key).data;
   const isFitted = isData && dataset !== null && fitted !== undefined;
   const values = isFitted ? fitted.values : plane.data?.plane.values;
-  const counted = isFitted ? fitted.values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0) : null;
+  const counted = isFitted
+    ? fitted.values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0)
+    : null;
   // (the mask, 0 to 1; the data and the errors over the range of their
   // values, as the map's colours run)
   const colours = layer.key === 'data' ? map.colours : 'sequential';
-  const range: [number, number] = values ? (layer.key === 'mask' ? [0, 1] : robustRange(values, colours)) : [0, 1];
+  const range: [number, number] = values
+    ? layer.key === 'mask'
+      ? [0, 1]
+      : robustRange(values, colours)
+    : [0, 1];
   const look = useMapLook([ny, nx], frame, { selection, onSelection });
   const shownText = texts?.find(({ key }) => key === text);
   const [items, more] = useMemo(() => {
@@ -113,14 +119,25 @@ export function MapsViewer({
         <>
           <ToolBar end={<MapField look={look} />}>
             {tools}
-            {map.layers.length > 1 && <Segments items={map.layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The layer of the map shown" />}
+            {map.layers.length > 1 && (
+              <Segments
+                items={map.layers.map((l) => ({ value: l.key, label: l.title }))}
+                value={layer.key}
+                onChange={setLayerKey}
+                label="The layer of the map shown"
+              />
+            )}
             <SelectTools look={look} />
           </ToolBar>
           <div className="picture-body">
             <MapPanel
               look={look}
               title={isData ? map.title : `${map.title}, ${layer.title.toLowerCase()}`}
-              about={counted !== null && values && counted < values.length ? `${counted} of ${values.length} pixels are fitted` : undefined}
+              about={
+                counted !== null && values && counted < values.length
+                  ? `${counted} of ${values.length} pixels are fitted`
+                  : undefined
+              }
               values={values ?? null}
               range={range}
               diverging={colours !== 'sequential'}

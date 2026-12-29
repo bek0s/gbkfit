@@ -3,7 +3,13 @@
 // of the project, which take that run in; each opens.
 import { useMutation } from '@tanstack/react-query';
 import { useFittedRuns, useReadBlocks, useUpdateBlock } from '../../api/queries';
-import { comparedRuns, comparisonOf, datasetNames, runInProject, useComparisons } from '../../components/comparison';
+import {
+  comparedRuns,
+  comparisonOf,
+  datasetNames,
+  runInProject,
+  useComparisons,
+} from '../../components/comparison';
 import { joinPath } from '../../components/FilePicker';
 import { CompareIcon } from '../../components/icons';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -11,7 +17,15 @@ import { useMake } from '../../shell/Making';
 import { useStudio } from '../../studio';
 import type { RunEntry } from './Runs';
 
-export function CompareRunsMenu({ project, run, runs }: { project: string; run: RunEntry | null; runs: RunEntry[] }) {
+export function CompareRunsMenu({
+  project,
+  run,
+  runs,
+}: {
+  project: string;
+  run: RunEntry | null;
+  runs: RunEntry[];
+}) {
   const { go } = useStudio();
   const make = useMake();
   const update = useUpdateBlock();
@@ -21,7 +35,9 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
   const folderOf = (entry: RunEntry) => runInProject(project, entry.run!);
   // (how many results a comparison has, and of which datasets)
   const about = (compared: string[]) => {
-    const datasets = datasetNames(fitted.filter((f) => compared.some((each) => f.run === joinPath(project, each))));
+    const datasets = datasetNames(
+      fitted.filter((f) => compared.some((each) => f.run === joinPath(project, each))),
+    );
     return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
   };
   // (to its runs as they are now, which may have changed elsewhere)
@@ -29,15 +45,23 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
     mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
       const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
       const now = comparedRuns(content);
-      if (!now.includes(folder)) await update.mutateAsync({ path, content: comparisonOf([...now, folder]) });
+      if (!now.includes(folder))
+        await update.mutateAsync({ path, content: comparisonOf([...now, folder]) });
       go({ kind: 'block', folder: 'comparisons', name });
     },
   });
-  const compare = (entries: RunEntry[]) => () => make('comparisons', comparisonOf(entries.map(folderOf)), runs[0].setup);
+  const compare = (entries: RunEntry[]) => () =>
+    make('comparisons', comparisonOf(entries.map(folderOf)), runs[0].setup);
   const entries: MenuEntry[] = [
     { section: 'New comparison' },
-    ...(runs.length > 1 ? [{ label: `All ${runs.length} results of this fit`, onClick: compare(runs) }] : []),
-    ...(run ? [{ label: `Run ${run.number}`, onClick: compare([run]) }] : runs.length === 1 ? [{ label: `Run ${runs[0].number}`, onClick: compare(runs) }] : []),
+    ...(runs.length > 1
+      ? [{ label: `All ${runs.length} results of this fit`, onClick: compare(runs) }]
+      : []),
+    ...(run
+      ? [{ label: `Run ${run.number}`, onClick: compare([run]) }]
+      : runs.length === 1
+        ? [{ label: `Run ${runs[0].number}`, onClick: compare(runs) }]
+        : []),
     ...(run && comparisons.length
       ? [
           { section: `Add run ${run.number} to` },
@@ -56,7 +80,12 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
       width={280}
       entries={entries}
       target={
-        <button type="button" className="fit-run" title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'} data-bad={add.error !== null || undefined}>
+        <button
+          type="button"
+          className="fit-run"
+          title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'}
+          data-bad={add.error !== null || undefined}
+        >
           <CompareIcon />
           <span>Compare runs</span>
         </button>

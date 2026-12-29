@@ -7,7 +7,15 @@
 // preparations that were not kept are left out.
 import type { ReactNode } from 'react';
 import type { components } from '../api/schema';
-import { useCancelRender, useJobs, useProject, useRenders, useRunning, useStopJob, useStopRun } from '../api/queries';
+import {
+  useCancelRender,
+  useJobs,
+  useProject,
+  useRenders,
+  useRunning,
+  useStopJob,
+  useStopRun,
+} from '../api/queries';
 import type { Connection } from '../api/eventMessages';
 import { duration, when } from '../components/format';
 import { Button } from '../components/ui/basics';
@@ -28,7 +36,9 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const stop = useStopJob();
   const stopRun = useStopRun();
   const { nameOf, runName, openerOf } = useJobTexts();
-  const starting = jobs.filter((job) => job.state === 'running' && !runs.some(({ run }) => run === job.run));
+  const starting = jobs.filter(
+    (job) => job.state === 'running' && !runs.some(({ run }) => run === job.run),
+  );
   const waiting = jobs.filter((job) => job.state === 'queued');
   const ended = jobs
     .filter((job) => job.ended !== null)
@@ -36,11 +46,18 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
     .slice(0, ENDED);
   const off = connection === 'disconnected' || connection === 'refused';
   // (a render that has not started waits, as a job does)
-  const active = runs.length + starting.length + renders.filter((render) => render.stage !== 'waiting').length;
+  const active =
+    runs.length + starting.length + renders.filter((render) => render.stage !== 'waiting').length;
   const queued = waiting.length + renders.filter((render) => render.stage === 'waiting').length;
-  const counts = [active && `${active} running`, queued && `${queued} waiting`].filter(Boolean).join(', ');
+  const counts = [active && `${active} running`, queued && `${queued} waiting`]
+    .filter(Boolean)
+    .join(', ');
   const [only] = [...runs.map(({ run }) => runName(run)), ...starting.map(nameOf)];
-  const text = off ? 'not connected' : active + queued === 1 && only ? `${only}: running` : counts || 'nothing running';
+  const text = off
+    ? 'not connected'
+    : active + queued === 1 && only
+      ? `${only}: running`
+      : counts || 'nothing running';
   return (
     <footer className="status-bar">
       <DropPanel
@@ -71,22 +88,59 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
             <>
               <ActivityList title="Running" empty={active + queued === 0}>
                 {renders.map((render) => (
-                  <ActivityLine key={render.id} name={`Render of ${render.what}`} when={`${render.stage}, ${duration(render.elapsed)}`} act="Cancel" onAct={() => cancel.mutate(render.id)} />
+                  <ActivityLine
+                    key={render.id}
+                    name={`Render of ${render.what}`}
+                    when={`${render.stage}, ${duration(render.elapsed)}`}
+                    act="Cancel"
+                    onAct={() => cancel.mutate(render.id)}
+                  />
                 ))}
                 {runs.map(({ run, created }) => (
-                  <ActivityLine key={run} name={runName(run)} when={stopRun.error && stopRun.variables.run === run ? stopRun.error.message : `since ${when(created)}`} onOpen={open(run)} act="Stop" onAct={() => stopRun.mutate({ run })} />
+                  <ActivityLine
+                    key={run}
+                    name={runName(run)}
+                    when={
+                      stopRun.error && stopRun.variables.run === run
+                        ? stopRun.error.message
+                        : `since ${when(created)}`
+                    }
+                    onOpen={open(run)}
+                    act="Stop"
+                    onAct={() => stopRun.mutate({ run })}
+                  />
                 ))}
                 {starting.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when={`since ${when(job.started!)}`} onOpen={open(runOf(job))} act="Stop" onAct={() => stop.mutate(job.id)} />
+                  <ActivityLine
+                    key={job.id}
+                    name={nameOf(job)}
+                    when={`since ${when(job.started!)}`}
+                    onOpen={open(runOf(job))}
+                    act="Stop"
+                    onAct={() => stop.mutate(job.id)}
+                  />
                 ))}
                 {waiting.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when="waiting" onOpen={open(runOf(job))} act="Remove" onAct={() => stop.mutate(job.id)} />
+                  <ActivityLine
+                    key={job.id}
+                    name={nameOf(job)}
+                    when="waiting"
+                    onOpen={open(runOf(job))}
+                    act="Remove"
+                    onAct={() => stop.mutate(job.id)}
+                  />
                 ))}
               </ActivityList>
               {ended.length > 0 && (
                 <ActivityList title="Ended">
                   {ended.map((job) => (
-                    <ActivityLine key={job.id} name={nameOf(job)} state={job.state} when={when(job.ended!)} onOpen={open(runOf(job))} />
+                    <ActivityLine
+                      key={job.id}
+                      name={nameOf(job)}
+                      state={job.state}
+                      when={when(job.ended!)}
+                      onOpen={open(runOf(job))}
+                    />
                   ))}
                 </ActivityList>
               )}
@@ -100,7 +154,15 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   );
 }
 
-function ActivityList({ title, empty = false, children }: { title: string; empty?: boolean; children: ReactNode }) {
+function ActivityList({
+  title,
+  empty = false,
+  children,
+}: {
+  title: string;
+  empty?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section>
       <h3>{title}</h3>
@@ -111,10 +173,29 @@ function ActivityList({ title, empty = false, children }: { title: string; empty
 
 // What runs, waits or ended: its name, how it ended, when, and what opens
 // it (none: nothing does) and stops it (act: its word)
-function ActivityLine({ name, state, when, onOpen, act, onAct }: { name: string; state?: Job['state']; when: string; onOpen?: (() => void) | null; act?: string; onAct?: () => void }) {
+function ActivityLine({
+  name,
+  state,
+  when,
+  onOpen,
+  act,
+  onAct,
+}: {
+  name: string;
+  state?: Job['state'];
+  when: string;
+  onOpen?: (() => void) | null;
+  act?: string;
+  onAct?: () => void;
+}) {
   return (
     <li>
-      <button type="button" className="activity-job" disabled={!onOpen} onClick={onOpen ?? undefined}>
+      <button
+        type="button"
+        className="activity-job"
+        disabled={!onOpen}
+        onClick={onOpen ?? undefined}
+      >
         <b>{name}</b>
         {state && <em data-state={state}>{state === 'complete' ? 'done' : state}</em>}
         <small>{when}</small>
@@ -140,18 +221,29 @@ function useJobTexts() {
   const { project, go } = useStudio();
   const info = useProject(project).data;
   // (its folder: that of the runs of its project, its fit, its number)
-  const runName = (run: string) => run.replace(/^(.*\/)?runs\//, '').replace(/\/(\d+)$/, ', run $1');
+  const runName = (run: string) =>
+    run.replace(/^(.*\/)?runs\//, '').replace(/\/(\d+)$/, ', run $1');
   const nameOf = (job: Job): string => {
     const run = runOf(job);
     if (run !== null) return runName(run);
-    const file = typeof job.options.config === 'string' ? job.options.config : Object.values(job.options).find((value) => typeof value === 'string');
+    const file =
+      typeof job.options.config === 'string'
+        ? job.options.config
+        : Object.values(job.options).find((value) => typeof value === 'string');
     // (a block by its name, which can have folders; a file by its own)
-    const name = typeof file === 'string' ? file.replace(/^(.*\/)?setups\//, '').replace(/\.(yaml|json)$/, '') : '';
-    return job.task === 'fit' ? name : `${{ prep: 'Prepare', eval: 'Evaluate' }[job.task] ?? job.task} ${name}`;
+    const name =
+      typeof file === 'string'
+        ? file.replace(/^(.*\/)?setups\//, '').replace(/\.(yaml|json)$/, '')
+        : '';
+    return job.task === 'fit'
+      ? name
+      : `${{ prep: 'Prepare', eval: 'Evaluate' }[job.task] ?? job.task} ${name}`;
   };
   const openerOf = (path: string | null): (() => void) | null => {
     const run = info?.runs.find((one) => one.path === path);
-    return run && info?.pieces.setups?.includes(run.setup) ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }) : null;
+    return run && info?.pieces.setups?.includes(run.setup)
+      ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number })
+      : null;
   };
   return { nameOf, runName, openerOf };
 }

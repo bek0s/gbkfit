@@ -3,7 +3,13 @@
 // own layer (in its names: a property replaced whole): what a galaxy gives
 // is changed on its own screen.
 import { useMemo, useRef } from 'react';
-import { settingOf, tiedValues, withFreedom, withValues, type Setting } from '../../components/params';
+import {
+  settingOf,
+  tiedValues,
+  withFreedom,
+  withValues,
+  type Setting,
+} from '../../components/params';
 import type { EditedBlock } from '../editing';
 import { asParam } from './groups';
 import type { SetupParam } from './RecipeTab';
@@ -24,13 +30,21 @@ interface ParamEdits {
   setSolved: (param: SetupParam, solved: boolean) => void;
 }
 
-export function useParamEdits(setup: Options, draft: EditedBlock, params: SetupParam[]): ParamEdits {
+export function useParamEdits(
+  setup: Options,
+  draft: EditedBlock,
+  params: SetupParam[],
+): ParamEdits {
   const own = ownProperties(setup);
   // (those just edited as they are, before the library has described the
   // fit)
   const properties = useMemo(() => currentProperties(setup, params), [params, setup]);
-  const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])), [params, properties]);
-  const set = (param: SetupParam, property: unknown) => draft.edit((s) => withOwnProperty(s, param.name, property));
+  const settings = useMemo(
+    () => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])),
+    [params, properties],
+  );
+  const set = (param: SetupParam, property: unknown) =>
+    draft.edit((s) => withOwnProperty(s, param.name, property));
 
   // (what a parameter was as it was fixed here, for its limits as it is
   // freed again; the property of the fit's own that it had as it was tied
@@ -43,11 +57,20 @@ export function useParamEdits(setup: Options, draft: EditedBlock, params: SetupP
     settings,
     set,
     setFree: (param, free) => {
-      const [p, setting, property] = [asParam(param), settings.get(param.name)!, properties[param.name]];
+      const [p, setting, property] = [
+        asParam(param),
+        settings.get(param.name)!,
+        properties[param.name],
+      ];
       if (setting.kind !== 'fixed' && setting.kind !== 'free') return;
       if (!free) fixed.current.set(param.name, property);
       const before = setting.kind === 'fixed' ? fixed.current.get(param.name) : undefined;
-      set(param, before === undefined ? withFreedom(property, p, free) : withValues(before, p, setting.values));
+      set(
+        param,
+        before === undefined
+          ? withFreedom(property, p, free)
+          : withValues(before, p, setting.values),
+      );
     },
     setTie: (param, expression) => {
       const setting = settings.get(param.name)!;
@@ -60,13 +83,21 @@ export function useParamEdits(setup: Options, draft: EditedBlock, params: SetupP
         untied.current.delete(param.name);
       } else {
         const values = tiedValues(setting.expression, properties, params.map(asParam));
-        if (values.length || !(param.name in own)) set(param, withValues(undefined, asParam(param), values.length ? values : [param.default ?? 0]));
+        if (values.length || !(param.name in own))
+          set(
+            param,
+            withValues(undefined, asParam(param), values.length ? values : [param.default ?? 0]),
+          );
         else set(param, undefined);
       }
     },
     setSolved: (param, solved) => {
       scales.current[solved ? 'own' : 'solved'].set(param.name, properties[param.name]);
-      set(param, scales.current[solved ? 'solved' : 'own'].get(param.name) ?? (solved ? { solve: param.solve } : (param.default ?? 0)));
+      set(
+        param,
+        scales.current[solved ? 'solved' : 'own'].get(param.name) ??
+          (solved ? { solve: param.solve } : (param.default ?? 0)),
+      );
     },
   };
 }

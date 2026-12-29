@@ -44,12 +44,16 @@ export function PrepareForm({
   const { kind, slots, draft, arrays } = resolved;
   const { edits } = draft;
   const ranges = useMapRanges(resolved);
-  const first = slots.map((slot) => arrays[slot.key]?.found.data).find((data) => data !== undefined);
+  const first = slots
+    .map((slot) => arrays[slot.key]?.found.data)
+    .find((data) => data !== undefined);
   if (first === undefined) return null;
   const [nx, ny, nz] = kept(first);
   const set = (changed: Partial<Edits>) => onEdits({ ...edits, ...changed });
   const setValues = (key: string, changed: Partial<ValueEdits>) =>
-    set({ values: { ...edits.values, [key]: { ...(edits.values[key] ?? NO_VALUE_EDITS), ...changed } } });
+    set({
+      values: { ...edits.values, [key]: { ...(edits.values[key] ?? NO_VALUE_EDITS), ...changed } },
+    });
   const item = draft.items[slots[0].key];
   // (of data without errors: errors from their noise, of a cube; or noise
   // added, e.g. to a simulation without noise, which is then the errors)
@@ -72,7 +76,11 @@ export function PrepareForm({
         Crop
         <Button
           disabled={onCropToSelection === undefined}
-          title={onCropToSelection ? 'Crop to the region (and the channels) selected' : 'Select a region on the map (or channels on the spectrum) first'}
+          title={
+            onCropToSelection
+              ? 'Crop to the region (and the channels) selected'
+              : 'Select a region on the map (or channels on the spectrum) first'
+          }
           onClick={() => onCropToSelection?.()}
         >
           Crop to selection
@@ -83,7 +91,14 @@ export function PrepareForm({
       {cube && (
         <CropRow
           title="Channels"
-          sub={<ChannelSpan path={cube.file} hdu={first.index} channels={rangeOf(edits.channels, nz) ?? [0, nz - 1]} reading={resolved.reading} />}
+          sub={
+            <ChannelSpan
+              path={cube.file}
+              hdu={first.index}
+              channels={rangeOf(edits.channels, nz) ?? [0, nz - 1]}
+              reading={resolved.reading}
+            />
+          }
           range={edits.channels}
           size={nz}
           onChange={(channels) => set({ channels })}
@@ -104,20 +119,70 @@ export function PrepareForm({
             title="Add noise of"
             unit={unitText(first.unit)}
             // (as it is left: the seed is asked for once it is given)
-            box={<NumberField value={edits.added} settled placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />}
+            box={
+              <NumberField
+                value={edits.added}
+                settled
+                placeholder="none"
+                label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors"
+                onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })}
+              />
+            }
           />
-          {edits.added.trim() !== '' && <Row title="Seed" box={<NumberField value={edits.seed} placeholder="random" label="The seed of the noise: the same noise from run to run" onChange={(seed) => set({ seed })} />} />}
+          {edits.added.trim() !== '' && (
+            <Row
+              title="Seed"
+              box={
+                <NumberField
+                  value={edits.seed}
+                  placeholder="random"
+                  label="The seed of the noise: the same noise from run to run"
+                  onChange={(seed) => set({ seed })}
+                />
+              }
+            />
+          )}
         </>
       )}
       <div className="ds-part">Leave out</div>
       {kind !== 'moments' && valuesOf(slots[0])}
       <Row
         title="Regions kept"
-        titleProps={{ title: 'Of the pixels left, those connected form regions (connected-component labelling)' }}
-        box={<NumberField value={edits.regions} placeholder="all" label="The number of regions kept, the largest first" onChange={(regions) => set({ regions })} />}
+        titleProps={{
+          title: 'Of the pixels left, those connected form regions (connected-component labelling)',
+        }}
+        box={
+          <NumberField
+            value={edits.regions}
+            placeholder="all"
+            label="The number of regions kept, the largest first"
+            onChange={(regions) => set({ regions })}
+          />
+        }
       />
-      <Row title="Smallest region" unit="px" box={<NumberField value={edits.pixels} placeholder="any" label="The least number of pixels of a region kept" onChange={(pixels) => set({ pixels })} />} />
-      <Row title="Share of the largest" box={<NumberField value={edits.ratio} placeholder="any" label="The least size of a region kept, as a fraction of the largest" onChange={(ratio) => set({ ratio })} />} />
+      <Row
+        title="Smallest region"
+        unit="px"
+        box={
+          <NumberField
+            value={edits.pixels}
+            placeholder="any"
+            label="The least number of pixels of a region kept"
+            onChange={(pixels) => set({ pixels })}
+          />
+        }
+      />
+      <Row
+        title="Share of the largest"
+        box={
+          <NumberField
+            value={edits.ratio}
+            placeholder="any"
+            label="The least size of a region kept, as a fraction of the largest"
+            onChange={(ratio) => set({ ratio })}
+          />
+        }
+      />
       {kind === 'moments' &&
         slots.map((slot) => (
           <Fragment key={slot.key}>
@@ -126,8 +191,24 @@ export function PrepareForm({
           </Fragment>
         ))}
       <div className="ds-part">Finish</div>
-      <Check checked={edits.minify} label="Crop to the pixels left" title="Crop the files to the box of the pixels left" onChange={(minify) => set({ minify })} />
-      <Row title="Pad by" unit="px" box={<NumberField value={edits.pad} placeholder="0" label="Pad the files by this many empty pixels on each side" onChange={(pad) => set({ pad })} />} />
+      <Check
+        checked={edits.minify}
+        label="Crop to the pixels left"
+        title="Crop the files to the box of the pixels left"
+        onChange={(minify) => set({ minify })}
+      />
+      <Row
+        title="Pad by"
+        unit="px"
+        box={
+          <NumberField
+            value={edits.pad}
+            placeholder="0"
+            label="Pad the files by this many empty pixels on each side"
+            onChange={(pad) => set({ pad })}
+          />
+        }
+      />
     </>
   );
 }
@@ -157,11 +238,24 @@ function ValueRows({
       <Row
         title="Values"
         unit={unit}
-        titleProps={{ title: 'Values out of this range are left out (blank: no limit); they show blank on the map' }}
+        titleProps={{
+          title:
+            'Values out of this range are left out (blank: no limit); they show blank on the map',
+        }}
         box={
           <FromTo>
-            <NumberField value={edits.below} placeholder="−∞" label={`The least value kept of ${name}`} onChange={(below) => onChange({ below })} />
-            <NumberField value={edits.above} placeholder="∞" label={`The greatest value kept of ${name}`} onChange={(above) => onChange({ above })} />
+            <NumberField
+              value={edits.below}
+              placeholder="−∞"
+              label={`The least value kept of ${name}`}
+              onChange={(below) => onChange({ below })}
+            />
+            <NumberField
+              value={edits.above}
+              placeholder="∞"
+              label={`The greatest value kept of ${name}`}
+              onChange={(above) => onChange({ above })}
+            />
           </FromTo>
         }
       />
@@ -175,7 +269,9 @@ function ValueRows({
             mark={0}
             format={(at) => `${readable(at, 2)}σ`}
             label="The values kept, in units of the noise of the header"
-            onChange={([low, high]) => onChange({ below: typed(low, 3, noise), above: typed(high, 3, noise) })}
+            onChange={([low, high]) =>
+              onChange({ below: typed(low, 3, noise), above: typed(high, 3, noise) })
+            }
           />
         </div>
       ) : (
@@ -196,8 +292,18 @@ function ValueRows({
       <Row
         title="Outliers"
         unit="σ"
-        titleProps={{ title: 'Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it' }}
-        box={<NumberField value={edits.sigma} placeholder="none" label={`Outliers of ${name} beyond`} onChange={(sigma) => onChange({ sigma })} />}
+        titleProps={{
+          title:
+            'Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it',
+        }}
+        box={
+          <NumberField
+            value={edits.sigma}
+            placeholder="none"
+            label={`Outliers of ${name} beyond`}
+            onChange={(sigma) => onChange({ sigma })}
+          />
+        }
       />
     </>
   );
@@ -211,7 +317,21 @@ function typed(at: number | null, digits: number, unit = 1): string {
 
 // A range of pixels or channels: its first and last (from 0, inclusive),
 // made whole numbers within the axis as the fields are left
-function CropRow({ title, unit, sub, range, size, onChange }: { title: string; unit?: string; sub?: ReactNode; range: Range; size: number; onChange: (range: Range) => void }) {
+function CropRow({
+  title,
+  unit,
+  sub,
+  range,
+  size,
+  onChange,
+}: {
+  title: string;
+  unit?: string;
+  sub?: ReactNode;
+  range: Range;
+  size: number;
+  onChange: (range: Range) => void;
+}) {
   const settle = () => {
     const within = clampRange(range, size);
     if (within.join() !== range.join()) onChange(within);
@@ -224,8 +344,18 @@ function CropRow({ title, unit, sub, range, size, onChange }: { title: string; u
       onBlur={settle}
       box={
         <FromTo>
-          <NumberField value={range[0]} placeholder="0" label={`The first of ${title}`} onChange={(first) => onChange([first, range[1]])} />
-          <NumberField value={range[1]} placeholder={String(size - 1)} label={`The last of ${title}`} onChange={(last) => onChange([range[0], last])} />
+          <NumberField
+            value={range[0]}
+            placeholder="0"
+            label={`The first of ${title}`}
+            onChange={(first) => onChange([first, range[1]])}
+          />
+          <NumberField
+            value={range[1]}
+            placeholder={String(size - 1)}
+            label={`The last of ${title}`}
+            onChange={(last) => onChange([range[0], last])}
+          />
         </FromTo>
       }
     />
@@ -256,7 +386,17 @@ function valueRange(values: Float32Array | undefined): [number, number] | null {
 
 // What a range of channels spans along the spectral axis (e.g. in km/s),
 // from the total spectrum of the cube (that of its view), read so
-function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: number; channels: [number, number]; reading: Reading }) {
+function ChannelSpan({
+  path,
+  hdu,
+  channels,
+  reading,
+}: {
+  path: string;
+  hdu: number;
+  channels: [number, number];
+  reading: Reading;
+}) {
   const spectrum = useSpectrum(path, hdu, null, null, reading).data;
   const [a, b] = channels.map((channel) => spectrum?.spectral?.[channel]);
   if (a == null || b == null) return null;
@@ -269,9 +409,19 @@ function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: numb
 
 // The range of the values of each map of a dataset of maps (by key), for
 // the sliders of the values kept
-function useMapRanges({ kind, slots, draft, arrays }: Resolved): Record<string, [number, number] | null> {
-  const found = slots.map((slot) => slot.key).filter((key) => arrays[key]?.found.data !== undefined);
-  const keys = kind === 'cube' ? [] : found.filter((key) => !planeToChoose(draft.items[key].files.data, arrays[key].found.data));
+function useMapRanges({
+  kind,
+  slots,
+  draft,
+  arrays,
+}: Resolved): Record<string, [number, number] | null> {
+  const found = slots
+    .map((slot) => slot.key)
+    .filter((key) => arrays[key]?.found.data !== undefined);
+  const keys =
+    kind === 'cube'
+      ? []
+      : found.filter((key) => !planeToChoose(draft.items[key].files.data, arrays[key].found.data));
   const values = useMaps(keys.map((key) => dataMap(draft.items[key], arrays[key])));
   return Object.fromEntries(keys.map((key, i) => [key, valueRange(values[i])]));
 }

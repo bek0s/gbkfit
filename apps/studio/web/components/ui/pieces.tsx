@@ -78,7 +78,10 @@ export function PieceHead({
   end?: ReactNode;
 }) {
   const [renaming, setRenaming] = useState(false);
-  const entries: MenuEntry[] = [...(onRename ? [{ label: 'Rename', onClick: () => setRenaming(true) }] : []), ...(menu ?? [])];
+  const entries: MenuEntry[] = [
+    ...(onRename ? [{ label: 'Rename', onClick: () => setRenaming(true) }] : []),
+    ...(menu ?? []),
+  ];
   return (
     <div
       className="sh-piece-head"
@@ -164,7 +167,15 @@ export function PieceHead({
 }
 
 // The eye of a piece: it hides the piece in the picture, or shows it again
-export function EyeButton({ what, isHidden, onClick }: { what: string; isHidden: boolean; onClick: () => void }) {
+export function EyeButton({
+  what,
+  isHidden,
+  onClick,
+}: {
+  what: string;
+  isHidden: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -194,7 +205,17 @@ export function EyeButton({ what, isHidden, onClick }: { what: string; isHidden:
 // A name, as typed: set as it is entered or left, unless empty (then as
 // it was; a name the library refuses is its problem, shown at the piece);
 // Escape: as it was
-export function NameText({ value, taken = [], onCommit, onCancel }: { value: string; taken?: string[]; onCommit: (name: string) => void; onCancel: () => void }) {
+export function NameText({
+  value,
+  taken = [],
+  onCommit,
+  onCancel,
+}: {
+  value: string;
+  taken?: string[];
+  onCommit: (name: string) => void;
+  onCancel: () => void;
+}) {
   const [text, setText] = useState<string | null>(null);
   const name = (text ?? value).trim();
   const isTaken = name !== value && taken.includes(name);
@@ -228,11 +249,29 @@ export function NameText({ value, taken = [], onCommit, onCancel }: { value: str
 
 // What unfolds every piece of a block, or, once they all are, folds them
 // (of a kind, e.g. 'piece'; none of a block of no pieces)
-export function FoldAll({ what, canUnfold, canFold, onUnfold, onFold }: { what: string; canUnfold: boolean; canFold: boolean; onUnfold: () => void; onFold: () => void }) {
+export function FoldAll({
+  what,
+  canUnfold,
+  canFold,
+  onUnfold,
+  onFold,
+}: {
+  what: string;
+  canUnfold: boolean;
+  canFold: boolean;
+  onUnfold: () => void;
+  onFold: () => void;
+}) {
   if (!canUnfold && !canFold) return null;
   const title = `${canUnfold ? 'Unfold' : 'Fold'} every ${what}`;
   return (
-    <button type="button" className="sh-icon" title={title} aria-label={title} onClick={canUnfold ? onUnfold : onFold}>
+    <button
+      type="button"
+      className="sh-icon"
+      title={title}
+      aria-label={title}
+      onClick={canUnfold ? onUnfold : onFold}
+    >
       <svg viewBox="0 0 16 16">
         <path d={canUnfold ? 'M4 6l4-4 4 4M4 10l4 4 4-4' : 'M4 2l4 4 4-4M4 14l4-4 4 4'} />
       </svg>
@@ -241,7 +280,10 @@ export function FoldAll({ what, canUnfold, canFold, onUnfold, onFold }: { what: 
 }
 
 // A button that adds something, in words (e.g. '+ Add', '+ Add velocity')
-export function AddButton({ what, ...rest }: { what?: string } & Omit<ComponentPropsWithRef<'button'>, 'type' | 'className' | 'children'>) {
+export function AddButton({
+  what,
+  ...rest
+}: { what?: string } & Omit<ComponentPropsWithRef<'button'>, 'type' | 'className' | 'children'>) {
   return (
     <button {...rest} type="button" className="sh-add">
       + Add{what && ` ${what}`}
@@ -250,7 +292,19 @@ export function AddButton({ what, ...rest }: { what?: string } & Omit<ComponentP
 }
 
 // A block of pieces: its name, what adds one at its end, and the pieces
-export function PieceBlock({ title, about, isEmpty, add, children }: { title: string; about?: string; isEmpty: boolean; add?: ReactNode; children: ReactNode }) {
+export function PieceBlock({
+  title,
+  about,
+  isEmpty,
+  add,
+  children,
+}: {
+  title: string;
+  about?: string;
+  isEmpty: boolean;
+  add?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="sh-block">
       <h3 className="sh-head" title={about}>
@@ -263,9 +317,30 @@ export function PieceBlock({ title, about, isEmpty, add, children }: { title: st
 }
 
 // What adds a piece to a block: a menu of what can be added
-export function AddMenu({ label, entries, width = 300, filters = false }: { label: string; entries: MenuEntry[]; width?: number; filters?: boolean }) {
-  return <DropMenu label={label} width={width} at="end" entries={entries} filters={filters} target={<AddButton title={label} />} />;
+export function AddMenu({
+  label,
+  entries,
+  width = 300,
+  filters = false,
+}: {
+  label: string;
+  entries: MenuEntry[];
+  width?: number;
+  filters?: boolean;
+}) {
+  return (
+    <DropMenu
+      label={label}
+      width={width}
+      at="end"
+      entries={entries}
+      filters={filters}
+      target={<AddButton title={label} />}
+    />
+  );
 }
 
 // The entry of such a menu that says why nothing can be added
-export const nothingToAdd = (label: string): MenuEntry[] => [{ label, onClick: () => {}, disabled: true }];
+export const nothingToAdd = (label: string): MenuEntry[] => [
+  { label, onClick: () => {}, disabled: true },
+];

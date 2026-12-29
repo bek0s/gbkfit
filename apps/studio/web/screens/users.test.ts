@@ -19,8 +19,15 @@ const LINKS = [
 ];
 
 it('the users of a block are what names it, and what names these', () => {
-  expect(usersOf([block('psfs/beam')], LINKS)).toEqual([block('observations/cube'), block('setups/one'), block('setups/two')]);
-  expect(usersOf([block('galaxies/disk'), block('params/disk')], LINKS)).toEqual([block('setups/one'), block('setups/two')]);
+  expect(usersOf([block('psfs/beam')], LINKS)).toEqual([
+    block('observations/cube'),
+    block('setups/one'),
+    block('setups/two'),
+  ]);
+  expect(usersOf([block('galaxies/disk'), block('params/disk')], LINKS)).toEqual([
+    block('setups/one'),
+    block('setups/two'),
+  ]);
   expect(usersOf([block('setups/one')], LINKS)).toEqual([]);
 });
 

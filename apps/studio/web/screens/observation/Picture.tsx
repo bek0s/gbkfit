@@ -21,7 +21,19 @@
 // Of a kind it does not draw, it is a note alone.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
+import {
+  blockPath,
+  useGalaxyRender,
+  useMaps,
+  useMoments,
+  useObserved,
+  useOptionalPiece,
+  usePiece,
+  useProject,
+  useSpectrum,
+  type ObservationSampling,
+  type Observed,
+} from '../../api/queries';
 import { ColourBar } from '../../components/ColourBar';
 import { mapUnit, SNR } from '../../components/CubeViewer';
 import { readable, significant } from '../../components/format';
@@ -36,13 +48,32 @@ import { SpectrumPlot } from '../../components/SpectrumPlot';
 import { Button } from '../../components/ui/basics';
 import { Check } from '../../components/ui/inputs';
 import { Fact, NumberInput, Row, Track } from '../../components/ui/rows';
-import { BeforeError, FieldTool, Picture, PlotKey, ToolBar, ToolMenu, ViewTabs } from '../../components/ui/views';
+import {
+  BeforeError,
+  FieldTool,
+  Picture,
+  PlotKey,
+  ToolBar,
+  ToolMenu,
+  ViewTabs,
+} from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useLast } from '../../components/useLast';
 import { Bar as SlitBar, useBoardColours } from '../board/parts';
 import type { Ellipse } from './model';
 import { mapRange, SkyPlane, type SkyMap } from './Planes';
-import { finerFrame, inRegionsOf, linesOf, momentsOfRegions, noiseOfRegions, onPixels, placeInPicture, regionName, regionOr, type InRegions } from './regions';
+import {
+  finerFrame,
+  inRegionsOf,
+  linesOf,
+  momentsOfRegions,
+  noiseOfRegions,
+  onPixels,
+  placeInPicture,
+  regionName,
+  regionOr,
+  type InRegions,
+} from './regions';
 import { slitOutline, slitSpectra } from './slit';
 import { SlitPlane } from './SlitPlane';
 import { knobSpans, seesLines, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
@@ -57,21 +88,60 @@ const QUANTITIES: { value: Quantity; label: string }[] = [
 
 // The knobs of the test galaxy, each a number and a slider: what it is,
 // its unit, and the values it can take
-const KNOBS: { key: keyof TestKnobs; title: string; unit: string; valid: (value: number) => boolean; allowed: string }[] = [
-  { key: 'inclination', title: 'Inclination', unit: '°', valid: (v) => v >= 0 && v <= 90, allowed: '0 to 90' },
+const KNOBS: {
+  key: keyof TestKnobs;
+  title: string;
+  unit: string;
+  valid: (value: number) => boolean;
+  allowed: string;
+}[] = [
+  {
+    key: 'inclination',
+    title: 'Inclination',
+    unit: '°',
+    valid: (v) => v >= 0 && v <= 90,
+    allowed: '0 to 90',
+  },
   { key: 'angle', title: 'Position angle', unit: '°', valid: Number.isFinite, allowed: 'a number' },
-  { key: 'size', title: 'Size', unit: '″', valid: (v) => Number.isFinite(v) && v > 0, allowed: 'above 0' },
-  { key: 'rotation', title: 'Rotation', unit: 'km/s', valid: (v) => Number.isFinite(v) && v >= 0, allowed: '0 or more' },
+  {
+    key: 'size',
+    title: 'Size',
+    unit: '″',
+    valid: (v) => Number.isFinite(v) && v > 0,
+    allowed: 'above 0',
+  },
+  {
+    key: 'rotation',
+    title: 'Rotation',
+    unit: 'km/s',
+    valid: (v) => Number.isFinite(v) && v >= 0,
+    allowed: '0 or more',
+  },
 ];
 
 // The kinds of observations the picture draws (on a grid of pixels, along
 // a slit, in regions), those with spectra, and the names of the maps of
 // each quantity: of the moments of a cube (see the server's
 // /views/moments), and of the items of moment maps
-const DRAWN = ['pixel_spectra', 'pixel_moments', 'pixel_brightness', 'slit_spectra', 'region_spectra', 'region_moments'];
+const DRAWN = [
+  'pixel_spectra',
+  'pixel_moments',
+  'pixel_brightness',
+  'slit_spectra',
+  'region_spectra',
+  'region_moments',
+];
 const SPECTRA = ['pixel_spectra', 'slit_spectra', 'region_spectra'];
-const MOMENT_MAPS: Record<Quantity, string> = { intensity: 'flux', velocity: 'velocity', dispersion: 'dispersion' };
-const ITEM_MAPS: Record<Quantity, string> = { intensity: 'moment0', velocity: 'moment1', dispersion: 'moment2' };
+const MOMENT_MAPS: Record<Quantity, string> = {
+  intensity: 'flux',
+  velocity: 'velocity',
+  dispersion: 'dispersion',
+};
+const ITEM_MAPS: Record<Quantity, string> = {
+  intensity: 'moment0',
+  velocity: 'moment1',
+  dispersion: 'moment2',
+};
 
 // The pixels across the view of the galaxy before the observation
 const GALAXY_PIXELS = 200;
@@ -171,30 +241,70 @@ export function ObservationPicture({
   const info = useProject(project);
   const paramsNames = info.data?.pieces.params;
   const piece = usePiece(picked ? blockPath(project, info.data, 'galaxies', picked) : null);
-  const params = useOptionalPiece(blockPath(project, info.data, 'params', picked ?? ''), picked !== null && paramsNames ? paramsNames.includes(picked) : undefined);
+  const params = useOptionalPiece(
+    blockPath(project, info.data, 'params', picked ?? ''),
+    picked !== null && paramsNames ? paramsNames.includes(picked) : undefined,
+  );
   const galaxy = useMemo(() => {
     if (picked === null) {
       if (!field || !knobs) return null;
       const vsys = channels ? (channels.first + channels.last) / 2 : 0;
-      return { ...testGalaxy(knobs, [field.centre[0] + dx, field.centre[1] + dy], vsys, lines), label: 'test' };
+      return {
+        ...testGalaxy(knobs, [field.centre[0] + dx, field.centre[1] + dy], vsys, lines),
+        label: 'test',
+      };
     }
     if (!isObject(piece.data) || params.isPending) return null;
-    const properties = isObject(params.data) && isObject(params.data.properties) ? params.data.properties : {};
+    const properties =
+      isObject(params.data) && isObject(params.data.properties) ? params.data.properties : {};
     return { options: piece.data, properties, label: picked };
   }, [picked, field, knobs, channels, lines, piece.data, params.data, params.isPending, dx, dy]);
 
   // What the views are of, as they settle: the galaxy, the observation,
   // and how far a galaxy of the project is dragged (the server moves it)
-  const [askedKey] = useDebouncedValue(JSON.stringify({ galaxy, options, canDraw, moved: picked === null ? null : shift }), SETTLE_MS);
-  const asked = useMemo(() => JSON.parse(askedKey) as { galaxy: typeof galaxy; options: Options; canDraw: boolean | null; moved: [number, number] | null }, [askedKey]);
-  const observed = useObserved(project, asked.galaxy && asked.canDraw === true && DRAWN.includes(String(asked.options.type)) ? asked.galaxy.options : undefined, asked.galaxy?.properties ?? {}, asked.options, null, asked.galaxy?.label, null, asked.moved, noisy);
+  const [askedKey] = useDebouncedValue(
+    JSON.stringify({ galaxy, options, canDraw, moved: picked === null ? null : shift }),
+    SETTLE_MS,
+  );
+  const asked = useMemo(
+    () =>
+      JSON.parse(askedKey) as {
+        galaxy: typeof galaxy;
+        options: Options;
+        canDraw: boolean | null;
+        moved: [number, number] | null;
+      },
+    [askedKey],
+  );
+  const observed = useObserved(
+    project,
+    asked.galaxy && asked.canDraw === true && DRAWN.includes(String(asked.options.type))
+      ? asked.galaxy.options
+      : undefined,
+    asked.galaxy?.properties ?? {},
+    asked.options,
+    null,
+    asked.galaxy?.label,
+    null,
+    asked.moved,
+    noisy,
+  );
   // (whether it could be drawn, as last known; and the fields of the
   // errors that keep it from being drawn)
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
-  const needed = [...new Map(useProblemList().filter((p) => p.problem.severity === 'error' && p.label).map((p) => [p.label, p])).values()];
+  const needed = [
+    ...new Map(
+      useProblemList()
+        .filter((p) => p.problem.severity === 'error' && p.label)
+        .map((p) => [p.label, p]),
+    ).values(),
+  ];
   // (the last galaxy observed as it is, which it is, and how far it was
   // moved)
-  const current = observed.data && !observed.isPlaceholderData ? { ...observed.data, label: asked.galaxy?.label, moved: asked.moved } : undefined;
+  const current =
+    observed.data && !observed.isPlaceholderData
+      ? { ...observed.data, label: asked.galaxy?.label, moved: asked.moved }
+      : undefined;
   const lastObserved = useLast(current);
   const spectra = useSpectra(observed.data, noisy);
   const maps = useObservedMaps(observed.data, noisy, shownQuantity, line, inRegions, spectra);
@@ -206,27 +316,64 @@ export function ObservationPicture({
   // view: the test galaxy, moved itself; a galaxy of the project as its
   // parameters place it, the field moved the other way
   const back = picked === null ? [0, 0] : (asked.moved ?? [0, 0]);
-  const renderField = field ? { width, centre: [field.centre[0] - back[0], field.centre[1] - back[1]] as [number, number] } : null;
+  const renderField = field
+    ? { width, centre: [field.centre[0] - back[0], field.centre[1] - back[1]] as [number, number] }
+    : null;
   // (where the galaxy is without the drag, and with it, which a drag in
   // its view sets: the test galaxy at the centre of the field; a galaxy
   // of the project where its parameters place it, once known)
-  const placed = lastObserved?.label === picked && lastObserved?.placement?.centre ? lastObserved.placement.centre : null;
-  const home: [number, number] | null = picked === null ? (field ? [field.centre[0], field.centre[1]] : null) : placed ? [placed[0] - (lastObserved?.moved?.[0] ?? 0), placed[1] - (lastObserved?.moved?.[1] ?? 0)] : null;
+  const placed =
+    lastObserved?.label === picked && lastObserved?.placement?.centre
+      ? lastObserved.placement.centre
+      : null;
+  const home: [number, number] | null =
+    picked === null
+      ? field
+        ? [field.centre[0], field.centre[1]]
+        : null
+      : placed
+        ? [placed[0] - (lastObserved?.moved?.[0] ?? 0), placed[1] - (lastObserved?.moved?.[1] ?? 0)]
+        : null;
   const galaxyCentre: [number, number] | null = home ? [home[0] + dx, home[1] + dy] : null;
   const drag = (at: [number, number]) => home && setShift([at[0] - home[0], at[1] - home[1]]);
-  const render = useGalaxyRender(project, drawn && asked.galaxy && renderField ? asked.galaxy.options : undefined, asked.galaxy?.properties ?? {}, 'sky', GALAXY_PIXELS, renderField);
+  const render = useGalaxyRender(
+    project,
+    drawn && asked.galaxy && renderField ? asked.galaxy.options : undefined,
+    asked.galaxy?.properties ?? {},
+    'sky',
+    GALAXY_PIXELS,
+    renderField,
+  );
   const [originX, originY] = field?.centre ?? [0, 0];
-  const galaxyMap = useLast(useMemo(() => galaxyMapOf(render.data, shownQuantity, [originX, originY]), [render.data, shownQuantity, originX, originY]));
+  const galaxyMap = useLast(
+    useMemo(
+      () => galaxyMapOf(render.data, shownQuantity, [originX, originY]),
+      [render.data, shownQuantity, originX, originY],
+    ),
+  );
   // (the velocities and dispersions of both views in the colours of the
   // main one, to compare them, of a galaxy in the field; of regions, which
   // can be a few, in those of both)
   const inField = lastObserved?.placement?.in_field === true;
-  const sharedRange = useMemo(() => (drawn && inField && shownQuantity !== 'intensity' ? (inRegions ? rangeOfBoth(mapRange(mainMap), mapRange(galaxyMap)) : mapRange(mainMap)) : null), [drawn, inField, shownQuantity, inRegions, mainMap, galaxyMap]);
+  const sharedRange = useMemo(
+    () =>
+      drawn && inField && shownQuantity !== 'intensity'
+        ? inRegions
+          ? rangeOfBoth(mapRange(mainMap), mapRange(galaxyMap))
+          : mapRange(mainMap)
+        : null,
+    [drawn, inField, shownQuantity, inRegions, mainMap, galaxyMap],
+  );
 
   // The spectra along a slit; and the lines of a slit or of regions, over
   // the galaxy, and over the regions
   const isSlit = type === 'slit_spectra';
-  const alongSlit = useLast(useMemo(() => (isSlit && slit ? slitSpectra(spectra, slit) : undefined), [isSlit, slit, spectra]));
+  const alongSlit = useLast(
+    useMemo(
+      () => (isSlit && slit ? slitSpectra(spectra, slit) : undefined),
+      [isSlit, slit, spectra],
+    ),
+  );
   const slitRange = useMemo(() => lightRange(alongSlit?.values), [alongSlit]);
   const slitColours = useBoardColours('slit').values;
   const frame = lastMap?.frame;
@@ -235,24 +382,55 @@ export function ObservationPicture({
     if (!inRegions || !field || !frame) return null;
     const { pixels } = inRegions;
     const about = field.centre;
-    const onSky = ([x, y]: [number, number]): [number, number] => skyOf([x - 0.5, y - 0.5], frame).map((v, i) => v - about[i]) as [number, number];
-    return { galaxy: linesOf(inRegions, null, onSky), regions: linesOf(inRegions, null, placeInPicture(pixels, frame)) };
+    const onSky = ([x, y]: [number, number]): [number, number] =>
+      skyOf([x - 0.5, y - 0.5], frame).map((v, i) => v - about[i]) as [number, number];
+    return {
+      galaxy: linesOf(inRegions, null, onSky),
+      regions: linesOf(inRegions, null, placeInPicture(pixels, frame)),
+    };
   }, [isSlit, slit, inRegions, field, frame]);
 
   // The spectrum of the pixel picked (by default, the middle one)
   const nx = cube?.shape[0] ?? 0;
   const ny = cube?.shape[1] ?? 0;
-  const at: [number, number] | null = cube ? (pixel && pixel[0] < nx && pixel[1] < ny ? pixel : [Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)]) : null;
-  const spectrum = useSpectrum(cube?.path ?? '', 0, at, null, null, cube !== undefined && at !== null);
+  const at: [number, number] | null = cube
+    ? pixel && pixel[0] < nx && pixel[1] < ny
+      ? pixel
+      : [Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)]
+    : null;
+  const spectrum = useSpectrum(
+    cube?.path ?? '',
+    0,
+    at,
+    null,
+    null,
+    cube !== undefined && at !== null,
+  );
   // (of a position of a slit, or of a region)
-  const place = isSlit ? middleOr(pixel?.[0], alongSlit?.positions.length ?? 0) : inRegions ? regionOr(pixel, inRegions) : null;
+  const place = isSlit
+    ? middleOr(pixel?.[0], alongSlit?.positions.length ?? 0)
+    : inRegions
+      ? regionOr(pixel, inRegions)
+      : null;
   const strip = useLast(
     cube
       ? spectrum.data?.spectral
-        ? { values: spectrum.data.values, velocities: spectrum.data.spectral, of: at && `of pixel ${at[0]}, ${at[1]}`, pixel: at }
+        ? {
+            values: spectrum.data.values,
+            velocities: spectrum.data.spectral,
+            of: at && `of pixel ${at[0]}, ${at[1]}`,
+            pixel: at,
+          }
         : undefined
       : spectra && place !== null
-        ? { values: spectrumOf(spectra, place), velocities: spectra.velocities, of: isSlit ? alongSlit && `at ${readable(alongSlit.positions[place], 3)}″ along the slit` : `of region ${place + 1}`, pixel: null }
+        ? {
+            values: spectrumOf(spectra, place),
+            velocities: spectra.velocities,
+            of: isSlit
+              ? alongSlit && `at ${readable(alongSlit.positions[place], 3)}″ along the slit`
+              : `of region ${place + 1}`,
+            pixel: null,
+          }
         : undefined,
   );
   // Why the main view is not the galaxy through the observation as it is:
@@ -260,7 +438,8 @@ export function ObservationPicture({
   // dimmed: stale), or a render that takes long (not one of a moment,
   // which would flash)
   const slow = useLater(observed.isFetching || maps.pending, SLOW_MS);
-  const of = asked.galaxy?.label === 'test' ? 'the test galaxy' : (asked.galaxy?.label ?? 'the galaxy');
+  const of =
+    asked.galaxy?.label === 'test' ? 'the test galaxy' : (asked.galaxy?.label ?? 'the galaxy');
   const failed = observed.isError ? `${of}: ${problemText(observed.error.message)}` : null;
   const stale = !couldDraw || failed !== null;
   const note: { text: string; bad: boolean } | null = !couldDraw
@@ -287,7 +466,8 @@ export function ObservationPicture({
     setShift(null);
   };
   const spans = knobSpans(fieldWidth);
-  const setKnob = (key: keyof TestKnobs, value: number) => setKnobs((k) => (k ? { ...k, [key]: value } : k));
+  const setKnob = (key: keyof TestKnobs, value: number) =>
+    setKnobs((k) => (k ? { ...k, [key]: value } : k));
 
   if (!drawn) return <Nothing title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
   // (nothing drawn yet, and nothing to draw: what the observation needs,
@@ -314,20 +494,34 @@ export function ObservationPicture({
   const spectral = SPECTRA.includes(type);
   const mainRange = sharedRange ?? mapRange(mainMap);
   const galaxyRange = sharedRange ?? mapRange(galaxyMap);
-  const sizeText = isSlit ? `${alongSlit?.positions.length ?? 0} positions` : inRegions ? `${inRegions.count} region${inRegions.count === 1 ? '' : 's'}` : field?.pixels ? `${field.pixels[0]} × ${field.pixels[1]} pixels` : '';
+  const sizeText = isSlit
+    ? `${alongSlit?.positions.length ?? 0} positions`
+    : inRegions
+      ? `${inRegions.count} region${inRegions.count === 1 ? '' : 's'}`
+      : field?.pixels
+        ? `${field.pixels[0]} × ${field.pixels[1]} pixels`
+        : '';
   const seenText = sizeText && pair ? `${sizeText} of ${pair.dataset}` : sizeText;
-  const mainAbout = note?.bad && main ? (
-    <BeforeError why={note.text} />
-  ) : note ? (
-    <span className="picture-about" data-bad={note.bad || undefined} title={note.text}>
-      {note.text}
-    </span>
-  ) : (
-    <span title={pair ? `The dataset that the fit ${pair.setup} pairs it with` : undefined}>{seenText}</span>
-  );
+  const mainAbout =
+    note?.bad && main ? (
+      <BeforeError why={note.text} />
+    ) : note ? (
+      <span className="picture-about" data-bad={note.bad || undefined} title={note.text}>
+        {note.text}
+      </span>
+    ) : (
+      <span title={pair ? `The dataset that the fit ${pair.setup} pairs it with` : undefined}>
+        {seenText}
+      </span>
+    );
   return (
     <Picture label="The galaxy as observed" className="ob-picture">
-      <ViewTabs label="What the maps show" items={type === 'pixel_brightness' ? QUANTITIES.slice(0, 1) : QUANTITIES} value={shownQuantity} onChange={setQuantity} />
+      <ViewTabs
+        label="What the maps show"
+        items={type === 'pixel_brightness' ? QUANTITIES.slice(0, 1) : QUANTITIES}
+        value={shownQuantity}
+        onChange={setQuantity}
+      />
       <ToolBar
         end={
           <FieldTool
@@ -339,16 +533,45 @@ export function ObservationPicture({
           />
         }
       >
-        {hasPsf && !isSlit && <Check checked={showPsf} label="PSF" title="The PSF to scale" disabled={psf === null} onChange={setShowPsf} />}
-        {!isSlit && !inRegions && <Check checked={showPixels} label="Pixels" title="The pixels as they are, and their lines" onChange={setShowPixels} />}
-        {hasNoise && <Check checked={showNoise} label="Noise" title="The noise of the observation, drawn once: the maps are then of the signal above it" onChange={setShowNoise} />}
+        {hasPsf && !isSlit && (
+          <Check
+            checked={showPsf}
+            label="PSF"
+            title="The PSF to scale"
+            disabled={psf === null}
+            onChange={setShowPsf}
+          />
+        )}
+        {!isSlit && !inRegions && (
+          <Check
+            checked={showPixels}
+            label="Pixels"
+            title="The pixels as they are, and their lines"
+            onChange={setShowPixels}
+          />
+        )}
+        {hasNoise && (
+          <Check
+            checked={showNoise}
+            label="Noise"
+            title="The noise of the observation, drawn once: the maps are then of the signal above it"
+            onChange={setShowNoise}
+          />
+        )}
         <LinePick lines={observed.data?.lines ?? []} chosen={line} onChoose={setLine} />
       </ToolBar>
       <div className="picture-body ob-body">
         <div className="ob-pictures">
           {isSlit ? (
             <div data-stale={stale || undefined}>
-              <SlitPlane spectra={alongSlit} range={slitRange} colours={slitColours} about={mainAbout} picked={place} onPick={(position) => setPixel([position, 0])} />
+              <SlitPlane
+                spectra={alongSlit}
+                range={slitRange}
+                colours={slitColours}
+                about={mainAbout}
+                picked={place}
+                onPick={(position) => setPixel([position, 0])}
+              />
             </div>
           ) : (
             <figure data-stale={stale || undefined}>
@@ -360,12 +583,18 @@ export function ObservationPicture({
                 psf={showPsf ? psf : null}
                 sharp={showPixels || inRegions !== null}
                 grid={showPixels && !inRegions}
-                nameOf={inRegions ? (at) => regionName(at, inRegions) : ([x, y]) => `Pixel ${x}, ${y}`}
+                nameOf={
+                  inRegions ? (at) => regionName(at, inRegions) : ([x, y]) => `Pixel ${x}, ${y}`
+                }
                 compass
                 picked={cube ? (strip?.pixel ?? at) : null}
                 onPick={spectral ? setPixel : undefined}
                 outline={outlines?.regions}
-                marked={spectral && inRegions && place !== null && frame ? linesOf(inRegions, place, placeInPicture(inRegions.pixels, frame)) : undefined}
+                marked={
+                  spectral && inRegions && place !== null && frame
+                    ? linesOf(inRegions, place, placeInPicture(inRegions.pixels, frame))
+                    : undefined
+                }
               />
             </figure>
           )}
@@ -378,15 +607,35 @@ export function ObservationPicture({
                 </span>
               }
             />
-            <SkyPlane map={galaxyMap} range={galaxyRange} width={width} origin={field ? [field.centre[0], field.centre[1]] : undefined} compass={isSlit} centre={galaxyCentre} onCentre={home ? drag : undefined} outline={outlines?.galaxy} />
+            <SkyPlane
+              map={galaxyMap}
+              range={galaxyRange}
+              width={width}
+              origin={field ? [field.centre[0], field.centre[1]] : undefined}
+              compass={isSlit}
+              centre={galaxyCentre}
+              onCentre={home ? drag : undefined}
+              outline={outlines?.galaxy}
+            />
           </figure>
           {isSlit ? (
-            <div className="ob-bar">{alongSlit && <SlitBar range={slitRange} unit={unitText(alongSlit.unit)} colours={slitColours} />}</div>
+            <div className="ob-bar">
+              {alongSlit && (
+                <SlitBar range={slitRange} unit={unitText(alongSlit.unit)} colours={slitColours} />
+              )}
+            </div>
           ) : (
             <Bar map={mainMap} range={mainRange} wide={sharedRange !== null} />
           )}
           {sharedRange === null && <Bar map={galaxyMap} range={galaxyRange} />}
-          {spectral && <SpectrumFigure strip={strip} unit={cube?.unit ?? spectra?.unit ?? ''} lsf={lsf} stale={stale} />}
+          {spectral && (
+            <SpectrumFigure
+              strip={strip}
+              unit={cube?.unit ?? spectra?.unit ?? ''}
+              lsf={lsf}
+              stale={stale}
+            />
+          )}
           <section className="ob-shown">
             <PictureName title="Galaxy shown">
               <span className="picture-name-end">
@@ -397,7 +646,11 @@ export function ObservationPicture({
                   entries={[
                     { label: 'Test galaxy', current: picked === null, onClick: () => pick(null) },
                     ...(galaxies.length > 0 ? [{ section: 'Of the project' }] : []),
-                    ...galaxies.map((name) => ({ label: name, current: picked === name, onClick: () => pick(name) })),
+                    ...galaxies.map((name) => ({
+                      label: name,
+                      current: picked === name,
+                      onClick: () => pick(name),
+                    })),
                   ]}
                 />
               </span>
@@ -405,18 +658,39 @@ export function ObservationPicture({
             {picked === null ? (
               knobs &&
               // (an image has no velocities)
-              KNOBS.filter(({ key }) => key !== 'rotation' || type !== 'pixel_brightness').map(({ key, title, unit, valid, allowed }) => (
-                <Row
-                  key={key}
-                  title={title}
-                  unit={unit}
-                  box={<NumberInput value={knobs[key]} label={title} valid={valid} allowed={allowed} onChange={(value) => setKnob(key, value)} />}
-                  beside={<Track label={title} at={placeIn(spans[key], knobs[key])} step={0.01} onAt={(t) => setKnob(key, valueIn(spans[key], t))} />}
-                />
-              ))
+              KNOBS.filter(({ key }) => key !== 'rotation' || type !== 'pixel_brightness').map(
+                ({ key, title, unit, valid, allowed }) => (
+                  <Row
+                    key={key}
+                    title={title}
+                    unit={unit}
+                    box={
+                      <NumberInput
+                        value={knobs[key]}
+                        label={title}
+                        valid={valid}
+                        allowed={allowed}
+                        onChange={(value) => setKnob(key, value)}
+                      />
+                    }
+                    beside={
+                      <Track
+                        label={title}
+                        at={placeIn(spans[key], knobs[key])}
+                        step={0.01}
+                        onAt={(t) => setKnob(key, valueIn(spans[key], t))}
+                      />
+                    }
+                  />
+                ),
+              )
             ) : (
               <>
-                <GalaxyFacts params={paramsNames?.includes(picked) ? `params/${picked}` : null} placement={fresh?.placement ?? null} moved={shift !== null} />
+                <GalaxyFacts
+                  params={paramsNames?.includes(picked) ? `params/${picked}` : null}
+                  placement={fresh?.placement ?? null}
+                  moved={shift !== null}
+                />
                 <div className="ob-part-acts">
                   <Button kind="small" onClick={() => onOpenGalaxy(picked)}>
                     Open {picked}
@@ -444,10 +718,20 @@ function Nothing({ title, children }: { title: string; children?: ReactNode }) {
 }
 
 // The colour bar of a map (its room, while there is none), or of both
-function Bar({ map, range, wide }: { map: SkyMap | undefined; range: [number, number] | null; wide?: boolean }) {
+function Bar({
+  map,
+  range,
+  wide,
+}: {
+  map: SkyMap | undefined;
+  range: [number, number] | null;
+  wide?: boolean;
+}) {
   return (
     <div className="ob-bar" data-wide={wide || undefined}>
-      {map && range && <ColourBar range={range} diverging={map.colours !== 'sequential'} unit={map.unit} />}
+      {map && range && (
+        <ColourBar range={range} diverging={map.colours !== 'sequential'} unit={map.unit} />
+      )}
     </div>
   );
 }
@@ -468,34 +752,78 @@ type Lsf = { values: number[]; step: number };
 function lsfCurve({ values, velocities }: Strip, lsf: Lsf): [number, number][] {
   const light = values.map((v) => Math.max(0, v ?? 0));
   const total = light.reduce((sum, v) => sum + v, 0);
-  const centre = total > 0 ? light.reduce((sum, v, i) => sum + v * velocities[i], 0) / total : (velocities[0] + velocities[velocities.length - 1]) / 2;
+  const centre =
+    total > 0
+      ? light.reduce((sum, v, i) => sum + v * velocities[i], 0) / total
+      : (velocities[0] + velocities[velocities.length - 1]) / 2;
   const scale = (0.45 * Math.max(...light)) / (Math.max(...lsf.values) || 1);
   const middle = (lsf.values.length - 1) / 2;
   return lsf.values.map((v, i) => [centre + (i - middle) * lsf.step, v * scale]);
 }
 
-function SpectrumFigure({ strip, unit, lsf, stale }: { strip: Strip | undefined; unit: string; lsf: Lsf | null; stale: boolean }) {
+function SpectrumFigure({
+  strip,
+  unit,
+  lsf,
+  stale,
+}: {
+  strip: Strip | undefined;
+  unit: string;
+  lsf: Lsf | null;
+  stale: boolean;
+}) {
   const curve = strip && lsf && lsf.values.length > 1 ? lsfCurve(strip, lsf) : null;
   return (
     <figure className="ob-spectrum" data-stale={stale || undefined}>
-      <PictureName title="Spectrum" about={[strip?.of, unitText(unit)].filter(Boolean).join(', ')} />
-      {strip ? <SpectrumPlot values={strip.values} spectral={strip.velocities} unit="km/s" channel={null} curve={curve} /> : <div className="spectrum" />}
-      <PlotKey items={[{ label: 'as observed', colour: 'var(--fg)' }, ...(curve ? [{ label: 'LSF', colour: 'var(--cat5)' }] : [])]} />
+      <PictureName
+        title="Spectrum"
+        about={[strip?.of, unitText(unit)].filter(Boolean).join(', ')}
+      />
+      {strip ? (
+        <SpectrumPlot
+          values={strip.values}
+          spectral={strip.velocities}
+          unit="km/s"
+          channel={null}
+          curve={curve}
+        />
+      ) : (
+        <div className="spectrum" />
+      )}
+      <PlotKey
+        items={[
+          { label: 'as observed', colour: 'var(--fg)' },
+          ...(curve ? [{ label: 'LSF', colour: 'var(--cat5)' }] : []),
+        ]}
+      />
     </figure>
   );
 }
 
 // What the picture takes of a galaxy of the project: what gives the values
 // of its parameters (null: their defaults), and where they place it
-function GalaxyFacts({ params, placement, moved }: { params: string | null; placement: Observed['placement'] | null; moved: boolean }) {
+function GalaxyFacts({
+  params,
+  placement,
+  moved,
+}: {
+  params: string | null;
+  placement: Observed['placement'] | null;
+  moved: boolean;
+}) {
   const { centre = null, velocity = null } = placement ?? {};
   return (
     <>
       <Fact title="Parameters">{params ?? 'by default'}</Fact>
-      <Fact title="Centre" about="From the reference position of the observation; +x to the west, +y to the north">
+      <Fact
+        title="Centre"
+        about="From the reference position of the observation; +x to the west, +y to the north"
+      >
         {centre ? `${offsetText([centre[0], centre[1]], 4)}${moved ? ', moved' : ''}` : '—'}
       </Fact>
-      <Fact title="Systemic velocity">{velocity === null ? '—' : `${readable(velocity, 4)} km/s`}</Fact>
+      <Fact title="Systemic velocity">
+        {velocity === null ? '—' : `${readable(velocity, 4)} km/s`}
+      </Fact>
     </>
   );
 }
@@ -513,38 +841,56 @@ interface Spectra {
 
 function useSpectra(observed: Observed | undefined, noisy: boolean): Spectra | undefined {
   const isSeen = observed?.type === 'slit_spectra' || observed?.type === 'region_spectra';
-  const of = (kind: string) => (isSeen ? observed.arrays.find((a) => a.kind === kind && a.item === 'spectra') : undefined);
+  const of = (kind: string) =>
+    isSeen ? observed.arrays.find((a) => a.kind === kind && a.item === 'spectra') : undefined;
   const model = of('model');
   const mock = noisy ? of('mock') : undefined;
-  const [values, noisyValues] = useMaps([model, mock].flatMap((a) => (a ? [{ path: a.path, hdu: 0 }] : [])));
+  const [values, noisyValues] = useMaps(
+    [model, mock].flatMap((a) => (a ? [{ path: a.path, hdu: 0 }] : [])),
+  );
   const velocities = observed?.velocities;
   return useMemo(() => {
     if (!model || !velocities || !values) return undefined;
     const seen = { velocities, unit: model.unit };
     if (!mock) return { ...seen, values, floors: null };
-    return noisyValues && { ...seen, values: noisyValues, floors: noiseOfRegions(noisyValues, values, model.shape[0]).map((noise) => SNR * noise) };
+    return (
+      noisyValues && {
+        ...seen,
+        values: noisyValues,
+        floors: noiseOfRegions(noisyValues, values, model.shape[0]).map((noise) => SNR * noise),
+      }
+    );
   }, [model, mock, velocities, values, noisyValues]);
 }
 
 // The spectrum of one of them
 function spectrumOf({ values, velocities }: Spectra, place: number): (number | null)[] {
   const n = values.length / velocities.length;
-  return velocities.map((_, c) => (Number.isFinite(values[c * n + place]) ? values[c * n + place] : null));
+  return velocities.map((_, c) =>
+    Number.isFinite(values[c * n + place]) ? values[c * n + place] : null,
+  );
 }
 
 // The range of the colours of light: from 0 to about its brightest
 function lightRange(values: Float32Array | undefined): [number, number] | null {
-  return values && values.some(Number.isFinite) ? [0, Math.max(robustRange(values, 'sequential')[1], 0)] : null;
+  return values && values.some(Number.isFinite)
+    ? [0, Math.max(robustRange(values, 'sequential')[1], 0)]
+    : null;
 }
 
 // The range of the colours of two maps on one scale
-function rangeOfBoth(a: [number, number] | null, b: [number, number] | null): [number, number] | null {
+function rangeOfBoth(
+  a: [number, number] | null,
+  b: [number, number] | null,
+): [number, number] | null {
   return a && b && [Math.min(a[0], b[0]), Math.max(a[1], b[1])];
 }
 
 // The field of the picture: that of the observation, or a square about its
 // slit, as wide as this is long (of no pixels)
-function fieldOf(sampling: ObservationSampling | undefined): { centre: number[]; size: number[]; pixels: number[] | null } | undefined {
+function fieldOf(
+  sampling: ObservationSampling | undefined,
+): { centre: number[]; size: number[]; pixels: number[] | null } | undefined {
   const { field, slit } = sampling ?? {};
   if (field) return field;
   return slit ? { centre: slit.centre, size: [slit.length, slit.length], pixels: null } : undefined;
@@ -563,16 +909,43 @@ function middleOr(place: number | undefined, n: number): number | null {
 // its noise (noisy), as it would measure them, the moments of a cube of the
 // signal above it. Moment maps can be without that of the quantity (it is
 // then lacking), if its order is not among those observed.
-function useObservedMaps(observed: Observed | undefined, noisy: boolean, quantity: Quantity, line: string | null, inRegions: InRegions | null, spectra: Spectra | undefined): { map: SkyMap | undefined; cube: Observed['arrays'][number] | undefined; pending: boolean; lacking: boolean } {
+function useObservedMaps(
+  observed: Observed | undefined,
+  noisy: boolean,
+  quantity: Quantity,
+  line: string | null,
+  inRegions: InRegions | null,
+  spectra: Spectra | undefined,
+): {
+  map: SkyMap | undefined;
+  cube: Observed['arrays'][number] | undefined;
+  pending: boolean;
+  lacking: boolean;
+} {
   const hasNoise = noisy && observed?.arrays.some((a) => a.kind === 'mock') === true;
   const models = observed?.arrays.filter((a) => a.kind === (hasNoise ? 'mock' : 'model')) ?? [];
   const type = observed?.type;
   const cube = type === 'pixel_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
-  const moments = useMoments(cube?.path ?? '', 0, hasNoise ? SNR : 0, cube !== undefined, 'moments', null, lineShown(observed?.lines ?? [], line));
+  const moments = useMoments(
+    cube?.path ?? '',
+    0,
+    hasNoise ? SNR : 0,
+    cube !== undefined,
+    'moments',
+    null,
+    lineShown(observed?.lines ?? [], line),
+  );
   const ofMoments = type === 'pixel_moments' || type === 'region_moments';
-  const item = ofMoments ? models.find((a) => a.item === ITEM_MAPS[quantity]) : type === 'pixel_brightness' && quantity === 'intensity' ? models.find((a) => a.item === 'brightness') : undefined;
+  const item = ofMoments
+    ? models.find((a) => a.item === ITEM_MAPS[quantity])
+    : type === 'pixel_brightness' && quantity === 'intensity'
+      ? models.find((a) => a.item === 'brightness')
+      : undefined;
   const light = ofMoments ? models.find((a) => a.item === 'moment0') : undefined;
-  const [itemValues, lightValues] = useMaps([...(item ? [{ path: item.path, hdu: 0 }] : []), ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : [])]);
+  const [itemValues, lightValues] = useMaps([
+    ...(item ? [{ path: item.path, hdu: 0 }] : []),
+    ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : []),
+  ]);
   const pending = moments.isFetching;
   const lacking = ofMoments && item === undefined;
   const seen = type === 'region_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
@@ -586,7 +959,8 @@ function useObservedMaps(observed: Observed | undefined, noisy: boolean, quantit
       values = named(MOMENT_MAPS[quantity]);
       intensity = named('flux');
     } else if (seen) {
-      const moments = spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);
+      const moments =
+        spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);
       values = moments?.[quantity];
       intensity = moments?.intensity;
     } else {
@@ -594,23 +968,73 @@ function useObservedMaps(observed: Observed | undefined, noisy: boolean, quantit
       intensity = light === item ? itemValues : lightValues;
     }
     if (!values) return undefined;
-    const unit = quantity === 'intensity' ? (cube || seen ? mapUnit('flux', (cube ?? seen)!.unit) : unitText(item?.unit)) : 'km/s';
-    const frame: SkyFrame = { step: [source.step[0], source.step[1]], rpix: [source.rpix[0], source.rpix[1]], rota: observed?.rota ?? 0 };
+    const unit =
+      quantity === 'intensity'
+        ? cube || seen
+          ? mapUnit('flux', (cube ?? seen)!.unit)
+          : unitText(item?.unit)
+        : 'km/s';
+    const frame: SkyFrame = {
+      step: [source.step[0], source.step[1]],
+      rpix: [source.rpix[0], source.rpix[1]],
+      rota: observed?.rota ?? 0,
+    };
     const isOfRegions = seen !== undefined || type === 'region_moments';
-    const own = quantity === 'intensity' || (!item && hasNoise) ? values : faintOut(values, intensity, isOfRegions ? ROUNDING : FAINT);
-    const about = { colours: quantity === 'velocity' ? (observed?.placement?.velocity ?? ('median' as const)) : ('sequential' as const), zero: quantity === 'intensity', unit };
-    if (!isOfRegions) return { values: own, nx: source.shape[0], ny: source.shape[1], frame, ...about } satisfies SkyMap;
+    const own =
+      quantity === 'intensity' || (!item && hasNoise)
+        ? values
+        : faintOut(values, intensity, isOfRegions ? ROUNDING : FAINT);
+    const about = {
+      colours:
+        quantity === 'velocity'
+          ? (observed?.placement?.velocity ?? ('median' as const))
+          : ('sequential' as const),
+      zero: quantity === 'intensity',
+      unit,
+    };
+    if (!isOfRegions)
+      return {
+        values: own,
+        nx: source.shape[0],
+        ny: source.shape[1],
+        frame,
+        ...about,
+      } satisfies SkyMap;
     // (those of regions, on the pixels of their map)
     if (!inRegions) return undefined;
     const [nx, ny] = inRegions.pixels;
-    return { values: onPixels(own, inRegions.region), nx, ny, frame: finerFrame(frame, inRegions.finer), ...about } satisfies SkyMap;
-  }, [cube, item, seen, type, light, moments.data, itemValues, lightValues, quantity, observed, hasNoise, inRegions, spectra]);
+    return {
+      values: onPixels(own, inRegions.region),
+      nx,
+      ny,
+      frame: finerFrame(frame, inRegions.finer),
+      ...about,
+    } satisfies SkyMap;
+  }, [
+    cube,
+    item,
+    seen,
+    type,
+    light,
+    moments.data,
+    itemValues,
+    lightValues,
+    quantity,
+    observed,
+    hasNoise,
+    inRegions,
+    spectra,
+  ]);
   return { map, cube, pending, lacking };
 }
 
 // The values of a map where the light is above a fraction of the brightest
 // (see FAINT); NaN elsewhere
-function faintOut(values: Float32Array, light: Float32Array | undefined, faint: number): Float32Array {
+function faintOut(
+  values: Float32Array,
+  light: Float32Array | undefined,
+  faint: number,
+): Float32Array {
   if (!light) return values;
   let peak = 0;
   for (const v of light) if (Number.isFinite(v) && v > peak) peak = v;
@@ -619,8 +1043,13 @@ function faintOut(values: Float32Array, light: Float32Array | undefined, faint: 
 
 // The map of a quantity of a render of a galaxy (see SkyMap), over the
 // field about a centre that it was rendered on
-function galaxyMapOf(render: ReturnType<typeof useGalaxyRender>['data'], quantity: Quantity, centre: [number, number]): SkyMap | undefined {
-  const values = render?.maps[{ intensity: 'light', velocity: 'velocity', dispersion: 'dispersion' }[quantity]];
+function galaxyMapOf(
+  render: ReturnType<typeof useGalaxyRender>['data'],
+  quantity: Quantity,
+  centre: [number, number],
+): SkyMap | undefined {
+  const values =
+    render?.maps[{ intensity: 'light', velocity: 'velocity', dispersion: 'dispersion' }[quantity]];
   if (!render || !values) return undefined;
   const n = render.size;
   return {
@@ -635,9 +1064,14 @@ function galaxyMapOf(render: ReturnType<typeof useGalaxyRender>['data'], quantit
 }
 
 // Why the galaxy is not all in the observation, if it is not
-function outsideText({ in_field: inField, in_channels: inChannels, velocity }: NonNullable<Observed['placement']>): string | null {
+function outsideText({
+  in_field: inField,
+  in_channels: inChannels,
+  velocity,
+}: NonNullable<Observed['placement']>): string | null {
   if (inField === false) return 'its centre is outside the field';
-  if (inChannels === false && velocity !== null) return `its velocity, ${readable(velocity, 4)} km/s, is outside the channels`;
+  if (inChannels === false && velocity !== null)
+    return `its velocity, ${readable(velocity, 4)} km/s, is outside the channels`;
   return null;
 }
 

@@ -11,6 +11,12 @@ export function useLast<T>(value: T | undefined): T | undefined {
 
 // The error of what is asked for again as it changes, kept while the next
 // answer comes (null: none), so that what is dimmed for it does not flash
-export function useLastError({ error, isFetching }: { error: Error | null; isFetching: boolean }): Error | null {
+export function useLastError({
+  error,
+  isFetching,
+}: {
+  error: Error | null;
+  isFetching: boolean;
+}): Error | null {
   return useLast(isFetching ? undefined : { error })?.error ?? null;
 }

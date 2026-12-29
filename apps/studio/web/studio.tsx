@@ -5,7 +5,16 @@
 // follows the project and the screen (see shell/navigation), and opens
 // them. Leaving a screen whose edits are not saved asks first, in a
 // dialog; so does saving over what changed elsewhere.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useProjects } from './api/queries';
 import { ofWorkspace, workspace } from './api/workspace';
 import { Button } from './components/ui/basics';
@@ -134,12 +143,28 @@ function addressNow() {
 export function StudioProvider({ children }: { children: ReactNode }) {
   const projects = useProjects();
   const [start] = useState(addressNow);
-  const [project, setProject] = useRemembered<string | null>(ofWorkspace('project'), null, start.project);
+  const [project, setProject] = useRemembered<string | null>(
+    ofWorkspace('project'),
+    null,
+    start.project,
+  );
   const [missing, setMissing] = useState<string | null>(null);
-  const [recent, setRecent] = useRemembered<Opened<{ path: string }>[]>(ofWorkspace('opened-projects'), []);
-  const [visited, setVisited] = useRemembered<Record<string, Opened<{ screen: Screen }>[]>>(ofWorkspace('opened'), {});
-  const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>(ofWorkspace('places'), {});
-  const [renames, setRenames] = useRemembered<Renames>(ofWorkspace('renames'), { projects: {}, blocks: {} });
+  const [recent, setRecent] = useRemembered<Opened<{ path: string }>[]>(
+    ofWorkspace('opened-projects'),
+    [],
+  );
+  const [visited, setVisited] = useRemembered<Record<string, Opened<{ screen: Screen }>[]>>(
+    ofWorkspace('opened'),
+    {},
+  );
+  const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>(
+    ofWorkspace('places'),
+    {},
+  );
+  const [renames, setRenames] = useRemembered<Renames>(ofWorkspace('renames'), {
+    projects: {},
+    blocks: {},
+  });
   const [screen, setScreen] = useState<Screen>(start.screen);
   const [screenKey, setScreenKey] = useState(0);
   // (another screen shown, of another key)
@@ -174,8 +199,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setScreenKey((key) => key + 1);
   }, []);
 
-  const [changed, setChanged] = useState<{ answer: (answer: ChangedAnswer | null) => void } | null>(null);
-  const askChanged = useCallback(() => new Promise<ChangedAnswer | null>((answer) => setChanged({ answer })), []);
+  const [changed, setChanged] = useState<{ answer: (answer: ChangedAnswer | null) => void } | null>(
+    null,
+  );
+  const askChanged = useCallback(
+    () => new Promise<ChangedAnswer | null>((answer) => setChanged({ answer })),
+    [],
+  );
   const answerChanged = (answer: ChangedAnswer | null) => {
     setChanged(null);
     changed?.answer(answer);
@@ -241,7 +271,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (now === null && !remembered.current) setMissing(project);
     }
     remembered.current = false;
-    if (recent.some(({ path }) => !found.includes(path))) setRecent(recent.filter(({ path }) => found.includes(path)));
+    if (recent.some(({ path }) => !found.includes(path)))
+      setRecent(recent.filter(({ path }) => found.includes(path)));
   }, [projects.data, project, recent, renames, setProject, setRecent]);
 
   // (the address says what is shown, also where it did not: e.g. an
@@ -264,7 +295,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [setProject, showScreen, push],
   );
   // (a screen of a project shown, once the user leaves the last one)
-  const show = useCallback((path: string | null, next: Screen) => leaving(() => open(path, next)), [leaving, open]);
+  const show = useCallback(
+    (path: string | null, next: Screen) => leaving(() => open(path, next)),
+    [leaving, open],
+  );
 
   const go = useCallback((next: Screen) => show(project, next), [project, show]);
   const goToNew = useCallback(
@@ -296,32 +330,61 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // is left, however it came: by a click, by the address, or back and
   // forth in the history)
   useEffect(() => {
-    if (project !== null) setRecent((all) => latestFirst(all, { path: project, at: new Date().toISOString() }, REMEMBERED, (a, b) => a.path === b.path));
+    if (project !== null)
+      setRecent((all) =>
+        latestFirst(
+          all,
+          { path: project, at: new Date().toISOString() },
+          REMEMBERED,
+          (a, b) => a.path === b.path,
+        ),
+      );
   }, [project, setRecent]);
   useEffect(() => {
     if (project === null) return;
     if (screen.kind === 'block') {
       const visit = { screen, at: new Date().toISOString() };
-      setVisited((all) => ({ ...all, [project]: latestFirst(all[project] ?? [], visit, REMEMBERED, (a, b) => sameScreen(a.screen, b.screen)) }));
+      setVisited((all) => ({
+        ...all,
+        [project]: latestFirst(all[project] ?? [], visit, REMEMBERED, (a, b) =>
+          sameScreen(a.screen, b.screen),
+        ),
+      }));
     }
     if (screen.kind === 'block' || screen.kind === 'section') {
       setPlaces((all) => ({ ...all, [project]: { ...all[project], [sectionOf(screen)]: screen } }));
     }
   }, [project, screen, setVisited, setPlaces]);
 
-  const forgetProject = useCallback((path: string) => setRecent((all) => all.filter((each) => each.path !== path)), [setRecent]);
+  const forgetProject = useCallback(
+    (path: string) => setRecent((all) => all.filter((each) => each.path !== path)),
+    [setRecent],
+  );
   const forgetVisit = useCallback(
-    (gone: Screen) => project !== null && setVisited((all) => ({ ...all, [project]: (all[project] ?? []).filter((each) => !sameScreen(each.screen, gone)) })),
+    (gone: Screen) =>
+      project !== null &&
+      setVisited((all) => ({
+        ...all,
+        [project]: (all[project] ?? []).filter((each) => !sameScreen(each.screen, gone)),
+      })),
     [project, setVisited],
   );
 
   const movedProject = useCallback(
     (path: string, to: string | null) => {
-      setRecent((all) => (to === null ? all.filter((each) => each.path !== path) : all.map((each) => (each.path === path ? { ...each, path: to } : each))));
-      const follow = <T,>({ [path]: moved, ...others }: Record<string, T>) => (to === null || moved === undefined ? others : { ...others, [to]: moved });
+      setRecent((all) =>
+        to === null
+          ? all.filter((each) => each.path !== path)
+          : all.map((each) => (each.path === path ? { ...each, path: to } : each)),
+      );
+      const follow = <T,>({ [path]: moved, ...others }: Record<string, T>) =>
+        to === null || moved === undefined ? others : { ...others, [to]: moved };
       setVisited(follow);
       setPlaces(follow);
-      setRenames((all) => ({ projects: to === null ? all.projects : { ...all.projects, [path]: to }, blocks: follow(all.blocks) }));
+      setRenames((all) => ({
+        projects: to === null ? all.projects : { ...all.projects, [path]: to },
+        blocks: follow(all.blocks),
+      }));
       if (project === path) openProject(to);
     },
     [project, openProject, setRecent, setVisited, setPlaces, setRenames],
@@ -333,7 +396,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const block: Screen = { kind: 'block', folder, name };
       const was = (other: Screen) => sameScreen(other, block);
       // (a screen as it is now, with the run it shows; null: gone)
-      const now = (other: Screen): Screen | null => (!was(other) ? other : to === null ? null : { ...other, ...block, name: to });
+      const now = (other: Screen): Screen | null =>
+        !was(other) ? other : to === null ? null : { ...other, ...block, name: to };
       setVisited((all) => ({
         ...all,
         [project]: (all[project] ?? []).flatMap((each) => {
@@ -353,7 +417,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (to !== null) {
         setRenames((all) => {
           const { [project]: ofProject = {}, ...others } = all.blocks;
-          return { ...all, blocks: { ...others, [project]: { ...ofProject, [folder]: { ...ofProject[folder], [name]: to } } } };
+          return {
+            ...all,
+            blocks: {
+              ...others,
+              [project]: { ...ofProject, [folder]: { ...ofProject[folder], [name]: to } },
+            },
+          };
         });
       }
       // (the screen of the block stays, as renamed; deleted, the home
@@ -366,7 +436,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   );
 
   const renamedTo = useCallback(
-    (folder: string, name: string, names: string[]) => nameNow(name, renames.blocks[project ?? '']?.[folder] ?? {}, (other) => names.includes(other)),
+    (folder: string, name: string, names: string[]) =>
+      nameNow(name, renames.blocks[project ?? '']?.[folder] ?? {}, (other) =>
+        names.includes(other),
+      ),
     [project, renames],
   );
 
@@ -402,7 +475,34 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       sharing,
       reopen,
     }),
-    [project, openProject, missing, recent, screen, screenKey, go, showRun, visited, places, forgetProject, forgetVisit, goToNew, unnamed, adding, searching, canGoBack, canGoForward, movedProject, movedBlock, renamedTo, setUnsaved, askChanged, askShared, sharing, reopen],
+    [
+      project,
+      openProject,
+      missing,
+      recent,
+      screen,
+      screenKey,
+      go,
+      showRun,
+      visited,
+      places,
+      forgetProject,
+      forgetVisit,
+      goToNew,
+      unnamed,
+      adding,
+      searching,
+      canGoBack,
+      canGoForward,
+      movedProject,
+      movedBlock,
+      renamedTo,
+      setUnsaved,
+      askChanged,
+      askShared,
+      sharing,
+      reopen,
+    ],
   );
   return (
     <StudioContext.Provider value={studio}>
@@ -429,7 +529,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       {changed && (
         <Dialog title="Changed elsewhere" onClose={() => answerChanged(null)}>
           <div className="dialog-form">
-            <p>It was changed in another tab or program after you opened it. Reload drops your edits; Overwrite drops the other changes.</p>
+            <p>
+              It was changed in another tab or program after you opened it. Reload drops your edits;
+              Overwrite drops the other changes.
+            </p>
             <div className="dialog-actions">
               <Button onClick={() => answerChanged(null)}>Cancel</Button>
               <Button onClick={() => answerChanged('reload')}>Reload</Button>

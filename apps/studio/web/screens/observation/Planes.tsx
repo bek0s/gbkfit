@@ -9,7 +9,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rampColour, rampStops, token, useColourMap, useScheme } from '../../components/colours';
 import { readable } from '../../components/format';
-import { offsetText, robustRange, skyText, velocityRange, type Colours } from '../../components/MapPanel';
+import {
+  offsetText,
+  robustRange,
+  skyText,
+  velocityRange,
+  type Colours,
+} from '../../components/MapPanel';
 import type { SkyFrame } from '../../components/sky';
 import { Compass, SkyMarks } from '../../components/SkyMarks';
 import { InPlace } from '../../components/ui/places';
@@ -151,7 +157,9 @@ export function SkyPlane({
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the window changes, a new one each time
   }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, scheme]);
-  const pixelAt = (event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>): [number, number] | null => {
+  const pixelAt = (
+    event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
+  ): [number, number] | null => {
     if (!map || !window) return null;
     const rect = event.currentTarget.getBoundingClientRect();
     const fx = (event.clientX - rect.left) / rect.width;
@@ -165,7 +173,10 @@ export function SkyPlane({
   const centreAt = (event: React.PointerEvent<HTMLElement>): [number, number] => {
     const rect = event.currentTarget.getBoundingClientRect();
     const span: [number, number] = [0, width];
-    return [snap(origin[0] + ((event.clientX - rect.left) / rect.width - 0.5) * width, span), snap(origin[1] + (0.5 - (event.clientY - rect.top) / rect.height) * width, span)];
+    return [
+      snap(origin[0] + ((event.clientX - rect.left) / rect.width - 0.5) * width, span),
+      snap(origin[1] + (0.5 - (event.clientY - rect.top) / rect.height) * width, span),
+    ];
   };
   return (
     <div
@@ -209,9 +220,18 @@ export function SkyPlane({
           {outline && <path className="ob-outline" d={outline} />}
           {marked && <path className="map-mark" d={marked} />}
         </g>
-        {centre && <circle className="ob-centre" cx={((centre[0] - origin[0]) / width + 0.5) * 100} cy={(0.5 - (centre[1] - origin[1]) / width) * 100} r={1.6} />}
+        {centre && (
+          <circle
+            className="ob-centre"
+            cx={((centre[0] - origin[0]) / width + 0.5) * 100}
+            cy={(0.5 - (centre[1] - origin[1]) / width) * 100}
+            r={1.6}
+          />
+        )}
       </svg>
-      {map && <SkyMarks frame={map.frame} across={width / Math.abs(map.frame.step[0])} beam={psf} />}
+      {map && (
+        <SkyMarks frame={map.frame} across={width / Math.abs(map.frame.step[0])} beam={psf} />
+      )}
       {compass && <Compass rota={map?.frame.rota} />}
       {map && pointer && (
         <InPlace name="readout">
@@ -237,7 +257,10 @@ function valueText({ values, nx, unit }: SkyMap, [x, y]: [number, number]): stri
 // The window of the pixels of a map shown: a square of the field's width
 // on the sky about its centre, from its lower left corner (fractional),
 // and the pixels it has across and up
-function windowOf({ nx, ny, frame }: SkyMap, width: number): { x0: number; y0: number; across: number; up: number } {
+function windowOf(
+  { nx, ny, frame }: SkyMap,
+  width: number,
+): { x0: number; y0: number; across: number; up: number } {
   const [across, up] = frame.step.map((step) => Math.max(1, width / Math.abs(step)));
   return { x0: (nx - across) / 2, y0: (ny - up) / 2, across, up };
 }

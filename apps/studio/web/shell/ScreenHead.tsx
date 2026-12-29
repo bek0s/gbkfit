@@ -56,10 +56,20 @@ export function ScreenHead({
       <InPlace name="name">
         <Slash />
         {title}
-        {(dirty || (saving?.dirty && lacking === 0)) && <span className="bar-dirty" role="status" title="Not saved" aria-label="Not saved" />}
+        {(dirty || (saving?.dirty && lacking === 0)) && (
+          <span className="bar-dirty" role="status" title="Not saved" aria-label="Not saved" />
+        )}
       </InPlace>
       <InPlace name="actions">
-        <ProblemCounter warnings={lacking > 0 ? [`${lacking} ${lacking === 1 ? 'value' : 'values'} not in its file: Save writes ${lacking === 1 ? 'it' : 'them'}`] : []} />
+        <ProblemCounter
+          warnings={
+            lacking > 0
+              ? [
+                  `${lacking} ${lacking === 1 ? 'value' : 'values'} not in its file: Save writes ${lacking === 1 ? 'it' : 'them'}`,
+                ]
+              : []
+          }
+        />
         <span className="bar-divider" />
         {saving && <SaveControls saving={saving} />}
         {children}
@@ -87,17 +97,38 @@ function SaveControls({ saving: s }: { saving: Saving }) {
   });
   return (
     <>
-      {s.undo && s.redo && <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />}
-      <BarButton disabled={!s.dirty || (s.lacking ?? 0) > 0} title="Back to what is saved" onClick={s.revert}>
+      {s.undo && s.redo && (
+        <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />
+      )}
+      <BarButton
+        disabled={!s.dirty || (s.lacking ?? 0) > 0}
+        title="Back to what is saved"
+        onClick={s.revert}
+      >
         Revert
       </BarButton>
-      <SaveButton disabled={!s.dirty || older} saving={s.saving} title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'} onClick={save} />
+      <SaveButton
+        disabled={!s.dirty || older}
+        saving={s.saving}
+        title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'}
+        onClick={save}
+      />
     </>
   );
 }
 
 // Save, which says so while it does
-export function SaveButton({ disabled, saving, title, onClick }: { disabled: boolean; saving: boolean; title?: string; onClick: () => void }) {
+export function SaveButton({
+  disabled,
+  saving,
+  title,
+  onClick,
+}: {
+  disabled: boolean;
+  saving: boolean;
+  title?: string;
+  onClick: () => void;
+}) {
   return (
     <span className="bar-save">
       <Button kind="primary" full disabled={disabled || saving} title={title} onClick={onClick}>
@@ -109,11 +140,18 @@ export function SaveButton({ disabled, saving, title, onClick }: { disabled: boo
 
 // Undo and redo; also Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y, but in a field
 // of text, whose own undo it is
-export function UndoRedo({ undo, redo, canUndo, canRedo }: Required<Pick<Saving, 'undo' | 'redo'>> & Pick<Saving, 'canUndo' | 'canRedo'>) {
+export function UndoRedo({
+  undo,
+  redo,
+  canUndo,
+  canRedo,
+}: Required<Pick<Saving, 'undo' | 'redo'>> & Pick<Saving, 'canUndo' | 'canRedo'>) {
   useControlKeys((key, event) => {
     const typing =
       event.target instanceof HTMLElement &&
-      event.target.closest('input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=button]), textarea, [contenteditable]:not([contenteditable=false])');
+      event.target.closest(
+        'input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=button]), textarea, [contenteditable]:not([contenteditable=false])',
+      );
     if (typing || (key !== 'z' && key !== 'y')) return false;
     if (key === 'z' && !event.shiftKey) undo();
     else redo();
@@ -121,10 +159,24 @@ export function UndoRedo({ undo, redo, canUndo, canRedo }: Required<Pick<Saving,
   });
   return (
     <div className="bar-history" role="group" aria-label="History">
-      <button type="button" className="bar-button bar-icon" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+      <button
+        type="button"
+        className="bar-button bar-icon"
+        onClick={undo}
+        disabled={!canUndo}
+        title="Undo (Ctrl+Z)"
+        aria-label="Undo"
+      >
         <UndoIcon />
       </button>
-      <button type="button" className="bar-button bar-icon" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+      <button
+        type="button"
+        className="bar-button bar-icon"
+        onClick={redo}
+        disabled={!canRedo}
+        title="Redo (Ctrl+Shift+Z)"
+        aria-label="Redo"
+      >
         <RedoIcon />
       </button>
     </div>
@@ -138,7 +190,8 @@ function useControlKeys(act: (key: string, event: KeyboardEvent) => boolean) {
   latest.current = act;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && latest.current(event.key.toLowerCase(), event)) event.preventDefault();
+      if ((event.ctrlKey || event.metaKey) && latest.current(event.key.toLowerCase(), event))
+        event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

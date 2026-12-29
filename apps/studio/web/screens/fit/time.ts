@@ -19,15 +19,21 @@ export function timeLeft(reports: Progress[]): number | null {
   const last = reports.at(-1);
   if (!last || last.total === null || last.done === null) return null;
   const { stage, done, total } = last;
-  const before = reports.filter((r) => r.stage === stage && r.done !== null && r.done < done).slice(-RECENT)[0];
+  const before = reports
+    .filter((r) => r.stage === stage && r.done !== null && r.done < done)
+    .slice(-RECENT)[0];
   if (!before || last.elapsed - before.elapsed < SPAN) return null;
   return ((total - done) * (last.elapsed - before.elapsed)) / (done - before.done!);
 }
 
 // Where a fit was stopped, by its reports: how far its fit or its
 // bootstrap was, of a known length
-export function stoppedText(reports: Pick<FitReport, 'stage' | 'done' | 'total' | 'unit'>[]): string {
+export function stoppedText(
+  reports: Pick<FitReport, 'stage' | 'done' | 'total' | 'unit'>[],
+): string {
   const last = reports.findLast((report) => report.done !== null && report.total !== null);
   const at = last ? ` after ${grouped(last.done!)} of ${grouped(last.total!)} ${last.unit}` : '';
-  return reports.at(-1)?.stage === 'bootstrap' ? `Its bootstrap was stopped${at}: its errors are those of the fit without it.` : `It was stopped${at}: these are its best values until then.`;
+  return reports.at(-1)?.stage === 'bootstrap'
+    ? `Its bootstrap was stopped${at}: its errors are those of the fit without it.`
+    : `It was stopped${at}: these are its best values until then.`;
 }

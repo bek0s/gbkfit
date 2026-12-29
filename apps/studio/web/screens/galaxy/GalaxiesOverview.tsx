@@ -9,14 +9,32 @@
 // problems) is of the galaxy as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
+import {
+  useBlockPath,
+  useComponentTypes,
+  useGalaxyParameters,
+  useOptionalPiece,
+  usePiece,
+  useProject,
+  useSchema,
+} from '../../api/queries';
 import type { Problem } from '../../components/Problems';
 import { asList, isObject, titled, type Defs, type Options } from '../../components/schema';
 import { componentName, componentsOf } from './options';
 import { settingOf, type Param, type Properties } from '../../components/params';
 import { Cut } from '../../components/ui/cut';
 import { pieceColour } from '../../components/ui/pieces';
-import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockRow,
+  BlockTable,
+  NoValue,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { valueText } from './Numbers';
 import { unitText } from '../../components/units';
@@ -40,8 +58,21 @@ export function GalaxiesOverview() {
   if (project === null) return null;
   return (
     <section className="screen">
-      <BlockTable id="galaxies" columns={COLUMNS} names={info?.pieces.galaxies ?? []} none="No galaxies yet">
-        {(row) => <GalaxyRow project={project} hasParams={info?.pieces.params?.includes(row.name) ?? false} defs={defs} modified={info?.modified.galaxies?.[row.name] ?? null} {...row} />}
+      <BlockTable
+        id="galaxies"
+        columns={COLUMNS}
+        names={info?.pieces.galaxies ?? []}
+        none="No galaxies yet"
+      >
+        {(row) => (
+          <GalaxyRow
+            project={project}
+            hasParams={info?.pieces.params?.includes(row.name) ?? false}
+            defs={defs}
+            modified={info?.modified.galaxies?.[row.name] ?? null}
+            {...row}
+          />
+        )}
       </BlockTable>
     </section>
   );
@@ -74,7 +105,10 @@ function GalaxyRow({
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = isObject(piece) ? piece : undefined;
   const paramsBlock = useOptionalPiece(useBlockPath(project, 'params', name), hasParams).data;
-  const properties = isObject(paramsBlock) && isObject(paramsBlock.properties) ? (paramsBlock.properties as Properties) : {};
+  const properties =
+    isObject(paramsBlock) && isObject(paramsBlock.properties)
+      ? (paramsBlock.properties as Properties)
+      : {};
   const description = useGalaxyParameters(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;
@@ -84,17 +118,32 @@ function GalaxyRow({
   const later = <NoValue reading={!description.isError} />;
 
   const components = options ? componentsOf(options) : [];
-  const kinds = components.map((component) => titled(defs, 'component', String(component.type)).label);
+  const kinds = components.map(
+    (component) => titled(defs, 'component', String(component.type)).label,
+  );
   const light = options ? lightOf(types, components) : null;
   const mass = options ? asList(options.mass) : [];
-  const gravity = titled(defs, 'gravity', String((isObject(options?.gravity) && options.gravity.type) || 'newton')).label;
+  const gravity = titled(
+    defs,
+    'gravity',
+    String((isObject(options?.gravity) && options.gravity.type) || 'newton'),
+  ).label;
   const distance = options && params ? distanceOf(options, params, properties, defs) : null;
   const redshift = options ? (typeof options.redshift === 'number' ? options.redshift : 0) : null;
   // (what the row sorts by)
   const time = timeOf(modified);
   const kindsText = kinds.join(', ') || null;
   const row = useMemo<RowValues>(
-    () => ({ name, components: kindsText, light, mass: mass.length || null, distance: distance?.mpc ?? null, redshift, parameters: params?.length ?? null, modified: time }),
+    () => ({
+      name,
+      components: kindsText,
+      light,
+      mass: mass.length || null,
+      distance: distance?.mpc ?? null,
+      redshift,
+      parameters: params?.length ?? null,
+      modified: time,
+    }),
     [name, kindsText, light, mass.length, distance?.mpc, redshift, params?.length, time],
   );
   useReportRow(name, row, onValues);
@@ -110,7 +159,16 @@ function GalaxyRow({
               </span>
             ))}
             {components.length > PARTS_SHOWN && (
-              <span className="ov-faint" title={components.slice(PARTS_SHOWN).map((component, i) => `${componentName(component, PARTS_SHOWN + i)}, ${kinds[PARTS_SHOWN + i]}`).join('\n')}>
+              <span
+                className="ov-faint"
+                title={components
+                  .slice(PARTS_SHOWN)
+                  .map(
+                    (component, i) =>
+                      `${componentName(component, PARTS_SHOWN + i)}, ${kinds[PARTS_SHOWN + i]}`,
+                  )
+                  .join('\n')}
+              >
                 +{components.length - PARTS_SHOWN}
               </span>
             )}
@@ -122,7 +180,14 @@ function GalaxyRow({
       <td>{light ? <Cut max={LIGHT_CAP} title={light} /> : none}</td>
       <td>
         {mass.length > 0 ? (
-          <span title={mass.map((part, i) => `${part.name ?? `part ${i + 1}`}, ${titled(defs, 'mass_component', String(part.type)).label}`).join('\n')}>
+          <span
+            title={mass
+              .map(
+                (part, i) =>
+                  `${part.name ?? `part ${i + 1}`}, ${titled(defs, 'mass_component', String(part.type)).label}`,
+              )
+              .join('\n')}
+          >
             {gravity}, {mass.length} {mass.length === 1 ? 'part' : 'parts'}
           </span>
         ) : (
@@ -151,12 +216,24 @@ function lightOf(types: ComponentTypes | undefined, components: Options[]): stri
 // of its parameter of distance (and it in Mpc, what the column sorts by),
 // or the kind of its distance, if it has no such parameter (none: it has
 // no distance, its lengths are angles)
-function distanceOf(options: Options, params: Param[], properties: Properties, defs: Defs | undefined): { text: string; mpc: number | null } | null {
+function distanceOf(
+  options: Options,
+  params: Param[],
+  properties: Properties,
+  defs: Defs | undefined,
+): { text: string; mpc: number | null } | null {
   if (!isObject(options.distance)) return null;
   const param = params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
-  if (!param) return { text: titled(defs, 'distance', String(options.distance.type)).label.toLowerCase(), mpc: null };
+  if (!param)
+    return {
+      text: titled(defs, 'distance', String(options.distance.type)).label.toLowerCase(),
+      mpc: null,
+    };
   const setting = settingOf(properties, param);
   const value = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values[0] : undefined;
   const unit = unitText(param.unit);
-  return { text: unit ? `${valueText(setting)} ${unit}` : valueText(setting), mpc: param.unit === 'Mpc' && typeof value === 'number' ? value : null };
+  return {
+    text: unit ? `${valueText(setting)} ${unit}` : valueText(setting),
+    mpc: param.unit === 'Mpc' && typeof value === 'number' ? value : null,
+  };
 }

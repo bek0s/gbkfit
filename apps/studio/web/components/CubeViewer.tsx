@@ -20,12 +20,29 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArrayInfo } from '../api/client';
 import type { FrameArray } from '../api/frames';
-import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type ErrorKind, type MapSource, type Reading } from '../api/queries';
+import {
+  useChannel,
+  useDatasetMoments,
+  useMoments,
+  useSpectrum,
+  type DatasetOf,
+  type ErrorKind,
+  type MapSource,
+  type Reading,
+} from '../api/queries';
 import { beamAt } from './arrays';
 import { channelCoordinate, readable, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
-import { MapField, MapPanel, PictureName, robustRange, SelectTools, useMapLook, type Colours } from './MapPanel';
+import {
+  MapField,
+  MapPanel,
+  PictureName,
+  robustRange,
+  SelectTools,
+  useMapLook,
+  type Colours,
+} from './MapPanel';
 import type { Region } from './MapView';
 import { SpectrumPlot, valueRange } from './SpectrumPlot';
 import type { SkyFrame } from './sky';
@@ -55,20 +72,53 @@ type View = 'channel' | Moment;
 // and how they are measured: as moments, or by a Gauss-Hermite series
 // fitted to each spectrum (h3, h4)
 type Method = 'moments' | 'gauss_hermite';
-const MOMENTS: { view: Moment; title: string; text: string; colours: Colours; method?: Method }[] = [
-  {
-    view: 'flux',
-    title: 'Intensity',
-    text: 'Moment 0: the values summed over the channels, times their width. Of values per beam (e.g. Jy/beam), a surface brightness integrated over velocity; of values per pixel, a flux',
-    colours: 'sequential',
-  },
-  { view: 'velocity', title: 'Velocity', text: 'Moment 1: the mean velocity of each spectrum', colours: 'median' },
-  { view: 'dispersion', title: 'Dispersion', text: 'Moment 2: the dispersion of the velocities of each spectrum', colours: 'sequential' },
-  { view: 'skewness', title: 'Skewness', text: 'Moment 3 over the dispersion cubed: the asymmetry of each spectrum', colours: 'zero' },
-  { view: 'kurtosis', title: 'Kurtosis', text: 'Moment 4 over the dispersion to the 4th, less 3 (0 for a Gaussian): the tails of each spectrum', colours: 'zero' },
-  { view: 'h3', title: 'h3', text: 'Of a Gauss-Hermite series fitted to each spectrum: its asymmetry (0 for a Gaussian)', colours: 'zero', method: 'gauss_hermite' },
-  { view: 'h4', title: 'h4', text: 'Of a Gauss-Hermite series fitted to each spectrum: peaked (above 0) or flat-topped (below 0)', colours: 'zero', method: 'gauss_hermite' },
-];
+const MOMENTS: { view: Moment; title: string; text: string; colours: Colours; method?: Method }[] =
+  [
+    {
+      view: 'flux',
+      title: 'Intensity',
+      text: 'Moment 0: the values summed over the channels, times their width. Of values per beam (e.g. Jy/beam), a surface brightness integrated over velocity; of values per pixel, a flux',
+      colours: 'sequential',
+    },
+    {
+      view: 'velocity',
+      title: 'Velocity',
+      text: 'Moment 1: the mean velocity of each spectrum',
+      colours: 'median',
+    },
+    {
+      view: 'dispersion',
+      title: 'Dispersion',
+      text: 'Moment 2: the dispersion of the velocities of each spectrum',
+      colours: 'sequential',
+    },
+    {
+      view: 'skewness',
+      title: 'Skewness',
+      text: 'Moment 3 over the dispersion cubed: the asymmetry of each spectrum',
+      colours: 'zero',
+    },
+    {
+      view: 'kurtosis',
+      title: 'Kurtosis',
+      text: 'Moment 4 over the dispersion to the 4th, less 3 (0 for a Gaussian): the tails of each spectrum',
+      colours: 'zero',
+    },
+    {
+      view: 'h3',
+      title: 'h3',
+      text: 'Of a Gauss-Hermite series fitted to each spectrum: its asymmetry (0 for a Gaussian)',
+      colours: 'zero',
+      method: 'gauss_hermite',
+    },
+    {
+      view: 'h4',
+      title: 'h4',
+      text: 'Of a Gauss-Hermite series fitted to each spectrum: peaked (above 0) or flat-topped (below 0)',
+      colours: 'zero',
+      method: 'gauss_hermite',
+    },
+  ];
 
 // (those of the segments, and those of the menu beside them)
 const FIRST_MOMENTS = MOMENTS.slice(0, 3);
@@ -163,7 +213,8 @@ export function CubeViewer({
   const [line, setLine] = useState<string | null>(null);
   // The window of the spectrum shown (first and last channel; null: all)
   const [zoomedSpectrum, setSpectrumZoom] = useState<[number, number] | null>(null);
-  const spectrumZoom = zoomedSpectrum !== null && zoomedSpectrum[1] < nchannels ? zoomedSpectrum : null;
+  const spectrumZoom =
+    zoomedSpectrum !== null && zoomedSpectrum[1] < nchannels ? zoomedSpectrum : null;
   // Whether the range of the values of the spectrum is its own (autoscale),
   // or else the ends typed (from those it had as autoscale was turned off)
   const [autoscale, setAutoscale] = useState(true);
@@ -183,7 +234,9 @@ export function CubeViewer({
       hoverTimer.current = window.setTimeout(() => {
         hoverTimer.current = null;
         const next = hoverNext.current;
-        setHover((now) => (now !== null && next !== null && now[0] === next[0] && now[1] === next[1] ? now : next));
+        setHover((now) =>
+          now !== null && next !== null && now[0] === next[0] && now[1] === next[1] ? now : next,
+        );
       }, HOVER);
     }
   };
@@ -200,12 +253,29 @@ export function CubeViewer({
   const method = MOMENTS.find((m) => m.view === shown)?.method ?? 'moments';
   // (the moments of the channels selected, or else of those of the crop)
   const channels = band ?? cropChannels;
-  const ofFile = useMoments(data.path, data.hdu, snr, shown !== 'channel' && dataset === null, method, reading, lineShown(lines, line), channels);
+  const ofFile = useMoments(
+    data.path,
+    data.hdu,
+    snr,
+    shown !== 'channel' && dataset === null,
+    method,
+    reading,
+    lineShown(lines, line),
+    channels,
+  );
   const ofDataset = useDatasetMoments(shown !== 'channel' ? dataset : null, snr, method, channels);
   const moments = dataset ? ofDataset : ofFile;
   const momentMaps = dataset ? ofDataset.data?.arrays : ofFile.data;
   const isSignalAlone = dataset !== null && ofDataset.data?.isSignalAlone === true;
-  const spectrum = useSpectrum(layer.path, layer.hdu, shownPixel, selection, reading, true, layer.errors ?? null);
+  const spectrum = useSpectrum(
+    layer.path,
+    layer.hdu,
+    shownPixel,
+    selection,
+    reading,
+    true,
+    layer.errors ?? null,
+  );
   // (a model without noise starts at the brightest channel of its total
   // spectrum, as its middle one may hold none of its light, e.g. between
   // two lines; once, before a channel is picked)
@@ -215,13 +285,15 @@ export function CubeViewer({
     started.current = true;
     const values = spectrum.data.values;
     let peak = 0;
-    for (let c = 1; c < values.length; c++) if ((values[c] ?? -Infinity) > (values[peak] ?? -Infinity)) peak = c;
+    for (let c = 1; c < values.length; c++)
+      if ((values[c] ?? -Infinity) > (values[peak] ?? -Infinity)) peak = c;
     setChannel(peak);
   }, [spectrum.data, shownPixel, selection]);
   // The text of a channel (its number, from 0 as pixels are, and its
   // coordinate) and of a band of channels (their coordinates, or numbers
   // if unknown)
-  const spectralOf = (c: number) => (spectrum.data?.spectral ? channelCoordinate(spectrum.data.spectral, c) : undefined);
+  const spectralOf = (c: number) =>
+    spectrum.data?.spectral ? channelCoordinate(spectrum.data.spectral, c) : undefined;
   const spectralUnit = unitText(spectrum.data?.unit);
   const channelText = (c: number) => {
     const at = spectralOf(c);
@@ -236,21 +308,33 @@ export function CubeViewer({
   // The range of the values of the spectrum shown (autoscale), as the fields
   // show it, and the one typed (null: not a range)
   const autoRange = spectrum.data
-    ? (valueRange(spectrum.data.values, spectrumZoom).map((end) => significant(end, 3)) as [string, string])
+    ? (valueRange(spectrum.data.values, spectrumZoom).map((end) => significant(end, 3)) as [
+        string,
+        string,
+      ])
     : (['', ''] as [string, string]);
   const typedRange = ((): [number, number] | null => {
     const [low, high] = limits.map((text) => (text.trim() === '' ? NaN : Number(text)));
     return Number.isFinite(low) && Number.isFinite(high) && high > low ? [low, high] : null;
   })();
-  const colours = (shown === 'velocity' ? vsys : null) ?? MOMENTS.find((m) => m.view === shown)?.colours ?? 'sequential';
+  const colours =
+    (shown === 'velocity' ? vsys : null) ??
+    MOMENTS.find((m) => m.view === shown)?.colours ??
+    'sequential';
   const measured: FrameArray | undefined =
-    shown === 'channel' ? plane.data?.plane : momentMaps?.find((array) => array.info.name === shown);
+    shown === 'channel'
+      ? plane.data?.plane
+      : momentMaps?.find((array) => array.info.name === shown);
   // (moments of no voxel: no map, but why)
-  const isEmpty = shown !== 'channel' && measured !== undefined && measured.values.every(Number.isNaN);
+  const isEmpty =
+    shown !== 'channel' && measured !== undefined && measured.values.every(Number.isNaN);
   const map = isEmpty ? undefined : measured;
   // (the mask, 0 to 1; the other cubes over the range of their values)
-  const range: [number, number] =
-    (shown !== 'channel' ? map && robustRange(map.values, colours) : layer.key === 'mask' ? [0, 1] : plane.data?.range) ?? [0, 1];
+  const range: [number, number] = (shown !== 'channel'
+    ? map && robustRange(map.values, colours)
+    : layer.key === 'mask'
+      ? [0, 1]
+      : plane.data?.range) ?? [0, 1];
   const error = shown === 'channel' ? plane.error : moments.error;
   const look = useMapLook([ny, nx], frame, {
     selection,
@@ -262,7 +346,8 @@ export function CubeViewer({
   });
   // (the channels stepped through: of the window of the spectrum)
   const [firstShown, lastShown] = spectrumZoom ?? [0, nchannels - 1];
-  const step = (by: number) => setChannel((c) => Math.min(lastShown, Math.max(firstShown, Math.min(c, nchannels - 1) + by)));
+  const step = (by: number) =>
+    setChannel((c) => Math.min(lastShown, Math.max(firstShown, Math.min(c, nchannels - 1) + by)));
   useStepKeys(shown === 'channel' ? step : null);
   // (Esc clears the pixel picked and the band; the map, its selection)
   useEffect(() => {
@@ -291,7 +376,10 @@ export function CubeViewer({
     const [c0, c1] = spectrumZoom ?? [0, nchannels - 1];
     const n = Math.min(nchannels, Math.max(LEAST, Math.round((c1 - c0 + 1) / factor)));
     if (n >= nchannels) return setSpectrumZoom(null);
-    const first = Math.min(nchannels - n, Math.max(0, Math.round(at - ((at - c0) * n) / (c1 - c0 + 1))));
+    const first = Math.min(
+      nchannels - n,
+      Math.max(0, Math.round(at - ((at - c0) * n) / (c1 - c0 + 1))),
+    );
     setSpectrumZoom([first, first + n - 1]);
   };
   const isMoment = shown !== 'channel';
@@ -299,7 +387,12 @@ export function CubeViewer({
   const views = useMemo<ViewItem<View>[]>(
     () => [
       { value: 'channel', label: 'Channel', title: 'One channel of the cube at a time' },
-      ...(which === 'all' ? FIRST_MOMENTS : []).map((m) => ({ value: m.view, label: m.title, disabled: !ofData, title: ofData ? `≈ ${m.text}` : 'The moments are of the data' })),
+      ...(which === 'all' ? FIRST_MOMENTS : []).map((m) => ({
+        value: m.view,
+        label: m.title,
+        disabled: !ofData,
+        title: ofData ? `≈ ${m.text}` : 'The moments are of the data',
+      })),
     ],
     [which, ofData],
   );
@@ -310,7 +403,16 @@ export function CubeViewer({
       <ViewTabs<View>
         label="Views of the cube"
         items={views}
-        more={withMoments ? MORE_MOMENTS.map((m) => ({ value: m.view, label: m.title, description: m.text, disabled: !ofData })) : []}
+        more={
+          withMoments
+            ? MORE_MOMENTS.map((m) => ({
+                value: m.view,
+                label: m.title,
+                description: m.text,
+                disabled: !ofData,
+              }))
+            : []
+        }
         value={shown}
         onChange={(next) => {
           setText(null);
@@ -356,9 +458,19 @@ export function CubeViewer({
                       />
                       <div className="tool-range">
                         From
-                        <NumberField value={autoscale ? autoRange[0] : limits[0]} disabled={autoscale} label="The bottom of the values shown" onChange={(low) => setLimits([low, limits[1]])} />
+                        <NumberField
+                          value={autoscale ? autoRange[0] : limits[0]}
+                          disabled={autoscale}
+                          label="The bottom of the values shown"
+                          onChange={(low) => setLimits([low, limits[1]])}
+                        />
                         to
-                        <NumberField value={autoscale ? autoRange[1] : limits[1]} disabled={autoscale} label="The top of the values shown" onChange={(high) => setLimits([limits[0], high])} />
+                        <NumberField
+                          value={autoscale ? autoRange[1] : limits[1]}
+                          disabled={autoscale}
+                          label="The top of the values shown"
+                          onChange={(high) => setLimits([limits[0], high])}
+                        />
                         {layer.unit && <span>{unitText(layer.unit)}</span>}
                       </div>
                     </>
@@ -368,7 +480,14 @@ export function CubeViewer({
             }
           >
             {tools}
-            {layers.length > 1 && <Segments items={layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The cube shown" />}
+            {layers.length > 1 && (
+              <Segments
+                items={layers.map((l) => ({ value: l.key, label: l.title }))}
+                value={layer.key}
+                onChange={setLayerKey}
+                label="The cube shown"
+              />
+            )}
             {isMoment ? (
               <>
                 <LinePick lines={lines} chosen={line} onChoose={setLine} />
@@ -378,14 +497,25 @@ export function CubeViewer({
                     title="The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)"
                   >
                     Signal from
-                    <NumberInput value={snr} label="The signal-to-noise ratio of the mask of the moments" valid={(x) => Number.isFinite(x) && x >= 0} allowed="0 or more" settled onChange={setSnr} />
+                    <NumberInput
+                      value={snr}
+                      label="The signal-to-noise ratio of the mask of the moments"
+                      valid={(x) => Number.isFinite(x) && x >= 0}
+                      allowed="0 or more"
+                      settled
+                      onChange={setSnr}
+                    />
                     σ
                   </label>
                 )}
               </>
             ) : (
               <Stepper
-                text={spectralOf(channel) === undefined ? `Channel ${channel}` : `${readable(spectralOf(channel)!, 4)} ${spectralUnit}`}
+                text={
+                  spectralOf(channel) === undefined
+                    ? `Channel ${channel}`
+                    : `${readable(spectralOf(channel)!, 4)} ${spectralUnit}`
+                }
                 before="The channel before (←)"
                 after="The next channel (→)"
                 onBefore={channel > firstShown ? () => step(-1) : undefined}
@@ -428,14 +558,24 @@ export function CubeViewer({
               outline={crop}
               onOutline={onCrop}
               numbers={onCrop !== undefined}
-              label={isMoment ? `The ${shown} map of the data` : `A channel of the ${layer.title.toLowerCase()}`}
+              label={
+                isMoment
+                  ? `The ${shown} map of the data`
+                  : `A channel of the ${layer.title.toLowerCase()}`
+              }
               note={
                 error ? (
                   <p className="error">{error.message}</p>
                 ) : isEmpty ? (
-                  <p className="note">{snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}</p>
+                  <p className="note">
+                    {snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}
+                  </p>
                 ) : isMoment && moments.isPending ? (
-                  <p className="note">{method === 'gauss_hermite' ? 'Fitting a Gauss-Hermite series to each spectrum…' : 'Measuring the moments of the cube…'}</p>
+                  <p className="note">
+                    {method === 'gauss_hermite'
+                      ? 'Fitting a Gauss-Hermite series to each spectrum…'
+                      : 'Measuring the moments of the cube…'}
+                  </p>
                 ) : null
               }
             />
@@ -455,10 +595,16 @@ export function CubeViewer({
                     }
                   >
                     {layer.key !== 'data' && `${layer.title}, `}
-                    {shownPixel !== null ? `Pixel ${shownPixel[0]}, ${shownPixel[1]}` : selection === null ? 'Whole field' : 'Selection'}
+                    {shownPixel !== null
+                      ? `Pixel ${shownPixel[0]}, ${shownPixel[1]}`
+                      : selection === null
+                        ? 'Whole field'
+                        : 'Selection'}
                   </span>
                 }
-                about={[shownPixel === null && 'sum', unitText(layer.unit)].filter(Boolean).join(', ')}
+                about={[shownPixel === null && 'sum', unitText(layer.unit)]
+                  .filter(Boolean)
+                  .join(', ')}
               >
                 {hover === null && pixel !== null && (
                   <IconButton label="Clear the pixel picked (Esc)" onClick={() => setPixel(null)}>
@@ -474,10 +620,18 @@ export function CubeViewer({
                   </>
                 )}
                 <span className="picture-name-end">
-                  <IconButton label="Zoom to the selected channels (the wheel zooms about the pointer)" disabled={band === null} onClick={() => band && setSpectrumZoom(band)}>
+                  <IconButton
+                    label="Zoom to the selected channels (the wheel zooms about the pointer)"
+                    disabled={band === null}
+                    onClick={() => band && setSpectrumZoom(band)}
+                  >
                     <ZoomSelectionIcon />
                   </IconButton>
-                  <IconButton label="The whole spectrum, and its values" disabled={spectrumZoom === null && autoscale} onClick={showWholeSpectrum}>
+                  <IconButton
+                    label="The whole spectrum, and its values"
+                    disabled={spectrumZoom === null && autoscale}
+                    onClick={showWholeSpectrum}
+                  >
                     <ZoomWholeIcon />
                   </IconButton>
                 </span>
@@ -501,7 +655,14 @@ export function CubeViewer({
                     setSpectrumZoom([first, first + n - 1]);
                   }}
                   menu={(at) => [
-                    ...(band ? [{ label: 'Zoom to the selected channels', onClick: () => setSpectrumZoom(band) }] : []),
+                    ...(band
+                      ? [
+                          {
+                            label: 'Zoom to the selected channels',
+                            onClick: () => setSpectrumZoom(band),
+                          },
+                        ]
+                      : []),
                     ...(spectrumZoom
                       ? [
                           { label: 'Zoom out', onClick: () => zoomSpectrum(at, 0.5) },

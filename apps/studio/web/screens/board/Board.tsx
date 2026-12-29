@@ -19,12 +19,26 @@ import { useReadModel } from '../../api/queries';
 import { useZoom } from '../../components/MapView';
 import { pixelRatio } from '../../components/sky';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { BeforeError, Picture, type PictureText, type ViewItem, ViewTabs } from '../../components/ui/views';
+import {
+  BeforeError,
+  Picture,
+  type PictureText,
+  type ViewItem,
+  ViewTabs,
+} from '../../components/ui/views';
 import { CubeView } from './CubeView';
 import { PVView, SlitView } from './CutViews';
 import { MapsView, MomentsView } from './MapViews';
 import { frameIn, kindOf, mapOf, type BoardModel, type Kind } from './model';
-import { Alerts, BoardTools, marksOf, type BoardState, type Marks, type View, type ViewProps } from './parts';
+import {
+  Alerts,
+  BoardTools,
+  marksOf,
+  type BoardState,
+  type Marks,
+  type View,
+  type ViewProps,
+} from './parts';
 import { RegionsView } from './RegionsView';
 
 // The views of each kind of observation
@@ -39,7 +53,14 @@ const VIEWS: Record<Kind, ViewItem<View>[]> = {
   regions: [{ value: 'regions', label: 'Regions' }],
 };
 
-const PICTURES: Partial<Record<View, (props: ViewProps) => ReactNode>> = { cube: CubeView, pv: PVView, moments: MomentsView, maps: MapsView, slit: SlitView, regions: RegionsView };
+const PICTURES: Partial<Record<View, (props: ViewProps) => ReactNode>> = {
+  cube: CubeView,
+  pv: PVView,
+  moments: MomentsView,
+  maps: MapsView,
+  slit: SlitView,
+  regions: RegionsView,
+};
 
 // A view that the screen of a board gives, which draws its bar (see
 // BoardBar) and its body
@@ -98,10 +119,16 @@ export function Board({
   const views = useMemo(() => [...(shownKind ? VIEWS[shownKind] : []), ...own], [shownKind, own]);
   const view = views.find(({ value }) => value === state.view)?.value ?? views[0]?.value;
   // (without a view, its last text, e.g. the log of a run that failed)
-  const text = texts.find(({ key }) => key === state.text) ?? (views.length === 0 ? texts.at(-1) : undefined);
+  const text =
+    texts.find(({ key }) => key === state.text) ?? (views.length === 0 ? texts.at(-1) : undefined);
   const change = (next: Partial<BoardState>) => onState((s) => ({ ...s, ...next }));
-  const onMarks = (next: Partial<Marks>) => onState((s) => ({ ...s, marks: { ...s.marks, [of]: { ...marksOf(s, of), ...next } } }));
-  const fileName = (...parts: (string | null | undefined)[]) => [name, ...parts].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_');
+  const onMarks = (next: Partial<Marks>) =>
+    onState((s) => ({ ...s, marks: { ...s.marks, [of]: { ...marksOf(s, of), ...next } } }));
+  const fileName = (...parts: (string | null | undefined)[]) =>
+    [name, ...parts]
+      .filter(Boolean)
+      .join('-')
+      .replace(/[^\w.-]+/g, '_');
   const saving = (what: () => Promise<void>) => () => {
     setFailed(null);
     what().catch((error) => setFailed(error instanceof Error ? error.message : String(error)));
@@ -118,7 +145,10 @@ export function Board({
     const { save } = await import('../../components/save');
     for (const model of models) {
       for (const item of model.items) {
-        save(await readModel(item.model.path), `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`);
+        save(
+          await readModel(item.model.path),
+          `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`,
+        );
       }
     }
   });
@@ -128,7 +158,9 @@ export function Board({
     entries: [
       { label: 'View as PNG', onClick: picture('png') },
       { label: 'View as PDF', onClick: picture('pdf') },
-      ...(models.length ? [{ label: models.length > 1 ? 'Models as FITS' : 'Model as FITS', onClick: saveModels }] : []),
+      ...(models.length
+        ? [{ label: models.length > 1 ? 'Models as FITS' : 'Model as FITS', onClick: saveModels }]
+        : []),
       ...exports,
     ],
   };
@@ -136,7 +168,15 @@ export function Board({
   return (
     <Picture label={label} className="board" isStale={lateness !== undefined && !mine && !text}>
       {(views.length > 0 || texts.length > 0) && (
-        <ViewTabs label={label} items={views} value={view} onChange={(next) => change({ view: next, text: null })} texts={texts} text={text?.key ?? null} onText={(key) => change({ text: key })} />
+        <ViewTabs
+          label={label}
+          items={views}
+          value={view}
+          onChange={(next) => change({ view: next, text: null })}
+          texts={texts}
+          text={text?.key ?? null}
+          onText={(key) => change({ text: key })}
+        />
       )}
       {/* (with nothing shown yet, what is in its place says it) */}
       {isBusy
@@ -155,7 +195,16 @@ export function Board({
             {mine ? (
               mine.content
             ) : models.length && view ? (
-              <Views key={of} view={view} models={models} several={several} state={state} onState={change} marks={marksOf(state, of)} onMarks={onMarks} />
+              <Views
+                key={of}
+                view={view}
+                models={models}
+                several={several}
+                state={state}
+                onState={change}
+                marks={marksOf(state, of)}
+                onMarks={onMarks}
+              />
             ) : (
               <div className="board-empty">{empty}</div>
             )}
@@ -171,7 +220,10 @@ export function Board({
 function Views({ view, ...props }: Omit<ViewProps, 'field'> & { view: View }) {
   const { model } = mapOf(props.models[0]);
   const frame = frameIn(props.models[0].observed, model);
-  const zoom = useZoom(model.shape[0], model.shape[1], pixelRatio(frame), { view: props.marks.zoom, onView: (zoom) => props.onMarks({ zoom }) });
+  const zoom = useZoom(model.shape[0], model.shape[1], pixelRatio(frame), {
+    view: props.marks.zoom,
+    onView: (zoom) => props.onMarks({ zoom }),
+  });
   const Shown = PICTURES[view]!;
   return <Shown {...props} field={{ frame, zoom }} />;
 }

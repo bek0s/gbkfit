@@ -19,13 +19,26 @@
 // range; at the bottom, none of it: two colours). At the centre of the
 // map they are as they were.
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { rampColour, rampStops, stretched, token, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
+import {
+  rampColour,
+  rampStops,
+  stretched,
+  token,
+  UNSTRETCHED,
+  useColourMap,
+  useScheme,
+  type Stretch,
+} from './colours';
 
 export type Region = [number, number, number, number];
 
 // A box of pixels of a map of one size in those of another (e.g. a render
 // made again at another size): the same part of it
-export function rescale(box: Region, [fx, fy]: [number, number], [tx, ty]: [number, number]): Region {
+export function rescale(
+  box: Region,
+  [fx, fy]: [number, number],
+  [tx, ty]: [number, number],
+): Region {
   if (fx === tx && fy === ty) return box;
   const [x0, x1, y0, y1] = box;
   const along = (a: number, b: number, from: number, to: number): [number, number] => {
@@ -80,7 +93,11 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
   const viewOf = (length: number, mx: number, my: number) => {
     const side = Math.max(length, Math.min(least, big));
     if (side >= big) return null;
-    return { cx: Math.min(1, Math.max(0, mx / nx)), cy: Math.min(1, Math.max(0, my / ny)), side: side / big };
+    return {
+      cx: Math.min(1, Math.max(0, mx / nx)),
+      cy: Math.min(1, Math.max(0, my / ny)),
+      side: side / big,
+    };
   };
   const zoomAt = (x: number, y: number, factor: number) => {
     // (the pixel under the pointer kept where it is on the screen)
@@ -91,15 +108,36 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
     const [mx, my] = [(shown[0] + shown[1] + 1) / 2, (shown[2] + shown[3] + 1) / 2];
     setView(viewOf(next, px + (mx - px) * scale, py + (my - py) * scale));
   };
-  const zoomTo = ([bx0, bx1, by0, by1]: Region) => setView(viewOf(Math.max((bx1 - bx0 + 1) * w, (by1 - by0 + 1) * h), (bx0 + bx1 + 1) / 2, (by0 + by1 + 1) / 2));
+  const zoomTo = ([bx0, bx1, by0, by1]: Region) =>
+    setView(
+      viewOf(
+        Math.max((bx1 - bx0 + 1) * w, (by1 - by0 + 1) * h),
+        (bx0 + bx1 + 1) / 2,
+        (by0 + by1 + 1) / 2,
+      ),
+    );
   const panBy = (dx: number, dy: number) => {
     if (view === null) return;
-    setView({ ...view, cx: Math.min(1, Math.max(0, view.cx + dx / nx)), cy: Math.min(1, Math.max(0, view.cy + dy / ny)) });
+    setView({
+      ...view,
+      cx: Math.min(1, Math.max(0, view.cx + dx / nx)),
+      cy: Math.min(1, Math.max(0, view.cy + dy / ny)),
+    });
   };
   // (about the middle of what is shown, by the buttons)
-  const zoomBy = (factor: number) => zoomAt((shown[0] + shown[1]) / 2, (shown[2] + shown[3]) / 2, factor);
+  const zoomBy = (factor: number) =>
+    zoomAt((shown[0] + shown[1]) / 2, (shown[2] + shown[3]) / 2, factor);
   const closest = (view?.side ?? 1) * big <= Math.min(least, big) * 1.001;
-  return { zoomed: view !== null, closest, whole: () => setView(null), zoomAt, zoomBy, zoomTo, panBy, shown };
+  return {
+    zoomed: view !== null,
+    closest,
+    whole: () => setView(null),
+    zoomAt,
+    zoomBy,
+    zoomTo,
+    panBy,
+    shown,
+  };
 }
 
 // Whether Space is held (a drag then pans, as in image editors), not as it
@@ -111,13 +149,18 @@ function followSpace() {
   if (space.followed) return;
   space.followed = true;
   const typing = (target: EventTarget | null) =>
-    target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName));
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName));
   const set = (held: boolean) => {
     space.held = held;
     if (held) document.documentElement.dataset.space = '';
     else delete document.documentElement.dataset.space;
   };
-  window.addEventListener('keydown', (event) => event.code === 'Space' && !typing(event.target) && set(true));
+  window.addEventListener(
+    'keydown',
+    (event) => event.code === 'Space' && !typing(event.target) && set(true),
+  );
   window.addEventListener('keyup', (event) => event.code === 'Space' && set(false));
   window.addEventListener('blur', () => set(false));
 }
@@ -212,7 +255,9 @@ export function MapView({
   const [w, h] = [wx1 - wx0 + 1, wy1 - wy0 + 1];
   // Where a press started (its pixel and its point on the screen, and
   // whether it pans), and the region dragged from it so far
-  const press = useRef<{ pixel: [number, number]; at: [number, number]; pans: boolean } | null>(null);
+  const press = useRef<{ pixel: [number, number]; at: [number, number]; pans: boolean } | null>(
+    null,
+  );
   useEffect(followSpace, []);
   const [dragged, setDragged] = useState<Region | null>(null);
   // (the pan not yet made whole pixels, and where the pointer was)
@@ -251,17 +296,40 @@ export function MapView({
       for (let x = Math.max(0, wx0); x <= Math.min(nx - 1, wx1); x++) {
         const i = y * nx + x;
         const value = values[i];
-        const shown = Number.isFinite(value) && !out?.[i] && (keepLow === null || value >= keepLow) && (keepHigh === null || value <= keepHigh);
+        const shown =
+          Number.isFinite(value) &&
+          !out?.[i] &&
+          (keepLow === null || value >= keepLow) &&
+          (keepHigh === null || value <= keepHigh);
         if (!shown) {
           pixels[row + x] = empty;
           continue;
         }
         const at = stretched((value - low) / span, stretch);
-        pixels[row + x] = colours[at <= 0 ? 0 : at >= 1 ? LEVELS - 1 : Math.round(at * (LEVELS - 1))];
+        pixels[row + x] =
+          colours[at <= 0 ? 0 : at >= 1 ? LEVELS - 1 : Math.round(at * (LEVELS - 1))];
       }
     }
     context.putImageData(image, 0, 0);
-  }, [values, nx, ny, range, diverging, stretch, keepLow, keepHigh, out, wx0, wx1, wy0, wy1, w, h, scheme, colourMap]);
+  }, [
+    values,
+    nx,
+    ny,
+    range,
+    diverging,
+    stretch,
+    keepLow,
+    keepHigh,
+    out,
+    wx0,
+    wx1,
+    wy0,
+    wy1,
+    w,
+    h,
+    scheme,
+    colourMap,
+  ]);
   // The pixel under a point of the screen (within the map and the window,
   // or else, if asked, as it is: maybe beyond the map)
   const pixelAt = (clientX: number, clientY: number, within = true): [number, number] => {
@@ -269,7 +337,10 @@ export function MapView({
     const x = wx0 + Math.floor(((clientX - box.left) / box.width) * w);
     const y = wy1 - Math.floor(((clientY - box.top) / box.height) * h);
     if (!within) return [x, y];
-    return [Math.min(Math.min(wx1, nx - 1), Math.max(Math.max(wx0, 0), x)), Math.min(Math.min(wy1, ny - 1), Math.max(Math.max(wy0, 0), y))];
+    return [
+      Math.min(Math.min(wx1, nx - 1), Math.max(Math.max(wx0, 0), x)),
+      Math.min(Math.min(wy1, ny - 1), Math.max(Math.max(wy0, 0), y)),
+    ];
   };
   // (the pixel of the map under the pointer; none beyond the map)
   const onMap = (clientX: number, clientY: number): [number, number] | null => {
@@ -293,7 +364,10 @@ export function MapView({
   // (the stretch of the point of the map under the pointer)
   const stretchTo = (event: { clientX: number; clientY: number }) => {
     const box = canvas.current!.getBoundingClientRect();
-    const next = stretchAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+    const next = stretchAt(
+      (event.clientX - box.left) / box.width,
+      (event.clientY - box.top) / box.height,
+    );
     if (next !== null) onStretch?.(next);
   };
   const between = ([ax, ay]: [number, number], [bx, by]: [number, number]): Region => [
@@ -323,7 +397,11 @@ export function MapView({
           if (event.button === 1) event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           const pans = event.button === 1 || space.held || onRegion === undefined;
-          press.current = { pixel: pixelAt(event.clientX, event.clientY), at: [event.clientX, event.clientY], pans };
+          press.current = {
+            pixel: pixelAt(event.clientX, event.clientY),
+            at: [event.clientX, event.clientY],
+            pans,
+          };
           panned.current = null;
         }}
         onPointerMove={(event) => {
@@ -354,7 +432,8 @@ export function MapView({
             return;
           }
           if (onRegion === undefined) return;
-          if (dragged !== null || moved > DRAG) setDragged(between(start.pixel, pixelAt(event.clientX, event.clientY)));
+          if (dragged !== null || moved > DRAG)
+            setDragged(between(start.pixel, pixelAt(event.clientX, event.clientY)));
         }}
         onPointerUp={(event) => {
           if (stretching.current) {
@@ -385,10 +464,20 @@ export function MapView({
         onAuxClick={(event) => event.button === 1 && event.preventDefault()}
       />
       {/* (in the pixels of the whole map; the window is its view) */}
-      <svg viewBox={`${wx0} ${ny - 1 - wy1} ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        viewBox={`${wx0} ${ny - 1 - wy1} ${w} ${h}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         {/* (the pixels out of the region, or of the other one, dimmed: the
             map less the region) */}
-        {lit && <path className="map-out" fillRule="evenodd" d={`M0 0H${nx}V${ny}H0Z M${lit[0]} ${ny - 1 - lit[3]}H${lit[1] + 1}V${ny - lit[2]}H${lit[0]}Z`} />}
+        {lit && (
+          <path
+            className="map-out"
+            fillRule="evenodd"
+            d={`M0 0H${nx}V${ny}H0Z M${lit[0]} ${ny - 1 - lit[3]}H${lit[1] + 1}V${ny - lit[2]}H${lit[0]}Z`}
+          />
+        )}
         {shown && (
           <>
             {/* (light over a dark halo, to read on any map, in either scheme) */}
@@ -418,9 +507,18 @@ export function MapView({
           />
         )}
         {contour && <path className="map-contour" d={contour} />}
-        {mark && <rect className="map-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />}
+        {mark && (
+          <rect className="map-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />
+        )}
       </svg>
-      {outline && onOutline && <Corners region={outline} window={[wx0, wx1, wy0, wy1]} shape={[ny, nx]} onChange={onOutline} />}
+      {outline && onOutline && (
+        <Corners
+          region={outline}
+          window={[wx0, wx1, wy0, wy1]}
+          shape={[ny, nx]}
+          onChange={onOutline}
+        />
+      )}
     </div>
   );
 }
@@ -428,7 +526,17 @@ export function MapView({
 // The handles of a region of a map, one at each of its corners (but those
 // out of the window shown), each dragged by whole pixels, within the map
 // and no further than the corner across
-function Corners({ region, window: [wx0, wx1, wy0, wy1], shape: [ny, nx], onChange }: { region: Region; window: Region; shape: [number, number]; onChange: (region: Region) => void }) {
+function Corners({
+  region,
+  window: [wx0, wx1, wy0, wy1],
+  shape: [ny, nx],
+  onChange,
+}: {
+  region: Region;
+  window: Region;
+  shape: [number, number];
+  onChange: (region: Region) => void;
+}) {
   const [x0, x1, y0, y1] = region;
   const [w, h] = [wx1 - wx0 + 1, wy1 - wy0 + 1];
   const moveTo = (left: boolean, bottom: boolean, event: PointerEvent<HTMLSpanElement>) => {
@@ -458,7 +566,9 @@ function Corners({ region, window: [wx0, wx1, wy0, wy1], shape: [ny, nx], onChan
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
-          onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && moveTo(left, bottom, event)}
+          onPointerMove={(event) =>
+            event.currentTarget.hasPointerCapture(event.pointerId) && moveTo(left, bottom, event)
+          }
         />
       );
     }),

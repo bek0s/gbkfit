@@ -52,7 +52,10 @@ export function typeVariables(): Record<string, string> {
   return {
     ...Object.fromEntries(Object.entries(FONTS).map(([name, family]) => [`--${name}`, family])),
     ...Object.fromEntries(
-      Object.entries(TYPE).map(([name, { weight, size, line, family }]) => [`--text-${name}`, `${weight} ${size}px/${line} var(--${family})`]),
+      Object.entries(TYPE).map(([name, { weight, size, line, family }]) => [
+        `--text-${name}`,
+        `${weight} ${size}px/${line} var(--${family})`,
+      ]),
     ),
   };
 }

@@ -32,6 +32,11 @@ export function useRemembered<T>(key: string, initial: T, given: T | null = null
 
 // A list with an item first, without its other copies, cut to a length
 // (e.g. the projects opened last)
-export function latestFirst<T>(list: T[], item: T, length: number, same: (a: T, b: T) => boolean = Object.is): T[] {
+export function latestFirst<T>(
+  list: T[],
+  item: T,
+  length: number,
+  same: (a: T, b: T) => boolean = Object.is,
+): T[] {
   return [item, ...list.filter((other) => !same(other, item))].slice(0, length);
 }

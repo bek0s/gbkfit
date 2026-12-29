@@ -25,12 +25,29 @@ export function HeaderView({ sources }: { sources: HeaderSource[] }) {
           <ChoiceBox
             label="The header of"
             text={source?.title ?? ''}
-            entries={sources.map(({ key, title, path, hdu }) => ({ label: title, description: `${path.split('/').pop()} · HDU ${hdu}`, current: key === source?.key, onClick: () => setChosen(key) }))}
+            entries={sources.map(({ key, title, path, hdu }) => ({
+              label: title,
+              description: `${path.split('/').pop()} · HDU ${hdu}`,
+              current: key === source?.key,
+              onClick: () => setChosen(key),
+            }))}
           />
         )}
-        {source && <MiddleCut text={`${source.path.split('/').pop()} · HDU ${source.hdu}`} title={source.path} className="ds-header-file" />}
+        {source && (
+          <MiddleCut
+            text={`${source.path.split('/').pop()} · HDU ${source.hdu}`}
+            title={source.path}
+            className="ds-header-file"
+          />
+        )}
       </ToolBar>
-      <pre className="picture-text">{header.data ? header.data.cards.join('\n') : header.error ? header.error.message : 'Reading…'}</pre>
+      <pre className="picture-text">
+        {header.data
+          ? header.data.cards.join('\n')
+          : header.error
+            ? header.error.message
+            : 'Reading…'}
+      </pre>
     </>
   );
 }

@@ -3,7 +3,15 @@
 // (with its history), and a job of prep that the screen follows.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDatasetCheck, useDatasetValuesCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
+import {
+  useDatasetCheck,
+  useDatasetValuesCheck,
+  useDescriptions,
+  useJob,
+  useSchema,
+  useSubmitJob,
+  type Reading,
+} from '../../api/queries';
 import type { ArrayInfo } from '../../api/client';
 import { useEdits } from '../../components/history';
 import { titleOf, type Defs } from '../../components/schema';
@@ -65,7 +73,12 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const cube = kind === 'cube';
   const plane = KINDS[kind].ndim === 2 ? 0 : undefined;
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
-  const [units] = useDebouncedValue(JSON.stringify(items.map(([key, item]) => [key, [item.files.data?.file ?? null, item.unit.trim() || null]])), TYPED_MS);
+  const [units] = useDebouncedValue(
+    JSON.stringify(
+      items.map(([key, item]) => [key, [item.files.data?.file ?? null, item.unit.trim() || null]]),
+    ),
+    TYPED_MS,
+  );
   const { convention, kind: spectralKind, axisUnit, medium } = draft.spectral;
   const base = useMemo<Reading>(
     () => ({
@@ -94,12 +107,19 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   }, [units, base, draft.items]);
   const readingOf = (key: string): Reading => readings.get(key) ?? base;
   const describe = useDescriptions([
-    ...items.flatMap(([key, item]) => Object.values(item.files).map(({ file }) => ({ path: file, reading: readingOf(key) }))),
+    ...items.flatMap(([key, item]) =>
+      Object.values(item.files).map(({ file }) => ({ path: file, reading: readingOf(key) })),
+    ),
     ...(draft.footprint ? [{ path: draft.footprint.file, reading: base }] : []),
   ]);
   const firstUnit = items.length > 0 ? readingOf(items[0][0]).dataUnit : null;
   const reading = useMemo<Reading>(() => ({ ...base, dataUnit: firstUnit }), [base, firstUnit]);
-  const arrays = Object.fromEntries(items.map(([key, item]) => [key, arraysOf(item, (path) => describe(path, readingOf(key)), KINDS[kind].ndim)]));
+  const arrays = Object.fromEntries(
+    items.map(([key, item]) => [
+      key,
+      arraysOf(item, (path) => describe(path, readingOf(key)), KINDS[kind].ndim),
+    ]),
+  );
   const footprint = footprintOf(draft.footprint, (path) => describe(path, base));
   return { kind, slots: info ? usedSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
@@ -112,19 +132,38 @@ const TYPED_MS = 600;
 // finds of how its files fit together (see useDatasetCheck), once every
 // file is described and each item has its data (none if not checked); and
 // of its values, which are then read, if asked (values)
-export function useDatasetProblems(project: string, resolved: Resolved, checked = true, values = false): Problem[] {
+export function useDatasetProblems(
+  project: string,
+  resolved: Resolved,
+  checked = true,
+  values = false,
+): Problem[] {
   const { kind, slots, draft, arrays } = resolved;
-  const chosen = ({ key }: { key: string }) => draft.items[key].files.data !== undefined && !planeToChoose(draft.items[key].files.data, arrays[key]?.found.data);
+  const chosen = ({ key }: { key: string }) =>
+    draft.items[key].files.data !== undefined &&
+    !planeToChoose(draft.items[key].files.data, arrays[key]?.found.data);
   const ready = checked && !isReading(resolved) && slots.every(chosen);
   const options = ready ? datasetOptions(resolved, project) : undefined;
   const check = useDatasetCheck(project, options);
   const own = checked ? problemsOf(resolved) : [];
   // (errors that prep is to make are not missing)
   const isMade = errorsMadeFrom(resolved) !== null;
-  const ofFiles = ready ? (check.data ?? []).filter(({ severity, path }) => !(isMade && severity === 'warning' && path.join('.') === 'error')) : [];
-  const sound = check.data !== undefined && !check.isPlaceholderData && !hasError([...own, ...ofFiles]);
+  const ofFiles = ready
+    ? (check.data ?? []).filter(
+        ({ severity, path }) => !(isMade && severity === 'warning' && path.join('.') === 'error'),
+      )
+    : [];
+  const sound =
+    check.data !== undefined && !check.isPlaceholderData && !hasError([...own, ...ofFiles]);
   const ofValues = useDatasetValuesCheck(project, values && sound ? options : undefined).data ?? [];
-  return [...own, ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];
+  return [
+    ...own,
+    ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({
+      severity,
+      path: pagePath(kind, path),
+      message: problemText(message),
+    })),
+  ];
 }
 
 // A draft of a kind as the user edits it, with its history
@@ -164,7 +203,9 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
       change((now) => {
         const next = withItems(now, { ...now.items, [key]: item });
         // (errors of a file: none made from the noise)
-        return item.files.error !== undefined && next.edits.noise ? { ...next, edits: { ...next.edits, noise: false } } : next;
+        return item.files.error !== undefined && next.edits.noise
+          ? { ...next, edits: { ...next.edits, noise: false } }
+          : next;
       }),
     removeItem: (key) =>
       change((now) => {
@@ -186,7 +227,14 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
 // each), as a key: what its jobs of prep and the selections of its view
 // are of
 export function dataKey(items: Record<string, Item>): string {
-  return JSON.stringify(Object.entries(items).map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null, item.files.data?.plane ?? null]));
+  return JSON.stringify(
+    Object.entries(items).map(([key, item]) => [
+      key,
+      item.files.data?.file ?? null,
+      item.files.data?.array ?? null,
+      item.files.data?.plane ?? null,
+    ]),
+  );
 }
 
 // A draft with other items. Its spectral axis, its edits and its footprint
@@ -212,14 +260,29 @@ function withItems(now: Draft, items: Record<string, Item>): Draft {
 export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolved) {
   const items = Object.entries(draft.items);
   const found = items.map(([key]) => arrays[key]?.found.data).find((data) => data !== undefined);
-  const key = JSON.stringify(items.map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null]));
-  const last = useRef<{ key: string; array: ArrayInfo; spectral: Spectral; edits: Edits } | null>(null);
+  const key = JSON.stringify(
+    items.map(([key, item]) => [
+      key,
+      item.files.data?.file ?? null,
+      item.files.data?.array ?? null,
+    ]),
+  );
+  const last = useRef<{ key: string; array: ArrayInfo; spectral: Spectral; edits: Edits } | null>(
+    null,
+  );
   const { spectral, edits } = draft;
   useEffect(() => {
     if (!found) return;
     const before = last.current;
     last.current = { key, array: found, spectral, edits };
-    if (before === null || before.key === key || spectral !== NO_SPECTRAL || edits !== NO_EDITS || !sameAxes(before.array, found)) return;
+    if (
+      before === null ||
+      before.key === key ||
+      spectral !== NO_SPECTRAL ||
+      edits !== NO_EDITS ||
+      !sameAxes(before.array, found)
+    )
+      return;
     keepOver({ spectral: before.spectral, edits: before.edits });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the data or what is said of them change
   }, [key, found, spectral, edits]);
@@ -235,7 +298,10 @@ export function usePrepJob(of: string) {
   const job = useJob(started?.id ?? null).data;
   const start = (request: PrepRequest, preview: boolean) => {
     const key = requestKey(request);
-    submit.mutate({ task: request.task, options: request.options, preview }, { onSuccess: (submitted) => setStarted({ id: submitted.id, key, of }) });
+    submit.mutate(
+      { task: request.task, options: request.options, preview },
+      { onSuccess: (submitted) => setStarted({ id: submitted.id, key, of }) },
+    );
   };
   const running = submit.isPending || job?.state === 'queued' || job?.state === 'running';
   return {

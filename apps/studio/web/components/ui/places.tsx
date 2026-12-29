@@ -4,7 +4,16 @@
 // what is selected on a map and what is under the pointer. The frame has a
 // Place of each; what is put InPlace is drawn there, and stays part of the
 // screen that puts it (its contexts, its events).
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 type PlaceName = 'name' | 'actions' | 'notices' | 'selection' | 'readout';
@@ -33,7 +42,13 @@ export function PlacesProvider({ children }: { children: ReactNode }) {
   const [elements, setElements] = useState<Elements>({});
   const [maps, setMaps] = useState<Maps>([]);
   const value = useMemo(
-    () => ({ elements, set: (name: PlaceName, element: HTMLElement | null) => setElements((was) => (was[name] === element ? was : { ...was, [name]: element })), maps, setMaps }),
+    () => ({
+      elements,
+      set: (name: PlaceName, element: HTMLElement | null) =>
+        setElements((was) => (was[name] === element ? was : { ...was, [name]: element })),
+      maps,
+      setMaps,
+    }),
     [elements, maps],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
@@ -61,7 +76,18 @@ export function useSelectionPlace(selected: boolean): [boolean, () => void] {
     setMaps((was) => [...was, { id, selected: false }]);
     return () => setMaps((was) => was.filter((map) => map.id !== id));
   }, [id, setMaps]);
-  useEffect(() => setMaps((was) => was.map((map) => (map.id === id ? { id, selected } : map))), [id, selected, setMaps]);
-  const toFront = useCallback(() => setMaps((was) => (was[0]?.id === id ? was : [...was.filter((map) => map.id === id), ...was.filter((map) => map.id !== id)])), [id, setMaps]);
+  useEffect(
+    () => setMaps((was) => was.map((map) => (map.id === id ? { id, selected } : map))),
+    [id, selected, setMaps],
+  );
+  const toFront = useCallback(
+    () =>
+      setMaps((was) =>
+        was[0]?.id === id
+          ? was
+          : [...was.filter((map) => map.id === id), ...was.filter((map) => map.id !== id)],
+      ),
+    [id, setMaps],
+  );
   return [maps.find((map) => map.selected)?.id === id, toFront];
 }

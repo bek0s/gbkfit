@@ -11,7 +11,11 @@ export interface SkyFrame {
 
 // The frame of an array of the server (its step, reference pixel and
 // rotation), if it has coordinates on the sky
-export function frameOf(step: number[] | null | undefined, rpix: number[] | null | undefined, rota = 0): SkyFrame | null {
+export function frameOf(
+  step: number[] | null | undefined,
+  rpix: number[] | null | undefined,
+  rota = 0,
+): SkyFrame | null {
   if (!step || !rpix || step.length < 2 || rpix.length < 2 || !step[0] || !step[1]) return null;
   return { step: [step[0], step[1]], rpix: [rpix[0], rpix[1]], rota };
 }
@@ -25,7 +29,10 @@ function turned([x, y]: [number, number], rota: number): [number, number] {
 
 // The pixel of a frame at a position on the sky (as the library's
 // sky_to_pixel)
-export function pixelOf(position: [number, number], { step, rpix, rota }: SkyFrame): [number, number] {
+export function pixelOf(
+  position: [number, number],
+  { step, rpix, rota }: SkyFrame,
+): [number, number] {
   const [x, y] = turned(position, rota);
   return [rpix[0] + x / step[0], rpix[1] + y / step[1]];
 }
@@ -68,8 +75,16 @@ interface SkyField {
 
 // The frame of a map of nx by ny pixels of a step about a centre (e.g. a
 // render of a galaxy, about it)
-export function frameAbout(centre: [number, number], step: number, [nx, ny]: [number, number]): SkyFrame {
-  return { step: [step, step], rpix: [(nx - 1) / 2 - centre[0] / step, (ny - 1) / 2 - centre[1] / step], rota: 0 };
+export function frameAbout(
+  centre: [number, number],
+  step: number,
+  [nx, ny]: [number, number],
+): SkyFrame {
+  return {
+    step: [step, step],
+    rpix: [(nx - 1) / 2 - centre[0] / step, (ny - 1) / 2 - centre[1] / step],
+    rota: 0,
+  };
 }
 
 // The field of a map of nx by ny pixels of a frame

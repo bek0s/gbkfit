@@ -14,7 +14,8 @@ export function contourPath(values: number[][], level: number): string {
     return [i0 + t * (i1 - i0) + 0.5, ny - 0.5 - (j0 + t * (j1 - j0))];
   };
   const parts: string[] = [];
-  const segment = (a: number[], b: number[]) => parts.push(`M${a[0].toFixed(3)} ${a[1].toFixed(3)}L${b[0].toFixed(3)} ${b[1].toFixed(3)}`);
+  const segment = (a: number[], b: number[]) =>
+    parts.push(`M${a[0].toFixed(3)} ${a[1].toFixed(3)}L${b[0].toFixed(3)} ${b[1].toFixed(3)}`);
   for (let j = 0; j < ny - 1; j++) {
     for (let i = 0; i < nx - 1; i++) {
       // (the corners of the square, around it, and its sides crossed)
@@ -57,7 +58,8 @@ export function widthAt(values: (number | null)[], level: number): [number, numb
   if (!(at(top) >= level)) return null;
   // (the crossing between a pixel at the level or above and its neighbour
   // below it)
-  const cross = (i: number, next: number) => (at(next) === -Infinity ? i : i + ((at(i) - level) / (at(i) - at(next))) * (next - i));
+  const cross = (i: number, next: number) =>
+    at(next) === -Infinity ? i : i + ((at(i) - level) / (at(i) - at(next))) * (next - i);
   let [from, to] = [top, top];
   while (from > 0 && at(from - 1) >= level) from--;
   while (to < values.length - 1 && at(to + 1) >= level) to++;

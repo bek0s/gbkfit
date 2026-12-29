@@ -13,7 +13,12 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useDevices, useSetupDescription, useSetupObserved, useSubmitJob } from '../../api/queries';
 import { runFileName } from '../../components/comparison';
-import { hasError, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
+import {
+  hasError,
+  ProblemsProvider,
+  problemText,
+  type Problem as FieldProblem,
+} from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -26,7 +31,15 @@ import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { useItemOptions, type SetupParam } from './RecipeTab';
-import { itemsOf, needsSolve, placesOf, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
+import {
+  itemsOf,
+  needsSolve,
+  placesOf,
+  withFitterOf,
+  withSolves,
+  withValuesOf,
+  type Options,
+} from './recipe';
 import { valuesTable } from './resultTables';
 import { observationType, useFitRun } from './run';
 import { DeleteRunDialog, useFitRuns, useSharedChanges, type RunEntry } from './Runs';
@@ -48,7 +61,10 @@ export function FitScreen({ name }: { name: string }) {
   // (the run waited for, by the id of its job, once it is queued: it has no
   // number yet, which the address shows it by)
   const [awaited, setAwaited] = useState<string | null>(null);
-  const current = entries.find((entry) => (number !== null ? entry.number === number : awaited !== null && entry.job?.id === awaited)) ?? null;
+  const current =
+    entries.find((entry) =>
+      number !== null ? entry.number === number : awaited !== null && entry.job?.id === awaited,
+    ) ?? null;
   const show = (entry: RunEntry | null) => {
     setAwaited(entry?.number === null ? (entry.job?.id ?? null) : null);
     showRun(entry?.number ?? null);
@@ -63,24 +79,40 @@ export function FitScreen({ name }: { name: string }) {
   const [deleting, setDeleting] = useState<(RunEntry & { run: string }) | null>(null);
   const run = useFitRun(current);
   const deletable = current?.run && !run?.isRunning ? { ...current, run: current.run } : null;
-  const head = useBlockHead(root, 'setups', name, draft, deletable ? [{ label: `Delete run ${deletable.number}…`, onClick: () => setDeleting(deletable) }] : []);
+  const head = useBlockHead(
+    root,
+    'setups',
+    name,
+    draft,
+    deletable
+      ? [{ label: `Delete run ${deletable.number}…`, onClick: () => setDeleting(deletable) }]
+      : [],
+  );
 
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
   const description = useSetupDescription(path, settled);
   // (of a recipe that the library cannot set up, as they were before)
   const parameters = description.data?.parameters;
-  const isDescribed = description.isSuccess && !description.isPlaceholderData && settled === draft.options;
+  const isDescribed =
+    description.isSuccess && !description.isPlaceholderData && settled === draft.options;
   // (its flux scales that nothing gives a value are solved from the data,
   // as the recipe then says; its checks wait for it to)
   const { options, complete } = draft;
-  const isUnsolved = parameters !== undefined && options !== undefined && (isDescribed ? withSolves(options, parameters) !== options : parameters.some(needsSolve));
+  const isUnsolved =
+    parameters !== undefined &&
+    options !== undefined &&
+    (isDescribed ? withSolves(options, parameters) !== options : parameters.some(needsSolve));
   useEffect(() => {
     if (isDescribed && isUnsolved) complete((s) => withSolves(s, parameters));
   }, [isDescribed, isUnsolved, parameters, complete]);
   const isPending = description.isPending || isUnsolved;
-  const problems = useMemo(() => (isPending ? [] : (description.data?.problems ?? [])), [description.data, isPending]);
-  const params = useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
+  const problems = useMemo(
+    () => (isPending ? [] : (description.data?.problems ?? [])),
+    [description.data, isPending],
+  );
+  const params =
+    useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
   // (each at the field that fixes it, see components/Problems; a fit
   // without galaxies has no parameters: that it needs them says nothing
   // more)
@@ -88,12 +120,22 @@ export function FitScreen({ name }: { name: string }) {
   const isDrawn = settled !== undefined && params.length > 0;
   // (and what it notes as it evaluates the observation shown, warnings)
   const look = useFitLook();
-  const seen = Math.min(look.observation, Math.max(0, itemsOf(settled ?? {}, 'observations').length - 1));
-  const notes = useSetupObserved(path, isDrawn && run === null ? settled : undefined, seen).data?.notes;
+  const seen = Math.min(
+    look.observation,
+    Math.max(0, itemsOf(settled ?? {}, 'observations').length - 1),
+  );
+  const notes = useSetupObserved(path, isDrawn && run === null ? settled : undefined, seen).data
+    ?.notes;
   const shownProblems = useMemo<FieldProblem[]>(
     () => [
-      ...problems.filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params')).map((p) => ({ ...p, message: problemText(p.message) })),
-      ...(notes ?? []).map((note) => ({ severity: 'warning' as const, path: ['observations', seen], message: problemText(note) })),
+      ...problems
+        .filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params'))
+        .map((p) => ({ ...p, message: problemText(p.message) })),
+      ...(notes ?? []).map((note) => ({
+        severity: 'warning' as const,
+        path: ['observations', seen],
+        message: problemText(note),
+      })),
     ],
     [problems, isBare, notes, seen],
   );
@@ -104,13 +146,27 @@ export function FitScreen({ name }: { name: string }) {
   // (fails as the errors of the draft and of the job say)
   const start = async () => {
     await draft.save();
-    const job = await submit.mutateAsync({ task: 'fit', options: { config: path }, preview: false });
+    const job = await submit.mutateAsync({
+      task: 'fit',
+      options: { config: path },
+      preview: false,
+    });
     setAwaited(job.id);
     showRun(null);
   };
   // (with the parameters and the fitter that a recipe of a run has)
   const startFrom = (recipe: Options) => {
-    draft.edit((s) => withFitterOf(withValuesOf(s, params.map((p) => p.name), recipe), recipe, sharedFitter));
+    draft.edit((s) =>
+      withFitterOf(
+        withValuesOf(
+          s,
+          params.map((p) => p.name),
+          recipe,
+        ),
+        recipe,
+        sharedFitter,
+      ),
+    );
     show(null);
   };
   const sharedFitter = useFitterOptions(root, draft.options?.fitter);
@@ -125,14 +181,26 @@ export function FitScreen({ name }: { name: string }) {
   const drafted: DraftShown = {
     path,
     setup: settled,
-    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => ({ name: item.name ?? item.piece, type: observationType(observations[i]) })),
+    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => ({
+      name: item.name ?? item.piece,
+      type: observationType(observations[i]),
+    })),
     galaxies: galaxies.map((galaxy) => galaxy ?? {}),
     name,
     // (also of a recipe with an error: the model may not need what is
     // wrong, e.g. a limit for the fitter; else it keeps its last picture)
     isDrawn,
     isReading: description.isPending,
-    texts: settled && !isBare ? [{ key: 'map', title: 'What it fits', content: <SetupMap project={project} setup={settled} defs={draft.defs} /> }] : [],
+    texts:
+      settled && !isBare
+        ? [
+            {
+              key: 'map',
+              title: 'What it fits',
+              content: <SetupMap project={project} setup={settled} defs={draft.defs} />,
+            },
+          ]
+        : [],
   };
   const ran: RunShown | null = run && {
     run,
@@ -148,7 +216,12 @@ export function FitScreen({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={shownProblems} places={places}>
       <section className="screen fit">
-        <ScreenHead title={head.title} saving={draft} error={submit.error?.message} menu={head.menu} />
+        <ScreenHead
+          title={head.title}
+          saving={draft}
+          error={submit.error?.message}
+          menu={head.menu}
+        />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
         {!setup ? (
           !draft.error && <p className="note screen-error">Reading the fit…</p>

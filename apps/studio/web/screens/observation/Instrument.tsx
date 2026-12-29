@@ -7,7 +7,19 @@
 // form of it, e.g. a Gaussian by its dispersion or by the axes of a beam),
 // its options rows of the schema; the menu of its shape chooses which, and
 // copies the beam of a dataset (as a PSF).
-import { formLabel, formsOf, isObject, optionTitle, propertiesOf, requiredOf, retyped, typesOf, withKey, type Options, type Schema } from '../../components/schema';
+import {
+  formLabel,
+  formsOf,
+  isObject,
+  optionTitle,
+  propertiesOf,
+  requiredOf,
+  retyped,
+  typesOf,
+  withKey,
+  type Options,
+  type Schema,
+} from '../../components/schema';
 import { OptionRow, pairText, type RowsContext } from '../../components/OptionRows';
 import { objectAt, type Ellipse } from './model';
 import { ProblemField } from '../../components/Problems';
@@ -35,9 +47,29 @@ export interface PartOf {
 
 // The parts of an instrument
 const PARTS: PartOf[] = [
-  { key: 'primary_beam', title: 'Primary beam', what: 'primary beam', folder: null, none: 'No attenuation' },
-  { key: 'psf', title: 'PSF', what: 'PSF', folder: 'psfs', none: 'A perfect instrument', needed: true },
-  { key: 'lsf', title: 'LSF', what: 'LSF', folder: 'lsfs', none: 'A perfect spectrograph', needed: true },
+  {
+    key: 'primary_beam',
+    title: 'Primary beam',
+    what: 'primary beam',
+    folder: null,
+    none: 'No attenuation',
+  },
+  {
+    key: 'psf',
+    title: 'PSF',
+    what: 'PSF',
+    folder: 'psfs',
+    none: 'A perfect instrument',
+    needed: true,
+  },
+  {
+    key: 'lsf',
+    title: 'LSF',
+    what: 'LSF',
+    folder: 'lsfs',
+    none: 'A perfect spectrograph',
+    needed: true,
+  },
 ];
 
 export function InstrumentSections({
@@ -81,7 +113,17 @@ export function InstrumentSections({
         const { key, title } = part;
         const value = instrument[key];
         const path = ['instrument', key];
-        const pick = <PartPick ctx={ctx} part={part} value={value} beams={key === 'psf' ? datasets.map((d) => ({ label: d, onClick: () => onCopyBeam(d) })) : []} onChange={(next) => set(key, next)} />;
+        const pick = (
+          <PartPick
+            ctx={ctx}
+            part={part}
+            value={value}
+            beams={
+              key === 'psf' ? datasets.map((d) => ({ label: d, onClick: () => onCopyBeam(d) })) : []
+            }
+            onChange={(next) => set(key, next)}
+          />
+        );
         // (one that need not be said, while there is none, is a row alone)
         if (value == null && !part.needed) {
           return (
@@ -97,12 +139,33 @@ export function InstrumentSections({
             key={key}
             id={`ob-${key}`}
             title={title}
-            note={value == null ? part.none.toLowerCase() : key === 'primary_beam' ? beamText(value) : widths[key]}
-            actions={value != null && <EyeButton what={`the ${title}`} isHidden={hidden.has(key)} onClick={() => onHide(key)} />}
+            note={
+              value == null
+                ? part.none.toLowerCase()
+                : key === 'primary_beam'
+                  ? beamText(value)
+                  : widths[key]
+            }
+            actions={
+              value != null && (
+                <EyeButton
+                  what={`the ${title}`}
+                  isHidden={hidden.has(key)}
+                  onClick={() => onHide(key)}
+                />
+              )
+            }
           >
             <ProblemField path={path} label={title}>
               <Row title="Shape" box={pick} />
-              <PartRows ctx={ctx} part={part} path={path} value={value} shared={shared[key]} onChange={(next) => set(key, next)} />
+              <PartRows
+                ctx={ctx}
+                part={part}
+                path={path}
+                value={value}
+                shared={shared[key]}
+                onChange={(next) => set(key, next)}
+              />
             </ProblemField>
           </Section>
         );
@@ -113,7 +176,19 @@ export function InstrumentSections({
 
 // What a part is, a menu: none, of its own of a type, one of the project
 // shared by name, or (a PSF) the beam of a dataset
-export function PartPick({ ctx, part, value, beams = [], onChange }: { ctx: RowsContext; part: PartOf; value: unknown; beams?: MenuEntry[]; onChange: (value: unknown) => void }) {
+export function PartPick({
+  ctx,
+  part,
+  value,
+  beams = [],
+  onChange,
+}: {
+  ctx: RowsContext;
+  part: PartOf;
+  value: unknown;
+  beams?: MenuEntry[];
+  onChange: (value: unknown) => void;
+}) {
   const { defs, blocks } = ctx;
   const named = typeof value === 'string' ? value : null;
   const own = isObject(value) ? value : null;
@@ -121,7 +196,13 @@ export function PartPick({ ctx, part, value, beams = [], onChange }: { ctx: Rows
   const names = part.folder ? (blocks[part.folder] ?? []) : [];
   // (none, said so, or not: see PartOf)
   const isUnsaid = value === undefined && part.needed === true;
-  const text = named ? `${named} · shared` : own ? (types.find((t) => t.value === own.type)?.label ?? String(own.type)) : isUnsaid ? 'Not given' : 'None';
+  const text = named
+    ? `${named} · shared`
+    : own
+      ? (types.find((t) => t.value === own.type)?.label ?? String(own.type))
+      : isUnsaid
+        ? 'Not given'
+        : 'None';
   return (
     <DropMenu
       label={`The ${part.what}`}
@@ -129,10 +210,29 @@ export function PartPick({ ctx, part, value, beams = [], onChange }: { ctx: Rows
       search
       filters
       entries={[
-        { label: 'None', description: part.none, current: value == null && !isUnsaid, onClick: () => onChange(part.needed ? null : undefined) },
+        {
+          label: 'None',
+          description: part.none,
+          current: value == null && !isUnsaid,
+          onClick: () => onChange(part.needed ? null : undefined),
+        },
         { section: 'Of its own' },
-        ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => onChange(retyped(defs, part.key, own ?? {}, t.value)) })),
-        ...(names.length ? [{ section: 'Shared' }, ...names.map((name) => ({ label: name, current: name === named, onClick: () => onChange(name) }))] : []),
+        ...types.map((t) => ({
+          label: t.label,
+          description: t.description,
+          current: own?.type === t.value,
+          onClick: () => onChange(retyped(defs, part.key, own ?? {}, t.value)),
+        })),
+        ...(names.length
+          ? [
+              { section: 'Shared' },
+              ...names.map((name) => ({
+                label: name,
+                current: name === named,
+                onClick: () => onChange(name),
+              })),
+            ]
+          : []),
         ...(beams.length ? [{ section: 'Beam of a dataset' }, ...beams] : []),
       ]}
       target={
@@ -148,11 +248,27 @@ export function PartPick({ ctx, part, value, beams = [], onChange }: { ctx: Rows
 // The rows of the options of a part: its own, or those of the shared one
 // it names, as they are there, with what opens it and what makes it its
 // own
-export function PartRows({ ctx, part, path, value, shared, onChange }: { ctx: RowsContext; part: PartOf; path: (string | number)[]; value: unknown; shared: Options | null | undefined; onChange: (value: unknown) => void }) {
-  if (isObject(value)) return <OwnRows ctx={ctx} family={part.key} path={path} value={value} onChange={onChange} />;
+export function PartRows({
+  ctx,
+  part,
+  path,
+  value,
+  shared,
+  onChange,
+}: {
+  ctx: RowsContext;
+  part: PartOf;
+  path: (string | number)[];
+  value: unknown;
+  shared: Options | null | undefined;
+  onChange: (value: unknown) => void;
+}) {
+  if (isObject(value))
+    return <OwnRows ctx={ctx} family={part.key} path={path} value={value} onChange={onChange} />;
   if (typeof value !== 'string') return null;
   const { folder } = part;
-  const canOpen = folder !== null && ctx.openBlock !== undefined && (ctx.blocks[folder] ?? []).includes(value);
+  const canOpen =
+    folder !== null && ctx.openBlock !== undefined && (ctx.blocks[folder] ?? []).includes(value);
   return (
     <>
       <SharedRows defs={ctx.defs} family={part.key} name={value} options={shared} />
@@ -179,14 +295,32 @@ export function PartRows({ ctx, part, path, value, shared, onChange }: { ctx: Ro
 // stays as it is chosen or emptied. An option that makes another form
 // (e.g. the error map of a noise, in the form of an RMS) has a row only
 // once it is given; its problems are at the option that makes this one.
-export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsContext; family: string; path: (string | number)[]; value: Options; onChange: (value: Options) => void }) {
+export function OwnRows({
+  ctx,
+  family,
+  path,
+  value,
+  onChange,
+}: {
+  ctx: RowsContext;
+  family: string;
+  path: (string | number)[];
+  value: Options;
+  onChange: (value: Options) => void;
+}) {
   const { defs } = ctx;
   const { form, forms } = formsOf(defs, family, value);
   const properties = form ? propertiesOf(form) : {};
   const others = forms.filter((m) => m !== form);
   const keys = Object.keys(properties).filter((key) => key !== 'type');
   const makes = keys.find((key) => !others.some((m) => key in propertiesOf(m)));
-  const elsewhere = keys.filter((key) => makes && value[key] == null && !requiredOf(form).includes(key) && others.some((m) => requiredOf(m).includes(key)));
+  const elsewhere = keys.filter(
+    (key) =>
+      makes &&
+      value[key] == null &&
+      !requiredOf(form).includes(key) &&
+      others.some((m) => requiredOf(m).includes(key)),
+  );
   const row = (key: string) => (
     <OptionRow
       key={key}
@@ -195,7 +329,15 @@ export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsConte
       node={properties[key]}
       value={value[key]}
       path={[...path, key]}
-      onChange={(next) => onChange(withKey(value, key, next === undefined && form && requiredOf(form).includes(key) ? null : next))}
+      onChange={(next) =>
+        onChange(
+          withKey(
+            value,
+            key,
+            next === undefined && form && requiredOf(form).includes(key) ? null : next,
+          ),
+        )
+      }
     />
   );
   return (
@@ -213,9 +355,15 @@ export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsConte
                 // noise, which one of an RMS can take too); its required
                 // others to give)
                 const made = requiredOf(form).filter((key) => !requiredOf(next).includes(key));
-                const kept = Object.keys(propertiesOf(next)).filter((key) => key in value && !made.includes(key));
+                const kept = Object.keys(propertiesOf(next)).filter(
+                  (key) => key in value && !made.includes(key),
+                );
                 const given = requiredOf(next).filter((key) => !(key in value));
-                onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])), ...Object.fromEntries(given.map((key) => [key, null])) });
+                onChange({
+                  type: value.type,
+                  ...Object.fromEntries(kept.map((key) => [key, value[key]])),
+                  ...Object.fromEntries(given.map((key) => [key, null])),
+                });
               }}
             />
           }
@@ -227,7 +375,11 @@ export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsConte
           key === makes
             ? elsewhere.reduce(
                 (shown, other) => (
-                  <ProblemField key={key} path={[...path, other]} label={optionTitle(properties[key], key)}>
+                  <ProblemField
+                    key={key}
+                    path={[...path, other]}
+                    label={optionTitle(properties[key], key)}
+                  >
                     {shown}
                   </ProblemField>
                 ),
@@ -241,13 +393,41 @@ export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsConte
 
 // The forms of a type to choose, each by what sets it apart (see
 // formLabel: e.g. 'Major FWHM, Minor FWHM')
-function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
+function FormPick({
+  forms,
+  form,
+  onPick,
+}: {
+  forms: Schema[];
+  form: Schema;
+  onPick: (form: Schema) => void;
+}) {
   const label = (m: Schema) => formLabel(m, forms);
-  return <ChoiceBox label="The form of its options" text={label(form)} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
+  return (
+    <ChoiceBox
+      label="The form of its options"
+      text={label(form)}
+      entries={forms.map((m) => ({
+        label: label(m),
+        current: m === form,
+        onClick: () => m !== form && onPick(m),
+      }))}
+    />
+  );
 }
 
 // The options of a shared part as they are there, a row each, read only
-function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']; family: string; name: string; options: Options | null | undefined }) {
+function SharedRows({
+  defs,
+  family,
+  name,
+  options,
+}: {
+  defs: RowsContext['defs'];
+  family: string;
+  name: string;
+  options: Options | null | undefined;
+}) {
   // (none if it cannot be read: its problem is at the part)
   if (options === undefined) return <p className="sh-note">Reading {name}…</p>;
   if (options === null) return null;
@@ -261,8 +441,16 @@ function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']
             key={key}
             title={optionTitle(properties[key], key)}
             titleProps={{ title: `Set in ${name}` }}
-            unit={typeof properties[key]?.unit === 'string' ? unitText(properties[key].unit as string) : ''}
-            box={<span className={typeof v === 'number' ? 'sh-num ob-ro' : 'sh-num sh-text ob-ro'}>{valueText(v)}</span>}
+            unit={
+              typeof properties[key]?.unit === 'string'
+                ? unitText(properties[key].unit as string)
+                : ''
+            }
+            box={
+              <span className={typeof v === 'number' ? 'sh-num ob-ro' : 'sh-num sh-text ob-ro'}>
+                {valueText(v)}
+              </span>
+            }
           />
         ))}
     </>
@@ -295,5 +483,7 @@ export function lsfText(fwhm: number | null, channel: number | null): string {
 
 // The width of a primary beam in words, as given
 function beamText(value: unknown): string | null {
-  return isObject(value) && typeof value.fwhm === 'number' ? `FWHM ${readable(value.fwhm, 3)}″` : null;
+  return isObject(value) && typeof value.fwhm === 'number'
+    ? `FWHM ${readable(value.fwhm, 3)}″`
+    : null;
 }

@@ -14,11 +14,26 @@
 // the user (see preferences: the same in every browser).
 import { useElementSize } from '@mantine/hooks';
 import { useIsFetching } from '@tanstack/react-query';
-import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react';
+import {
+  DockviewReact,
+  type DockviewApi,
+  type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
+  type IDockviewPanelProps,
+} from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { preference, setPreference } from '../../api/preferences';
-import { useComponentTypes, useGalaxyCube, useGalaxyCurves, useGalaxyExtra, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
+import {
+  useComponentTypes,
+  useGalaxyCube,
+  useGalaxyCurves,
+  useGalaxyExtra,
+  useGalaxyVolume,
+  usePV,
+  type GalaxyExtraInfo,
+  type GalaxyRender,
+} from '../../api/queries';
 import type { Scale } from '../../components/ColourBar';
 import { CurvePlot, massCurves } from '../../components/CurvePlot';
 import { ClearIcon } from '../../components/icons';
@@ -31,7 +46,14 @@ import { Caret } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { ChoiceBox } from '../../components/ui/rows';
-import { BeforeError, Picture, TextTool, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
+import {
+  BeforeError,
+  Picture,
+  TextTool,
+  ToolBar,
+  ToolButton,
+  ToolMenu,
+} from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { coloursOf, type Part } from './colours';
 import { LIGHT_SCALES } from './light';
@@ -122,7 +144,9 @@ const PIXELS = 384;
 // What a view through an observation shows while none is chosen: the
 // galaxy itself, on the sky
 function shownKind(kind: ViewKind, seenBy: string | null): ViewKind {
-  return kind.kind === 'seen' && seenBy === null ? { kind: 'map', orientation: 'sky', quantity: 'velocity' } : kind;
+  return kind.kind === 'seen' && seenBy === null
+    ? { kind: 'map', orientation: 'sky', quantity: 'velocity' }
+    : kind;
 }
 
 // The views of a preset, the first of them: the galaxy as observed, its
@@ -132,7 +156,9 @@ function presetKinds(flat: boolean): ViewKind[] {
   return [
     { kind: 'seen' },
     { kind: 'profiles', quantity: 'speed' },
-    flat ? { kind: 'pv', axis: 'major' } : { kind: 'map', orientation: 'edge-on', quantity: 'light' },
+    flat
+      ? { kind: 'pv', axis: 'major' }
+      : { kind: 'map', orientation: 'edge-on', quantity: 'light' },
     { kind: 'slices' },
   ];
 }
@@ -152,13 +178,26 @@ function applyPreset(api: DockviewApi, preset: Preset, flat: boolean, narrow: bo
   const count = Number(preset);
   const kinds = presetKinds(flat).slice(0, count);
   api.clear();
-  const add = (kind: ViewKind, position?: { referencePanel: string; direction: 'right' | 'below' }) => {
+  const add = (
+    kind: ViewKind,
+    position?: { referencePanel: string; direction: 'right' | 'below' },
+  ) => {
     const id = panelId();
-    api.addPanel({ id, component: 'view', params: { view: kind }, title: titleOf(kind).title, ...(position ? { position } : {}) });
+    api.addPanel({
+      id,
+      component: 'view',
+      params: { view: kind },
+      title: titleOf(kind).title,
+      ...(position ? { position } : {}),
+    });
     return id;
   };
   if (narrow) {
-    kinds.reduce<string | undefined>((above, kind) => add(kind, above === undefined ? undefined : { referencePanel: above, direction: 'below' }), undefined);
+    kinds.reduce<string | undefined>(
+      (above, kind) =>
+        add(kind, above === undefined ? undefined : { referencePanel: above, direction: 'below' }),
+      undefined,
+    );
     return;
   }
   const first = add(kinds[0]);
@@ -169,14 +208,18 @@ function applyPreset(api: DockviewApi, preset: Preset, flat: boolean, narrow: bo
   add(kinds[3], { referencePanel: second, direction: 'below' });
 }
 
-interface ViewsProps extends Omit<ViewsData, 'dusty' | 'flat' | 'render' | 'error' | 'scale' | 'zoomOf' | 'layoutKey'> {
+interface ViewsProps extends Omit<
+  ViewsData,
+  'dusty' | 'flat' | 'render' | 'error' | 'scale' | 'zoomOf' | 'layoutKey'
+> {
   onSeenBy: (observation: string | null) => void;
   // (all the components again, not one alone)
   onShowAll: () => void;
 }
 
 export function Views(props: ViewsProps) {
-  const { project, galaxy, properties, seenBy, observations, isolated, why, onSeenBy, onShowAll } = props;
+  const { project, galaxy, properties, seenBy, observations, isolated, why, onSeenBy, onShowAll } =
+    props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
   const { data: render, error } = useGalaxyCurves(project, galaxy, properties);
   const types = useComponentTypes().data as ComponentTypes | undefined;
@@ -192,10 +235,27 @@ export function Views(props: ViewsProps) {
     const [cx, cy] = field?.middles[orientation] ?? [0.5, 0.5];
     return {
       view: field && { side: field.side, cx, cy },
-      onView: (view) => setField((was) => view && { side: view.side, middles: { ...was?.middles, [orientation]: [view.cx, view.cy] } }),
+      onView: (view) =>
+        setField(
+          (was) =>
+            view && {
+              side: view.side,
+              middles: { ...was?.middles, [orientation]: [view.cx, view.cy] },
+            },
+        ),
     };
   };
-  const data: ViewsData = { ...props, seenBy: seen, dusty, flat, render, error, scale, zoomOf, layoutKey };
+  const data: ViewsData = {
+    ...props,
+    seenBy: seen,
+    dusty,
+    flat,
+    render,
+    error,
+    scale,
+    zoomOf,
+    layoutKey,
+  };
   const api = useRef<DockviewApi | null>(null);
   // (how many views there are)
   const [count, setCount] = useState(0);
@@ -203,9 +263,14 @@ export function Views(props: ViewsProps) {
   // (the galaxy is shown through the observation chosen: by the views that
   // are, or else by the first of it on the sky)
   const pick = (observation: string | null) => {
-    const panels = (api.current?.panels ?? []).map((panel) => ({ panel, view: panel.params?.view as ViewKind }));
+    const panels = (api.current?.panels ?? []).map((panel) => ({
+      panel,
+      view: panel.params?.view as ViewKind,
+    }));
     if (observation !== null && !panels.some(({ view }) => view.kind === 'seen')) {
-      const sky = panels.find(({ view }) => view.kind === 'map' && view.orientation === 'sky')?.panel;
+      const sky = panels.find(
+        ({ view }) => view.kind === 'map' && view.orientation === 'sky',
+      )?.panel;
       sky?.api.updateParameters({ view: { kind: 'seen' } });
     }
     onSeenBy(observation);
@@ -213,7 +278,20 @@ export function Views(props: ViewsProps) {
   const addView = (kind: ViewKind) => {
     const dock = api.current;
     const last = dock?.panels.at(-1);
-    dock?.addPanel({ id: panelId(), component: 'view', params: { view: kind }, title: titleOf(kind).title, ...(last ? { position: { referencePanel: last.id, direction: narrow ? ('below' as const) : ('right' as const) } } : {}) });
+    dock?.addPanel({
+      id: panelId(),
+      component: 'view',
+      params: { view: kind },
+      title: titleOf(kind).title,
+      ...(last
+        ? {
+            position: {
+              referencePanel: last.id,
+              direction: narrow ? ('below' as const) : ('right' as const),
+            },
+          }
+        : {}),
+    });
   };
   const onReady = (event: DockviewReadyEvent) => {
     api.current = event.api;
@@ -236,7 +314,13 @@ export function Views(props: ViewsProps) {
   if (galaxy === undefined) {
     return (
       <Picture label="The views" className="gv">
-        <div className="gv-empty">{why === 'waiting' ? <div className="gx-map-wait" /> : <p>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</p>}</div>
+        <div className="gv-empty">
+          {why === 'waiting' ? (
+            <div className="gx-map-wait" />
+          ) : (
+            <p>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</p>
+          )}
+        </div>
       </Picture>
     );
   }
@@ -247,14 +331,33 @@ export function Views(props: ViewsProps) {
           end={
             <>
               {render && <WholeField render={render} zoom={zoomOf('sky')} />}
-              <ToolMenu label="How the light is drawn" text="Display" width={190} entries={[{ section: 'Scale of the light' }, ...LIGHT_SCALES.map(({ value, label }) => ({ label, current: value === scale, onClick: () => setScale(value) }))]} />
+              <ToolMenu
+                label="How the light is drawn"
+                text="Display"
+                width={190}
+                entries={[
+                  { section: 'Scale of the light' },
+                  ...LIGHT_SCALES.map(({ value, label }) => ({
+                    label,
+                    current: value === scale,
+                    onClick: () => setScale(value),
+                  })),
+                ]}
+              />
               <span className="gv-seen">
                 <span className="gv-name">Seen by</span>
                 <ChoiceBox
                   label="The observation that sees the galaxy"
                   text={seen ?? 'No observation'}
                   faint={seen === null}
-                  entries={[{ label: 'No observation', current: seen === null, onClick: () => pick(null) }, ...observations.map((name) => ({ label: name, current: name === seen, onClick: () => pick(name) }))]}
+                  entries={[
+                    { label: 'No observation', current: seen === null, onClick: () => pick(null) },
+                    ...observations.map((name) => ({
+                      label: name,
+                      current: name === seen,
+                      onClick: () => pick(name),
+                    })),
+                  ]}
                 />
               </span>
             </>
@@ -262,27 +365,45 @@ export function Views(props: ViewsProps) {
         >
           <span className="gv-name">Views</span>
           <Segments
-            items={PRESETS.map((preset) => ({ value: preset, label: preset, title: preset === '1' ? '1 view' : `${preset} views` }))}
+            items={PRESETS.map((preset) => ({
+              value: preset,
+              label: preset,
+              title: preset === '1' ? '1 view' : `${preset} views`,
+            }))}
             value={PRESETS.find((preset) => Number(preset) === count) ?? null}
             onChange={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
             onAgain={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
             label="A preset of views"
           />
-          <DropMenu label="Add a view" width={340} entries={viewEntries(null, data, addView)} target={<AddButton what="view" title="Add a view (drag its head to place it)" />} />
+          <DropMenu
+            label="Add a view"
+            width={340}
+            entries={viewEntries(null, data, addView)}
+            target={<AddButton what="view" title="Add a view (drag its head to place it)" />}
+          />
           {isolated !== null && (
             <TextTool title="Show all in the views" onClick={onShowAll}>
               {isolated} alone
               <ClearIcon />
             </TextTool>
           )}
-          <span className="gv-status">{why === 'problems' ? <BeforeError why="The galaxy has an error" /> : isRendering && 'Rendering…'}</span>
+          <span className="gv-status">
+            {why === 'problems' ? (
+              <BeforeError why="The galaxy has an error" />
+            ) : (
+              isRendering && 'Rendering…'
+            )}
+          </span>
         </ToolBar>
         {/* (the dock takes the size of its own element, the margin around it
             is its frame's, which scrolls a narrow one) */}
         <div className="gv-dock-frame" ref={room}>
           {width > 0 && (
             <PaneToolsProvider>
-              <div className="gv-dock" style={narrow ? { minHeight: count * LEAST_HEIGHT } : undefined}>
+              <div
+                className="gv-dock"
+                style={narrow ? { minHeight: count * LEAST_HEIGHT } : undefined}
+              >
                 <DockviewReact
                   key={layoutKey}
                   theme={{ name: 'studio', className: 'dockview-theme-studio', gap: 8 }}
@@ -304,10 +425,21 @@ export function Views(props: ViewsProps) {
 // MapField), of the whole of them (that of the render given)
 function WholeField({ render, zoom: kept }: { render: GalaxyRender; zoom: KeptZoom }) {
   const zoom = useZoom(PIXELS, PIXELS, 1, kept);
-  return <MapField look={{ zoom, frame: frameAbout(render.centre, (render.step * render.size) / PIXELS, [PIXELS, PIXELS]) }} />;
+  return (
+    <MapField
+      look={{
+        zoom,
+        frame: frameAbout(render.centre, (render.step * render.size) / PIXELS, [PIXELS, PIXELS]),
+      }}
+    />
+  );
 }
 
-const ORIENTATIONS: Record<Orientation, string> = { sky: 'On the sky', 'face-on': 'Face-on', 'edge-on': 'Edge-on' };
+const ORIENTATIONS: Record<Orientation, string> = {
+  sky: 'On the sky',
+  'face-on': 'Face-on',
+  'edge-on': 'Edge-on',
+};
 
 // Why a flat galaxy is not drawn edge-on
 const FLAT = 'Its disks are thin: edge-on, a line';
@@ -316,13 +448,23 @@ const FLAT = 'Its disks are thin: edge-on, a line';
 // view through an observation; that the velocity of one face-on is the
 // speed in the plane (there is none on the line of sight); and that its
 // light in 3d is that before its dust dims it, if it has any
-function titleOf(kind: ViewKind, seenBy: string | null = null, dusty = false): { title: string; small: string } {
+function titleOf(
+  kind: ViewKind,
+  seenBy: string | null = null,
+  dusty = false,
+): { title: string; small: string } {
   const undimmed = dusty ? 'without its dust' : '';
   switch (kind.kind) {
     case 'seen':
       return { title: 'As observed', small: seenBy ? `by ${seenBy}` : '' };
     case 'map':
-      return { title: ORIENTATIONS[kind.orientation], small: kind.orientation === 'face-on' && kind.quantity === 'velocity' ? 'speed in the plane' : '' };
+      return {
+        title: ORIENTATIONS[kind.orientation],
+        small:
+          kind.orientation === 'face-on' && kind.quantity === 'velocity'
+            ? 'speed in the plane'
+            : '',
+      };
     case 'profiles':
       return { title: 'Profiles', small: '' };
     case 'mass':
@@ -348,26 +490,75 @@ function entryKey(kind: ViewKind): string {
 
 // The menu of what a view shows: through the observation, the galaxy
 // itself, the extra outputs of the library
-function viewEntries(current: ViewKind | null, data: ViewsData, choose: (kind: ViewKind) => void): MenuEntry[] {
-  const entry = (label: string, description: string, kind: ViewKind, disabled = false): MenuEntry => {
+function viewEntries(
+  current: ViewKind | null,
+  data: ViewsData,
+  choose: (kind: ViewKind) => void,
+): MenuEntry[] {
+  const entry = (
+    label: string,
+    description: string,
+    kind: ViewKind,
+    disabled = false,
+  ): MenuEntry => {
     const isCurrent = current !== null && entryKey(kind) === entryKey(current);
-    return { label, description, current: isCurrent, disabled, onClick: () => isCurrent || choose(kind) };
+    return {
+      label,
+      description,
+      current: isCurrent,
+      disabled,
+      onClick: () => isCurrent || choose(kind),
+    };
   };
   const extras = (data.render?.extras ?? []).filter((x) => x.ndim >= 1 && x.ndim <= 3);
   return [
     { section: data.seenBy ? `Through ${data.seenBy}` : 'Through an observation' },
-    entry('As observed', data.seenBy ? 'Its cube or maps, as the observation records them: channels, spectra, moments' : 'Choose what sees the galaxy, under Seen by', { kind: 'seen' }, !data.seenBy),
+    entry(
+      'As observed',
+      data.seenBy
+        ? 'Its cube or maps, as the observation records them: channels, spectra, moments'
+        : 'Choose what sees the galaxy, under Seen by',
+      { kind: 'seen' },
+      !data.seenBy,
+    ),
     { section: 'The galaxy itself' },
-    entry('On the sky', 'Light, velocity and dispersion, at the orientation of its parameters', { kind: 'map', orientation: 'sky', quantity: 'light' }),
-    entry('Face-on', 'Light, velocity (its motions in its plane) and dispersion', { kind: 'map', orientation: 'face-on', quantity: 'light' }),
-    entry('Edge-on', data.flat ? FLAT : 'Light, velocity and dispersion', { kind: 'map', orientation: 'edge-on', quantity: 'light' }, data.flat),
-    entry('Profiles', 'Every trait along the radius: speeds, dispersion, density, orientation', { kind: 'profiles', quantity: 'speed' }),
+    entry('On the sky', 'Light, velocity and dispersion, at the orientation of its parameters', {
+      kind: 'map',
+      orientation: 'sky',
+      quantity: 'light',
+    }),
+    entry('Face-on', 'Light, velocity (its motions in its plane) and dispersion', {
+      kind: 'map',
+      orientation: 'face-on',
+      quantity: 'light',
+    }),
+    entry(
+      'Edge-on',
+      data.flat ? FLAT : 'Light, velocity and dispersion',
+      { kind: 'map', orientation: 'edge-on', quantity: 'light' },
+      data.flat,
+    ),
+    entry('Profiles', 'Every trait along the radius: speeds, dispersion, density, orientation', {
+      kind: 'profiles',
+      quantity: 'speed',
+    }),
     entry('Mass model', 'The circular speeds of its mass and of each part', { kind: 'mass' }),
     entry('Slices of the light', 'Its light in 3d, at heights above its plane', { kind: 'slices' }),
     entry('In 3d', 'Its light as a volume to turn', { kind: '3d' }),
-    entry('Position–velocity', 'Its cube along a slit through its centre, on the major or the minor axis of its main component, with its rotation over it', { kind: 'pv', axis: 'major' }),
+    entry(
+      'Position–velocity',
+      'Its cube along a slit through its centre, on the major or the minor axis of its main component, with its rotation over it',
+      { kind: 'pv', axis: 'major' },
+    ),
     ...(extras.length ? [{ section: 'Extra outputs of the library' } as MenuEntry] : []),
-    ...extras.map((x) => entry(extraLabel(x), x.description, { kind: 'extra', name: x.name, ids: x.ids, title: extraLabel(x) })),
+    ...extras.map((x) =>
+      entry(extraLabel(x), x.description, {
+        kind: 'extra',
+        name: x.name,
+        ids: x.ids,
+        title: extraLabel(x),
+      }),
+    ),
   ];
 }
 
@@ -398,13 +589,27 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
     kind.kind === 'map'
       ? QUANTITIES.map(({ value, label }) => ({ label, kind: { ...kind, quantity: value } }))
       : kind.kind === 'pv'
-        ? (['major', 'minor'] as const).map((axis) => ({ label: axis === 'major' ? 'Major axis' : 'Minor axis', kind: { ...kind, axis } }))
+        ? (['major', 'minor'] as const).map((axis) => ({
+            label: axis === 'major' ? 'Major axis' : 'Minor axis',
+            kind: { ...kind, axis },
+          }))
         : kind.kind === 'profiles'
-          ? PROFILE_QUANTITIES.map(({ value, label }) => ({ label, kind: { ...kind, quantity: value } }))
+          ? PROFILE_QUANTITIES.map(({ value, label }) => ({
+              label,
+              kind: { ...kind, quantity: value },
+            }))
           : [];
-  const chosen = choices.find((choice) => JSON.stringify(choice.kind) === JSON.stringify(kind))?.label;
+  const chosen = choices.find(
+    (choice) => JSON.stringify(choice.kind) === JSON.stringify(kind),
+  )?.label;
   return (
-    <div className="gv-head" data-max={isMaximized || undefined} onPointerDown={(event) => (event.target as HTMLElement).closest('button, label') && event.stopPropagation()}>
+    <div
+      className="gv-head"
+      data-max={isMaximized || undefined}
+      onPointerDown={(event) =>
+        (event.target as HTMLElement).closest('button, label') && event.stopPropagation()
+      }
+    >
       <DropMenu
         label="What the view shows"
         width={340}
@@ -420,18 +625,43 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
       {chosen !== undefined && (
         <>
           <span className="gv-switches">
-            <Segments small items={choices.map(({ label }) => ({ value: label, label }))} value={chosen} onChange={(label) => choose(choices.find((choice) => choice.label === label)!.kind)} label="What of it the view shows" />
+            <Segments
+              small
+              items={choices.map(({ label }) => ({ value: label, label }))}
+              value={chosen}
+              onChange={(label) => choose(choices.find((choice) => choice.label === label)!.kind)}
+              label="What of it the view shows"
+            />
           </span>
           <span className="gv-switch-menu">
-            <ToolMenu label="What of it the view shows" text={chosen} width={160} entries={choices.map((choice) => ({ label: choice.label, current: choice.label === chosen, onClick: () => choose(choice.kind) }))} />
+            <ToolMenu
+              label="What of it the view shows"
+              text={chosen}
+              width={160}
+              entries={choices.map((choice) => ({
+                label: choice.label,
+                current: choice.label === chosen,
+                onClick: () => choose(choice.kind),
+              }))}
+            />
           </span>
         </>
       )}
       <span className="gv-tools">
         <PaneToolsPlace pane={props.api.id} />
-        <ToolButton label={isMaximized ? 'Back to the views' : 'Maximise it'} pressed={isMaximized || undefined} onClick={() => (isMaximized ? props.api.exitMaximized() : props.api.maximize())}>
+        <ToolButton
+          label={isMaximized ? 'Back to the views' : 'Maximise it'}
+          pressed={isMaximized || undefined}
+          onClick={() => (isMaximized ? props.api.exitMaximized() : props.api.maximize())}
+        >
           <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
-            <path d={isMaximized ? 'M13.5 2.5L9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M3 9.5h3.5V13' : 'M9.5 6.5l4-4M10 2.5h3.5V6M6.5 9.5l-4 4M2.5 10v3.5H6'} />
+            <path
+              d={
+                isMaximized
+                  ? 'M13.5 2.5L9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M3 9.5h3.5V13'
+                  : 'M9.5 6.5l4-4M10 2.5h3.5V6M6.5 9.5l-4 4M2.5 10v3.5H6'
+              }
+            />
           </svg>
         </ToolButton>
         <ToolButton label="Close it" onClick={() => props.api.close()}>
@@ -454,7 +684,9 @@ function ViewBody(props: IDockviewPanelProps<{ view: ViewKind }>) {
   const kind = shownKind(props.params.view, data.seenBy);
   return (
     <PaneScope pane={props.api.id}>
-      <div className="gv-body">{data.galaxy && <ViewContent kind={kind} data={data} galaxy={data.galaxy} />}</div>
+      <div className="gv-body">
+        {data.galaxy && <ViewContent kind={kind} data={data} galaxy={data.galaxy} />}
+      </div>
     </PaneScope>
   );
 }
@@ -464,10 +696,21 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
   const massColours = coloursOf(data.mass);
   // (a galaxy without components, of mass alone, emits no light: its
   // curves only)
-  if (componentsOf(galaxy).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass') return <p className="gv-note">No components, no light</p>;
+  if (componentsOf(galaxy).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass')
+    return <p className="gv-note">No components, no light</p>;
   switch (kind.kind) {
     case 'seen':
-      return data.seenBy && <SeenView project={data.project} galaxy={galaxy} properties={data.properties} observation={data.seenBy} render={data.render} />;
+      return (
+        data.seenBy && (
+          <SeenView
+            project={data.project}
+            galaxy={galaxy}
+            properties={data.properties}
+            observation={data.seenBy}
+            render={data.render}
+          />
+        )
+      );
     case 'map':
       if (kind.orientation === 'edge-on' && data.flat) return <p className="gv-note">{FLAT}</p>;
       return (
@@ -485,11 +728,26 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
       );
     case 'profiles':
       if (data.error) return <ViewError message={data.error.message} />;
-      return <Profiles render={data.render} quantity={kind.quantity} options={galaxy} colours={colours} massColours={massColours} rings={data.rings} />;
+      return (
+        <Profiles
+          render={data.render}
+          quantity={kind.quantity}
+          options={galaxy}
+          colours={colours}
+          massColours={massColours}
+          rings={data.rings}
+        />
+      );
     case 'mass':
       if (data.error) return <ViewError message={data.error.message} />;
       return data.render ? (
-        <CurvePlot curves={massCurves(data.render, colours, massColours)} radius={data.render.curves.radius ?? []} rings={data.rings} unit="km/s" empty="No mass" />
+        <CurvePlot
+          curves={massCurves(data.render, colours, massColours)}
+          radius={data.render.curves.radius ?? []}
+          rings={data.rings}
+          unit="km/s"
+          empty="No mass"
+        />
       ) : (
         <div className="gx-map-wait" />
       );
@@ -510,7 +768,15 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
 // position angle, see Placement); on the major axis, with its rotation
 // projected on the line of sight over it (see Rotation), as the fit
 // board draws it
-function PVView({ data, galaxy, axis }: { data: ViewsData; galaxy: Options; axis: 'major' | 'minor' }) {
+function PVView({
+  data,
+  galaxy,
+  axis,
+}: {
+  data: ViewsData;
+  galaxy: Options;
+  axis: 'major' | 'minor';
+}) {
   const cube = useGalaxyCube(data.project, galaxy, data.properties, 'sky', 128);
   const pa = (cube.data?.placement.posa ?? 0) + (axis === 'minor' ? 90 : 0);
   // (through the middle of the cube, which is about the galaxy)
@@ -519,7 +785,9 @@ function PVView({ data, galaxy, axis }: { data: ViewsData; galaxy: Options; axis
   if (error) return <ViewError message={error.message} />;
   if (!pv.data) return <div className="gx-map-wait" />;
   const rotation = axis === 'major' ? cube.data?.rotation : null;
-  const model = rotation ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] })) : null;
+  const model = rotation
+    ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] }))
+    : null;
   return <PVPlot pv={pv.data} model={model} scale={data.scale} />;
 }
 
@@ -527,7 +795,16 @@ const ORIGIN: [number, number] = [0, 0];
 
 function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {
   const volume = useGalaxyVolume(data.project, galaxy, data.properties, 96);
-  return <Slices volume={volume.data} error={volume.error} scale={data.scale} zoom={data.zoomOf('face-on')} centre={data.render?.centre ?? ORIGIN} kpcPerArcsec={data.kpcPerArcsec} />;
+  return (
+    <Slices
+      volume={volume.data}
+      error={volume.error}
+      scale={data.scale}
+      zoom={data.zoomOf('face-on')}
+      centre={data.render?.centre ?? ORIGIN}
+      kpcPerArcsec={data.kpcPerArcsec}
+    />
+  );
 }
 
 function Volume3DView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {
@@ -537,7 +814,15 @@ function Volume3DView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {
 
 // An extra output of the library: a map (of an image, or of a cube along
 // its depth, summed), or a curve
-function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; extra: { name: string; ids: Record<string, string> } }) {
+function ExtraView({
+  data,
+  galaxy,
+  extra,
+}: {
+  data: ViewsData;
+  galaxy: Options;
+  extra: { name: string; ids: Record<string, string> };
+}) {
   const rendered = useGalaxyExtra(data.project, galaxy, data.properties, extra, 'sky', 128);
   const shown = useMemo(() => {
     const e = rendered.data;
@@ -549,19 +834,52 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
       // (a cube with a depth axis: summed along it, as seen)
       const nz = e.shape[0];
       values = new Float32Array(nx * ny);
-      for (let z = 0; z < nz; z++) for (let i = 0; i < nx * ny; i++) values[i] += Number.isFinite(e.values[z * nx * ny + i]) ? e.values[z * nx * ny + i] : 0;
+      for (let z = 0; z < nz; z++)
+        for (let i = 0; i < nx * ny; i++)
+          values[i] += Number.isFinite(e.values[z * nx * ny + i]) ? e.values[z * nx * ny + i] : 0;
     }
     let low = Infinity;
     let high = -Infinity;
-    for (const v of values) if (Number.isFinite(v)) [low, high] = [Math.min(low, v), Math.max(high, v)];
-    return { kind: 'map' as const, values, nx, ny, range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number], unit: unitText(e.unit), frame: frameAbout(e.centre, e.step, [nx, ny]) };
+    for (const v of values)
+      if (Number.isFinite(v)) [low, high] = [Math.min(low, v), Math.max(high, v)];
+    return {
+      kind: 'map' as const,
+      values,
+      nx,
+      ny,
+      range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number],
+      unit: unitText(e.unit),
+      frame: frameAbout(e.centre, e.step, [nx, ny]),
+    };
   }, [rendered.data]);
   if (rendered.error) return <ViewError message={rendered.error.message} />;
   if (!shown) return <div className="gx-map-wait" />;
   if (shown.kind === 'curve') {
-    return <CurvePlot curves={[{ name: 'extra', label: rendered.data?.title ?? '', colour: 'accent', values: shown.values }]} radius={shown.values.map((_, i) => i)} unit={unitText(rendered.data?.unit)} empty="No values" across={ELEMENTS} />;
+    return (
+      <CurvePlot
+        curves={[
+          {
+            name: 'extra',
+            label: rendered.data?.title ?? '',
+            colour: 'accent',
+            values: shown.values,
+          },
+        ]}
+        radius={shown.values.map((_, i) => i)}
+        unit={unitText(rendered.data?.unit)}
+        empty="No values"
+        across={ELEMENTS}
+      />
+    );
   }
-  return <ExtraMap map={shown} name={extra.name} title={rendered.data?.title ?? extra.name} data={data} />;
+  return (
+    <ExtraMap
+      map={shown}
+      name={extra.name}
+      title={rendered.data?.title ?? extra.name}
+      data={data}
+    />
+  );
 }
 
 // (an output of one axis, e.g. of a value per ring, along its elements)
@@ -576,7 +894,17 @@ interface MapOfExtra {
   frame: SkyFrame;
 }
 
-function ExtraMap({ map, name, title, data }: { map: MapOfExtra; name: string; title: string; data: ViewsData }) {
+function ExtraMap({
+  map,
+  name,
+  title,
+  data,
+}: {
+  map: MapOfExtra;
+  name: string;
+  title: string;
+  data: ViewsData;
+}) {
   const look = useMapLook([map.ny, map.nx], map.frame, undefined, data.zoomOf('sky'));
   return (
     <div className="gx-render">

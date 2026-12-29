@@ -41,7 +41,11 @@ export function useRefused(): readonly Refused[] {
 
 // Counts the number typed in a box while it is refused (message: why;
 // null: it is not)
-export function useRefusal(label: string, message: string | null, element: RefObject<HTMLElement | null>) {
+export function useRefusal(
+  label: string,
+  message: string | null,
+  element: RefObject<HTMLElement | null>,
+) {
   useLayoutEffect(() => {
     if (message === null) return;
     const own: Refused = { label, message, element };

@@ -17,7 +17,17 @@ import { hasError } from '../../components/Problems';
 import { DatasetThumbnail } from '../../components/Thumbnail';
 import { unitText } from '../../components/units';
 import { Cut } from '../../components/ui/cut';
-import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockRow,
+  BlockTable,
+  NoValue,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { useDatasetProblems, useDatasetTitle, useKindInfo, useResolved } from './hooks';
 import { draftOfDataset, isReading, kindOfType, NO_DRAFT, slotTitle } from './model';
@@ -47,51 +57,103 @@ export function DatasetsOverview() {
   if (project === null) return null;
   return (
     <section className="screen">
-      <BlockTable id="datasets" columns={COLUMNS} names={info?.pieces.datasets ?? []} none="No datasets yet">
-        {(row) => <DatasetRow project={project} modified={info?.modified.datasets?.[row.name] ?? null} {...row} />}
+      <BlockTable
+        id="datasets"
+        columns={COLUMNS}
+        names={info?.pieces.datasets ?? []}
+        none="No datasets yet"
+      >
+        {(row) => (
+          <DatasetRow
+            project={project}
+            modified={info?.modified.datasets?.[row.name] ?? null}
+            {...row}
+          />
+        )}
       </BlockTable>
     </section>
   );
 }
 
 // (modified: when its file last changed, ISO 8601; null: not known)
-function DatasetRow({ project, name, modified, focus, onValues }: { project: string; modified: string | null } & TableRow) {
-  const options = usePiece(useBlockPath(project, 'datasets', name)).data as Record<string, unknown> | undefined;
+function DatasetRow({
+  project,
+  name,
+  modified,
+  focus,
+  onValues,
+}: { project: string; modified: string | null } & TableRow) {
+  const options = usePiece(useBlockPath(project, 'datasets', name)).data as
+    Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
-  const draft = useMemo(() => (info && options ? draftOfDataset(info, options, project) : NO_DRAFT), [info, options, project]);
+  const draft = useMemo(
+    () => (info && options ? draftOfDataset(info, options, project) : NO_DRAFT),
+    [info, options, project],
+  );
   const resolved = useResolved(kind ?? 'cube', draft);
   // (of a dataset of several maps, the first)
   const [key, item] = Object.entries(draft.items)[0] ?? [];
   const array = key === undefined ? undefined : resolved.arrays[key]?.found.data;
   const maps = kind === 'moments' ? Object.keys(draft.items).length : null;
   // (of a kind with no screen, nothing is read)
-  const reading = options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
+  const reading =
+    options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
   const none = <NoValue reading={reading} />;
   const preparation = usePreparation(item?.files.data?.file ?? null);
-  const problems = useDatasetProblems(project, resolved, info !== undefined && !isReading(resolved));
+  const problems = useDatasetProblems(
+    project,
+    resolved,
+    info !== undefined && !isReading(resolved),
+  );
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
   const units = resolved.slots.flatMap((slot) => {
-    const unit = unitText(draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit);
+    const unit = unitText(
+      draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit,
+    );
     return unit ? [{ map: slotTitle(slot), unit }] : [];
   });
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
   // (what the row sorts by)
   const kindTitle = useDatasetTitle(options?.type);
   const unit = perMap ? 'per map' : (units[0]?.unit ?? null);
-  const [pixels, pixelSize, channelCount, beamSize] = array ? [array.shape[0] * array.shape[1], pixelSide(array), kind === 'cube' ? array.shape[2] : null, beamSide(array)] : [null, null, null, null];
+  const [pixels, pixelSize, channelCount, beamSize] = array
+    ? [
+        array.shape[0] * array.shape[1],
+        pixelSide(array),
+        kind === 'cube' ? array.shape[2] : null,
+        beamSide(array),
+      ]
+    : [null, null, null, null];
   const prepared = preparation.isLoading ? null : preparation.data ? 'yes' : 'no';
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
-    () => ({ name, kind: kindTitle, pixels, pixelSize, channels: channelCount, beam: beamSize, unit, prepared, modified: time }),
+    () => ({
+      name,
+      kind: kindTitle,
+      pixels,
+      pixelSize,
+      channels: channelCount,
+      beam: beamSize,
+      unit,
+      prepared,
+      modified: time,
+    }),
     [name, kindTitle, pixels, pixelSize, channelCount, beamSize, unit, prepared, time],
   );
   useReportRow(name, row, onValues);
   // (one with an error has no picture)
   const pictured = array && !hasError(problems) ? name : null;
   return (
-    <BlockRow project={project} folder="datasets" name={name} focus={focus} problems={problems} picture={<DatasetThumbnail project={project} dataset={pictured} label={name} size={26} />}>
+    <BlockRow
+      project={project}
+      folder="datasets"
+      name={name}
+      focus={focus}
+      problems={problems}
+      picture={<DatasetThumbnail project={project} dataset={pictured} label={name} size={26} />}
+    >
       <td>
         {kindTitle ?? none}
         {maps !== null && `, ${maps}`}
@@ -144,7 +206,9 @@ function pixelSizeText(step: number[]): string {
 // spectral axis as velocities; none while it cannot)
 function channels(array: ArrayInfo): string {
   const width = array.step?.[2];
-  return width === undefined ? `${array.shape[2]}` : `${array.shape[2]} × ${significant(Math.abs(width), 3)} km/s`;
+  return width === undefined
+    ? `${array.shape[2]}`
+    : `${array.shape[2]} × ${significant(Math.abs(width), 3)} km/s`;
 }
 
 // The beam of the data (FWHM, arcsec): its axes, or that it changes from

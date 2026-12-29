@@ -50,21 +50,33 @@ export function DraftFoot({
   const problems = useProblemList();
   const errors = problems.filter(({ problem }) => problem.severity === 'error');
   const lacks = lackOf(setup);
-  const change = shared !== null && shared.changed.length > 0 ? `Changed since ${shared.since}` : null;
+  const change =
+    shared !== null && shared.changed.length > 0 ? `Changed since ${shared.since}` : null;
   const reason = failed ?? errors[0]?.problem.message ?? lacks ?? change ?? refusal;
   const chi2 = useSetupStartChi2(path, setup);
   const last = useLastResult(project, name, path);
-  const starts = chi2 === null ? '' : `Starts at χ²ᵣ ${significant(chi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
+  const starts =
+    chi2 === null
+      ? ''
+      : `Starts at χ²ᵣ ${significant(chi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
   return (
     <>
       <div className="fit-state">
         {params.length > 0 && <span>{countsText(params)}</span>}
         {errors.length > 0 ? (
-          <button type="button" data-state="failed" title={reason ?? undefined} onClick={errors[0].lead}>
+          <button
+            type="button"
+            data-state="failed"
+            title={reason ?? undefined}
+            onClick={errors[0].lead}
+          >
             {errors.length} {errors.length === 1 ? 'error' : 'errors'}
           </button>
         ) : reason !== null ? (
-          <span data-state={failed !== null ? 'failed' : 'warned'} title={reason === change ? `${reason}: ${shared!.changed.join(', ')}` : reason}>
+          <span
+            data-state={failed !== null ? 'failed' : 'warned'}
+            title={reason === change ? `${reason}: ${shared!.changed.join(', ')}` : reason}
+          >
             {reason}
           </span>
         ) : (
@@ -73,7 +85,12 @@ export function DraftFoot({
       </div>
       <span className="fit-foot-end">
         <DeviceMenu setup={setup} onChange={onDriver} />
-        <Button kind="primary" disabled={reason !== null || isPending || isStarting} title={reason ?? undefined} onClick={onRun}>
+        <Button
+          kind="primary"
+          disabled={reason !== null || isPending || isStarting}
+          title={reason ?? undefined}
+          onClick={onRun}
+        >
           Run
         </Button>
       </span>
@@ -92,7 +109,11 @@ function lackOf(setup: Options): string | null {
 
 // The last run of a fit that has a result, and the reduced χ² of its best
 // fit (null: no run has one)
-function useLastResult(project: string, name: string, path: string): { name: string; chi2: number } | null {
+function useLastResult(
+  project: string,
+  name: string,
+  path: string,
+): { name: string; chi2: number } | null {
   const entries = useFitRuns(project, name, path);
   const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
   const i = results.findLastIndex((result) => result?.chi2 != null);

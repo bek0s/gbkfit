@@ -21,7 +21,13 @@ function zOf(z: number | undefined): string {
   return z === undefined ? '?' : significant(z, 6);
 }
 
-export function LightPath({ lens, source }: { lens: number | undefined; source: number | undefined }) {
+export function LightPath({
+  lens,
+  source,
+}: {
+  lens: number | undefined;
+  source: number | undefined;
+}) {
   const width = 360;
   const x0 = 12;
   const far = distance(Math.max(source ?? 2, (lens ?? 0.5) + 0.2));
@@ -31,7 +37,12 @@ export function LightPath({ lens, source }: { lens: number | undefined; source: 
   // (its name clear of the others)
   const name = Math.max(x0 + 34, Math.min(xs - 48, xl));
   return (
-    <svg className="lp-path" viewBox={`0 0 ${width} 50`} role="img" aria-label={`The path of the light: you, the lens at z ${zOf(lens)}, the source at z ${zOf(source)}`}>
+    <svg
+      className="lp-path"
+      viewBox={`0 0 ${width} 50`}
+      role="img"
+      aria-label={`The path of the light: you, the lens at z ${zOf(lens)}, the source at z ${zOf(source)}`}
+    >
       <title>{`The lens at z ${zOf(lens)}, the source at z ${zOf(source)}`}</title>
       <line className="lp-path-axis" x1={x0} y1={18} x2={xs} y2={18} />
       <path className="lp-path-ray" d={`M${x0} 18 Q ${xl} -4 ${xs} 18`} />
@@ -39,9 +50,15 @@ export function LightPath({ lens, source }: { lens: number | undefined; source: 
       <circle cx={x0} cy={18} r={4} className="lp-path-you" />
       <ellipse cx={xl} cy={18} rx={4} ry={10} className="lp-path-lens" />
       <circle cx={xs} cy={18} r={5} className="lp-path-source" />
-      <text className="lp-path-label" x={x0 - 8} y={48} textAnchor="start">you</text>
-      <text className="lp-path-label" x={name} y={48} textAnchor="middle">lens</text>
-      <text className="lp-path-label" x={xs + 8} y={48} textAnchor="end">source</text>
+      <text className="lp-path-label" x={x0 - 8} y={48} textAnchor="start">
+        you
+      </text>
+      <text className="lp-path-label" x={name} y={48} textAnchor="middle">
+        lens
+      </text>
+      <text className="lp-path-label" x={xs + 8} y={48} textAnchor="end">
+        source
+      </text>
     </svg>
   );
 }

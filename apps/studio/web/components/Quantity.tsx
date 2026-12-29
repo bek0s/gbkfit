@@ -12,23 +12,47 @@ import { unitText } from './units';
 // what sets each. The unit picked while there is no number is that of the
 // number typed next; before any is picked, the first of those preferred
 // that it takes, else the first that it takes.
-export function useQuantity(text: string | undefined, kinds: Record<string, string[]>, onChange: (text: string | undefined) => void, preferred: string[] = []) {
+export function useQuantity(
+  text: string | undefined,
+  kinds: Record<string, string[]>,
+  onChange: (text: string | undefined) => void,
+  preferred: string[] = [],
+) {
   const [picked, setPicked] = useState<string | null>(null);
   const [number, given] = splitQuantity(text ?? '');
   const units = Object.values(kinds).flat();
   const squash = (unit: string) => unit.replace(/\s+/g, '');
-  const unit = given || picked || units.find((each) => preferred.some((p) => squash(p) === squash(each))) || units[0] || '';
+  const unit =
+    given ||
+    picked ||
+    units.find((each) => preferred.some((p) => squash(p) === squash(each))) ||
+    units[0] ||
+    '';
   return {
     number: number === '' ? undefined : Number(number),
     unit,
-    setNumber: (next: number | undefined) => onChange(next === undefined ? undefined : `${next} ${unit}`.trim()),
+    setNumber: (next: number | undefined) =>
+      onChange(next === undefined ? undefined : `${next} ${unit}`.trim()),
     setUnit: (next: string) => (number === '' ? setPicked(next) : onChange(`${number} ${next}`)),
   };
 }
 
-export function UnitMenu({ label, unit, kinds, onChange }: { label: string; unit: string; kinds: Record<string, string[]>; onChange: (unit: string) => void }) {
+export function UnitMenu({
+  label,
+  unit,
+  kinds,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  kinds: Record<string, string[]>;
+  onChange: (unit: string) => void;
+}) {
   const [typing, setTyping] = useState(false);
-  if (typing) return <UnitField label={label} unit={unit} onChange={onChange} onDone={() => setTyping(false)} />;
+  if (typing)
+    return (
+      <UnitField label={label} unit={unit} onChange={onChange} onDone={() => setTyping(false)} />
+    );
   return (
     <DropMenu
       label={label}
@@ -36,7 +60,14 @@ export function UnitMenu({ label, unit, kinds, onChange }: { label: string; unit
       // (its last entry gives the focus to the field that takes its place)
       returnFocus={false}
       entries={[
-        ...Object.entries(kinds).flatMap(([kind, units]) => [{ section: kind }, ...units.map((each) => ({ label: unitText(each), current: each === unit, onClick: () => onChange(each) }))]),
+        ...Object.entries(kinds).flatMap(([kind, units]) => [
+          { section: kind },
+          ...units.map((each) => ({
+            label: unitText(each),
+            current: each === unit,
+            onClick: () => onChange(each),
+          })),
+        ]),
         { line: true },
         { label: 'Other…', onClick: () => setTyping(true) },
       ]}
@@ -51,7 +82,17 @@ export function UnitMenu({ label, unit, kinds, onChange }: { label: string; unit
 }
 
 // A unit, typed: set as it is entered or left; Escape: as it was
-function UnitField({ label, unit, onChange, onDone }: { label: string; unit: string; onChange: (unit: string) => void; onDone: () => void }) {
+function UnitField({
+  label,
+  unit,
+  onChange,
+  onDone,
+}: {
+  label: string;
+  unit: string;
+  onChange: (unit: string) => void;
+  onDone: () => void;
+}) {
   const [text, setText] = useState(unit);
   return (
     <input

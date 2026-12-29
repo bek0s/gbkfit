@@ -46,7 +46,10 @@ export function ValuesRow({
   onValues: (values: number[], gesture: string) => void;
   onText: (expression: string) => void;
 }) {
-  const values = elementValues(given.length ? given : [param.default ?? sliderReach(param, field).min], param.size);
+  const values = elementValues(
+    given.length ? given : [param.default ?? sliderReach(param, field).min],
+    param.size,
+  );
   // (the graph and the slider reach as far as the values do, or as the
   // slider of one value would)
   const largest = values.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
@@ -57,12 +60,26 @@ export function ValuesRow({
   const unit = unitText(param.unit);
   const uniform = values.every((v) => v === values[0]);
   const atDefault = uniform && values[0] === param.default;
-  const box = { valid: (v: number) => isValid(v, param), allowed: rangeText(param.range), settled: true };
+  const box = {
+    valid: (v: number) => isValid(v, param),
+    allowed: rangeText(param.range),
+    settled: true,
+  };
   const setAll = (value: number) => {
     const v = settled(value, param);
     if (v !== null) onValues(Array(param.size).fill(v), param.name);
   };
-  const boxOfAll = <NumberInput {...box} value={uniform ? values[0] : undefined} placeholder="mixed" label={`${param.title ?? param.name}: ${all.toLowerCase()}`} onChange={setAll} onText={onText} onDone={again} />;
+  const boxOfAll = (
+    <NumberInput
+      {...box}
+      value={uniform ? values[0] : undefined}
+      placeholder="mixed"
+      label={`${param.title ?? param.name}: ${all.toLowerCase()}`}
+      onChange={setAll}
+      onText={onText}
+      onDone={again}
+    />
+  );
   const paste = (_: number, pasted: (number | undefined)[]) => {
     const wrong = pasted.find((v) => v !== undefined && !isValid(v, param));
     if (wrong !== undefined) return `${readable(wrong, 5)}: it can be ${box.allowed}`;
@@ -76,28 +93,62 @@ export function ValuesRow({
     <>
       <Row
         title={title}
-        titleProps={{ title: [param.desc, `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`].filter(Boolean).join('\n') }}
+        titleProps={{
+          title: [
+            param.desc,
+            `${param.name}, ${radii ? 'a value per ring' : `${param.size} values`}`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        }}
         unit={unit}
         sub={note}
         open={open}
         onOpen={onOpen}
         current={current}
         box={boxOfAll}
-        beside={<SmallCurve values={values} places={radii} reach={reach} title={`${param.size} ${radii ? 'rings' : 'values'}, ${readable(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`} />}
+        beside={
+          <SmallCurve
+            values={values}
+            places={radii}
+            reach={reach}
+            title={`${param.size} ${radii ? 'rings' : 'values'}, ${readable(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`}
+          />
+        }
       />
       {open && (
         <PasteColumns size={param.size} radii={radii} onPaste={paste}>
           <div className="gm-values">
-            {param.size <= MOST_POINTS && <Graph param={param} values={values} radii={radii} reach={reach} unit={unit} onValues={(next) => onValues(next, `${param.name}/graph`)} />}
+            {param.size <= MOST_POINTS && (
+              <Graph
+                param={param}
+                values={values}
+                radii={radii}
+                reach={reach}
+                unit={unit}
+                onValues={(next) => onValues(next, `${param.name}/graph`)}
+              />
+            )}
             <Row
               data-line={0}
               title={all}
               box={boxOfAll}
               beside={
                 <>
-                  <Track at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)} label={all} onAt={(at) => setAll(valueIn(reach, at))} />
+                  <Track
+                    at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)}
+                    label={all}
+                    onAt={(at) => setAll(valueIn(reach, at))}
+                  />
                   {param.default !== null && (
-                    <button type="button" className="sh-icon" title={`Back to ${readable(param.default, 4)}`} aria-label={`${all}: back to ${readable(param.default, 4)}`} disabled={atDefault} onClick={() => setAll(param.default!)}>
+                    <button
+                      type="button"
+                      className="sh-icon"
+                      title={`Back to ${readable(param.default, 4)}`}
+                      aria-label={`${all}: back to ${readable(param.default, 4)}`}
+                      disabled={atDefault}
+                      onClick={() => setAll(param.default!)}
+                    >
                       ↺
                     </button>
                   )}
@@ -107,7 +158,16 @@ export function ValuesRow({
             <ValuesTable
               size={param.size}
               radii={radii}
-              cells={(i) => <NumberInput {...box} value={values[i]} label={`${param.name}: ${radii ? `at ${radii[i]}″` : `value ${i + 1}`}`} onChange={(v) => onValues(values.with(i, settled(v, param) ?? v), `${param.name}/${i}`)} />}
+              cells={(i) => (
+                <NumberInput
+                  {...box}
+                  value={values[i]}
+                  label={`${param.name}: ${radii ? `at ${radii[i]}″` : `value ${i + 1}`}`}
+                  onChange={(v) =>
+                    onValues(values.with(i, settled(v, param) ?? v), `${param.name}/${i}`)
+                  }
+                />
+              )}
             />
           </div>
         </PasteColumns>
@@ -125,15 +185,32 @@ function placesOf(values: number[], radii: number[] | null): number[] {
 }
 
 // The values as a small curve, in the place of a slider
-function SmallCurve({ values, places: radii, reach: [low, high], title }: { values: number[]; places: number[] | null; reach: [number, number]; title: string }) {
+function SmallCurve({
+  values,
+  places: radii,
+  reach: [low, high],
+  title,
+}: {
+  values: number[];
+  places: number[] | null;
+  reach: [number, number];
+  title: string;
+}) {
   const [width, height, edge] = [90, 18, 3];
   const x = placesOf(values, radii).map((at) => edge + at * (width - 2 * edge));
-  const y = values.map((v) => height - edge - ((v - low) / (high - low || 1)) * (height - 2 * edge));
+  const y = values.map(
+    (v) => height - edge - ((v - low) / (high - low || 1)) * (height - 2 * edge),
+  );
   return (
     <span className="gm-small-curve" title={title}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <path d={`M${x.map((at, i) => `${at.toFixed(1)},${y[i].toFixed(1)}`).join('L')}`} />
-        {values.length <= MOST_POINTS && <path className="gm-small-points" d={x.map((at, i) => `M${at.toFixed(1)},${y[i].toFixed(1)}h0`).join('')} />}
+        {values.length <= MOST_POINTS && (
+          <path
+            className="gm-small-points"
+            d={x.map((at, i) => `M${at.toFixed(1)},${y[i].toFixed(1)}h0`).join('')}
+          />
+        )}
       </svg>
     </span>
   );
@@ -147,7 +224,21 @@ const HEIGHT = 136;
 // The graph of the values (at the radii of their rings; else in their
 // order), over the values that it reaches: a point per value, dragged up
 // and down; a drag across draws them. Under it, the value pointed at.
-function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { param: Param; values: number[]; radii: number[] | null; reach: [number, number]; unit: string; onValues: (values: number[]) => void }) {
+function Graph({
+  param,
+  values,
+  radii,
+  reach: [low, high],
+  unit,
+  onValues,
+}: {
+  param: Param;
+  values: number[];
+  radii: number[] | null;
+  reach: [number, number];
+  unit: string;
+  onValues: (values: number[]) => void;
+}) {
   const { ref, width } = useElementSize();
   const [hover, setHover] = useState<number | null>(null);
   const drawing = useRef<{ last: number; values: number[] } | null>(null);
@@ -161,7 +252,8 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
     const dragged = snap(high - at * (high - low), [low, high]);
     return isValid(dragged, param) ? dragged : value;
   };
-  const nearestTo = (px: number) => x.reduce((best, at, i) => (Math.abs(at - px) < Math.abs(x[best] - px) ? i : best), 0);
+  const nearestTo = (px: number) =>
+    x.reduce((best, at, i) => (Math.abs(at - px) < Math.abs(x[best] - px) ? i : best), 0);
   const pointer = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top] as const;
@@ -186,7 +278,8 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
     // (the values passed over since the last move: on the line from the
     // last to this one)
     const [from, before] = [draw.last, next[draw.last]];
-    for (let j = Math.min(from, i); j <= Math.max(from, i); j++) next[j] = from === i ? v : before + ((v - before) * (j - from)) / (i - from);
+    for (let j = Math.min(from, i); j <= Math.max(from, i); j++)
+      next[j] = from === i ? v : before + ((v - before) * (j - from)) / (i - from);
     drawing.current = { last: i, values: next };
     onValues(next);
   };
@@ -198,7 +291,15 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
   return (
     <div className="gm-graph" ref={ref} title="Drag a point, or draw across them">
       {width > 0 && (
-        <svg width={width} height={HEIGHT} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={() => drawing.current === null && setHover(null)}>
+        <svg
+          width={width}
+          height={HEIGHT}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onPointerLeave={() => drawing.current === null && setHover(null)}
+        >
           <rect x={ROOM.left} y={ROOM.top} width={wide} height={tall} />
           {ticks(low, high, 4).map((v) => (
             <text key={v} x={ROOM.left - 6} y={y(v)} dominantBaseline="central" textAnchor="end">
@@ -206,19 +307,37 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
             </text>
           ))}
           {across.map((at) => (
-            <text key={at} x={ROOM.left + ((at - first) / (last - first || 1)) * wide} y={HEIGHT - 4} textAnchor="middle">
+            <text
+              key={at}
+              x={ROOM.left + ((at - first) / (last - first || 1)) * wide}
+              y={HEIGHT - 4}
+              textAnchor="middle"
+            >
               {significant(at, 4)}
               {radii && '″'}
             </text>
           ))}
-          {low < 0 && high > 0 && <line x1={ROOM.left} x2={width - ROOM.right} y1={y(0)} y2={y(0)} />}
-          <path d={`M${x.map((at, i) => `${at.toFixed(1)},${y(values[i]).toFixed(1)}`).join('L')}`} />
+          {low < 0 && high > 0 && (
+            <line x1={ROOM.left} x2={width - ROOM.right} y1={y(0)} y2={y(0)} />
+          )}
+          <path
+            d={`M${x.map((at, i) => `${at.toFixed(1)},${y(values[i]).toFixed(1)}`).join('L')}`}
+          />
           {x.map((at, i) => (
-            <circle key={i} data-on={hover === i || undefined} cx={at} cy={y(values[i])} r={hover === i ? 5 : 3.5} />
+            <circle
+              key={i}
+              data-on={hover === i || undefined}
+              cx={at}
+              cy={y(values[i])}
+              r={hover === i ? 5 : 3.5}
+            />
           ))}
         </svg>
       )}
-      <p>{hover !== null && `${radii ? `Ring at ${significant(radii[hover], 4)}″` : `Value ${hover + 1}`}: ${readable(values[hover], 4)}${unit.length > 1 ? ' ' : ''}${unit}`}</p>
+      <p>
+        {hover !== null &&
+          `${radii ? `Ring at ${significant(radii[hover], 4)}″` : `Value ${hover + 1}`}: ${readable(values[hover], 4)}${unit.length > 1 ? ' ' : ''}${unit}`}
+      </p>
     </div>
   );
 }

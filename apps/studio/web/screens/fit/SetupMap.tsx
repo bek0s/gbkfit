@@ -24,7 +24,15 @@ interface Link {
   dashed?: boolean;
 }
 
-export function SetupMap({ project, setup, defs }: { project: string; setup: Options; defs: Defs | undefined }) {
+export function SetupMap({
+  project,
+  setup,
+  defs,
+}: {
+  project: string;
+  setup: Options;
+  defs: Defs | undefined;
+}) {
   const { go } = useStudio();
   const galaxyItems = itemsOf(setup, 'galaxies');
   const lensItems = itemsOf(setup, 'lenses');
@@ -32,9 +40,13 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
   const galaxies = useItemOptions(project, setup, 'galaxies');
   const lenses = useItemOptions(project, setup, 'lenses');
   const observations = useItemOptions(project, setup, 'observations');
-  const titleOf = (family: string, type: unknown) => (typeof type === 'string' ? inSentence(titled(defs, family, type).label) : '');
+  const titleOf = (family: string, type: unknown) =>
+    typeof type === 'string' ? inSentence(titled(defs, family, type).label) : '';
   // (the name of each galaxy in the fit, for what the observations see)
-  const galaxyNames = galaxyItems.map((item, g) => item.name ?? (typeof galaxies[g]?.name === 'string' ? (galaxies[g]!.name as string) : null));
+  const galaxyNames = galaxyItems.map(
+    (item, g) =>
+      item.name ?? (typeof galaxies[g]?.name === 'string' ? (galaxies[g]!.name as string) : null),
+  );
 
   const links: Link[] = [];
   observationItems.forEach((_, o) => {
@@ -44,17 +56,31 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
       // (what it sees of each galaxy: the galaxy whole, or components)
       const of = new Map<number, string[] | null>();
       for (const name of seen) {
-        const [first, rest] = name.includes('.') ? [name.slice(0, name.indexOf('.')), name.slice(name.indexOf('.') + 1)] : [name, null];
+        const [first, rest] = name.includes('.')
+          ? [name.slice(0, name.indexOf('.')), name.slice(name.indexOf('.') + 1)]
+          : [name, null];
         const whole = galaxyNames.indexOf(first);
         if (whole >= 0 && rest === null) of.set(whole, null);
-        else if (whole >= 0 && rest !== null) of.set(whole, of.get(whole) === null ? null : [...(of.get(whole) ?? []), rest]);
+        else if (whole >= 0 && rest !== null)
+          of.set(whole, of.get(whole) === null ? null : [...(of.get(whole) ?? []), rest]);
         // (a component alone, of one galaxy)
-        else if (galaxyItems.length === 1) of.set(0, of.get(0) === null ? null : [...(of.get(0) ?? []), name]);
+        else if (galaxyItems.length === 1)
+          of.set(0, of.get(0) === null ? null : [...(of.get(0) ?? []), name]);
       }
-      for (const [g, components] of of) links.push({ from: `g${g}`, to: `o${o}`, label: components ? components.join(', ') : undefined });
+      for (const [g, components] of of)
+        links.push({
+          from: `g${g}`,
+          to: `o${o}`,
+          label: components ? components.join(', ') : undefined,
+        });
     }
     lensItems.forEach((__, l) => links.push({ from: `l${l}`, to: `o${o}`, dashed: true }));
-    links.push({ from: `d${o}`, to: `o${o}`, label: datasetOf(setup, o) === null ? undefined : 'fitted to', dashed: datasetOf(setup, o) === null });
+    links.push({
+      from: `d${o}`,
+      to: `o${o}`,
+      label: datasetOf(setup, o) === null ? undefined : 'fitted to',
+      dashed: datasetOf(setup, o) === null,
+    });
   });
 
   const columns: { key: string; title: string; boxes: ReactNode[] }[] = [
@@ -62,7 +88,23 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
       key: 'galaxies',
       title: 'Galaxies',
       boxes: galaxyItems.map((item, g) => (
-        <Box key={g} id={`g${g}`} title={itemLabel(item)} sub={galaxies[g] ? componentsOf(galaxies[g]!).map((c) => (typeof c.name === 'string' ? c.name : titleOf('component', c.type))).join(' · ') : '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'galaxies', name: item.piece! }) : undefined} />
+        <Box
+          key={g}
+          id={`g${g}`}
+          title={itemLabel(item)}
+          sub={
+            galaxies[g]
+              ? componentsOf(galaxies[g]!)
+                  .map((c) => (typeof c.name === 'string' ? c.name : titleOf('component', c.type)))
+                  .join(' · ')
+              : '…'
+          }
+          onOpen={
+            item.piece !== null
+              ? () => go({ kind: 'block', folder: 'galaxies', name: item.piece! })
+              : undefined
+          }
+        />
       )),
     },
     ...(lensItems.length
@@ -71,7 +113,21 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
             key: 'lenses',
             title: 'Lenses',
             boxes: lensItems.map((item, l) => (
-              <Box key={l} id={`l${l}`} title={itemLabel(item)} sub={piecesOf(lenses[l] ?? {}).map((p) => titleOf('lens_piece', p.type)).join(' · ') || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! }) : undefined} />
+              <Box
+                key={l}
+                id={`l${l}`}
+                title={itemLabel(item)}
+                sub={
+                  piecesOf(lenses[l] ?? {})
+                    .map((p) => titleOf('lens_piece', p.type))
+                    .join(' · ') || '…'
+                }
+                onOpen={
+                  item.piece !== null
+                    ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! })
+                    : undefined
+                }
+              />
             )),
           },
         ]
@@ -79,7 +135,19 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
     {
       key: 'observations',
       title: 'Observations',
-      boxes: observationItems.map((item, o) => <Box key={o} id={`o${o}`} title={itemLabel(item)} sub={titleOf('observation', observations[o]?.type) || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'observations', name: item.piece! }) : undefined} />),
+      boxes: observationItems.map((item, o) => (
+        <Box
+          key={o}
+          id={`o${o}`}
+          title={itemLabel(item)}
+          sub={titleOf('observation', observations[o]?.type) || '…'}
+          onOpen={
+            item.piece !== null
+              ? () => go({ kind: 'block', folder: 'observations', name: item.piece! })
+              : undefined
+          }
+        />
+      )),
     },
     {
       key: 'data',
@@ -87,7 +155,13 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
       boxes: observationItems.map((_, o) => {
         const dataset = datasetOf(setup, o);
         return typeof dataset === 'string' ? (
-          <Box key={o} id={`d${o}`} title={dataset} sub="a dataset" onOpen={() => go({ kind: 'block', folder: 'datasets', name: dataset })} />
+          <Box
+            key={o}
+            id={`d${o}`}
+            title={dataset}
+            sub="a dataset"
+            onOpen={() => go({ kind: 'block', folder: 'datasets', name: dataset })}
+          />
         ) : isObject(dataset) ? (
           <Box key={o} id={`d${o}`} title={IN_PLACE} sub="a dataset" />
         ) : (
@@ -110,9 +184,29 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
 }
 
 // A piece of the picture: its name and what it is; a click opens it
-function Box({ id, title, sub, onOpen, none = false }: { id: string; title: string; sub: string; onOpen?: () => void; none?: boolean }) {
+function Box({
+  id,
+  title,
+  sub,
+  onOpen,
+  none = false,
+}: {
+  id: string;
+  title: string;
+  sub: string;
+  onOpen?: () => void;
+  none?: boolean;
+}) {
   return (
-    <button type="button" className="fit-map-box" data-box={id} data-none={none || undefined} disabled={!onOpen} title={onOpen ? `Open ${title}` : undefined} onClick={onOpen}>
+    <button
+      type="button"
+      className="fit-map-box"
+      data-box={id}
+      data-none={none || undefined}
+      disabled={!onOpen}
+      title={onOpen ? `Open ${title}` : undefined}
+      onClick={onOpen}
+    >
       <b>{title}</b>
       <small>{sub}</small>
     </button>
@@ -124,14 +218,17 @@ function Box({ id, title, sub, onOpen, none = false }: { id: string; title: stri
 // the boxes are laid out (and again as they move)
 function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
-  const [paths, setPaths] = useState<{ d: string; label?: string; x: number; y: number; dashed?: boolean }[]>([]);
+  const [paths, setPaths] = useState<
+    { d: string; label?: string; x: number; y: number; dashed?: boolean }[]
+  >([]);
   const key = JSON.stringify(links);
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
     const measure = () => {
       const origin = element.getBoundingClientRect();
-      const boxOf = (id: string) => element.querySelector<HTMLElement>(`[data-box="${id}"]`)?.getBoundingClientRect();
+      const boxOf = (id: string) =>
+        element.querySelector<HTMLElement>(`[data-box="${id}"]`)?.getBoundingClientRect();
       setPaths(
         links.flatMap((link) => {
           const [a, b] = [boxOf(link.from), boxOf(link.to)];
@@ -143,7 +240,15 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
           const y1 = a.top + a.height / 2 - origin.top;
           const y2 = b.top + b.height / 2 - origin.top;
           const mid = (x1 + x2) / 2;
-          return [{ d: `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`, label: link.label, x: mid, y: (y1 + y2) / 2, dashed: link.dashed }];
+          return [
+            {
+              d: `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`,
+              label: link.label,
+              x: mid,
+              y: (y1 + y2) / 2,
+              dashed: link.dashed,
+            },
+          ];
         }),
       );
     };

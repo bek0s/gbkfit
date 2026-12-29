@@ -7,13 +7,23 @@ import { createPortal } from 'react-dom';
 
 type Elements = Record<string, HTMLElement | null>;
 
-const Places = createContext<{ elements: Elements; set: (pane: string, element: HTMLElement | null) => void }>({ elements: {}, set: () => {} });
+const Places = createContext<{
+  elements: Elements;
+  set: (pane: string, element: HTMLElement | null) => void;
+}>({ elements: {}, set: () => {} });
 const Pane = createContext('');
 
 // (of all the panes)
 export function PaneToolsProvider({ children }: { children: ReactNode }) {
   const [elements, setElements] = useState<Elements>({});
-  const value = useMemo(() => ({ elements, set: (pane: string, element: HTMLElement | null) => setElements((was) => ({ ...was, [pane]: element })) }), [elements]);
+  const value = useMemo(
+    () => ({
+      elements,
+      set: (pane: string, element: HTMLElement | null) =>
+        setElements((was) => ({ ...was, [pane]: element })),
+    }),
+    [elements],
+  );
   return <Places.Provider value={value}>{children}</Places.Provider>;
 }
 

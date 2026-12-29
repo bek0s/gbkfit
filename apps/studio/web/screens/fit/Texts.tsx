@@ -5,7 +5,15 @@ import { logLines } from './log';
 import type { FitRun } from './run';
 
 // (none: what shows without the file)
-function TextState({ path, error, none }: { path: string | null; error: Error | null; none: string }) {
+function TextState({
+  path,
+  error,
+  none,
+}: {
+  path: string | null;
+  error: Error | null;
+  none: string;
+}) {
   if (error) return <p className="error">{error.message}</p>;
   return <p className="note">{path === null ? none : 'Reading…'}</p>;
 }
@@ -13,7 +21,8 @@ function TextState({ path, error, none }: { path: string | null; error: Error | 
 export function RecipeText({ run }: { run: FitRun }) {
   const path = run.pathOf('config');
   const text = useFileText(path);
-  if (text.data === undefined) return <TextState path={path} error={text.error} none="No recipe yet" />;
+  if (text.data === undefined)
+    return <TextState path={path} error={text.error} none="No recipe yet" />;
   return <pre className="board-code">{text.data}</pre>;
 }
 

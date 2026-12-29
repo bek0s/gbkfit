@@ -62,12 +62,19 @@ export function Row({
       onClick={
         onOpen &&
         ((event) => {
-          if (!(event.target as HTMLElement).closest('input, button, textarea, .sh-track')) onOpen();
+          if (!(event.target as HTMLElement).closest('input, button, textarea, .sh-track'))
+            onOpen();
         })
       }
     >
       {onOpen && (
-        <button type="button" className="sh-unfold" aria-expanded={open ?? false} aria-label={open ? 'Fold' : 'Unfold'} onClick={onOpen}>
+        <button
+          type="button"
+          className="sh-unfold"
+          aria-expanded={open ?? false}
+          aria-label={open ? 'Fold' : 'Unfold'}
+          onClick={onOpen}
+        >
           <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M6 4l4 4-4 4" />
           </svg>
@@ -91,8 +98,23 @@ export function Row({
 
 // A row that is only read: what it is, and its value as text, from the edge
 // of the boxes
-export function Fact({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
-  return <Row className="sh-fact" title={title} titleProps={{ title: about }} box={<span>{children}</span>} />;
+export function Fact({
+  title,
+  about,
+  children,
+}: {
+  title: string;
+  about?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Row
+      className="sh-fact"
+      title={title}
+      titleProps={{ title: about }}
+      box={<span>{children}</span>}
+    />
+  );
 }
 
 // The characters a number box shows of its value, at most (see fitted)
@@ -163,7 +185,8 @@ export function NumberInput({
   const [refused, setRefused] = useState<{ text: string; value: number | undefined } | null>(null);
   const wrong = refused !== null && refused.value === value ? refused.text : null;
   // (not e.g. a minus alone, on the way to a number)
-  const isText = (text: string) => onText !== undefined && !/^[-+.]*$/.test(text) && Number.isNaN(Number(text));
+  const isText = (text: string) =>
+    onText !== undefined && !/^[-+.]*$/.test(text) && Number.isNaN(Number(text));
   const isRefused = (text: string) => text !== '' && !isText(text) && !valid(Number(text));
   const set = (next: number | undefined) => {
     if (next === undefined) onClear?.();
@@ -177,7 +200,12 @@ export function NumberInput({
   const whole = value === undefined ? '' : String(value);
   const short = value === undefined ? '' : fitted(value, chars);
   const input = useRef<HTMLInputElement>(null);
-  const why = wrong === null ? null : Number.isFinite(Number(wrong)) ? `It can be ${allowed}` : 'Not a number';
+  const why =
+    wrong === null
+      ? null
+      : Number.isFinite(Number(wrong))
+        ? `It can be ${allowed}`
+        : 'Not a number';
   useRefusal(label, why === null ? null : `“${wrong}” · ${why}`, input);
   return (
     <input
@@ -191,7 +219,9 @@ export function NumberInput({
       data-bad={bad || (typing === null && wrong !== null) || undefined}
       data-long={(typing !== null && typing.length > chars) || undefined}
       data-text={(typing !== null && isText(typing.trim())) || undefined}
-      title={why ?? title ?? (Number(short) !== value ? whole : onText && 'A number, or an expression')}
+      title={
+        why ?? title ?? (Number(short) !== value ? whole : onText && 'A number, or an expression')
+      }
       onFocus={(event) => {
         before.current = value;
         flushSync(() => type(wrong ?? whole));
@@ -227,7 +257,11 @@ export function NumberInput({
 // sideways: the span across 200 pixels, rounded (see snap)
 // (a click without a drag stays a click, e.g. of the row it is in; a drag
 // is no click)
-export function useScrub(value: number | undefined, span: [number, number], onChange: (value: number) => void) {
+export function useScrub(
+  value: number | undefined,
+  span: [number, number],
+  onChange: (value: number) => void,
+) {
   const start = useRef<{ x: number; v: number } | null>(null);
   const dragged = useRef(false);
   return {
@@ -293,7 +327,19 @@ const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -
 // A track, its knob at a fraction of it; a drag or a click moves it, and of
 // one with a step (a fraction), the arrow keys too; what else is on it,
 // under its knob
-export function Track({ at, label, step, onAt, children }: { at: number; label?: string; step?: number; onAt: (at: number) => void; children?: ReactNode }) {
+export function Track({
+  at,
+  label,
+  step,
+  onAt,
+  children,
+}: {
+  at: number;
+  label?: string;
+  step?: number;
+  onAt: (at: number) => void;
+  children?: ReactNode;
+}) {
   return (
     <div
       className="sh-track"
@@ -322,16 +368,50 @@ const DESCRIBED = 300;
 // A choice, in the box of a row: what is chosen (faint, e.g. of none),
 // and a menu of the choices: as wide as they are, or as the box, unless
 // it says what they are
-export function ChoiceBox({ label, text, title, entries, width, search, faint, bad, disabled, returnFocus }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean; returnFocus?: boolean }) {
+export function ChoiceBox({
+  label,
+  text,
+  title,
+  entries,
+  width,
+  search,
+  faint,
+  bad,
+  disabled,
+  returnFocus,
+}: {
+  label: string;
+  text: ReactNode;
+  title?: string;
+  entries: MenuEntry[];
+  width?: number;
+  search?: boolean;
+  faint?: boolean;
+  bad?: boolean;
+  disabled?: boolean;
+  returnFocus?: boolean;
+}) {
   return (
     <DropMenu
       label={label}
-      width={width ?? (entries.some((entry) => 'description' in entry && entry.description) ? DESCRIBED : undefined)}
+      width={
+        width ??
+        (entries.some((entry) => 'description' in entry && entry.description)
+          ? DESCRIBED
+          : undefined)
+      }
       search={search}
       returnFocus={returnFocus}
       entries={entries}
       target={
-        <button type="button" className="sh-num sh-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>
+        <button
+          type="button"
+          className="sh-num sh-choice"
+          data-faint={faint || undefined}
+          data-bad={bad || undefined}
+          disabled={disabled}
+          title={title ?? (typeof text === 'string' ? text : undefined)}
+        >
           <span>{text}</span>
           <Caret />
         </button>
@@ -343,7 +423,19 @@ export function ChoiceBox({ label, text, title, entries, width, search, faint, b
 // A list of numbers as typed (e.g. '2 × 2 × 1'): a click selects it, to
 // type another over it; set as it is typed once each of its numbers is
 // valid; none, what no numbers read as
-export function ListInput({ value, label, none = 'none', valid, onChange }: { value: unknown; label: string; none?: string; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
+export function ListInput({
+  value,
+  label,
+  none = 'none',
+  valid,
+  onChange,
+}: {
+  value: unknown;
+  label: string;
+  none?: string;
+  valid: (value: number) => boolean;
+  onChange: (value: unknown) => void;
+}) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
@@ -356,7 +448,10 @@ export function ListInput({ value, label, none = 'none', valid, onChange }: { va
         setTyping(event.target.value);
         const text = event.target.value.trim();
         if (text === '') return onChange(undefined);
-        const parts = text.split(/\s*(?:[×x*,]|\s)\s*/i).filter(Boolean).map(Number);
+        const parts = text
+          .split(/\s*(?:[×x*,]|\s)\s*/i)
+          .filter(Boolean)
+          .map(Number);
         if (parts.length === 0 || !parts.every(valid)) return;
         onChange(parts);
       }}
@@ -374,7 +469,19 @@ function listText(value: unknown): string {
 }
 
 // A text, as typed: set as it is left (or entered)
-export function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
+export function TextBox({
+  value,
+  label,
+  placeholder,
+  narrow = false,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  placeholder: string;
+  narrow?: boolean;
+  onChange: (text: string) => void;
+}) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input

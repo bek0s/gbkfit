@@ -12,8 +12,19 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useFitterKinds, useFitterProblems } from '../../api/queries';
 import { PictureName } from '../../components/MapPanel';
-import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { retyped, typesOf, type Defs, type Options, type TypeChoice } from '../../components/schema';
+import {
+  ProblemField,
+  ProblemsProvider,
+  problemText,
+  type Problem,
+} from '../../components/Problems';
+import {
+  retyped,
+  typesOf,
+  type Defs,
+  type Options,
+  type TypeChoice,
+} from '../../components/schema';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import { Section } from '../../components/ui/section';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
@@ -36,11 +47,21 @@ export function FitterScreen({ name }: { name: string }) {
   // (its problems, as its options settle)
   const [settled] = useDebouncedValue(options, 300);
   const described = useFitterProblems(root, settled);
-  const problems: Problem[] = (described.data ?? []).map((p) => ({ ...p, message: problemText(p.message) }));
+  const problems: Problem[] = (described.data ?? []).map((p) => ({
+    ...p,
+    message: problemText(p.message),
+  }));
   const kinds = useFitterKinds().data ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
-  const ctx: RowsContext | null = defs ? { defs, project: root, blocks: edited.blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
+  const ctx: RowsContext | null = defs
+    ? {
+        defs,
+        project: root,
+        blocks: edited.blocks,
+        openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+      }
+    : null;
   if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
@@ -53,14 +74,29 @@ export function FitterScreen({ name }: { name: string }) {
           <SheetLayout
             sheet={
               <Sheet label="The fitter">
-                <TypeRow options={options} types={types} kinds={kinds} defs={defs} onChange={edited.set} />
+                <TypeRow
+                  options={options}
+                  types={types}
+                  kinds={kinds}
+                  defs={defs}
+                  onChange={edited.set}
+                />
                 <Section id="ft-options" title="Options">
                   <FitterOptionRows ctx={ctx} options={options} path={[]} onChange={edited.set} />
                 </Section>
                 <UsedBy path={edited.path} />
               </Sheet>
             }
-            picture={<FitterKinds kinds={kinds} types={types} current={type} onChoose={(chosen) => chosen !== type && edited.set(retyped(defs, 'fitter', options, chosen))} />}
+            picture={
+              <FitterKinds
+                kinds={kinds}
+                types={types}
+                current={type}
+                onChoose={(chosen) =>
+                  chosen !== type && edited.set(retyped(defs, 'fitter', options, chosen))
+                }
+              />
+            }
           />
         )}
       </section>
@@ -70,7 +106,19 @@ export function FitterScreen({ name }: { name: string }) {
 
 // Its type: a menu of the fitters of the library, by family, each with
 // what it is; another keeps the options that it has too
-function TypeRow({ options, types, kinds, defs, onChange }: { options: Options; types: TypeChoice[]; kinds: FitterKind[]; defs: Defs; onChange: (options: Options) => void }) {
+function TypeRow({
+  options,
+  types,
+  kinds,
+  defs,
+  onChange,
+}: {
+  options: Options;
+  types: TypeChoice[];
+  kinds: FitterKind[];
+  defs: Defs;
+  onChange: (options: Options) => void;
+}) {
   const current = types.find((t) => t.value === options.type);
   return (
     <div className="sh-block" id="ft-type">
@@ -78,7 +126,16 @@ function TypeRow({ options, types, kinds, defs, onChange }: { options: Options; 
         <Row
           heading
           title="Fitter"
-          box={<ChoiceBox label="Its type" text={current?.label ?? String(options.type ?? 'Choose')} title={current?.description} width={368} search entries={fitterTypeEntries(kinds, types, defs, options, onChange)} />}
+          box={
+            <ChoiceBox
+              label="Its type"
+              text={current?.label ?? String(options.type ?? 'Choose')}
+              title={current?.description}
+              width={368}
+              search
+              entries={fitterTypeEntries(kinds, types, defs, options, onChange)}
+            />
+          }
         />
       </ProblemField>
     </div>
@@ -87,7 +144,17 @@ function TypeRow({ options, types, kinds, defs, onChange }: { options: Options; 
 
 // The fitters of the library side by side, by family, as each declares
 // itself; its own marked, another chosen by its name
-function FitterKinds({ kinds, types, current, onChoose }: { kinds: FitterKind[]; types: TypeChoice[]; current: string | null; onChoose: (type: string) => void }) {
+function FitterKinds({
+  kinds,
+  types,
+  current,
+  onChoose,
+}: {
+  kinds: FitterKind[];
+  types: TypeChoice[];
+  current: string | null;
+  onChoose: (type: string) => void;
+}) {
   const yes = (value: boolean) => (value ? 'yes' : <span className="ft-no">no</span>);
   return (
     <Picture label="The fitters">
@@ -101,18 +168,28 @@ function FitterKinds({ kinds, types, current, onChoose }: { kinds: FitterKind[];
               <th>Posterior</th>
               <th>Evidence</th>
               <th title="Whether it evaluates points at once, which workers share">Parallel</th>
-              <th title="The properties of the free parameters (in their params block) that it reads">Numbers of a free parameter</th>
+              <th title="The properties of the free parameters (in their params block) that it reads">
+                Numbers of a free parameter
+              </th>
               <th>Needs</th>
             </tr>
           </thead>
           <tbody>
             {kinds.map((kind) => {
               const choice = types.find((t) => t.value === kind.type);
-              const needs = [...kind.needs, ...(kind.min_free > 1 ? [`at least ${kind.min_free} free parameters`] : [])];
+              const needs = [
+                ...kind.needs,
+                ...(kind.min_free > 1 ? [`at least ${kind.min_free} free parameters`] : []),
+              ];
               return (
                 <tr key={kind.type} aria-current={kind.type === current || undefined}>
                   <td>
-                    <button type="button" className="ft-name" title={[kind.type, choice?.description].filter(Boolean).join('\n')} onClick={() => onChoose(kind.type)}>
+                    <button
+                      type="button"
+                      className="ft-name"
+                      title={[kind.type, choice?.description].filter(Boolean).join('\n')}
+                      onClick={() => onChoose(kind.type)}
+                    >
                       {choice?.label ?? kind.type}
                     </button>
                   </td>

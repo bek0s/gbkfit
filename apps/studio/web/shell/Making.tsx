@@ -18,13 +18,22 @@ import { kindOf } from './sections';
 
 // The folders of the new blocks the menu makes: the data, how they are
 // seen, the models, and what puts them together
-const MADE = [['datasets'], ['observations', 'psfs', 'lsfs', 'noise'], ['galaxies', 'lenses'], ['setups', 'fitters', 'comparisons']];
+const MADE = [
+  ['datasets'],
+  ['observations', 'psfs', 'lsfs', 'noise'],
+  ['galaxies', 'lenses'],
+  ['setups', 'fitters', 'comparisons'],
+];
 
 export function NewMenu() {
   const start = useStart();
   const entries: MenuEntry[] = MADE.flatMap((folders, i) => [
     ...(i > 0 ? [{ line: true as const }] : []),
-    ...folders.map((folder) => ({ label: kindOf(folder), icon: BLOCK_ICONS[folder], onClick: () => start(folder) })),
+    ...folders.map((folder) => ({
+      label: kindOf(folder),
+      icon: BLOCK_ICONS[folder],
+      onClick: () => start(folder),
+    })),
   ]);
   return (
     <DropMenu
@@ -54,12 +63,19 @@ export function useMake() {
   const driver = useLastFitDriver();
   const defs = useSchema().data?.$defs as Defs | undefined;
   return useCallback(
-    (folder: string, options?: Record<string, unknown>, like = kindOf(folder).toLowerCase(), takesEdits = false) =>
+    (
+      folder: string,
+      options?: Record<string, unknown>,
+      like = kindOf(folder).toLowerCase(),
+      takesEdits = false,
+    ) =>
       goToNew(async () => {
         const name = freeName(like, pieces?.[folder] ?? []);
         const start = () => {
           if (folder === 'observations') return startOf(defs, 'observation', 'pixel_spectra');
-          return folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver) ? { ...STARTS.setups, driver } : STARTS[folder];
+          return folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver)
+            ? { ...STARTS.setups, driver }
+            : STARTS[folder];
         };
         try {
           await create({ folder, name, content: options ?? start() });
@@ -112,4 +128,8 @@ export function Adding() {
 // nothing yet; a fit, nothing yet, its pieces added in its sheet (it runs
 // where the last one was chosen to, see DeviceMenu). An observation starts
 // as the library starts a cube, its kind changed in its sheet (see useMake)
-const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: comparisonOf([]), setups: { galaxies: [], observations: [] } };
+const STARTS: Record<string, Record<string, unknown>> = {
+  galaxies: {},
+  comparisons: comparisonOf([]),
+  setups: { galaxies: [], observations: [] },
+};

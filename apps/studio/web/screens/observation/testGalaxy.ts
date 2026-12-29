@@ -32,19 +32,34 @@ const TURNOVER = 0.5;
 // third of the field from its centre), along a slit of a position angle, if
 // there is one (degrees)
 export function startKnobs(field: number | null, slit?: number): TestKnobs {
-  return { inclination: 60, angle: slit === undefined ? 40 : ((slit % 360) + 360) % 360, size: roundSize((field ?? 400) / 12), rotation: 150 };
+  return {
+    inclination: 60,
+    angle: slit === undefined ? 40 : ((slit % 360) + 360) % 360,
+    size: roundSize((field ?? 400) / 12),
+    rotation: 150,
+  };
 }
 
 // The spans of the knobs, of a field of a width (arcsec)
 export function knobSpans(field: number | null): Record<keyof TestKnobs, [number, number]> {
   const width = field ?? 400;
-  return { inclination: [0, 90], angle: [0, 360], size: [roundSize(width / 60), roundSize(width / 2)], rotation: [0, 400] };
+  return {
+    inclination: [0, 90],
+    angle: [0, 360],
+    size: [roundSize(width / 60), roundSize(width / 2)],
+    rotation: [0, 400],
+  };
 }
 
 // The galaxy of the knobs: its options and the properties of its
 // parameters, at a centre (x, y; arcsec) and a systemic velocity (km/s);
 // seen in lines, or in the light of a continuum (see seesLines)
-export function testGalaxy(knobs: TestKnobs, centre: [number, number], vsys: number, lines: boolean): { options: Options; properties: Options } {
+export function testGalaxy(
+  knobs: TestKnobs,
+  centre: [number, number],
+  vsys: number,
+  lines: boolean,
+): { options: Options; properties: Options } {
   const options: Options = {
     components: [
       {

@@ -4,7 +4,16 @@
 // SaveControls).
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { keys, useBlockPath, useCreateBlock, usePiece, useProject, useReadBlocks, useSchema, useUpdateBlock } from '../api/queries';
+import {
+  keys,
+  useBlockPath,
+  useCreateBlock,
+  usePiece,
+  useProject,
+  useReadBlocks,
+  useSchema,
+  useUpdateBlock,
+} from '../api/queries';
 import { useEdits } from '../components/history';
 import { freeName } from '../components/names';
 import { isObject, type Defs, type Options } from '../components/schema';
@@ -75,7 +84,11 @@ export function useEditedBlock(project: string, folder: string, name: string): E
 // If several others use them, the user is asked where the edits go first
 // (see screens/Shared): saved as new blocks, under a free name to be typed,
 // their screen opens in the place of this one.
-export function useSaveBlocks(project: string, blocks: { folder: string; name: string; saved: Options | undefined }[], edited: boolean) {
+export function useSaveBlocks(
+  project: string,
+  blocks: { folder: string; name: string; saved: Options | undefined }[],
+  edited: boolean,
+) {
   const { askChanged, askShared, goToNew, reopen, setUnnamed } = useStudio();
   const info = useProject(project).data;
   const client = useQueryClient();
@@ -100,30 +113,43 @@ export function useSaveBlocks(project: string, blocks: { folder: string; name: s
 
   const saveHere = async (contents: (Options | undefined)[]) => {
     const files = await read(blocks);
-    if (files.some((file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]))) {
+    if (
+      files.some(
+        (file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]),
+      )
+    ) {
       const answer = await askChanged();
       if (answer === 'reload') {
         // (one that is gone is not shown as it was)
-        for (const file of files) if (file.content === undefined) client.removeQueries({ queryKey: keys.piece(file.path) });
+        for (const file of files)
+          if (file.content === undefined) client.removeQueries({ queryKey: keys.piece(file.path) });
         reopen();
       }
       if (answer !== 'overwrite') throw new Error('Not saved: changed elsewhere');
     }
     for (const [i, file] of files.entries()) {
       const content = contents[i] ?? file.content;
-      if (content !== undefined && file.content === undefined) await create.mutateAsync({ folder: blocks[i].folder, name: blocks[i].name, content });
-      else if (content !== undefined && !same(content, file.content)) await update.mutateAsync({ path: file.path, content });
+      if (content !== undefined && file.content === undefined)
+        await create.mutateAsync({ folder: blocks[i].folder, name: blocks[i].name, content });
+      else if (content !== undefined && !same(content, file.content))
+        await update.mutateAsync({ path: file.path, content });
       base.current[i] = content;
     }
   };
   const saveAsNew = async (contents: (Options | undefined)[]) => {
-    const free = freeName(name, blocks.flatMap((block) => info?.pieces[block.folder] ?? []));
-    for (const [i, content] of contents.entries()) if (content !== undefined) await create.mutateAsync({ folder: blocks[i].folder, name: free, content });
+    const free = freeName(
+      name,
+      blocks.flatMap((block) => info?.pieces[block.folder] ?? []),
+    );
+    for (const [i, content] of contents.entries())
+      if (content !== undefined)
+        await create.mutateAsync({ folder: blocks[i].folder, name: free, content });
     setUnnamed({ folder, name: free });
     goToNew(async () => ({ kind: 'block', folder, name: free }), true);
   };
   const saving = useMutation({
-    mutationFn: ({ contents, to }: { contents: (Options | undefined)[]; to: SharedAnswer }) => (to === 'new' ? saveAsNew : saveHere)(contents),
+    mutationFn: ({ contents, to }: { contents: (Options | undefined)[]; to: SharedAnswer }) =>
+      (to === 'new' ? saveAsNew : saveHere)(contents),
   });
 
   // Save them where it was answered; whether these blocks have them now
@@ -144,7 +170,8 @@ export function useSaveBlocks(project: string, blocks: { folder: string; name: s
 }
 
 // Whether two contents are the same, whatever the order of their options
-export const same = (a: Options | undefined, b: Options | undefined) => hashKey([a]) === hashKey([b]);
+export const same = (a: Options | undefined, b: Options | undefined) =>
+  hashKey([a]) === hashKey([b]);
 
 // Whether a screen has edits not saved: leaving it (another screen, or
 // the page) asks first

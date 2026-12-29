@@ -27,14 +27,26 @@ export function Bar() {
   return (
     <header className="bar">
       <div className="bar-start">
-        <button type="button" className="logo" title="GBKFIT Studio" aria-label="Home" onClick={() => go({ kind: 'home' })}>
+        <button
+          type="button"
+          className="logo"
+          title="GBKFIT Studio"
+          aria-label="Home"
+          onClick={() => go({ kind: 'home' })}
+        >
           <Logo />
         </button>
         <ProjectMenu />
         {project !== null && screen.kind !== 'home' && (
           <>
             <Slash />
-            {screen.kind === 'block' ? <SiblingMenu folder={screen.folder} name={screen.name} /> : screen.kind === 'new-dataset' ? <SiblingMenu folder="datasets" /> : <SectionTitle />}
+            {screen.kind === 'block' ? (
+              <SiblingMenu folder={screen.folder} name={screen.name} />
+            ) : screen.kind === 'new-dataset' ? (
+              <SiblingMenu folder="datasets" />
+            ) : (
+              <SectionTitle />
+            )}
           </>
         )}
         <Place name="name" className="bar-name" />
@@ -42,10 +54,24 @@ export function Bar() {
       <div className="bar-middle">
         {project !== null && (
           <div className="bar-arrows">
-            <button type="button" className="bar-button bar-icon" title="Back" aria-label="Back" disabled={!canGoBack} onClick={() => window.history.back()}>
+            <button
+              type="button"
+              className="bar-button bar-icon"
+              title="Back"
+              aria-label="Back"
+              disabled={!canGoBack}
+              onClick={() => window.history.back()}
+            >
               <BackIcon />
             </button>
-            <button type="button" className="bar-button bar-icon" title="Forward" aria-label="Forward" disabled={!canGoForward} onClick={() => window.history.forward()}>
+            <button
+              type="button"
+              className="bar-button bar-icon"
+              title="Forward"
+              aria-label="Forward"
+              disabled={!canGoForward}
+              onClick={() => window.history.forward()}
+            >
               <ForwardIcon />
             </button>
           </div>
@@ -85,7 +111,11 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
   if (group === undefined) return null;
   const names = info?.pieces[folder] ?? [];
   const entries: MenuEntry[] = [
-    { label: `All ${inSentence(group.title)}`, picture: info && <span className="count">{names.length}</span>, onClick: () => go(overviewOf(folder)) },
+    {
+      label: `All ${inSentence(group.title)}`,
+      picture: info && <span className="count">{names.length}</span>,
+      onClick: () => go(overviewOf(folder)),
+    },
     { line: true },
     ...names.map((each) => ({
       label: each,
@@ -113,13 +143,26 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
 // What a block of the menu is, in a word or two (none where its name says
 // enough): a member of a family (e.g. a PSF; see usePieceFolders) its
 // type, a fit how its latest run went
-function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined, family: string | null | undefined): ReactNode {
+function detailOf(
+  folder: string,
+  name: string,
+  info: ProjectInfo,
+  defs: Defs | undefined,
+  family: string | null | undefined,
+): ReactNode {
   const type = info.types?.[folder]?.[name];
   if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {
     const status = info.latest?.[name];
     if (status === undefined) return null;
-    const said = { complete: 'done', interrupted: '■ stopped', stopped: '■ stopped', running: '● running', failed: '✕ failed' }[status] ?? status;
+    const said =
+      {
+        complete: 'done',
+        interrupted: '■ stopped',
+        stopped: '■ stopped',
+        running: '● running',
+        failed: '✕ failed',
+      }[status] ?? status;
     return detail(said, status);
   }
   return null;

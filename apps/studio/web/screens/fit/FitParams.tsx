@@ -27,7 +27,14 @@ import { FitRow, priorText, settingText } from './FitRow';
 import { useFreeOptions } from './fitter';
 import { asParam, groupsOf } from './groups';
 import { useItemOptions, type SetupParam } from './RecipeTab';
-import { layeredPieces, leftoverKeys, ownProperties, sourceOf, withOwnProperty, type Options } from './recipe';
+import {
+  layeredPieces,
+  leftoverKeys,
+  ownProperties,
+  sourceOf,
+  withOwnProperty,
+  type Options,
+} from './recipe';
 import { radiiOf } from './resultValues';
 
 // The reach of the sliders of the lengths and positions of a fit that have
@@ -36,7 +43,8 @@ import { radiiOf } from './resultValues';
 const FIELD = 120;
 
 // What the limits are to a sampler
-const PRIOR_NOTE = 'The sampler takes every value between them as equally likely before the data, unless the parameter has a prior of its own';
+const PRIOR_NOTE =
+  'The sampler takes every value between them as equally likely before the data, unless the parameter has a prior of its own';
 
 export function FitParams({
   project,
@@ -87,7 +95,10 @@ export function FitParams({
   const takes = useFreeOptions(project, setup.fitter, defs);
   const pieces = piecesOf(setup);
   const layered = layeredPieces(setup);
-  const before = useValuesBefore(project, pieces.filter((piece) => valued.has(piece) && layered.has(piece)));
+  const before = useValuesBefore(
+    project,
+    pieces.filter((piece) => valued.has(piece) && layered.has(piece)),
+  );
 
   // (as the last description of the setup as it is has them)
   const leftover = useRef<string[]>([]);
@@ -95,11 +106,19 @@ export function FitParams({
   const leftovers = leftover.current.filter((key) => key in own);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const groups = groupsOf(params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w))), setup, { galaxies, lenses }, defs);
+  const groups = groupsOf(
+    params.filter((p) =>
+      words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)),
+    ),
+    setup,
+    { galaxies, lenses },
+    defs,
+  );
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
   const current = selected !== null && order.includes(selected) ? selected : null;
   useEffect(() => {
-    if (current) list.current?.querySelector(`[data-name="${current}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (current)
+      list.current?.querySelector(`[data-name="${current}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
   // What the fit's own value of a parameter can go back to, and what does it
@@ -109,22 +128,39 @@ export function FitParams({
   // would be solved again
   const takeOutOf = (param: SetupParam) => {
     const property = own[param.name];
-    if (property !== undefined && JSON.stringify(property) === JSON.stringify({ solve: param.solve })) return null;
+    if (
+      property !== undefined &&
+      JSON.stringify(property) === JSON.stringify({ solve: param.solve })
+    )
+      return null;
     const piece = pieceOf(setup, param);
     const given = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
     if (given !== undefined && property === undefined) return null;
-    if (given !== undefined) return { text: `Use ${settingText(settingOf({ [param.name]: given }, param))} of ${piece}`, onClick: () => edits.set(param, undefined) };
+    if (given !== undefined)
+      return {
+        text: `Use ${settingText(settingOf({ [param.name]: given }, param))} of ${piece}`,
+        onClick: () => edits.set(param, undefined),
+      };
     if (param.default === null) return null;
-    const next = withValues(typeof property === 'string' ? undefined : property, asParam(param), [param.default]);
-    return JSON.stringify(next) === JSON.stringify(property) ? null : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, next) };
+    const next = withValues(typeof property === 'string' ? undefined : property, asParam(param), [
+      param.default,
+    ]);
+    return JSON.stringify(next) === JSON.stringify(property)
+      ? null
+      : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, next) };
   };
 
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
-  const typeIn = (name: string) => list.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] input.sh-num`)?.focus();
+  const typeIn = (name: string) =>
+    list.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] input.sh-num`)?.focus();
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     // (a value typed in a row, set or left: the keys to the list again)
     if (event.target !== list.current) {
-      if ((event.key === 'Enter' || event.key === 'Escape') && (event.target as HTMLElement).matches('input.sh-num')) requestAnimationFrame(() => list.current?.focus());
+      if (
+        (event.key === 'Enter' || event.key === 'Escape') &&
+        (event.target as HTMLElement).matches('input.sh-num')
+      )
+        requestAnimationFrame(() => list.current?.focus());
       return;
     }
     if (isShortcut(event)) return;
@@ -141,7 +177,10 @@ export function FitParams({
     } else if (key === 'f') {
       event.preventDefault();
       const setting = settings.get(current)!;
-      edits.setFree(params.find((p) => p.name === current)!, setting.kind !== 'free' || setting.held > 0);
+      edits.setFree(
+        params.find((p) => p.name === current)!,
+        setting.kind !== 'free' || setting.held > 0,
+      );
     } else if (key === 't') {
       event.preventDefault();
       setTying(current);
@@ -166,13 +205,32 @@ export function FitParams({
             const target = event.target as HTMLElement;
             const row = target.closest<HTMLElement>('[data-name]');
             if (row) setSelected(row.dataset.name!);
-            if (list.current?.contains(target) && !target.closest('input, button, textarea')) list.current.focus();
+            if (list.current?.contains(target) && !target.closest('input, button, textarea'))
+              list.current.focus();
           }}
           aria-label="The parameters"
           aria-activedescendant={current ? `fit-${current}` : undefined}
         >
-          {leftovers.length > 0 && <Leftovers keys={leftovers} properties={own} onRemove={(keys) => draft.edit((s) => keys.reduce((next, key) => withOwnProperty(next, key, undefined), s))} />}
-          {groups.length === 0 && <p className="note fit-nothing">{params.length ? 'None found' : isReading ? 'Reading the parameters…' : 'No parameters yet'}</p>}
+          {leftovers.length > 0 && (
+            <Leftovers
+              keys={leftovers}
+              properties={own}
+              onRemove={(keys) =>
+                draft.edit((s) =>
+                  keys.reduce((next, key) => withOwnProperty(next, key, undefined), s),
+                )
+              }
+            />
+          )}
+          {groups.length === 0 && (
+            <p className="note fit-nothing">
+              {params.length
+                ? 'None found'
+                : isReading
+                  ? 'Reading the parameters…'
+                  : 'No parameters yet'}
+            </p>
+          )}
           {groups.map((g) => (
             <section key={g.key} className="fit-params-group">
               <h2 className="fit-params-head">
@@ -180,8 +238,12 @@ export function FitParams({
                   <b>{g.title}</b> {g.sub}
                 </span>
                 <span>Value</span>
-                <span title={takes.samples ? PRIOR_NOTE : undefined}>{takes.samples ? 'Prior min' : 'Min'}</span>
-                <span title={takes.samples ? PRIOR_NOTE : undefined}>{takes.samples ? 'max' : 'Max'}</span>
+                <span title={takes.samples ? PRIOR_NOTE : undefined}>
+                  {takes.samples ? 'Prior min' : 'Min'}
+                </span>
+                <span title={takes.samples ? PRIOR_NOTE : undefined}>
+                  {takes.samples ? 'max' : 'Max'}
+                </span>
                 <span>Free</span>
               </h2>
               {g.params.map((p) => (
@@ -196,14 +258,25 @@ export function FitParams({
                       radii={radiiOf(p, galaxies)}
                       takes={takes}
                       defs={defs}
-                      from={p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)}
+                      from={
+                        p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)
+                      }
                       takeOut={takeOutOf(p)}
                       open={opened === p.name}
                       onOpen={() => toggle(p.name)}
                       current={current === p.name}
                       onFree={(free) => edits.setFree(p, free)}
                       onSet={(property) => edits.set(p, property)}
-                      ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, { galaxies, lenses }, defs) : []}
+                      ties={
+                        opened === p.name
+                          ? groupsOf(
+                              tieChoices(p, params, properties),
+                              setup,
+                              { galaxies, lenses },
+                              defs,
+                            )
+                          : []
+                      }
                       onTie={(expression) => edits.setTie(p, expression)}
                       isTying={tying === p.name}
                       onTying={(isTying) => setTying(isTying ? p.name : null)}
@@ -216,8 +289,18 @@ export function FitParams({
           ))}
           {words.length === 0 && (
             <>
-              <Written title="Derived" note="Values worked out of the parameters, by the file of the fit; its result has them" lines={Object.entries(derived).map(([name, expression]) => `${name} = ${expression}`)} />
-              <Written title="Joint priors" note="Priors on several parameters at once, by the file of the fit" lines={jointPriors.map((prior) => jointPriorText(prior, defs))} />
+              <Written
+                title="Derived"
+                note="Values worked out of the parameters, by the file of the fit; its result has them"
+                lines={Object.entries(derived).map(
+                  ([name, expression]) => `${name} = ${expression}`,
+                )}
+              />
+              <Written
+                title="Joint priors"
+                note="Priors on several parameters at once, by the file of the fit"
+                lines={jointPriors.map((prior) => jointPriorText(prior, defs))}
+              />
             </>
           )}
         </div>
@@ -232,7 +315,9 @@ function useValuesBefore(project: string, pieces: string[]): Record<string, Opti
   const info = useProject(project).data;
   const files = usePieces(pieces.map((piece) => blockPath(project, info, 'params', piece)));
   return Object.fromEntries(
-    files.flatMap((file, i) => (isObject(file) && isObject(file.properties) ? [[pieces[i], file.properties]] : [])),
+    files.flatMap((file, i) =>
+      isObject(file) && isObject(file.properties) ? [[pieces[i], file.properties]] : [],
+    ),
   );
 }
 
@@ -263,7 +348,15 @@ function jointPriorText({ type, expr, ...options }: Options, defs: Defs | undefi
 
 // The values of the fit that no parameter takes, a row each: its name, its
 // value, and its removal
-function Leftovers({ keys, properties, onRemove }: { keys: string[]; properties: Options; onRemove: (keys: string[]) => void }) {
+function Leftovers({
+  keys,
+  properties,
+  onRemove,
+}: {
+  keys: string[];
+  properties: Options;
+  onRemove: (keys: string[]) => void;
+}) {
   return (
     <section className="fit-params-group fit-left">
       <h2 className="fit-params-head">

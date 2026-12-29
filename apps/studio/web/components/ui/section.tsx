@@ -44,7 +44,11 @@ export function Section({
       data-severity={(!open && severity) || undefined}
     >
       <header className="section-head">
-        <UnstyledButton className="section-title" aria-expanded={open} onClick={() => setFolded(open)}>
+        <UnstyledButton
+          className="section-title"
+          aria-expanded={open}
+          onClick={() => setFolded(open)}
+        >
           <span className="ui-chevron" data-opened={open}>
             ▶
           </span>

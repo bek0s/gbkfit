@@ -13,7 +13,9 @@ export function Welcome() {
   const { openProject, missing, recent, forgetProject, search } = useStudio();
   const all = useProjects().data ?? [];
   const [making, setMaking] = useState(false);
-  const listed: { path: string; at?: string }[] = (recent.length > 0 ? recent : all.map((path) => ({ path }))).slice(0, RECENT);
+  const listed: { path: string; at?: string }[] = (
+    recent.length > 0 ? recent : all.map((path) => ({ path }))
+  ).slice(0, RECENT);
   return (
     <section className="screen">
       <div className="welcome">
@@ -35,7 +37,9 @@ export function Welcome() {
                   <b>{projectName(path)}</b>
                   {at && <small>{when(at)}</small>}
                 </button>
-                {at && <RemoveButton label="Remove from Recent" onRemove={() => forgetProject(path)} />}
+                {at && (
+                  <RemoveButton label="Remove from Recent" onRemove={() => forgetProject(path)} />
+                )}
               </div>
             ))}
             {all.length > listed.length && (

@@ -9,5 +9,7 @@ test('a problem is said to be at the field that shows it, and at what it is of i
 });
 
 test('a problem that no field shows is said to be at its path', () => {
-  expect(placeText(['params', 'properties', 'disk_incl', 'min'], null)).toBe('params › disk_incl › min');
+  expect(placeText(['params', 'properties', 'disk_incl', 'min'], null)).toBe(
+    'params › disk_incl › min',
+  );
 });

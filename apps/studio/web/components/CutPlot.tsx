@@ -47,9 +47,17 @@ export function CutPlot({
   // (where a pixel and a value are on the plot, along it and across it; a
   // point of it, and a line from one to another)
   const along = (i: number) => ((i - i0) / n) * (vertical ? h : w);
-  const across = (value: number) => (1 - HEADROOM) * Math.min(1, Math.max(0, (value - low) / (high - low || 1))) * (vertical ? w : h);
+  const across = (value: number) =>
+    (1 - HEADROOM) *
+    Math.min(1, Math.max(0, (value - low) / (high - low || 1))) *
+    (vertical ? w : h);
   const point = (u: number, v: number): [number, number] => (vertical ? [v, h - u] : [u, h - v]);
-  const segment = (a: [number, number], b: [number, number]) => ({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
+  const segment = (a: [number, number], b: [number, number]) => ({
+    x1: a[0],
+    y1: a[1],
+    x2: b[0],
+    y2: b[1],
+  });
   // (each pixel a step from edge to edge; a pixel without a value breaks
   // the line)
   const runs = (values: (number | null)[]) => {
@@ -57,7 +65,14 @@ export function CutPlot({
     for (let i = i0; i <= i1; i++) {
       const value = values[i];
       if (value === null || value === undefined || !Number.isFinite(value)) out.push([]);
-      else out[out.length - 1].push(...[i, i + 1].map((edge) => point(along(edge), across(value)).map((x) => x.toFixed(1)).join(',')));
+      else
+        out[out.length - 1].push(
+          ...[i, i + 1].map((edge) =>
+            point(along(edge), across(value))
+              .map((x) => x.toFixed(1))
+              .join(','),
+          ),
+        );
     }
     return out.filter((run) => run.length > 0).map((run) => run.join(' '));
   };
@@ -78,10 +93,26 @@ export function CutPlot({
       {marks
         .filter(({ at }) => at >= i0 && at <= i1)
         .map(({ at, kind }) => (
-          <line key={kind} className={`mark ${kind}`} {...segment(point(along(at + 0.5), 0), point(along(at + 0.5), vertical ? w : h))} />
+          <line
+            key={kind}
+            className={`mark ${kind}`}
+            {...segment(point(along(at + 0.5), 0), point(along(at + 0.5), vertical ? w : h))}
+          />
         ))}
-      {width !== null && <line className="width" {...segment(point(along(width.from + 0.5), across(width.level)), point(along(width.to + 0.5), across(width.level)))} />}
-      {lines.map(({ values, kind }) => runs(values).map((points, i) => <polyline key={`${kind}-${i}`} className={kind} points={points} />))}
+      {width !== null && (
+        <line
+          className="width"
+          {...segment(
+            point(along(width.from + 0.5), across(width.level)),
+            point(along(width.to + 0.5), across(width.level)),
+          )}
+        />
+      )}
+      {lines.map(({ values, kind }) =>
+        runs(values).map((points, i) => (
+          <polyline key={`${kind}-${i}`} className={kind} points={points} />
+        )),
+      )}
     </svg>
   );
 }

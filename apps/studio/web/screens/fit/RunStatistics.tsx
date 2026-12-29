@@ -14,22 +14,44 @@ import { beamPixelsOf, evidenceText, warningsOf, type FitResult } from './result
 import type { FitRun } from './run';
 
 // What the evidence of a result depends on
-export const EVIDENCE_NOTE = 'The evidence: it depends on the priors too, so it compares only fits with the same ranges and priors of the parameters they share';
+export const EVIDENCE_NOTE =
+  'The evidence: it depends on the priors too, so it compares only fits with the same ranges and priors of the parameters they share';
 
-export function RunStatistics({ run, merits }: { run: FitRun; merits: SetupObserved['merits'] | null }) {
+export function RunStatistics({
+  run,
+  merits,
+}: {
+  run: FitRun;
+  merits: SetupObserved['merits'] | null;
+}) {
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const result = run.isRunning ? null : run.result;
   const best = result?.solutions[0];
   const progress = progressText(run.reports);
   const last = run.reports.at(-1);
-  const fitter = isObject(run.config?.fitter) && typeof run.config.fitter.type === 'string' ? titleOf(defs, 'fitter', run.config.fitter.type) : null;
-  const number = (value: number | null | undefined) => (value == null || !Number.isFinite(value) ? null : grouped(value));
+  const fitter =
+    isObject(run.config?.fitter) && typeof run.config.fitter.type === 'string'
+      ? titleOf(defs, 'fitter', run.config.fitter.type)
+      : null;
+  const number = (value: number | null | undefined) =>
+    value == null || !Number.isFinite(value) ? null : grouped(value);
   // (of one that was stopped, that it was, not that it did not converge)
-  const wrong = [...(run.stopped === null ? [] : [run.stopped]), ...(result ? warningsOf(result) : []).filter(({ kind }) => run.stopped === null || kind !== 'not_converged').map(({ message }) => message)];
-  const isStopped = run.state.state === 'stopped' && isObject(run.config?.bootstrap) && result?.bootstrap === null;
+  const wrong = [
+    ...(run.stopped === null ? [] : [run.stopped]),
+    ...(result ? warningsOf(result) : [])
+      .filter(({ kind }) => run.stopped === null || kind !== 'not_converged')
+      .map(({ message }) => message),
+  ];
+  const isStopped =
+    run.state.state === 'stopped' && isObject(run.config?.bootstrap) && result?.bootstrap === null;
   const facts: [string, ReactNode, string?][] = [
     ['χ²ᵣ', best?.reduced_chi2 == null ? null : significant(best.reduced_chi2, 4)],
-    ...((merits?.observations.length ?? 0) > 1 ? merits!.observations.map((o, i): [string, ReactNode] => [`χ²ᵣ of ${run.observations[i]?.name ?? o.label}`, o.reduced_chi2 === null ? null : significant(o.reduced_chi2, 4)]) : []),
+    ...((merits?.observations.length ?? 0) > 1
+      ? merits!.observations.map((o, i): [string, ReactNode] => [
+          `χ²ᵣ of ${run.observations[i]?.name ?? o.label}`,
+          o.reduced_chi2 === null ? null : significant(o.reduced_chi2, 4),
+        ])
+      : []),
     ['χ²', number(best?.chi2)],
     ['AIC', number(best?.aic)],
     ['BIC', number(best?.bic)],
@@ -38,9 +60,15 @@ export function RunStatistics({ run, merits }: { run: FitRun; merits: SetupObser
     ...(run.isRunning && last && progress
       ? ([
           ['Doing', upperFirst(progress.doing)],
-          [`Lowest ${meritOf(run.reports)}`, Number.isFinite(last.best_chi2) ? last.best_chi2.toPrecision(7) : null],
+          [
+            `Lowest ${meritOf(run.reports)}`,
+            Number.isFinite(last.best_chi2) ? last.best_chi2.toPrecision(7) : null,
+          ],
           ['Evaluations', grouped(last.nevals)],
-          ['Models a step', last.stage === 'fit' && last.step_models ? grouped(last.step_models) : null],
+          [
+            'Models a step',
+            last.stage === 'fit' && last.step_models ? grouped(last.step_models) : null,
+          ],
           ['Time', duration(last.elapsed)],
           ['Left', progress.left],
         ] as [string, ReactNode][])
@@ -76,7 +104,13 @@ export function RunStatistics({ run, merits }: { run: FitRun; merits: SetupObser
           {note}
         </p>
       )}
-      {result && run.bestPath && <Light path={run.bestPath} observations={run.observations.map(({ name }) => name)} isReady={merits !== null} />}
+      {result && run.bestPath && (
+        <Light
+          path={run.bestPath}
+          observations={run.observations.map(({ name }) => name)}
+          isReady={merits !== null}
+        />
+      )}
     </div>
   );
 }
@@ -94,10 +128,16 @@ function errorsFrom(result: FitResult): string | null {
 // stopped
 function errorsNote(result: FitResult, isStopped: boolean): string | null {
   const pixels = beamPixelsOf(result);
-  const isCounted = result.bootstrap !== null || (result.posterior === null && result.solutions[0]?.covariance?.raw_std !== undefined);
+  const isCounted =
+    result.bootstrap !== null ||
+    (result.posterior === null && result.solutions[0]?.covariance?.raw_std !== undefined);
   const notes = [
     ...(isStopped ? ['its bootstrap was stopped'] : []),
-    ...(!isCounted && pixels >= 2 ? [`its errors are about ${significant(Math.sqrt(pixels), 2)} times too small: they count each pixel as independent, but a beam covers ${Math.round(pixels)}${isStopped ? '' : ' (those of a bootstrap are not)'}`] : []),
+    ...(!isCounted && pixels >= 2
+      ? [
+          `its errors are about ${significant(Math.sqrt(pixels), 2)} times too small: they count each pixel as independent, but a beam covers ${Math.round(pixels)}${isStopped ? '' : ' (those of a bootstrap are not)'}`,
+        ]
+      : []),
   ];
   return notes.length ? upperFirst(notes.join('; ')) : null;
 }
@@ -105,13 +145,31 @@ function errorsNote(result: FitResult, isStopped: boolean): string | null {
 // The light of the parts of the model, inside the field of each observation
 // (one without light in pixels has none), once the board has its model,
 // which the server draws first
-function Light({ path, observations, isReady }: { path: string; observations: (string | null)[]; isReady: boolean }) {
+function Light({
+  path,
+  observations,
+  isReady,
+}: {
+  path: string;
+  observations: (string | null)[];
+  isReady: boolean;
+}) {
   const seen = useSetupFluxes(path, observations.length, isReady);
-  const shown = seen.map((fluxes, i) => ({ fluxes, name: observations[i] ?? `Observation ${i + 1}` })).filter(({ fluxes }) => fluxes.data !== null);
+  const shown = seen
+    .map((fluxes, i) => ({ fluxes, name: observations[i] ?? `Observation ${i + 1}` }))
+    .filter(({ fluxes }) => fluxes.data !== null);
   return shown.map(({ fluxes, name }) => (
     <section key={name}>
-      <h3 title="The flux inside the field, summed over the channels, as the observation sees it">Light{observations.length > 1 && <span> through {name}</span>}</h3>
-      {fluxes.error ? <p className="error">{fluxes.error.message}</p> : fluxes.data ? <FluxTable fluxes={fluxes.data} /> : <p className="note">Evaluating…</p>}
+      <h3 title="The flux inside the field, summed over the channels, as the observation sees it">
+        Light{observations.length > 1 && <span> through {name}</span>}
+      </h3>
+      {fluxes.error ? (
+        <p className="error">{fluxes.error.message}</p>
+      ) : fluxes.data ? (
+        <FluxTable fluxes={fluxes.data} />
+      ) : (
+        <p className="note">Evaluating…</p>
+      )}
     </section>
   ));
 }

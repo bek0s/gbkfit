@@ -17,7 +17,10 @@ import type { NamedValue } from './resultValues';
 
 export function PosteriorView({ path, free }: { path: string; free: NamedValue[] }) {
   const text = useFileText(path);
-  const table = useMemo(() => (text.data ? equalWeights(parseTable(text.data)) : null), [text.data]);
+  const table = useMemo(
+    () => (text.data ? equalWeights(parseTable(text.data)) : null),
+    [text.data],
+  );
   const sampled = free.filter(({ element }) => table?.columns[element] !== undefined);
   return (
     <>
@@ -27,12 +30,17 @@ export function PosteriorView({ path, free }: { path: string; free: NamedValue[]
           {() => (
             <figure className="board-figure">
               <PictureName title="Posterior" about={`${table.rows} samples`} />
-              <Corner values={sampled} samples={sampled.map(({ element }) => table.columns[element])} />
+              <Corner
+                values={sampled}
+                samples={sampled.map(({ element }) => table.columns[element])}
+              />
             </figure>
           )}
         </BoardBody>
       ) : (
-        <div className="board-empty">{text.error ? <p className="error">{text.error.message}</p> : 'Reading the samples…'}</div>
+        <div className="board-empty">
+          {text.error ? <p className="error">{text.error.message}</p> : 'Reading the samples…'}
+        </div>
       )}
     </>
   );
@@ -63,10 +71,19 @@ function equalWeights(table: ReturnType<typeof parseTable>) {
   const picked = new Uint32Array(table.rows);
   let [row, before] = [0, weight[0]];
   for (let k = 0; k < table.rows; k++) {
-    while (before < ((k + 0.5) / table.rows) * total && row < table.rows - 1) before += weight[++row];
+    while (before < ((k + 0.5) / table.rows) * total && row < table.rows - 1)
+      before += weight[++row];
     picked[k] = row;
   }
-  return { ...table, columns: Object.fromEntries(Object.entries(columns).map(([name, values]) => [name, Float64Array.from(picked, (r) => values[r])])) };
+  return {
+    ...table,
+    columns: Object.fromEntries(
+      Object.entries(columns).map(([name, values]) => [
+        name,
+        Float64Array.from(picked, (r) => values[r]),
+      ]),
+    ),
+  };
 }
 
 const BINS = 28;
@@ -100,9 +117,11 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
   const cell = Math.max(CELL[0], Math.min(CELL[1], Math.floor((width - LEFT - GAP * (n - 1)) / n)));
   const [top, left] = [(k: number) => k * (cell + GAP), (k: number) => LEFT + k * (cell + GAP)];
   const sorted = samples.map((s) => Float64Array.from(s).sort());
-  const at = (k: number, q: number) => sorted[k][Math.min(sorted[k].length - 1, Math.floor(sorted[k].length * q))];
+  const at = (k: number, q: number) =>
+    sorted[k][Math.min(sorted[k].length - 1, Math.floor(sorted[k].length * q))];
   const ranges = sorted.map((_, k) => [at(k, 0.003), at(k, 0.997)] as [number, number]);
-  const bin = (value: number, k: number) => Math.floor(((value - ranges[k][0]) / (ranges[k][1] - ranges[k][0] || 1)) * BINS);
+  const bin = (value: number, k: number) =>
+    Math.floor(((value - ranges[k][0]) / (ranges[k][1] - ranges[k][0] || 1)) * BINS);
   const stops = rampStops(false);
   const cells = [];
   for (let row = 0; row < n; row++) {
@@ -119,7 +138,14 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
           <g key={`${row}-${col}`}>
             <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
             {counts.map((c, b) => (
-              <rect key={b} x={x + (b * cell) / BINS + 0.5} y={y + cell - (c / most) * (cell - 6)} width={Math.max(0, cell / BINS - 1)} height={(c / most) * (cell - 6)} className="posterior-bar" />
+              <rect
+                key={b}
+                x={x + (b * cell) / BINS + 0.5}
+                y={y + cell - (c / most) * (cell - 6)}
+                width={Math.max(0, cell / BINS - 1)}
+                height={(c / most) * (cell - 6)}
+                className="posterior-bar"
+              />
             ))}
           </g>,
         );
@@ -135,7 +161,14 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
             <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
             {counts.map((c, k) =>
               c === 0 ? null : (
-                <rect key={k} x={x + ((k % BINS) * cell) / BINS} y={y + cell - (Math.floor(k / BINS) + 1) * (cell / BINS)} width={cell / BINS + 0.4} height={cell / BINS + 0.4} fill={`rgb(${rampColour(stops, 0.15 + 0.85 * Math.sqrt(c / most)).join(',')})`} />
+                <rect
+                  key={k}
+                  x={x + ((k % BINS) * cell) / BINS}
+                  y={y + cell - (Math.floor(k / BINS) + 1) * (cell / BINS)}
+                  width={cell / BINS + 0.4}
+                  height={cell / BINS + 0.4}
+                  fill={`rgb(${rampColour(stops, 0.15 + 0.85 * Math.sqrt(c / most)).join(',')})`}
+                />
               ),
             )}
           </g>,
@@ -147,7 +180,12 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
     <div className="posterior" ref={ref}>
       {width > 0 && (
         <div className="posterior-corner">
-          <svg width={left(n) - GAP} height={top(n) - GAP} role="img" aria-label="The posterior: each free parameter, and each pair">
+          <svg
+            width={left(n) - GAP}
+            height={top(n) - GAP}
+            role="img"
+            aria-label="The posterior: each free parameter, and each pair"
+          >
             {cells}
             {values.slice(1).map(({ element, label }, k) => {
               const middle = top(k + 1) + cell / 2;
@@ -157,7 +195,13 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
                   {linesOf(label, cell).map((line, i, { length }) => {
                     const x = LEFT - 9 - (length - 1 - i) * LINE;
                     return (
-                      <text key={i} x={x} y={middle} textAnchor="middle" transform={`rotate(-90 ${x} ${middle})`}>
+                      <text
+                        key={i}
+                        x={x}
+                        y={middle}
+                        textAnchor="middle"
+                        transform={`rotate(-90 ${x} ${middle})`}
+                      >
                         {line}
                       </text>
                     );
@@ -166,7 +210,14 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
               );
             })}
           </svg>
-          <div className="posterior-columns" style={{ marginLeft: LEFT, gridTemplateColumns: `repeat(${n}, ${cell}px)`, columnGap: GAP }}>
+          <div
+            className="posterior-columns"
+            style={{
+              marginLeft: LEFT,
+              gridTemplateColumns: `repeat(${n}, ${cell}px)`,
+              columnGap: GAP,
+            }}
+          >
             {values.map((value) => (
               <span key={value.element} title={value.element}>
                 {value.label}

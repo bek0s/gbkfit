@@ -17,7 +17,15 @@ const Context = createContext<Fold | null>(null);
 
 // What a fold holds: inside it, its own and those around it (open should
 // be stable, e.g. a state setter's call kept with useCallback)
-export function FoldScope({ id, open, children }: { id: string; open: () => void; children: ReactNode }) {
+export function FoldScope({
+  id,
+  open,
+  children,
+}: {
+  id: string;
+  open: () => void;
+  children: ReactNode;
+}) {
   const outer = useContext(Context);
   const fold = useMemo(() => ({ id, open, outer }), [id, open, outer]);
   return <Context.Provider value={fold}>{children}</Context.Provider>;

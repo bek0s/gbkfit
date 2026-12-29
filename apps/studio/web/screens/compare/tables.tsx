@@ -14,10 +14,24 @@ import { unitText } from '../../components/units';
 import { BoardBar, BoardBody } from '../board/parts';
 import { errorsText, evidenceText, valueText, warningsOf } from '../fit/result';
 import { comparedTable } from '../fit/resultTables';
-import { apart, comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
+import {
+  apart,
+  comparedValues,
+  useParamFacts,
+  valuesOf,
+  type ComparedValue,
+} from '../fit/resultValues';
 import { EVIDENCE_NOTE } from '../fit/RunStatistics';
 import { useDifferences } from './recipes';
-import { aloneOn, bestOn, bicOf, chi2On, observationOf, type CompareResult, type Known } from './results';
+import {
+  aloneOn,
+  bestOn,
+  bicOf,
+  chi2On,
+  observationOf,
+  type CompareResult,
+  type Known,
+} from './results';
 import { Warned } from './Warned';
 
 interface TableProps {
@@ -49,7 +63,19 @@ interface Row {
   cells: ReactNode[];
 }
 
-function ResultTable({ title, about, results, rows, several }: { title: string; about?: string; results: CompareResult[]; rows: Row[]; several: boolean }) {
+function ResultTable({
+  title,
+  about,
+  results,
+  rows,
+  several,
+}: {
+  title: string;
+  about?: string;
+  results: CompareResult[];
+  rows: Row[];
+  several: boolean;
+}) {
   const groups = [...new Set(rows.map((row) => row.group))];
   return (
     <section className="compare-table">
@@ -94,8 +120,20 @@ function ResultTable({ title, about, results, rows, several }: { title: string; 
   );
 }
 
-function Tables({ name, table, children }: { name: string; table: () => Cell[][]; children: ReactNode }) {
-  const asTable = () => save(new Blob([csvText(table())], { type: 'text/csv' }), `${name.replace(/[^\w.-]+/g, '_')}.csv`);
+function Tables({
+  name,
+  table,
+  children,
+}: {
+  name: string;
+  table: () => Cell[][];
+  children: ReactNode;
+}) {
+  const asTable = () =>
+    save(
+      new Blob([csvText(table())], { type: 'text/csv' }),
+      `${name.replace(/[^\w.-]+/g, '_')}.csv`,
+    );
   return (
     <>
       <BoardBar ofObservation={false} more={[{ label: 'Table as CSV', onClick: asTable }]} />
@@ -122,11 +160,17 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   const results = known.map((k) => k.result);
   const several = datasets.length > 1;
   const differences = useDifferences(results);
-  const merits = meritsOf(known, datasets).filter(({ isLate, numbers }) => isLate || numbers.some((number) => number !== null));
+  const merits = meritsOf(known, datasets).filter(
+    ({ isLate, numbers }) => isLate || numbers.some((number) => number !== null),
+  );
   const warnings = known.map((k) => (k.fit ? warningsOf(k.fit) : null));
   const table = (): Cell[][] => [
     ['result', ...merits.map(({ title }) => title), 'Ended'],
-    ...results.map((result, i) => [result.name, ...merits.map(({ numbers }) => numbers[i]), warnings[i] && (warnings[i].map(({ message }) => message).join('; ') || 'converged')]),
+    ...results.map((result, i) => [
+      result.name,
+      ...merits.map(({ numbers }) => numbers[i]),
+      warnings[i] && (warnings[i].map(({ message }) => message).join('; ') || 'converged'),
+    ]),
   ];
   return (
     <Tables name={`${name}-merits`} table={table}>
@@ -154,23 +198,46 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
                   const number = numbers[i];
                   return <td key={title}>{typeof number === 'number' ? text(number, i) : '–'}</td>;
                 })}
-                <td>{warnings[i] === null ? '–' : warnings[i].length ? <Warned warnings={warnings[i]} /> : 'converged'}</td>
+                <td>
+                  {warnings[i] === null ? (
+                    '–'
+                  ) : warnings[i].length ? (
+                    <Warned warnings={warnings[i]} />
+                  ) : (
+                    'converged'
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
-      {differences.length > 0 && <ResultTable title="Recipe differences" results={results} rows={differences.map(({ title, values }) => ({ key: title, title, cells: values.map((value) => value ?? '–') }))} several={false} />}
+      {differences.length > 0 && (
+        <ResultTable
+          title="Recipe differences"
+          results={results}
+          rows={differences.map(({ title, values }) => ({
+            key: title,
+            title,
+            cells: values.map((value) => value ?? '–'),
+          }))}
+          several={false}
+        />
+      )}
     </Tables>
   );
 }
 
 function meritsOf(known: Known[], datasets: string[]): Merit[] {
   const several = datasets.length > 1;
-  const of = (value: (k: Known) => number | null | undefined): Cell[] => known.map((k) => value(k) ?? null);
-  const best = (value: 'chi2' | 'aic' | 'bic' | 'nresiduals') => of((k) => k.fit?.solutions[0]?.[value]);
+  const of = (value: (k: Known) => number | null | undefined): Cell[] =>
+    known.map((k) => value(k) ?? null);
+  const best = (value: 'chi2' | 'aic' | 'bic' | 'nresiduals') =>
+    of((k) => k.fit?.solutions[0]?.[value]);
   // (of a joint fit, of all of its data)
-  const ofAll = known.some((k) => k.result.datasets.length > 1) ? 'Of all the data that a result fitted' : undefined;
+  const ofAll = known.some((k) => k.result.datasets.length > 1)
+    ? 'Of all the data that a result fitted'
+    : undefined;
   const behind = (k: Known) => {
     const best = bestOn(known, aloneOn(k.result));
     const bic = bicOf(k);
@@ -178,14 +245,39 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
   };
   const whole = (value: number) => grouped(value);
   return [
-    ...datasets.map((dataset): Merit => ({ title: several ? `χ²ᵣ of ${dataset}` : 'χ²ᵣ', isLate: true, numbers: of((k) => (observationOf(k.result, dataset) === undefined ? null : chi2On(k, dataset))), text: (value) => significant(value, 4) })),
+    ...datasets.map((dataset): Merit => ({
+      title: several ? `χ²ᵣ of ${dataset}` : 'χ²ᵣ',
+      isLate: true,
+      numbers: of((k) =>
+        observationOf(k.result, dataset) === undefined ? null : chi2On(k, dataset),
+      ),
+      text: (value) => significant(value, 4),
+    })),
     { title: 'χ²', about: ofAll, numbers: best('chi2'), text: whole },
     { title: 'AIC', about: ofAll, numbers: best('aic'), text: whole },
     { title: 'BIC', about: ofAll, numbers: best('bic'), text: whole },
-    { title: 'ΔBIC', about: several ? 'From the best of the results that fitted the same dataset alone' : 'From the best', numbers: of(behind), text: (value) => (Math.round(value) === 0 ? '0' : `+${grouped(value)}`) },
-    { title: 'ln Z', about: EVIDENCE_NOTE, numbers: of((k) => k.fit?.evidence?.log_z), text: (_, i) => evidenceText(known[i].fit!.evidence!) },
+    {
+      title: 'ΔBIC',
+      about: several
+        ? 'From the best of the results that fitted the same dataset alone'
+        : 'From the best',
+      numbers: of(behind),
+      text: (value) => (Math.round(value) === 0 ? '0' : `+${grouped(value)}`),
+    },
+    {
+      title: 'ln Z',
+      about: EVIDENCE_NOTE,
+      numbers: of((k) => k.fit?.evidence?.log_z),
+      text: (_, i) => evidenceText(known[i].fit!.evidence!),
+    },
     { title: 'Data points', about: ofAll, numbers: best('nresiduals'), text: whole },
-    { title: 'Free values', numbers: of((k) => (k.fit?.solutions[0] ? Object.keys(k.fit.solutions[0].free).length : null)), text: whole },
+    {
+      title: 'Free values',
+      numbers: of((k) =>
+        k.fit?.solutions[0] ? Object.keys(k.fit.solutions[0].free).length : null,
+      ),
+      text: whole,
+    },
     { title: 'Evaluations', numbers: of((k) => k.fit?.nevals), text: whole },
     { title: 'Time', numbers: of((k) => k.fit?.time), text: duration },
   ];
@@ -200,21 +292,28 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
   const several = datasets.length > 1;
   // (what the others are compared with: the best of one dataset, else the
   // first that has values)
-  const reference = (several ? null : bestOn(known, datasets[0] ?? null)) ?? known.find((k) => k.fit?.solutions[0]) ?? null;
+  const reference =
+    (several ? null : bestOn(known, datasets[0] ?? null)) ??
+    known.find((k) => k.fit?.solutions[0]) ??
+    null;
   // (what makes a quantity, in any of the results; as the sheet of a run)
   const groupOf = ({ name, values: ofResults }: ComparedValue) =>
-    facts.map((params) => params.get(keyName(name))?.group).find((group) => group != null) ?? (ofResults.some((value) => value?.state === 'derived') ? 'Derived' : 'Parameters');
+    facts.map((params) => params.get(keyName(name))?.group).find((group) => group != null) ??
+    (ofResults.some((value) => value?.state === 'derived') ? 'Derived' : 'Parameters');
   const rows = values.map((row): Row => ({
     key: row.key,
     group: groupOf(row),
     title: (
       <>
         {row.title ?? row.name}
-        {row.radius !== null && `, ${significant(row.radius, 4)}″`} {row.unit && <small>{unitText(row.unit)}</small>}
+        {row.radius !== null && `, ${significant(row.radius, 4)}″`}{' '}
+        {row.unit && <small>{unitText(row.unit)}</small>}
       </>
     ),
     about: row.name,
-    cells: known.map((k, i) => <ValueCell key={k.result.run} row={row} index={i} known={known} reference={reference} />),
+    cells: known.map((k, i) => (
+      <ValueCell key={k.result.run} row={row} index={i} known={known} reference={reference} />
+    )),
   }));
   const table = () =>
     comparedTable(
@@ -223,22 +322,51 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
     );
   return (
     <Tables name={`${name}-values`} table={table}>
-      {rows.length > 0 ? <ResultTable title="Best values" about={several ? 'positions from the reference position of each dataset' : undefined} results={known.map((k) => k.result)} rows={rows} several={several} /> : <p className="note">{known.some((k) => !k.isRead) ? 'Reading the runs…' : 'No values yet'}</p>}
+      {rows.length > 0 ? (
+        <ResultTable
+          title="Best values"
+          about={several ? 'positions from the reference position of each dataset' : undefined}
+          results={known.map((k) => k.result)}
+          rows={rows}
+          several={several}
+        />
+      ) : (
+        <p className="note">
+          {known.some((k) => !k.isRead) ? 'Reading the runs…' : 'No values yet'}
+        </p>
+      )}
     </Tables>
   );
 }
 
 // The value of a result in a row, with its errors
-function ValueCell({ row, index, known, reference }: { row: ComparedValue; index: number; known: Known[]; reference: Known | null }) {
+function ValueCell({
+  row,
+  index,
+  known,
+  reference,
+}: {
+  row: ComparedValue;
+  index: number;
+  known: Known[];
+  reference: Known | null;
+}) {
   const value = row.values[index];
   if (value === null) return '–';
   if (value.state !== 'free') return <span title={value.state}>{readable(value.value, 4)}</span>;
   const theirs = reference === null ? null : row.values[known.indexOf(reference)];
-  const differs = theirs !== null && theirs !== value && theirs.state === 'free' && apart(value, theirs);
+  const differs =
+    theirs !== null && theirs !== value && theirs.state === 'free' && apart(value, theirs);
   return (
     <>
       {value.limit && <span className="compare-warned">at its {value.limit} </span>}
-      <span className="compare-value" data-differs={differs || undefined} title={differs ? `Differs from ${reference!.result.short} by more than their errors` : undefined}>
+      <span
+        className="compare-value"
+        data-differs={differs || undefined}
+        title={
+          differs ? `Differs from ${reference!.result.short} by more than their errors` : undefined
+        }
+      >
         {valueText(value)}
         <small>{errorsText(value)}</small>
       </span>

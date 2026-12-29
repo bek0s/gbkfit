@@ -10,7 +10,9 @@ export function componentsOf(options: Options): Options[] {
 
 // The name of a component (that of its options; else of its place)
 export function componentName(component: Options | undefined, index: number): string {
-  return typeof component?.name === 'string' && component.name ? component.name : `component ${index + 1}`;
+  return typeof component?.name === 'string' && component.name
+    ? component.name
+    : `component ${index + 1}`;
 }
 
 // The lines (or bands) of a component as a list: names (of the
@@ -41,12 +43,18 @@ export function withOpacitiesInStep(options: Options): Options {
     const single = byLine ? Object.values(given)[0] : given;
     const fallback = single ?? { type: 'uniform' };
     const coefficients =
-      names.length === 0 ? fallback : Object.fromEntries(names.map((name) => [name, (byLine ? given[name] : undefined) ?? fallback]));
+      names.length === 0
+        ? fallback
+        : Object.fromEntries(
+            names.map((name) => [name, (byLine ? given[name] : undefined) ?? fallback]),
+          );
     if (JSON.stringify(coefficients) === JSON.stringify(given)) return c;
     changed = true;
     return { ...c, self_absorption: { ...opacity, coefficients } };
   });
-  return changed ? { ...options, components: Array.isArray(options.components) ? next : next[0] } : options;
+  return changed
+    ? { ...options, components: Array.isArray(options.components) ? next : next[0] }
+    : options;
 }
 
 // The radii of rings of any form (see the library's Nodes): every sep from

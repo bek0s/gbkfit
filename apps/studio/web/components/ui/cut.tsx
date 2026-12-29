@@ -6,14 +6,26 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Cut at its end to a width (characters of its font). What it shows is its
 // title, or else what it holds (e.g. parts of it in other colours).
-export function Cut({ max, title, className, children }: { max: number; title: string; className?: string; children?: ReactNode }) {
+export function Cut({
+  max,
+  title,
+  className,
+  children,
+}: {
+  max: number;
+  title: string;
+  className?: string;
+  children?: ReactNode;
+}) {
   const [cut, setCut] = useState(false);
   return (
     <span
       className={['ui-cut', className].filter(Boolean).join(' ')}
       style={{ maxWidth: `${max}ch` }}
       title={cut ? title : undefined}
-      onMouseEnter={(event) => setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)}
+      onMouseEnter={(event) =>
+        setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)
+      }
     >
       {children ?? title}
     </span>
@@ -24,12 +36,21 @@ export function Cut({ max, title, className, children }: { max: number; title: s
 // at most (e.g. a tag), or as wide as its place (e.g. the rest of a row);
 // cut again as that width changes. Its title is all of it once it is cut,
 // unless one is given (e.g. the path of a file, always).
-export function MiddleCut({ text, title, className }: { text: string; title?: string; className?: string }) {
+export function MiddleCut({
+  text,
+  title,
+  className,
+}: {
+  text: string;
+  title?: string;
+  className?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState(text);
   useLayoutEffect(() => {
     const element = ref.current!;
-    const fit = () => setShown(middleCut(text, contentWidth(element), getComputedStyle(element).font));
+    const fit = () =>
+      setShown(middleCut(text, contentWidth(element), getComputedStyle(element).font));
     fit();
     // (again once the fonts are in: those of the page may come after it)
     let live = true;
@@ -42,7 +63,11 @@ export function MiddleCut({ text, title, className }: { text: string; title?: st
     };
   }, [text]);
   return (
-    <span ref={ref} className={['ui-middle-cut', className].filter(Boolean).join(' ')} title={title ?? (shown === text ? undefined : text)}>
+    <span
+      ref={ref}
+      className={['ui-middle-cut', className].filter(Boolean).join(' ')}
+      title={title ?? (shown === text ? undefined : text)}
+    >
       {/* (all of it, of no height: it makes the place as wide as all of
           it, at most, and is what is read aloud) */}
       <span className="ui-middle-cut-all">{text}</span>
@@ -57,7 +82,10 @@ export function MiddleCut({ text, title, className }: { text: string; title?: st
 function contentWidth(element: HTMLElement): number {
   const style = getComputedStyle(element);
   const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
-  return element.getBoundingClientRect().width - sides.reduce((sum, side) => sum + parseFloat(style[side]), 0);
+  return (
+    element.getBoundingClientRect().width -
+    sides.reduce((sum, side) => sum + parseFloat(style[side]), 0)
+  );
 }
 
 // The most of a text, its start and its end with '…' between them, that

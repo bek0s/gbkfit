@@ -20,17 +20,34 @@ function parentOf(path: string): string {
   return path.split('/').slice(0, -1).join('/') || WORKSPACE;
 }
 
-export function FilePicker({ title, onChoose, onClose }: { title: string; onChoose: (path: string) => void; onClose: () => void }) {
+export function FilePicker({
+  title,
+  onChoose,
+  onClose,
+}: {
+  title: string;
+  onChoose: (path: string) => void;
+  onClose: () => void;
+}) {
   const [folder, setFolder] = useRemembered(ofWorkspace('files-folder'), WORKSPACE);
   const listing = useFolder(folder);
   const files = (listing.data?.files ?? []).filter((file) => file.data);
   return (
     <Dialog title={title} onClose={onClose}>
-      <div className="picker-path">{folder === WORKSPACE ? 'Workspace/' : `Workspace/${folder}/`}</div>
+      <div className="picker-path">
+        {folder === WORKSPACE ? 'Workspace/' : `Workspace/${folder}/`}
+      </div>
       <div className="picker-list">
-        {folder !== WORKSPACE && <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />}
+        {folder !== WORKSPACE && (
+          <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />
+        )}
         {listing.data?.folders.map((name) => (
-          <NavItem key={name} mono label={`${name}/`} onClick={() => setFolder(joinPath(folder, name))} />
+          <NavItem
+            key={name}
+            mono
+            label={`${name}/`}
+            onClick={() => setFolder(joinPath(folder, name))}
+          />
         ))}
         {files.map((file) => (
           <NavItem

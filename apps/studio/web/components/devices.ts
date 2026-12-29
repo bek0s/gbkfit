@@ -25,7 +25,11 @@ export function isDriver(value: unknown): value is Options {
 export function deviceOf(devices: Device[], driver: Options): Device | undefined {
   // (a card not numbered is the first)
   const number = (options: Options) => options.device ?? 0;
-  return devices.find((device) => device.driver.type === driver.type && (driver.type === 'host' || number(device.driver) === number(driver)));
+  return devices.find(
+    (device) =>
+      device.driver.type === driver.type &&
+      (driver.type === 'host' || number(device.driver) === number(driver)),
+  );
 }
 
 // The name of a device in short (e.g. 'RTX 2000 Ada' of 'NVIDIA RTX 2000

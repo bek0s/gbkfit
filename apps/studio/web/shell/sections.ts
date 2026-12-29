@@ -9,7 +9,8 @@
 import { inSentence } from '../components/format';
 import type { Screen } from './navigation';
 
-export type SectionKey = 'home' | 'data' | 'galaxies' | 'lenses' | 'observations' | 'compare' | 'fit';
+export type SectionKey =
+  'home' | 'data' | 'galaxies' | 'lenses' | 'observations' | 'compare' | 'fit';
 
 interface Group {
   folder: string;
@@ -26,7 +27,11 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { key: 'home', title: 'Home', groups: [] },
-  { key: 'data', title: 'Datasets', groups: [{ folder: 'datasets', title: 'Datasets', kind: 'Dataset' }] },
+  {
+    key: 'data',
+    title: 'Datasets',
+    groups: [{ folder: 'datasets', title: 'Datasets', kind: 'Dataset' }],
+  },
   {
     key: 'observations',
     title: 'Observations',
@@ -37,7 +42,11 @@ export const SECTIONS: Section[] = [
       { folder: 'noise', title: 'Noise', kind: 'Noise model' },
     ],
   },
-  { key: 'galaxies', title: 'Galaxies', groups: [{ folder: 'galaxies', title: 'Galaxies', kind: 'Galaxy' }] },
+  {
+    key: 'galaxies',
+    title: 'Galaxies',
+    groups: [{ folder: 'galaxies', title: 'Galaxies', kind: 'Galaxy' }],
+  },
   { key: 'lenses', title: 'Lenses', groups: [{ folder: 'lenses', title: 'Lenses', kind: 'Lens' }] },
   {
     key: 'fit',
@@ -47,7 +56,11 @@ export const SECTIONS: Section[] = [
       { folder: 'fitters', title: 'Fitters', kind: 'Fitter' },
     ],
   },
-  { key: 'compare', title: 'Compare', groups: [{ folder: 'comparisons', title: 'Comparisons', kind: 'Comparison' }] },
+  {
+    key: 'compare',
+    title: 'Compare',
+    groups: [{ folder: 'comparisons', title: 'Comparisons', kind: 'Comparison' }],
+  },
 ];
 
 // The kinds of the blocks of the folders that no list shows
@@ -61,7 +74,10 @@ export function sectionNamed(key: SectionKey): Section {
 // of a galaxy)
 export function sectionOfFolder(folder: string): SectionKey {
   if (folder === 'params') return 'galaxies';
-  return SECTIONS.find((section) => section.groups.some((group) => group.folder === folder))?.key ?? 'home';
+  return (
+    SECTIONS.find((section) => section.groups.some((group) => group.folder === folder))?.key ??
+    'home'
+  );
 }
 
 // The section of a screen

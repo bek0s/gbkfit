@@ -33,7 +33,12 @@ export function FileSummary({
   marks?: { name?: Severity | null; array?: Severity | null; fact?: Severity | null };
 }) {
   return (
-    <span className="file-sum" data-name={marks.name ?? undefined} data-array={marks.array ?? undefined} data-fact={marks.fact ?? undefined}>
+    <span
+      className="file-sum"
+      data-name={marks.name ?? undefined}
+      data-array={marks.array ?? undefined}
+      data-fact={marks.fact ?? undefined}
+    >
       <MiddleCut text={path.split('/').pop()!} title={path} className="file-sum-name" />
       {(array !== undefined || fact) && (
         <span className="file-sum-more">
@@ -48,10 +53,20 @@ export function FileSummary({
 
 // The ways to give a file, each copying it into the project: of the
 // workspace, or of this computer (entries of a menu)
-export function sourceEntries(source: Pick<FileSource, 'fromWorkspace' | 'fromComputer'>): MenuEntry[] {
+export function sourceEntries(
+  source: Pick<FileSource, 'fromWorkspace' | 'fromComputer'>,
+): MenuEntry[] {
   return [
-    { label: 'From workspace…', description: 'The project keeps a copy', onClick: source.fromWorkspace },
-    { label: 'From this computer…', description: 'Uploaded into the project', onClick: source.fromComputer },
+    {
+      label: 'From workspace…',
+      description: 'The project keeps a copy',
+      onClick: source.fromWorkspace,
+    },
+    {
+      label: 'From this computer…',
+      description: 'Uploaded into the project',
+      onClick: source.fromComputer,
+    },
   ];
 }
 
@@ -110,8 +125,18 @@ export function SourceButton({
       width={300}
       entries={entries}
       target={
-        <button type="button" className="file-q" data-words={file === undefined || undefined} data-severity={marked ?? undefined} title={file}>
-          {file !== undefined ? <MiddleCut text={file.split('/').pop()!} className="file-q-text" /> : <span className="file-q-text">{text ?? '+ Add'}</span>}
+        <button
+          type="button"
+          className="file-q"
+          data-words={file === undefined || undefined}
+          data-severity={marked ?? undefined}
+          title={file}
+        >
+          {file !== undefined ? (
+            <MiddleCut text={file.split('/').pop()!} className="file-q-text" />
+          ) : (
+            <span className="file-q-text">{text ?? '+ Add'}</span>
+          )}
           {(file ?? text) !== undefined && <Caret />}
         </button>
       }
@@ -177,10 +202,24 @@ export function PlaneButton({
     <DropMenu
       label={label}
       width={240}
-      entries={images.map((label, i) => ({ label, description: array.planes[i] && `plane ${i}`, current: i === plane, onClick: () => onChoose(i) }))}
+      entries={images.map((label, i) => ({
+        label,
+        description: array.planes[i] && `plane ${i}`,
+        current: i === plane,
+        onClick: () => onChoose(i),
+      }))}
       target={
-        <button type="button" className="file-q" data-small data-severity={marked ?? undefined} title="Its plane, of an array of several">
-          <MiddleCut text={plane === undefined ? 'Plane?' : (images[plane] ?? String(plane))} className="file-q-text" />
+        <button
+          type="button"
+          className="file-q"
+          data-small
+          data-severity={marked ?? undefined}
+          title="Its plane, of an array of several"
+        >
+          <MiddleCut
+            text={plane === undefined ? 'Plane?' : (images[plane] ?? String(plane))}
+            className="file-q-text"
+          />
           <Caret />
         </button>
       }
@@ -196,7 +235,17 @@ export function FileLine({ children }: { children: ReactNode }) {
 // A label and the control it names, never apart (e.g. '≠ 0' and what it
 // marks; wide: it takes the rest of its line, e.g. a field of a unit),
 // marked by the problems of what it sets
-export function FilePair({ label, marked, wide, children }: { label?: string; marked?: Severity | null; wide?: boolean; children: ReactNode }) {
+export function FilePair({
+  label,
+  marked,
+  wide,
+  children,
+}: {
+  label?: string;
+  marked?: Severity | null;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span className="file-pair" data-wide={wide || undefined} data-severity={marked ?? undefined}>
       {label && <span className="file-pair-label">{label}</span>}

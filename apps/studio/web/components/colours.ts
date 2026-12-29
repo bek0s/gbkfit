@@ -31,7 +31,10 @@ export function useScheme(): string {
 // The colour (r, g, b) of a token of the page (a hex colour, of 6 digits or
 // of 3, as the build shortens some: #fff)
 export function token(name: string): number[] {
-  let hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace('#', '');
+  let hex = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+    .replace('#', '');
   if (hex.length === 3) hex = [...hex].map((digit) => digit + digit).join('');
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
@@ -52,7 +55,10 @@ export type ColourChoice = { map: ColourMap; inverted: boolean };
 // if none
 const UNCHOSEN: ColourChoice = { map: 'studio', inverted: false };
 const isChoice = (value: unknown): value is ColourChoice =>
-  typeof value === 'object' && value !== null && typeof (value as ColourChoice).map === 'string' && typeof (value as ColourChoice).inverted === 'boolean';
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as ColourChoice).map === 'string' &&
+  typeof (value as ColourChoice).inverted === 'boolean';
 
 export function setColourMap(next: ColourChoice): void {
   setPreference('colour-map', next);
@@ -104,14 +110,18 @@ export type Stretch = { middle: number; width: number };
 
 export const UNSTRETCHED: Stretch = { middle: 0.5, width: 1 };
 
-export const isStretched = ({ middle, width }: Stretch) => middle !== UNSTRETCHED.middle || width !== UNSTRETCHED.width;
+export const isStretched = ({ middle, width }: Stretch) =>
+  middle !== UNSTRETCHED.middle || width !== UNSTRETCHED.width;
 
 // The stretches of the colours of the maps of a viewer, one of each of
 // what it shows (e.g. a channel of the data, or a moment), kept as it
 // shows another: that of what it shows, and how it is set
 export function useStretches(key: string): [Stretch, (stretch: Stretch) => void] {
   const [stretches, setStretches] = useState<Record<string, Stretch>>({});
-  return [stretches[key] ?? UNSTRETCHED, (stretch) => setStretches((all) => ({ ...all, [key]: stretch }))];
+  return [
+    stretches[key] ?? UNSTRETCHED,
+    (stretch) => setStretches((all) => ({ ...all, [key]: stretch })),
+  ];
 }
 
 // The fraction of a ramp at a fraction of the range, as stretched (a
@@ -122,10 +132,18 @@ export function stretched(fraction: number, { middle, width }: Stretch): number 
 
 // A ramp as a CSS gradient, in a direction (e.g. 'to top'), as stretched
 // (sampled finely enough that its ends, where it clips, are sharp)
-export function rampGradient(diverging: boolean, direction: string, stretch: Stretch = UNSTRETCHED): string {
+export function rampGradient(
+  diverging: boolean,
+  direction: string,
+  stretch: Stretch = UNSTRETCHED,
+): string {
   const stops = rampStops(diverging);
   const colours = isStretched(stretch)
-    ? Array.from({ length: 65 }, (_, k) => `rgb(${rampColour(stops, stretched(k / 64, stretch)).join(', ')}) ${((k / 64) * 100).toFixed(2)}%`)
+    ? Array.from(
+        { length: 65 },
+        (_, k) =>
+          `rgb(${rampColour(stops, stretched(k / 64, stretch)).join(', ')}) ${((k / 64) * 100).toFixed(2)}%`,
+      )
     : stops.map((colour) => `rgb(${colour.join(', ')})`);
   return `linear-gradient(${direction}, ${colours.join(', ')})`;
 }

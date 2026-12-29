@@ -16,20 +16,61 @@
 // together), as the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useEndPause, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useRunProgress, useSchema, useSetupDescription, useSubmitJob, type FitReport } from '../../api/queries';
+import {
+  useBlockPath,
+  useDevices,
+  useFitterKinds,
+  useFitterProblems,
+  useEndPause,
+  usePiece,
+  useProject,
+  useRecipeChangesSince,
+  useReferences,
+  useRun,
+  useRunProgress,
+  useSchema,
+  useSetupDescription,
+  useSubmitJob,
+  type FitReport,
+} from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '../../components/icons';
 import { hasError, type Problem } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Cut } from '../../components/ui/cut';
 import { Tabs, ToolButton, ViewBar } from '../../components/ui/views';
-import { BlockLink, BlockRow, BlockTable, NoValue, problemsOf, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockLink,
+  BlockRow,
+  BlockTable,
+  NoValue,
+  problemsOf,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
 import { deviceRefusal } from './DeviceMenu';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, IN_PLACE, itemLabel, itemsOf } from './recipe';
-import { hasConverged, RunSign, runState, useCanGoOn, useChangeTexts, useFitRuns, useResultGlances, useResume, useSharedChanges, useStop, type FitResultGlance, type RunEntry } from './Runs';
+import {
+  hasConverged,
+  RunSign,
+  runState,
+  useCanGoOn,
+  useChangeTexts,
+  useFitRuns,
+  useResultGlances,
+  useResume,
+  useSharedChanges,
+  useStop,
+  type FitResultGlance,
+  type RunEntry,
+} from './Runs';
 import { comparedRuns } from './shownRuns';
 
 // The folders of the section, a tab each
@@ -45,13 +86,31 @@ export function FitsOverview() {
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
   if (project === null) return null;
-  const tab = TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
+  const tab =
+    TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   return (
     <section className="screen">
       <ViewBar>
-        <Tabs label="The blocks of the section" items={TABS.map(({ key, title }) => ({ value: key, label: title, count: (pieces[key] ?? []).length }))} value={tab.key} onChange={(folder) => go(overviewOf(folder))} />
+        <Tabs
+          label="The blocks of the section"
+          items={TABS.map(({ key, title }) => ({
+            value: key,
+            label: title,
+            count: (pieces[key] ?? []).length,
+          }))}
+          value={tab.key}
+          onChange={(folder) => go(overviewOf(folder))}
+        />
       </ViewBar>
-      {tab.key === 'setups' ? <FitTable project={project} fits={pieces.setups ?? []} /> : <FitterTable project={project} names={pieces.fitters ?? []} modified={info?.modified.fitters ?? {}} />}
+      {tab.key === 'setups' ? (
+        <FitTable project={project} fits={pieces.setups ?? []} />
+      ) : (
+        <FitterTable
+          project={project}
+          names={pieces.fitters ?? []}
+          modified={info?.modified.fitters ?? {}}
+        />
+      )}
     </section>
   );
 }
@@ -78,7 +137,15 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
   const version = JSON.stringify(info?.modified ?? {});
   return (
     <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
-      {(row) => <FitRow project={project} defs={defs} fitters={info?.pieces.fitters ?? []} version={version} {...row} />}
+      {(row) => (
+        <FitRow
+          project={project}
+          defs={defs}
+          fitters={info?.pieces.fitters ?? []}
+          version={version}
+          {...row}
+        />
+      )}
     </BlockTable>
   );
 }
@@ -87,7 +154,15 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
 // (characters)
 const LIST_CAP = 26;
 
-function FitRow({ project, name, defs, fitters, version, focus, onValues }: { project: string; defs: Defs | undefined; fitters: string[]; version: string } & TableRow) {
+function FitRow({
+  project,
+  name,
+  defs,
+  fitters,
+  version,
+  focus,
+  onValues,
+}: { project: string; defs: Defs | undefined; fitters: string[]; version: string } & TableRow) {
   const path = useBlockPath(project, 'setups', name);
   const piece = usePiece(path).data;
   const setup = isObject(piece) ? piece : undefined;
@@ -103,13 +178,25 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   // better the ones that fit the same data the same way)
   const last = results.findLastIndex((result) => result != null);
   const better = betterThan(results, last);
-  const changesSince = useRecipeChangesSince(entries[last]?.run ?? null, better.map((i) => entries[i].run ?? ''));
-  const alike = better.filter((_, i) => changesSince[i]?.every((change) => !DATA_SECTIONS.has(change.path[0])));
-  const compared = comparedRuns((last < 0 ? [] : [last, ...alike]).map((i) => ({ entry: entries[i], result: results[i]!, converged: hasConverged(results[i]!) })));
+  const changesSince = useRecipeChangesSince(
+    entries[last]?.run ?? null,
+    better.map((i) => entries[i].run ?? ''),
+  );
+  const alike = better.filter((_, i) =>
+    changesSince[i]?.every((change) => !DATA_SECTIONS.has(change.path[0])),
+  );
+  const compared = comparedRuns(
+    (last < 0 ? [] : [last, ...alike]).map((i) => ({
+      entry: entries[i],
+      result: results[i]!,
+      converged: hasConverged(results[i]!),
+    })),
+  );
   const lowest = { chi2: lowestOf(compared, 'chi2'), bic: lowestOf(compared, 'bic') };
   const isFinding = results.includes(undefined) || changesSince.includes(undefined);
   // (how it ended is known once its result is read too)
-  const isRead = running || latest?.run == null || (manifest !== undefined && results.at(-1) !== undefined);
+  const isRead =
+    running || latest?.run == null || (manifest !== undefined && results.at(-1) !== undefined);
   const none = <NoValue reading={setup === undefined} />;
   const progress = useRunProgress(latest?.run ?? null);
   const ended = latest?.run && !running ? latest.run : null;
@@ -135,23 +222,53 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
     })
     .join(', ');
   const fitter = options.fitter;
-  const fitterType = typeof fitter === 'string' ? null : isObject(fitter) && typeof fitter.type === 'string' ? fitter.type : null;
-  const fitterSort = typeof fitter === 'string' ? fitter : fitterType ? titleOf(defs, 'fitter', fitterType) : null;
+  const fitterType =
+    typeof fitter === 'string'
+      ? null
+      : isObject(fitter) && typeof fitter.type === 'string'
+        ? fitter.type
+        : null;
+  const fitterSort =
+    typeof fitter === 'string' ? fitter : fitterType ? titleOf(defs, 'fitter', fitterType) : null;
   const created = manifest?.created ?? latest?.job?.created ?? null;
   const row = useMemo<RowValues>(
-    () => ({ name, galaxies, data, fitter: fitterSort, runs: entries.length, latest: timeOf(created), chi2: lowest.chi2?.value ?? null, bic: lowest.bic?.value ?? null }),
-    [name, galaxies, data, fitterSort, entries.length, created, lowest.chi2?.value, lowest.bic?.value],
+    () => ({
+      name,
+      galaxies,
+      data,
+      fitter: fitterSort,
+      runs: entries.length,
+      latest: timeOf(created),
+      chi2: lowest.chi2?.value ?? null,
+      bic: lowest.bic?.value ?? null,
+    }),
+    [
+      name,
+      galaxies,
+      data,
+      fitterSort,
+      entries.length,
+      created,
+      lowest.chi2?.value,
+      lowest.bic?.value,
+    ],
   );
   useReportRow(name, row, onValues);
   const errors = hasError(problems);
   // (why it cannot run, e.g. no data; null if it can)
-  const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
+  const refusal =
+    shared !== null && shared.changed.length > 0
+      ? `its data or its model changed since ${shared.since}`
+      : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
   const failed = (submit.error ?? stop?.error ?? resume?.error ?? endPause.error)?.message;
   const number = (merit: Merit, text: (v: number) => string) => {
     const least = lowest[merit];
     if (least === null || isFinding) return <NoValue reading={isFinding} />;
     const ofLast = results[last]?.[merit] ?? null;
-    const note = least.entry === entries[last] || ofLast === null ? '' : `\nThe latest, ${runName(entries[last])}: ${text(ofLast)}`;
+    const note =
+      least.entry === entries[last] || ofLast === null
+        ? ''
+        : `\nThe latest, ${runName(entries[last])}: ${text(ofLast)}`;
     return <span title={`${upperFirst(runName(least.entry))}${note}`}>{text(least.value)}</span>;
   };
   return (
@@ -167,32 +284,60 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
           {latest && stop ? (
             <>
               {canPause ? (
-                <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isAsked} onClick={() => stop.onStop(true)}>
+                <ToolButton
+                  label={`Pause ${runName(latest)}`}
+                  title={failed}
+                  disabled={stop.isAsked}
+                  onClick={() => stop.onStop(true)}
+                >
                   <PauseIcon />
                 </ToolButton>
               ) : (
                 <span />
               )}
-              <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.onStop()}>
+              <ToolButton
+                label={`Stop ${runName(latest)}`}
+                title={failed}
+                onClick={() => stop.onStop()}
+              >
                 <StopIcon />
               </ToolButton>
             </>
           ) : latest && paused !== null && resume ? (
             <>
-              <ToolButton label={`Resume ${runName(latest)}`} title={failed} disabled={resume.isPending} onClick={resume.onResume}>
+              <ToolButton
+                label={`Resume ${runName(latest)}`}
+                title={failed}
+                disabled={resume.isPending}
+                onClick={resume.onResume}
+              >
                 <PlayIcon />
               </ToolButton>
-              <ToolButton label={`Stop ${runName(latest)}`} title={failed} disabled={endPause.isPending} onClick={() => endPause.mutate(paused)}>
+              <ToolButton
+                label={`Stop ${runName(latest)}`}
+                title={failed}
+                disabled={endPause.isPending}
+                onClick={() => endPause.mutate(paused)}
+              >
                 <StopIcon />
               </ToolButton>
             </>
           ) : (
             <ToolButton
               label={`Run ${name}`}
-              title={failed ?? (errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server')}
+              title={
+                failed ??
+                (errors
+                  ? 'Its errors first'
+                  : refusal !== null
+                    ? upperFirst(refusal)
+                    : 'Run it on the server')
+              }
               bad={failed !== undefined}
               disabled={errors || refusal !== null || described.isPending || submit.isPending}
-              onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
+              onClick={() =>
+                submit.mutate({ task: 'fit', options: { config: path }, preview: false })
+              }
             >
               <PlayIcon />
             </ToolButton>
@@ -202,7 +347,15 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
     >
       <td>{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : none}</td>
       <td>{data ? <Cut max={LIST_CAP} title={data} /> : none}</td>
-      <td>{typeof fitter === 'string' ? <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} /> : fitterType ? titleOf(defs, 'fitter', fitterType) : none}</td>
+      <td>
+        {typeof fitter === 'string' ? (
+          <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} />
+        ) : fitterType ? (
+          titleOf(defs, 'fitter', fitterType)
+        ) : (
+          none
+        )}
+      </td>
       <td className="ov-num">{entries.length}</td>
       <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>
       <td className="ov-num">{number('bic', grouped)}</td>
@@ -210,9 +363,24 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
         {latest && state && isRead ? (
           <span className="run-state">
             <span className="fits-when">{created && when(created)}</span>
-            {state.state === 'running' ? <Progress report={progress} /> : <RunSign {...state} note={manifest && duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)} />}
+            {state.state === 'running' ? (
+              <Progress report={progress} />
+            ) : (
+              <RunSign
+                {...state}
+                note={
+                  manifest &&
+                  duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)
+                }
+              />
+            )}
             {changes !== null && changes.all.length > 0 && (
-              <span className="fits-changed" role="img" aria-label="Changed since" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
+              <span
+                className="fits-changed"
+                role="img"
+                aria-label="Changed since"
+                title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}
+              >
                 <PenIcon />
               </span>
             )}
@@ -240,14 +408,30 @@ function betterThan(results: (FitResultGlance | null | undefined)[], place: numb
   const one = results[place];
   if (!one) return [];
   const isLower = (a: number | null, b: number | null) => a !== null && (b === null || a < b);
-  return results.flatMap((result, i) => (result && result.ndata === one.ndata && (isLower(result.chi2, one.chi2) || isLower(result.bic, one.bic) || (hasConverged(result) && !hasConverged(one))) ? [i] : []));
+  return results.flatMap((result, i) =>
+    result &&
+    result.ndata === one.ndata &&
+    (isLower(result.chi2, one.chi2) ||
+      isLower(result.bic, one.bic) ||
+      (hasConverged(result) && !hasConverged(one)))
+      ? [i]
+      : [],
+  );
 }
 
 // The lowest of a number of the results of runs, and the run that it is of
 // (null: none has it)
-function lowestOf(runs: { entry: RunEntry; result: FitResultGlance }[], merit: Merit): { entry: RunEntry; value: number } | null {
-  const having = runs.flatMap(({ entry, result }) => (result[merit] === null ? [] : [{ entry, value: result[merit] }]));
-  return having.reduce<(typeof having)[number] | null>((least, run) => (least === null || run.value < least.value ? run : least), null);
+function lowestOf(
+  runs: { entry: RunEntry; result: FitResultGlance }[],
+  merit: Merit,
+): { entry: RunEntry; value: number } | null {
+  const having = runs.flatMap(({ entry, result }) =>
+    result[merit] === null ? [] : [{ entry, value: result[merit] }],
+  );
+  return having.reduce<(typeof having)[number] | null>(
+    (least, run) => (least === null || run.value < least.value ? run : least),
+    null,
+  );
 }
 
 // How far a running fit is: a bar filled to its fraction, of a fitter of a
@@ -255,9 +439,15 @@ function lowestOf(runs: { entry: RunEntry; result: FitResultGlance }[], merit: M
 // and of the uncertainty after it); in numbers on hover, with its time so
 // far
 function Progress({ report }: { report: FitReport | null }) {
-  const fixed = report !== null && report.total !== null && report.done !== null && report.total > 0;
+  const fixed =
+    report !== null && report.total !== null && report.done !== null && report.total > 0;
   const percent = fixed ? Math.floor((100 * report.done!) / report.total!) : 0;
-  const done = report === null ? 'Starting' : fixed ? `${percent}%, ${grouped(report.done!)} of ${grouped(report.total!)} ${report.unit}` : `${report.stage === 'uncertainty' ? 'Uncertainty, ' : ''}${grouped(report.nevals)} evaluations`;
+  const done =
+    report === null
+      ? 'Starting'
+      : fixed
+        ? `${percent}%, ${grouped(report.done!)} of ${grouped(report.total!)} ${report.unit}`
+        : `${report.stage === 'uncertainty' ? 'Uncertainty, ' : ''}${grouped(report.nevals)} evaluations`;
   return (
     <span
       className="fits-meter"
@@ -286,12 +476,28 @@ const FITTER_COLUMNS: Column[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
-function FitterTable({ project, names, modified }: { project: string; names: string[]; modified: Record<string, string> }) {
+function FitterTable({
+  project,
+  names,
+  modified,
+}: {
+  project: string;
+  names: string[];
+  modified: Record<string, string>;
+}) {
   const defs = useSchema().data?.$defs as Defs | undefined;
   const kinds = useFitterKinds().data ?? [];
   return (
     <BlockTable id="fitters" columns={FITTER_COLUMNS} names={names} none="No fitters yet">
-      {(row) => <FitterRow project={project} defs={defs} kindOf={(type) => kinds.find((k) => k.type === type)?.family_title ?? null} modified={modified[row.name] ?? null} {...row} />}
+      {(row) => (
+        <FitterRow
+          project={project}
+          defs={defs}
+          kindOf={(type) => kinds.find((k) => k.type === type)?.family_title ?? null}
+          modified={modified[row.name] ?? null}
+          {...row}
+        />
+      )}
     </BlockTable>
   );
 }
@@ -325,7 +531,10 @@ function FitterRow({
   const kind = type ? kindOf(type) : null;
   const given = options ? fitterOptionsText(defs, options) : null;
   const time = timeOf(modified);
-  const row = useMemo<RowValues>(() => ({ name, type: typeTitle, kind, options: given, used: uses, modified: time }), [name, typeTitle, kind, given, uses, time]);
+  const row = useMemo<RowValues>(
+    () => ({ name, type: typeTitle, kind, options: given, used: uses, modified: time }),
+    [name, typeTitle, kind, given, uses, time],
+  );
   useReportRow(name, row, onValues);
   const none = <NoValue reading={options === undefined} />;
   return (

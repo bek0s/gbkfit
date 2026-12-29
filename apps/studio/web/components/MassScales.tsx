@@ -18,13 +18,25 @@ type KnownScale = MassScale & { value: number };
 export function symbolOf({ name, component, within }: MassScale): string {
   if (within !== null) return `M(<${significant(within, 3)}″)`;
   const scale = name.slice(0, -component.length - 1);
-  return scale === 'rhos' ? 'ρs' : /^[mv]/.test(scale) ? scale[0].toUpperCase() + scale.slice(1) : scale;
+  return scale === 'rhos'
+    ? 'ρs'
+    : /^[mv]/.test(scale)
+      ? scale[0].toUpperCase() + scale.slice(1)
+      : scale;
 }
 
 // (label: before them, e.g. the name of the component; errorsOf: the
 // errors of a scale as text; those that a component does not have are left
 // out)
-export function MassScales({ scales, label, errorsOf }: { scales: MassScale[]; label?: string; errorsOf?: (scale: KnownScale) => string }) {
+export function MassScales({
+  scales,
+  label,
+  errorsOf,
+}: {
+  scales: MassScale[];
+  label?: string;
+  errorsOf?: (scale: KnownScale) => string;
+}) {
   const known = scales.filter((scale): scale is KnownScale => scale.value !== null);
   if (known.length === 0) return null;
   return (

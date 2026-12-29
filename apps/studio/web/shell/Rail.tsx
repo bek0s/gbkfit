@@ -23,7 +23,11 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
             className="rail-item"
             aria-current={section.key === current ? 'page' : undefined}
             title={section.title}
-            onClick={() => (section.key === current && screen.kind === 'block' ? go(overviewOf(screen.folder)) : open(section.key))}
+            onClick={() =>
+              section.key === current && screen.kind === 'block'
+                ? go(overviewOf(screen.folder))
+                : open(section.key)
+            }
           >
             {SECTION_ICONS[section.key]}
             <span>{section.title}</span>

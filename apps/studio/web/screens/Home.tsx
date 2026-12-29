@@ -55,7 +55,12 @@ function Steps() {
   const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
   const steps = [
     { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
-    { title: 'How it was observed', act: 'New observation', folder: 'observations', done: has('observations') },
+    {
+      title: 'How it was observed',
+      act: 'New observation',
+      folder: 'observations',
+      done: has('observations'),
+    },
     { title: 'A model', act: 'New galaxy', folder: 'galaxies', done: has('galaxies') },
     { title: 'The fit', act: 'New fit', folder: 'setups', done: false },
   ];
@@ -82,7 +87,9 @@ function Steps() {
 // the others
 function Recent() {
   const { visited, go, forgetVisit, search } = useStudio();
-  const blocks = visited.flatMap(({ screen, at }) => (screen.kind === 'block' ? [{ screen, at }] : []));
+  const blocks = visited.flatMap(({ screen, at }) =>
+    screen.kind === 'block' ? [{ screen, at }] : [],
+  );
   return (
     <section className="home-part">
       <h2>Recent</h2>
@@ -119,16 +126,27 @@ function Notes({ project }: { project: string }) {
   const changed = text !== null && text !== (notes.data ?? '');
   useUnsaved(changed);
   // (as saved now, unless edited since)
-  const saveText = () => save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
+  const saveText = () =>
+    save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
   return (
     <section className="home-part home-notes">
       <h2 title="Kept in README.md, in the folder of the project">Notes</h2>
-      <textarea value={shown} placeholder="Write notes here…" aria-label="Notes" onChange={(event) => setText(event.target.value)} />
+      <textarea
+        value={shown}
+        placeholder="Write notes here…"
+        aria-label="Notes"
+        onChange={(event) => setText(event.target.value)}
+      />
       {save.error && <p className="error">{save.error.message}</p>}
       {changed && (
         <div className="home-notes-actions">
           <Button onClick={() => setText(null)}>Revert</Button>
-          <Button kind="primary" disabled={save.isPending || older} title={older ? UPDATE_FIRST : undefined} onClick={saveText}>
+          <Button
+            kind="primary"
+            disabled={save.isPending || older}
+            title={older ? UPDATE_FIRST : undefined}
+            onClick={saveText}
+          >
             Save
           </Button>
         </div>

@@ -64,19 +64,34 @@ export function DatasetViewer({
   const info = KINDS[kind];
   const shown = slots.filter((slot) => {
     const data = arrays[slot.key]?.found.data;
-    return data !== undefined && kept(data).length === info.ndim && !planeToChoose(draft.items[slot.key].files.data, data);
+    return (
+      data !== undefined &&
+      kept(data).length === info.ndim &&
+      !planeToChoose(draft.items[slot.key].files.data, data)
+    );
   });
   const shape = shown.length > 0 ? kept(arrays[shown[0].key].found.data!) : null;
   // (maps of another shape than the first are not shown)
-  const fitting = shown.filter((slot) => kept(arrays[slot.key].found.data!).join() === shape?.join());
-  const out = useLeftOut(resolved, fitting.map((slot) => slot.key), edits);
+  const fitting = shown.filter(
+    (slot) => kept(arrays[slot.key].found.data!).join() === shape?.join(),
+  );
+  const out = useLeftOut(
+    resolved,
+    fitting.map((slot) => slot.key),
+    edits,
+  );
   // (the header of the data of each item read)
   const sources: HeaderSource[] = slots.flatMap((slot) => {
     const data = arrays[slot.key]?.found.data;
     const file = draft.items[slot.key].files.data?.file;
-    return data && file ? [{ key: slot.key, title: slotName(slot), path: file, hdu: data.index }] : [];
+    return data && file
+      ? [{ key: slot.key, title: slotName(slot), path: file, hdu: data.index }]
+      : [];
   });
-  const texts = sources.length > 0 ? [{ key: 'header', title: 'Header', content: <HeaderView sources={sources} /> }] : [];
+  const texts =
+    sources.length > 0
+      ? [{ key: 'header', title: 'Header', content: <HeaderView sources={sources} /> }]
+      : [];
   if (shape === null) return <Empty resolved={resolved} />;
   if (kind === 'cube') {
     const key = shown[0].key;
@@ -112,7 +127,10 @@ export function DatasetViewer({
   }));
   return (
     <MapsViewer
-      frame={frameOf(arrays[fitting[0].key]?.found.data?.step, arrays[fitting[0].key]?.found.data?.rpix)}
+      frame={frameOf(
+        arrays[fitting[0].key]?.found.data?.step,
+        arrays[fitting[0].key]?.found.data?.rpix,
+      )}
       key={maps.map((map) => `${map.key}:${map.layers[0].path}`).join()}
       maps={maps}
       shape={shape as [number, number]}
@@ -137,7 +155,17 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
     const chosen = item.files[role];
     const array = arrays.found[role];
     if (!chosen || !array || planeToChoose(chosen, array)) return [];
-    return [{ key: role, title, path: chosen.file, hdu: array.index, plane: chosen.plane, unit: array.unit, ...(role === 'error' ? { errors: errorKindOf(item, arrays) ?? 'sigma' } : {}) }];
+    return [
+      {
+        key: role,
+        title,
+        path: chosen.file,
+        hdu: array.index,
+        plane: chosen.plane,
+        unit: array.unit,
+        ...(role === 'error' ? { errors: errorKindOf(item, arrays) ?? 'sigma' } : {}),
+      },
+    ];
   });
 }
 
@@ -145,16 +173,27 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
 // the page sees them before prep: those without a value in a map, or out
 // of the range of the values kept of a map (null: no edits, or a map not
 // read yet)
-function useLeftOut({ kind, draft, arrays }: Resolved, keys: string[], edits: Edits | null): Uint8Array | null {
+function useLeftOut(
+  { kind, draft, arrays }: Resolved,
+  keys: string[],
+  edits: Edits | null,
+): Uint8Array | null {
   const maps = kind === 'cube' ? [] : keys.map((key) => dataMap(draft.items[key], arrays[key]));
   const values = useSame(useMaps(maps));
   return useMemo(() => {
-    if (edits === null || !hasEdits(edits, keys) || values.length === 0 || values.some((v) => v === undefined)) return null;
+    if (
+      edits === null ||
+      !hasEdits(edits, keys) ||
+      values.length === 0 ||
+      values.some((v) => v === undefined)
+    )
+      return null;
     const out = new Uint8Array(values[0]!.length);
     keys.forEach((key, i) => {
       const [low, high] = keptValues(edits, key);
       values[i]!.forEach((at, p) => {
-        if (!Number.isFinite(at) || (low !== null && at < low) || (high !== null && at > high)) out[p] = 1;
+        if (!Number.isFinite(at) || (low !== null && at < low) || (high !== null && at > high))
+          out[p] = 1;
       });
     });
     return out;
@@ -166,7 +205,8 @@ function useLeftOut({ kind, draft, arrays }: Resolved, keys: string[], edits: Ed
 // the dependencies of a memo)
 function useSame<T>(items: T[]): T[] {
   const last = useRef(items);
-  if (items.length !== last.current.length || items.some((item, i) => item !== last.current[i])) last.current = items;
+  if (items.length !== last.current.length || items.some((item, i) => item !== last.current[i]))
+    last.current = items;
   return last.current;
 }
 

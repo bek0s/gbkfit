@@ -1,6 +1,32 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { elementsOf, forRender, freeOption, keyName, lackingOf, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, tieChoices, tiedValues, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
+import {
+  elementsOf,
+  forRender,
+  freeOption,
+  keyName,
+  lackingOf,
+  limitedSpan,
+  limitsOf,
+  naturalSpan,
+  propertyOf,
+  resample,
+  settingOf,
+  SEVERAL,
+  shortName,
+  sliderReach,
+  tieChoices,
+  tiedValues,
+  transition,
+  validRange,
+  withDefaults,
+  withFreedom,
+  withFreeOption,
+  withPartsBefore,
+  withValue,
+  withValues,
+  type Param,
+} from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -26,19 +52,39 @@ test('a property is a setting of the values of its parameter', () => {
   expect(settingOf({}, p)).toEqual({ kind: 'fixed', values: [1] });
   expect(settingOf({ a: 2 }, p)).toEqual({ kind: 'fixed', values: [2] });
   expect(settingOf({ a: [1, 2, 3] }, p)).toEqual({ kind: 'fixed', values: [1, 2, 3] });
-  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [2], held: 0 });
+  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({
+    kind: 'free',
+    values: [2],
+    held: 0,
+  });
   expect(settingOf({ a: { min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [], held: 0 });
-  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [1, 2, 3], held: 0 });
-  expect(settingOf({ a: [1, { value: 2, min: 0 }, 3] }, p)).toEqual({ kind: 'free', values: [1, 2, 3], held: 2 });
+  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({
+    kind: 'free',
+    values: [1, 2, 3],
+    held: 0,
+  });
+  expect(settingOf({ a: [1, { value: 2, min: 0 }, 3] }, p)).toEqual({
+    kind: 'free',
+    values: [1, 2, 3],
+    held: 2,
+  });
   expect(settingOf({ a: [1, 'b', 3] }, p)).toEqual({ kind: 'other' });
   expect(settingOf({ a: 'b * 2' }, p)).toEqual({ kind: 'tied', expression: 'b * 2' });
   expect(settingOf({ 'a[0]': 2 }, p)).toEqual({ kind: 'other' });
   expect(settingOf({ a: { solve: 'b' } }, p)).toEqual({ kind: 'other' });
-  expect(settingOf({ a: { solve: { type: 'gauss', mean: 1 } } }, p)).toEqual({ kind: 'solved', solve: { type: 'gauss', mean: 1 } });
+  expect(settingOf({ a: { solve: { type: 'gauss', mean: 1 } } }, p)).toEqual({
+    kind: 'solved',
+    solve: { type: 'gauss', mean: 1 },
+  });
 });
 
 test('the parameters that no property sets have their defaults', () => {
-  const params = [param('a', []), param('b', [], 3), param('c', []), param('d', [], 1, { default: null })];
+  const params = [
+    param('a', []),
+    param('b', [], 3),
+    param('c', []),
+    param('d', [], 1, { default: null }),
+  ];
   expect(withDefaults({ a: 0, 'b[0]': 2 }, params)).toEqual({ a: 0, 'b[0]': 2, c: 1 });
   expect(lackingOf({ a: 0, 'b[0]': 2 }, params)).toBe(1);
 });
@@ -47,27 +93,51 @@ test('values are written in the form of their property', () => {
   const p = param('a', [], 3);
   expect(withValues(undefined, p, [2, 2, 2])).toBe(2);
   expect(withValues(undefined, p, [1, 2, 3])).toEqual([1, 2, 3]);
-  expect(withValues({ value: 1, min: 0, max: 5 }, p, [1, 2, 3])).toEqual({ '*value': [1, 2, 3], min: 0, max: 5 });
+  expect(withValues({ value: 1, min: 0, max: 5 }, p, [1, 2, 3])).toEqual({
+    '*value': [1, 2, 3],
+    min: 0,
+    max: 5,
+  });
   expect(withValues({ '*value': [1, 2, 3], min: 0 }, p, [4, 4, 4])).toEqual({ value: 4, min: 0 });
   // (the limits of a free one kept, whatever its value)
-  expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({ value: 1, min: 100, max: 160 });
+  expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({
+    value: 1,
+    min: 100,
+    max: 160,
+  });
 });
 
 test('the elements of a property, and the property of elements', () => {
   const p = param('a', [], 3);
   expect(elementsOf(undefined, p)).toEqual([1, 1, 1]);
-  expect(elementsOf({ '*value': [1, 2, 3], min: 0 }, p)).toEqual([{ value: 1, min: 0 }, { value: 2, min: 0 }, { value: 3, min: 0 }]);
+  expect(elementsOf({ '*value': [1, 2, 3], min: 0 }, p)).toEqual([
+    { value: 1, min: 0 },
+    { value: 2, min: 0 },
+    { value: 3, min: 0 },
+  ]);
   expect(elementsOf([1, { value: 2 }, 3], p)).toEqual([1, { value: 2 }, 3]);
   expect(elementsOf('b', p)).toBeNull();
   expect(elementsOf({ solve: { type: 'gauss' } }, p)).toBeNull();
   // (in short: once what they share)
   expect(propertyOf([2, 2, 2])).toBe(2);
   expect(propertyOf([1, 2, 3])).toEqual([1, 2, 3]);
-  expect(propertyOf([{ value: 1, min: 0 }, { value: 2, min: 0 }])).toEqual({ '*value': [1, 2], min: 0 });
-  expect(propertyOf([{ value: 1, min: 0 }, { value: 2 }])).toEqual([{ value: 1, min: 0 }, { value: 2 }]);
+  expect(
+    propertyOf([
+      { value: 1, min: 0 },
+      { value: 2, min: 0 },
+    ]),
+  ).toEqual({ '*value': [1, 2], min: 0 });
+  expect(propertyOf([{ value: 1, min: 0 }, { value: 2 }])).toEqual([
+    { value: 1, min: 0 },
+    { value: 2 },
+  ]);
   expect(propertyOf([1, { value: 2 }])).toEqual([1, { value: 2 }]);
   expect(withValue({ value: 1, min: 0 }, 5)).toEqual({ value: 5, min: 0 });
-  expect(withValues([1, { value: 2, min: 0 }, 3], p, [4, 5, 6])).toEqual([4, { value: 5, min: 0 }, 6]);
+  expect(withValues([1, { value: 2, min: 0 }, 3], p, [4, 5, 6])).toEqual([
+    4,
+    { value: 5, min: 0 },
+    6,
+  ]);
 });
 
 test('a parameter is freed at its values, without limits of its own', () => {
@@ -81,11 +151,18 @@ test('a parameter is freed at its values, without limits of its own', () => {
   const some = [{ value: 1, min: 0, max: 5 }, { value: 2, min: 0, max: 6 }, 3];
   expect(withFreedom([1, 2, 3], a, true, 1)).toEqual([1, { value: 2 }, 3]);
   expect(withFreedom(some, a, true, 2)).toEqual([...some.slice(0, 2), { min: 0, value: 3 }]);
-  expect(withFreedom({ '*value': [1, 2, 3], min: 0 }, a, false, 0)).toEqual([1, { value: 2, min: 0 }, { value: 3, min: 0 }]);
+  expect(withFreedom({ '*value': [1, 2, 3], min: 0 }, a, false, 0)).toEqual([
+    1,
+    { value: 2, min: 0 },
+    { value: 3, min: 0 },
+  ]);
 });
 
 test('an option of free elements is one for all of them, or several', () => {
-  const each = [{ value: 1, min: 0 }, { value: 2, min: 1 }];
+  const each = [
+    { value: 1, min: 0 },
+    { value: 2, min: 1 },
+  ];
   expect(freeOption({ value: 1, min: 0 }, 'min')).toBe(0);
   expect(freeOption({ value: 1 }, 'min')).toBeUndefined();
   expect(freeOption(2, 'min')).toBeUndefined();
@@ -96,7 +173,10 @@ test('an option of free elements is one for all of them, or several', () => {
   expect(freeOption([3, { value: 1, min: 0 }], 'min')).toBe(0);
   expect(withFreeOption({ value: 1, '*min': [0, 1] }, 'min', 3)).toEqual({ value: 1, min: 3 });
   expect(withFreeOption({ value: 1, min: 0 }, 'min', undefined)).toEqual({ value: 1 });
-  expect(withFreeOption(each, 'min', 0)).toEqual([{ value: 1, min: 0 }, { value: 2, min: 0 }]);
+  expect(withFreeOption(each, 'min', 0)).toEqual([
+    { value: 1, min: 0 },
+    { value: 2, min: 0 },
+  ]);
 });
 
 test('the ranges of sliders stay within the valid ranges', () => {
@@ -139,7 +219,10 @@ test('the limits of a fit are those given, else those of the description', () =>
 });
 
 test('short names drop the prefixes of their owners', () => {
-  const options = { components: [{ name: 'disk', vptraits: [{}, {}, { name: 'fast' }] }], mass: [{ name: 'halo' }] };
+  const options = {
+    components: [{ name: 'disk', vptraits: [{}, {}, { name: 'fast' }] }],
+    mass: [{ name: 'halo' }],
+  };
   const params = [
     param('disk_vpt2_rt', ['components', 0, 'vptraits', 1]),
     param('disk_vpt2_vt', ['components', 0, 'vptraits', 1]),
@@ -148,7 +231,14 @@ test('short names drop the prefixes of their owners', () => {
     param('disk_nii6583_ratio', ['components', 0, 'lines', 1]),
     param('mass_halo_log_m', ['mass', 0]),
   ];
-  expect(params.map((p) => shortName(p, options, params))).toEqual(['rt', 'vt', 'vt', 'posa', 'nii6583 ratio', 'log_m']);
+  expect(params.map((p) => shortName(p, options, params))).toEqual([
+    'rt',
+    'vt',
+    'vt',
+    'posa',
+    'nii6583 ratio',
+    'log_m',
+  ]);
 });
 
 test('resampling by places, or evenly', () => {
@@ -159,47 +249,98 @@ test('resampling by places, or evenly', () => {
 
 test('the properties follow the parameters of the galaxy', () => {
   const vpt = (i: number): Path => ['components', 0, 'vptraits', i];
-  const before = [param('d_vpt_vt', vpt(0)), param('d_vpt2_vt', vpt(1)), param('d_posa', ['components', 0], 3)];
+  const before = [
+    param('d_vpt_vt', vpt(0)),
+    param('d_vpt2_vt', vpt(1)),
+    param('d_posa', ['components', 0], 3),
+  ];
   const after = [param('d_vpt_vt', vpt(0)), param('d_posa', ['components', 0], 5)];
   const radii = { before: () => [0, 1, 2], after: () => [0, 0.5, 1, 1.5, 2] };
-  const properties = { d_vpt_vt: 100, d_vpt2_vt: { value: 50, min: 0 }, d_posa: [0, 10, 20], other: 3 };
+  const properties = {
+    d_vpt_vt: 100,
+    d_vpt2_vt: { value: 50, min: 0 },
+    d_posa: [0, 10, 20],
+    other: 3,
+  };
   // (the first trait removed: the second is the first now)
-  const moved = (owner: Path) => (owner.length === 4 ? (owner[3] === 0 ? null : [...owner.slice(0, 3), (owner[3] as number) - 1]) : owner);
+  const moved = (owner: Path) =>
+    owner.length === 4
+      ? owner[3] === 0
+        ? null
+        : [...owner.slice(0, 3), (owner[3] as number) - 1]
+      : owner;
   expect(transition(properties, before, after, moved, radii)).toEqual({
     d_vpt_vt: { value: 50, min: 0 },
     d_posa: [0, 5, 10, 15, 20],
     other: 3,
   });
   // (without a map: by name; the parameters gone, gone)
-  expect(transition(properties, before, after, null, radii)).toEqual({ d_vpt_vt: 100, d_posa: [0, 5, 10, 15, 20], other: 3 });
+  expect(transition(properties, before, after, null, radii)).toEqual({
+    d_vpt_vt: 100,
+    d_posa: [0, 5, 10, 15, 20],
+    other: 3,
+  });
   // (to a scalar, the first)
-  expect(transition({ d_posa: { '*value': [1, 2, 3], min: 0 } }, before, [param('d_posa', ['components', 0])], null, radii)).toEqual({
+  expect(
+    transition(
+      { d_posa: { '*value': [1, 2, 3], min: 0 } },
+      before,
+      [param('d_posa', ['components', 0])],
+      null,
+      radii,
+    ),
+  ).toEqual({
     d_posa: { value: 1, min: 0 },
   });
 });
 
 test('a render has the properties of the parameters alone', () => {
   const params = [param('a', [], 3), param('b', [])];
-  expect(forRender({ a: [1, 2], b: 2, c: 3, 'a[0]': 1, 'b[0]': 1 }, params)).toEqual({ a: [1, 1.5, 2], b: 2, 'a[0]': 1 });
+  expect(forRender({ a: [1, 2], b: 2, c: 3, 'a[0]': 1, 'b[0]': 1 }, params)).toEqual({
+    a: [1, 1.5, 2],
+    b: 2,
+    'a[0]': 1,
+  });
   // (the free ones at their values, whatever their limits)
-  expect(forRender({ a: { '*value': [1, 2, 3], min: 5 }, b: { value: 2, min: 3 } }, params)).toEqual({ a: [1, 2, 3], b: 2 });
+  expect(
+    forRender({ a: { '*value': [1, 2, 3], min: 5 }, b: { value: 2, min: 3 } }, params),
+  ).toEqual({ a: [1, 2, 3], b: 2 });
   expect(forRender({ b: { min: 3 } }, params)).toEqual({});
 });
 
 test('the parameters of a part with an error stay, as they were', () => {
   const options = { components: [{ name: 'd' }, { name: 'b' }], mass: [{ name: 'h' }] };
-  const before = [param('d_xpos', ['components', 0]), param('d_vpt_vt', ['components', 0, 'vptraits']), param('b_xpos', ['components', 1]), param('h_m', ['mass', 0])];
+  const before = [
+    param('d_xpos', ['components', 0]),
+    param('d_vpt_vt', ['components', 0, 'vptraits']),
+    param('b_xpos', ['components', 1]),
+    param('h_m', ['mass', 0]),
+  ];
   // (the second is made, with another parameter)
   const made = [param('b_xpos', ['components', 1]), param('b_s', ['components', 1])];
-  expect(withPartsBefore(before, made, null, options).map((p) => p.name)).toEqual(['d_xpos', 'd_vpt_vt', 'b_xpos', 'b_s', 'h_m']);
+  expect(withPartsBefore(before, made, null, options).map((p) => p.name)).toEqual([
+    'd_xpos',
+    'd_vpt_vt',
+    'b_xpos',
+    'b_s',
+    'h_m',
+  ]);
   // (the first was taken out since, and the other is in its place)
-  const moved = (owner: Path) => (owner[0] !== 'components' ? owner : owner[1] === 0 ? null : ['components', 0, ...owner.slice(2)]);
-  expect(withPartsBefore(before, [], moved, { components: [{ name: 'b' }] }).map((p) => p.name)).toEqual(['b_xpos']);
+  const moved = (owner: Path) =>
+    owner[0] !== 'components'
+      ? owner
+      : owner[1] === 0
+        ? null
+        : ['components', 0, ...owner.slice(2)];
+  expect(
+    withPartsBefore(before, [], moved, { components: [{ name: 'b' }] }).map((p) => p.name),
+  ).toEqual(['b_xpos']);
 });
 
 test('a parameter is tied to the same one of other components', () => {
   const names = (list: { name: string }[]) => list.map((p) => p.name);
-  const angle = (name: string, owner: Path, title: string, size = 1) => param(name, owner, size, { title, unit: 'deg' });
+  const angle = (name: string, owner: Path, title: string, size = 1) =>
+    param(name, owner, size, { title, unit: 'deg' });
   const posa = angle('gas_posa', ['components', 0], 'Position angle');
   const incl = angle('gas_incl', ['components', 0], 'Inclination');
   const other = angle('stars_posa', ['components', 1], 'Position angle');
@@ -210,13 +351,19 @@ test('a parameter is tied to the same one of other components', () => {
   expect(names(tieChoices(incl, params, {}))).toEqual([]);
   // (two traits of a component; one of another galaxy of a fit; without
   // titles, by the ends of their names)
-  const speeds = [param('gas_vpt0_vt', ['galaxies', 0, 'components', 0, 'vptraits', 0]), param('gas_vpt1_vt', ['galaxies', 0, 'components', 0, 'vptraits', 1]), param('g2_gas_vpt0_vt', ['galaxies', 1, 'components', 0, 'vptraits', 0])];
+  const speeds = [
+    param('gas_vpt0_vt', ['galaxies', 0, 'components', 0, 'vptraits', 0]),
+    param('gas_vpt1_vt', ['galaxies', 0, 'components', 0, 'vptraits', 1]),
+    param('g2_gas_vpt0_vt', ['galaxies', 1, 'components', 0, 'vptraits', 0]),
+  ];
   expect(names(tieChoices(speeds[0], speeds, {}))).toEqual(['g2_gas_vpt0_vt']);
 });
 
 test('a parameter is never tied in a circle, nor to one solved', () => {
   const names = (list: { name: string }[]) => list.map((p) => p.name);
-  const [a, b, c, rings] = ['a', 'b', 'c', 'rings'].map((name, i) => param(name, ['components', i], name === 'rings' ? 3 : 1, { title: 'Speed' }));
+  const [a, b, c, rings] = ['a', 'b', 'c', 'rings'].map((name, i) =>
+    param(name, ['components', i], name === 'rings' ? 3 : 1, { title: 'Speed' }),
+  );
   const params = [a, b, c, rings];
   expect(names(tieChoices(a, params, {}))).toEqual(['b', 'c']);
   // (c follows a through b, by an expression, or an element of a list)

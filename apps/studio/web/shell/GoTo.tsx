@@ -42,7 +42,10 @@ const SHOWN = 40;
 // The button of the bar that opens it
 export function GoToButton() {
   const { project, screen, search } = useStudio();
-  const start = useCallback(() => search(project === null ? 'projects' : tagOf(sectionOf(screen))), [project, screen, search]);
+  const start = useCallback(
+    () => search(project === null ? 'projects' : tagOf(sectionOf(screen))),
+    [project, screen, search],
+  );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -66,7 +69,14 @@ export function GoToButton() {
 // (a section that has blocks; home: all the project)
 const tagOf = (section: Searched): Searched => (section === 'home' ? 'all' : section);
 
-const titleOfTag = (tag: Searched): string => (tag === 'recent' ? 'Recent' : tag === 'projects' ? 'Projects' : tag === 'all' ? '' : sectionNamed(tag).title);
+const titleOfTag = (tag: Searched): string =>
+  tag === 'recent'
+    ? 'Recent'
+    : tag === 'projects'
+      ? 'Projects'
+      : tag === 'all'
+        ? ''
+        : sectionNamed(tag).title;
 
 // Its window, while something is searched (see Studio.searching)
 export function GoTo({ onSettings }: { onSettings: () => void }) {
@@ -81,10 +91,20 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   const query = text.trim().toLowerCase();
   const all = useFound(tag, onSettings);
   const matches = useMemo(() => {
-    if (query) return all.filter((item) => !item.key.startsWith('recent/') || tag === 'recent').filter((item) => `${item.group ?? ''} ${item.title} ${item.note ?? ''} ${item.also ?? ''}`.toLowerCase().includes(query)).slice(0, SHOWN);
+    if (query)
+      return all
+        .filter((item) => !item.key.startsWith('recent/') || tag === 'recent')
+        .filter((item) =>
+          `${item.group ?? ''} ${item.title} ${item.note ?? ''} ${item.also ?? ''}`
+            .toLowerCase()
+            .includes(query),
+        )
+        .slice(0, SHOWN);
     if (tag === 'recent' || tag === 'projects') return all;
     const counts: Record<string, number> = {};
-    return all.filter(({ group = '' }) => (counts[group] = (counts[group] ?? 0) + 1) <= PER_GROUP).slice(0, SHOWN);
+    return all
+      .filter(({ group = '' }) => (counts[group] = (counts[group] ?? 0) + 1) <= PER_GROUP)
+      .slice(0, SHOWN);
   }, [all, query, tag]);
   const fixed = project === null;
   const widen = () => {
@@ -92,14 +112,31 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
     setChosen(0);
   };
   const tagged = tag !== 'all' && !fixed;
-  const found: Found[] = tagged && query ? [...matches, { key: 'widen', icon: <FindIcon />, title: `Search the whole project for “${text.trim()}”`, run: widen, stays: true }] : matches;
+  const found: Found[] =
+    tagged && query
+      ? [
+          ...matches,
+          {
+            key: 'widen',
+            icon: <FindIcon />,
+            title: `Search the whole project for “${text.trim()}”`,
+            run: widen,
+            stays: true,
+          },
+        ]
+      : matches;
   const close = () => search(null);
   const run = (item: Found | undefined) => {
     if (!item) return;
     if (!item.stays) close();
     item.run();
   };
-  const placeholder = tag === 'all' ? 'Go to anything' : tag === 'projects' ? 'Find a project' : `Find in ${inSentence(titleOfTag(tag))}`;
+  const placeholder =
+    tag === 'all'
+      ? 'Go to anything'
+      : tag === 'projects'
+        ? 'Find a project'
+        : `Find in ${inSentence(titleOfTag(tag))}`;
   return (
     <div role="presentation" className="goto-scrim" onMouseDown={close}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a press keeps the focus of its field */}
@@ -118,7 +155,12 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
             <span className="goto-tag">
               {titleOfTag(tag)}
               {!fixed && (
-                <button type="button" aria-label="Search the whole project" title="Search the whole project" onClick={widen}>
+                <button
+                  type="button"
+                  aria-label="Search the whole project"
+                  title="Search the whole project"
+                  onClick={widen}
+                >
                   ×
                 </button>
               )}
@@ -144,7 +186,15 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           />
         </div>
         <div className="goto-list" role="listbox">
-          {matches.length === 0 && <p className="goto-none">{query ? 'Nothing by that name' : tag === 'projects' ? 'No projects yet' : 'Nothing yet'}</p>}
+          {matches.length === 0 && (
+            <p className="goto-none">
+              {query
+                ? 'Nothing by that name'
+                : tag === 'projects'
+                  ? 'No projects yet'
+                  : 'Nothing yet'}
+            </p>
+          )}
           {found.map((item, i) => (
             <Fragment key={item.key}>
               {item.group && item.group !== found[i - 1]?.group && (
@@ -156,7 +206,11 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
                 type="button"
                 role="option"
                 aria-selected={i === chosen}
-                ref={i === chosen ? (element) => element?.scrollIntoView({ block: 'nearest' }) : undefined}
+                ref={
+                  i === chosen
+                    ? (element) => element?.scrollIntoView({ block: 'nearest' })
+                    : undefined
+                }
                 className="goto-item"
                 onMouseMove={() => setChosen(i)}
                 onClick={() => run(item)}
@@ -188,16 +242,30 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
       const paths = [...opened.keys(), ...(projects ?? []).filter((path) => !opened.has(path))];
       return paths.map((path) => {
         const at = opened.get(path);
-        return { key: path, title: projectName(path), note: at && when(at), run: () => openProject(path) };
+        return {
+          key: path,
+          title: projectName(path),
+          note: at && when(at),
+          run: () => openProject(path),
+        };
       });
     }
     const lately = visited.flatMap(({ screen, at }) =>
       screen.kind === 'block' && (tag === 'recent' || tag === 'all' || sectionOf(screen) === tag)
-        ? { key: `recent/${screen.folder}/${screen.name}`, group: tag === 'recent' ? undefined : 'Recent', icon: BLOCK_ICONS[screen.folder], title: screen.name, note: when(at), run: () => go(screen) }
+        ? {
+            key: `recent/${screen.folder}/${screen.name}`,
+            group: tag === 'recent' ? undefined : 'Recent',
+            icon: BLOCK_ICONS[screen.folder],
+            title: screen.name,
+            note: when(at),
+            run: () => go(screen),
+          }
         : [],
     );
     if (tag === 'recent') return lately;
-    const groups = SECTIONS.flatMap((section) => section.groups.map((group) => ({ ...group, section: section.key })));
+    const groups = SECTIONS.flatMap((section) =>
+      section.groups.map((group) => ({ ...group, section: section.key })),
+    );
     const blocks = groups.flatMap(({ folder, title, section }) => {
       const family = families?.find((each) => each.name === folder)?.family;
       return (info?.pieces[folder] ?? []).map((name) => {
@@ -215,8 +283,20 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
       });
     });
     const screens = [
-      ...SECTIONS.map(({ key, title }) => ({ key: `section/${key}`, group: 'Screens', icon: SECTION_ICONS[key], title, run: () => openSection(key) })),
-      { key: 'settings', group: 'Screens', icon: <SettingsIcon />, title: 'Settings', run: onSettings },
+      ...SECTIONS.map(({ key, title }) => ({
+        key: `section/${key}`,
+        group: 'Screens',
+        icon: SECTION_ICONS[key],
+        title,
+        run: () => openSection(key),
+      })),
+      {
+        key: 'settings',
+        group: 'Screens',
+        icon: <SettingsIcon />,
+        title: 'Settings',
+        run: onSettings,
+      },
     ];
     const makes = groups.map(({ folder, kind, section }) => ({
       key: `new/${folder}`,
@@ -228,5 +308,18 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
-  }, [tag, info, projects, defs, families, recent, visited, go, openProject, openSection, start, onSettings]);
+  }, [
+    tag,
+    info,
+    projects,
+    defs,
+    families,
+    recent,
+    visited,
+    go,
+    openProject,
+    openSection,
+    start,
+    onSettings,
+  ]);
 }

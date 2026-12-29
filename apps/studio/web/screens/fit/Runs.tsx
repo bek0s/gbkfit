@@ -5,7 +5,20 @@
 // resumes one that stopped, and what deletes it.
 import { upperFirst } from '@mantine/hooks';
 import { useEffect, useMemo } from 'react';
-import { useDeleteRun, useFitterKinds, useJobs, usePiece, useProject, useRecipeChanges, useRunningPaths, useRunProductTexts, useSchema, useStopJob, useStopRun, useSubmitJob } from '../../api/queries';
+import {
+  useDeleteRun,
+  useFitterKinds,
+  useJobs,
+  usePiece,
+  useProject,
+  useRecipeChanges,
+  useRunningPaths,
+  useRunProductTexts,
+  useSchema,
+  useStopJob,
+  useStopRun,
+  useSubmitJob,
+} from '../../api/queries';
 import { useComparing } from '../../components/comparison';
 import { isObject } from '../../components/schema';
 import { Button, Named } from '../../components/ui/basics';
@@ -77,7 +90,13 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null | unde
           if (!text) return text === undefined ? undefined : null;
           const result = JSON.parse(text) as FitResult & { fitter?: { type?: string } };
           const best = result.solutions[0];
-          return { chi2: best?.reduced_chi2 ?? null, bic: best?.bic ?? null, ndata: best?.nresiduals ?? null, warnings: warningsOf(result), fitter: result.fitter?.type ?? null };
+          return {
+            chi2: best?.reduced_chi2 ?? null,
+            bic: best?.bic ?? null,
+            ndata: best?.nresiduals ?? null,
+            warnings: warningsOf(result),
+            fitter: result.fitter?.type ?? null,
+          };
         } catch {
           return null;
         }
@@ -93,38 +112,83 @@ export function useFitRuns(project: string, name: string, path: string): RunEntr
   const runs = useProject(project).data?.runs;
   const jobs = useJobs().data;
   const running = useRunningPaths();
-  return useMemo(() => runsOf(runs ?? [], jobs ?? [], running, name, path), [runs, jobs, running, name, path]);
+  return useMemo(
+    () => runsOf(runs ?? [], jobs ?? [], running, name, path),
+    [runs, jobs, running, name, path],
+  );
 }
 
 // The same, of the runs of its project, the jobs of the server and the
 // folders of the runs that are running
-export function runsOf(runs: ProjectRun[], jobs: Job[], running: string[], name: string, path: string): RunEntry[] {
+export function runsOf(
+  runs: ProjectRun[],
+  jobs: Job[],
+  running: string[],
+  name: string,
+  path: string,
+): RunEntry[] {
   const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
   // (of a run, the last that made it or resumed it)
-  const jobOf = (run: string) => jobs.findLast((job) => (job.task === 'fit' && job.run === run) || (job.task === 'resume' && job.options.output_dir === run)) ?? null;
+  const jobOf = (run: string) =>
+    jobs.findLast(
+      (job) =>
+        (job.task === 'fit' && job.run === run) ||
+        (job.task === 'resume' && job.options.output_dir === run),
+    ) ?? null;
   // (in the order of their numbers, as the server lists them)
   const entries: RunEntry[] = runs
     .filter((run) => run.setup === name)
-    .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path), isRunning: running.includes(run.path) }));
+    .map((run) => ({
+      key: run.path,
+      title: `#${run.number}`,
+      setup: name,
+      number: run.number,
+      run: run.path,
+      job: jobOf(run.path),
+      isRunning: running.includes(run.path),
+    }));
   for (const job of mine) {
     if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
     if (job.state !== 'queued' && job.state !== 'running') continue;
-    entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job, isRunning: false });
+    entries.push({
+      key: job.id,
+      title: 'Waiting',
+      setup: name,
+      number: null,
+      run: job.run,
+      job,
+      isRunning: false,
+    });
   }
   return entries;
 }
 
 // The texts of what changed in the recipe of a run, or of a setup (their
 // paths), since a run (see useRecipeChanges); null until known
-export function useChangeTexts(path: string | null, since: string | null, version?: string): ChangeTexts | null {
+export function useChangeTexts(
+  path: string | null,
+  since: string | null,
+  version?: string,
+): ChangeTexts | null {
   const changes = useRecipeChanges(path, since, version).data;
   const schema = useSchema().data;
-  return useMemo(() => (changes && schema ? changeTexts(changes, schema) : null), [changes, schema]);
+  return useMemo(
+    () => (changes && schema ? changeTexts(changes, schema) : null),
+    [changes, schema],
+  );
 }
 
 // What the runs of a fit share is its data and its model: these sections of
 // its recipe (the others can differ)
-const SHARED = ['datasets', 'galaxies', 'lenses', 'observations', 'seen', 'likelihoods', 'depth_order'];
+const SHARED = [
+  'datasets',
+  'galaxies',
+  'lenses',
+  'observations',
+  'seen',
+  'likelihoods',
+  'depth_order',
+];
 
 export interface SharedChanges {
   // (the name of the run whose data and model the next ones have)
@@ -136,7 +200,11 @@ export interface SharedChanges {
 // The last run of a fit (its path) that has a result, or that waits or
 // runs, and what changed since in the data and the model that its next runs
 // would have (null: it has no such run)
-export function useSharedChanges(project: string, path: string, entries: RunEntry[]): SharedChanges | null {
+export function useSharedChanges(
+  project: string,
+  path: string,
+  entries: RunEntry[],
+): SharedChanges | null {
   const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
   const last = entries.findLast((entry, i) => results[i] !== null || isGoing(entry));
   // (the pieces that it names change too)
@@ -146,7 +214,10 @@ export function useSharedChanges(project: string, path: string, entries: RunEntr
   return useMemo(() => {
     if (!last) return null;
     const shared = changes?.filter((change) => SHARED.includes(String(change.path[0]))) ?? [];
-    return { since: nameOf(last).toLowerCase(), changed: shared.length > 0 && schema ? changeTexts(shared, schema).short : [] };
+    return {
+      since: nameOf(last).toLowerCase(),
+      changed: shared.length > 0 && schema ? changeTexts(shared, schema).short : [],
+    };
   }, [last, changes, schema]);
 }
 
@@ -159,9 +230,16 @@ export function nameOf({ number }: RunEntry): string {
 // job while it waits or runs, or if it failed before its end, which its
 // manifest cannot say if it was killed; else of its manifest; of one that
 // is done with something wrong, what (warning: all of it, in lines)
-export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null | undefined): { word: string; sign: string; state: string; warning: string | null } {
+export function runState(
+  entry: RunEntry,
+  status: string | undefined,
+  result: FitResultGlance | null | undefined,
+): { word: string; sign: string; state: string; warning: string | null } {
   const ofJob = entry.job?.state;
-  const state = ofJob === 'queued' || ofJob === 'running' || (ofJob === 'failed' && status !== 'complete') ? ofJob : (status ?? ofJob ?? 'unknown');
+  const state =
+    ofJob === 'queued' || ofJob === 'running' || (ofJob === 'failed' && status !== 'complete')
+      ? ofJob
+      : (status ?? ofJob ?? 'unknown');
   const signs: Record<string, [string, string]> = {
     queued: ['Waiting', '◌'],
     running: ['Running', '●'],
@@ -175,14 +253,33 @@ export function runState(entry: RunEntry, status: string | undefined, result: Fi
   const [word, sign] = signs[state] ?? [state, '·'];
   const warnings = state === 'complete' ? (result?.warnings ?? []) : [];
   const warned = warnedText(warnings);
-  return warned === null ? { word, sign, state, warning: null } : { word: upperFirst(warned), sign: '!', state: 'warned', warning: warnings.map(({ message }) => message).join('\n') };
+  return warned === null
+    ? { word, sign, state, warning: null }
+    : {
+        word: upperFirst(warned),
+        sign: '!',
+        state: 'warned',
+        warning: warnings.map(({ message }) => message).join('\n'),
+      };
 }
 
 // The sign of the state of a run, in its colour, with what it says on
 // hover: its word (or what is wrong with it) and what is said of it
-export function RunSign({ word, sign, state, warning, note }: ReturnType<typeof runState> & { note?: string | null }) {
+export function RunSign({
+  word,
+  sign,
+  state,
+  warning,
+  note,
+}: ReturnType<typeof runState> & { note?: string | null }) {
   return (
-    <span className="run-state-sign" role="img" data-state={state} aria-label={word} title={[warning ?? word, note].filter(Boolean).join('\n')}>
+    <span
+      className="run-state-sign"
+      role="img"
+      data-state={state}
+      aria-label={word}
+      title={[warning ?? word, note].filter(Boolean).join('\n')}
+    >
       {sign}
     </span>
   );
@@ -204,13 +301,17 @@ export function useCanGoOn(run: string | null, products: Products): boolean {
   const { fitter } = recipe;
   // (of a fitter that runs another, that of the other)
   const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
-  const residuals = kinds.some((kind) => types.includes(kind.type) && kind.needs.includes('residuals'));
+  const residuals = kinds.some(
+    (kind) => types.includes(kind.type) && kind.needs.includes('residuals'),
+  );
   return !residuals || of('bootstrap_log') !== undefined;
 }
 
 // What stops a run, or pauses it (null: it does not wait or run), and
 // whether it was asked to; of one that is not running yet, its job
-export function useStop(entry: RunEntry | null): { onStop: (pause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
+export function useStop(
+  entry: RunEntry | null,
+): { onStop: (pause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
   const run = useStopRun();
   const job = useStopJob();
   const isRunning = entry?.isRunning === true;
@@ -221,22 +322,45 @@ export function useStop(entry: RunEntry | null): { onStop: (pause?: boolean) => 
   }, [isRunning, reset]);
   if (entry === null || !isGoing(entry)) return null;
   const { isIdle, error } = isRunning ? run : job;
-  return { onStop: (pause = false) => (isRunning ? run.mutate({ run: entry.run!, pause }) : job.mutate(entry.job!.id)), isAsked: !isIdle && error === null, error };
+  return {
+    onStop: (pause = false) =>
+      isRunning ? run.mutate({ run: entry.run!, pause }) : job.mutate(entry.job!.id),
+    isAsked: !isIdle && error === null,
+    error,
+  };
 }
 
 // What resumes a run that was paused, stopped before its end or failed
 // (null: it cannot, or is not one)
-export function useResume(run: string | null, state: string, products: Products): { onResume: () => void; isPending: boolean; error: Error | null } | null {
+export function useResume(
+  run: string | null,
+  state: string,
+  products: Products,
+): { onResume: () => void; isPending: boolean; error: Error | null } | null {
   const submit = useSubmitJob();
   const ended = ['paused', 'stopped', 'interrupted', 'failed'].includes(state);
   const canGoOn = useCanGoOn(ended ? run : null, products);
   if (!canGoOn || run === null) return null;
-  return { onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }), isPending: submit.isPending, error: submit.error };
+  return {
+    onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }),
+    isPending: submit.isPending,
+    error: submit.error,
+  };
 }
 
 // What deletes a run, once it is confirmed: the comparisons that compare it
 // lose it
-export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { project: string; entry: RunEntry & { run: string }; onClose: () => void; onDeleted: () => void }) {
+export function DeleteRunDialog({
+  project,
+  entry,
+  onClose,
+  onDeleted,
+}: {
+  project: string;
+  entry: RunEntry & { run: string };
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const remove = useDeleteRun(project);
   const comparing = useComparing(project, [entry.run]);
   return (
@@ -257,7 +381,11 @@ export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { projec
         {remove.error && <p className="error">{remove.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button kind="danger" disabled={remove.isPending} onClick={() => remove.mutate(entry.run, { onSuccess: onDeleted })}>
+          <Button
+            kind="danger"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(entry.run, { onSuccess: onDeleted })}
+          >
             Delete
           </Button>
         </div>

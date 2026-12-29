@@ -18,7 +18,13 @@ import { MoreIcon } from '../../components/icons';
 import { isObject, titled, titleOf, type Defs } from '../../components/schema';
 import { DatasetThumbnail } from '../../components/Thumbnail';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '../../components/ui/pieces';
+import {
+  AddMenu,
+  EyeButton,
+  nothingToAdd,
+  PieceBlock,
+  PieceHead,
+} from '../../components/ui/pieces';
 import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -29,7 +35,19 @@ import { useResultGlances, type FitResultGlance } from '../fit/Runs';
 import { CompareBoard } from './CompareBoard';
 import type { CompareResult } from './results';
 import { Warned } from './Warned';
-import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runFileName, runInProject, runTitle, shortTitles, type FittedRun } from '../../components/comparison';
+import {
+  comparedRuns,
+  comparisonOf,
+  datasetNames,
+  datasetsOf,
+  onlyDataset,
+  resultColour,
+  runFileName,
+  runInProject,
+  runTitle,
+  shortTitles,
+  type FittedRun,
+} from '../../components/comparison';
 
 // A result of the comparison: its run, relative to the project, in its
 // colour (fitted null: the project has no such run), and its result in a
@@ -53,20 +71,39 @@ export function CompareScreen({ name }: { name: string }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const ofRuns = runs.map((run) => fitted?.find((f) => f.run === joinPath(root, run)) ?? null);
   const glances = useResultGlances(ofRuns.map((run) => run?.run ?? ''));
-  const results = runs.map((run, i): Result => ({ run, colour: resultColour(i), fitted: ofRuns[i], glance: glances[i] }));
+  const results = runs.map((run, i): Result => ({
+    run,
+    colour: resultColour(i),
+    fitted: ofRuns[i],
+    glance: glances[i],
+  }));
   const found = results.flatMap((r) => (r.fitted ? [{ ...r, fitted: r.fitted }] : []));
   const datasets = datasetNames(found.map((r) => r.fitted));
   const short = shortTitles(found.map((r) => r.fitted));
-  const shown = found.map(
-    ({ run, colour, fitted: f }, i): CompareResult => ({ run: f.run, title: runTitle(f.setup, f.number), short: short[i], name: runFileName(f.setup, f.number), colour, datasets: datasetsOf(f), isHidden: hidden.has(run) }),
-  );
+  const shown = found.map(({ run, colour, fitted: f }, i): CompareResult => ({
+    run: f.run,
+    title: runTitle(f.setup, f.number),
+    short: short[i],
+    name: runFileName(f.setup, f.number),
+    colour,
+    datasets: datasetsOf(f),
+    isHidden: hidden.has(run),
+  }));
   // (at its line: that a run is gone, and what is wrong with a result)
   const isRead = fitted !== undefined;
   const resultsKey = JSON.stringify(results);
   const problems = useMemo(
     () =>
       results.flatMap(({ fitted: run, glance }, i): Problem[] =>
-        run === null ? (isRead ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }] : []) : (glance?.warnings ?? []).map(({ message }) => ({ severity: 'warning', path: ['runs', i], message })),
+        run === null
+          ? isRead
+            ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }]
+            : []
+          : (glance?.warnings ?? []).map(({ message }) => ({
+              severity: 'warning',
+              path: ['runs', i],
+              message,
+            })),
       ),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the results change, not their list
     [resultsKey, isRead],
@@ -83,7 +120,13 @@ export function CompareScreen({ name }: { name: string }) {
           <SheetLayout
             sheet={
               <Sheet label="The comparison">
-                <DatasetsBlock project={project} datasets={datasets} pieces={edited.blocks.datasets ?? []} runs={found.map((r) => r.fitted)} defs={defs} />
+                <DatasetsBlock
+                  project={project}
+                  datasets={datasets}
+                  pieces={edited.blocks.datasets ?? []}
+                  runs={found.map((r) => r.fitted)}
+                  defs={defs}
+                />
                 <ResultsBlock
                   project={project}
                   results={results}
@@ -91,12 +134,22 @@ export function CompareScreen({ name }: { name: string }) {
                   fitted={fitted}
                   hidden={hidden}
                   defs={defs}
-                  onHide={(run) => setHidden((h) => (h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run])))}
+                  onHide={(run) =>
+                    setHidden((h) =>
+                      h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run]),
+                    )
+                  }
                   onChange={(next) => edited.set(comparisonOf(next))}
                 />
               </Sheet>
             }
-            picture={shown.length ? <CompareBoard name={name} datasets={datasets} results={shown} /> : isRead && <p className="board-empty">No results yet</p>}
+            picture={
+              shown.length ? (
+                <CompareBoard name={name} datasets={datasets} results={shown} />
+              ) : (
+                isRead && <p className="board-empty">No results yet</p>
+              )
+            }
           />
         )}
       </section>
@@ -106,22 +159,58 @@ export function CompareScreen({ name }: { name: string }) {
 
 // The datasets that the results fitted: a picture of each, what it is, and
 // how many fitted it, if not all; each that is a piece of the project opens
-function DatasetsBlock({ project, datasets, pieces, runs, defs }: { project: string; datasets: string[]; pieces: string[]; runs: FittedRun[]; defs: Defs | undefined }) {
+function DatasetsBlock({
+  project,
+  datasets,
+  pieces,
+  runs,
+  defs,
+}: {
+  project: string;
+  datasets: string[];
+  pieces: string[];
+  runs: FittedRun[];
+  defs: Defs | undefined;
+}) {
   return (
     <PieceBlock title="Datasets" isEmpty={datasets.length === 0}>
       {datasets.map((name) => {
         const count = runs.filter((run) => datasetNames([run]).includes(name)).length;
-        return <Dataset key={name} project={project} name={name} isPiece={pieces.includes(name)} count={count === runs.length ? null : `${count} of ${runs.length} results`} defs={defs} />;
+        return (
+          <Dataset
+            key={name}
+            project={project}
+            name={name}
+            isPiece={pieces.includes(name)}
+            count={count === runs.length ? null : `${count} of ${runs.length} results`}
+            defs={defs}
+          />
+        );
       })}
     </PieceBlock>
   );
 }
 
-function Dataset({ project, name, isPiece, count, defs }: { project: string; name: string; isPiece: boolean; count: string | null; defs: Defs | undefined }) {
+function Dataset({
+  project,
+  name,
+  isPiece,
+  count,
+  defs,
+}: {
+  project: string;
+  name: string;
+  isPiece: boolean;
+  count: string | null;
+  defs: Defs | undefined;
+}) {
   const { go } = useStudio();
   const info = useProject(project).data;
   const options = usePiece(isPiece ? blockPath(project, info, 'datasets', name) : null).data;
-  const kind = isObject(options) && typeof options.type === 'string' ? titled(defs, 'dataset', options.type).label : null;
+  const kind =
+    isObject(options) && typeof options.type === 'string'
+      ? titled(defs, 'dataset', options.type).label
+      : null;
   const open = () => go({ kind: 'block', folder: 'datasets', name });
   return (
     <div className="sh-piece compare-dataset">
@@ -129,7 +218,14 @@ function Dataset({ project, name, isPiece, count, defs }: { project: string; nam
         kind="dataset"
         name={name}
         type={[kind, count].filter(Boolean).join(', ')}
-        mark={<DatasetThumbnail project={project} dataset={isPiece ? name : null} label={name} size={26} />}
+        mark={
+          <DatasetThumbnail
+            project={project}
+            dataset={isPiece ? name : null}
+            label={name}
+            size={26}
+          />
+        }
         open={false}
         foldable={false}
         onFold={() => isPiece && open()}
@@ -174,7 +270,11 @@ function ResultsBlock({
   // same dataset alone, its own among them; none of a joint fit)
   const peers = (run: FittedRun | null) => {
     const dataset = run && onlyDataset(run);
-    return dataset === null ? [] : results.flatMap(({ fitted: other, glance }) => (other && onlyDataset(other) === dataset && glance?.bic != null ? [glance.bic] : []));
+    return dataset === null
+      ? []
+      : results.flatMap(({ fitted: other, glance }) =>
+          other && onlyDataset(other) === dataset && glance?.bic != null ? [glance.bic] : [],
+        );
   };
   // (the runs that can be added, by fit: those with a result, the others greyed)
   const left = fitted.filter((run) => !runs.includes(runInProject(project, run.run)));
@@ -183,7 +283,13 @@ function ResultsBlock({
       .filter((run) => run.setup === setup)
       .map((run): MenuEntry => ({
         label: runTitle(setup, run.number),
-        description: [datasetNames([run]).join(' + '), when(run.created), run.status === 'complete' ? null : run.has_result ? 'stopped before its end' : run.status].filter(Boolean).join(', '),
+        description: [
+          datasetNames([run]).join(' + '),
+          when(run.created),
+          run.status === 'complete' ? null : run.has_result ? 'stopped before its end' : run.status,
+        ]
+          .filter(Boolean)
+          .join(', '),
         disabled: !run.has_result,
         onClick: () => onChange([...runs, runInProject(project, run.run)]),
       })),
@@ -192,7 +298,17 @@ function ResultsBlock({
     <PieceBlock
       title="Results"
       isEmpty={results.length === 0}
-      add={<AddMenu label="Add a result" width={340} entries={adds.length ? adds : nothingToAdd(fitted.length ? 'Every run of the project is in it' : 'No runs yet')} />}
+      add={
+        <AddMenu
+          label="Add a result"
+          width={340}
+          entries={
+            adds.length
+              ? adds
+              : nothingToAdd(fitted.length ? 'Every run of the project is in it' : 'No runs yet')
+          }
+        />
+      }
     >
       {results.map((result, i) => (
         <ProblemField key={result.run} path={['runs', i]} label={titleOfResult(result)}>
@@ -242,22 +358,54 @@ function ResultLine({
       <i className="sh-dot" style={{ background: result.colour }} aria-hidden="true" />
       <div className="sh-piece-text">
         <b>{title}</b>
-        {run && several && <span>{run.datasets.length ? datasetNames([run]).join(' + ') : 'Its data are not known'}</span>}
-        {run && glance === null && <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>}
+        {run && several && (
+          <span>
+            {run.datasets.length ? datasetNames([run]).join(' + ') : 'Its data are not known'}
+          </span>
+        )}
+        {run && glance === null && (
+          <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>
+        )}
         {glance && (
-          <span title={behind === null ? undefined : `ΔBIC: of the results that fitted ${onlyDataset(run!)} alone`}>
+          <span
+            title={
+              behind === null
+                ? undefined
+                : `ΔBIC: of the results that fitted ${onlyDataset(run!)} alone`
+            }
+          >
             {glance.chi2 !== null && `χ²ᵣ ${significant(glance.chi2, 4)}, `}
-            {behind !== null && (Math.round(behind) === 0 ? 'best, ' : `ΔBIC +${grouped(behind)}, `)}
+            {behind !== null &&
+              (Math.round(behind) === 0 ? 'best, ' : `ΔBIC +${grouped(behind)}, `)}
             {glance.warnings.length ? <Warned warnings={glance.warnings} /> : 'converged'}
           </span>
         )}
-        {run === null ? <span className="compare-gone">The project has no such run</span> : <span>{[glance?.fitter && titleOf(defs, 'fitter', glance.fitter), when(run.created)].filter(Boolean).join(', ')}</span>}
+        {run === null ? (
+          <span className="compare-gone">The project has no such run</span>
+        ) : (
+          <span>
+            {[glance?.fitter && titleOf(defs, 'fitter', glance.fitter), when(run.created)]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+        )}
       </div>
       {run && <EyeButton what={title} isHidden={isHidden} onClick={onHide} />}
       <DropMenu
         label={title}
         at="end"
-        entries={[...(run ? [{ label: 'Open run', onClick: () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }) }] : []), { label: 'Remove', onClick: onRemove }]}
+        entries={[
+          ...(run
+            ? [
+                {
+                  label: 'Open run',
+                  onClick: () =>
+                    go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }),
+                },
+              ]
+            : []),
+          { label: 'Remove', onClick: onRemove },
+        ]}
         target={
           <button type="button" className="sh-icon" title="Open, remove" aria-label="Its actions">
             <MoreIcon />

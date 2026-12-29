@@ -5,14 +5,31 @@
 // sorts by (see useReportRow): a row reads its block itself, so the table
 // knows them only as each row tells it.
 import { Tooltip } from '@mantine/core';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { inSentence, when } from '../components/format';
 import { LinkIcon } from '../components/icons';
 import { placeText, ProblemSign, problemText, type Problem } from '../components/Problems';
 import { useRemembered } from '../components/remember';
 import { Cut } from '../components/ui/cut';
 import { useItemMenu } from '../components/ui/itemMenu';
-import { rowKeys, SortHead, sortedKeys, TablePlace, useRowFocus, type RowFocus, type Sort, type SortValue } from '../components/ui/table';
+import {
+  rowKeys,
+  SortHead,
+  sortedKeys,
+  TablePlace,
+  useRowFocus,
+  type RowFocus,
+  type Sort,
+  type SortValue,
+} from '../components/ui/table';
 import { useStudio } from '../studio';
 import { NameInput, useBlockActions } from './BlockMenu';
 import { kindOf } from './sections';
@@ -70,7 +87,15 @@ export function BlockTable({
         <thead>
           <tr>
             {columns.map(({ key, title, by, numeric, downFirst }) => (
-              <SortHead key={key} column={key} sort={sort} onSort={setSort} by={by} downFirst={downFirst} className={numeric ? 'ov-num' : undefined}>
+              <SortHead
+                key={key}
+                column={key}
+                sort={sort}
+                onSort={setSort}
+                by={by}
+                downFirst={downFirst}
+                className={numeric ? 'ov-num' : undefined}
+              >
                 {title}
               </SortHead>
             ))}
@@ -89,7 +114,10 @@ export function BlockTable({
 
 // The values of the rows of a table, by the name of each, and how a row
 // reports its own (null: a row gone)
-function useRowValues(): [Record<string, RowValues>, (name: string, row: RowValues | null) => void] {
+function useRowValues(): [
+  Record<string, RowValues>,
+  (name: string, row: RowValues | null) => void,
+] {
   const [values, setValues] = useState<Record<string, RowValues>>({});
   const report = useCallback(
     (name: string, row: RowValues | null) =>
@@ -105,12 +133,17 @@ function useRowValues(): [Record<string, RowValues>, (name: string, row: RowValu
 
 // A row telling its table its values (before it is drawn: it is in its
 // place from the first), and that it is gone as it goes
-export function useReportRow(name: string, row: RowValues, report: (name: string, row: RowValues | null) => void) {
+export function useReportRow(
+  name: string,
+  row: RowValues,
+  report: (name: string, row: RowValues | null) => void,
+) {
   useLayoutEffect(() => report(name, row), [name, row, report]);
   useEffect(() => () => report(name, null), [name, report]);
 }
 
-const sameRow = (a: RowValues | undefined, b: RowValues) => a !== undefined && Object.keys(b).every((key) => a[key] === b[key]);
+const sameRow = (a: RowValues | undefined, b: RowValues) =>
+  a !== undefined && Object.keys(b).every((key) => a[key] === b[key]);
 
 // A row of a block: a click (or Enter) opens it; its menu, at its end, of
 // a right click, or of the menu key, renames, duplicates or deletes it. Its
@@ -148,7 +181,8 @@ export function BlockRow({
     entries: block.entries,
     item: rowRef,
   });
-  const worst = problems.find((problem) => problem.severity === 'error')?.severity ?? problems[0]?.severity;
+  const worst =
+    problems.find((problem) => problem.severity === 'error')?.severity ?? problems[0]?.severity;
   const open = () => go({ kind: 'block', folder, name });
   return (
     <tr
@@ -165,10 +199,29 @@ export function BlockRow({
           {picture}
           <span className="ov-name-place">
             <Cut max={NAME_CAP} title={name} className="ov-name-text" />
-            {block.renaming && <NameInput project={project} folder={folder} name={name} path={block.path} onDone={() => block.setRenaming(false)} />}
+            {block.renaming && (
+              <NameInput
+                project={project}
+                folder={folder}
+                name={name}
+                path={block.path}
+                onDone={() => block.setRenaming(false)}
+              />
+            )}
           </span>
           {worst && (
-            <Tooltip label={problems.map(({ path, message }) => [placeText(path, null), problemText(message)].filter(Boolean).join(': ')).join('\n')} multiline maw={360} position="top-start" openDelay={120} classNames={{ tooltip: 'problem-tip' }}>
+            <Tooltip
+              label={problems
+                .map(({ path, message }) =>
+                  [placeText(path, null), problemText(message)].filter(Boolean).join(': '),
+                )
+                .join('\n')}
+              multiline
+              maw={360}
+              position="top-start"
+              openDelay={120}
+              classNames={{ tooltip: 'problem-tip' }}
+            >
               <span className="ov-sign">
                 <ProblemSign severity={worst} />
               </span>
@@ -178,7 +231,11 @@ export function BlockRow({
       </td>
       {children}
       {/* (what is done here, and in its dialog, is not a click on the row) */}
-      <td className="ov-more" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.stopPropagation()}>
+      <td
+        className="ov-more"
+        onClick={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
+      >
         <span className="ov-acts">
           {actions}
           {menu}
@@ -207,7 +264,15 @@ export function timeOf(time: string | null): number | null {
 // A link in a row to a block of the project it names (not a click on the
 // row), as a chip with a sign of a link; its name alone if the project has
 // none of that name
-export function BlockLink({ folder, name, exists }: { folder: string; name: string; exists: boolean }) {
+export function BlockLink({
+  folder,
+  name,
+  exists,
+}: {
+  folder: string;
+  name: string;
+  exists: boolean;
+}) {
   const { go } = useStudio();
   const kind = inSentence(kindOf(folder));
   if (!exists) {
@@ -238,8 +303,14 @@ export function BlockLink({ folder, name, exists }: { folder: string; name: stri
 
 // The problems of a row that the library finds, once it has said them
 // (none while it is to say them, or if it cannot)
-export function problemsOf(described: { data?: Problem[]; isSuccess: boolean; isPlaceholderData: boolean }): readonly Problem[] {
-  return described.isSuccess && !described.isPlaceholderData ? (described.data ?? NO_PROBLEMS) : NO_PROBLEMS;
+export function problemsOf(described: {
+  data?: Problem[];
+  isSuccess: boolean;
+  isPlaceholderData: boolean;
+}): readonly Problem[] {
+  return described.isSuccess && !described.isPlaceholderData
+    ? (described.data ?? NO_PROBLEMS)
+    : NO_PROBLEMS;
 }
 
 const NO_PROBLEMS: readonly Problem[] = [];

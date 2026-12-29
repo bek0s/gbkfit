@@ -5,7 +5,12 @@
 // run (at its best values, if it has any). Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
-import { useCurvesOfGalaxies, useSchema, useSetupDescriptions, useSetupObserved } from '../../api/queries';
+import {
+  useCurvesOfGalaxies,
+  useSchema,
+  useSetupDescriptions,
+  useSetupObserved,
+} from '../../api/queries';
 import { duration, grouped } from '../../components/format';
 import { useRemembered } from '../../components/remember';
 import type { Defs } from '../../components/schema';
@@ -17,7 +22,13 @@ import { progressText } from './Live';
 import type { SetupParam } from './RecipeTab';
 import { itemsOf, type Options } from './recipe';
 import type { FitRun } from './run';
-import { massValuesOf, useParamFacts, valuesOf, valuesSoFar, type ResultValue } from './resultValues';
+import {
+  massValuesOf,
+  useParamFacts,
+  valuesOf,
+  valuesSoFar,
+  type ResultValue,
+} from './resultValues';
 import { useResume, useStop } from './Runs';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';
@@ -46,11 +57,21 @@ export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult
   const masses = curves.flatMap(({ data }, i) => {
     const scales = data?.masses ?? [];
     const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
-    return [...new Set(scales.map((scale) => scale.component))].map((component) => ({ label: `${galaxy}${component}`, scales: scales.filter((scale) => scale.component === component) }));
+    return [...new Set(scales.map((scale) => scale.component))].map((component) => ({
+      label: `${galaxy}${component}`,
+      scales: scales.filter((scale) => scale.component === component),
+    }));
   });
   const so = run?.reports.at(-1)?.best;
   return {
-    groups: recipe ? groupsOf(params, recipe, { galaxies, lenses: itemsOf(recipe, 'lenses').map(({ options }) => options) }, defs) : [],
+    groups: recipe
+      ? groupsOf(
+          params,
+          recipe,
+          { galaxies, lenses: itemsOf(recipe, 'lenses').map(({ options }) => options) },
+          defs,
+        )
+      : [],
     values: result ? valuesOf(result, facts) : so ? valuesSoFar(so, params, facts) : [],
     masses,
   };
@@ -73,7 +94,11 @@ type OnUse = (recipe: Options) => void;
 export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
   const [tab, setTab] = useRemembered<'values' | 'statistics'>('fit-run-tab', 'values');
   const [query, setQuery] = useState('');
-  const { data } = useSetupObserved(run.bestPath ?? '', run.result && run.bestPath && !run.isRunning ? null : undefined, 0);
+  const { data } = useSetupObserved(
+    run.bestPath ?? '',
+    run.result && run.bestPath && !run.isRunning ? null : undefined,
+    0,
+  );
   // (not of the run shown before, while this one is evaluated)
   const seen = data?.path === run.bestPath ? data : undefined;
   return (
@@ -92,7 +117,17 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
       }
       foot={<RunFoot run={run} onUse={onUse} />}
     >
-      {tab === 'values' ? <RunValues run={run} result={result} placement={seen?.placement ?? null} query={query} onQuery={setQuery} /> : <RunStatistics run={run} merits={seen?.merits ?? null} />}
+      {tab === 'values' ? (
+        <RunValues
+          run={run}
+          result={result}
+          placement={seen?.placement ?? null}
+          query={query}
+          onQuery={setQuery}
+        />
+      ) : (
+        <RunStatistics run={run} merits={seen?.merits ?? null} />
+      )}
     </Sheet>
   );
 }
@@ -103,9 +138,20 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const { state } = run;
   const progress = run.isRunning ? progressText(run.reports) : null;
   const { config, best, result } = run;
-  const first = state.state === 'queued' ? 'Waiting for a free place' : progress ? upperFirst(progress.doing) : state.state === 'complete' ? 'Converged' : state.word;
+  const first =
+    state.state === 'queued'
+      ? 'Waiting for a free place'
+      : progress
+        ? upperFirst(progress.doing)
+        : state.state === 'complete'
+          ? 'Converged'
+          : state.word;
   const failed = (stop?.error ?? resume?.error)?.message;
-  const second = progress ? [progress.models, progress.left].filter(Boolean).join(', ') : result ? `${grouped(result.nevals)} evaluations, ${duration(result.time)}` : null;
+  const second = progress
+    ? [progress.models, progress.left].filter(Boolean).join(', ')
+    : result
+      ? `${grouped(result.nevals)} evaluations, ${duration(result.time)}`
+      : null;
   return (
     <>
       <div className="fit-state">
@@ -122,7 +168,11 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
       </div>
       <span className="fit-foot-end">
         {stop && (
-          <Button disabled={stop.isAsked} title="A fit keeps its best values so far" onClick={() => stop.onStop()}>
+          <Button
+            disabled={stop.isAsked}
+            title="A fit keeps its best values so far"
+            onClick={() => stop.onStop()}
+          >
             Stop
           </Button>
         )}

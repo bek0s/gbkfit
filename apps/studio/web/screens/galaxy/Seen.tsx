@@ -17,7 +17,14 @@ import { MapsViewer, type MapItem } from '../../components/MapsViewer';
 import { problemText } from '../../components/Problems';
 import type { Region } from '../../components/MapView';
 import { Picture } from '../../components/ui/views';
-import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '../../components/sky';
+import {
+  fieldOf,
+  frameAbout,
+  frameOf,
+  overlap,
+  pixelOf,
+  type SkyFrame,
+} from '../../components/sky';
 import type { Options } from '../../components/schema';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
@@ -39,11 +46,26 @@ interface SeenViewProps {
 export function SeenView({ project, galaxy, properties, observation, render }: SeenViewProps) {
   // (a key of text, so that the same galaxy, settled, is not asked again)
   const [settledKey] = useDebouncedValue(JSON.stringify([galaxy, properties]), SETTLE_MS);
-  const [settledGalaxy, settledProperties] = useMemo(() => JSON.parse(settledKey) as [Options, Record<string, unknown>], [settledKey]);
+  const [settledGalaxy, settledProperties] = useMemo(
+    () => JSON.parse(settledKey) as [Options, Record<string, unknown>],
+    [settledKey],
+  );
   const seen = usePiece(useBlockPath(project, 'observations', observation));
   const placed = useObserved(project, settledGalaxy, settledProperties, observation, seen.data);
-  const shift = useMemo(() => (placed.data && render ? shiftInto(placed.data, render) : null), [placed.data, render]);
-  const moved = useObserved(project, shift ? settledGalaxy : undefined, settledProperties, observation, seen.data, undefined, null, shift);
+  const shift = useMemo(
+    () => (placed.data && render ? shiftInto(placed.data, render) : null),
+    [placed.data, render],
+  );
+  const moved = useObserved(
+    project,
+    shift ? settledGalaxy : undefined,
+    settledProperties,
+    observation,
+    seen.data,
+    undefined,
+    null,
+    shift,
+  );
   const observed = shift ? moved : placed;
   // (a galaxy out of the channels too has no light in the field it is moved
   // to: the library's note says it all)
@@ -52,7 +74,9 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
     <div className="gx-seen">
       {observed.data && (isMoved || observed.data.notes.length > 0) && (
         <ul className="obs-notes" aria-label="Notes of the observation">
-          {isMoved && <li>The galaxy is out of the field of {observation}: the field is moved to it</li>}
+          {isMoved && (
+            <li>The galaxy is out of the field of {observation}: the field is moved to it</li>
+          )}
           {observed.data.notes.map((note, i) => (
             <li key={i}>{note}</li>
           ))}
@@ -87,7 +111,9 @@ function shiftInto(observed: Observed, render: GalaxyRender): [number, number] |
   const field = fieldOf(frame, [array.shape[0], array.shape[1]]);
   const shape: [number, number] = [render.size, render.size];
   const galaxy = fieldOf(frameAbout(render.centre, render.step, shape), shape);
-  return overlap(field, galaxy) ? null : [field.centre[0] - galaxy.centre[0], field.centre[1] - galaxy.centre[1]];
+  return overlap(field, galaxy)
+    ? null
+    : [field.centre[0] - galaxy.centre[0], field.centre[1] - galaxy.centre[1]];
 }
 
 // The model as observed, in the viewer of its kind; its positions on the
@@ -106,7 +132,9 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
     return (
       <CubeViewer
         key={model.path}
-        layers={[{ key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null }]}
+        layers={[
+          { key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null },
+        ]}
         shape={model.shape}
         selection={selection}
         band={band !== null && band[1] < model.shape[2] ? band : null}
@@ -122,7 +150,12 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
   const maps: MapItem[] = models.map((model) => ({
     key: model.item,
     title: itemTitle(model.item),
-    colours: model.item === 'moment1' ? (observed.placement?.velocity ?? 'median') : /^(moment[3-9]|h[34])$/.test(model.item) ? 'zero' : 'sequential',
+    colours:
+      model.item === 'moment1'
+        ? (observed.placement?.velocity ?? 'median')
+        : /^(moment[3-9]|h[34])$/.test(model.item)
+          ? 'zero'
+          : 'sequential',
     layers: [{ key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null }],
   }));
   const [nx, ny] = model.shape;
@@ -140,6 +173,11 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
 
 // (what an item of an observation is, to people)
 function itemTitle(item: string): string {
-  const named: Record<string, string> = { brightness: 'Brightness', moment0: 'Intensity', moment1: 'Velocity', moment2: 'Dispersion' };
+  const named: Record<string, string> = {
+    brightness: 'Brightness',
+    moment0: 'Intensity',
+    moment1: 'Velocity',
+    moment2: 'Dispersion',
+  };
   return named[item] ?? (/^moment\d$/.test(item) ? `Moment ${item.slice(6)}` : item);
 }

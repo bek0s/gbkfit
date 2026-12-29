@@ -21,7 +21,13 @@ export function useProjectBands(project: string): Band[] {
   const bands = new Map<string, Band>();
   for (const piece of pieces) {
     const band = isObject(piece) && isObject(piece.tracer) ? piece.tracer.band : null;
-    if (isObject(band) && typeof band.name === 'string' && typeof band.wavelength === 'string' && !bands.has(band.name)) bands.set(band.name, { name: band.name, wavelength: band.wavelength });
+    if (
+      isObject(band) &&
+      typeof band.name === 'string' &&
+      typeof band.wavelength === 'string' &&
+      !bands.has(band.name)
+    )
+      bands.set(band.name, { name: band.name, wavelength: band.wavelength });
   }
   return [...bands.values()];
 }
@@ -30,9 +36,23 @@ export function useProjectBands(project: string): Band[] {
 // wavelength once it is named (that of the band of the name of another
 // image, if there is one); one given by its name alone is of the section
 // bands of a setup
-export function BandRows({ ctx, node, value, path, onChange }: { ctx: RowsContext; node: Schema; value: unknown; path: (string | number)[]; onChange: (value: unknown) => void }) {
+export function BandRows({
+  ctx,
+  node,
+  value,
+  path,
+  onChange,
+}: {
+  ctx: RowsContext;
+  node: Schema;
+  value: unknown;
+  path: (string | number)[];
+  onChange: (value: unknown) => void;
+}) {
   const known = useProjectBands(ctx.project);
-  const form = ((node.anyOf ?? []) as Schema[]).map((n) => resolve(n, ctx.defs)).find((n) => n.properties);
+  const form = ((node.anyOf ?? []) as Schema[])
+    .map((n) => resolve(n, ctx.defs))
+    .find((n) => n.properties);
   const band = isObject(value) ? value : null;
   const name = band ? String(band.name ?? '') : typeof value === 'string' ? value : '';
   const wavelength = form && propertiesOf(form).wavelength;
@@ -40,8 +60,22 @@ export function BandRows({ ctx, node, value, path, onChange }: { ctx: RowsContex
     <ProblemField path={path} label="Band">
       <Row
         title="Band"
-        titleProps={{ title: 'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it' }}
-        box={<TextBox value={name} label="The name of its band" placeholder="not known" onChange={(text) => onChange(text === '' ? undefined : (known.find((k) => k.name === text) ?? { name: text }))} />}
+        titleProps={{
+          title:
+            'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it',
+        }}
+        box={
+          <TextBox
+            value={name}
+            label="The name of its band"
+            placeholder="not known"
+            onChange={(text) =>
+              onChange(
+                text === '' ? undefined : (known.find((k) => k.name === text) ?? { name: text }),
+              )
+            }
+          />
+        }
       />
       {name !== '' && wavelength && (
         <OptionRow

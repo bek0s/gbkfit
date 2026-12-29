@@ -33,7 +33,17 @@ const SCHEME = 'data-mantine-color-scheme';
 
 // The presentation of the lines and shapes of the SVG of a view, as its
 // styles give them, that a figure keeps on each (it has no style sheet)
-const PRESENTATION = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity'];
+const PRESENTATION = [
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'opacity',
+];
 
 interface Figure {
   svg: SVGSVGElement;
@@ -45,7 +55,9 @@ interface Figure {
 export async function savePng(view: HTMLElement, name: string): Promise<void> {
   const { svg, width, height } = await figureOf(view);
   const image = new Image();
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }),
+  );
   try {
     image.src = url;
     await image.decode();
@@ -65,7 +77,12 @@ export async function savePng(view: HTMLElement, name: string): Promise<void> {
 export async function savePdf(view: HTMLElement, name: string): Promise<void> {
   const { svg, width, height } = await figureOf(view);
   const [w, h] = [width * 0.75, height * 0.75];
-  const pdf = new jsPDF({ unit: 'pt', format: [w, h], orientation: w > h ? 'landscape' : 'portrait', compress: true });
+  const pdf = new jsPDF({
+    unit: 'pt',
+    format: [w, h],
+    orientation: w > h ? 'landscape' : 'portrait',
+    compress: true,
+  });
   // (in the page while it is read, as svg2pdf reads it, out of sight)
   const holder = document.createElement('div');
   holder.style.cssText = 'position: fixed; left: -100000px; top: 0;';
@@ -94,7 +111,8 @@ async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
   const root = document.documentElement;
   const scheme = root.getAttribute(SCHEME) ?? 'dark';
   const paper = document.createElement('style');
-  paper.textContent = '* { transition: none !important; } .board-caption { display: block !important; }';
+  paper.textContent =
+    '* { transition: none !important; } .board-caption { display: block !important; }';
   document.head.append(paper);
   view.style.setProperty('--bg', '#fff');
   try {
@@ -128,11 +146,17 @@ function drawn(view: HTMLElement, fonts: PageFonts): Figure {
     bounds.right = Math.max(bounds.right, box.right - origin.left);
     bounds.bottom = Math.max(bounds.bottom, box.bottom - origin.top);
   };
-  const at = (box: DOMRect) => ({ x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
+  const at = (box: DOMRect) => ({
+    x: box.left - origin.left,
+    y: box.top - origin.top,
+    width: box.width,
+    height: box.height,
+  });
   const walk = (element: Element) => {
     if (element.matches(LEFT_OUT)) return;
     const style = getComputedStyle(element);
-    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return;
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0)
+      return;
     const box = element.getBoundingClientRect();
     if (box.width > 0 && box.height > 0) {
       const background = boxOf(element, style, at(box));
@@ -151,7 +175,8 @@ function drawn(view: HTMLElement, fonts: PageFonts): Figure {
       parts.push(drawingOf(element, at(box), fonts, isClipped));
       place(box);
       // (the numbers that hang out of a plot)
-      if (!isClipped) for (const text of element.querySelectorAll('text')) place(text.getBoundingClientRect());
+      if (!isClipped)
+        for (const text of element.querySelectorAll('text')) place(text.getBoundingClientRect());
       return;
     }
     for (const node of element.childNodes) {
@@ -159,7 +184,13 @@ function drawn(view: HTMLElement, fonts: PageFonts): Figure {
         // (its shadow, if it has one, as a halo)
         const shadow = style.textShadow.match(/rgba?\([^)]*\)/)?.[0];
         for (const line of textLines(node as Text)) {
-          const outline = glyphs(line.text, line.box.left - origin.left, baseline(line.box, style, fonts) - origin.top, style, fonts);
+          const outline = glyphs(
+            line.text,
+            line.box.left - origin.left,
+            baseline(line.box, style, fonts) - origin.top,
+            style,
+            fonts,
+          );
           parts.push(...(shadow ? [haloOf(outline, shadow, 3)] : []), outline);
           place(line.box);
         }
@@ -177,7 +208,9 @@ function drawn(view: HTMLElement, fonts: PageFonts): Figure {
   svg.setAttribute('height', String(height));
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.appendChild(shape('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
-  const content = shape('g', { transform: `translate(${MARGIN - bounds.left} ${MARGIN - bounds.top})` });
+  const content = shape('g', {
+    transform: `translate(${MARGIN - bounds.left} ${MARGIN - bounds.top})`,
+  });
   content.append(...parts);
   svg.appendChild(content);
   return { svg, width, height };
@@ -196,29 +229,62 @@ function transparent(colour: string): boolean {
 
 // The box of an element: its background (a colour, or a gradient, e.g. the
 // ramp of a colour bar) and its border, with its rounded corners
-function boxOf(element: Element, style: CSSStyleDeclaration, { x, y, width, height }: { x: number; y: number; width: number; height: number }): SVGElement[] {
+function boxOf(
+  element: Element,
+  style: CSSStyleDeclaration,
+  { x, y, width, height }: { x: number; y: number; width: number; height: number },
+): SVGElement[] {
   const parts: SVGElement[] = [];
   const radius = parseFloat(style.borderTopLeftRadius) || 0;
   const frame = { x, y, width, height, rx: Math.min(radius, width / 2, height / 2) };
   // (as filtered: grey, e.g. the ramp of the data under contours)
   const shown = /grayscale\((1|100%)\)/.test(style.filter) ? grey : (colour: string) => colour;
-  if (!transparent(style.backgroundColor)) parts.push(shape('rect', { ...frame, fill: shown(style.backgroundColor) }));
-  const gradient = style.backgroundImage.startsWith('linear-gradient') ? gradientOf(style.backgroundImage) : null;
+  if (!transparent(style.backgroundColor))
+    parts.push(shape('rect', { ...frame, fill: shown(style.backgroundColor) }));
+  const gradient = style.backgroundImage.startsWith('linear-gradient')
+    ? gradientOf(style.backgroundImage)
+    : null;
   if (gradient) {
     const id = `g${Math.random().toString(36).slice(2)}`;
     const definition = shape('linearGradient', { id, ...gradient.direction });
-    for (const [colour, offset] of gradient.stops) definition.appendChild(shape('stop', { offset, 'stop-color': shown(colour) }));
+    for (const [colour, offset] of gradient.stops)
+      definition.appendChild(shape('stop', { offset, 'stop-color': shown(colour) }));
     const defs = shape('defs', {});
     defs.appendChild(definition);
     parts.push(defs, shape('rect', { ...frame, fill: `url(#${id})` }));
   }
   const border = parseFloat(style.borderTopWidth) || 0;
-  if (border > 0 && style.borderTopStyle !== 'none' && !transparent(style.borderTopColor) && !(element instanceof HTMLCanvasElement)) {
-    parts.push(shape('rect', { ...frame, x: x + border / 2, y: y + border / 2, width: width - border, height: height - border, fill: 'none', stroke: style.borderTopColor, 'stroke-width': border }));
+  if (
+    border > 0 &&
+    style.borderTopStyle !== 'none' &&
+    !transparent(style.borderTopColor) &&
+    !(element instanceof HTMLCanvasElement)
+  ) {
+    parts.push(
+      shape('rect', {
+        ...frame,
+        x: x + border / 2,
+        y: y + border / 2,
+        width: width - border,
+        height: height - border,
+        fill: 'none',
+        stroke: style.borderTopColor,
+        'stroke-width': border,
+      }),
+    );
   }
   // (a line under it alone, e.g. a scale)
   const under = parseFloat(style.borderBottomWidth) || 0;
-  if (under > 0 && border === 0 && style.borderBottomStyle !== 'none') parts.push(shape('rect', { x, y: y + height - under, width, height: under, fill: style.borderBottomColor }));
+  if (under > 0 && border === 0 && style.borderBottomStyle !== 'none')
+    parts.push(
+      shape('rect', {
+        x,
+        y: y + height - under,
+        width,
+        height: under,
+        fill: style.borderBottomColor,
+      }),
+    );
   return parts;
 }
 
@@ -232,26 +298,42 @@ function grey(colour: string): string {
 
 // The direction and the stops (colour, offset) of a linear gradient of CSS,
 // as computed (e.g. 'linear-gradient(to right, rgb(0, 0, 4), rgb(...) 50%)')
-function gradientOf(css: string): { direction: Record<string, string>; stops: [string, string][] } | null {
+function gradientOf(
+  css: string,
+): { direction: Record<string, string>; stops: [string, string][] } | null {
   const directions: Record<string, Record<string, string>> = {
     'to right': { x1: '0', y1: '0', x2: '1', y2: '0' },
     'to left': { x1: '1', y1: '0', x2: '0', y2: '0' },
     'to top': { x1: '0', y1: '1', x2: '0', y2: '0' },
     'to bottom': { x1: '0', y1: '0', x2: '0', y2: '1' },
   };
-  const direction = Object.keys(directions).find((name) => css.includes(`(${name},`)) ?? 'to bottom';
+  const direction =
+    Object.keys(directions).find((name) => css.includes(`(${name},`)) ?? 'to bottom';
   const colours = [...css.matchAll(/(rgba?\([^)]*\))(?:\s+([\d.]+%))?/g)];
   if (colours.length < 2) return null;
   return {
     direction: directions[direction],
-    stops: colours.map((match, i) => [match[1], match[2] ?? `${(i / (colours.length - 1)) * 100}%`]),
+    stops: colours.map((match, i) => [
+      match[1],
+      match[2] ?? `${(i / (colours.length - 1)) * 100}%`,
+    ]),
   };
 }
 
 // A map of a canvas, as drawn (and as filtered: grey under contours), each
 // of its pixels a block, so that it stays sharp
-function pictureOf(canvas: HTMLCanvasElement, style: CSSStyleDeclaration, box: { x: number; y: number; width: number; height: number }): SVGElement {
-  const block = Math.max(1, Math.min(Math.ceil((box.width * PNG_SCALE) / canvas.width), Math.floor(MOST_PIXELS / Math.max(canvas.width, canvas.height))));
+function pictureOf(
+  canvas: HTMLCanvasElement,
+  style: CSSStyleDeclaration,
+  box: { x: number; y: number; width: number; height: number },
+): SVGElement {
+  const block = Math.max(
+    1,
+    Math.min(
+      Math.ceil((box.width * PNG_SCALE) / canvas.width),
+      Math.floor(MOST_PIXELS / Math.max(canvas.width, canvas.height)),
+    ),
+  );
   const copy = document.createElement('canvas');
   copy.width = canvas.width * block;
   copy.height = canvas.height * block;
@@ -267,11 +349,21 @@ function pictureOf(canvas: HTMLCanvasElement, style: CSSStyleDeclaration, box: {
 // (its viewBox) stretched to its box as on the page; lines that keep their
 // width on the page keep it; its text as outlines; within its box, if the
 // page clips it to that
-function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: number; height: number }, fonts: PageFonts, isClipped: boolean): SVGElement {
+function drawingOf(
+  svg: SVGSVGElement,
+  box: { x: number; y: number; width: number; height: number },
+  fonts: PageFonts,
+  isClipped: boolean,
+): SVGElement {
   const view = svg.viewBox.baseVal;
-  const [vx, vy, vw, vh] = view && view.width > 0 ? [view.x, view.y, view.width, view.height] : [0, 0, box.width, box.height];
+  const [vx, vy, vw, vh] =
+    view && view.width > 0
+      ? [view.x, view.y, view.width, view.height]
+      : [0, 0, box.width, box.height];
   const [sx, sy] = [box.width / vw, box.height / vh];
-  const group = shape('g', { transform: `translate(${box.x} ${box.y}) scale(${sx} ${sy}) translate(${-vx} ${-vy})` });
+  const group = shape('g', {
+    transform: `translate(${box.x} ${box.y}) scale(${sx} ${sy}) translate(${-vx} ${-vy})`,
+  });
   const copy = (from: Element, into: SVGElement) => {
     for (const child of from.children) {
       if (child.matches(LEFT_OUT)) continue;
@@ -281,10 +373,20 @@ function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: numbe
         const text = child as SVGTextElement;
         const size = parseFloat(style.fontSize);
         const width = advance(text.textContent ?? '', style, fonts);
-        const anchor = style.textAnchor === 'middle' ? width / 2 : style.textAnchor === 'end' ? width : 0;
-        const outline = glyphs(text.textContent ?? '', Number(text.getAttribute('x') ?? 0) - anchor, Number(text.getAttribute('y') ?? 0), style, fonts, { size, fill: style.fill });
-        if (text.getAttribute('transform')) outline.setAttribute('transform', text.getAttribute('transform')!);
-        if (style.stroke !== 'none') into.appendChild(haloOf(outline, style.stroke, parseFloat(style.strokeWidth)));
+        const anchor =
+          style.textAnchor === 'middle' ? width / 2 : style.textAnchor === 'end' ? width : 0;
+        const outline = glyphs(
+          text.textContent ?? '',
+          Number(text.getAttribute('x') ?? 0) - anchor,
+          Number(text.getAttribute('y') ?? 0),
+          style,
+          fonts,
+          { size, fill: style.fill },
+        );
+        if (text.getAttribute('transform'))
+          outline.setAttribute('transform', text.getAttribute('transform')!);
+        if (style.stroke !== 'none')
+          into.appendChild(haloOf(outline, style.stroke, parseFloat(style.strokeWidth)));
         into.appendChild(outline);
         continue;
       }
@@ -300,8 +402,12 @@ function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: numbe
       if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') {
         const scale = (sx + sy) / 2;
         clone.setAttribute('stroke-width', String((parseFloat(style.strokeWidth) || 1) / scale));
-        const dashes = style.strokeDasharray.split(/[\s,]+/).map(parseFloat).filter(Number.isFinite);
-        if (dashes.length) clone.setAttribute('stroke-dasharray', dashes.map((dash) => dash / scale).join(' '));
+        const dashes = style.strokeDasharray
+          .split(/[\s,]+/)
+          .map(parseFloat)
+          .filter(Number.isFinite);
+        if (dashes.length)
+          clone.setAttribute('stroke-dasharray', dashes.map((dash) => dash / scale).join(' '));
       }
       into.appendChild(clone);
       copy(child, clone);
@@ -327,7 +433,10 @@ function textLines(node: Text): { text: string; box: DOMRect }[] {
   range.setStart(node, start);
   range.setEnd(node, text.trimEnd().length);
   const boxes = range.getClientRects();
-  if (boxes.length <= 1) return boxes.length ? [{ text: text.replace(/\s+/g, ' ').trim(), box: range.getBoundingClientRect() }] : [];
+  if (boxes.length <= 1)
+    return boxes.length
+      ? [{ text: text.replace(/\s+/g, ' ').trim(), box: range.getBoundingClientRect() }]
+      : [];
   // (wrapped: its words, by the line each is on)
   const lines: { text: string; box: DOMRect }[] = [];
   for (const match of text.matchAll(/\S+/g)) {
@@ -337,7 +446,12 @@ function textLines(node: Text): { text: string; box: DOMRect }[] {
     const last = lines[lines.length - 1];
     if (last && Math.abs(last.box.top - box.top) < box.height / 2) {
       last.text += ` ${match[0]}`;
-      last.box = new DOMRect(last.box.left, last.box.top, box.right - last.box.left, last.box.height);
+      last.box = new DOMRect(
+        last.box.left,
+        last.box.top,
+        box.right - last.box.left,
+        last.box.height,
+      );
     } else lines.push({ text: match[0], box });
   }
   return lines;
@@ -388,7 +502,8 @@ async function pageFonts(view: HTMLElement): Promise<PageFonts> {
     const style = getComputedStyle(element);
     if (style.display === 'none') return;
     for (const node of element.childNodes) {
-      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) usedBy(style, node.textContent + 'x');
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+        usedBy(style, node.textContent + 'x');
       else if (node instanceof Element) collect(node);
     }
   };
@@ -430,7 +545,9 @@ function fontFaces(): Face[] {
     for (const rule of rules) {
       if (!(rule instanceof CSSFontFaceRule)) continue;
       const style = rule.style;
-      const url = [...style.getPropertyValue('src').matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((match) => match[1]).find((each) => /\.woff(\?|$)/.test(each));
+      const url = [...style.getPropertyValue('src').matchAll(/url\(["']?([^"')]+)["']?\)/g)]
+        .map((match) => match[1])
+        .find((each) => /\.woff(\?|$)/.test(each));
       if (!url) continue;
       faces.push({
         family: style.getPropertyValue('font-family').replace(/["']/g, '').trim(),
@@ -448,7 +565,8 @@ function unicodeRanges(css: string): [number, number][] {
   if (!css.trim()) return [[0, 0x10ffff]];
   return css.split(',').map((part) => {
     const [low, high] = part.trim().replace(/^U\+/i, '').split('-');
-    if (low.includes('?')) return [parseInt(low.replace(/\?/g, '0'), 16), parseInt(low.replace(/\?/g, 'F'), 16)];
+    if (low.includes('?'))
+      return [parseInt(low.replace(/\?/g, '0'), 16), parseInt(low.replace(/\?/g, 'F'), 16)];
     return [parseInt(low, 16), parseInt(high ?? low, 16)];
   });
 }
@@ -461,10 +579,18 @@ function faceFor(faces: Face[], style: CSSStyleDeclaration, character: string): 
   const code = character.codePointAt(0) ?? 0;
   const weight = Number(style.fontWeight) || 400;
   const families = style.fontFamily.split(',').map((each) => each.replace(/["']/g, '').trim());
-  const others = [...new Set(faces.map((face) => face.family))].filter((family) => !families.includes(family));
+  const others = [...new Set(faces.map((face) => face.family))].filter(
+    (family) => !families.includes(family),
+  );
   for (const family of [...families, ...others]) {
-    const holding = faces.filter((face) => face.family === family && face.ranges.some(([low, high]) => code >= low && code <= high));
-    if (holding.length) return holding.reduce((best, face) => (Math.abs(face.weight - weight) < Math.abs(best.weight - weight) ? face : best));
+    const holding = faces.filter(
+      (face) =>
+        face.family === family && face.ranges.some(([low, high]) => code >= low && code <= high),
+    );
+    if (holding.length)
+      return holding.reduce((best, face) =>
+        Math.abs(face.weight - weight) < Math.abs(best.weight - weight) ? face : best,
+      );
   }
   return null;
 }
@@ -512,7 +638,8 @@ function glyphs(
   // (runs of characters of one font, set as the font sets them, or one
   // character at a time where the letters are spaced)
   const characters = [...shown];
-  const has = (font: Font | null, character: string) => font !== null && font.charToGlyphIndex(character) > 0;
+  const has = (font: Font | null, character: string) =>
+    font !== null && font.charToGlyphIndex(character) > 0;
   let start = 0;
   while (start < characters.length) {
     const font = fonts.fontFor(style, characters[start]);
@@ -521,14 +648,22 @@ function glyphs(
       const other = standIn(characters[start]);
       const otherFont = other && fonts.fontFor(style, other.text);
       if (other && otherFont && has(otherFont, other.text)) {
-        paths.push(pathData(otherFont.getPath(other.text, at, y + other.shift * size, size * other.scale)));
+        paths.push(
+          pathData(otherFont.getPath(other.text, at, y + other.shift * size, size * other.scale)),
+        );
         at += otherFont.getAdvanceWidth(other.text, size * other.scale) + spacing;
       } else at += size / 2 + spacing;
       start += 1;
       continue;
     }
     let end = start + 1;
-    if (!spacing) while (end < characters.length && fonts.fontFor(style, characters[end]) === font && has(font, characters[end])) end++;
+    if (!spacing)
+      while (
+        end < characters.length &&
+        fonts.fontFor(style, characters[end]) === font &&
+        has(font, characters[end])
+      )
+        end++;
     const run = characters.slice(start, end).join('');
     paths.push(pathData(font!.getPath(run, at, y, size)));
     at += font!.getAdvanceWidth(run, size) + spacing * (end - start);
@@ -554,7 +689,12 @@ function pathData(path: Path): string {
   return path.commands
     .map((command) => {
       if (command.type === 'Z') return 'Z';
-      const values = command.type === 'C' ? [command.x1, command.y1, command.x2, command.y2, command.x, command.y] : command.type === 'Q' ? [command.x1, command.y1, command.x, command.y] : [command.x, command.y];
+      const values =
+        command.type === 'C'
+          ? [command.x1, command.y1, command.x2, command.y2, command.x, command.y]
+          : command.type === 'Q'
+            ? [command.x1, command.y1, command.x, command.y]
+            : [command.x, command.y];
       return command.type + values.map((value) => value.toFixed(2)).join(' ');
     })
     .join('');

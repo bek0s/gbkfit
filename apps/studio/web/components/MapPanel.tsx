@@ -55,7 +55,12 @@ interface MapLook {
   setSelecting: (on: boolean) => void;
 }
 
-export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept?: { selection: Region | null; onSelection: (selection: Region | null) => void }, keptZoom?: KeptZoom): MapLook {
+export function useMapLook(
+  shape: [number, number],
+  frame: SkyFrame | null,
+  kept?: { selection: Region | null; onSelection: (selection: Region | null) => void },
+  keptZoom?: KeptZoom,
+): MapLook {
   const [ny, nx] = shape;
   const zoom = useZoom(nx, ny, pixelRatio(frame), keptZoom);
   const [selecting, setSelecting] = useState(false);
@@ -63,7 +68,8 @@ export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept
   // at another size)
   const [own, setOwn] = useState<{ box: Region; of: [number, number] } | null>(null);
   const selection = kept ? kept.selection : own && rescale(own.box, own.of, [nx, ny]);
-  const select = (box: Region | null) => (kept ? kept.onSelection(box) : setOwn(box && { box, of: [nx, ny] }));
+  const select = (box: Region | null) =>
+    kept ? kept.onSelection(box) : setOwn(box && { box, of: [nx, ny] });
   // (Esc clears it)
   const clear = useRef(() => {});
   clear.current = () => select(null);
@@ -77,13 +83,25 @@ export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept
 
 // The tools of a selection: what makes a drag draw it, and what shows it
 // as large as the map
-export function SelectTools({ look: { selecting, setSelecting, selection, zoom } }: { look: MapLook }) {
+export function SelectTools({
+  look: { selecting, setSelecting, selection, zoom },
+}: {
+  look: MapLook;
+}) {
   return (
     <span className="tool-group">
-      <ToolButton label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'} pressed={selecting} onClick={() => setSelecting(!selecting)}>
+      <ToolButton
+        label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'}
+        pressed={selecting}
+        onClick={() => setSelecting(!selecting)}
+      >
         <SelectIcon />
       </ToolButton>
-      <ToolButton label="Zoom to the selection" disabled={selection === null} onClick={() => selection && zoom.zoomTo(selection)}>
+      <ToolButton
+        label="Zoom to the selection"
+        disabled={selection === null}
+        onClick={() => selection && zoom.zoomTo(selection)}
+      >
         <ZoomSelectionIcon />
       </ToolButton>
     </span>
@@ -198,15 +216,36 @@ export function MapPanel({
   const readValues = read ?? values;
   const hovered = (at: [number, number]) => {
     const value = readValues?.[at[1] * nx + at[0]];
-    return value === undefined || !Number.isFinite(value) ? 'no value' : `${readable(value, 4)}${unit ? ` ${unit}` : ''}`;
+    return value === undefined || !Number.isFinite(value)
+      ? 'no value'
+      : `${readable(value, 4)}${unit ? ` ${unit}` : ''}`;
   };
   return (
     <div className="map-panel" data-numbers={numbers || undefined} ref={square.stage}>
       {!values && note}
       {values && square.side !== undefined && (
         <figure className="map-figure" style={{ width: square.side }}>
-          {title && <PictureName title={title} about={numbers ? <>{about}{about && ', '}in pixels</> : about} />}
-          <div className="map-canvas" title={GESTURES} data-smooth={smooth || undefined} style={{ height: square.side }}>
+          {title && (
+            <PictureName
+              title={title}
+              about={
+                numbers ? (
+                  <>
+                    {about}
+                    {about && ', '}in pixels
+                  </>
+                ) : (
+                  about
+                )
+              }
+            />
+          )}
+          <div
+            className="map-canvas"
+            title={GESTURES}
+            data-smooth={smooth || undefined}
+            style={{ height: square.side }}
+          >
             <MapView
               values={values}
               shape={shape}
@@ -234,11 +273,25 @@ export function MapPanel({
               onStretch={setStretch}
               label={label}
             />
-            {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} kpcPerArcsec={kpcPerArcsec} />}
+            {frame && (
+              <SkyMarks
+                frame={frame}
+                across={shown[1] - shown[0] + 1}
+                beam={beam}
+                kpcPerArcsec={kpcPerArcsec}
+              />
+            )}
             {numbers && <PixelNumbers shown={shown} shape={shape} />}
             {over?.([square.side, square.side], shown)}
           </div>
-          <ColourBar range={bar ?? range} scale={scale} diverging={diverging} unit={unit} stretch={stretch} onReset={() => setStretch(UNSTRETCHED)} />
+          <ColourBar
+            range={bar ?? range}
+            scale={scale}
+            diverging={diverging}
+            unit={unit}
+            stretch={stretch}
+            onReset={() => setStretch(UNSTRETCHED)}
+          />
         </figure>
       )}
       {values && selection !== null && saysSelection && (
@@ -262,7 +315,13 @@ export function MapPanel({
 
 // The numbers of the pixels of a map (of those shown) at its left and its
 // bottom, each at the middle of its pixel
-function PixelNumbers({ shown: [x0, x1, y0, y1], shape: [ny, nx] }: { shown: Region; shape: [number, number] }) {
+function PixelNumbers({
+  shown: [x0, x1, y0, y1],
+  shape: [ny, nx],
+}: {
+  shown: Region;
+  shape: [number, number];
+}) {
   const along = (first: number, last: number, size: number) =>
     ticks(Math.max(0, first), Math.min(size - 1, last), 5)
       .filter(Number.isInteger)
@@ -285,7 +344,15 @@ function PixelNumbers({ shown: [x0, x1, y0, y1], shape: [ny, nx] }: { shown: Reg
 
 // The name of a picture, over it from where it begins, and what is said of
 // it
-export function PictureName({ title, about, children }: { title: ReactNode; about?: ReactNode; children?: ReactNode }) {
+export function PictureName({
+  title,
+  about,
+  children,
+}: {
+  title: ReactNode;
+  about?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <figcaption className="picture-name">
       <b>{title}</b>
@@ -307,9 +374,17 @@ export function offsetText(offset: [number, number], digits = 3): string {
 
 // (the selection: its size, in pixels, or else on the sky; and the
 // statistics of the values in it)
-function selectionText(box: Region, values: Float32Array | null | undefined, nx: number, unit: string, sky: SkyFrame | null): string {
+function selectionText(
+  box: Region,
+  values: Float32Array | null | undefined,
+  nx: number,
+  unit: string,
+  sky: SkyFrame | null,
+): string {
   const [w, h] = [box[1] - box[0] + 1, box[3] - box[2] + 1];
-  const size = sky ? `${significant(w * Math.abs(sky.step[0]), 3)}″ × ${significant(h * Math.abs(sky.step[1]), 3)}″` : `${w} × ${h} px`;
+  const size = sky
+    ? `${significant(w * Math.abs(sky.step[0]), 3)}″ × ${significant(h * Math.abs(sky.step[1]), 3)}″`
+    : `${w} × ${h} px`;
   return `${size}${values ? ` · ${statsText(regionStats(values, nx, box), unit, w * h)}` : ''}`;
 }
 
@@ -326,7 +401,11 @@ function useSquare(room: number) {
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setSide(Math.max(0, Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height - room)))));
+    const observer = new ResizeObserver(([entry]) =>
+      setSide(
+        Math.max(0, Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height - room))),
+      ),
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, [room]);

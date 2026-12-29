@@ -19,7 +19,9 @@ export function keptAxisUnits(array: ArrayInfo): string[] {
 // How a configuration names an array: by its name if no other array of
 // its file has it, or else by its index
 export function arrayRef(arrays: ArrayInfo[], array: ArrayInfo): string | number {
-  return array.name && arrays.filter((a) => a.name === array.name).length === 1 ? array.name : array.index;
+  return array.name && arrays.filter((a) => a.name === array.name).length === 1
+    ? array.name
+    : array.index;
 }
 
 export function arrayLabel(array: ArrayInfo): string {
@@ -30,7 +32,9 @@ export function arrayLabel(array: ArrayInfo): string {
 // each (none, if it has none, or one of each and the map is of several)
 export function beamAt(beam: ArrayInfo['beam'] | undefined, channel: number | null): Beam | null {
   if (!beam) return null;
-  const [major, minor, angle] = [beam.bmaj, beam.bmin, beam.bpa].map((axis) => (Array.isArray(axis) ? (channel === null ? undefined : axis[channel]) : axis));
+  const [major, minor, angle] = [beam.bmaj, beam.bmin, beam.bpa].map((axis) =>
+    Array.isArray(axis) ? (channel === null ? undefined : axis[channel]) : axis,
+  );
   return major && minor && angle !== undefined ? { major, minor, angle } : null;
 }
 
@@ -39,7 +43,9 @@ export function beamAt(beam: ArrayInfo['beam'] | undefined, channel: number | nu
 // name, or else by number (from 0, e.g. 'plane 3'); none of an array of
 // one
 export function imagesOf(array: ArrayInfo | undefined): string[] {
-  return array !== undefined && array.shape.length === 2 ? array.planes.map((name, i) => name || `plane ${i}`) : [];
+  return array !== undefined && array.shape.length === 2
+    ? array.planes.map((name, i) => name || `plane ${i}`)
+    : [];
 }
 
 // Whether two arrays are of the same images (e.g. the velocities of some

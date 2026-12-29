@@ -9,8 +9,21 @@ import { ChoiceBox, NumberInput } from './rows';
 // Several of a list of choices, or all of them (none chosen): a box whose
 // menu toggles each (those chosen marked); those chosen that the list has
 // not stay, to be taken out
-export function Choices({ items, value, onChange, label, all }: { items: string[]; value: string[]; onChange: (value: string[]) => void; label: string; all: string }) {
-  const toggled = (item: string) => (value.includes(item) ? value.filter((v) => v !== item) : [...value, item]);
+export function Choices({
+  items,
+  value,
+  onChange,
+  label,
+  all,
+}: {
+  items: string[];
+  value: string[];
+  onChange: (value: string[]) => void;
+  label: string;
+  all: string;
+}) {
+  const toggled = (item: string) =>
+    value.includes(item) ? value.filter((v) => v !== item) : [...value, item];
   const text = value.length ? value.join(', ') : all;
   return (
     <ChoiceBox
@@ -19,8 +32,16 @@ export function Choices({ items, value, onChange, label, all }: { items: string[
       title={text}
       faint={value.length === 0}
       entries={[
-        { label: all.charAt(0).toUpperCase() + all.slice(1), current: value.length === 0, onClick: () => onChange([]) },
-        ...[...new Set([...items, ...value])].map((item) => ({ label: item, current: value.includes(item), onClick: () => onChange(toggled(item)) })),
+        {
+          label: all.charAt(0).toUpperCase() + all.slice(1),
+          current: value.length === 0,
+          onClick: () => onChange([]),
+        },
+        ...[...new Set([...items, ...value])].map((item) => ({
+          label: item,
+          current: value.includes(item),
+          onClick: () => onChange(toggled(item)),
+        })),
       ]}
     />
   );
@@ -28,8 +49,22 @@ export function Choices({ items, value, onChange, label, all }: { items: string[
 
 // A number of a form that keeps its values as text (blank: none), in the
 // number box of every screen (see NumberInput)
-export function NumberField({ value, onChange, ...box }: { value: string; onChange: (value: string) => void } & Omit<ComponentProps<typeof NumberInput>, 'value' | 'onChange' | 'onClear'>) {
-  return <NumberInput {...box} value={value.trim() === '' ? undefined : Number(value)} onChange={(next) => onChange(String(next))} onClear={() => onChange('')} />;
+export function NumberField({
+  value,
+  onChange,
+  ...box
+}: { value: string; onChange: (value: string) => void } & Omit<
+  ComponentProps<typeof NumberInput>,
+  'value' | 'onChange' | 'onClear'
+>) {
+  return (
+    <NumberInput
+      {...box}
+      value={value.trim() === '' ? undefined : Number(value)}
+      onChange={(next) => onChange(String(next))}
+      onClear={() => onChange('')}
+    />
+  );
 }
 
 // The number and the unit of the text of a quantity (e.g. '2.5 Angstrom');
@@ -60,8 +95,23 @@ export function Segments<T extends string>({
 }) {
   return (
     <SegmentedControl
-      onClick={onAgain && ((event) => value !== null && event.target instanceof HTMLInputElement && event.target.value === value && onAgain(value))}
-      data={items.map(({ value: each, label: text, disabled, title }) => ({ value: each, label: <span className="ui-segment" data-text={text} title={title}>{text}</span>, disabled }))}
+      onClick={
+        onAgain &&
+        ((event) =>
+          value !== null &&
+          event.target instanceof HTMLInputElement &&
+          event.target.value === value &&
+          onAgain(value))
+      }
+      data={items.map(({ value: each, label: text, disabled, title }) => ({
+        value: each,
+        label: (
+          <span className="ui-segment" data-text={text} title={title}>
+            {text}
+          </span>
+        ),
+        disabled,
+      }))}
       value={value ?? ''}
       onChange={(next) => onChange(next as T)}
       aria-label={label}

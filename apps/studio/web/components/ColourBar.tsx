@@ -6,7 +6,18 @@
 // swatch), and inverts it (see useColourMap).
 import { useElementSize } from '@mantine/hooks';
 import type { CSSProperties, ReactNode } from 'react';
-import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, signedLog, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
+import {
+  COLOUR_MAPS,
+  isStretched,
+  mapGradient,
+  rampGradient,
+  setColourMap,
+  signedLog,
+  UNSTRETCHED,
+  useColourMap,
+  useScheme,
+  type Stretch,
+} from './colours';
 import { tickText, ticks } from './format';
 import { DropMenu, type MenuEntry } from './ui/overlays';
 
@@ -16,17 +27,30 @@ import { DropMenu, type MenuEntry } from './ui/overlays';
 // (see signedLog)
 export type Scale = 'linear' | 'sqrt' | 'log' | 'signedLog';
 
-const ON: Record<Scale, (value: number) => number> = { linear: (value) => value, sqrt: (value) => Math.sqrt(Math.max(0, value)), log: Math.log10, signedLog };
+const ON: Record<Scale, (value: number) => number> = {
+  linear: (value) => value,
+  sqrt: (value) => Math.sqrt(Math.max(0, value)),
+  log: Math.log10,
+  signedLog,
+};
 
 // The room of a value under the bar (px)
 const ROOM = 64;
 
 // The round values under a bar (of a logarithm, the powers of ten)
 function marksOf([low, high]: [number, number], scale: Scale, most: number): number[] {
-  if (scale === 'signedLog') return [...marksOf([10, -low], 'log', most).map((value) => -value), 1, ...marksOf([10, high], 'log', most)];
+  if (scale === 'signedLog')
+    return [
+      ...marksOf([10, -low], 'log', most).map((value) => -value),
+      1,
+      ...marksOf([10, high], 'log', most),
+    ];
   if (scale !== 'log') return ticks(low, high, most);
   const first = Math.ceil(Math.log10(low) - 1e-9);
-  return Array.from({ length: Math.floor(Math.log10(high) + 1e-9) - first + 1 }, (_, i) => 10 ** (first + i));
+  return Array.from(
+    { length: Math.floor(Math.log10(high) + 1e-9) - first + 1 },
+    (_, i) => 10 ** (first + i),
+  );
 }
 
 // (about the width of a digit of a value, in px)
@@ -64,7 +88,8 @@ export function ColourBar({
   const chosen = useColourMap();
   const { ref, width } = useElementSize();
   const on = ON[scale];
-  const at = (value: number, [low, high]: [number, number]) => (on(value) - on(low)) / (on(high) - on(low) || 1);
+  const at = (value: number, [low, high]: [number, number]) =>
+    (on(value) - on(low)) / (on(high) - on(low) || 1);
   const background = rampGradient(diverging, 'to right', stretch);
   const entries: MenuEntry[] = [
     ...(onReset && isStretched(stretch) ? [{ label: 'Reset stretch', onClick: onReset }] : []),
@@ -75,20 +100,44 @@ export function ColourBar({
           ...COLOUR_MAPS.map(({ name, label }) => ({
             label,
             current: chosen.map === name,
-            picture: <span className="colour-swatch" style={{ background: mapGradient({ ...chosen, map: name }) }} />,
+            picture: (
+              <span
+                className="colour-swatch"
+                style={{ background: mapGradient({ ...chosen, map: name }) }}
+              />
+            ),
             onClick: () => setColourMap({ ...chosen, map: name }),
           })),
           { section: 'Order' },
-          { label: 'Inverted', current: chosen.inverted, onClick: () => setColourMap({ ...chosen, inverted: !chosen.inverted }) },
+          {
+            label: 'Inverted',
+            current: chosen.inverted,
+            onClick: () => setColourMap({ ...chosen, inverted: !chosen.inverted }),
+          },
         ]),
   ];
   return (
     <div className="colour-bar">
       <div className="colour-scale" ref={ref}>
         {entries.length === 0 ? (
-          <i style={{ background }} title="Two colours about the middle (a value such as 0): the same whatever the colour map" />
+          <i
+            style={{ background }}
+            title="Two colours about the middle (a value such as 0): the same whatever the colour map"
+          />
         ) : (
-          <DropMenu label="Colours" entries={entries} target={<button type="button" className="colour-ramp" style={{ background }} title={diverging ? 'Reset the stretch' : 'Choose the colour map'} aria-label="Colours" />} />
+          <DropMenu
+            label="Colours"
+            entries={entries}
+            target={
+              <button
+                type="button"
+                className="colour-ramp"
+                style={{ background }}
+                title={diverging ? 'Reset the stretch' : 'Choose the colour map'}
+                aria-label="Colours"
+              />
+            }
+          />
         )}
         {range &&
           marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => {

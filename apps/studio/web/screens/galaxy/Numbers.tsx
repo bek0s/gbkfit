@@ -9,7 +9,14 @@
 import type { ReactNode } from 'react';
 import { readable } from '../../components/format';
 import { ExpressionBox, ParamRow } from '../../components/ParamRow';
-import { settingOf, shortName, tiedValues, withValues, type Param, type Setting } from '../../components/params';
+import {
+  settingOf,
+  shortName,
+  tiedValues,
+  withValues,
+  type Param,
+  type Setting,
+} from '../../components/params';
 import type { Options } from '../../components/schema';
 import { Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
@@ -31,7 +38,9 @@ export interface NumbersContext {
 function valuesText(values: number[]): string {
   if (values.length === 0) return '—';
   const [first, last] = [values[0], values[values.length - 1]];
-  return values.every((v) => v === first) ? readable(first, 4) : `${readable(first, 3)} … ${readable(last, 3)}`;
+  return values.every((v) => v === first)
+    ? readable(first, 4)
+    : `${readable(first, 3)} … ${readable(last, 3)}`;
 }
 
 // The text of the value of a setting: its values, a tie, or what the
@@ -51,10 +60,13 @@ function withUnit(text: string, param: Param): string {
 // the edits of one gesture (e.g. the drag of a slider) one step of history
 function propertySetter(draft: GalaxyDraft, param: Param) {
   return (next: unknown, gesture?: string) =>
-    draft.edit((s) => {
-      const { [param.name]: _, ...rest } = s.properties;
-      return { ...s, properties: next === undefined ? rest : { ...rest, [param.name]: next } };
-    }, { gesture });
+    draft.edit(
+      (s) => {
+        const { [param.name]: _, ...rest } = s.properties;
+        return { ...s, properties: next === undefined ? rest : { ...rest, [param.name]: next } };
+      },
+      { gesture },
+    );
 }
 
 // A parameter as a row (see the module): its title (else its short name),
@@ -88,15 +100,40 @@ export function ParamLine({
   const field = limit === undefined ? ctx.field : Math.min(ctx.field, limit);
   const title = param.title ?? shortName(param, options, params);
   if ('values' in setting) {
-    const setValues = (values: number[], gesture: string) => set(withValues(property, param, values), gesture);
-    const row = { param, title, note, field, current, onText: (expression: string) => set(expression) };
+    const setValues = (values: number[], gesture: string) =>
+      set(withValues(property, param, values), gesture);
+    const row = {
+      param,
+      title,
+      note,
+      field,
+      current,
+      onText: (expression: string) => set(expression),
+    };
     return param.size === 1 ? (
-      <ParamRow {...row} value={setting.values[0] ?? param.default ?? 0} onValue={(v) => setValues([v], param.name)} />
+      <ParamRow
+        {...row}
+        value={setting.values[0] ?? param.default ?? 0}
+        onValue={(v) => setValues([v], param.name)}
+      />
     ) : (
-      <ValuesRow {...row} values={setting.values} rings={rings} open={open} onOpen={onOpen} onValues={setValues} />
+      <ValuesRow
+        {...row}
+        values={setting.values}
+        rings={rings}
+        open={open}
+        onOpen={onOpen}
+        onValues={setValues}
+      />
     );
   }
-  const row = { title, titleProps: { title: [param.desc, param.name].filter(Boolean).join('\n') }, unit: unitText(param.unit), sub: note, current };
+  const row = {
+    title,
+    titleProps: { title: [param.desc, param.name].filter(Boolean).join('\n') },
+    unit: unitText(param.unit),
+    sub: note,
+    current,
+  };
   if (setting.kind === 'tied') {
     const now = tiedValues(setting.expression, properties, params);
     const untie = (value: number) => {
@@ -106,12 +143,34 @@ export function ParamLine({
     return (
       <Row
         {...row}
-        box={<ExpressionBox expression={setting.expression} label={title} onText={(expression) => set(expression)} onNumber={untie} />}
-        beside={now.length > 0 && <span className="gm-now" title="Its value now">{valuesText(now)}</span>}
+        box={
+          <ExpressionBox
+            expression={setting.expression}
+            label={title}
+            onText={(expression) => set(expression)}
+            onNumber={untie}
+          />
+        }
+        beside={
+          now.length > 0 && (
+            <span className="gm-now" title="Its value now">
+              {valuesText(now)}
+            </span>
+          )
+        }
       />
     );
   }
-  return <Row {...row} box={<span className="gm-words" title="By element, solved from the data, or by a transform">Set in its params</span>} />;
+  return (
+    <Row
+      {...row}
+      box={
+        <span className="gm-words" title="By element, solved from the data, or by a transform">
+          Set in its params
+        </span>
+      }
+    />
+  );
 }
 
 // The text of a parameter's value (see valueText), for lines that list them
@@ -126,6 +185,11 @@ export function paramText(ctx: NumbersContext, param: Param): string {
 export function knownText(ctx: NumbersContext, param: Param): string | null {
   const properties = ctx.draft.state?.properties ?? {};
   const setting = settingOf(properties, param);
-  const values = 'values' in setting ? setting.values : setting.kind === 'tied' ? tiedValues(setting.expression, properties, ctx.params) : [];
+  const values =
+    'values' in setting
+      ? setting.values
+      : setting.kind === 'tied'
+        ? tiedValues(setting.expression, properties, ctx.params)
+        : [];
   return values.length > 0 ? withUnit(valuesText(values), param) : null;
 }

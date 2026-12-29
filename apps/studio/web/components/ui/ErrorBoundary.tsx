@@ -22,6 +22,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override render() {
-    return this.state.message === null ? this.props.children : this.props.failed(this.state.message);
+    return this.state.message === null
+      ? this.props.children
+      : this.props.failed(this.state.message);
   }
 }

@@ -18,7 +18,15 @@ import { lightOn } from './light';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 
-export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position: number; velocity: number }[] | null; scale: Scale }) {
+export function PVPlot({
+  pv,
+  model,
+  scale,
+}: {
+  pv: PVDiagram;
+  model: { position: number; velocity: number }[] | null;
+  scale: Scale;
+}) {
   const { ref, width, height } = useElementSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const colourMap = useColourMap();
@@ -35,7 +43,14 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
   const plotH = Math.max(10, height - PAD.top - PAD.bottom);
   const x = (p: number) => PAD.left + ((p - pLow) / (pHigh - pLow || 1)) * plotW;
   const y = (v: number) => PAD.top + ((vHigh - v) / (vHigh - vLow || 1)) * plotH;
-  const light = useMemo(() => lightOn(scale, pv.values.reduce((peak, v) => (v > peak ? v : peak), 0)), [pv, scale]);
+  const light = useMemo(
+    () =>
+      lightOn(
+        scale,
+        pv.values.reduce((peak, v) => (v > peak ? v : peak), 0),
+      ),
+    [pv, scale],
+  );
 
   // (the diagram as a picture: a pixel for each position and channel, the
   // highest velocity at the top)
@@ -51,7 +66,10 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
       for (let i = 0; i < npositions; i++) {
         const v = pv.values[c * npositions + i];
         const drawn = light.on(v);
-        const [r, g, b] = rampColour(stops, Number.isFinite(drawn) ? (drawn - low) / (high - low) : 0);
+        const [r, g, b] = rampColour(
+          stops,
+          Number.isFinite(drawn) ? (drawn - low) / (high - low) : 0,
+        );
         image.data.set([r, g, b, Number.isFinite(v) ? 255 : 0], (row * npositions + i) * 4);
       }
     }
@@ -60,14 +78,27 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
 
   const modelPath = model
     ?.filter((m) => m.position >= pLow && m.position <= pHigh && Number.isFinite(m.velocity))
-    .map((m, k) => `${k ? 'L' : 'M'}${x(m.position).toFixed(1)},${y(Math.min(vHigh, Math.max(vLow, m.velocity))).toFixed(1)}`)
+    .map(
+      (m, k) =>
+        `${k ? 'L' : 'M'}${x(m.position).toFixed(1)},${y(Math.min(vHigh, Math.max(vLow, m.velocity))).toFixed(1)}`,
+    )
     .join('');
-  const read = at && { position: positions[at.i], velocity: pv.spectral[at.j], value: pv.values[at.j * npositions + at.i] };
+  const read = at && {
+    position: positions[at.i],
+    velocity: pv.spectral[at.j],
+    value: pv.values[at.j * npositions + at.i],
+  };
   return (
     <div className="gx-plot">
       <div className="gx-plot-area" ref={ref}>
         {/* (always there, so that it is drawn as the diagram comes) */}
-        <canvas ref={canvas} className="gx-pv" width={npositions} height={nchannels} style={{ left: PAD.left, top: PAD.top, width: plotW, height: plotH }} />
+        <canvas
+          ref={canvas}
+          className="gx-pv"
+          width={npositions}
+          height={nchannels}
+          style={{ left: PAD.left, top: PAD.top, width: plotW, height: plotH }}
+        />
         {width > 0 && height > 0 && (
           <svg
             className="gx-pv-over"
@@ -81,7 +112,8 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
               const i = Math.min(npositions - 1, Math.round(fx * (npositions - 1)));
               const v = vHigh - fy * (vHigh - vLow);
               let j = 0;
-              for (let c = 1; c < nchannels; c++) if (Math.abs(pv.spectral[c] - v) < Math.abs(pv.spectral[j] - v)) j = c;
+              for (let c = 1; c < nchannels; c++)
+                if (Math.abs(pv.spectral[c] - v) < Math.abs(pv.spectral[j] - v)) j = c;
               setAt({ i, j });
             }}
             onPointerLeave={() => setAt(null)}
@@ -90,16 +122,33 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
               {unitText(pv.unit)}
             </text>
             {ticks(vLow, vHigh, 4).map((t, _, all) => (
-              <text key={`v${t}`} className="gx-tick" x={PAD.left - 6} y={y(t) + 4} textAnchor="end">
+              <text
+                key={`v${t}`}
+                className="gx-tick"
+                x={PAD.left - 6}
+                y={y(t) + 4}
+                textAnchor="end"
+              >
                 {tickText(t, all)}
               </text>
             ))}
             {ticks(pLow, pHigh, Math.max(2, Math.floor(plotW / 70))).map((t) => (
-              <text key={`p${t}`} className="gx-tick" x={x(t)} y={PAD.top + plotH + 15} textAnchor="middle">
+              <text
+                key={`p${t}`}
+                className="gx-tick"
+                x={x(t)}
+                y={PAD.top + plotH + 15}
+                textAnchor="middle"
+              >
                 {readable(t, 3)}
               </text>
             ))}
-            <text className="gx-tick" x={PAD.left + plotW / 2} y={PAD.top + plotH + 30} textAnchor="middle">
+            <text
+              className="gx-tick"
+              x={PAD.left + plotW / 2}
+              y={PAD.top + plotH + 30}
+              textAnchor="middle"
+            >
               along the axis, {unit}
             </text>
             {modelPath && <path className="gx-pv-model" d={modelPath} />}
@@ -112,7 +161,8 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
       {read && (
         <InPlace name="readout">
           {readable(read.position, 3)}
-          {unit} · {readable(read.velocity, 4)} {unitText(pv.unit)} · {Number.isFinite(read.value) ? readable(read.value, 3) : 'no value'}
+          {unit} · {readable(read.velocity, 4)} {unitText(pv.unit)} ·{' '}
+          {Number.isFinite(read.value) ? readable(read.value, 3) : 'no value'}
         </InPlace>
       )}
     </div>

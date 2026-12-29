@@ -22,13 +22,23 @@ export function comparedRuns<R extends { converged: boolean }>(fitted: R[]): R[]
 // page (current), or shown last of those out of the row (older). And the
 // run with the lowest χ²ᵣ of those compared; said so only if the others
 // have another.
-export function shownRuns(runs: RunFit[], room: number, current: string | null, older: string | null): { shown: string[]; lowest: string | null; isLowestSaid: boolean } {
+export function shownRuns(
+  runs: RunFit[],
+  room: number,
+  current: string | null,
+  older: string | null,
+): { shown: string[]; lowest: string | null; isLowestSaid: boolean } {
   const compared = comparedRuns(runs.filter((run) => run.value !== null));
-  const best = compared.reduce<RunFit | null>((least, run) => (least === null || run.value! <= least.value! ? run : least), null);
+  const best = compared.reduce<RunFit | null>(
+    (least, run) => (least === null || run.value! <= least.value! ? run : least),
+    null,
+  );
   const isLowestSaid = best !== null && compared.some((run) => run.chi2 !== best.chi2);
   const newest = runs.map((run) => run.key).reverse();
   const shown = newest.slice(0, room);
   if (isLowestSaid && !shown.includes(best.key)) shown[shown.length - 1] = best.key;
-  const extra = [current, older].find((key) => key !== null && newest.includes(key) && !shown.includes(key));
+  const extra = [current, older].find(
+    (key) => key !== null && newest.includes(key) && !shown.includes(key),
+  );
   return { shown: extra ? [...shown, extra] : shown, lowest: best?.key ?? null, isLowestSaid };
 }

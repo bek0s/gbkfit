@@ -5,7 +5,14 @@
 // several drivers (its section drivers) says itself which piece uses which.
 import { useDevices } from '../../api/queries';
 import { setPreference } from '../../api/preferences';
-import { deviceName, deviceOf, FIT_DRIVER, isDriver, memoryText, type Device } from '../../components/devices';
+import {
+  deviceName,
+  deviceOf,
+  FIT_DRIVER,
+  isDriver,
+  memoryText,
+  type Device,
+} from '../../components/devices';
 import { Button, Caret } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
 import type { Options } from './recipe';
@@ -16,13 +23,24 @@ const PROCESSOR: Options = { type: 'host' };
 export function deviceRefusal(setup: Options, devices: Device[] | undefined): string | null {
   const { driver } = setup;
   if (devices === undefined || !isDriver(driver) || deviceOf(devices, driver)) return null;
-  return devices.length === 1 ? 'This machine has no graphics card that can be used' : `This machine has no graphics card ${String(driver.device ?? 0)}`;
+  return devices.length === 1
+    ? 'This machine has no graphics card that can be used'
+    : `This machine has no graphics card ${String(driver.device ?? 0)}`;
 }
 
-export function DeviceMenu({ setup, onChange }: { setup: Options; onChange: (driver: Options) => void }) {
+export function DeviceMenu({
+  setup,
+  onChange,
+}: {
+  setup: Options;
+  onChange: (driver: Options) => void;
+}) {
   const devices = useDevices().data;
   if (devices === undefined) return null;
-  if (isDriver(setup.driver) === false && (setup.driver !== undefined || setup.drivers !== undefined)) {
+  if (
+    isDriver(setup.driver) === false &&
+    (setup.driver !== undefined || setup.drivers !== undefined)
+  ) {
     return (
       <Button disabled title="Its file names the drivers of its pieces (its section drivers)">
         As its file says
@@ -40,9 +58,19 @@ export function DeviceMenu({ setup, onChange }: { setup: Options; onChange: (dri
     <DropMenu
       label="Where the fit runs"
       at="end"
-      entries={devices.map((device) => ({ label: deviceName(device, devices), description: memoryText(device), current: device === chosen, onClick: () => choose(device) }))}
+      entries={devices.map((device) => ({
+        label: deviceName(device, devices),
+        description: memoryText(device),
+        current: device === chosen,
+        onClick: () => choose(device),
+      }))}
       target={
-        <Button right={<Caret />} title={refusal ?? 'Where the fit runs'} data-bad={refusal !== null || undefined} data-device>
+        <Button
+          right={<Caret />}
+          title={refusal ?? 'Where the fit runs'}
+          data-bad={refusal !== null || undefined}
+          data-device
+        >
           {chosen ? deviceName(chosen, devices) : `No card ${String(driver.device ?? 0)}`}
         </Button>
       }

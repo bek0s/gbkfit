@@ -15,12 +15,28 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LensParamInfo } from '../../api/client';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
-import { formsOf, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
+import {
+  formsOf,
+  membersOf,
+  propertiesOf,
+  titleOf,
+  typeOf,
+  typesOf,
+  withKey,
+  type Defs,
+  type Options,
+} from '../../components/schema';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { fmt, inSentence, significant } from '../../components/format';
 import { ParamRow } from '../../components/ParamRow';
 import { naturalSpan, settingOf, withValues } from '../../components/params';
-import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import {
+  hasError,
+  ProblemField,
+  ProblemsProvider,
+  problemText,
+  type Problem,
+} from '../../components/Problems';
 import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
@@ -66,7 +82,15 @@ export function LensScreen({ name }: { name: string }) {
   const shownProblems = useMemo<Problem[]>(
     () => [
       ...problems.map((p) => ({ ...p, message: problemText(p.message) })),
-      ...(description.error ? [{ severity: 'error' as const, path: [], message: problemText(description.error.message) }] : []),
+      ...(description.error
+        ? [
+            {
+              severity: 'error' as const,
+              path: [],
+              message: problemText(description.error.message),
+            },
+          ]
+        : []),
     ],
     [problems, description.error],
   );
@@ -84,7 +108,8 @@ export function LensScreen({ name }: { name: string }) {
   const [frame, setFrame] = useState<LensFrame | null>(null);
   // (whether no piece is shown, none yet or every one hidden: the picture
   // shows the source as it is, of no call to the server)
-  const bare = pieces.length === 0 || (!failing && pieces.every((p) => ui.hidden.has(pieceName(p))));
+  const bare =
+    pieces.length === 0 || (!failing && pieces.every((p) => ui.hidden.has(pieceName(p))));
   // (what the picture is of: the lens as it is described, its hidden
   // pieces left out by the server (the lens still the whole of it), at the
   // values of the properties of its parameters, or their defaults; asked
@@ -92,7 +117,12 @@ export function LensScreen({ name }: { name: string }) {
   const shown = useMemo(() => {
     if (!current || hasError(current.problems) || bare) return null;
     const described = current.parameters;
-    const values = Object.fromEntries(described.map((p) => [p.name, properties[p.name] !== undefined ? properties[p.name] : p.default]));
+    const values = Object.fromEntries(
+      described.map((p) => [
+        p.name,
+        properties[p.name] !== undefined ? properties[p.name] : p.default,
+      ]),
+    );
     const hidden = piecesOf(current.of).flatMap((p, i) => (ui.hidden.has(pieceName(p)) ? [i] : []));
     return { lens: current.of, values, hidden };
   }, [current, bare, properties, ui.hidden]);
@@ -113,7 +143,10 @@ export function LensScreen({ name }: { name: string }) {
           : bare
             ? { text: 'Every piece hidden: the source as it is', bad: false }
             : drawn && drawn.left_out.length > 0
-              ? { text: `Not drawn: ${drawn.left_out.join(', ')}, the mass of a galaxy`, bad: false }
+              ? {
+                  text: `Not drawn: ${drawn.left_out.join(', ')}, the mass of a galaxy`,
+                  bad: false,
+                }
               : null;
   // (the field fitted, kept; the test source brought into its source
   // plane, if it is out of it)
@@ -122,14 +155,21 @@ export function LensScreen({ name }: { name: string }) {
     if (!fitted) return;
     const { half, centre } = fitted;
     setFrame({ half, centre: [centre[0], centre[1]] });
-    setSource((s) => (Math.abs(s.x - centre[0]) < half / 2 && Math.abs(s.y - centre[1]) < half / 2 ? s : { ...s, x: centre[0] + half / 30, y: centre[1] + half / 60 }));
+    setSource((s) =>
+      Math.abs(s.x - centre[0]) < half / 2 && Math.abs(s.y - centre[1]) < half / 2
+        ? s
+        : { ...s, x: centre[0] + half / 30, y: centre[1] + half / 60 },
+    );
   }, [fitted]);
   if (project === null) return null;
   // (how far the picture reaches from the origin, the span of the slider
   // of a position)
-  const field = frame ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1])) : 3;
+  const field = frame
+    ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1]))
+    : 3;
   const values = Object.fromEntries(params.map((p) => [p.name, numberOf(p, properties)]));
-  const setProperty = (key: string, value: unknown) => draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, value) }));
+  const setProperty = (key: string, value: unknown) =>
+    draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, value) }));
   // (a value set by a handle, as by its row: rounded as a drag of its
   // slider is, settled)
   const setValue = (key: string, value: number) => {
@@ -137,7 +177,10 @@ export function LensScreen({ name }: { name: string }) {
     if (!param) return;
     const v = settled(snap(value, naturalSpan(param, value, field)), param);
     if (v === null) return;
-    draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, withValues(s.properties[key], param, [v])) }));
+    draft.edit((s) => ({
+      ...s,
+      properties: withKey(s.properties, key, withValues(s.properties[key], param, [v])),
+    }));
   };
   const selected = ui.selected !== null && !ui.hidden.has(ui.selected) ? ui.selected : null;
   return (
@@ -151,8 +194,22 @@ export function LensScreen({ name }: { name: string }) {
           <SheetLayout
             sheet={
               <Sheet label="The lens">
-                <LensBlock draft={draft} options={options} viewSource={drawn?.source_redshift ?? null} />
-                <PiecesBlock draft={draft} options={options} pieces={pieces} byPiece={byPiece} properties={properties} field={field} ui={ui} onUi={setUi} onProperty={setProperty} />
+                <LensBlock
+                  draft={draft}
+                  options={options}
+                  viewSource={drawn?.source_redshift ?? null}
+                />
+                <PiecesBlock
+                  draft={draft}
+                  options={options}
+                  pieces={pieces}
+                  byPiece={byPiece}
+                  properties={properties}
+                  field={field}
+                  ui={ui}
+                  onUi={setUi}
+                  onProperty={setProperty}
+                />
               </Sheet>
             }
             picture={
@@ -161,7 +218,12 @@ export function LensScreen({ name }: { name: string }) {
                 note={note}
                 onZoom={(wider) => {
                   // (of the field kept, else of that drawn, e.g. of no piece)
-                  const at = frame ?? (drawn && { half: drawn.half, centre: [drawn.centre[0], drawn.centre[1]] as [number, number] });
+                  const at =
+                    frame ??
+                    (drawn && {
+                      half: drawn.half,
+                      centre: [drawn.centre[0], drawn.centre[1]] as [number, number],
+                    });
                   if (at) setFrame({ ...at, half: zoomed(2 * at.half, wider) / 2 });
                 }}
                 onFit={() => setFrame(null)}
@@ -170,7 +232,13 @@ export function LensScreen({ name }: { name: string }) {
                 selected={selected}
                 handles={selected === null ? null : handlesOf(byPiece.get(selected), values)}
                 dots={centresOf(pieces, byPiece, values, ui.hidden, selected)}
-                onPick={(piece) => setUi((u) => ({ ...u, selected: piece, open: new Set([...(u.open ?? firstOpen(pieces)), piece]) }))}
+                onPick={(piece) =>
+                  setUi((u) => ({
+                    ...u,
+                    selected: piece,
+                    open: new Set([...(u.open ?? firstOpen(pieces)), piece]),
+                  }))
+                }
                 onClearPick={clearPick}
                 onHandle={setValue}
               />
@@ -187,8 +255,17 @@ export function LensScreen({ name }: { name: string }) {
 // as lens models quote it), of the pieces without one of their own; the
 // path shows the source the picture is of (that of the lens, else of its
 // first quoted piece: viewSource)
-function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: Options; viewSource: number | null }) {
-  const set = (key: string, value: number | undefined) => draft.edit((s) => ({ ...s, options: withKey(s.options, key, value) }));
+function LensBlock({
+  draft,
+  options,
+  viewSource,
+}: {
+  draft: LensDraft;
+  options: Options;
+  viewSource: number | null;
+}) {
+  const set = (key: string, value: number | undefined) =>
+    draft.edit((s) => ({ ...s, options: withKey(s.options, key, value) }));
   const z = typeof options.redshift === 'number' ? options.redshift : undefined;
   const zs = typeof options.source_redshift === 'number' ? options.source_redshift : undefined;
   // (any number: the library says which it cannot take, at its field)
@@ -208,14 +285,34 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
           <Row
             title="Lens redshift"
             titleProps={scrubZ}
-            box={<NumberInput value={z} label="The redshift of the lens" placeholder="needed" onChange={setZ} onClear={() => set('redshift', undefined)} />}
+            box={
+              <NumberInput
+                value={z}
+                label="The redshift of the lens"
+                placeholder="needed"
+                onChange={setZ}
+                onClear={() => set('redshift', undefined)}
+              />
+            }
           />
         </ProblemField>
         <ProblemField path={['source_redshift']} label="Source redshift">
           <Row
             title="Source redshift"
-            titleProps={{ ...scrubZs, title: 'The redshift of the source that the strengths of its pieces (e.g. an Einstein radius) are quoted for, but of those with their own\nDrag sideways to change it' }}
-            box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
+            titleProps={{
+              ...scrubZs,
+              title:
+                'The redshift of the source that the strengths of its pieces (e.g. an Einstein radius) are quoted for, but of those with their own\nDrag sideways to change it',
+            }}
+            box={
+              <NumberInput
+                value={zs}
+                label="The source redshift of the lens"
+                placeholder="none"
+                onChange={setZs}
+                onClear={() => set('source_redshift', undefined)}
+              />
+            }
           />
         </ProblemField>
       </div>
@@ -258,7 +355,15 @@ function PiecesBlock({
   const blocks = useProject(project ?? '.').data?.pieces;
   // (of the rows of the options of the pieces: e.g. the galaxies of the
   // project, of the mass of one)
-  const ctx: RowsContext | null = defs && project !== null && blocks ? { defs, project, blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
+  const ctx: RowsContext | null =
+    defs && project !== null && blocks
+      ? {
+          defs,
+          project,
+          blocks,
+          openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+        }
+      : null;
   const names = pieces.map(pieceName);
   const open = ui.open ?? firstOpen(pieces);
   const freeName = (base: string, more: (k: number) => string) => {
@@ -268,20 +373,41 @@ function PiecesBlock({
   };
   // (what the screen shows of the pieces, with a name replaced, or gone)
   const renamed = (u: PiecesView, from: string, to: string | null): PiecesView => {
-    const swap = (set: Set<string>) => new Set([...set].flatMap((n) => (n !== from ? [n] : to === null ? [] : [to])));
-    return { ...u, open: swap(u.open ?? firstOpen(pieces)), hidden: swap(u.hidden), selected: u.selected === from ? to : u.selected };
+    const swap = (set: Set<string>) =>
+      new Set([...set].flatMap((n) => (n !== from ? [n] : to === null ? [] : [to])));
+    return {
+      ...u,
+      open: swap(u.open ?? firstOpen(pieces)),
+      hidden: swap(u.hidden),
+      selected: u.selected === from ? to : u.selected,
+    };
   };
   const add = (type: string) => {
     const name = freeName(type, (k) => `${type}${k}`);
-    draft.edit((s) => ({ ...s, options: { ...s.options, pieces: [...piecesOf(s.options), name === type ? { type } : { type, name }] } }));
-    onUi((u) => ({ ...u, open: new Set([...(u.open ?? firstOpen(pieces)), name]), selected: name }));
+    draft.edit((s) => ({
+      ...s,
+      options: {
+        ...s.options,
+        pieces: [...piecesOf(s.options), name === type ? { type } : { type, name }],
+      },
+    }));
+    onUi((u) => ({
+      ...u,
+      open: new Set([...(u.open ?? firstOpen(pieces)), name]),
+      selected: name,
+    }));
   };
   const rename = (from: string, to: string) => {
     if (!to || to === from || names.includes(to)) return;
     const moves = new Map((byPiece.get(from) ?? []).map((p) => [p.name, paramName(to, p.key)]));
     draft.edit((s) => ({
-      options: { ...s.options, pieces: piecesOf(s.options).map((p) => (pieceName(p) === from ? { ...p, name: to } : p)) },
-      properties: Object.fromEntries(Object.entries(s.properties).map(([key, value]) => [moves.get(key) ?? key, value])),
+      options: {
+        ...s.options,
+        pieces: piecesOf(s.options).map((p) => (pieceName(p) === from ? { ...p, name: to } : p)),
+      },
+      properties: Object.fromEntries(
+        Object.entries(s.properties).map(([key, value]) => [moves.get(key) ?? key, value]),
+      ),
     }));
     onUi((u) => renamed(u, from, to));
   };
@@ -291,24 +417,49 @@ function PiecesBlock({
     draft.edit((s) => {
       const list = piecesOf(s.options);
       const at = list.findIndex((p) => pieceName(p) === from);
-      const copies = Object.fromEntries(own.filter((p) => s.properties[p.name] !== undefined).map((p) => [paramName(copy, p.key), s.properties[p.name]]));
-      return { options: { ...s.options, pieces: [...list.slice(0, at + 1), { ...list[at], name: copy }, ...list.slice(at + 1)] }, properties: { ...s.properties, ...copies } };
+      const copies = Object.fromEntries(
+        own
+          .filter((p) => s.properties[p.name] !== undefined)
+          .map((p) => [paramName(copy, p.key), s.properties[p.name]]),
+      );
+      return {
+        options: {
+          ...s.options,
+          pieces: [...list.slice(0, at + 1), { ...list[at], name: copy }, ...list.slice(at + 1)],
+        },
+        properties: { ...s.properties, ...copies },
+      };
     });
-    onUi((u) => ({ ...u, open: new Set([...(u.open ?? firstOpen(pieces)), copy]), selected: copy }));
+    onUi((u) => ({
+      ...u,
+      open: new Set([...(u.open ?? firstOpen(pieces)), copy]),
+      selected: copy,
+    }));
   };
   // (a piece replaced, by its name)
-  const setPiece = (name: string, next: Options) => draft.edit((s) => ({ ...s, options: { ...s.options, pieces: piecesOf(s.options).map((p) => (pieceName(p) === name ? next : p)) } }));
+  const setPiece = (name: string, next: Options) =>
+    draft.edit((s) => ({
+      ...s,
+      options: {
+        ...s.options,
+        pieces: piecesOf(s.options).map((p) => (pieceName(p) === name ? next : p)),
+      },
+    }));
   const remove = (gone: string) => {
     const dropped = new Set((byPiece.get(gone) ?? []).map((p) => p.name));
     draft.edit((s) => ({
       options: { ...s.options, pieces: piecesOf(s.options).filter((p) => pieceName(p) !== gone) },
-      properties: Object.fromEntries(Object.entries(s.properties).filter(([key]) => !dropped.has(key))),
+      properties: Object.fromEntries(
+        Object.entries(s.properties).filter(([key]) => !dropped.has(key)),
+      ),
     }));
     onUi((u) => renamed(u, gone, null));
   };
-  const toggled = (set: Set<string>, name: string) => (set.has(name) ? new Set([...set].filter((n) => n !== name)) : new Set([...set, name]));
+  const toggled = (set: Set<string>, name: string) =>
+    set.has(name) ? new Set([...set].filter((n) => n !== name)) : new Set([...set, name]);
   // (whether a piece is alone in the picture: every other one hidden)
-  const alone = (name: string) => names.length > 1 && !ui.hidden.has(name) && names.every((n) => n === name || ui.hidden.has(n));
+  const alone = (name: string) =>
+    names.length > 1 && !ui.hidden.has(name) && names.every((n) => n === name || ui.hidden.has(n));
   const lensSource = typeof options.source_redshift === 'number' ? options.source_redshift : null;
   return (
     <section className="sh-block">
@@ -323,7 +474,14 @@ function PiecesBlock({
               onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
               onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
             />
-            <AddMenu label="Add a piece" entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => add(t.value) }))} />
+            <AddMenu
+              label="Add a piece"
+              entries={types.map((t) => ({
+                label: t.label,
+                description: t.description,
+                onClick: () => add(t.value),
+              }))}
+            />
           </span>
         </h3>
       </ProblemField>
@@ -336,7 +494,14 @@ function PiecesBlock({
           const isHidden = ui.hidden.has(name);
           const zs = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
           return (
-            <div key={i} className="sh-piece" data-open={isOpen || undefined} data-selected={name === ui.selected || undefined} data-hidden={isHidden || undefined} style={{ ['--piece' as string]: colourOf(i) }}>
+            <div
+              key={i}
+              className="sh-piece"
+              data-open={isOpen || undefined}
+              data-selected={name === ui.selected || undefined}
+              data-hidden={isHidden || undefined}
+              style={{ ['--piece' as string]: colourOf(i) }}
+            >
               <ProblemField path={['pieces', i]} label={name}>
                 <PieceHead
                   kind="piece"
@@ -347,21 +512,44 @@ function PiecesBlock({
                   badgeTitle="Its own source redshift, not that of the lens"
                   open={isOpen}
                   selected={name === ui.selected}
-                  onFold={() => onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))}
+                  onFold={() =>
+                    onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))
+                  }
                   onSelect={() =>
                     // (selected, and unfolded; or, if it was, folded and
                     // selected no longer)
                     onUi((u) => {
                       const open = u.open ?? firstOpen(pieces);
                       return u.selected === name
-                        ? { ...u, selected: null, open: new Set([...open].filter((n) => n !== name)) }
+                        ? {
+                            ...u,
+                            selected: null,
+                            open: new Set([...open].filter((n) => n !== name)),
+                          }
                         : { ...u, selected: name, open: new Set([...open, name]) };
                     })
                   }
                   onRename={(to) => rename(name, to)}
-                  eye={<EyeButton what="the piece" isHidden={isHidden} onClick={() => onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }))} />}
+                  eye={
+                    <EyeButton
+                      what="the piece"
+                      isHidden={isHidden}
+                      onClick={() => onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }))}
+                    />
+                  }
                   menu={[
-                    { label: alone(name) ? 'Show all in the picture' : 'Show it alone in the picture', onClick: () => onUi((u) => ({ ...u, hidden: alone(name) ? new Set() : new Set(names.filter((n) => n !== name)) })) },
+                    {
+                      label: alone(name)
+                        ? 'Show all in the picture'
+                        : 'Show it alone in the picture',
+                      onClick: () =>
+                        onUi((u) => ({
+                          ...u,
+                          hidden: alone(name)
+                            ? new Set()
+                            : new Set(names.filter((n) => n !== name)),
+                        })),
+                    },
                     { label: 'Duplicate', onClick: () => duplicate(name) },
                     { label: 'Remove', onClick: () => remove(name) },
                   ]}
@@ -370,10 +558,27 @@ function PiecesBlock({
               </ProblemField>
               {isOpen && (
                 <div className="sh-piece-body">
-                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} needed onChange={(next) => setPiece(name, next)} />}
-                  {piece.type === 'mass' && <p className="sh-note">Its parameters are those of its galaxy</p>}
+                  {ctx && (
+                    <PieceOptions
+                      ctx={ctx}
+                      piece={piece}
+                      path={['pieces', i]}
+                      needed
+                      onChange={(next) => setPiece(name, next)}
+                    />
+                  )}
+                  {piece.type === 'mass' && (
+                    <p className="sh-note">Its parameters are those of its galaxy</p>
+                  )}
                   {own.map((p) => (
-                    <ParamRow key={p.name} param={p} title={p.title ?? p.key} value={numberOf(p, properties)} field={field} onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))} />
+                    <ParamRow
+                      key={p.name}
+                      param={p}
+                      title={p.title ?? p.key}
+                      value={numberOf(p, properties)}
+                      field={field}
+                      onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))}
+                    />
                   ))}
                   {canBeQuoted(defs, String(piece.type)) && (
                     <SourceOption
@@ -382,7 +587,15 @@ function PiecesBlock({
                       onChange={(v) => setPiece(name, withKey(piece, 'source_redshift', v))}
                     />
                   )}
-                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} needed={false} onChange={(next) => setPiece(name, next)} />}
+                  {ctx && (
+                    <PieceOptions
+                      ctx={ctx}
+                      piece={piece}
+                      path={['pieces', i]}
+                      needed={false}
+                      onChange={(next) => setPiece(name, next)}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -398,12 +611,28 @@ function PiecesBlock({
 // is, the files of deflection maps), before its parameters; or the others
 // (e.g. the orders of multipoles), after them. Its name (its line) and its
 // source redshift (see SourceOption) are apart.
-function PieceOptions({ ctx, piece, path, needed, onChange }: { ctx: RowsContext; piece: Options; path: (string | number)[]; needed: boolean; onChange: (piece: Options) => void }) {
+function PieceOptions({
+  ctx,
+  piece,
+  path,
+  needed,
+  onChange,
+}: {
+  ctx: RowsContext;
+  piece: Options;
+  path: (string | number)[];
+  needed: boolean;
+  onChange: (piece: Options) => void;
+}) {
   const { form } = formsOf(ctx.defs, 'lens_piece', piece);
   if (!form) return null;
   const required = new Set(Array.isArray(form.required) ? form.required : []);
-  const keys = Object.keys(propertiesOf(form)).filter((key) => !APART.has(key) && required.has(key) === needed);
-  return <OptionRows ctx={ctx} node={form} keys={keys} value={piece} path={path} onChange={onChange} />;
+  const keys = Object.keys(propertiesOf(form)).filter(
+    (key) => !APART.has(key) && required.has(key) === needed,
+  );
+  return (
+    <OptionRows ctx={ctx} node={form} keys={keys} value={piece} path={path} onChange={onChange} />
+  );
 }
 
 // The options of a piece shown elsewhere than its rows of options
@@ -411,11 +640,22 @@ const APART = new Set(['type', 'name', 'source_redshift']);
 
 // The source redshift of a piece: its own, or that of the lens (shown
 // faint, until one is set); undefined: the lens's again
-function SourceOption({ own, lens, onChange }: { own: number | null; lens: number | null; onChange: (value: number | undefined) => void }) {
+function SourceOption({
+  own,
+  lens,
+  onChange,
+}: {
+  own: number | null;
+  lens: number | null;
+  onChange: (value: number | undefined) => void;
+}) {
   return (
     <Row
       title="Source redshift"
-      titleProps={{ title: 'The redshift of the source its strength is quoted for: by default, that of the lens' }}
+      titleProps={{
+        title:
+          'The redshift of the source its strength is quoted for: by default, that of the lens',
+      }}
       box={
         <NumberInput
           value={own ?? undefined}
@@ -428,7 +668,13 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
       }
       beside={
         own !== null && (
-          <button type="button" className="sh-icon" title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`} aria-label="Back to the source redshift of the lens" onClick={() => onChange(undefined)}>
+          <button
+            type="button"
+            className="sh-icon"
+            title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`}
+            aria-label="Back to the source redshift of the lens"
+            onClick={() => onChange(undefined)}
+          >
             ↺
           </button>
         )
@@ -440,13 +686,20 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
 // The type of a piece in a few words (e.g. 'singular isothermal ellipsoid'),
 // and the galaxy whose mass it is
 function typeWords(defs: Defs | undefined, piece: Options): string {
-  const type = inSentence(titleOf(defs, 'lens_piece', String(piece.type))).replace(/ \([A-Z]+\)$/, '');
-  return piece.type === 'mass' ? `${type}, ${typeof piece.galaxy === 'string' ? piece.galaxy : 'none chosen'}` : type;
+  const type = inSentence(titleOf(defs, 'lens_piece', String(piece.type))).replace(
+    / \([A-Z]+\)$/,
+    '',
+  );
+  return piece.type === 'mass'
+    ? `${type}, ${typeof piece.galaxy === 'string' ? piece.galaxy : 'none chosen'}`
+    : type;
 }
 
 // The values of a piece, by the titles of its parameters
 function valuesText(params: LensParamInfo[], properties: Options): string {
-  return params.map((p) => `${p.title ?? p.key} ${fmt(numberOf(p, properties))}${unitText(p.unit)}`).join(' · ');
+  return params
+    .map((p) => `${p.title ?? p.key} ${fmt(numberOf(p, properties))}${unitText(p.unit)}`)
+    .join(' · ');
 }
 
 // The value of a parameter of the lens (its default if it has none)
@@ -461,7 +714,14 @@ function numberOf(param: LensParamInfo, properties: Options): number {
 function handlesOf(params: LensParamInfo[] | undefined, values: Record<string, number>) {
   if (!params) return null;
   const named = (key: string) => params.find((p) => p.key === key)?.name;
-  const keys = { xpos: named('xpos'), ypos: named('ypos'), posa: named('posa'), q: named('q'), theta_e: named('theta_e'), gamma: named('gamma') };
+  const keys = {
+    xpos: named('xpos'),
+    ypos: named('ypos'),
+    posa: named('posa'),
+    q: named('q'),
+    theta_e: named('theta_e'),
+    gamma: named('gamma'),
+  };
   if (keys.gamma && keys.posa) return { kind: 'shear' as const, keys, values };
   if (keys.xpos && keys.ypos) return { kind: 'shape' as const, keys, values };
   return null;
@@ -471,7 +731,13 @@ export type Handles = ReturnType<typeof handlesOf>;
 
 // The centres of the pieces not selected nor hidden that have one, a dot
 // each in the picture (a click selects its piece)
-function centresOf(pieces: Options[], byPiece: Map<string, LensParamInfo[]>, values: Record<string, number>, hidden: Set<string>, selected: string | null) {
+function centresOf(
+  pieces: Options[],
+  byPiece: Map<string, LensParamInfo[]>,
+  values: Record<string, number>,
+  hidden: Set<string>,
+  selected: string | null,
+) {
   return pieces.flatMap((piece, i) => {
     const name = pieceName(piece);
     if (name === selected || hidden.has(name)) return [];
@@ -489,15 +755,25 @@ export type Dots = ReturnType<typeof centresOf>;
 // description of the next comes): matched to the pieces by name, or by
 // place for a piece renamed since; each named for its piece as it is
 // (see paramName)
-function paramsByPiece(pieces: Options[], described: { parameters: LensParamInfo[]; of: Options } | undefined): Map<string, LensParamInfo[]> {
+function paramsByPiece(
+  pieces: Options[],
+  described: { parameters: LensParamInfo[]; of: Options } | undefined,
+): Map<string, LensParamInfo[]> {
   const before = piecesOf(described?.of ?? {}).map(pieceName);
   const now = pieces.map(pieceName);
   const all = described?.parameters ?? [];
   return new Map(
     pieces.map((piece, i) => {
       const name = pieceName(piece);
-      const at = before.includes(name) ? before.indexOf(name) : i < before.length && !now.includes(before[i]) ? i : -1;
-      return [name, all.filter((p) => p.owner[1] === at).map((p) => ({ ...p, name: paramName(name, p.key) }))];
+      const at = before.includes(name)
+        ? before.indexOf(name)
+        : i < before.length && !now.includes(before[i])
+          ? i
+          : -1;
+      return [
+        name,
+        all.filter((p) => p.owner[1] === at).map((p) => ({ ...p, name: paramName(name, p.key) })),
+      ];
     }),
   );
 }

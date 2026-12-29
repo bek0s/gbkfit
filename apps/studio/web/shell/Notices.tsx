@@ -33,8 +33,14 @@ export function Notices({ connection }: { connection: Connection | null }) {
   );
   return (
     <div className="app-notices">
-      {since !== null && <Notice>No connection to the server since {since}: nothing can be saved or run until it is back</Notice>}
-      {connection === 'refused' && <Notice>Not connected: open the link that the server printed as it started</Notice>}
+      {since !== null && (
+        <Notice>
+          No connection to the server since {since}: nothing can be saved or run until it is back
+        </Notice>
+      )}
+      {connection === 'refused' && (
+        <Notice>Not connected: open the link that the server printed as it started</Notice>
+      )}
       {older && (
         <Notice severity="warning">
           Made with an older GBKFIT: update the project to change or run anything in it
@@ -44,14 +50,26 @@ export function Notices({ connection }: { connection: Connection | null }) {
         </Notice>
       )}
       <Place name="notices" />
-      {updating && project !== null && <UpdateDialog project={project} onClose={() => setUpdating(false)} />}
+      {updating && project !== null && (
+        <UpdateDialog project={project} onClose={() => setUpdating(false)} />
+      )}
     </div>
   );
 }
 
-export function Notice({ severity = 'error', children }: { severity?: Severity; children: ReactNode }) {
+export function Notice({
+  severity = 'error',
+  children,
+}: {
+  severity?: Severity;
+  children: ReactNode;
+}) {
   return (
-    <div className="app-notice" data-severity={severity} role={severity === 'error' ? 'alert' : 'status'}>
+    <div
+      className="app-notice"
+      data-severity={severity}
+      role={severity === 'error' ? 'alert' : 'status'}
+    >
       <ProblemSign severity={severity} />
       {children}
     </div>
@@ -77,7 +95,11 @@ export function UpdateDialog({ project, onClose }: { project: string; onClose: (
         {update.error && <p className="error">{update.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button kind="primary" disabled={update.isPending} onClick={() => update.mutate(project, { onSuccess: onClose })}>
+          <Button
+            kind="primary"
+            disabled={update.isPending}
+            onClick={() => update.mutate(project, { onSuccess: onClose })}
+          >
             {update.isPending ? 'Updating…' : 'Update'}
           </Button>
         </div>

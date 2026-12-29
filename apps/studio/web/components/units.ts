@@ -1,7 +1,16 @@
 // The units of values as the Studio writes them (see unitText)
 
 // (the names of units that have a symbol)
-const SYMBOLS: Record<string, string> = { deg: '°', arcsec: '″', arcmin: '′', Angstrom: 'Å', um: 'µm', micron: 'µm', solMass: 'M☉', solLum: 'L☉' };
+const SYMBOLS: Record<string, string> = {
+  deg: '°',
+  arcsec: '″',
+  arcmin: '′',
+  Angstrom: 'Å',
+  um: 'µm',
+  micron: 'µm',
+  solMass: 'M☉',
+  solLum: 'L☉',
+};
 
 // The units as the Studio writes them, everywhere, however they are given
 // (e.g. 'Jy km beam-1 s-1' or 'Jy km / (beam s)' as 'Jy/beam km/s'): by
@@ -11,17 +20,30 @@ const SYMBOLS: Record<string, string> = { deg: '°', arcsec: '″', arcmin: '′
 export function unitText(unit: string | null | undefined): string {
   if (!unit) return '';
   const ofFunction = /^(dex|mag|dB)\((.*)\)$/.exec(unit);
-  if (ofFunction) return ofFunction[2] === '1' ? ofFunction[1] : `${ofFunction[1]} ${unitText(ofFunction[2])}`;
+  if (ofFunction)
+    return ofFunction[2] === '1' ? ofFunction[1] : `${ofFunction[1]} ${unitText(ofFunction[2])}`;
   const [, scale, rest] = /^(?:1(?:\.0)?e([+-]?\d+)(?:\s+|$))?(.*)$/.exec(unit)!;
   const powers = powersOf(rest);
   if (powers === null) return unit;
   const isVelocity = powers.get('km') === 1 && powers.get('s') === -1;
   if (isVelocity) ['km', 's'].forEach((name) => powers.delete(name));
-  const over = [...powers].filter(([, power]) => power > 0).map(([name, power]) => raised(name, power));
-  const under = [...powers].filter(([, power]) => power < 0).map(([name, power]) => `/${raised(name, -power)}`);
+  const over = [...powers]
+    .filter(([, power]) => power > 0)
+    .map(([name, power]) => raised(name, power));
+  const under = [...powers]
+    .filter(([, power]) => power < 0)
+    .map(([name, power]) => `/${raised(name, -power)}`);
   // (a velocity over something, e.g. 'km/s/Mpc', is one with it)
-  const parts = isVelocity && over.length === 0 ? [`km/s${under.join('')}`] : [`${over.join('·') || (under.length > 0 ? '1' : '')}${under.join('')}`, isVelocity ? 'km/s' : ''];
-  return [scale === undefined ? '' : `×10${superscript(String(Number(scale)))}`, ...parts].filter(Boolean).join(' ');
+  const parts =
+    isVelocity && over.length === 0
+      ? [`km/s${under.join('')}`]
+      : [
+          `${over.join('·') || (under.length > 0 ? '1' : '')}${under.join('')}`,
+          isVelocity ? 'km/s' : '',
+        ];
+  return [scale === undefined ? '' : `×10${superscript(String(Number(scale)))}`, ...parts]
+    .filter(Boolean)
+    .join(' ');
 }
 
 // The powers of the names in a unit, in their order: of products by spaces
@@ -31,7 +53,10 @@ function powersOf(unit: string): Map<string, number> | null {
   const powers = new Map<string, number>();
   const [over, under, ...more] = unit.split('/').map((part) => part.trim());
   if (more.length > 0) return null;
-  for (const [part, sign] of [[over, 1], [under?.replace(/^\((.*)\)$/, '$1') ?? '', -1]] as const) {
+  for (const [part, sign] of [
+    [over, 1],
+    [under?.replace(/^\((.*)\)$/, '$1') ?? '', -1],
+  ] as const) {
     for (const term of part.split(/[\s.]+/).filter((term) => term !== '' && term !== '1')) {
       const [, name, power] = /^([A-Za-zµ]+)(-?\d+)?$/.exec(term) ?? [];
       if (name === undefined) return null;

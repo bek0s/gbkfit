@@ -24,22 +24,43 @@ export function setSheetSide(side: SheetSide): void {
   setPreference('sheet-side', side);
 }
 
-export function SheetLayout({ sheet, picture, className }: { sheet: ReactNode; picture: ReactNode; className?: string }) {
+export function SheetLayout({
+  sheet,
+  picture,
+  className,
+}: {
+  sheet: ReactNode;
+  picture: ReactNode;
+  className?: string;
+}) {
   const side = useSheetSide();
   const [folded, setFolded] = useState(false);
   const fold = folded ? 'Show the options' : 'Hide the options';
   const beside = (
     <div className="sheet-beside">
-      <button type="button" className="tool-button sheet-fold" title={fold} aria-label={fold} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+      <button
+        type="button"
+        className="tool-button sheet-fold"
+        title={fold}
+        aria-label={fold}
+        aria-expanded={!folded}
+        onClick={() => setFolded(!folded)}
+      >
         <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
           <path d={`M2.5 3h11v10h-11zM${side === 'left' ? 6.5 : 9.5} 3v10`} />
         </svg>
       </button>
-      <ErrorBoundary failed={(message) => <FailedPicture message={message} />}>{picture}</ErrorBoundary>
+      <ErrorBoundary failed={(message) => <FailedPicture message={message} />}>
+        {picture}
+      </ErrorBoundary>
     </div>
   );
   return (
-    <div className={['sheet-layout', className].filter(Boolean).join(' ')} data-side={side} data-folded={folded || undefined}>
+    <div
+      className={['sheet-layout', className].filter(Boolean).join(' ')}
+      data-side={side}
+      data-folded={folded || undefined}
+    >
       {side === 'left' ? (
         <>
           {sheet}
@@ -68,7 +89,19 @@ function FailedPicture({ message }: { message: string }) {
 
 // A sheet: its content, which scrolls, between what stays at its head
 // (e.g. its tabs) and at its foot (e.g. what is done with it)
-export function Sheet({ label, head, foot, className, children }: { label: string; head?: ReactNode; foot?: ReactNode; className?: string; children: ReactNode }) {
+export function Sheet({
+  label,
+  head,
+  foot,
+  className,
+  children,
+}: {
+  label: string;
+  head?: ReactNode;
+  foot?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <aside className={['sheet', className].filter(Boolean).join(' ')} aria-label={label}>
       {head && <div className="sheet-head">{head}</div>}

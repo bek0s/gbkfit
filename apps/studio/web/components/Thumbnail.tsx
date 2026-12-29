@@ -10,7 +10,23 @@ import { useDatasetPicture } from '../api/queries';
 import { rampColour, rampStops, useColourMap, useScheme } from './colours';
 import { robustRange } from './MapPanel';
 
-export function Thumbnail({ values, width, height, diverging = false, ratio = 1, size = 44, label }: { values: Float32Array | null; width: number; height: number; diverging?: boolean; ratio?: number; size?: number; label: string }) {
+export function Thumbnail({
+  values,
+  width,
+  height,
+  diverging = false,
+  ratio = 1,
+  size = 44,
+  label,
+}: {
+  values: Float32Array | null;
+  width: number;
+  height: number;
+  diverging?: boolean;
+  ratio?: number;
+  size?: number;
+  label: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // (drawn again in the colours of another theme, scheme or colour map)
   const scheme = useScheme();
@@ -47,7 +63,27 @@ export function Thumbnail({ values, width, height, diverging = false, ratio = 1,
 
 // A dataset of a project drawn small (see useDatasetPicture): of a cube,
 // its light; of maps, its velocities, if it has them
-export function DatasetThumbnail({ project, dataset, label, size }: { project: string; dataset: string | Record<string, unknown> | null; label: string; size?: number }) {
+export function DatasetThumbnail({
+  project,
+  dataset,
+  label,
+  size,
+}: {
+  project: string;
+  dataset: string | Record<string, unknown> | null;
+  label: string;
+  size?: number;
+}) {
   const picture = useDatasetPicture(project, dataset).data;
-  return <Thumbnail values={picture?.values ?? null} width={picture?.width ?? 0} height={picture?.height ?? 0} diverging={picture?.kind === 'velocity'} ratio={picture?.pixel_ratio} size={size} label={`The dataset ${label}`} />;
+  return (
+    <Thumbnail
+      values={picture?.values ?? null}
+      width={picture?.width ?? 0}
+      height={picture?.height ?? 0}
+      diverging={picture?.kind === 'velocity'}
+      ratio={picture?.pixel_ratio}
+      size={size}
+      label={`The dataset ${label}`}
+    />
+  );
 }

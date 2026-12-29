@@ -35,7 +35,9 @@ function rowOf(key: string, name: string, depth: number, parts: PartFlux[]): Row
     name,
     depth,
     flux: parts.reduce((sum, part) => sum + part.flux, 0),
-    undimmed: undimmed.every((flux) => flux !== null) ? undimmed.reduce((sum, flux) => sum + flux, 0) : null,
+    undimmed: undimmed.every((flux) => flux !== null)
+      ? undimmed.reduce((sum, flux) => sum + flux, 0)
+      : null,
   };
 }
 
@@ -54,8 +56,12 @@ function rowsOfFluxes(fluxes: SetupFluxes): Row[] {
         const own = !named || components.length > 1;
         const depth = Number(named) + Number(own);
         return [
-          ...(own ? [rowOf(`${g}.${c}`, lines[0].component ?? 'The galaxy', depth - 1, lines)] : []),
-          ...(lines.length > 1 ? lines.map((line, l) => rowOf(`${g}.${c}.${l}`, line.line ?? '', depth, [line])) : []),
+          ...(own
+            ? [rowOf(`${g}.${c}`, lines[0].component ?? 'The galaxy', depth - 1, lines)]
+            : []),
+          ...(lines.length > 1
+            ? lines.map((line, l) => rowOf(`${g}.${c}.${l}`, line.line ?? '', depth, [line]))
+            : []),
         ];
       }),
     ];

@@ -5,7 +5,15 @@
 // list of them, or options of their own, e.g. the rings), whether it can
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
-import { isObject, memberOf, propertiesOf, requiredOf, type Defs, type Options, type Schema } from '../../components/schema';
+import {
+  isObject,
+  memberOf,
+  propertiesOf,
+  requiredOf,
+  type Defs,
+  type Options,
+  type Schema,
+} from '../../components/schema';
 import { lineList, lineName } from './options';
 
 // A type of component, as the server gives it
@@ -52,20 +60,35 @@ export interface PartInfo {
 export const HEAD_OPTIONS = new Set(['type', 'name']);
 
 // The part of an option of a type of component
-function partOf(defs: Defs, member: Schema, option: string, kind: ComponentType | undefined, heights: string | null): PartInfo | null {
+function partOf(
+  defs: Defs,
+  member: Schema,
+  option: string,
+  kind: ComponentType | undefined,
+  heights: string | null,
+): PartInfo | null {
   const property = propertiesOf(member)[option];
   const required = requiredOf(member);
   if (!property) return null;
-  const branches = ((property.anyOf as Schema[] | undefined) ?? [property]).filter((b) => b.type !== 'null');
+  const branches = ((property.anyOf as Schema[] | undefined) ?? [property]).filter(
+    (b) => b.type !== 'null',
+  );
   const list = branches.find((b) => b.type === 'array');
   const items = list?.items as Schema | undefined;
   const itemBranches = (items?.anyOf as Schema[] | undefined) ?? (items ? [items] : []);
-  const ref = [...branches, ...itemBranches].map((b) => b.$ref).find((r): r is string => typeof r === 'string');
+  const ref = [...branches, ...itemBranches]
+    .map((b) => b.$ref)
+    .find((r): r is string => typeof r === 'string');
   const name = ref?.replace('#/$defs/', '') ?? null;
   // (a family: its definition is a choice of members, each of a type)
   const isFamily = name !== null && isFamilyDef(defs, name);
   const family = isFamily ? name : null;
-  const directions = family === 'vpt' ? (kind?.directions ?? null) : family === 'dpt' ? (kind?.dispersion_directions ?? null) : null;
+  const directions =
+    family === 'vpt'
+      ? (kind?.directions ?? null)
+      : family === 'dpt'
+        ? (kind?.dispersion_directions ?? null)
+        : null;
   return {
     option,
     title: typeof property.title === 'string' ? property.title : option,
@@ -88,33 +111,53 @@ function isFamilyDef(defs: Defs, name: string): boolean {
   const members = (node?.oneOf as Schema[] | undefined) ?? [];
   return members.some((m) => {
     const forms = (m.oneOf as Schema[] | undefined) ?? [m];
-    return forms.some((f) => (f.properties as Record<string, Schema> | undefined)?.type?.const !== undefined);
+    return forms.some(
+      (f) => (f.properties as Record<string, Schema> | undefined)?.type?.const !== undefined,
+    );
   });
 }
 
 // The parts of a type of component, in order
-export function partsOfType(defs: Defs | undefined, types: ComponentTypes | undefined, type: unknown): PartInfo[] {
+export function partsOfType(
+  defs: Defs | undefined,
+  types: ComponentTypes | undefined,
+  type: unknown,
+): PartInfo[] {
   if (!defs || !types || typeof type !== 'string') return [];
   const member = memberOf(defs, 'component', type);
   const kind = types[type];
   if (!member || !kind) return [];
-  return kind.parts.map((p) => partOf(defs, member, p.option, kind, p.heights ?? null)).filter((p): p is PartInfo => p !== null);
+  return kind.parts
+    .map((p) => partOf(defs, member, p.option, kind, p.heights ?? null))
+    .filter((p): p is PartInfo => p !== null);
 }
 
 // The settings of a type of component: its options that are not its
 // parts, their heights, or set in its head
-export function settingsOfType(defs: Defs | undefined, types: ComponentTypes | undefined, type: unknown): string[] {
+export function settingsOfType(
+  defs: Defs | undefined,
+  types: ComponentTypes | undefined,
+  type: unknown,
+): string[] {
   if (!defs || !types || typeof type !== 'string') return [];
   const member = memberOf(defs, 'component', type);
   if (!member) return [];
-  const parts = new Set((types[type]?.parts ?? []).flatMap((p) => [p.option, ...(p.heights ? [p.heights] : [])]));
-  return Object.keys(propertiesOf(member)).filter((key) => !parts.has(key) && !HEAD_OPTIONS.has(key));
+  const parts = new Set(
+    (types[type]?.parts ?? []).flatMap((p) => [p.option, ...(p.heights ? [p.heights] : [])]),
+  );
+  return Object.keys(propertiesOf(member)).filter(
+    (key) => !parts.has(key) && !HEAD_OPTIONS.has(key),
+  );
 }
 
 // What the options of an item name, by option (e.g. 'components' for the
 // component that a mass component follows; see the library's
 // config_references)
-export function referencesOf(defs: Defs | undefined, family: string, type: unknown): Record<string, string> {
+export function referencesOf(
+  defs: Defs | undefined,
+  family: string,
+  type: unknown,
+): Record<string, string> {
   if (!defs) return {};
   const properties = propertiesOf(memberOf(defs, family, type));
   return Object.fromEntries(
@@ -142,15 +185,25 @@ export function ringUnit(component: Options): string {
 // 'continuum sdss_r', 'dust'): the title of its role, and its lines or
 // bands
 export function roleText(types: ComponentTypes | undefined, component: Options): string {
-  const role = typeof component.type === 'string' ? types?.[component.type]?.role_title.toLowerCase() : undefined;
+  const role =
+    typeof component.type === 'string'
+      ? types?.[component.type]?.role_title.toLowerCase()
+      : undefined;
   const names = lineList(component.lines ?? component.bands).map(lineName);
   return [role ?? String(component.type ?? ''), ...names].join(' ');
 }
 
 // The family of an option of a type of a family (e.g. 'halo_profile', of
 // the profile of a halo), if its value is a member of one
-export function familyOfOption(defs: Defs | undefined, family: string, type: unknown, option: string): string | null {
-  const property = (memberOf(defs, family, type)?.properties as Record<string, Schema> | undefined)?.[option];
+export function familyOfOption(
+  defs: Defs | undefined,
+  family: string,
+  type: unknown,
+  option: string,
+): string | null {
+  const property = (
+    memberOf(defs, family, type)?.properties as Record<string, Schema> | undefined
+  )?.[option];
   if (!property) return null;
   const branches = (property.anyOf as Schema[] | undefined) ?? [property];
   const ref = branches.map((b) => b.$ref).find((r): r is string => typeof r === 'string');
@@ -162,7 +215,13 @@ export function familyOfOption(defs: Defs | undefined, family: string, type: unk
 // from one name to another: the options that reference them (see
 // referencesOf; e.g. the component a traced disk follows, at any depth of
 // the options of a type, or the parts of the mass a gravity screens)
-export function withReferencesRenamed(defs: Defs | undefined, options: Options, what: 'components' | 'mass', from: string, to: string): Options {
+export function withReferencesRenamed(
+  defs: Defs | undefined,
+  options: Options,
+  what: 'components' | 'mass',
+  from: string,
+  to: string,
+): Options {
   const renamed = (value: unknown) => (value === from ? to : value);
   const walk = (family: string, value: unknown): unknown => {
     if (Array.isArray(value)) return value.map((item) => walk(family, item));
@@ -170,14 +229,19 @@ export function withReferencesRenamed(defs: Defs | undefined, options: Options, 
     const refs = referencesOf(defs, family, value.type);
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
-        if (refs[key] === what) return [key, Array.isArray(item) ? item.map(renamed) : renamed(item)];
+        if (refs[key] === what)
+          return [key, Array.isArray(item) ? item.map(renamed) : renamed(item)];
         const inner = familyOfOption(defs, family, value.type, key);
         return [key, inner ? walk(inner, item) : item];
       }),
     );
   };
   const next = { ...options };
-  for (const [key, family] of [['components', 'component'], ['mass', 'mass_component'], ['gravity', 'gravity']] as const) {
+  for (const [key, family] of [
+    ['components', 'component'],
+    ['mass', 'mass_component'],
+    ['gravity', 'gravity'],
+  ] as const) {
     if (next[key] !== undefined) next[key] = walk(family, next[key]);
   }
   return next;

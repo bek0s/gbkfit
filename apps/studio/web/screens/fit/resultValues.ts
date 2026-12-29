@@ -77,7 +77,13 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
       min: free ? limitIn(property, 'min') : null,
       max: free ? limitIn(property, 'max') : null,
       limit: free ? limitOf(result, element) : null,
-      state: free ? 'free' : typeof property === 'string' ? 'tied' : isObject(property) && 'solve' in property ? 'solved' : 'fixed',
+      state: free
+        ? 'free'
+        : typeof property === 'string'
+          ? 'tied'
+          : isObject(property) && 'solve' in property
+            ? 'solved'
+            : 'fixed',
     };
   });
   return [...ofParams, ...derived];
@@ -85,13 +91,31 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
 
 // The values of the free parameters of a run so far (by its elements), of
 // the parameters of its recipe
-export function valuesSoFar(best: Record<string, number>, params: { name: string; unit: string | null; properties: Options }[], facts: Map<string, ParamFacts>): ResultValue[] {
+export function valuesSoFar(
+  best: Record<string, number>,
+  params: { name: string; unit: string | null; properties: Options }[],
+  facts: Map<string, ParamFacts>,
+): ResultValue[] {
   return Object.entries(best).map(([element, value]) => {
     const name = keyName(element);
     const param = params.find((each) => each.name === name);
     const property = propertyOf(param?.properties ?? {}, element);
     const { title = null, radii = null } = facts.get(name) ?? {};
-    return { element, param: name, title, radius: radii?.[indexOf(element)] ?? null, unit: param?.unit ?? null, period: null, value, below: null, above: null, min: limitIn(property, 'min'), max: limitIn(property, 'max'), limit: null, state: 'free' };
+    return {
+      element,
+      param: name,
+      title,
+      radius: radii?.[indexOf(element)] ?? null,
+      unit: param?.unit ?? null,
+      period: null,
+      value,
+      below: null,
+      above: null,
+      min: limitIn(property, 'min'),
+      max: limitIn(property, 'max'),
+      limit: null,
+      state: 'free',
+    };
   });
 }
 
@@ -99,9 +123,15 @@ export function valuesSoFar(best: Record<string, number>, params: { name: string
 // it is of, if any, and what makes it, if others have the same title
 export type NamedValue = ResultValue & { label: string };
 
-export function freeValues(values: ResultValue[], groups: { title: string; params: { name: string }[] }[]): NamedValue[] {
+export function freeValues(
+  values: ResultValue[],
+  groups: { title: string; params: { name: string }[] }[],
+): NamedValue[] {
   const free = values.filter(({ state }) => state === 'free');
-  const named = free.map(({ element, title, radius }) => `${title ?? element}${radius === null ? '' : ` at ${significant(radius, 4)}″`}`);
+  const named = free.map(
+    ({ element, title, radius }) =>
+      `${title ?? element}${radius === null ? '' : ` at ${significant(radius, 4)}″`}`,
+  );
   return free.map((value, i) => {
     const isAlone = named.filter((name) => name === named[i]).length === 1;
     const group = groups.find(({ params }) => params.some(({ name }) => name === value.param));
@@ -121,10 +151,34 @@ export function apart(a: ResultValue, b: ResultValue): boolean {
 // The scales of a component of the mass of a result as values of it, named
 // as the derived values of a fit call them, after their galaxy (e.g.
 // 'west.dark'), if the component is given by one
-export function massValuesOf({ label, scales }: { label: string; scales: MassScale[] }): ResultValue[] {
+export function massValuesOf({
+  label,
+  scales,
+}: {
+  label: string;
+  scales: MassScale[];
+}): ResultValue[] {
   return scales.flatMap(({ component, name, unit, value, within, below, above }) => {
     const element = `${label.slice(0, -component.length)}${name}`;
-    return value === null ? [] : [{ element, param: element, title: null, radius: within, unit, period: null, value, below, above, min: null, max: null, limit: null, state: 'derived' as const }];
+    return value === null
+      ? []
+      : [
+          {
+            element,
+            param: element,
+            title: null,
+            radius: within,
+            unit,
+            period: null,
+            value,
+            below,
+            above,
+            min: null,
+            max: null,
+            limit: null,
+            state: 'derived' as const,
+          },
+        ];
   });
 }
 
@@ -163,31 +217,54 @@ export function comparedValues(results: ResultValue[][]): ComparedValue[] {
       const radius = value.radius === null ? null : Number(value.radius.toPrecision(6));
       const name = radius === null ? value.element : value.param;
       const key = JSON.stringify([name, radius, unit]);
-      const row = rows.get(key) ?? { key, name, title, radius, unit, values: results.map(() => null) };
+      const row = rows.get(key) ?? {
+        key,
+        name,
+        title,
+        radius,
+        unit,
+        values: results.map(() => null),
+      };
       row.values[i] = value;
       rows.set(key, row);
     }
   });
   const names = [...new Set([...rows.values()].map((row) => row.name))];
-  return [...rows.values()].sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name) || (a.radius ?? 0) - (b.radius ?? 0));
+  return [...rows.values()].sort(
+    (a, b) => names.indexOf(a.name) - names.indexOf(b.name) || (a.radius ?? 0) - (b.radius ?? 0),
+  );
 }
 
 // What the library says of the parameters of the best fits of runs (the
 // recipes of these, their paths; null: none), by name, in their order
 export function useParamFacts(best: (string | null)[]): Map<string, ParamFacts>[] {
   const recipes = usePieces(best) as (Options | undefined)[];
-  const descriptions = useSetupDescriptions(best.map((path, i) => ({ path: path ?? '', setup: recipes[i] })));
+  const descriptions = useSetupDescriptions(
+    best.map((path, i) => ({ path: path ?? '', setup: recipes[i] })),
+  );
   return descriptions.map((description, i) => {
     const recipe = recipes[i] ?? {};
-    const [galaxies, lenses] = (['galaxies', 'lenses'] as const).map((section) => itemsOf(recipe, section).map((item) => item.options ?? {}));
+    const [galaxies, lenses] = (['galaxies', 'lenses'] as const).map((section) =>
+      itemsOf(recipe, section).map((item) => item.options ?? {}),
+    );
     const groups = groupsOf(description?.parameters ?? [], recipe, { galaxies, lenses }, undefined);
-    return new Map(groups.flatMap(({ title: group, params }) => params.map((param) => [param.name, { title: param.title, group, radii: radiiOf(param, galaxies) }])));
+    return new Map(
+      groups.flatMap(({ title: group, params }) =>
+        params.map((param) => [
+          param.name,
+          { title: param.title, group, radii: radiiOf(param, galaxies) },
+        ]),
+      ),
+    );
   });
 }
 
 // The radii of the rings that the values of a parameter are of: those of
 // its component, if it has one value for each (null: it has not)
-export function radiiOf({ owner: [section, galaxy, part, component], size }: { owner: (string | number)[]; size: number }, galaxies: (Options | null)[]): number[] | null {
+export function radiiOf(
+  { owner: [section, galaxy, part, component], size }: { owner: (string | number)[]; size: number },
+  galaxies: (Options | null)[],
+): number[] | null {
   if (section !== 'galaxies' || part !== 'components') return null;
   const radii = ringRadii(componentsOf(galaxies[Number(galaxy)] ?? {})[Number(component)]?.rnodes);
   return size > 1 && radii.length === size ? radii : null;

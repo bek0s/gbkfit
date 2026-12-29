@@ -14,10 +14,14 @@ const isSame = (a: Block, b: Block) => a.folder === b.folder && a.name === b.nam
 // nearest first
 export function usersOf(blocks: Block[], links: { source: Block; target: Block }[]): Block[] {
   const users: Block[] = [];
-  for (let last = blocks; last.length > 0; ) {
+  for (let last = blocks; last.length > 0;) {
     const next: Block[] = [];
     for (const { source, target } of links) {
-      if (last.some((block) => isSame(block, target)) && ![...users, ...next].some((block) => isSame(block, source))) next.push(source);
+      if (
+        last.some((block) => isSame(block, target)) &&
+        ![...users, ...next].some((block) => isSame(block, source))
+      )
+        next.push(source);
     }
     users.push(...next);
     last = next;

@@ -23,12 +23,20 @@ export interface CurvesOf {
 
 // Curves, each with its band, if it has one
 export function withBands(curves: Curve[], { low, high }: FitCurves): Curve[] {
-  return curves.map((curve) => (low[curve.name] && high[curve.name] ? { ...curve, band: { low: low[curve.name], high: high[curve.name] } } : curve));
+  return curves.map((curve) =>
+    low[curve.name] && high[curve.name]
+      ? { ...curve, band: { low: low[curve.name], high: high[curve.name] } }
+      : curve,
+  );
 }
 
 // The plots of a galaxy (its options), or of a component of it, but of the
 // curves that do not change with the radius
-export function plotsOf(info: FitCurves, component: string | null, galaxy: Options): CurvePlotted[] {
+export function plotsOf(
+  info: FitCurves,
+  component: string | null,
+  galaxy: Options,
+): CurvePlotted[] {
   const { components, mass } = partsOf(galaxy);
   const colours = coloursOf(components);
   // (of one component, the curves have no name of it)
@@ -39,14 +47,25 @@ export function plotsOf(info: FitCurves, component: string | null, galaxy: Optio
       .filter((motion) => isShown(motion.component))
       .map(({ name, component: suffix, word, dash }): Curve => ({
         name,
-        label: [component === null && components.length > 1 ? nameOf(suffix) : null, word === 'isotropic' ? null : word].filter(Boolean).join(', ') || quantity,
+        label:
+          [
+            component === null && components.length > 1 ? nameOf(suffix) : null,
+            word === 'isotropic' ? null : word,
+          ]
+            .filter(Boolean)
+            .join(', ') || quantity,
         colour: colours.get(nameOf(suffix)) ?? 'fg2',
         values: info.curves[name],
         dash,
       }));
   const light = Object.keys(info.curves)
     .filter((name) => /^density(_[^:]*)?$/.test(name) && isShown(name.slice('density_'.length)))
-    .map((name): Curve => ({ name, label: nameOf(name.slice('density_'.length)) || 'light', colour: colours.get(nameOf(name.slice('density_'.length))) ?? 'fg2', values: info.curves[name] }));
+    .map((name): Curve => ({
+      name,
+      label: nameOf(name.slice('density_'.length)) || 'light',
+      colour: colours.get(nameOf(name.slice('density_'.length))) ?? 'fg2',
+      values: info.curves[name],
+    }));
   const speeds = component === null ? massCurves(info, colours, coloursOf(mass)) : moving('speed');
   const plots: CurvePlotted[] = [
     { title: component === null ? 'Rotation' : 'Speed', unit: 'km/s', log: false, curves: speeds },

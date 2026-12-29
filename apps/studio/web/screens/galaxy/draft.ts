@@ -12,11 +12,26 @@
 // removed). The step of history of the edit is updated in place.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBlockPath, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
+import {
+  useBlockPath,
+  useGalaxyParameters,
+  useOptionalPiece,
+  usePiece,
+  useProject,
+  useSchema,
+} from '../../api/queries';
 import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
-import { lackingOf, transition, withDefaults, withPartsBefore, type OwnerMap, type Param, type Properties } from '../../components/params';
+import {
+  lackingOf,
+  transition,
+  withDefaults,
+  withPartsBefore,
+  type OwnerMap,
+  type Param,
+  type Properties,
+} from '../../components/params';
 import { useLast } from '../../components/useLast';
 import { same, useSaveBlocks } from '../editing';
 
@@ -48,7 +63,10 @@ const GESTURE_MS = 1200;
 
 // The map of what several edits moved, in turn
 function movedBy(moves: OwnerMap[]): OwnerMap | null {
-  return moves.length ? (owner) => moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner) : null;
+  return moves.length
+    ? (owner) =>
+        moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner)
+    : null;
 }
 
 export function useGalaxyDraft(project: string, name: string) {
@@ -63,15 +81,23 @@ export function useGalaxyDraft(project: string, name: string) {
   const savedOptions = isObject(galaxyPiece.data) ? galaxyPiece.data : undefined;
   // (a params block that is not there yet: none, made as it is saved)
   const paramsBlock = isObject(paramsPiece.data) ? paramsPiece.data : undefined;
-  const savedProperties = useMemo(() => (isObject(paramsBlock?.properties) ? (paramsBlock.properties as Properties) : {}), [paramsBlock]);
+  const savedProperties = useMemo(
+    () => (isObject(paramsBlock?.properties) ? (paramsBlock.properties as Properties) : {}),
+    [paramsBlock],
+  );
   // (not of a params block that cannot be read: its values are not the
   // defaults)
   const loaded = savedOptions !== undefined && !paramsPiece.isPending && !paramsPiece.error;
 
   // The history: the states before, the one shown (null: as saved), and
   // those undone
-  const [history, setHistory] = useState<{ past: State[]; present: State | null; future: State[] }>({ past: [], present: null, future: [] });
-  const saved = useMemo<State | undefined>(() => (savedOptions ? { options: savedOptions, properties: savedProperties } : undefined), [savedOptions, savedProperties]);
+  const [history, setHistory] = useState<{ past: State[]; present: State | null; future: State[] }>(
+    { past: [], present: null, future: [] },
+  );
+  const saved = useMemo<State | undefined>(
+    () => (savedOptions ? { options: savedOptions, properties: savedProperties } : undefined),
+    [savedOptions, savedProperties],
+  );
   const state = history.present ?? saved;
 
   // (the last gesture: its key and when)
@@ -92,7 +118,10 @@ export function useGalaxyDraft(project: string, name: string) {
     (change: (state: State) => State, how: EditHow = {}) => {
       if (!saved) return;
       const now = Date.now();
-      const same = how.gesture !== undefined && gesture.current?.key === how.gesture && now - gesture.current.at < GESTURE_MS;
+      const same =
+        how.gesture !== undefined &&
+        gesture.current?.key === how.gesture &&
+        now - gesture.current.at < GESTURE_MS;
       gesture.current = how.gesture === undefined ? null : { key: how.gesture, at: now };
       if (how.moved) pending.current = [...pending.current, how.moved];
       setHistory(({ past, present }) => {
@@ -111,7 +140,13 @@ export function useGalaxyDraft(project: string, name: string) {
     if (!saved) return;
     gesture.current = null;
     setHistory(({ past, present, future }) =>
-      past.length === 0 ? { past, present, future } : { past: past.slice(0, -1), present: restore(past[past.length - 1]), future: [present ?? saved, ...future] },
+      past.length === 0
+        ? { past, present, future }
+        : {
+            past: past.slice(0, -1),
+            present: restore(past[past.length - 1]),
+            future: [present ?? saved, ...future],
+          },
     );
   }, [saved]);
 
@@ -119,7 +154,13 @@ export function useGalaxyDraft(project: string, name: string) {
     if (!saved) return;
     gesture.current = null;
     setHistory(({ past, present, future }) =>
-      future.length === 0 ? { past, present, future } : { past: [...past, present ?? saved], present: restore(future[0]), future: future.slice(1) },
+      future.length === 0
+        ? { past, present, future }
+        : {
+            past: [...past, present ?? saved],
+            present: restore(future[0]),
+            future: future.slice(1),
+          },
     );
   }, [saved]);
 
@@ -138,7 +179,12 @@ export function useGalaxyDraft(project: string, name: string) {
   // The last valid description that has been taken in: the options it is
   // of (their text, and them), and what it says of them. As each new one
   // comes, the properties are carried over to it (see the head).
-  const [described, setDescribed] = useState<{ key: string; options: Options; params: Param[]; kpcPerArcsec: number | null } | null>(null);
+  const [described, setDescribed] = useState<{
+    key: string;
+    options: Options;
+    params: Param[];
+    kpcPerArcsec: number | null;
+  } | null>(null);
   useEffect(() => {
     if (!valid || settled === undefined || state === undefined) return;
     // (the description of the options shown, not of those before)
@@ -148,12 +194,22 @@ export function useGalaxyDraft(project: string, name: string) {
     pending.current = [];
     const back = restored.current === key;
     if (back) restored.current = null;
-    setDescribed({ key, options: settled, params, kpcPerArcsec: description.data?.kpc_per_arcsec ?? null });
+    setDescribed({
+      key,
+      options: settled,
+      params,
+      kpcPerArcsec: description.data?.kpc_per_arcsec ?? null,
+    });
     if (described === null || back) return;
     const moved = movedBy(moves);
-    const radii = (options: Options) => (component: number) => ringRadii(getAt(options, ['components', component, 'rnodes']));
-    const properties = transition(state.properties, described.params, params, moved, { before: radii(described.options), after: radii(settled) });
-    if (JSON.stringify(properties) !== JSON.stringify(state.properties)) setHistory((h) => ({ ...h, present: { options: state.options, properties } }));
+    const radii = (options: Options) => (component: number) =>
+      ringRadii(getAt(options, ['components', component, 'rnodes']));
+    const properties = transition(state.properties, described.params, params, moved, {
+      before: radii(described.options),
+      after: radii(settled),
+    });
+    if (JSON.stringify(properties) !== JSON.stringify(state.properties))
+      setHistory((h) => ({ ...h, present: { options: state.options, properties } }));
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per description, or state shown
   }, [description.data, valid, state]);
 
@@ -161,7 +217,10 @@ export function useGalaxyDraft(project: string, name: string) {
   // (its properties are in step with its options then), the last before
   // while it has not (just after an edit of the options) or cannot
   const current = useMemo<DescribedState | undefined>(
-    () => (state && described?.key === JSON.stringify(state.options) ? { ...state, params: described.params, kpcPerArcsec: described.kpcPerArcsec } : undefined),
+    () =>
+      state && described?.key === JSON.stringify(state.options)
+        ? { ...state, params: described.params, kpcPerArcsec: described.kpcPerArcsec }
+        : undefined,
     [state, described],
   );
   const drawn = useLast(current);
@@ -170,15 +229,27 @@ export function useGalaxyDraft(project: string, name: string) {
   // were; the properties are not carried over to them, so that those of a
   // part with a problem stay as they are, for when it has none)
   const partial = useMemo(() => {
-    if (!fresh || whole || settled === undefined || JSON.stringify(settled) !== JSON.stringify(state?.options)) return null;
+    if (
+      !fresh ||
+      whole ||
+      settled === undefined ||
+      JSON.stringify(settled) !== JSON.stringify(state?.options)
+    )
+      return null;
     return withPartsBefore(described?.params ?? [], params, movedBy(pending.current), settled);
   }, [params, whole, fresh, settled, state, described]);
 
   // (a value for each parameter is saved, as its box shows it: a galaxy
   // whose file lacks some is not as saved, though not edited)
-  const properties = useMemo(() => (current ? withDefaults(current.properties, current.params) : state?.properties), [current, state]);
+  const properties = useMemo(
+    () => (current ? withDefaults(current.properties, current.params) : state?.properties),
+    [current, state],
+  );
   const paramsDirty = !same(properties, saved?.properties);
-  const dirty = state !== undefined && saved !== undefined && (paramsDirty || !same(state.options, saved.options));
+  const dirty =
+    state !== undefined &&
+    saved !== undefined &&
+    (paramsDirty || !same(state.options, saved.options));
 
   const saving = useSaveBlocks(
     project,
@@ -190,7 +261,13 @@ export function useGalaxyDraft(project: string, name: string) {
   );
   const save = async () => {
     if (!dirty) return;
-    if (!(await saving.save([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]))) return;
+    if (
+      !(await saving.save([
+        state.options,
+        paramsDirty ? { ...paramsBlock, properties } : paramsBlock,
+      ]))
+    )
+      return;
     // (as saved now, unless edited since; the history stays, to undo
     // past the save)
     setHistory((h) => (h.present === state ? { ...h, present: null } : h));
@@ -202,7 +279,9 @@ export function useGalaxyDraft(project: string, name: string) {
     gesture.current = null;
     restore(saved);
     setHistory(({ past, present, future }) =>
-      present === null ? { past, present, future } : { past: [...past, present].slice(-HISTORY), present: null, future: [] },
+      present === null
+        ? { past, present, future }
+        : { past: [...past, present].slice(-HISTORY), present: null, future: [] },
     );
   }, [saved]);
 
@@ -218,7 +297,8 @@ export function useGalaxyDraft(project: string, name: string) {
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     dirty,
-    lacking: history.present === null && current ? lackingOf(current.properties, current.params) : 0,
+    lacking:
+      history.present === null && current ? lackingOf(current.properties, current.params) : 0,
     // Whether it has edits not saved
     edited: dirty && history.present !== null,
     save,

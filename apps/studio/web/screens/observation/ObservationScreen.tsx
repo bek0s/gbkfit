@@ -9,10 +9,37 @@
 // their rows, and counted in the bar. Its options are edited as a whole,
 // and saved or reverted (see editing).
 import { useEffect, useMemo, useState } from 'react';
-import { blockPath, useDatasetGives, useGivenByDataset, useLsfView, useObservationDescription, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
+import {
+  blockPath,
+  useDatasetGives,
+  useGivenByDataset,
+  useLsfView,
+  useObservationDescription,
+  useObservationSampling,
+  usePiece,
+  useProject,
+  usePsfView,
+} from '../../api/queries';
 import { hasError, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { isObject, memberOf, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
-import { hasOption, instrumentParts, likeDataset, objectAt, psfEllipse, textAt, withSampling } from './model';
+import {
+  isObject,
+  memberOf,
+  propertiesOf,
+  resolve,
+  titleOf,
+  withKey,
+  type Defs,
+  type Options,
+} from '../../components/schema';
+import {
+  hasOption,
+  instrumentParts,
+  likeDataset,
+  objectAt,
+  psfEllipse,
+  textAt,
+  withSampling,
+} from './model';
 import type { RowsContext } from '../../components/OptionRows';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -39,7 +66,10 @@ export function ObservationScreen({ name }: { name: string }) {
   const defs = edited.defs;
   const blocks = edited.blocks;
   const info = useProject(root).data;
-  const named = (folder: string, value: unknown) => (typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? blockPath(root, info, folder, value) : null);
+  const named = (folder: string, value: unknown) =>
+    typeof value === 'string' && (blocks[folder] ?? []).includes(value)
+      ? blockPath(root, info, folder, value)
+      : null;
 
   // (its PSF, LSF and noise, of the project or given in place)
   const instrument = options ? objectAt(options, 'instrument') : {};
@@ -61,15 +91,33 @@ export function ObservationScreen({ name }: { name: string }) {
   const pair = fromData.length > 0 ? info?.pairs.find((p) => p.observation === name) : undefined;
   const givenByData = useGivenByDataset(root, pair?.dataset ?? null, String(options?.type ?? ''));
   const onData = pair ? givenByData.data?.sampling : undefined;
-  const sampled = useMemo(() => (options && onData ? withSampling(options, onData) : options), [options, onData]);
+  const sampled = useMemo(
+    () => (options && onData ? withSampling(options, onData) : options),
+    [options, onData],
+  );
   const sampling = useObservationSampling(root, sampled, pieces);
   // (the widths of its PSF and LSF as the server draws them: the LSF of
   // its channels, which widths in channels and Hanning smoothing are of)
-  const psfView = usePsfView(root, psfOptions ?? {}, null, psfOptions !== undefined && typeof psfOptions.type === 'string');
+  const psfView = usePsfView(
+    root,
+    psfOptions ?? {},
+    null,
+    psfOptions !== undefined && typeof psfOptions.type === 'string',
+  );
   const spectral = options ? objectAt(options, 'spectral') : {};
   const channel = sampling.data?.channels?.step ?? null;
-  const lsfAt = { step: null, rest: textAt(spectral, 'rest'), unit: null, channel: channel === null ? null : Math.abs(channel) };
-  const lsfView = useLsfView(root, lsfOptions ?? {}, lsfAt, lsfOptions !== undefined && typeof lsfOptions.type === 'string');
+  const lsfAt = {
+    step: null,
+    rest: textAt(spectral, 'rest'),
+    unit: null,
+    channel: channel === null ? null : Math.abs(channel),
+  };
+  const lsfView = useLsfView(
+    root,
+    lsfOptions ?? {},
+    lsfAt,
+    lsfOptions !== undefined && typeof lsfOptions.type === 'string',
+  );
 
   // (a dataset copied: all that it gives, or the beam of its data as the
   // PSF; what went wrong, at the row of what was copied, until the next
@@ -88,7 +136,11 @@ export function ObservationScreen({ name }: { name: string }) {
     try {
       set(likeDataset(options, await gives.mutateAsync({ project, dataset }), defs));
     } catch (e) {
-      setCopyProblem({ severity: 'error', path: ['sampling'], message: `${dataset}: ${(e as Error).message}` });
+      setCopyProblem({
+        severity: 'error',
+        path: ['sampling'],
+        message: `${dataset}: ${(e as Error).message}`,
+      });
     }
   };
   const copyBeam = async (dataset: string) => {
@@ -98,21 +150,33 @@ export function ObservationScreen({ name }: { name: string }) {
       if (!given.psf) throw new Error(given.psf_note ?? 'the data have no beam');
       set(withKey(options, 'instrument', { ...instrument, psf: given.psf }));
     } catch (e) {
-      setCopyProblem({ severity: 'error', path: ['instrument', 'psf'], message: `${dataset}: ${(e as Error).message}` });
+      setCopyProblem({
+        severity: 'error',
+        path: ['instrument', 'psf'],
+        message: `${dataset}: ${(e as Error).message}`,
+      });
     }
   };
 
-  const title = (family: string, type: unknown) => (type === undefined ? '—' : titleOf(defs, family, String(type)));
+  const title = (family: string, type: unknown) =>
+    type === undefined ? '—' : titleOf(defs, family, String(type));
   const member = options ? memberOf(defs, 'observation', options.type) : undefined;
   const problems: Problem[] = [
     ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
     ...(copyProblem ? [copyProblem] : []),
-    ...notes.map((note) => ({ severity: 'warning' as const, path: [], message: problemText(note) })),
+    ...notes.map((note) => ({
+      severity: 'warning' as const,
+      path: [],
+      message: problemText(note),
+    })),
   ];
   // (whether it can be drawn: none of its problems is an error, and it has
   // a sampling; null while the problems of the options as they are come,
   // or the sampling of its data)
-  const canDraw = !described.data || described.isPlaceholderData || (pair && givenByData.isPending) ? null : !hasError(described.data.problems) && (fromData.length === 0 || onData !== undefined);
+  const canDraw =
+    !described.data || described.isPlaceholderData || (pair && givenByData.isPending)
+      ? null
+      : !hasError(described.data.problems) && (fromData.length === 0 || onData !== undefined);
   // (why one that takes its sampling from the data has none to be drawn on)
   const unsampled =
     fromData.length === 0 || onData || (pair && givenByData.isPending)
@@ -123,17 +187,34 @@ export function ObservationScreen({ name }: { name: string }) {
   // (a quantity of an observation with channels starts in their unit:
   // e.g. the width of its LSF in km/s)
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;
-  const ctx: RowsContext | null = defs ? { defs, project, blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }), units: channelUnit ? [channelUnit] : [], fromData } : null;
+  const ctx: RowsContext | null = defs
+    ? {
+        defs,
+        project,
+        blocks,
+        openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+        units: channelUnit ? [channelUnit] : [],
+        fromData,
+      }
+    : null;
   const datasets = blocks.datasets ?? [];
   const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes);
   const widths = {
     psf: psfText(psf, sampling.data?.field?.step[0] ?? null),
-    lsf: instrument.lsf == null ? null : lsfView.data ? lsfText(lsfView.data.fwhm, channel === null ? null : Math.abs(channel)) : null,
+    lsf:
+      instrument.lsf == null
+        ? null
+        : lsfView.data
+          ? lsfText(lsfView.data.fwhm, channel === null ? null : Math.abs(channel))
+          : null,
   };
   // (the observation in the picture: without the parts hidden; without a
   // PSF, without its unit too, of light per beam, which needs one)
   const shown = sampled && hidden.size ? pictured(sampled, instrument, hidden) : sampled;
-  const hide = (key: string) => setHidden((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
+  const hide = (key: string) =>
+    setHidden((now) =>
+      now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key]),
+    );
 
   return (
     <ProblemsProvider problems={problems}>
@@ -149,7 +230,18 @@ export function ObservationScreen({ name }: { name: string }) {
                 <KindBlock ctx={ctx} options={options} member={member} onChange={set} />
                 {member && (
                   <>
-                    <SamplingSections ctx={ctx} options={options} member={member} sampling={sampling.data} onChange={set} datasets={datasets.map((name) => ({ name, kind: title('dataset', info?.types.datasets?.[name]) }))} onCopy={copyDataset} />
+                    <SamplingSections
+                      ctx={ctx}
+                      options={options}
+                      member={member}
+                      sampling={sampling.data}
+                      onChange={set}
+                      datasets={datasets.map((name) => ({
+                        name,
+                        kind: title('dataset', info?.types.datasets?.[name]),
+                      }))}
+                      onCopy={copyDataset}
+                    />
                     {hasOption(member, 'instrument') && (
                       <InstrumentSections
                         ctx={ctx}
@@ -164,7 +256,13 @@ export function ObservationScreen({ name }: { name: string }) {
                         onHide={hide}
                       />
                     )}
-                    <LightSection ctx={ctx} options={options} member={member} noise={readOf(noiseQuery)} onChange={set} />
+                    <LightSection
+                      ctx={ctx}
+                      options={options}
+                      member={member}
+                      noise={readOf(noiseQuery)}
+                      onChange={set}
+                    />
                   </>
                 )}
               </Sheet>
@@ -180,7 +278,11 @@ export function ObservationScreen({ name }: { name: string }) {
                 sampling={sampling.data}
                 hasPsf={instrument.psf != null}
                 psf={hidden.has('psf') ? null : psf}
-                lsf={instrument.lsf != null && !hidden.has('lsf') && lsfView.data ? { values: lsfView.data.values, step: lsfView.data.step } : null}
+                lsf={
+                  instrument.lsf != null && !hidden.has('lsf') && lsfView.data
+                    ? { values: lsfView.data.values, step: lsfView.data.step }
+                    : null
+                }
                 hasNoise={options.noise != null}
                 galaxies={blocks.galaxies ?? []}
                 onNotes={setNotes}
@@ -207,6 +309,8 @@ function pictured(options: Options, instrument: Options, hidden: ReadonlySet<str
 // The unit of the channels of an observation, as its schema gives it
 // (that of the width of the channels of a spectral axis), if any
 function unitOfChannels(defs: Defs | undefined): string | null {
-  const step = defs ? propertiesOf(resolve({ $ref: '#/$defs/SpectralAxis' }, defs)).step : undefined;
+  const step = defs
+    ? propertiesOf(resolve({ $ref: '#/$defs/SpectralAxis' }, defs)).step
+    : undefined;
   return typeof step?.unit === 'string' ? step.unit : null;
 }

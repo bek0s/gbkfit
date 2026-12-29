@@ -10,7 +10,17 @@ import { useMemo } from 'react';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
 import { grouped } from '../../components/format';
-import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockRow,
+  BlockTable,
+  NoValue,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { useResultGlances } from '../fit/Runs';
 import { Warned } from './Warned';
@@ -31,15 +41,32 @@ export function CompareOverview() {
   if (project === null) return null;
   return (
     <section className="screen">
-      <BlockTable id="comparisons" columns={COLUMNS} names={info?.pieces.comparisons ?? []} none="No comparisons yet">
-        {(row) => <ComparisonRow project={project} modified={info?.modified.comparisons?.[row.name] ?? null} {...row} />}
+      <BlockTable
+        id="comparisons"
+        columns={COLUMNS}
+        names={info?.pieces.comparisons ?? []}
+        none="No comparisons yet"
+      >
+        {(row) => (
+          <ComparisonRow
+            project={project}
+            modified={info?.modified.comparisons?.[row.name] ?? null}
+            {...row}
+          />
+        )}
       </BlockTable>
     </section>
   );
 }
 
 // (modified: when its file last changed, ISO 8601; null: not known)
-function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; modified: string | null } & TableRow) {
+function ComparisonRow({
+  project,
+  name,
+  modified,
+  focus,
+  onValues,
+}: { project: string; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
   const runs = comparedRuns(piece);
   const known = useFittedRuns(project).data;
@@ -50,12 +77,31 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
   const alone = found.filter((run) => onlyDataset(run) !== null);
   const comparable = datasetNames(alone).length === 1 ? alone : [];
   const glances = useResultGlances(comparable.map((run) => run.run));
-  const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null, warnings: glances[i]?.warnings ?? [] })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
+  const ranked = comparable
+    .map((run, i) => ({
+      title: runTitle(run.setup, run.number),
+      bic: glances[i]?.bic ?? null,
+      warnings: glances[i]?.warnings ?? [],
+    }))
+    .filter((r) => r.bic !== null)
+    .sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
-  const none = <NoValue reading={piece === undefined || known === undefined || glances.includes(undefined)} />;
+  const none = (
+    <NoValue reading={piece === undefined || known === undefined || glances.includes(undefined)} />
+  );
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
   const time = timeOf(modified);
-  const row = useMemo<RowValues>(() => ({ name, datasets, results: runs.length, best: best?.title ?? null, next, modified: time }), [name, datasets, runs.length, best?.title, next, time]);
+  const row = useMemo<RowValues>(
+    () => ({
+      name,
+      datasets,
+      results: runs.length,
+      best: best?.title ?? null,
+      next,
+      modified: time,
+    }),
+    [name, datasets, runs.length, best?.title, next, time],
+  );
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>

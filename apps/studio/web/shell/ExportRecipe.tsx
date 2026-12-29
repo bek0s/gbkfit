@@ -31,8 +31,20 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
         )}
         {files.length > 0 && (
           <>
-            <Check checked={withFiles} onChange={setWithFiles} label={`With its data files, ${size}`} />
-            <DialogList label="The files" items={files.map(({ name, size: bytes }) => ({ key: name, name, note: sizeText(bytes) }))} isFaint={!withFiles} />
+            <Check
+              checked={withFiles}
+              onChange={setWithFiles}
+              label={`With its data files, ${size}`}
+            />
+            <DialogList
+              label="The files"
+              items={files.map(({ name, size: bytes }) => ({
+                key: name,
+                name,
+                note: sizeText(bytes),
+              }))}
+              isFaint={!withFiles}
+            />
             {!withFiles && <p>It needs them in its folder, by these names.</p>}
           </>
         )}

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { directionOf, fieldOf, frameAbout, frameOf, overlap, pixelOf, pixelRatio, skyAlong, skyOf } from './sky';
+import {
+  directionOf,
+  fieldOf,
+  frameAbout,
+  frameOf,
+  overlap,
+  pixelOf,
+  pixelRatio,
+  skyAlong,
+  skyOf,
+} from './sky';
 
 describe('the pixels of an array on the sky', () => {
   it('are known from its step and reference pixel', () => {
@@ -67,7 +77,10 @@ describe('the field of a map', () => {
   });
 
   it('may have no sky in common with another', () => {
-    const at = (x: number, y: number) => ({ centre: [x, y] as [number, number], size: [10, 20] as [number, number] });
+    const at = (x: number, y: number) => ({
+      centre: [x, y] as [number, number],
+      size: [10, 20] as [number, number],
+    });
     expect(overlap(at(0, 0), at(9, 0))).toBe(true);
     expect(overlap(at(0, 0), at(11, 0))).toBe(false);
     expect(overlap(at(0, 0), at(9, -21))).toBe(false);

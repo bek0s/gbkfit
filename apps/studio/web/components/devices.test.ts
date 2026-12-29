@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { deviceName, deviceOf, memoryText, type Device } from './devices';
 
 const processor: Device = { driver: { type: 'host' }, name: 'Processor', memory: null, free: null };
-const card = (device: number, free: number | null): Device => ({ driver: { type: 'cuda', device }, name: 'NVIDIA RTX 2000 Ada Generation Laptop GPU', memory: 8 * 2 ** 30, free });
+const card = (device: number, free: number | null): Device => ({
+  driver: { type: 'cuda', device },
+  name: 'NVIDIA RTX 2000 Ada Generation Laptop GPU',
+  memory: 8 * 2 ** 30,
+  free,
+});
 
 describe('the devices of a machine', () => {
   it('are found by the driver that uses them', () => {

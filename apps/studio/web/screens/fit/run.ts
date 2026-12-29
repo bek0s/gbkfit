@@ -54,7 +54,10 @@ type Product = NonNullable<ReturnType<typeof useRun>['data']>['products'][number
 // lowest chi-square so far (fit/best.yaml), which can be of a point that
 // its fitter only tried
 export function fittedConfig<P extends { kind?: unknown }>(products: P[]): P | undefined {
-  return products.find((p) => p.kind === 'restart_config') ?? products.find((p) => p.kind === 'best_config');
+  return (
+    products.find((p) => p.kind === 'restart_config') ??
+    products.find((p) => p.kind === 'best_config')
+  );
 }
 
 // The type of the options of an observation (null: not known)
@@ -76,12 +79,19 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
   const isRunning = state?.state === 'running' || state?.state === 'queued';
   const isStopped = state !== null && ['stopped', 'interrupted', 'paused'].includes(state.state);
   const text = useFileText(isRunning ? null : pathOf('fit_result'), false, version);
-  const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : null), [text.data]);
+  const result = useMemo(
+    () => (text.data ? (JSON.parse(text.data) as FitResult) : null),
+    [text.data],
+  );
   const fitted = fittedConfig(products);
   const bestPath = fitted ? `${run}/${String(fitted.path)}` : null;
   const best = usePiece(bestPath).data;
   const config = usePiece(pathOf('config')).data;
-  const reports = useReports(isRunning || isStopped ? pathOf('progress') : null, isRunning ? 2000 : false, version);
+  const reports = useReports(
+    isRunning || isStopped ? pathOf('progress') : null,
+    isRunning ? 2000 : false,
+    version,
+  );
   const observations = useObservations(run, pathOf('setup'), best);
   if (!entry || !state) return null;
   return {
@@ -89,7 +99,10 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
     run,
     state,
     isRunning,
-    isReading: !isRunning && run !== null && (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
+    isReading:
+      !isRunning &&
+      run !== null &&
+      (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
     created: manifest?.created ?? entry.job?.created ?? null,
     updated: manifest?.updated ?? null,
     version,
@@ -110,10 +123,16 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
 // as the recipe of its best fit has it, else that of its piece (see
 // setup.json of the run: their files, that of the setup itself of those in
 // place, which have none), and its type
-function useObservations(run: string | null, setup: string | null, recipe: unknown): FitObservation[] {
+function useObservations(
+  run: string | null,
+  setup: string | null,
+  recipe: unknown,
+): FitObservation[] {
   const text = useFileText(run === null ? null : setup);
   return useMemo(() => {
-    const sources = text.data ? (JSON.parse(text.data) as { file?: string; observations?: (string | null)[] }) : undefined;
+    const sources = text.data
+      ? (JSON.parse(text.data) as { file?: string; observations?: (string | null)[] })
+      : undefined;
     const items = isObject(recipe) ? itemsOf(recipe, 'observations') : [];
     return items.map((item, i) => {
       const file = sources?.observations?.[i];

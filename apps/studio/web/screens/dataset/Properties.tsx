@@ -13,7 +13,13 @@ import { restText, useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved), after the title of its kind,
 // if the sheet does not say it elsewhere
-export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; kindTitle?: string | null }) {
+export function DataProperties({
+  resolved,
+  kindTitle,
+}: {
+  resolved: Resolved;
+  kindTitle?: string | null;
+}) {
   const { kind, slots, draft, arrays } = resolved;
   const items = slots.flatMap((slot) => {
     const array = (arrays[slot.key] ?? NO_ARRAYS).found.data;
@@ -21,7 +27,9 @@ export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; ki
   });
   // (what the values of the spectral axis are said to be, where its own
   // type does not say)
-  const said = useAxisChoices('kind').find(({ value }) => kind === 'cube' && value === draft.spectral.kind);
+  const said = useAxisChoices('kind').find(
+    ({ value }) => kind === 'cube' && value === draft.spectral.kind,
+  );
   const conventions = useAxisChoices('convention');
   const array = items[0]?.array;
   if (array === undefined) return <p className="note">{isReading(resolved) ? 'Reading…' : '–'}</p>;
@@ -45,9 +53,15 @@ export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; ki
           </>
         )}
         <dt>Shape</dt>
-        <dd>{nz === undefined ? `${kept(array).join(' × ')} px` : `${nx} × ${ny} px, ${nz} channels`}</dd>
+        <dd>
+          {nz === undefined ? `${kept(array).join(' × ')} px` : `${nx} × ${ny} px, ${nz} channels`}
+        </dd>
         <dt>Pixel</dt>
-        <dd>{step ? `${significant(Math.abs(step[0]), 3)}″ × ${significant(Math.abs(step[1]), 3)}″` : '–'}</dd>
+        <dd>
+          {step
+            ? `${significant(Math.abs(step[0]), 3)}″ × ${significant(Math.abs(step[1]), 3)}″`
+            : '–'}
+        </dd>
         {nz !== undefined && (
           <>
             <dt>Channels</dt>
@@ -56,7 +70,10 @@ export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; ki
               <>
                 <dt>Velocities</dt>
                 <dd title="How the light of a channel is turned into a velocity: the convention of the data">
-                  {rangeText(array.velocities)}, {conventions.find(({ value }) => value === array.velocities?.convention)?.title.toLowerCase()}
+                  {rangeText(array.velocities)},{' '}
+                  {conventions
+                    .find(({ value }) => value === array.velocities?.convention)
+                    ?.title.toLowerCase()}
                 </dd>
               </>
             )}
@@ -74,7 +91,11 @@ export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; ki
           </Fragment>
         ))}
       </dl>
-      {leftOut.length > 0 && <p className="note">Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)</p>}
+      {leftOut.length > 0 && (
+        <p className="note">
+          Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)
+        </p>
+      )}
     </>
   );
 }
@@ -87,6 +108,7 @@ function rangeText({ first, last }: NonNullable<ArrayInfo['velocities']>): strin
 function beamText(beam: ArrayInfo['beam']): string {
   if (!beam) return '–';
   const { bmaj, bmin, bpa } = beam;
-  if (Array.isArray(bmaj)) return `one per channel, ${significant(Math.min(...bmaj), 3)}″ to ${significant(Math.max(...bmaj), 3)}″`;
+  if (Array.isArray(bmaj))
+    return `one per channel, ${significant(Math.min(...bmaj), 3)}″ to ${significant(Math.max(...bmaj), 3)}″`;
   return `${significant(bmaj, 3)}″ × ${significant(Number(bmin), 3)}″ at ${readable(Number(bpa), 3)}°`;
 }

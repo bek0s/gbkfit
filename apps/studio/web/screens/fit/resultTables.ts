@@ -8,8 +8,30 @@ import type { ComparedValue, ResultValue } from './resultValues';
 // The values of a result, a row each
 export function valuesTable(values: ResultValue[]): Cell[][] {
   return [
-    ['name', 'title', 'radius (arcsec)', 'unit', 'value', 'lower error', 'upper error', 'min', 'max', 'state'],
-    ...values.map(({ element, title, radius, unit, value, below, above, min, max, state }) => [element, title, radius, unit, value, below, above, min, max, state]),
+    [
+      'name',
+      'title',
+      'radius (arcsec)',
+      'unit',
+      'value',
+      'lower error',
+      'upper error',
+      'min',
+      'max',
+      'state',
+    ],
+    ...values.map(({ element, title, radius, unit, value, below, above, min, max, state }) => [
+      element,
+      title,
+      radius,
+      unit,
+      value,
+      below,
+      above,
+      min,
+      max,
+      state,
+    ]),
   ];
 }
 
@@ -17,21 +39,45 @@ export function valuesTable(values: ResultValue[]): Cell[][] {
 // results, in the titles of their columns
 export function comparedTable(rows: ComparedValue[], names: string[]): Cell[][] {
   return [
-    ['name', 'title', 'radius (arcsec)', 'unit', ...names.flatMap((name) => [`${name} value`, `${name} lower error`, `${name} upper error`, `${name} state`])],
-    ...rows.map((row) => [row.name, row.title, row.radius, row.unit, ...row.values.flatMap((value) => (value ? [value.value, value.below, value.above, value.state] : [null, null, null, null]))]),
+    [
+      'name',
+      'title',
+      'radius (arcsec)',
+      'unit',
+      ...names.flatMap((name) => [
+        `${name} value`,
+        `${name} lower error`,
+        `${name} upper error`,
+        `${name} state`,
+      ]),
+    ],
+    ...rows.map((row) => [
+      row.name,
+      row.title,
+      row.radius,
+      row.unit,
+      ...row.values.flatMap((value) =>
+        value ? [value.value, value.below, value.above, value.state] : [null, null, null, null],
+      ),
+    ]),
   ];
 }
 
 // Curves, those of a unit ('': none) together, a column each after that of
 // the radii, and after each the ends of its band, if it has one; a curve at
 // radii of its own has these before it
-export function curvesTable(groups: { curves: Curve[]; unit: string }[], radius: (number | null)[]): Cell[][] {
+export function curvesTable(
+  groups: { curves: Curve[]; unit: string }[],
+  radius: (number | null)[],
+): Cell[][] {
   const columns = [
     { title: 'radius (arcsec)', values: radius },
     ...groups.flatMap(({ curves, unit }) => {
       const titled = (name: string) => (unit ? `${name} (${unit})` : name);
       return curves.flatMap(({ name, values, band, radius: own = radius }) => [
-        ...(own.join() === radius.join() ? [] : [{ title: `${name} radius (arcsec)`, values: own }]),
+        ...(own.join() === radius.join()
+          ? []
+          : [{ title: `${name} radius (arcsec)`, values: own }]),
         { title: titled(name), values },
         ...(band
           ? [
@@ -43,5 +89,8 @@ export function curvesTable(groups: { curves: Curve[]; unit: string }[], radius:
     }),
   ];
   const length = Math.max(...columns.map(({ values }) => values.length));
-  return [columns.map(({ title }) => title), ...Array.from({ length }, (_, i) => columns.map(({ values }) => values[i] ?? null))];
+  return [
+    columns.map(({ title }) => title),
+    ...Array.from({ length }, (_, i) => columns.map(({ values }) => values[i] ?? null)),
+  ];
 }

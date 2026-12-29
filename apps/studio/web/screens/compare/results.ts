@@ -47,7 +47,11 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
   const observed = useSetupsObserved(
     results.map((result, i) => {
       const observation = observationOf(result, dataset);
-      return { path: best[i] ?? '', setup: best[i] && (observation !== undefined || withOthers) ? null : undefined, observation: observation ?? result.datasets[0]?.observation ?? 0 };
+      return {
+        path: best[i] ?? '',
+        setup: best[i] && (observation !== undefined || withOthers) ? null : undefined,
+        observation: observation ?? result.datasets[0]?.observation ?? 0,
+      };
     }),
   );
   return results.map((result, i) => ({
@@ -68,7 +72,14 @@ export function observationOf(result: CompareResult, dataset: string): number | 
 // The type of the observation of a dataset by any of the results (null: not
 // known yet)
 export function typeOfDataset(known: Known[], dataset: string): string | null {
-  return known.reduce<string | null>((type, { result, recipe }) => type ?? observationType(recipe && itemsOf(recipe, 'observations')[observationOf(result, dataset) ?? -1]?.options), null);
+  return known.reduce<string | null>(
+    (type, { result, recipe }) =>
+      type ??
+      observationType(
+        recipe && itemsOf(recipe, 'observations')[observationOf(result, dataset) ?? -1]?.options,
+      ),
+    null,
+  );
 }
 
 // The χ² reduced of a result on a dataset that it fitted (null: not known):
@@ -76,7 +87,9 @@ export function typeOfDataset(known: Known[], dataset: string): string | null {
 // (those of a fit of several are of no one dataset)
 export function chi2On({ result, fit, observed }: Known, dataset: string): number | null {
   if (aloneOn(result) === dataset) return fit?.solutions[0]?.reduced_chi2 ?? null;
-  return observed.data?.merits?.observations[observationOf(result, dataset) ?? -1]?.reduced_chi2 ?? null;
+  return (
+    observed.data?.merits?.observations[observationOf(result, dataset) ?? -1]?.reduced_chi2 ?? null
+  );
 }
 
 // The dataset that a result fitted alone (null: it fitted several)
@@ -87,8 +100,12 @@ export function aloneOn(result: CompareResult): string | null {
 // The best of the results that fitted a dataset alone: that of the least
 // BIC (null: not two of them have one)
 export function bestOn(known: Known[], dataset: string | null): Known | null {
-  const comparable = known.filter((k) => dataset !== null && aloneOn(k.result) === dataset && bicOf(k) !== null);
-  return comparable.length < 2 ? null : comparable.reduce((best, k) => (bicOf(k)! < bicOf(best)! ? k : best));
+  const comparable = known.filter(
+    (k) => dataset !== null && aloneOn(k.result) === dataset && bicOf(k) !== null,
+  );
+  return comparable.length < 2
+    ? null
+    : comparable.reduce((best, k) => (bicOf(k)! < bicOf(best)! ? k : best));
 }
 
 export function bicOf(known: Known): number | null {

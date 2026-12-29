@@ -6,7 +6,10 @@ export function significant(value: number, digits: number): string {
   // a colour bar or a readout)
   const size = Math.abs(value);
   if (size !== 0 && Number.isFinite(size) && (size < 1e-3 || size >= 1e6)) {
-    return value.toExponential(digits - 1).replace(/\.?0+e/, 'e').replace('e+', 'e');
+    return value
+      .toExponential(digits - 1)
+      .replace(/\.?0+e/, 'e')
+      .replace('e+', 'e');
   }
   return String(Number(value.toPrecision(digits)));
 }
@@ -41,7 +44,13 @@ export function fitted(value: number, chars: number): string {
 // to a tenth from 10, to a hundredth from 0.01, else to 2 digits
 export function fmt(value: number): string {
   const size = Math.abs(value);
-  return size >= 100 ? value.toFixed(0) : size >= 10 ? value.toFixed(1) : size >= 0.01 || size === 0 ? value.toFixed(2) : String(Number(value.toPrecision(2)));
+  return size >= 100
+    ? value.toFixed(0)
+    : size >= 10
+      ? value.toFixed(1)
+      : size >= 0.01 || size === 0
+        ? value.toFixed(2)
+        : String(Number(value.toPrecision(2)));
 }
 
 // A time (ISO 8601), short, e.g. in a list: of today, its hour; of this
@@ -53,7 +62,8 @@ export function when(iso: string): string {
   const today = new Date();
   const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   if (date.toDateString() === today.toDateString()) return `today ${time}`;
-  if (date.getFullYear() === today.getFullYear()) return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
+  if (date.getFullYear() === today.getFullYear())
+    return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
   return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -62,7 +72,8 @@ export function when(iso: string): string {
 export function whenBriefly(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  if (date.toDateString() === new Date().toDateString()) return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === new Date().toDateString())
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
@@ -70,12 +81,16 @@ export function whenBriefly(iso: string): string {
 // a time)
 export function whenInFull(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 // A whole number, its thousands apart (e.g. 21 175)
 export function grouped(value: number): string {
-  return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return Math.round(value)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
 // A time in a few words (e.g. '41 s', '14 min 06 s', '2 h 11 min')
@@ -90,10 +105,13 @@ export function duration(seconds: number): string {
 // A name (e.g. of a kind of block, or of a type of the library) within a
 // sentence: lower case, but an acronym, or the name of a person (e.g. 'PSF'
 // and 'Jeans spheroid' stay, 'Galaxy' is 'galaxy')
-const PEOPLE = /^(Blumenthal|Brandt|Burkert|Cautun|Courteau|Dekel|Einasto|Epinat|Gauss|Gnedin|Hanning|Hu-Sawicki|Jeans|Lorentz|Moffat|Newton|Palatini|Poisson|Rix|Sersic|Student|Zhao)/;
+const PEOPLE =
+  /^(Blumenthal|Brandt|Burkert|Cautun|Courteau|Dekel|Einasto|Epinat|Gauss|Gnedin|Hanning|Hu-Sawicki|Jeans|Lorentz|Moffat|Newton|Palatini|Poisson|Rix|Sersic|Student|Zhao)/;
 
 export function inSentence(name: string): string {
-  return /^[A-Z]{2}/.test(name) || PEOPLE.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+  return /^[A-Z]{2}/.test(name) || PEOPLE.test(name)
+    ? name
+    : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 // Round ticks from a low to a high: about count of them, and two at least
@@ -106,7 +124,8 @@ export function ticks(low: number, high: number, count: number): number[] {
   const power = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power;
   const result = [];
-  for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step) result.push(Math.abs(t) < 1e-9 * step ? 0 : t);
+  for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step)
+    result.push(Math.abs(t) < 1e-9 * step ? 0 : t);
   return result.length < 2 && count < MOST_TRIES ? ticks(low, high, count + 1) : result;
 }
 

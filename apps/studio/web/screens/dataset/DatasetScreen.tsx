@@ -13,7 +13,17 @@
 // adding keeps the preview, if it is of the edits as they are.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject, useSchema } from '../../api/queries';
+import {
+  useBlockPath,
+  useCreateBlock,
+  useDeleteData,
+  useDescriptions,
+  useKeepJob,
+  usePiece,
+  usePreparation,
+  useProject,
+  useSchema,
+} from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { BarButton, Button } from '../../components/ui/basics';
 import type { Region } from '../../components/MapView';
@@ -30,7 +40,18 @@ import { SaveButton, ScreenHead, UndoRedo } from '../../shell/ScreenHead';
 import { useSaveBlocks, useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
-import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, useKeptOver, useKindInfo, usePrepJob, useResolved, type DraftState } from './hooks';
+import {
+  dataKey,
+  requestKey,
+  useDatasetProblems,
+  useDraftState,
+  useDatasetTitle,
+  useKeptOver,
+  useKindInfo,
+  usePrepJob,
+  useResolved,
+  type DraftState,
+} from './hooks';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import {
   dataFiles,
@@ -66,11 +87,13 @@ import { DatasetViewer, type Selection } from './Viewer';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { Picture } from '../../components/ui/views';
 
-const hasErrors = (problems: readonly Problem[]) => problems.some((problem) => problem.severity === 'error');
+const hasErrors = (problems: readonly Problem[]) =>
+  problems.some((problem) => problem.severity === 'error');
 
 // A failure of the screen itself (e.g. writing the dataset), as a problem
 // of no field
-const failure = (message: string | null): Problem[] => (message ? [{ severity: 'error', path: [], message }] : []);
+const failure = (message: string | null): Problem[] =>
+  message ? [{ severity: 'error', path: [], message }] : [];
 
 const NO_SELECTION: Selection = { region: null, band: null };
 
@@ -103,7 +126,11 @@ export function NewDataset() {
     go({ kind: 'block', folder: 'datasets', name: trimmed });
   });
   const nameProblems: Problem[] =
-    trimmed === '' ? [{ severity: 'error', path: ['name'], message: 'missing' }] : taken.includes(trimmed) ? [{ severity: 'error', path: ['name'], message: `'${trimmed}' taken` }] : [];
+    trimmed === ''
+      ? [{ severity: 'error', path: ['name'], message: 'missing' }]
+      : taken.includes(trimmed)
+        ? [{ severity: 'error', path: ['name'], message: `'${trimmed}' taken` }]
+        : [];
   const problems = [...editor.problems, ...nameProblems, ...failure(commit.error)];
   useUnsaved(firstFile !== undefined || named);
   const copying = useCopyConfig(editor.options);
@@ -134,7 +161,12 @@ export function NewDataset() {
           <BarButton title="Leaves without making it" onClick={leave}>
             Discard
           </BarButton>
-          <SaveButton disabled={hasErrors(problems) || editor.reading} saving={commit.busy} title={commit.phase ?? undefined} onClick={commit.commit} />
+          <SaveButton
+            disabled={hasErrors(problems) || editor.reading}
+            saving={commit.busy}
+            title={commit.phase ?? undefined}
+            onClick={commit.commit}
+          />
         </ScreenHead>
         {copying.said}
         <EditorBody project={root} editor={editor} isNew />
@@ -146,7 +178,10 @@ export function NewDataset() {
 // What kind of data a new dataset is of: those of the library, in its
 // order (those with no screen yet, apart); another starts its files anew
 function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
-  const types = typesOf(useSchema().data?.$defs as Defs | undefined, 'dataset').map((type) => ({ ...type, kind: kindOfType(type.value) }));
+  const types = typesOf(useSchema().data?.$defs as Defs | undefined, 'dataset').map((type) => ({
+    ...type,
+    kind: kindOfType(type.value),
+  }));
   return (
     <div className="ds-kind">
       <b>Kind</b>
@@ -154,9 +189,13 @@ function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => voi
         label="The kind of data"
         text={types.find((type) => type.kind === kind)?.label ?? ''}
         entries={[
-          ...types.flatMap(({ label, kind: each }) => (each ? [{ label, current: each === kind, onClick: () => onChange(each) }] : [])),
+          ...types.flatMap(({ label, kind: each }) =>
+            each ? [{ label, current: each === kind, onClick: () => onChange(each) }] : [],
+          ),
           { section: 'Not in Studio yet' },
-          ...types.flatMap(({ label, kind: each }) => (each ? [] : [{ label, disabled: true, onClick: () => undefined }])),
+          ...types.flatMap(({ label, kind: each }) =>
+            each ? [] : [{ label, disabled: true, onClick: () => undefined }],
+          ),
         ]}
       />
     </div>
@@ -178,7 +217,10 @@ export function Dataset({ name }: { name: string }) {
   const copying = useCopyConfig(options);
   const head = useBlockHead(root, 'datasets', name, undefined, copying.entries);
   const older = useOlder();
-  const draft = useMemo(() => (info && options ? draftOfDataset(info, options, root) : NOTHING), [info, options, root]);
+  const draft = useMemo(
+    () => (info && options ? draftOfDataset(info, options, root) : NOTHING),
+    [info, options, root],
+  );
   const resolved = useResolved(kind ?? 'cube', draft);
   const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options), true);
   const firstData = info && options ? Object.values(dataFiles(info, options, root))[0] : undefined;
@@ -190,63 +232,87 @@ export function Dataset({ name }: { name: string }) {
   const [selection, setSelection] = useState(NO_SELECTION);
   if (project === null) return null;
   if (editing && info && options) {
-    return <EditDataset name={name} info={info} saved={options} record={record} initial={editing} onDone={() => setEditing(null)} />;
+    return (
+      <EditDataset
+        name={name}
+        info={info}
+        saved={options}
+        record={record}
+        initial={editing}
+        onDone={() => setEditing(null)}
+      />
+    );
   }
   // (edited from the originals and the edits that made it, if its files
   // were prepared and the originals are there; or else from its files)
   const startEditing = () => {
     if (!info || !options) return;
-    const canRedo = record !== null && originals.every((original) => !describeOriginals(original).error);
+    const canRedo =
+      record !== null && originals.every((original) => !describeOriginals(original).error);
     setEditing(canRedo ? draftOfPreparation(info, options, record, root) : draft);
   };
   // (one that cannot be read, or shown, says so in place of the screen, as
   // every screen does)
-  const unread = piece.error?.message ?? (options && !kind ? `type '${String(options.type)}' has no screen` : null);
+  const unread =
+    piece.error?.message ??
+    (options && !kind ? `type '${String(options.type)}' has no screen` : null);
   return (
     <ProblemsProvider problems={datasetProblems}>
-    <section className="screen ds-screen">
-      <ScreenHead title={head.title} menu={head.menu}>
-        {info && (
-          <Button disabled={older} title={older ? UPDATE_FIRST : 'Changes its files and how they are prepared'} onClick={startEditing}>
-            Edit
-          </Button>
-        )}
-      </ScreenHead>
-      {copying.said}
-      {unread && <p className="error screen-error">{unread}</p>}
-      {info && options && (
-        <SheetLayout
-          picture={
-            <Picture label="The data">
-              <DatasetViewer
-                resolved={resolved}
-                dataset={hasErrors(datasetProblems) || isReading(resolved) ? null : { project: root, options }}
-                edits={null}
-                selection={selection}
-                onSelection={setSelection}
-              />
-            </Picture>
-          }
-          sheet={
-            <Sheet label="The dataset">
-              <Section id="ds-made" title="Made from">
-                {preparation.isLoading ? <p className="note">…</p> : <MadeFrom project={root} info={info} dataset={options} record={record} />}
-              </Section>
-              <Files project={root} resolved={resolved} />
-              <Section id="ds-properties" title="Properties">
-                <DataProperties resolved={resolved} kindTitle={title} />
-              </Section>
-              {hasSpectralChoices(resolved) && (
-                <Section id="ds-spectral" title="Spectral axis">
-                  <SpectralFields resolved={resolved} />
+      <section className="screen ds-screen">
+        <ScreenHead title={head.title} menu={head.menu}>
+          {info && (
+            <Button
+              disabled={older}
+              title={older ? UPDATE_FIRST : 'Changes its files and how they are prepared'}
+              onClick={startEditing}
+            >
+              Edit
+            </Button>
+          )}
+        </ScreenHead>
+        {copying.said}
+        {unread && <p className="error screen-error">{unread}</p>}
+        {info && options && (
+          <SheetLayout
+            picture={
+              <Picture label="The data">
+                <DatasetViewer
+                  resolved={resolved}
+                  dataset={
+                    hasErrors(datasetProblems) || isReading(resolved)
+                      ? null
+                      : { project: root, options }
+                  }
+                  edits={null}
+                  selection={selection}
+                  onSelection={setSelection}
+                />
+              </Picture>
+            }
+            sheet={
+              <Sheet label="The dataset">
+                <Section id="ds-made" title="Made from">
+                  {preparation.isLoading ? (
+                    <p className="note">…</p>
+                  ) : (
+                    <MadeFrom project={root} info={info} dataset={options} record={record} />
+                  )}
                 </Section>
-              )}
-              <UsedBy path={path} />
-            </Sheet>
-          }
-        />
-      )}
-    </section>
+                <Files project={root} resolved={resolved} />
+                <Section id="ds-properties" title="Properties">
+                  <DataProperties resolved={resolved} kindTitle={title} />
+                </Section>
+                {hasSpectralChoices(resolved) && (
+                  <Section id="ds-spectral" title="Spectral axis">
+                    <SpectralFields resolved={resolved} />
+                  </Section>
+                )}
+                <UsedBy path={path} />
+              </Sheet>
+            }
+          />
+        )}
+      </section>
     </ProblemsProvider>
   );
 }
@@ -284,8 +350,13 @@ function EditDataset({
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {
-      const kept = new Set(Object.values(draftOfDataset(info, content, root).items).flatMap((item) => Object.values(item.files).map((file) => file.file)));
-      for (const file of preparedFilesOf(record)) if (!kept.has(file)) await remove.mutateAsync(file).catch(() => undefined);
+      const kept = new Set(
+        Object.values(draftOfDataset(info, content, root).items).flatMap((item) =>
+          Object.values(item.files).map((file) => file.file),
+        ),
+      );
+      for (const file of preparedFilesOf(record))
+        if (!kept.has(file)) await remove.mutateAsync(file).catch(() => undefined);
     }
     void client.invalidateQueries({ queryKey: ['preparation'] });
     onDone();
@@ -303,12 +374,21 @@ function EditDataset({
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ds-screen">
-        <ScreenHead title={<h1 className="bar-title">{name}</h1>} dirty={dirty} menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}>
+        <ScreenHead
+          title={<h1 className="bar-title">{name}</h1>}
+          dirty={dirty}
+          menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
+        >
           <UndoRedo {...editor.state} />
           <BarButton title="Leaves it as it was" onClick={onDone}>
             Cancel
           </BarButton>
-          <SaveButton disabled={hasErrors(problems) || editor.reading || !dirty} saving={commit.busy} title={commit.phase ?? undefined} onClick={() => void save()} />
+          <SaveButton
+            disabled={hasErrors(problems) || editor.reading || !dirty}
+            saving={commit.busy}
+            title={commit.phase ?? undefined}
+            onClick={() => void save()}
+          />
         </ScreenHead>
         {copying.said}
         <EditorBody project={root} editor={editor} />
@@ -346,9 +426,13 @@ function useEditor(project: string, startKind: Kind, startDraft: Draft): Editor 
   useKeptOver(state, resolved);
   const own = useDatasetProblems(project, resolved, true, true);
   const reading = isReading(resolved);
-  const request = !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;
+  const request =
+    !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;
   const preview = usePrepJob(dataKey(state.draft.items));
-  const files = preview.job?.state === 'complete' && preview.job.preview ? (preview.job.files as Prepared | null) : null;
+  const files =
+    preview.job?.state === 'complete' && preview.job.preview
+      ? (preview.job.files as Prepared | null)
+      : null;
   const prepared = useResolved(kind, files ? draftOfPrepared(resolved, files) : NOTHING);
   const previewStatus: PreviewStatus = preview.running
     ? 'running'
@@ -362,15 +446,34 @@ function useEditor(project: string, startKind: Kind, startDraft: Draft): Editor 
             : 'stale'
           : 'none';
   const previewProblems: Problem[] =
-    previewStatus === 'failed' && preview.error ? preview.error.split('\n').filter((line) => line.trim()).map((message) => ({ severity: 'error', path: ['prepare'], message })) : [];
+    previewStatus === 'failed' && preview.error
+      ? preview.error
+          .split('\n')
+          .filter((line) => line.trim())
+          .map((message) => ({ severity: 'error', path: ['prepare'], message }))
+      : [];
   const options = datasetOptions(resolved, project);
-  return { state, resolved, problems: [...own, ...previewProblems], reading, options, request, preview, previewStatus, prepared: files ? prepared : null };
+  return {
+    state,
+    resolved,
+    problems: [...own, ...previewProblems],
+    reading,
+    options,
+    request,
+    preview,
+    previewStatus,
+    prepared: files ? prepared : null,
+  };
 }
 
 // Adds (or saves) the dataset of an editor: of its files as they are, or
 // of the copies of its preview (kept), or of copies that prep writes now
 // (prepared)
-function useCommit(project: string, editor: Editor, write: (content: Record<string, unknown>, prepared: boolean) => Promise<void>) {
+function useCommit(
+  project: string,
+  editor: Editor,
+  write: (content: Record<string, unknown>, prepared: boolean) => Promise<void>,
+) {
   const keep = useKeepJob();
   const run = usePrepJob(dataKey(editor.state.draft.items));
   const [writing, setWriting] = useState(false);
@@ -380,7 +483,12 @@ function useCommit(project: string, editor: Editor, write: (content: Record<stri
     setWriting(true);
     setError(null);
     try {
-      await write(prepared ? preparedOptions(editor.resolved, prepared, project) : datasetOptions(editor.resolved, project), prepared !== null);
+      await write(
+        prepared
+          ? preparedOptions(editor.resolved, prepared, project)
+          : datasetOptions(editor.resolved, project),
+        prepared !== null,
+      );
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -402,7 +510,11 @@ function useCommit(project: string, editor: Editor, write: (content: Record<stri
     if (editor.previewStatus === 'ready' && job) {
       keep
         .mutateAsync(job.id)
-        .then((kept) => (kept.files ? finish(kept.files as Prepared) : setError('The preview has no files to keep')))
+        .then((kept) =>
+          kept.files
+            ? finish(kept.files as Prepared)
+            : setError('The preview has no files to keep'),
+        )
         .catch((failure: Error) => setError(failure.message));
       return;
     }
@@ -417,7 +529,15 @@ function useCommit(project: string, editor: Editor, write: (content: Record<stri
   };
 }
 
-function EditorBody({ project, editor, isNew = false }: { project: string; editor: Editor; isNew?: boolean }) {
+function EditorBody({
+  project,
+  editor,
+  isNew = false,
+}: {
+  project: string;
+  editor: Editor;
+  isNew?: boolean;
+}) {
   const { state, resolved, prepared, previewStatus } = editor;
   const { kind, draft } = state;
   const title = useDatasetTitle(KINDS[kind].type);
@@ -426,7 +546,8 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
   // differ, e.g. cropped; the crop is set from that of the original)
   const files = dataKey(draft.items);
   const [made, setSelections] = useState({ files, original: NO_SELECTION, prepared: NO_SELECTION });
-  const selections = made.files === files ? made : { files, original: NO_SELECTION, prepared: NO_SELECTION };
+  const selections =
+    made.files === files ? made : { files, original: NO_SELECTION, prepared: NO_SELECTION };
   const selection = selections.original;
   // (of maps, the one whose files were set last shows as they are read)
   const [lastSet, setLastSet] = useState<string>();
@@ -451,13 +572,20 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
         label="The files shown"
         onChange={setShowing}
       />
-      {view === 'prepared' && previewStatus === 'stale' && <span className="tool-value">Of earlier edits</span>}
+      {view === 'prepared' && previewStatus === 'stale' && (
+        <span className="tool-value">Of earlier edits</span>
+      )}
     </>
   );
-  const isShownRead = view === 'prepared' ? !isReading(shown) : !editor.reading && !hasErrors(editor.problems);
+  const isShownRead =
+    view === 'prepared' ? !isReading(shown) : !editor.reading && !hasErrors(editor.problems);
   const datasetShown = isShownRead ? { project, options: datasetOptions(shown, project) } : null;
-  const isEdited = hasEdits(draft.edits, resolved.slots.map((slot) => slot.key));
-  const cropTo = ([x0, x1, y0, y1]: Region) => ({ x: [String(x0), String(x1)], y: [String(y0), String(y1)] }) satisfies Partial<Edits>;
+  const isEdited = hasEdits(
+    draft.edits,
+    resolved.slots.map((slot) => slot.key),
+  );
+  const cropTo = ([x0, x1, y0, y1]: Region) =>
+    ({ x: [String(x0), String(x1)], y: [String(y0), String(y1)] }) satisfies Partial<Edits>;
   const cropToSelection =
     selection.region === null && selection.band === null
       ? undefined
@@ -465,7 +593,9 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
           state.setEdits({
             ...draft.edits,
             ...(selection.region ? cropTo(selection.region) : {}),
-            ...(selection.band && kind === 'cube' ? { channels: [String(selection.band[0]), String(selection.band[1])] } : {}),
+            ...(selection.band && kind === 'cube'
+              ? { channels: [String(selection.band[0]), String(selection.band[1])] }
+              : {}),
           });
   return (
     <SheetLayout
@@ -476,7 +606,11 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
             resolved={shown}
             dataset={datasetShown}
             edits={view === 'original' ? draft.edits : null}
-            onCrop={view === 'original' ? (crop) => state.setEdits({ ...draft.edits, ...cropTo(crop) }) : undefined}
+            onCrop={
+              view === 'original'
+                ? (crop) => state.setEdits({ ...draft.edits, ...cropTo(crop) })
+                : undefined
+            }
             selection={selections[view]}
             onSelection={(next) => setSelections({ ...selections, [view]: next })}
             start={lastSet}
@@ -513,13 +647,22 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
               id="ds-prepare"
               title="Prepare"
               actions={
-                <Button kind="small" disabled={!isEdited} title="Clears the edits" onClick={() => state.setEdits(NO_EDITS)}>
+                <Button
+                  kind="small"
+                  disabled={!isEdited}
+                  title="Clears the edits"
+                  onClick={() => state.setEdits(NO_EDITS)}
+                >
                   Clear
                 </Button>
               }
             >
               <ProblemField path={['prepare']} label="Prepare">
-                <PrepareForm resolved={resolved} onEdits={state.setEdits} onCropToSelection={cropToSelection} />
+                <PrepareForm
+                  resolved={resolved}
+                  onEdits={state.setEdits}
+                  onCropToSelection={cropToSelection}
+                />
                 {isEdited && <PreviewBar editor={editor} onShow={() => setShowing('prepared')} />}
               </ProblemField>
             </Section>
@@ -531,7 +674,13 @@ function EditorBody({ project, editor, isNew = false }: { project: string; edito
 }
 
 // The foot of Prepare: what the edits do to the files, and their preview
-function PreviewBar({ editor: { request, previewStatus, preview }, onShow }: { editor: Editor; onShow: () => void }) {
+function PreviewBar({
+  editor: { request, previewStatus, preview },
+  onShow,
+}: {
+  editor: Editor;
+  onShow: () => void;
+}) {
   const status: Record<PreviewStatus, string> = {
     none: '',
     running: 'Preparing…',
@@ -548,7 +697,11 @@ function PreviewBar({ editor: { request, previewStatus, preview }, onShow }: { e
           Show
         </Button>
       ) : (
-        <Button title="Makes the prepared files, to look at; Save keeps them" disabled={request === null || previewStatus === 'running'} onClick={() => request && preview.start(request, true)}>
+        <Button
+          title="Makes the prepared files, to look at; Save keeps them"
+          disabled={request === null || previewStatus === 'running'}
+          onClick={() => request && preview.start(request, true)}
+        >
           {previewStatus === 'stale' || previewStatus === 'gone' ? 'Preview again' : 'Preview'}
         </Button>
       )}
@@ -558,7 +711,5 @@ function PreviewBar({ editor: { request, previewStatus, preview }, onShow }: { e
 
 // The data of the first item of a draft, once described
 function firstArray({ slots, arrays }: Resolved) {
-  return slots
-    .map((slot) => arrays[slot.key]?.found.data)
-    .find((data) => data !== undefined);
+  return slots.map((slot) => arrays[slot.key]?.found.data).find((data) => data !== undefined);
 }

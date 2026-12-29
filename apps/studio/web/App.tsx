@@ -61,7 +61,10 @@ function Layout() {
         <Notices connection={connection} />
         <Rail onSettings={openSettings} />
         <main className="stage">
-          <ErrorBoundary key={screenKey} failed={(message) => <p className="error screen-error">The screen failed: {message}</p>}>
+          <ErrorBoundary
+            key={screenKey}
+            failed={(message) => <p className="error screen-error">The screen failed: {message}</p>}
+          >
             {project === null ? <Welcome /> : <ScreenView screen={screen} />}
           </ErrorBoundary>
         </main>
@@ -108,7 +111,8 @@ function BlockView({ folder, name }: { folder: string; name: string }) {
   // (found once, its screen stays, also while the block is renamed on it)
   const found = useRef(false);
   if (names?.includes(name)) found.current = true;
-  if (names !== undefined && !found.current) return <MissingBlock folder={folder} name={name} names={names} />;
+  if (names !== undefined && !found.current)
+    return <MissingBlock folder={folder} name={name} names={names} />;
   if (folder === 'datasets') return <Dataset name={name} />;
   if (folder === 'psfs') return <ResponseScreen family="psf" name={name} />;
   if (folder === 'lsfs') return <ResponseScreen family="lsf" name={name} />;

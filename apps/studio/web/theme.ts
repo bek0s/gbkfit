@@ -12,7 +12,16 @@
 // (data-theme), and Mantine marks it with the scheme in use
 // (data-mantine-color-scheme), which what draws with the tokens follows
 // (see useScheme in components/colours.ts).
-import { Button, Checkbox, createTheme, Slider, type CSSVariablesResolver, type MantineColorScheme, type MantineColorSchemeManager, type MantineColorsTuple } from '@mantine/core';
+import {
+  Button,
+  Checkbox,
+  createTheme,
+  Slider,
+  type CSSVariablesResolver,
+  type MantineColorScheme,
+  type MantineColorSchemeManager,
+  type MantineColorsTuple,
+} from '@mantine/core';
 import { FONTS, TYPE, typeVariables } from './fonts';
 import { THEMES, variables, type Theme } from './palette';
 import { followPreferences, preference, setPreference, usePreference } from './api/preferences';
@@ -24,13 +33,36 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
   return createTheme({
     fontFamily: FONTS.sans,
     fontFamilyMonospace: FONTS.mono,
-    fontSizes: { xs: px(TYPE.label.size), sm: px(TYPE.body.size), md: px(TYPE.body.size), lg: px(TYPE.subtitle.size), xl: px(TYPE.title.size) },
-    lineHeights: { xs: `${TYPE.label.line}`, sm: `${TYPE.body.line}`, md: `${TYPE.body.line}`, lg: `${TYPE.subtitle.line}`, xl: `${TYPE.title.line}` },
+    fontSizes: {
+      xs: px(TYPE.label.size),
+      sm: px(TYPE.body.size),
+      md: px(TYPE.body.size),
+      lg: px(TYPE.subtitle.size),
+      xl: px(TYPE.title.size),
+    },
+    lineHeights: {
+      xs: `${TYPE.label.line}`,
+      sm: `${TYPE.body.line}`,
+      md: `${TYPE.body.line}`,
+      lg: `${TYPE.subtitle.line}`,
+      xl: `${TYPE.title.line}`,
+    },
     colors: {
       accent: tuple(shades.accent),
       err: tuple(shades.err),
       // (from the text of the dark scheme to its background)
-      dark: tuple([dark.fg, dark.fg2, dark.muted, dark.muted, dark.line2, dark.line, dark.raise, dark.panel2, dark.panel, dark.bg]),
+      dark: tuple([
+        dark.fg,
+        dark.fg2,
+        dark.muted,
+        dark.muted,
+        dark.line2,
+        dark.line,
+        dark.raise,
+        dark.panel2,
+        dark.panel,
+        dark.bg,
+      ]),
       gray: tuple(greys),
     },
     primaryColor: 'accent',
@@ -45,9 +77,16 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
     // colour, being bright by day in some themes)
     components: {
       Button: Button.extend({
-        vars: (_theme, props) => ({ root: props.variant === 'filled' ? { '--button-color': props.color === 'err' ? 'var(--on-err)' : 'var(--on-accent)' } : {} }),
+        vars: (_theme, props) => ({
+          root:
+            props.variant === 'filled'
+              ? { '--button-color': props.color === 'err' ? 'var(--on-err)' : 'var(--on-accent)' }
+              : {},
+        }),
       }),
-      Checkbox: Checkbox.extend({ vars: () => ({ root: { '--checkbox-icon-color': 'var(--on-accent)' } }) }),
+      Checkbox: Checkbox.extend({
+        vars: () => ({ root: { '--checkbox-icon-color': 'var(--on-accent)' } }),
+      }),
       Slider: Slider.extend({ vars: () => ({ root: { '--slider-color': 'var(--accent)' } }) }),
     },
   });
@@ -113,7 +152,8 @@ followPreferences(markRoot);
 // The colour scheme chosen (that of the system, 'auto', if none), for
 // Mantine, which sets it and follows it as it changes in another page
 const SCHEMES: readonly MantineColorScheme[] = ['auto', 'light', 'dark'];
-const isScheme = (value: unknown): value is MantineColorScheme => SCHEMES.includes(value as MantineColorScheme);
+const isScheme = (value: unknown): value is MantineColorScheme =>
+  SCHEMES.includes(value as MantineColorScheme);
 const chosenScheme = () => preference('scheme', isScheme, 'auto');
 let unfollowScheme = () => {};
 

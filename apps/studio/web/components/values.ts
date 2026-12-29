@@ -42,7 +42,10 @@ export function rangeOf(range: RangeInfo | null | undefined): [number, number] {
 export function rangeText(range: RangeInfo | null | undefined): string {
   const { min, max, minExclusive, maxExclusive } = validRange(range);
   const [from, to] = [Number.isFinite(min), Number.isFinite(max)];
-  if (from && to) return minExclusive || maxExclusive ? `${minExclusive ? 'above' : 'from'} ${min}, ${maxExclusive ? 'below' : 'to'} ${max}` : `${min} to ${max}`;
+  if (from && to)
+    return minExclusive || maxExclusive
+      ? `${minExclusive ? 'above' : 'from'} ${min}, ${maxExclusive ? 'below' : 'to'} ${max}`
+      : `${min} to ${max}`;
   if (from) return minExclusive ? `above ${min}` : `${min} or more`;
   if (to) return maxExclusive ? `below ${max}` : `${max} or less`;
   return 'any number';
@@ -89,5 +92,7 @@ function snapStep(span: [number, number]): number {
 // says no more (a value typed is kept as typed)
 export function snap(value: number, span: [number, number]): number {
   const step = snapStep(span);
-  return Number((Math.round(value / step) * step).toFixed(Math.max(0, -Math.floor(Math.log10(step)))));
+  return Number(
+    (Math.round(value / step) * step).toFixed(Math.max(0, -Math.floor(Math.log10(step)))),
+  );
 }

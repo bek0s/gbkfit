@@ -20,7 +20,8 @@ export interface TypeChoice {
 // A node of the schema, its references followed
 export function resolve(node: Schema, defs: Defs): Schema {
   const ref = node.$ref;
-  if (typeof ref === 'string' && ref.startsWith('#/$defs/')) return resolve(defs[ref.slice(8)] ?? {}, defs);
+  if (typeof ref === 'string' && ref.startsWith('#/$defs/'))
+    return resolve(defs[ref.slice(8)] ?? {}, defs);
   return node;
 }
 
@@ -38,12 +39,15 @@ export function membersOf(node: Schema, defs: Defs): Schema[] {
   // library's start_config)
   // (a definition, e.g. of a family, titled 'PSF', gives its members none
   // of its own)
-  if (Object.values(defs).includes(resolved)) return choices.flatMap((choice) => membersOf(choice, defs));
+  if (Object.values(defs).includes(resolved))
+    return choices.flatMap((choice) => membersOf(choice, defs));
   return choices.flatMap((choice) =>
     membersOf(choice, defs).map((member) => ({
       ...member,
       ...(resolved.title === undefined ? {} : { title: resolved.title }),
-      ...(resolved.description === undefined ? {} : { description: resolved.description, form: member.description }),
+      ...(resolved.description === undefined
+        ? {}
+        : { description: resolved.description, form: member.description }),
       ...(resolved.examples === undefined ? {} : { examples: resolved.examples }),
     })),
   );
@@ -67,22 +71,43 @@ function familyMembers(defs: Defs, family: string): Schema[] {
 }
 
 // The member of a family of a type (its schema)
-export function memberOf(defs: Defs | undefined, family: string, type: unknown): Schema | undefined {
+export function memberOf(
+  defs: Defs | undefined,
+  family: string,
+  type: unknown,
+): Schema | undefined {
   if (!defs || typeof type !== 'string') return undefined;
   return familyMembers(defs, family).find((m) => typeOf(m) === type);
 }
 
 // The types that the menus of a family have first, the common ones; the
 // others follow in the order of the schema
-const KERNELS = ['gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum'];
+const KERNELS = [
+  'gauss',
+  'moffat',
+  'ggauss',
+  'lorentz',
+  'hanning',
+  'image',
+  'images',
+  'profile',
+  'profiles',
+  'sum',
+];
 const COMMON_TYPES: Record<string, string[]> = { gravity: ['newton'], psf: KERNELS, lsf: KERNELS };
 
 // The types of a family, with the title of each and what it is (the
 // first sentence of its description); of those given alone, if given
 // (e.g. those a cone takes)
-export function typesOf(defs: Defs | undefined, family: string, only?: string[] | null): TypeChoice[] {
+export function typesOf(
+  defs: Defs | undefined,
+  family: string,
+  only?: string[] | null,
+): TypeChoice[] {
   if (!defs) return [];
-  return typesAmong(familyMembers(defs, family), family).filter((t) => !only || only.includes(t.value));
+  return typesAmong(familyMembers(defs, family), family).filter(
+    (t) => !only || only.includes(t.value),
+  );
 }
 
 // The types of some members of a family (see typesOf)
@@ -104,7 +129,11 @@ export function typesAmong(members: Schema[], family: string): TypeChoice[] {
 }
 
 // The title of a type of a family and what it is
-export function titled(defs: Defs | undefined, family: string, type: string): { label: string; description?: string } {
+export function titled(
+  defs: Defs | undefined,
+  family: string,
+  type: string,
+): { label: string; description?: string } {
   return typesOf(defs, family).find((t) => t.value === type) ?? { label: type };
 }
 
@@ -153,10 +182,15 @@ export function optionAbout(node: Schema | undefined, key: string): string {
 // their values); null if it is not a choice
 export function choicesOf(node: Schema | undefined): { value: unknown; title: string }[] | null {
   if (!node) return null;
-  if (Array.isArray(node.enum)) return (node.enum as unknown[]).map((value) => ({ value, title: String(value) }));
+  if (Array.isArray(node.enum))
+    return (node.enum as unknown[]).map((value) => ({ value, title: String(value) }));
   const options = node.oneOf as Schema[] | undefined;
-  if (!Array.isArray(options) || options.length === 0 || !options.every((o) => 'const' in o)) return null;
-  return options.map((o) => ({ value: o.const, title: typeof o.title === 'string' ? o.title : String(o.const) }));
+  if (!Array.isArray(options) || options.length === 0 || !options.every((o) => 'const' in o))
+    return null;
+  return options.map((o) => ({
+    value: o.const,
+    title: typeof o.title === 'string' ? o.title : String(o.const),
+  }));
 }
 
 // Whether a number is one an option takes, as its schema bounds it (of
@@ -180,12 +214,19 @@ export function withinBounds(value: number, nodes: Schema[]): boolean {
 // be of an error map instead), else all that it requires
 export function formLabel(form: Schema, forms: Schema[]): string {
   const properties = propertiesOf(form);
-  const titles = (keys: string[]) => keys.map((key) => (typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key)).join(', ');
+  const titles = (keys: string[]) =>
+    keys
+      .map((key) =>
+        typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key,
+      )
+      .join(', ');
   const required = (f: Schema) => requiredOf(f).filter((key) => key !== 'type');
   const own = required(form);
   const apart = own.filter((key) => !forms.every((f) => required(f).includes(key)));
   if (apart.length) return titles(apart);
-  const alone = Object.keys(properties).filter((key) => key !== 'type' && !forms.some((f) => f !== form && key in propertiesOf(f)));
+  const alone = Object.keys(properties).filter(
+    (key) => key !== 'type' && !forms.some((f) => f !== form && key in propertiesOf(f)),
+  );
   return titles(alone) || titles(own) || 'its defaults';
 }
 
@@ -195,11 +236,19 @@ export function formLabel(form: Schema, forms: Schema[]): string {
 // (e.g. a noise of an error map, not that of an RMS, which can take an
 // error too but requires nothing), else the first of their type; and the
 // forms of their type
-export function formsOf(defs: Defs, family: string, options: Options): { form: Schema | undefined; forms: Schema[] } {
+export function formsOf(
+  defs: Defs,
+  family: string,
+  options: Options,
+): { form: Schema | undefined; forms: Schema[] } {
   const forms = familyMembers(defs, family).filter((m) => typeOf(m) === options.type);
   const required = (m: Schema) => requiredOf(m).filter((key) => key !== 'type');
   const given = forms.filter((m) => required(m).every((key) => key in options));
-  const form = given.reduce<Schema | undefined>((most, m) => (most === undefined || required(m).length > required(most).length ? m : most), undefined) ?? forms[0];
+  const form =
+    given.reduce<Schema | undefined>(
+      (most, m) => (most === undefined || required(m).length > required(most).length ? m : most),
+      undefined,
+    ) ?? forms[0];
   return { form, forms };
 }
 
@@ -212,7 +261,8 @@ export function unitKinds(defs: Defs): Record<string, string[]> {
     else if (isObject(node)) {
       if (node.format === 'quantity' && isObject(node.unitKinds)) {
         for (const [kind, units] of Object.entries(node.unitKinds)) {
-          if (Array.isArray(units)) units.forEach((unit) => (kinds[kind] ??= new Set()).add(String(unit)));
+          if (Array.isArray(units))
+            units.forEach((unit) => (kinds[kind] ??= new Set()).add(String(unit)));
         }
       }
       Object.values(node).forEach(visit);
@@ -325,10 +375,17 @@ export function startOfMember(member: Schema | undefined): Options {
 // A new item of a type of a family: what the library starts it with (see
 // startOfMember), and the options given; named apart from the names given
 // (those of its list), if it must be named
-export function startOf(defs: Defs | undefined, family: string, type: string, names: string[] = [], extra: Options = {}): Options {
+export function startOf(
+  defs: Defs | undefined,
+  family: string,
+  type: string,
+  names: string[] = [],
+  extra: Options = {},
+): Options {
   const member = memberOf(defs, family, type);
   const start: Options = { type, ...startOfMember(member), ...extra };
-  if (requiredOf(member).includes('name') && start.name === undefined) start.name = freshName(names, type);
+  if (requiredOf(member).includes('name') && start.name === undefined)
+    start.name = freshName(names, type);
   return start;
 }
 
@@ -336,10 +393,19 @@ export function startOf(defs: Defs | undefined, family: string, type: string, na
 // keeps the options of the old that the new type has too (e.g. the zmax
 // and name of a height trait), and starts those it requires that it does
 // not have as the library starts them (see startOf and retypedAs)
-export function retyped(defs: Defs | undefined, family: string, item: unknown, type: string): Options {
+export function retyped(
+  defs: Defs | undefined,
+  family: string,
+  item: unknown,
+  type: string,
+): Options {
   if (isObject(item) && item.type === type) return item;
-  const forms = defs?.[family] ? membersOf(defs[family], defs).filter((m) => typeOf(m) === type) : [];
-  return forms.length === 0 ? { type } : retypedAs(forms, isObject(item) ? item : {}, startOf(defs, family, type));
+  const forms = defs?.[family]
+    ? membersOf(defs[family], defs).filter((m) => typeOf(m) === type)
+    : [];
+  return forms.length === 0
+    ? { type }
+    : retypedAs(forms, isObject(item) ? item : {}, startOf(defs, family, type));
 }
 
 // The options of an item as it takes a type, of the forms of the type and
@@ -349,8 +415,13 @@ export function retyped(defs: Defs | undefined, family: string, item: unknown, t
 // and else, of those it requires, those of the start
 export function retypedAs(forms: Schema[], old: Options, start: Options): Options {
   const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
-  const form = forms.find((m) => needs(m).length > 0 && needs(m).every((key) => key in old)) ?? forms.find((m) => needs(m).every((key) => key in start)) ?? forms[0];
-  const begun = Object.entries(start).filter(([key]) => key === 'type' || needs(form).includes(key));
+  const form =
+    forms.find((m) => needs(m).length > 0 && needs(m).every((key) => key in old)) ??
+    forms.find((m) => needs(m).every((key) => key in start)) ??
+    forms[0];
+  const begun = Object.entries(start).filter(
+    ([key]) => key === 'type' || needs(form).includes(key),
+  );
   const kept = Object.entries(old).filter(([key]) => key !== 'type' && key in propertiesOf(form));
   return { ...Object.fromEntries(begun), ...Object.fromEntries(kept) };
 }
@@ -358,12 +429,20 @@ export function retypedAs(forms: Schema[], old: Options, start: Options): Option
 // The options of a member that a form shows, without those the screen
 // sets otherwise (e.g. the type, the name and the direction of a trait,
 // the parts of a component): its schema, and whether it has any
-export function restOf(defs: Defs | undefined, member: Schema | undefined, without: Set<string>): Schema | null {
+export function restOf(
+  defs: Defs | undefined,
+  member: Schema | undefined,
+  without: Set<string>,
+): Schema | null {
   if (!defs || !member) return null;
   const resolved = resolve(member, defs);
   const properties = propertiesOf(resolved);
   const required = requiredOf(resolved);
   const kept = Object.entries(properties).filter(([key]) => !without.has(key) && key !== 'type');
   if (kept.length === 0) return null;
-  return { ...resolved, properties: Object.fromEntries(kept), required: required.filter((key) => !without.has(key)) };
+  return {
+    ...resolved,
+    properties: Object.fromEntries(kept),
+    required: required.filter((key) => !without.has(key)),
+  };
 }

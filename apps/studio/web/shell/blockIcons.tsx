@@ -1,7 +1,19 @@
 // The icons of the sections (of the rail) and of the blocks of each
 // folder (of the menus and lists that mix them).
 import type { ReactNode } from 'react';
-import { CompareIcon, DataIcon, FitIcon, FitterIcon, HomeIcon, LensIcon, LsfIcon, ModelIcon, NoiseIcon, ObservationIcon, PsfIcon } from '../components/icons';
+import {
+  CompareIcon,
+  DataIcon,
+  FitIcon,
+  FitterIcon,
+  HomeIcon,
+  LensIcon,
+  LsfIcon,
+  ModelIcon,
+  NoiseIcon,
+  ObservationIcon,
+  PsfIcon,
+} from '../components/icons';
 import type { SectionKey } from './sections';
 
 export const SECTION_ICONS: Record<SectionKey, ReactNode> = {

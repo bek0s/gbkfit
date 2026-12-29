@@ -4,7 +4,17 @@
 // same (their starts, limits, priors, and which are free).
 import { useMemo } from 'react';
 import { usePieces, useRunProductTexts, useRuns, useSchema } from '../../api/queries';
-import { choicesOf, isObject, memberOf, optionTitle, propertiesOf, titleOf, type Defs, type Options, type Schema } from '../../components/schema';
+import {
+  choicesOf,
+  isObject,
+  memberOf,
+  optionTitle,
+  propertiesOf,
+  titleOf,
+  type Defs,
+  type Options,
+  type Schema,
+} from '../../components/schema';
 import { plainText } from '../fit/changes';
 import type { CompareResult } from './results';
 
@@ -38,7 +48,11 @@ export function useDifferences(results: CompareResult[]): Difference[] {
     }),
   );
   const setups = useRunProductTexts(runs, 'setup');
-  const recipes = results.map((result, i): RecipeOf => ({ title: result.short, config: isObject(configs[i]) ? configs[i] : null, sources: setups[i] ? (JSON.parse(setups[i]) as Record<string, unknown>) : null }));
+  const recipes = results.map((result, i): RecipeOf => ({
+    title: result.short,
+    config: isObject(configs[i]) ? configs[i] : null,
+    sources: setups[i] ? (JSON.parse(setups[i]) as Record<string, unknown>) : null,
+  }));
   const key = JSON.stringify(recipes);
   return useMemo(() => differencesOf(JSON.parse(key) as RecipeOf[], defs), [key, defs]);
 }
@@ -50,18 +64,47 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
   if (configs.length < Math.max(2, recipes.length)) return [];
   const fitters = configs.map(({ fitter }) => (isObject(fitter) ? fitter : {}));
   const nodes = fitters.map((fitter) => propertiesOf(memberOf(defs, 'fitter', fitter.type)));
-  const options = [...new Set(nodes.flatMap((node) => Object.keys(node)))].filter((option) => option !== 'type');
-  const pieces = PIECES.map(([section, title]) => ({ title, values: recipes.map(({ sources }) => namesOf(sources, section)) })).filter(({ values }) => isMixed(values));
+  const options = [...new Set(nodes.flatMap((node) => Object.keys(node)))].filter(
+    (option) => option !== 'type',
+  );
+  const pieces = PIECES.map(([section, title]) => ({
+    title,
+    values: recipes.map(({ sources }) => namesOf(sources, section)),
+  })).filter(({ values }) => isMixed(values));
   // (of one model: others have other parameters)
-  const settings = pieces.length === 0 ? configs.map(({ params }) => JSON.stringify(params ?? null)) : [];
+  const settings =
+    pieces.length === 0 ? configs.map(({ params }) => JSON.stringify(params ?? null)) : [];
   return [
     ...pieces,
-    ...[{ title: 'Fitter', values: fitters.map((fitter) => (typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : null)) }].filter(({ values }) => isMixed(values)),
+    ...[
+      {
+        title: 'Fitter',
+        values: fitters.map((fitter) =>
+          typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : null,
+        ),
+      },
+    ].filter(({ values }) => isMixed(values)),
     ...options
-      .map((option) => ({ title: optionTitle(nodes.find((node) => option in node)?.[option], option), values: nodes.map((node, i) => (option in node ? optionText(fitters[i][option], node[option]) : null)) }))
+      .map((option) => ({
+        title: optionTitle(nodes.find((node) => option in node)?.[option], option),
+        values: nodes.map((node, i) =>
+          option in node ? optionText(fitters[i][option], node[option]) : null,
+        ),
+      }))
       .filter(({ values }) => isMixed(values.filter((value) => value !== null))),
     // (as the first of those set so)
-    ...(isMixed(settings) ? [{ title: 'Parameters', values: settings.map((setting, i) => (settings.indexOf(setting) === i ? 'its own' : `as ${recipes[settings.indexOf(setting)].title}`)) }] : []),
+    ...(isMixed(settings)
+      ? [
+          {
+            title: 'Parameters',
+            values: settings.map((setting, i) =>
+              settings.indexOf(setting) === i
+                ? 'its own'
+                : `as ${recipes[settings.indexOf(setting)].title}`,
+            ),
+          },
+        ]
+      : []),
   ];
 }
 
@@ -71,7 +114,15 @@ const isMixed = (values: unknown[]) => new Set(values).size > 1;
 // it has none)
 function namesOf(sources: RecipeOf['sources'], section: string): string | null {
   const files = Array.isArray(sources?.[section]) ? sources[section] : [];
-  return files.map((file) => (typeof file !== 'string' || file === sources?.file ? 'in the fit' : (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, ''))).join(', ') || null;
+  return (
+    files
+      .map((file) =>
+        typeof file !== 'string' || file === sources?.file
+          ? 'in the fit'
+          : (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, ''),
+      )
+      .join(', ') || null
+  );
 }
 
 // The value of an option of a fitter as text: its default, if it is not
@@ -79,5 +130,7 @@ function namesOf(sources: RecipeOf['sources'], section: string): string | null {
 function optionText(value: unknown, node: Schema): string {
   const given = value ?? node.default ?? null;
   if (given === null && typeof node.unset === 'string') return node.unset;
-  return choicesOf(node)?.find((choice) => choice.value === given)?.title ?? plainText(given) ?? 'set';
+  return (
+    choicesOf(node)?.find((choice) => choice.value === given)?.title ?? plainText(given) ?? 'set'
+  );
 }

@@ -12,7 +12,8 @@ const LASTING = 60_000;
 
 // How a view of a cube is tried again: while the cube is made anew, for
 // half a minute, else as often as given
-export const triedAgain = (times: number) => (failures: number, error: Error) => failures < (error instanceof Gone ? 5 : times);
+export const triedAgain = (times: number) => (failures: number, error: Error) =>
+  failures < (error instanceof Gone ? 5 : times);
 
 // Ask again for the answers in use whose cubes are gone, as views of these
 // fail; returns what stops it
@@ -20,12 +21,15 @@ export function renewCubes(client: QueryClient): () => void {
   return client.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated') return;
     const { action, query: view } = event;
-    const isFirst = action.type === 'error' || (action.type === 'failed' && action.failureCount === 1);
+    const isFirst =
+      action.type === 'error' || (action.type === 'failed' && action.failureCount === 1);
     if (!isFirst || !(action.error instanceof Gone)) return;
     void client.invalidateQueries(
       {
         type: 'active',
-        predicate: ({ state }) => Date.now() - state.dataUpdatedAt > LASTING && cubesOf(state.data).some((path) => view.queryKey.includes(path)),
+        predicate: ({ state }) =>
+          Date.now() - state.dataUpdatedAt > LASTING &&
+          cubesOf(state.data).some((path) => view.queryKey.includes(path)),
       },
       { cancelRefetch: false },
     );
@@ -36,5 +40,10 @@ export function renewCubes(client: QueryClient): () => void {
 // observation, one of each of its arrays)
 function cubesOf(answer: unknown): string[] {
   const { path, arrays } = (answer ?? {}) as { path?: unknown; arrays?: unknown };
-  return [path, ...(Array.isArray(arrays) ? arrays.map((array) => (array as { path?: unknown } | null)?.path) : [])].filter((each) => typeof each === 'string');
+  return [
+    path,
+    ...(Array.isArray(arrays)
+      ? arrays.map((array) => (array as { path?: unknown } | null)?.path)
+      : []),
+  ].filter((each) => typeof each === 'string');
 }

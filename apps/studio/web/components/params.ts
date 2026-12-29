@@ -45,10 +45,13 @@ export type Setting =
 // with subscripts are not edited here: 'other'), its values one per
 // element (or one for all; none of a free one that has none)
 export function settingOf(properties: Properties, param: Pick<Param, 'name' | 'default'>): Setting {
-  const subscripted = Object.keys(properties).some((key) => key !== param.name && keyName(key) === param.name);
+  const subscripted = Object.keys(properties).some(
+    (key) => key !== param.name && keyName(key) === param.name,
+  );
   const property = properties[param.name];
   if (subscripted) return { kind: 'other' };
-  if (property === undefined) return { kind: 'fixed', values: param.default === null ? [] : [param.default] };
+  if (property === undefined)
+    return { kind: 'fixed', values: param.default === null ? [] : [param.default] };
   if (typeof property === 'number') return { kind: 'fixed', values: [property] };
   if (typeof property === 'string') return { kind: 'tied', expression: property };
   if (Array.isArray(property)) {
@@ -57,24 +60,34 @@ export function settingOf(properties: Properties, param: Pick<Param, 'name' | 'd
     const held = property.filter((v) => typeof v === 'number').length;
     return held === property.length ? { kind: 'fixed', values } : { kind: 'free', values, held };
   }
-  if (isObject(property) && isObject(property.solve)) return { kind: 'solved', solve: property.solve };
+  if (isObject(property) && isObject(property.solve))
+    return { kind: 'solved', solve: property.solve };
   if (isObject(property) && !('solve' in property)) {
-    const values = Array.isArray(property['*value']) ? (property['*value'] as unknown[]) : [property.value].filter((v) => v !== undefined && v !== null);
-    if (values.every((v) => typeof v === 'number')) return { kind: 'free', values: values as number[], held: 0 };
+    const values = Array.isArray(property['*value'])
+      ? (property['*value'] as unknown[])
+      : [property.value].filter((v) => v !== undefined && v !== null);
+    if (values.every((v) => typeof v === 'number'))
+      return { kind: 'free', values: values as number[], held: 0 };
   }
   return { kind: 'other' };
 }
 
 // Properties with those of the parameters that they set nothing of: their
 // defaults, which the boxes show
-export function withDefaults(properties: Properties, params: Pick<Param, 'name' | 'default'>[]): Properties {
+export function withDefaults(
+  properties: Properties,
+  params: Pick<Param, 'name' | 'default'>[],
+): Properties {
   const given = new Set(Object.keys(properties).map(keyName));
   const others = params.filter((p) => p.default !== null && !given.has(p.name));
   return { ...properties, ...Object.fromEntries(others.map((p) => [p.name, p.default])) };
 }
 
 // How many parameters properties set nothing of, of those with a default
-export function lackingOf(properties: Properties, params: Pick<Param, 'name' | 'default'>[]): number {
+export function lackingOf(
+  properties: Properties,
+  params: Pick<Param, 'name' | 'default'>[],
+): number {
   return Object.keys(withDefaults(properties, params)).length - Object.keys(properties).length;
 }
 
@@ -87,7 +100,8 @@ function valueAt(values: number[], i: number): number | undefined {
 // values: one for all spread, or its own (resampled if of another size)
 export function elementValues(values: number[], size: number): number[] {
   if (values.length === 0) return [];
-  if (values.length === 1 || values.length === size) return values.length === size ? values : Array(size).fill(values[0]);
+  if (values.length === 1 || values.length === size)
+    return values.length === size ? values : Array(size).fill(values[0]);
   return resample(values, size);
 }
 
@@ -117,15 +131,28 @@ export type Element = number | Options;
 
 // Every element of a parameter by its property (its default, without
 // one); null of one set otherwise (e.g. tied, solved)
-export function elementsOf(property: unknown, param: Pick<Param, 'size' | 'default'>): Element[] | null {
+export function elementsOf(
+  property: unknown,
+  param: Pick<Param, 'size' | 'default'>,
+): Element[] | null {
   const given = resized(property ?? param.default ?? 0, param.size);
-  const each = Array.from({ length: param.size }, (_, i) => (Array.isArray(given) ? given[i] : isObject(given) ? elementAt(given, i) : given));
-  return each.every((element) => typeof element === 'number' || (isObject(element) && !('solve' in element))) ? (each as Element[]) : null;
+  const each = Array.from({ length: param.size }, (_, i) =>
+    Array.isArray(given) ? given[i] : isObject(given) ? elementAt(given, i) : given,
+  );
+  return each.every(
+    (element) => typeof element === 'number' || (isObject(element) && !('solve' in element)),
+  )
+    ? (each as Element[])
+    : null;
 }
 
 // The options of element i of free elements ('*' lists: one item each)
 export function elementAt(property: Options, i: number): Options {
-  return Object.fromEntries(Object.entries(property).map(([key, option]) => (key.startsWith('*') && Array.isArray(option) ? [key.slice(1), option[i]] : [key, option])));
+  return Object.fromEntries(
+    Object.entries(property).map(([key, option]) =>
+      key.startsWith('*') && Array.isArray(option) ? [key.slice(1), option[i]] : [key, option],
+    ),
+  );
 }
 
 // The property of a parameter of its elements, in short, as the library
@@ -136,11 +163,19 @@ export function propertyOf(elements: Element[]): unknown {
   if (text.every((t) => t === text[0])) return elements[0];
   if (!elements.every(isObject)) return elements;
   const keys = Object.keys(elements[0]);
-  if (elements.some((element) => Object.keys(element).length !== keys.length || !keys.every((key) => key in element))) return elements;
+  if (
+    elements.some(
+      (element) =>
+        Object.keys(element).length !== keys.length || !keys.every((key) => key in element),
+    )
+  )
+    return elements;
   return Object.fromEntries(
     keys.map((key) => {
       const options = elements.map((element) => element[key]);
-      return options.every((option) => JSON.stringify(option) === JSON.stringify(options[0])) ? [key, options[0]] : [`*${key}`, options];
+      return options.every((option) => JSON.stringify(option) === JSON.stringify(options[0]))
+        ? [key, options[0]]
+        : [`*${key}`, options];
     }),
   );
 }
@@ -153,16 +188,31 @@ export function withValue(element: Element, value: number): Element {
 // The property of a parameter with its elements (or one: at) freed, or
 // fixed, at their values: one freed takes the options that the free ones
 // share (none free: none; a fit then takes the limits of its description)
-export function withFreedom(property: unknown, param: Pick<Param, 'size' | 'default'>, free: boolean, at?: number): unknown {
+export function withFreedom(
+  property: unknown,
+  param: Pick<Param, 'size' | 'default'>,
+  free: boolean,
+  at?: number,
+): unknown {
   const elements = elementsOf(property, param);
   if (elements === null) return property;
   const others = elements.filter(isObject);
-  const shared = others.length ? Object.keys(others[0]).filter((key) => key !== 'value' && freeOption(others, key) !== SEVERAL) : [];
-  const freed = (value: number) => ({ ...Object.fromEntries(shared.map((key) => [key, others[0][key]])), value });
+  const shared = others.length
+    ? Object.keys(others[0]).filter((key) => key !== 'value' && freeOption(others, key) !== SEVERAL)
+    : [];
+  const freed = (value: number) => ({
+    ...Object.fromEntries(shared.map((key) => [key, others[0][key]])),
+    value,
+  });
   return propertyOf(
     elements.map((element, i) => {
       if (at !== undefined && i !== at) return element;
-      if (isObject(element)) return free ? element : typeof element.value === 'number' ? element.value : (param.default ?? 0);
+      if (isObject(element))
+        return free
+          ? element
+          : typeof element.value === 'number'
+            ? element.value
+            : (param.default ?? 0);
       return free ? freed(element) : element;
     }),
   );
@@ -175,8 +225,16 @@ export const SEVERAL = 'several';
 // library's FreeElement): the one they all have (undefined: none), or
 // SEVERAL
 export function freeOption(property: unknown, key: string): unknown {
-  const each = Array.isArray(property) ? property.filter(isObject).map((item) => freeOption(item, key)) : isObject(property) ? (Array.isArray(property[`*${key}`]) ? (property[`*${key}`] as unknown[]) : [property[key] ?? undefined]) : [];
-  return each.every((option) => JSON.stringify(option) === JSON.stringify(each[0])) ? each[0] : SEVERAL;
+  const each = Array.isArray(property)
+    ? property.filter(isObject).map((item) => freeOption(item, key))
+    : isObject(property)
+      ? Array.isArray(property[`*${key}`])
+        ? (property[`*${key}`] as unknown[])
+        : [property[key] ?? undefined]
+      : [];
+  return each.every((option) => JSON.stringify(option) === JSON.stringify(each[0]))
+    ? each[0]
+    : SEVERAL;
 }
 
 // The property of free elements with one option for all of them
@@ -215,15 +273,31 @@ function kindOf(param: Pick<Param, 'name' | 'title' | 'unit'>): string {
 // one value; not those tied to it, directly or through others (a tie to
 // one of them would go round in a circle), nor those solved, known only
 // after them
-export function tieChoices<P extends Pick<Param, 'name' | 'title' | 'size' | 'unit' | 'default' | 'owner'>>(param: P, params: P[], properties: Properties): P[] {
-  const ties = Object.entries(properties).flatMap(([key, property]) => [property].flat().flatMap((item) => (typeof item === 'string' ? [{ name: keyName(key), reads: item.match(NAME) ?? [] }] : [])));
+export function tieChoices<
+  P extends Pick<Param, 'name' | 'title' | 'size' | 'unit' | 'default' | 'owner'>,
+>(param: P, params: P[], properties: Properties): P[] {
+  const ties = Object.entries(properties).flatMap(([key, property]) =>
+    [property]
+      .flat()
+      .flatMap((item) =>
+        typeof item === 'string' ? [{ name: keyName(key), reads: item.match(NAME) ?? [] }] : [],
+      ),
+  );
   const followers = new Set([param.name]);
-  for (let before = 0; before < followers.size; ) {
+  for (let before = 0; before < followers.size;) {
     before = followers.size;
-    for (const tie of ties) if (tie.reads.some((name) => followers.has(name))) followers.add(tie.name);
+    for (const tie of ties)
+      if (tie.reads.some((name) => followers.has(name))) followers.add(tie.name);
   }
   const [kind, maker] = [kindOf(param), makerOf(param.owner)];
-  return params.filter((p) => kindOf(p) === kind && makerOf(p.owner) !== maker && (p.size === 1 || p.size === param.size) && !followers.has(p.name) && settingOf(properties, p).kind !== 'solved');
+  return params.filter(
+    (p) =>
+      kindOf(p) === kind &&
+      makerOf(p.owner) !== maker &&
+      (p.size === 1 || p.size === param.size) &&
+      !followers.has(p.name) &&
+      settingOf(properties, p).kind !== 'solved',
+  );
 }
 
 // The values of a parameter tied to another, or to an element of it (e.g.
@@ -235,7 +309,16 @@ export function tiedValues(expression: string, properties: Properties, params: P
   if (!match || !other) return [];
   const setting = settingOf(properties, other);
   // (without the other: ties that go round in a circle end)
-  const values = setting.kind === 'tied' ? tiedValues(setting.expression, properties, params.filter((p) => p !== other)) : 'values' in setting ? setting.values : [];
+  const values =
+    setting.kind === 'tied'
+      ? tiedValues(
+          setting.expression,
+          properties,
+          params.filter((p) => p !== other),
+        )
+      : 'values' in setting
+        ? setting.values
+        : [];
   const value = match[2] === undefined ? undefined : valueAt(values, Number(match[2]));
   return match[2] === undefined ? values : value === undefined ? [] : [value];
 }
@@ -253,7 +336,10 @@ export function validRange(param: Param): [number, number] {
 // the view), or about its default; never beyond its valid range (an end
 // the range leaves out, a step in: see spanIn). Its step is round, about
 // 1/200 of it.
-export function sliderReach(param: Param, field: number): { min: number; max: number; step: number } {
+export function sliderReach(
+  param: Param,
+  field: number,
+): { min: number; max: number; step: number } {
   const [low, high] = validRange(param);
   const around = Math.abs(param.default ?? 0) || 1;
   const reach: [number, number] = param.period
@@ -271,7 +357,10 @@ export function sliderReach(param: Param, field: number): { min: number; max: nu
             ? [(param.default ?? 0) - 3, (param.default ?? 0) + 3]
             : [low >= 0 ? 0 : -4 * around, 4 * around];
   const lowest = Math.max(low, reach[0]);
-  const highest = Math.min(high, Number.isFinite(high) && !Number.isFinite(reach[1]) ? high : Math.max(reach[1], lowest + 1e-9));
+  const highest = Math.min(
+    high,
+    Number.isFinite(high) && !Number.isFinite(reach[1]) ? high : Math.max(reach[1], lowest + 1e-9),
+  );
   const step = 10 ** Math.floor(Math.log10((highest - lowest || 1) / 200));
   const [min, max] = spanIn([lowest, highest], param, step);
   return { min, max, step };
@@ -284,27 +373,49 @@ export function naturalSpan(param: Param, value: number, field: number): [number
   const { min, max } = sliderReach(param, field);
   const [low, high] = validRange(param);
   const size = 2 * Math.abs(value);
-  if (size > 0 && size < max / 50 && !param.unit && param.default && !Number.isFinite(high)) return spanIn([low >= 0 ? 0 : -size, size], param, size / 200);
-  return [value >= min ? min : Math.max(value > 0 ? value / 2 : -size, low), value <= max ? max : Math.min(size, high)];
+  if (size > 0 && size < max / 50 && !param.unit && param.default && !Number.isFinite(high))
+    return spanIn([low >= 0 ? 0 : -size, size], param, size / 200);
+  return [
+    value >= min ? min : Math.max(value > 0 ? value / 2 : -size, low),
+    value <= max ? max : Math.min(size, high),
+  ];
 }
 
 // The limits of a free parameter in a fit: its own (null: none), else the
 // ends of its valid range, as the library takes them (null: it has none)
-export function limitsOf(param: Param, own: [number | null, number | null]): [number | null, number | null] {
+export function limitsOf(
+  param: Param,
+  own: [number | null, number | null],
+): [number | null, number | null] {
   const [low, high] = validRange(param);
-  return [own[0] ?? (Number.isFinite(low) ? low : null), own[1] ?? (Number.isFinite(high) ? high : null)];
+  return [
+    own[0] ?? (Number.isFinite(low) ? low : null),
+    own[1] ?? (Number.isFinite(high) ? high : null),
+  ];
 }
 
 // The span of the slider of a parameter in a fit: a bit wider than its
 // limits, so that both show on it with its value (an end without a limit:
 // as in naturalSpan)
-export function limitedSpan(param: Param, value: number, limits: [number | null, number | null], field: number): [number, number] {
+export function limitedSpan(
+  param: Param,
+  value: number,
+  limits: [number | null, number | null],
+  field: number,
+): [number, number] {
   const natural = naturalSpan(param, value, field);
   const [low, high] = validRange(param);
   let [from, to] = [limits[0] ?? natural[0], limits[1] ?? natural[1]];
-  if (from >= to) [from, to] = limits[1] === null ? [from, from + natural[1] - natural[0]] : [to - natural[1] + natural[0], to];
+  if (from >= to)
+    [from, to] =
+      limits[1] === null
+        ? [from, from + natural[1] - natural[0]]
+        : [to - natural[1] + natural[0], to];
   const room = 0.2 * (to - from);
-  return [Math.max(Math.min(limits[0] === null ? from : from - room, value), low), Math.min(Math.max(limits[1] === null ? to : to + room, value), high)];
+  return [
+    Math.max(Math.min(limits[0] === null ? from : from - room, value), low),
+    Math.min(Math.max(limits[1] === null ? to : to + room, value), high),
+  ];
 }
 
 // Whether a type of prior says something of a parameter: a sine, of an
@@ -312,7 +423,8 @@ export function limitedSpan(param: Param, value: number, limits: [number | null,
 // over decades, of a number that is never negative, and no angle
 export function priorFits(type: string, param: Pick<Param, 'title' | 'unit' | 'range'>): boolean {
   if (type === 'sine') return param.title === 'Inclination';
-  if (['log_uniform', 'half_gauss', 'half_cauchy'].includes(type)) return param.unit !== 'deg' && (param.range.min ?? -1) >= 0;
+  if (['log_uniform', 'half_gauss', 'half_cauchy'].includes(type))
+    return param.unit !== 'deg' && (param.range.min ?? -1) >= 0;
   return true;
 }
 
@@ -322,31 +434,37 @@ export function priorFits(type: string, param: Pick<Param, 'title' | 'unit' | 'r
 // of its component, its trait (or the name of a trait, of a line), or its
 // mass component: e.g. 'vt' of 'disk_vpt2_vt', 'log_m' of 'mass_halo_log_m'
 export function shortName(param: Param, options: Options, siblings: Param[]): string {
-  const prefix = commonPrefix(siblings.filter((p) => ownerKey(p.owner) === ownerKey(param.owner)).map((p) => p.name));
+  const prefix = commonPrefix(
+    siblings.filter((p) => ownerKey(p.owner) === ownerKey(param.owner)).map((p) => p.name),
+  );
   const [section, index] = param.owner;
   let rest = param.name;
   if (section === 'components' && typeof index === 'number') {
     const name = componentNameAt(options, index);
     if (name !== null && rest.startsWith(`${name}_`)) rest = rest.slice(name.length + 1);
     // (of a line or a band, its ratio: 'nii6583 ratio')
-    if (param.owner[2] === 'lines' || param.owner[2] === 'bands') return rest.replace(/_ratio$/, ' ratio');
+    if (param.owner[2] === 'lines' || param.owner[2] === 'bands')
+      return rest.replace(/_ratio$/, ' ratio');
     // (of a trait, its prefix: of its kind and place, or its kind and
     // name; that of all the parameters of the trait, up to an underscore,
     // if it has several, else its kind, its place and its name)
     if (param.owner.length > 3) {
       const own = prefix.length && prefix.endsWith('_') ? prefix : '';
-      if (own && param.name.startsWith(own) && param.name.length > own.length) return param.name.slice(own.length);
+      if (own && param.name.startsWith(own) && param.name.length > own.length)
+        return param.name.slice(own.length);
       const trait = getAt(options, param.owner);
       const traitName = isObject(trait) && typeof trait.name === 'string' ? trait.name : null;
       rest = rest.replace(/^[a-z]+\d*_/, '');
-      if (traitName !== null && rest.startsWith(`${traitName}_`)) rest = rest.slice(traitName.length + 1);
+      if (traitName !== null && rest.startsWith(`${traitName}_`))
+        rest = rest.slice(traitName.length + 1);
       return rest;
     }
   } else if (section === 'mass' && typeof index === 'number') {
     const owner = options.mass;
     const item = Array.isArray(owner) ? owner[index] : owner;
     const name = isObject(item) ? item.name : undefined;
-    if (typeof name === 'string' && rest.startsWith(`mass_${name}_`)) rest = rest.slice(`mass_${name}_`.length);
+    if (typeof name === 'string' && rest.startsWith(`mass_${name}_`))
+      rest = rest.slice(`mass_${name}_`.length);
   } else if (section === 'gravity') rest = rest.replace(/^gravity_/, '');
   return rest;
 }
@@ -364,7 +482,11 @@ function commonPrefix(names: string[]): string {
 
 function componentNameAt(options: Options, index: number): string | null {
   const components = options.components;
-  const component = Array.isArray(components) ? components[index] : index === 0 ? components : undefined;
+  const component = Array.isArray(components)
+    ? components[index]
+    : index === 0
+      ? components
+      : undefined;
   return isObject(component) && typeof component.name === 'string' ? component.name : null;
 }
 
@@ -375,7 +497,9 @@ function ownerKey(owner: Path): string {
 // The parameters an option makes: those it owns, or (exact) only those of
 // the option itself (e.g. the position of a component, not its traits)
 export function ownedBy(params: Param[], option: Path, exact = false): Param[] {
-  return params.filter((p) => (exact ? ownerKey(p.owner) === ownerKey(option) : startsWith(p.owner, option)));
+  return params.filter((p) =>
+    exact ? ownerKey(p.owner) === ownerKey(option) : startsWith(p.owner, option),
+  );
 }
 
 // --- Keeping the properties in step with the galaxy ------------------------
@@ -383,18 +507,27 @@ export function ownedBy(params: Param[], option: Path, exact = false): Param[] {
 // The values of a list resampled to another size: linearly by the places
 // of their elements (their radii, if given for both; else evenly), beyond
 // the ends the end values; numbers only (others: the nearest)
-export function resample(values: unknown[], size: number, from?: number[], to?: number[]): number[] {
+export function resample(
+  values: unknown[],
+  size: number,
+  from?: number[],
+  to?: number[],
+): number[] {
   const n = values.length;
   if (n === 0 || size <= 0) return [];
   const x0 = from && from.length === n ? from : values.map((_, i) => (n === 1 ? 0 : i / (n - 1)));
-  const x1 = to && to.length === size && from && from.length === n ? to : Array.from({ length: size }, (_, i) => (size === 1 ? 0 : i / (size - 1)));
+  const x1 =
+    to && to.length === size && from && from.length === n
+      ? to
+      : Array.from({ length: size }, (_, i) => (size === 1 ? 0 : i / (size - 1)));
   return x1.map((x) => {
     if (x <= x0[0]) return values[0] as number;
     if (x >= x0[n - 1]) return values[n - 1] as number;
     let j = 1;
     while (x0[j] < x) j++;
     const [a, b] = [values[j - 1], values[j]];
-    if (typeof a !== 'number' || typeof b !== 'number') return (x - x0[j - 1] < x0[j] - x ? a : b) as number;
+    if (typeof a !== 'number' || typeof b !== 'number')
+      return (x - x0[j - 1] < x0[j] - x ? a : b) as number;
     const t = (x - x0[j - 1]) / (x0[j] - x0[j - 1]);
     return a + t * (b - a);
   });
@@ -403,7 +536,8 @@ export function resample(values: unknown[], size: number, from?: number[], to?: 
 // A property of a parameter of another size: its lists (of values, of
 // free elements, or its '*' lists) resampled; one of a scalar, its first
 function resized(property: unknown, size: number, from?: number[], to?: number[]): unknown {
-  const fit = (list: unknown[]) => (size === 1 ? list[0] : list.length === size ? list : resampleAny(list, size, from, to));
+  const fit = (list: unknown[]) =>
+    size === 1 ? list[0] : list.length === size ? list : resampleAny(list, size, from, to);
   if (Array.isArray(property)) return fit(property);
   if (isObject(property)) {
     const copy: Options = {};
@@ -439,14 +573,23 @@ export type OwnerMap = (owner: Path) => Path | null;
 // for an error in the others: those of the parts made, and those of the
 // others as they were before (of the options they moved to since, if they
 // are still there), in the order they were
-export function withPartsBefore(before: Param[], made: Param[], moved: OwnerMap | null, options: Options): Param[] {
+export function withPartsBefore(
+  before: Param[],
+  made: Param[],
+  moved: OwnerMap | null,
+  options: Options,
+): Param[] {
   // (a part: a component, a mass, or an option of the galaxy)
   const part = (owner: Path) => owner.slice(0, typeof owner[1] === 'number' ? 2 : 1);
   const partKey = (p: Param) => ownerKey(part(p.owner));
   const known = new Set(made.map(partKey));
   const kept = before
     .map((p) => ({ ...p, owner: moved ? moved(p.owner) : p.owner }))
-    .filter((p): p is Param => p.owner !== null && (known.has(ownerKey(part(p.owner))) || getAt(options, part(p.owner)) !== undefined));
+    .filter(
+      (p): p is Param =>
+        p.owner !== null &&
+        (known.has(ownerKey(part(p.owner))) || getAt(options, part(p.owner)) !== undefined),
+    );
   const keys = [...new Set([...kept, ...made].map(partKey))];
   return keys.flatMap((key) => (known.has(key) ? made : kept).filter((p) => partKey(p) === key));
 }
@@ -489,7 +632,8 @@ export function transition(
       const names = new Set(news.map((p) => p.name));
       olds.forEach((p, i) => {
         if (names.has(p.name)) renames.set(p.name, known.get(p.name)!);
-        else if (olds.length === news.length && !olds.some((o) => names.has(o.name))) renames.set(p.name, news[i]);
+        else if (olds.length === news.length && !olds.some((o) => names.has(o.name)))
+          renames.set(p.name, news[i]);
       });
     }
   }
@@ -510,17 +654,30 @@ export function transition(
     let target: Param | undefined;
     if (moved) {
       const owner = moved(old.owner);
-      target = owner === null ? undefined : (renames.get(name) ?? (ownerKey(owner) === ownerKey(old.owner) ? known.get(name) : undefined));
+      target =
+        owner === null
+          ? undefined
+          : (renames.get(name) ??
+            (ownerKey(owner) === ownerKey(old.owner) ? known.get(name) : undefined));
     } else target = known.get(name);
     if (target === undefined) continue;
     const newKey = target.name + key.slice(name.length);
     let next = value;
     if (target.size !== old.size) {
-      const component = typeof target.owner[1] === 'number' && target.owner[0] === 'components' ? target.owner[1] : null;
-      const oldComponent = typeof old.owner[1] === 'number' && old.owner[0] === 'components' ? old.owner[1] : null;
+      const component =
+        typeof target.owner[1] === 'number' && target.owner[0] === 'components'
+          ? target.owner[1]
+          : null;
+      const oldComponent =
+        typeof old.owner[1] === 'number' && old.owner[0] === 'components' ? old.owner[1] : null;
       const from = oldComponent === null ? undefined : radii.before(oldComponent);
       const to = component === null ? undefined : radii.after(component);
-      next = resized(value, target.size, from?.length === old.size ? from : undefined, to?.length === target.size ? to : undefined);
+      next = resized(
+        value,
+        target.size,
+        from?.length === old.size ? from : undefined,
+        to?.length === target.size ? to : undefined,
+      );
     }
     result[newKey] = next;
   }

@@ -10,9 +10,19 @@ async function askedAfter(ms: number): Promise<number> {
   const client = new QueryClient();
   const stop = renewCubes(client);
   const make = vi.fn(async () => ({ arrays: [{ path: '@render/1' }] }));
-  const unsubscribe = new QueryObserver(client, { queryKey: ['observed'], queryFn: make, staleTime: Infinity }).subscribe(() => undefined);
+  const unsubscribe = new QueryObserver(client, {
+    queryKey: ['observed'],
+    queryFn: make,
+    staleTime: Infinity,
+  }).subscribe(() => undefined);
   await vi.advanceTimersByTimeAsync(ms);
-  await client.fetchQuery({ queryKey: ['channel', '@render/1', 3], retry: false, queryFn: () => Promise.reject(new Gone('gone')) }).catch(() => undefined);
+  await client
+    .fetchQuery({
+      queryKey: ['channel', '@render/1', 3],
+      retry: false,
+      queryFn: () => Promise.reject(new Gone('gone')),
+    })
+    .catch(() => undefined);
   await vi.advanceTimersByTimeAsync(10);
   stop();
   unsubscribe();

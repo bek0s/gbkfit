@@ -16,13 +16,26 @@ import { isValid, rangeText, settled, snap } from './values';
 // it, as what it is of changes (of, e.g. the limits typed), or as asked
 // (again, e.g. a value typed); kept for something else, if asked (keepFor,
 // e.g. the limits as they are dragged)
-export function useSpan(value: number, find: () => [number, number], of: string): { span: [number, number]; again: () => void; keepFor: (of: string) => void } {
-  const [kept, setKept] = useState<{ span: [number, number]; of: string; value: number } | null>(null);
+export function useSpan(
+  value: number,
+  find: () => [number, number],
+  of: string,
+): { span: [number, number]; again: () => void; keepFor: (of: string) => void } {
+  const [kept, setKept] = useState<{ span: [number, number]; of: string; value: number } | null>(
+    null,
+  );
   // (one found for a value that the parameter cannot take does not hold it)
-  const holds = kept !== null && kept.of === of && (value === kept.value || (value >= kept.span[0] && value <= kept.span[1]));
+  const holds =
+    kept !== null &&
+    kept.of === of &&
+    (value === kept.value || (value >= kept.span[0] && value <= kept.span[1]));
   const span = holds ? kept.span : find();
   if (!holds) setKept({ span, of, value });
-  return { span, again: () => setKept(null), keepFor: (next) => setKept({ span, of: next, value }) };
+  return {
+    span,
+    again: () => setKept(null),
+    keepFor: (next) => setKept({ span, of: next, value }),
+  };
 }
 
 // The place of a value on a span, a fraction of it
@@ -71,8 +84,20 @@ export function ParamRow({
       unit={unitText(param.unit)}
       sub={note}
       current={current}
-      box={<NumberInput value={value} label={name} valid={(v) => isValid(v, param)} allowed={rangeText(param.range)} onChange={set} onText={onText} onDone={again} />}
-      beside={<Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
+      box={
+        <NumberInput
+          value={value}
+          label={name}
+          valid={(v) => isValid(v, param)}
+          allowed={rangeText(param.range)}
+          onChange={set}
+          onText={onText}
+          onDone={again}
+        />
+      }
+      beside={
+        <Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+      }
     />
   );
 }

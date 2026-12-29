@@ -15,7 +15,12 @@ export interface Part {
 // of a disk of the mass, by its surface or its heights)
 function followedOf(item: Options): string | null {
   for (const where of [item, item.surface, item.vertical]) {
-    if (typeof where === 'object' && where !== null && typeof (where as Options).component === 'string') return (where as Options).component as string;
+    if (
+      typeof where === 'object' &&
+      where !== null &&
+      typeof (where as Options).component === 'string'
+    )
+      return (where as Options).component as string;
   }
   return null;
 }
@@ -25,7 +30,10 @@ function followedOf(item: Options): string | null {
 // mass, that of the component it follows, else the colours after those of
 // the components, in turn
 export function partsOf(galaxy: Options): { components: Part[]; mass: Part[] } {
-  const components = componentsOf(galaxy).map((component, i) => ({ name: componentName(component, i), colour: pieceColour(i) }));
+  const components = componentsOf(galaxy).map((component, i) => ({
+    name: componentName(component, i),
+    colour: pieceColour(i),
+  }));
   let next = components.length;
   const mass = asList(galaxy.mass).map((item) => ({
     name: String(item.name ?? ''),

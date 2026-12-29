@@ -15,7 +15,11 @@ interface RegionStats {
 }
 
 // (values: ny by nx, the row y = 0 first; none if no pixel has a value)
-export function regionStats(values: ArrayLike<number>, nx: number, [x0, x1, y0, y1]: Region): RegionStats | null {
+export function regionStats(
+  values: ArrayLike<number>,
+  nx: number,
+  [x0, x1, y0, y1]: Region,
+): RegionStats | null {
   const found: number[] = [];
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
@@ -27,10 +31,20 @@ export function regionStats(values: ArrayLike<number>, nx: number, [x0, x1, y0, 
   found.sort((a, b) => a - b);
   const sum = found.reduce((total, value) => total + value, 0);
   const mean = sum / found.length;
-  const scatter = Math.sqrt(found.reduce((total, value) => total + (value - mean) ** 2, 0) / found.length);
+  const scatter = Math.sqrt(
+    found.reduce((total, value) => total + (value - mean) ** 2, 0) / found.length,
+  );
   const half = found.length >> 1;
   const median = found.length % 2 ? found[half] : (found[half - 1] + found[half]) / 2;
-  return { count: found.length, sum, mean, median, scatter, min: found[0], max: found[found.length - 1] };
+  return {
+    count: found.length,
+    sum,
+    mean,
+    median,
+    scatter,
+    min: found[0],
+    max: found[found.length - 1],
+  };
 }
 
 // (of a region of so many pixels: how many have a value, if not all)

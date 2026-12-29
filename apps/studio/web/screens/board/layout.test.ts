@@ -7,15 +7,28 @@ const ONE: Slot[] = [
   { kind: 'residual', model: 0 },
 ];
 const PART: Slot[] = [ONE[0], { kind: 'model', model: 1 }, ONE[1], ONE[2]];
-const TWO: Slot[] = [ONE[0], ONE[1], { kind: 'model', model: 1 }, ONE[2], { kind: 'residual', model: 1 }];
+const TWO: Slot[] = [
+  ONE[0],
+  ONE[1],
+  { kind: 'model', model: 1 },
+  ONE[2],
+  { kind: 'residual', model: 1 },
+];
 
-const at = (cells: { row: number; column: number }[]) => cells.map(({ row, column }) => `${row},${column}`);
+const at = (cells: { row: number; column: number }[]) =>
+  cells.map(({ row, column }) => `${row},${column}`);
 
 describe('the places of the pictures of a board', () => {
   it('has those of one model in a row, the spectrum under them', () => {
     const { places, bar, residualBar, spectrum, alone } = arranged(ONE, false, true);
     expect(at(places)).toEqual(['1,1', '1,2', '1,3']);
-    expect([bar.span, residualBar?.column, spectrum.row, spectrum.span, alone]).toEqual([2, 3, 3, 3, true]);
+    expect([bar.span, residualBar?.column, spectrum.row, spectrum.span, alone]).toEqual([
+      2,
+      3,
+      3,
+      3,
+      true,
+    ]);
   });
 
   it('has them two to a row in a narrow room, the spectrum beside the last', () => {
@@ -28,7 +41,12 @@ describe('the places of the pictures of a board', () => {
   it('has the bar of a model beside that of its residuals, where they share a row', () => {
     const { places, bar, residualBar, spectrum } = arranged(PART, false, false);
     expect(at(places)).toEqual(['1,1', '1,2', '3,1', '3,2']);
-    expect([at([bar, residualBar!]), bar.span, spectrum.row, spectrum.span]).toEqual([['4,1', '4,2'], 1, 5, 2]);
+    expect([at([bar, residualBar!]), bar.span, spectrum.row, spectrum.span]).toEqual([
+      ['4,1', '4,2'],
+      1,
+      5,
+      2,
+    ]);
   });
 
   it('has the residuals of several models under them', () => {
@@ -62,7 +80,13 @@ describe('the size of the maps', () => {
   });
 
   it('is not small for several models, which then do not all fit in the room', () => {
-    const slots: Slot[] = [ONE[0], ...[0, 1, 2].flatMap((model): Slot[] => [{ kind: 'model', model }, { kind: 'residual', model }])];
+    const slots: Slot[] = [
+      ONE[0],
+      ...[0, 1, 2].flatMap((model): Slot[] => [
+        { kind: 'model', model },
+        { kind: 'residual', model },
+      ]),
+    ];
     expect(sideOf({ width: 440, height: 700 }, slots, true)).toEqual({ side: 194, wide: false });
     expect(sideOf({ width: 890, height: 700 }, slots, true).wide).toBe(true);
   });

@@ -17,11 +17,38 @@
 // place of the slider. One solved from the data (a flux scale) says so, and
 // opened, its prior.
 import type { ReactNode } from 'react';
-import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, priorFits, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
+import {
+  elementsOf,
+  freeOption,
+  limitedSpan,
+  limitsOf,
+  naturalSpan,
+  priorFits,
+  propertyOf,
+  SEVERAL,
+  withFreedom,
+  withFreeOption,
+  withValue,
+  withValues,
+  type Element,
+  type Param,
+  type Setting,
+} from '../../components/params';
 import { ExpressionBox, placeIn, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
 import { readable, significant } from '../../components/format';
-import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
+import {
+  isObject,
+  memberOf,
+  optionAbout,
+  optionTitle,
+  propertiesOf,
+  titleOf,
+  typesOf,
+  type Defs,
+  type Options,
+  type Path,
+} from '../../components/schema';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
 import { isValid } from '../../components/values';
@@ -69,7 +96,21 @@ interface FitRowProps {
 }
 
 export function FitRow(props: FitRowProps) {
-  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet, onTie, isTying, onTying } = props;
+  const {
+    param,
+    setting,
+    property,
+    path,
+    radii,
+    open,
+    onOpen,
+    current,
+    onFree,
+    onSet,
+    onTie,
+    isTying,
+    onTying,
+  } = props;
   const free = setting.kind === 'free';
   const badValue = useProblemsAt(free ? [...path, 'value'] : path, true) === 'error';
   const name = param.title ?? param.name;
@@ -83,7 +124,10 @@ export function FitRow(props: FitRowProps) {
       data-current={current || undefined}
       data-line={several ? 0 : undefined}
       onClick={(event) => {
-        if (!(event.target as HTMLElement).closest('input, button, .sh-track, .fit-param-name, .vt')) onOpen();
+        if (
+          !(event.target as HTMLElement).closest('input, button, .sh-track, .fit-param-name, .vt')
+        )
+          onOpen();
       }}
     >
       <div className="fit-param-title">
@@ -110,16 +154,31 @@ export function FitRow(props: FitRowProps) {
           onDone={() => isTying && onTying(false)}
         />
       ) : !('values' in setting) ? (
-        <span className="fit-param-set" title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}>
+        <span
+          className="fit-param-set"
+          title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}
+        >
           {settingText(setting)}
         </span>
       ) : (
         <>
           <NumberInput
-            value={property !== undefined && setting.values.every((v) => v === setting.values[0]) ? setting.values[0] : undefined}
+            value={
+              property !== undefined && setting.values.every((v) => v === setting.values[0])
+                ? setting.values[0]
+                : undefined
+            }
             label={several ? `${name}: every value` : name}
-            placeholder={setting.values.length > 1 ? endsText(setting.values) : unsetText(param, property, badValue)}
-            title={several ? `Sets all ${param.size} values at once: open the row for each\n${PASTE_NOTE}` : undefined}
+            placeholder={
+              setting.values.length > 1
+                ? endsText(setting.values)
+                : unsetText(param, property, badValue)
+            }
+            title={
+              several
+                ? `Sets all ${param.size} values at once: open the row for each\n${PASTE_NOTE}`
+                : undefined
+            }
             chars={CHARS.value}
             settled={several}
             bad={badValue}
@@ -128,7 +187,11 @@ export function FitRow(props: FitRowProps) {
           />
           <LimitBox {...props} end="min" />
           <LimitBox {...props} end="max" />
-          <FreeBox name={name} free={!free ? false : setting.held ? 'mixed' : true} onFree={onFree} />
+          <FreeBox
+            name={name}
+            free={!free ? false : setting.held ? 'mixed' : true}
+            onFree={onFree}
+          />
           {free && <LimitLine {...props} values={setting.values} />}
         </>
       )}
@@ -137,7 +200,9 @@ export function FitRow(props: FitRowProps) {
           <span className="fit-param-name" title="Its name in the files">
             {param.name}
           </span>
-          {!several && 'values' in setting && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
+          {!several && 'values' in setting && setting.values.length > 0 && (
+            <LimitTrack {...props} value={setting.values[0]} free={free} />
+          )}
           {several && 'values' in setting && <EachValue {...props} />}
           {'values' in setting && <FreeLines {...props} free={free} />}
           {setting.kind === 'solved' && <SolvePrior solve={setting.solve} defs={props.defs} />}
@@ -150,7 +215,11 @@ export function FitRow(props: FitRowProps) {
   );
   if (!several) return row;
   return (
-    <PasteColumns size={param.size} radii={radii} onPaste={(column, pasted) => paste(props, COLUMNS[column], pasted)}>
+    <PasteColumns
+      size={param.size}
+      radii={radii}
+      onPaste={(column, pasted) => paste(props, COLUMNS[column], pasted)}
+    >
       {row}
     </PasteColumns>
   );
@@ -161,15 +230,27 @@ const COLUMNS = ['value', 'min', 'max'] as const;
 
 // A column pasted (see PasteColumns): the values, or the limits of the
 // free ones
-function paste({ param, property, onSet }: FitRowProps, key: (typeof COLUMNS)[number], pasted: (number | undefined)[]): string | null {
+function paste(
+  { param, property, onSet }: FitRowProps,
+  key: (typeof COLUMNS)[number],
+  pasted: (number | undefined)[],
+): string | null {
   const elements = elementsOf(property, param);
   if (elements === null) return null;
-  if (key !== 'value' && elements.some((element, i) => pasted[i] !== undefined && !isObject(element))) return `Some of them are fixed: they have no ${key}`;
+  if (
+    key !== 'value' &&
+    elements.some((element, i) => pasted[i] !== undefined && !isObject(element))
+  )
+    return `Some of them are fixed: they have no ${key}`;
   onSet(
     propertyOf(
       elements.map((element, i) => {
         const number = pasted[i];
-        return number === undefined ? element : key === 'value' ? withValue(element, number) : { ...(element as Options), [key]: number };
+        return number === undefined
+          ? element
+          : key === 'value'
+            ? withValue(element, number)
+            : { ...(element as Options), [key]: number };
       }),
     ),
   );
@@ -182,7 +263,11 @@ function paste({ param, property, onSet }: FitRowProps, key: (typeof COLUMNS)[nu
 function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
   const elements = elementsOf(property, param);
   const badFixed = useProblemsAt(path, true) === 'error';
-  const bad = { value: useProblemsAt([...path, 'value']) === 'error', min: useProblemsAt([...path, 'min']) === 'error', max: useProblemsAt([...path, 'max']) === 'error' };
+  const bad = {
+    value: useProblemsAt([...path, 'value']) === 'error',
+    min: useProblemsAt([...path, 'min']) === 'error',
+    max: useProblemsAt([...path, 'max']) === 'error',
+  };
   if (elements === null) return null;
   const set = (i: number, element: Element) => onSet(propertyOf(elements.with(i, element)));
   return (
@@ -192,19 +277,46 @@ function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
       cells={(i) => {
         const element = elements[i];
         const name = `${param.title ?? param.name} ${radii ? `at ${significant(radii[i], 4)}″` : i + 1}`;
-        const value = property === undefined ? undefined : isObject(element) ? (numberOf(element.value) ?? undefined) : element;
-        const wrong = isObject(element) ? (bad.value && refused(param, element, 'value')) : badFixed && !isValid(element, param);
+        const value =
+          property === undefined
+            ? undefined
+            : isObject(element)
+              ? (numberOf(element.value) ?? undefined)
+              : element;
+        const wrong = isObject(element)
+          ? bad.value && refused(param, element, 'value')
+          : badFixed && !isValid(element, param);
         return (
           <>
-            <NumberInput value={value} label={name} placeholder={unsetText(param, property, wrong)} chars={CHARS.value} settled bad={wrong} onChange={(v) => set(i, withValue(element, v))} />
+            <NumberInput
+              value={value}
+              label={name}
+              placeholder={unsetText(param, property, wrong)}
+              chars={CHARS.value}
+              settled
+              bad={wrong}
+              onChange={(v) => set(i, withValue(element, v))}
+            />
             {(['min', 'max'] as const).map((end) =>
               isObject(element) ? (
-                <LimitInput key={end} param={param} own={element[end]} name={name} end={end} bad={bad[end] && refused(param, element, end)} onChange={(v) => set(i, withFreeOption(element, end, v) as Element)} />
+                <LimitInput
+                  key={end}
+                  param={param}
+                  own={element[end]}
+                  name={name}
+                  end={end}
+                  bad={bad[end] && refused(param, element, end)}
+                  onChange={(v) => set(i, withFreeOption(element, end, v) as Element)}
+                />
               ) : (
                 <span key={end} />
               ),
             )}
-            <FreeBox name={name} free={isObject(element)} onFree={(free) => onSet(withFreedom(property, param, free, i))} />
+            <FreeBox
+              name={name}
+              free={isObject(element)}
+              onFree={(free) => onSet(withFreedom(property, param, free, i))}
+            />
           </>
         );
       }}
@@ -218,14 +330,33 @@ function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
 function refused(param: Param, element: Options, key: (typeof COLUMNS)[number]): boolean {
   const [min, max] = limitsOf(param, [numberOf(element.min), numberOf(element.max)]);
   const value = numberOf(element.value);
-  if (key === 'value') return value === null || !isValid(value, param) || value < (min ?? value) || value > (max ?? value);
+  if (key === 'value')
+    return (
+      value === null || !isValid(value, param) || value < (min ?? value) || value > (max ?? value)
+    );
   return (key === 'min' ? min : max) === null || (min !== null && max !== null && min >= max);
 }
 
 // Whether the fit frees a parameter, or a value of it (some of them: mixed)
-function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'; onFree: (free: boolean) => void }) {
+function FreeBox({
+  name,
+  free,
+  onFree,
+}: {
+  name: string;
+  free: boolean | 'mixed';
+  onFree: (free: boolean) => void;
+}) {
   return (
-    <button type="button" className="fit-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={free === 'mixed' ? 'Free them all (F)' : 'Free or fix (F)'} onClick={() => onFree(free !== true)}>
+    <button
+      type="button"
+      className="fit-free"
+      role="checkbox"
+      aria-checked={free}
+      aria-label={`${name}: free in the fit`}
+      title={free === 'mixed' ? 'Free them all (F)' : 'Free or fix (F)'}
+      onClick={() => onFree(free !== true)}
+    >
       <svg viewBox="0 0 12 12" aria-hidden="true">
         <path d={free === 'mixed' ? 'M2.5 6h7' : 'M2.5 6.5 5 9l4.5-6'} />
       </svg>
@@ -237,13 +368,19 @@ function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'
 function endsText(values: number[]): string {
   if (values.length === 0) return 'none';
   const [first, last] = [values[0], values[values.length - 1]];
-  return values.every((v) => v === first) ? readable(first, 4) : `${readable(first, 3)}…${readable(last, 3)}`;
+  return values.every((v) => v === first)
+    ? readable(first, 4)
+    : `${readable(first, 3)}…${readable(last, 3)}`;
 }
 
 // What a box says of a value that is not set: the default of its
 // parameter, which the library does not take by itself, or none
 function unsetText(param: Param, property: unknown, bad: boolean): string {
-  return bad ? 'needed' : property === undefined && param.default !== null ? String(param.default) : 'none';
+  return bad
+    ? 'needed'
+    : property === undefined && param.default !== null
+      ? String(param.default)
+      : 'none';
 }
 
 // What a setting gives a parameter, as text
@@ -258,35 +395,88 @@ function numberOf(value: unknown): number | null {
 }
 
 // Its limits in the fit, those of its description where it has none
-function limits({ param, property }: Pick<FitRowProps, 'param' | 'property'>): [number | null, number | null] {
-  return limitsOf(param, [numberOf(freeOption(property, 'min')), numberOf(freeOption(property, 'max'))]);
+function limits({
+  param,
+  property,
+}: Pick<FitRowProps, 'param' | 'property'>): [number | null, number | null] {
+  return limitsOf(param, [
+    numberOf(freeOption(property, 'min')),
+    numberOf(freeOption(property, 'max')),
+  ]);
 }
 
 // The min or the max of a free parameter (of several values: of all the
 // free ones); the room of it, of a fixed one
-function LimitBox({ param, setting, property, path, end, onSet }: FitRowProps & { end: 'min' | 'max' }) {
+function LimitBox({
+  param,
+  setting,
+  property,
+  path,
+  end,
+  onSet,
+}: FitRowProps & { end: 'min' | 'max' }) {
   const bad = useProblemsAt([...path, end]) === 'error';
   if (setting.kind !== 'free') return <span />;
-  return <LimitInput param={param} own={freeOption(property, end)} name={param.title ?? param.name} end={end} bad={bad} onChange={(v) => onSet(withFreeOption(property, end, v))} />;
+  return (
+    <LimitInput
+      param={param}
+      own={freeOption(property, end)}
+      name={param.title ?? param.name}
+      end={end}
+      bad={bad}
+      onChange={(v) => onSet(withFreeOption(property, end, v))}
+    />
+  );
 }
 
 // Where the value is between its limits (of several: each)
 function LimitLine({ param, property, values }: FitRowProps & { values: number[] }) {
   const [min, max] = limits({ param, property });
-  return <span className="fit-line">{min !== null && max !== null && max > min && values.map((value, i) => <i key={i} style={{ left: `${limitPlace([min, max], value)}%` }} />)}</span>;
+  return (
+    <span className="fit-line">
+      {min !== null &&
+        max !== null &&
+        max > min &&
+        values.map((value, i) => (
+          <i key={i} style={{ left: `${limitPlace([min, max], value)}%` }} />
+        ))}
+    </span>
+  );
 }
 
 // A min or a max, typed, or cleared (then that of the description of its
 // parameter, if any)
-function LimitInput({ param, own, name, end, bad, onChange }: { param: Param; own: unknown; name: string; end: 'min' | 'max'; bad: boolean; onChange: (value: number | undefined) => void }) {
+function LimitInput({
+  param,
+  own,
+  name,
+  end,
+  bad,
+  onChange,
+}: {
+  param: Param;
+  own: unknown;
+  name: string;
+  end: 'min' | 'max';
+  bad: boolean;
+  onChange: (value: number | undefined) => void;
+}) {
   const given = limitsOf(param, [null, null])[end === 'min' ? 0 : 1];
   return (
     <NumberInput
       className={`fit-${end}`}
       value={numberOf(own) ?? undefined}
       label={`${end === 'min' ? 'Min' : 'Max'} of ${name}`}
-      placeholder={own === SEVERAL ? SEVERAL : given !== null ? String(given) : bad ? 'needed' : 'none'}
-      title={own === undefined && !bad ? (given !== null ? `The ${end} of its description: type another to change it` : `No ${end}: type one to set it`) : undefined}
+      placeholder={
+        own === SEVERAL ? SEVERAL : given !== null ? String(given) : bad ? 'needed' : 'none'
+      }
+      title={
+        own === undefined && !bad
+          ? given !== null
+            ? `The ${end} of its description: type another to change it`
+            : `No ${end}: type one to set it`
+          : undefined
+      }
       chars={CHARS.limit}
       settled
       bad={bad}
@@ -307,7 +497,11 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
   const bad = useProblemsAt([...path, 'value']) === 'error';
   // (found again as a limit is typed: not as its wall is dragged)
   const of = (limits: [number | null, number | null]) => (free ? limits.join() : 'fixed');
-  const { span, keepFor } = useSpan(value, () => (free ? limitedSpan(param, value, [min, max], field) : naturalSpan(param, value, field)), of([min, max]));
+  const { span, keepFor } = useSpan(
+    value,
+    () => (free ? limitedSpan(param, value, [min, max], field) : naturalSpan(param, value, field)),
+    of([min, max]),
+  );
   const drag = (v: number) => {
     const kept = Math.min(Math.max(v, min ?? v), max ?? v);
     if (isValid(kept, param)) onSet(withValues(property, param, [kept]));
@@ -320,9 +514,37 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
   };
   return (
     <div className="fit-slide" data-free={free || undefined} data-bad={bad || undefined}>
-      <Track at={placeIn(span, value)} label={param.title ?? param.name} onAt={(at) => drag(valueIn(span, at))}>
-        {free && <div className="fit-zone" style={{ left: min === null ? 0 : trackPlace(placeIn(span, min)), right: max === null ? 0 : trackPlace(1 - placeIn(span, max)) }} />}
-        {([['min', min], ['max', max]] as const).map(([end, limit]) => limit !== null && <div key={end} className="fit-wall" title={`Drag the ${end}`} style={{ left: trackPlace(placeIn(span, limit)) }} {...dragsAlong((at) => dragWall(end, valueIn(span, at)))} />)}
+      <Track
+        at={placeIn(span, value)}
+        label={param.title ?? param.name}
+        onAt={(at) => drag(valueIn(span, at))}
+      >
+        {free && (
+          <div
+            className="fit-zone"
+            style={{
+              left: min === null ? 0 : trackPlace(placeIn(span, min)),
+              right: max === null ? 0 : trackPlace(1 - placeIn(span, max)),
+            }}
+          />
+        )}
+        {(
+          [
+            ['min', min],
+            ['max', max],
+          ] as const
+        ).map(
+          ([end, limit]) =>
+            limit !== null && (
+              <div
+                key={end}
+                className="fit-wall"
+                title={`Drag the ${end}`}
+                style={{ left: trackPlace(placeIn(span, limit)) }}
+                {...dragsAlong((at) => dragWall(end, valueIn(span, at)))}
+              />
+            ),
+        )}
       </Track>
     </div>
   );
@@ -331,7 +553,16 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
 // The other options of a free parameter, a line each (greyed, of a fixed
 // one): its prior, one of those that say something of it, and under it its
 // numbers; and the numbers that the fitter takes
-function FreeLines({ param, property, path, takes, defs, free, onSet, setting }: FitRowProps & { free: boolean }) {
+function FreeLines({
+  param,
+  property,
+  path,
+  takes,
+  defs,
+  free,
+  onSet,
+  setting,
+}: FitRowProps & { free: boolean }) {
   const name = param.title ?? param.name;
   const prior = freeOption(property, 'prior');
   const setPrior = (next: Options | undefined) => onSet(withFreeOption(property, 'prior', next));
@@ -341,9 +572,21 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
   const [min, max] = limits({ param, property });
   const value = 'values' in setting ? setting.values[0] : undefined;
   const known: Record<string, number | null | undefined> = { mean: value, min, max };
-  const started = (next: string): Options => ({ type: next, ...Object.fromEntries(numbersOf(defs, next).filter((key) => known[key] != null).map((key) => [key, known[key]])) });
+  const started = (next: string): Options => ({
+    type: next,
+    ...Object.fromEntries(
+      numbersOf(defs, next)
+        .filter((key) => known[key] != null)
+        .map((key) => [key, known[key]]),
+    ),
+  });
   const NONE = takes.samples ? 'Uniform' : 'None';
-  const none = { label: NONE, description: takes.samples ? 'From min to max' : undefined, current: prior === undefined, onClick: () => setPrior(undefined) };
+  const none = {
+    label: NONE,
+    description: takes.samples ? 'From min to max' : undefined,
+    current: prior === undefined,
+    onClick: () => setPrior(undefined),
+  };
   return (
     <div className="fit-param-more" data-off={!free || undefined}>
       <Line title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
@@ -356,8 +599,17 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
           entries={[
             none,
             ...typesOf(defs, 'prior')
-              .filter((choice) => choice.value === type || (numbersOf(defs, choice.value).length > 0 && priorFits(choice.value, param)))
-              .map((choice) => ({ label: choice.label, description: choice.description, current: choice.value === type, onClick: () => choice.value !== type && setPrior(started(choice.value)) })),
+              .filter(
+                (choice) =>
+                  choice.value === type ||
+                  (numbersOf(defs, choice.value).length > 0 && priorFits(choice.value, param)),
+              )
+              .map((choice) => ({
+                label: choice.label,
+                description: choice.description,
+                current: choice.value === type,
+                onClick: () => choice.value !== type && setPrior(started(choice.value)),
+              })),
           ]}
         />
       </Line>
@@ -376,7 +628,9 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
               value={prior[key]}
               disabled={!free}
               isInner
-              onChange={(v) => setPrior(v === undefined ? without(prior, key) : { ...prior, [key]: v })}
+              onChange={(v) =>
+                setPrior(v === undefined ? without(prior, key) : { ...prior, [key]: v })
+              }
             />
           );
         })}
@@ -402,7 +656,17 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
 // A line of what opens from a row: what it is (one of the option over it,
 // indented: isInner), and what it holds, in the columns of the value and
 // its limits
-function Line({ title, about, isInner = false, children }: { title: string; about?: string; isInner?: boolean; children: ReactNode }) {
+function Line({
+  title,
+  about,
+  isInner = false,
+  children,
+}: {
+  title: string;
+  about?: string;
+  isInner?: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
       <span className="fit-param-label" data-inner={isInner || undefined} title={about}>
@@ -415,7 +679,9 @@ function Line({ title, about, isInner = false, children }: { title: string; abou
 
 // A step of the differences, a fraction, in the unit of its parameter
 function stepText(step: unknown, { step_scale, unit }: FitRowProps['param']): string | null {
-  return typeof step === 'number' && step_scale !== null ? `= ${significant(step * step_scale, 3)}${unitText(unit) ? ` ${unitText(unit)}` : ''}` : null;
+  return typeof step === 'number' && step_scale !== null
+    ? `= ${significant(step * step_scale, 3)}${unitText(unit) ? ` ${unitText(unit)}` : ''}`
+    : null;
 }
 
 // The options of a type of prior, if each is a number (none: it is set in
@@ -432,7 +698,29 @@ function without(options: Options, key: string): Options {
 
 // A number of a free parameter (of its prior, or one that the fitter
 // takes), and what it comes to
-function OwnNumber({ path, title, about, unset, label, value, disabled, isInner, onChange, children }: { path: Path; title: string; about?: string; unset: string; label: string; value: unknown; disabled: boolean; isInner?: boolean; onChange: (value: number | undefined) => void; children?: ReactNode }) {
+function OwnNumber({
+  path,
+  title,
+  about,
+  unset,
+  label,
+  value,
+  disabled,
+  isInner,
+  onChange,
+  children,
+}: {
+  path: Path;
+  title: string;
+  about?: string;
+  unset: string;
+  label: string;
+  value: unknown;
+  disabled: boolean;
+  isInner?: boolean;
+  onChange: (value: number | undefined) => void;
+  children?: ReactNode;
+}) {
   const bad = useProblemsAt(path) === 'error';
   return (
     <Line title={title} about={about} isInner={isInner}>
@@ -453,7 +741,8 @@ function OwnNumber({ path, title, about, unset, label, value, disabled, isInner,
 }
 
 // What solved values are, to a fit
-const SOLVED_NOTE = 'Solved: each value comes from the data, by exact formulas at every step of the fit; not a free parameter';
+const SOLVED_NOTE =
+  'Solved: each value comes from the data, by exact formulas at every step of the fit; not a free parameter';
 
 // The prior of solved values, as the file has it
 function SolvePrior({ solve, defs }: { solve: Options; defs: Defs | undefined }) {
@@ -493,7 +782,10 @@ function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
   const group = ties.find(({ params }) => params.some((p) => p.name === tied));
   const other = group?.params.find((p) => p.name === tied);
   return (
-    <Line title="Tied to" about="It takes the value of another parameter, or of an expression, as the fit changes it">
+    <Line
+      title="Tied to"
+      about="It takes the value of another parameter, or of an expression, as the fit changes it"
+    >
       <ChoiceBox
         label={`What ${titled(param)} is tied to`}
         text={group && other ? `${titled(other)}, ${group.title}` : (tied ?? none)}
@@ -501,8 +793,19 @@ function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
         returnFocus={false}
         entries={[
           { label: none, current: tied === null, onClick: () => onTie(null) },
-          ...ties.flatMap(({ title, params }) => params.map((p) => ({ label: `${titled(p)}, ${title}`, description: p.name, current: p.name === tied, onClick: () => onTie(p.name) }))),
-          { label: 'An expression…', current: tied !== null && !other, onClick: () => onTying(true) },
+          ...ties.flatMap(({ title, params }) =>
+            params.map((p) => ({
+              label: `${titled(p)}, ${title}`,
+              description: p.name,
+              current: p.name === tied,
+              onClick: () => onTie(p.name),
+            })),
+          ),
+          {
+            label: 'An expression…',
+            current: tied !== null && !other,
+            onClick: () => onTying(true),
+          },
         ]}
       />
     </Line>
@@ -534,9 +837,18 @@ function PriorMark({ property, path, defs }: FitRowProps) {
   const prior = freeOption(property, 'prior');
   if (prior === undefined) return null;
   const { type, ...options }: Options = isObject(prior) ? prior : {};
-  const text = type === undefined ? 'Several priors' : `Prior: ${priorText(titleOf(defs, 'prior', String(type)), options)}`;
+  const text =
+    type === undefined
+      ? 'Several priors'
+      : `Prior: ${priorText(titleOf(defs, 'prior', String(type)), options)}`;
   return (
-    <svg className="fit-prior" data-bad={bad || undefined} viewBox="0 0 13 10" role="img" aria-label={text}>
+    <svg
+      className="fit-prior"
+      data-bad={bad || undefined}
+      viewBox="0 0 13 10"
+      role="img"
+      aria-label={text}
+    >
       <title>{text}</title>
       <path d="M1 9c3 0 3-8 5.5-8S9 9 12 9" />
     </svg>

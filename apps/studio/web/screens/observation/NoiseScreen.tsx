@@ -8,7 +8,13 @@
 // are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { usePartDescription } from '../../api/queries';
-import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import {
+  hasError,
+  ProblemField,
+  ProblemsProvider,
+  problemText,
+  type Problem,
+} from '../../components/Problems';
 import { retyped, typesOf, type Options } from '../../components/schema';
 import { Section } from '../../components/ui/section';
 import { ChoiceBox, Row } from '../../components/ui/rows';
@@ -34,9 +40,18 @@ export function NoiseScreen({ name }: { name: string }) {
   const described = usePartDescription(root, 'noise', settled);
   const problems: Problem[] = [
     ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
-    ...(described.error ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }] : []),
+    ...(described.error
+      ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }]
+      : []),
   ];
-  const ctx: RowsContext | null = defs ? { defs, project: root, blocks: edited.blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
+  const ctx: RowsContext | null = defs
+    ? {
+        defs,
+        project: root,
+        blocks: edited.blocks,
+        openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+      }
+    : null;
   if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
@@ -52,14 +67,30 @@ export function NoiseScreen({ name }: { name: string }) {
                 <Section id="noise-options" title="Noise model" note="in the unit of the data">
                   <ProblemField path={[]} label="Options">
                     <TypeRow ctx={ctx} value={options} onChange={edited.set} />
-                    <OwnRows ctx={ctx} family="noise" path={[]} value={options} onChange={edited.set} />
+                    <OwnRows
+                      ctx={ctx}
+                      family="noise"
+                      path={[]}
+                      value={options}
+                      onChange={edited.set}
+                    />
                   </ProblemField>
                 </Section>
                 <UsedBy path={edited.path} />
               </Sheet>
             }
             // (its options as they settle)
-            picture={<NoiseExample project={root} options={settled ?? options} canDraw={described.data === undefined || described.isPlaceholderData ? null : !hasError(problems)} />}
+            picture={
+              <NoiseExample
+                project={root}
+                options={settled ?? options}
+                canDraw={
+                  described.data === undefined || described.isPlaceholderData
+                    ? null
+                    : !hasError(problems)
+                }
+              />
+            }
           />
         )}
       </section>
@@ -69,14 +100,35 @@ export function NoiseScreen({ name }: { name: string }) {
 
 // Its kind, a choice of the noises of the library (the options of the new
 // one the library's start of it, those it shares with the old kept)
-function TypeRow({ ctx, value, onChange }: { ctx: RowsContext; value: Options; onChange: (value: Options) => void }) {
+function TypeRow({
+  ctx,
+  value,
+  onChange,
+}: {
+  ctx: RowsContext;
+  value: Options;
+  onChange: (value: Options) => void;
+}) {
   const types = typesOf(ctx.defs, 'noise');
   const type = types.find((t) => t.value === value.type);
   return (
     <ProblemField path={['type']} label="Kind">
       <Row
         title="Kind"
-        box={<ChoiceBox label="The kind of the noise" text={type?.label ?? String(value.type ?? 'none')} title={type?.description} entries={types.map((t) => ({ label: t.label, description: t.description, current: t.value === value.type, onClick: () => t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)) }))} />}
+        box={
+          <ChoiceBox
+            label="The kind of the noise"
+            text={type?.label ?? String(value.type ?? 'none')}
+            title={type?.description}
+            entries={types.map((t) => ({
+              label: t.label,
+              description: t.description,
+              current: t.value === value.type,
+              onClick: () =>
+                t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)),
+            }))}
+          />
+        }
       />
     </ProblemField>
   );

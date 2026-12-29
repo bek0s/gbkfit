@@ -7,7 +7,13 @@
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { RenderLabel, useComponentTypes, useGalaxyCurves, useGalaxyValuesCheck, useProject } from '../../api/queries';
+import {
+  RenderLabel,
+  useComponentTypes,
+  useGalaxyCurves,
+  useGalaxyValuesCheck,
+  useProject,
+} from '../../api/queries';
 import { ofWorkspace } from '../../api/workspace';
 import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
@@ -43,7 +49,10 @@ export function GalaxyScreen({ name }: { name: string }) {
 function GalaxyPage({ name }: { name: string }) {
   const { project } = useStudio();
   // (what sees it, remembered for it; the observations of the project)
-  const [seenBy, setSeenBy] = useRemembered<string | null>(ofWorkspace(`seen-by:${project}/${name}`), null);
+  const [seenBy, setSeenBy] = useRemembered<string | null>(
+    ofWorkspace(`seen-by:${project}/${name}`),
+    null,
+  );
   const observations = useProject(project).data?.pieces.observations ?? [];
   const draft = useGalaxyDraft(project ?? '.', name);
   const head = useBlockHead(project ?? '', 'galaxies', name);
@@ -51,7 +60,10 @@ function GalaxyPage({ name }: { name: string }) {
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
   // component); the component shown alone in the views)
-  const [unfolded, setUnfolded] = useRemembered<string[] | null>(ofWorkspace(`galaxy-pieces:${project}/${name}`), null);
+  const [unfolded, setUnfolded] = useRemembered<string[] | null>(
+    ofWorkspace(`galaxy-pieces:${project}/${name}`),
+    null,
+  );
   const [isolated, setIsolated] = useState<string | null>(null);
   // (the tab of the sheet: the model, or the list of the parameters)
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
@@ -68,10 +80,15 @@ function GalaxyPage({ name }: { name: string }) {
   const drawnParts = partsOf(drawn?.options ?? {});
   // (a galaxy is something to show with components or mass: of mass alone,
   // its curves, as a rotation curve is fitted)
-  const something = (galaxy: Options) => componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
-  const drawnProperties = useMemo(() => (drawn ? forRender(drawn.properties, drawn.params) : {}), [drawn]);
+  const something = (galaxy: Options) =>
+    componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
+  const drawnProperties = useMemo(
+    () => (drawn ? forRender(drawn.properties, drawn.params) : {}),
+    [drawn],
+  );
   // (what the picture shows; and the scales of its mass, at its values)
-  const pictured = drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
+  const pictured =
+    drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
   const masses = useGalaxyCurves(project ?? '.', pictured, drawnProperties).data?.masses ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
@@ -83,8 +100,13 @@ function GalaxyPage({ name }: { name: string }) {
   const ofValues = useGalaxyValuesCheck(project ?? '.', drawn?.options, settled).data;
   const problems = useMemo<Problem[]>(
     () => [
-      ...[...draft.problems, ...(ofValues ?? [])].map((p) => ({ ...p, message: problemText(p.message) })),
-      ...(draft.describeError ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }] : []),
+      ...[...draft.problems, ...(ofValues ?? [])].map((p) => ({
+        ...p,
+        message: problemText(p.message),
+      })),
+      ...(draft.describeError
+        ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }]
+        : []),
     ],
     [draft.problems, ofValues, draft.describeError],
   );
@@ -93,7 +115,9 @@ function GalaxyPage({ name }: { name: string }) {
 
   // The field of the view (half its width, arcsec), for the reach of the
   // sliders of lengths and positions
-  const radii = components.flatMap((c) => (typeof c.rmax === 'number' ? [c.rmax] : ringRadii(c.rnodes).slice(-1)));
+  const radii = components.flatMap((c) =>
+    typeof c.rmax === 'number' ? [c.rmax] : ringRadii(c.rnodes).slice(-1),
+  );
   const field = Math.max(...radii, 0) * MARGIN || 20;
 
   // (the rings of the component unfolded last, marked on the profiles)
@@ -103,30 +127,34 @@ function GalaxyPage({ name }: { name: string }) {
 
   return (
     <ProblemsProvider problems={problems}>
-    <section className="screen">
-      <ScreenHead title={head.title} saving={draft} menu={head.menu} />
-      {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-      {draft.error && !draft.loaded ? null : !draft.loaded ? (
-        <div className="gx-loading" aria-busy="true">
-          <div className="gx-map-wait" />
-        </div>
-      ) : (
-        <SheetLayout
-          sheet={
-            <Sheet
-              label="The galaxy"
-              head={
-                <Tabs
-                  label="Its options"
-                  items={[
-                    { value: 'model', label: 'Model' },
-                    { value: 'params', label: 'Parameters', count: draft.isReading ? undefined : draft.params.length },
-                  ]}
-                  value={tab}
-                  onChange={setTab}
-                />
-              }
-            >
+      <section className="screen">
+        <ScreenHead title={head.title} saving={draft} menu={head.menu} />
+        {draft.error && <p className="error screen-error">{draft.error.message}</p>}
+        {draft.error && !draft.loaded ? null : !draft.loaded ? (
+          <div className="gx-loading" aria-busy="true">
+            <div className="gx-map-wait" />
+          </div>
+        ) : (
+          <SheetLayout
+            sheet={
+              <Sheet
+                label="The galaxy"
+                head={
+                  <Tabs
+                    label="Its options"
+                    items={[
+                      { value: 'model', label: 'Model' },
+                      {
+                        value: 'params',
+                        label: 'Parameters',
+                        count: draft.isReading ? undefined : draft.params.length,
+                      },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                }
+              >
                 {tab === 'model' ? (
                   <Model
                     draft={draft}
@@ -142,31 +170,37 @@ function GalaxyPage({ name }: { name: string }) {
                     onIsolate={setIsolated}
                   />
                 ) : (
-                  <Params draft={draft} field={field} masses={masses} colours={colours} types={types} defs={draft.defs} />
+                  <Params
+                    draft={draft}
+                    field={field}
+                    masses={masses}
+                    colours={colours}
+                    types={types}
+                    defs={draft.defs}
+                  />
                 )}
-            </Sheet>
-          }
-          picture={
-            <Views
-              project={project}
-              seenBy={seenBy}
-              onSeenBy={setSeenBy}
-              observations={observations}
-              galaxy={pictured}
-              why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
-              properties={drawnProperties}
-              components={drawnParts.components}
-              mass={drawnParts.mass}
-              isolated={isolated}
-              onShowAll={() => setIsolated(null)}
-              kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
-              rings={rings}
-            />
-          }
-        />
-      )}
-    </section>
+              </Sheet>
+            }
+            picture={
+              <Views
+                project={project}
+                seenBy={seenBy}
+                onSeenBy={setSeenBy}
+                observations={observations}
+                galaxy={pictured}
+                why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
+                properties={drawnProperties}
+                components={drawnParts.components}
+                mass={drawnParts.mass}
+                isolated={isolated}
+                onShowAll={() => setIsolated(null)}
+                kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
+                rings={rings}
+              />
+            }
+          />
+        )}
+      </section>
     </ProblemsProvider>
   );
 }
-

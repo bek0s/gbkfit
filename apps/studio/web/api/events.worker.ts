@@ -33,7 +33,8 @@ function connect(): void {
     become((await isRefused()) ? 'refused' : 'disconnected');
     setTimeout(connect, RETRY);
   };
-  for (const type of EVENTS) source.addEventListener(type, (event) => tell({ type, data: event.data }));
+  for (const type of EVENTS)
+    source.addEventListener(type, (event) => tell({ type, data: event.data }));
 }
 
 // Whether the server answers, but not to the token (an EventSource does

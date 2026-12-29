@@ -7,10 +7,26 @@
 // problems) is of the lens as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
+import {
+  useBlockPath,
+  useLensDescription,
+  usePiece,
+  useProject,
+  useSchema,
+} from '../../api/queries';
 import type { Problem } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/schema';
-import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
+import {
+  BlockRow,
+  BlockTable,
+  NoValue,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { pieceName, piecesOf } from './options';
 
@@ -30,15 +46,34 @@ export function LensesOverview() {
   if (project === null) return null;
   return (
     <section className="screen">
-      <BlockTable id="lenses" columns={COLUMNS} names={info?.pieces.lenses ?? []} none="No lenses yet">
-        {(row) => <LensRow project={project} defs={defs} modified={info?.modified.lenses?.[row.name] ?? null} {...row} />}
+      <BlockTable
+        id="lenses"
+        columns={COLUMNS}
+        names={info?.pieces.lenses ?? []}
+        none="No lenses yet"
+      >
+        {(row) => (
+          <LensRow
+            project={project}
+            defs={defs}
+            modified={info?.modified.lenses?.[row.name] ?? null}
+            {...row}
+          />
+        )}
       </BlockTable>
     </section>
   );
 }
 
 // (modified: when its file last changed, ISO 8601; null: not known)
-function LensRow({ project, name, defs, modified, focus, onValues }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
+function LensRow({
+  project,
+  name,
+  defs,
+  modified,
+  focus,
+  onValues,
+}: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'lenses', name)).data;
   const options = isObject(piece) ? piece : undefined;
   const description = useLensDescription(project, options);
@@ -55,7 +90,14 @@ function LensRow({ project, name, defs, modified, focus, onValues }: { project: 
   const time = timeOf(modified);
   const kindsText = kinds.join(', ') || null;
   const row = useMemo<RowValues>(
-    () => ({ name, pieces: kindsText, redshift, source, parameters: params?.length ?? null, modified: time }),
+    () => ({
+      name,
+      pieces: kindsText,
+      redshift,
+      source,
+      parameters: params?.length ?? null,
+      modified: time,
+    }),
     [name, kindsText, redshift, source, params?.length, time],
   );
   useReportRow(name, row, onValues);

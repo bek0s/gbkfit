@@ -39,7 +39,12 @@ interface Edits<T> {
 }
 
 export function useEdits<T>(saved: T | undefined): Edits<T> {
-  const [history, setHistory] = useState<History<T>>({ past: [], present: null, future: [], completed: null });
+  const [history, setHistory] = useState<History<T>>({
+    past: [],
+    present: null,
+    future: [],
+    completed: null,
+  });
   // (the value as saved, for the states kept; when the last change was)
   const savedRef = useRef(saved);
   savedRef.current = saved;
@@ -50,11 +55,18 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
     last.current = now;
     setHistory((history) => {
       const { past, present } = history;
-      const value = typeof next === 'function' ? (next as (current: T | null) => T | null)(present) : next;
+      const value =
+        typeof next === 'function' ? (next as (current: T | null) => T | null)(present) : next;
       if (value === present) return history;
       const shown = present ?? savedRef.current;
-      if (merge && value !== null && present !== null && past.length > 0) return { ...history, present: value, future: [] };
-      return { ...history, past: shown === undefined ? past : [...past, shown].slice(-STEPS), present: value, future: [] };
+      if (merge && value !== null && present !== null && past.length > 0)
+        return { ...history, present: value, future: [] };
+      return {
+        ...history,
+        past: shown === undefined ? past : [...past, shown].slice(-STEPS),
+        present: value,
+        future: [],
+      };
     });
   }, []);
   const complete = useCallback((change: (shown: T) => T) => {
@@ -68,7 +80,11 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
   }, []);
   const settle = useCallback((saved: T) => {
     last.current = 0;
-    setHistory((history) => ({ ...history, present: history.present === saved ? null : history.present, completed: null }));
+    setHistory((history) => ({
+      ...history,
+      present: history.present === saved ? null : history.present,
+      completed: null,
+    }));
   }, []);
   const undo = useCallback(() => {
     last.current = 0;
@@ -76,7 +92,12 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
       const { past, present, future } = history;
       const shown = present ?? savedRef.current;
       if (past.length === 0 || shown === undefined) return history;
-      return { ...history, past: past.slice(0, -1), present: past[past.length - 1], future: [shown, ...future] };
+      return {
+        ...history,
+        past: past.slice(0, -1),
+        present: past[past.length - 1],
+        future: [shown, ...future],
+      };
     });
   }, []);
   const redo = useCallback(() => {
@@ -88,5 +109,15 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
       return { ...history, past: [...past, shown], present: future[0], future: future.slice(1) };
     });
   }, []);
-  return { value: history.present, completed: history.completed, set, complete, settle, undo, redo, canUndo: history.past.length > 0, canRedo: history.future.length > 0 };
+  return {
+    value: history.present,
+    completed: history.completed,
+    set,
+    complete,
+    settle,
+    undo,
+    redo,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+  };
 }

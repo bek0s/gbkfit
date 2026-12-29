@@ -5,7 +5,13 @@
 // Enter goes to the cell under one. A column of numbers can be pasted on a
 // cell, or on a box that sets a whole column (see PasteColumns).
 import { Tooltip } from '@mantine/core';
-import { useEffect, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { significant } from './format';
 import { isColumn, PASTE_NOTE, pastedValues } from './pasted';
 import { useLast } from './useLast';
@@ -32,13 +38,24 @@ export function ValuesTable({
   const last = Math.min(size, Math.floor(top / LINE) + SHOWN + BEYOND);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const cell = event.key === 'Enter' ? cellOf(event.target) : null;
-    const under = cell && event.currentTarget.querySelector(`[data-line="${cell.line + 1}"]`)?.children[cell.column + 1];
+    const under =
+      cell &&
+      event.currentTarget.querySelector(`[data-line="${cell.line + 1}"]`)?.children[
+        cell.column + 1
+      ];
     if (!(under instanceof HTMLInputElement)) return;
     event.stopPropagation();
     under.focus();
   };
   return (
-    <div role="presentation" className="vt" style={{ maxHeight: SHOWN * LINE }} title={PASTE_NOTE} onScroll={(event) => setTop(event.currentTarget.scrollTop)} onKeyDown={onKeyDown}>
+    <div
+      role="presentation"
+      className="vt"
+      style={{ maxHeight: SHOWN * LINE }}
+      title={PASTE_NOTE}
+      onScroll={(event) => setTop(event.currentTarget.scrollTop)}
+      onKeyDown={onKeyDown}
+    >
       {first > 0 && <div style={{ height: first * LINE }} />}
       {Array.from({ length: last - first }, (_, i) => first + i).map((line) => (
         <div key={line} className="vt-line" data-line={line}>
@@ -59,7 +76,10 @@ function cellOf(target: EventTarget): { line: number; column: number } | null {
   const row = line?.matches('.sh-control') ? line.parentElement : null;
   if (row?.dataset.line !== undefined) return { line: Number(row.dataset.line), column: 0 };
   if (line?.dataset.line === undefined) return null;
-  return { line: Number(line.dataset.line), column: [...line.children].indexOf(target as HTMLInputElement) - 1 };
+  return {
+    line: Number(line.dataset.line),
+    column: [...line.children].indexOf(target as HTMLInputElement) - 1,
+  };
 }
 
 // What takes a column of numbers pasted on the boxes in it, those of the
@@ -104,7 +124,14 @@ export function PasteColumns({
   // (as it fades out too)
   const said = useLast(problem ?? undefined);
   return (
-    <Tooltip label={said} opened={problem !== null} multiline maw={300} position="top" classNames={{ tooltip: 'problem-tip' }}>
+    <Tooltip
+      label={said}
+      opened={problem !== null}
+      multiline
+      maw={300}
+      position="top"
+      classNames={{ tooltip: 'problem-tip' }}
+    >
       <div onPaste={paste}>{children}</div>
     </Tooltip>
   );

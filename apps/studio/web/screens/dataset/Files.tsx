@@ -15,7 +15,16 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { arrayLabel, imagesOf, sameImages } from '../../components/arrays';
-import { ArrayButton, arrayEntries, FileLine, FilePair, FileSummary, PlaneButton, SourceButton, sourceEntries } from '../../components/FileEditor';
+import {
+  ArrayButton,
+  arrayEntries,
+  FileLine,
+  FilePair,
+  FileSummary,
+  PlaneButton,
+  SourceButton,
+  sourceEntries,
+} from '../../components/FileEditor';
 import { useFileSource, type FileSource } from '../../components/FileSources';
 import { ProblemField, useProblemsAt, useSeverityWithin } from '../../components/Problems';
 import { significant } from '../../components/format';
@@ -99,7 +108,11 @@ export function Files({
       onChange={onItem && ((item) => onItem(slot.key, item))}
       needed={needed}
       made={made}
-      onMade={kind === 'cube' && onEdits ? (noise) => onEdits({ ...draft.edits, noise, added: '' }) : undefined}
+      onMade={
+        kind === 'cube' && onEdits
+          ? (noise) => onEdits({ ...draft.edits, noise, added: '' })
+          : undefined
+      }
     />
   );
   if (kind !== 'moments') {
@@ -112,7 +125,10 @@ export function Files({
       </Section>
     );
   }
-  const maps = slots.map((slot): OtherMap => ({ name: slotName(slot), ...ofDataOf(draft.items[slot.key], arrays[slot.key]) }));
+  const maps = slots.map((slot): OtherMap => ({
+    name: slotName(slot),
+    ...ofDataOf(draft.items[slot.key], arrays[slot.key]),
+  }));
   const count = maps.filter((map) => map.file !== undefined).length;
   const absent = (info?.slots ?? []).filter((slot) => !slots.includes(slot));
   return (
@@ -126,7 +142,10 @@ export function Files({
           <DropMenu
             label="Add map"
             at="end"
-            entries={absent.map((slot) => ({ label: slotName(slot), onClick: () => onItem(slot.key, EMPTY_ITEM) }))}
+            entries={absent.map((slot) => ({
+              label: slotName(slot),
+              onClick: () => onItem(slot.key, EMPTY_ITEM),
+            }))}
             target={<Button kind="small">+ Add map</Button>}
           />
         )
@@ -134,8 +153,17 @@ export function Files({
     >
       <ProblemField path={['files']} label="Files" className="sh-pieces ds-maps">
         {slots.map((slot, i) => (
-          <MapPiece key={slot.key} slot={slot} colour={pieceColour(i)} data={maps[i]} onRemove={onRemove && (() => onRemove(slot.key))}>
-            {rowsOf(slot, maps.filter((map) => map !== maps[i] && map.file !== undefined))}
+          <MapPiece
+            key={slot.key}
+            slot={slot}
+            colour={pieceColour(i)}
+            data={maps[i]}
+            onRemove={onRemove && (() => onRemove(slot.key))}
+          >
+            {rowsOf(
+              slot,
+              maps.filter((map) => map !== maps[i] && map.file !== undefined),
+            )}
           </MapPiece>
         ))}
       </ProblemField>
@@ -147,14 +175,31 @@ export function Files({
 // A map of a dataset of maps: a piece that folds to a line, with the array
 // or the file of its data; folded, it is marked by the worst of the
 // problems of its rows, which open it as they are shown
-function MapPiece({ slot, colour, data, onRemove, children }: { slot: Slot; colour: string; data: OfData; onRemove?: () => void; children: ReactNode }) {
+function MapPiece({
+  slot,
+  colour,
+  data,
+  onRemove,
+  children,
+}: {
+  slot: Slot;
+  colour: string;
+  data: OfData;
+  onRemove?: () => void;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(true);
   const unfold = useCallback(() => setOpen(true), []);
   const id = `ds-map-${slot.key}`;
   const severity = useSeverityWithin(id);
   const name = slotName(slot);
   return (
-    <div className="sh-piece" data-open={open || undefined} data-severity={(!open && severity) || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
+    <div
+      className="sh-piece"
+      data-open={open || undefined}
+      data-severity={(!open && severity) || undefined}
+      style={{ ['--piece' as string]: `var(--${colour})` }}
+    >
       <PieceHead
         kind="map"
         name={name}
@@ -174,7 +219,12 @@ function MapPiece({ slot, colour, data, onRemove, children }: { slot: Slot; colo
 
 // The data of an item (see OfData)
 function ofDataOf(item: Item | undefined, of: Arrays = NO_ARRAYS): OfData {
-  return { file: item?.files.data?.file, arrays: of.inFile.data ?? [], array: of.found.data, plane: item?.files.data?.plane };
+  return {
+    file: item?.files.data?.file,
+    arrays: of.inFile.data ?? [],
+    array: of.found.data,
+    plane: item?.files.data?.plane,
+  };
 }
 
 function ItemRows({
@@ -210,7 +260,12 @@ function ItemRows({
   // errors replaces their one value)
   const setFile = (role: Role, file: FileArray | undefined) => {
     const { [role]: _gone, ...others } = item.files;
-    const reset = role === 'data' ? { unit: '' } : role === 'error' ? { errorKind: null, errorValue: null } : { maskKind: null };
+    const reset =
+      role === 'data'
+        ? { unit: '' }
+        : role === 'error'
+          ? { errorKind: null, errorValue: null }
+          : { maskKind: null };
     onChange?.({ ...item, files: file ? { ...others, [role]: file } : others, ...reset });
   };
   const setPlane = (role: Role, plane: number) => onChange?.(withPlane(item, arrays, role, plane));
@@ -224,7 +279,9 @@ function ItemRows({
   // (an array chosen for the data is on the image that the one before it
   // was on, or else on that of another map, e.g. of the same line)
   const setDataArray = (array: ArrayInfo) => {
-    const like = [ofData, ...others].find((of) => of.plane !== undefined && sameImages(of.array, array)) ?? ofData;
+    const like =
+      [ofData, ...others].find((of) => of.plane !== undefined && sameImages(of.array, array)) ??
+      ofData;
     setFile('data', fileArray(item.files.data!.file, ofData.arrays, array, like));
   };
   const errorKind = errorKindOf(item, arrays);
@@ -267,7 +324,13 @@ function ItemRows({
         catches={[itemKey, 'error_kind']}
         project={project}
         onFile={onChange && ((file) => setFile('error', { file }))}
-        onRemove={made === 'noise' && onMade ? () => onMade(false) : onChange && (item.files.error || item.errorValue !== null) ? () => setFile('error', undefined) : undefined}
+        onRemove={
+          made === 'noise' && onMade
+            ? () => onMade(false)
+            : onChange && (item.files.error || item.errorValue !== null)
+              ? () => setFile('error', undefined)
+              : undefined
+        }
       >
         {(sources) => (
           <CompanionLines
@@ -292,7 +355,9 @@ function ItemRows({
               })
             }
             rms={data?.rms}
-            valueHint={resolved.kind === 'cube' ? 'e.g. the rms of a radio cube' : 'The same for every pixel'}
+            valueHint={
+              resolved.kind === 'cube' ? 'e.g. the rms of a radio cube' : 'The same for every pixel'
+            }
             unit={unitText(data?.unit)}
             onUnit={() => onChange?.({ ...item, unit: data?.unit ?? '' })}
             fact={knownKind?.title}
@@ -300,7 +365,11 @@ function ItemRows({
             reading={
               <Segments
                 small
-                items={ERROR_KINDS.map(({ kind, title, text }) => ({ value: kind, label: title, title: text }))}
+                items={ERROR_KINDS.map(({ kind, title, text }) => ({
+                  value: kind,
+                  label: title,
+                  title: text,
+                }))}
                 value={errorKind}
                 label="What the errors are"
                 onChange={(kind) => onChange?.({ ...item, errorKind: kind })}
@@ -334,7 +403,11 @@ function ItemRows({
             reading={
               <Segments
                 small
-                items={MASK_KINDS.map(({ kind, text }) => ({ value: kind, label: text.split(' ')[0].toLowerCase(), title: text }))}
+                items={MASK_KINDS.map(({ kind, text }) => ({
+                  value: kind,
+                  label: text.split(' ')[0].toLowerCase(),
+                  title: text,
+                }))}
                 value={maskKind}
                 label="What the mask marks where it is not 0"
                 onChange={(kind) => onChange?.({ ...item, maskKind: kind })}
@@ -349,7 +422,15 @@ function ItemRows({
 
 // The footprint of a dataset (one for all its items: see the library's
 // DatasetGrid), a companion of the data of the first item
-function FootprintRow({ project, resolved, onFile }: { project: string; resolved: Resolved; onFile?: (file: FileArray | undefined) => void }) {
+function FootprintRow({
+  project,
+  resolved,
+  onFile,
+}: {
+  project: string;
+  resolved: Resolved;
+  onFile?: (file: FileArray | undefined) => void;
+}) {
   const { slots, draft, arrays, footprint } = resolved;
   const first = slots[0]?.key;
   const ofData = ofDataOf(draft.items[first], arrays[first]);
@@ -404,9 +485,18 @@ function Row({
   // Its lines, given the ways to give a file (none: read only)
   children: (sources: Sources | null) => ReactNode;
 }) {
-  const source = useFileSource(project, (file) => onFile?.(file), `Choose ${title.toLowerCase()} file${of ? ` of ${of}` : ''}`);
+  const source = useFileSource(
+    project,
+    (file) => onFile?.(file),
+    `Choose ${title.toLowerCase()} file${of ? ` of ${of}` : ''}`,
+  );
   return (
-    <ProblemField path={path} catches={catches} label={of ? `${of} › ${title}` : title} className="ds-row">
+    <ProblemField
+      path={path}
+      catches={catches}
+      label={of ? `${of} › ${title}` : title}
+      className="ds-row"
+    >
       <div className="ds-row-line">
         <span className="ds-row-label">{title}</span>
         <div className="file-lines">{children(onFile ? source : null)}</div>
@@ -458,18 +548,32 @@ function DataLines({
   const ofUnit = useProblemsAt(unitPath);
   if (sources === null) {
     return chosen ? (
-      <RowSummary path={path} chosen={chosen} inFile={inFile} found={found} fact={unit || undefined} factPath={unitPath} headerFact={headerUnit} asked="unit?" />
+      <RowSummary
+        path={path}
+        chosen={chosen}
+        inFile={inFile}
+        found={found}
+        fact={unit || undefined}
+        factPath={unitPath}
+        headerFact={headerUnit}
+        asked="unit?"
+      />
     ) : (
       <span className="file-none">–</span>
     );
   }
   const several = inFile !== undefined && inFile.length > 1;
   const images = imagesOf(found).length > 0;
-  const files = [...new Set(others.map(({ file }) => file!))].filter((file) => file !== chosen?.file);
+  const files = [...new Set(others.map(({ file }) => file!))].filter(
+    (file) => file !== chosen?.file,
+  );
   const entries: MenuEntry[] = [
     ...files.map((file) => ({
       label: file.split('/').pop()!,
-      description: `The file of ${others.filter((other) => other.file === file).map(({ name }) => name.toLowerCase()).join(', ')}`,
+      description: `The file of ${others
+        .filter((other) => other.file === file)
+        .map(({ name }) => name.toLowerCase())
+        .join(', ')}`,
       onClick: () => onFile(file),
     })),
     ...sourceEntries(sources),
@@ -477,18 +581,43 @@ function DataLines({
   return (
     <>
       <FileLine>
-        <SourceButton file={chosen?.file} label="Where the data come from" entries={entries} marked={needed ? 'error' : several ? null : ofFile} />
+        <SourceButton
+          file={chosen?.file}
+          label="Where the data come from"
+          entries={entries}
+          marked={needed ? 'error' : several ? null : ofFile}
+        />
       </FileLine>
       {chosen && (several || images) && (
         <FileLine>
-          {several && <ArrayButton arrays={inFile} current={found} label="The array of the data" marked={ofFile ?? (images ? null : ofPlane)} onChoose={onArray} />}
-          <PlaneButton array={found} plane={chosen.plane} label="The plane of the data" marked={ofPlane} onChoose={onPlane} />
+          {several && (
+            <ArrayButton
+              arrays={inFile}
+              current={found}
+              label="The array of the data"
+              marked={ofFile ?? (images ? null : ofPlane)}
+              onChoose={onArray}
+            />
+          )}
+          <PlaneButton
+            array={found}
+            plane={chosen.plane}
+            label="The plane of the data"
+            marked={ofPlane}
+            onChoose={onPlane}
+          />
         </FileLine>
       )}
       {chosen && (unit !== '' || ofUnit !== null) && (
         <FileLine>
           <FilePair label="unit" wide marked={ofUnit}>
-            <input className="file-field" value={unit} placeholder={headerUnit ?? 'FITS unit'} aria-label="The unit of the values" onChange={(event) => onUnit(event.target.value)} />
+            <input
+              className="file-field"
+              value={unit}
+              placeholder={headerUnit ?? 'FITS unit'}
+              aria-label="The unit of the values"
+              onChange={(event) => onUnit(event.target.value)}
+            />
           </FilePair>
         </FileLine>
       )}
@@ -567,7 +696,15 @@ function CompanionLines({
   if (sources === null) {
     if (value != null) return <ValueSummary path={path} value={value} unit={unit} />;
     return chosen ? (
-      <RowSummary path={path} chosen={chosen} inFile={inFile} found={found} fact={fact} factPath={readingPath} asked={asked} />
+      <RowSummary
+        path={path}
+        chosen={chosen}
+        inFile={inFile}
+        found={found}
+        fact={fact}
+        factPath={readingPath}
+        asked={asked}
+      />
     ) : (
       <span className="file-none">–</span>
     );
@@ -577,7 +714,16 @@ function CompanionLines({
   // (the ways of few first, the arrays of the file of the data, of many,
   // last)
   const entries: MenuEntry[] = [
-    ...(onNoise ? [{ label: MADE_FROM.noise, description: 'Made by Prepare', current: made === MADE_FROM.noise, onClick: onNoise }] : []),
+    ...(onNoise
+      ? [
+          {
+            label: MADE_FROM.noise,
+            description: 'Made by Prepare',
+            current: made === MADE_FROM.noise,
+            onClick: onNoise,
+          },
+        ]
+      : []),
     ...sourceEntries(sources),
     ...(onValue
       ? [
@@ -592,7 +738,12 @@ function CompanionLines({
     ...(fromData
       ? [
           { section: 'Arrays of the data file' },
-          ...arrayEntries(ofData.arrays, chosen?.file === ofData.file ? found : undefined, (array) => onFile(fileArray(ofData.file!, ofData.arrays, array, ofData)), taken),
+          ...arrayEntries(
+            ofData.arrays,
+            chosen?.file === ofData.file ? found : undefined,
+            (array) => onFile(fileArray(ofData.file!, ofData.arrays, array, ofData)),
+            taken,
+          ),
         ]
       : []),
   ];
@@ -605,7 +756,14 @@ function CompanionLines({
         </FileLine>
         <FileLine>
           <FilePair marked={ofFile}>
-            <NumberField className="file-field file-value" value={value} valid={(each) => each >= 0} allowed="0 or more" label={`The ${name} of every value`} onChange={onValue} />
+            <NumberField
+              className="file-field file-value"
+              value={value}
+              valid={(each) => each >= 0}
+              allowed="0 or more"
+              label={`The ${name} of every value`}
+              onChange={onValue}
+            />
             {unit && <span className="file-text">{unit}</span>}
           </FilePair>
         </FileLine>
@@ -620,11 +778,18 @@ function CompanionLines({
     );
   }
   const several = inFile !== undefined && inFile.length > 1;
-  const isUnitUnread = found?.problems.some(({ severity, path }) => severity === 'error' && path[0] === 'unit');
+  const isUnitUnread = found?.problems.some(
+    ({ severity, path }) => severity === 'error' && path[0] === 'unit',
+  );
   return (
     <>
       <FileLine>
-        <SourceButton file={chosen.file} label={label} entries={entries} marked={several ? null : ofFile} />
+        <SourceButton
+          file={chosen.file}
+          label={label}
+          entries={entries}
+          marked={several ? null : ofFile}
+        />
       </FileLine>
       {(several || reading || imagesOf(found).length > 0) && (
         <FileLine>
@@ -638,14 +803,23 @@ function CompanionLines({
               onChoose={(array) => onFile(fileArray(chosen.file, inFile, array, ofData))}
             />
           )}
-          <PlaneButton array={found} plane={chosen.plane} label={`The plane of the ${name}`} marked={ofPlane} onChoose={onPlane} />
+          <PlaneButton
+            array={found}
+            plane={chosen.plane}
+            label={`The plane of the ${name}`}
+            marked={ofPlane}
+            onChoose={onPlane}
+          />
           {reading && (
             <FilePair label={readingLabel} marked={ofReading}>
               {reading}
             </FilePair>
           )}
           {unit && found?.unit === null && (
-            <span className="file-text" title={`Its header has no unit: read in that of the data, ${unit}`}>
+            <span
+              className="file-text"
+              title={`Its header has no unit: read in that of the data, ${unit}`}
+            >
               no unit
             </span>
           )}
@@ -655,7 +829,11 @@ function CompanionLines({
         <FileLine>
           <FilePair label="unit" marked="error">
             <span className="file-text file-unread">{found?.unit}</span>
-            <button className="ds-link" onClick={onUnit} title={`Read them in the unit of the data, ${unit}, as their kind has it, whatever their header says`}>
+            <button
+              className="ds-link"
+              onClick={onUnit}
+              title={`Read them in the unit of the data, ${unit}, as their kind has it, whatever their header says`}
+            >
               read as the data, {unit}
             </button>
           </FilePair>
@@ -695,7 +873,8 @@ function RowSummary({
   const ofReading = useProblemsAt(factPath ?? null);
   const several = inFile !== undefined && inFile.length > 1;
   const plane = chosen.plane === undefined ? undefined : imagesOf(found)[chosen.plane];
-  const array = [several && found && arrayLabel(found), plane].filter(Boolean).join(' · ') || undefined;
+  const array =
+    [several && found && arrayLabel(found), plane].filter(Boolean).join(' · ') || undefined;
   return (
     <FileSummary
       path={chosen.file}
@@ -708,7 +887,15 @@ function RowSummary({
 
 // One error for every value: the value (marked by the problems of the
 // row), and under it its unit
-function ValueSummary({ path, value, unit }: { path: Path; value: string; unit: string | null | undefined }) {
+function ValueSummary({
+  path,
+  value,
+  unit,
+}: {
+  path: Path;
+  value: string;
+  unit: string | null | undefined;
+}) {
   const severity = useProblemsAt(path, true);
   return (
     <span className="file-sum" data-name={severity ?? undefined}>

@@ -9,7 +9,10 @@
 import palette from './themes.json';
 
 // The steps of a ramp (seq0 to seq16, div0 to div16)
-type Steps<P extends string> = Record<`${P}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16}`, string>;
+type Steps<P extends string> = Record<
+  `${P}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16}`,
+  string
+>;
 
 // The tokens of a scheme: the background of the window, the fields (the
 // inputs, sunk into the panels), the panels on the background, the bars
@@ -86,7 +89,6 @@ export interface Theme {
   greys: string[];
   shades: { accent: string[]; err: string[] };
 }
-
 
 // The themes (the first the default)
 export const THEMES = palette.themes as Theme[];

@@ -15,7 +15,11 @@ export interface Report extends FitReport {
   best: Record<string, number> | null;
 }
 
-const DOING: Record<string, string> = { fit: 'fitting', uncertainty: 'the errors', bootstrap: 'the bootstrap' };
+const DOING: Record<string, string> = {
+  fit: 'fitting',
+  uncertainty: 'the errors',
+  bootstrap: 'the bootstrap',
+};
 
 // The reports of the progress of a run (its product at a path; none yet:
 // null), asked again every so often while it runs
@@ -40,11 +44,16 @@ export function useReports(path: string | null, every: number | false, version: 
 // What a run is doing, and how far it is, in a few words each: its stage,
 // the models evaluated and the time so far, and the time left, of a length
 // known
-export function progressText(reports: Report[]): { doing: string; models: string; left: string | null } | null {
+export function progressText(
+  reports: Report[],
+): { doing: string; models: string; left: string | null } | null {
   const last = reports.at(-1);
   if (!last) return null;
   const left = timeLeft(reports);
-  const far = last.total !== null && last.done !== null ? `, ${grouped(last.done)} of ${grouped(last.total)} ${last.unit}` : '';
+  const far =
+    last.total !== null && last.done !== null
+      ? `, ${grouped(last.done)} of ${grouped(last.total)} ${last.unit}`
+      : '';
   return {
     doing: `${DOING[last.stage] ?? last.stage}${far}`,
     models: `${grouped(last.nevals)} evaluations, ${duration(last.elapsed)}`,
@@ -62,17 +71,39 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
   // (its models: those of the refits of a bootstrap are of other data)
   const points = reports.filter((r) => r.stage !== 'bootstrap' && Number.isFinite(r.best_chi2));
   const merit = meritOf(reports);
-  if (points.length < 2) return <div className="board-empty">{isQueued ? 'Waiting for a free place on the server' : 'Evaluating its first models…'}</div>;
+  if (points.length < 2)
+    return (
+      <div className="board-empty">
+        {isQueued ? 'Waiting for a free place on the server' : 'Evaluating its first models…'}
+      </div>
+    );
   const at = hover === null ? undefined : points[hover];
   return (
     <div className="board-body">
       <figure className="board-figure fit-progress" style={{ height: '100%' }}>
         <PictureName title={`Lowest ${merit} so far`} about="against the evaluations" />
         <div className="board-plot">
-          <ProfilePlot x={points.map((r) => r.nevals)} unit="evaluations" data={null} lines={[{ key: 'best', name: '', colour: 'var(--cat1)', values: points.map((r) => r.best_chi2) }]} isFromZero={false} onHover={setHover} label={`The lowest ${merit} against the evaluations`} />
+          <ProfilePlot
+            x={points.map((r) => r.nevals)}
+            unit="evaluations"
+            data={null}
+            lines={[
+              {
+                key: 'best',
+                name: '',
+                colour: 'var(--cat1)',
+                values: points.map((r) => r.best_chi2),
+              },
+            ]}
+            isFromZero={false}
+            onHover={setHover}
+            label={`The lowest ${merit} against the evaluations`}
+          />
         </div>
       </figure>
-      {at && <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2.toPrecision(7)}`}</InPlace>}
+      {at && (
+        <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2.toPrecision(7)}`}</InPlace>
+      )}
     </div>
   );
 }

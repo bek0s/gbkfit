@@ -9,14 +9,21 @@ interface LogLine {
   from: string;
 }
 
-const HEAD = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+:([^:]*:[^:]*):(DEBUG|INFO|WARNING|ERROR|CRITICAL):([^:]*:[^:]*:\d+):(.*)$/;
+const HEAD =
+  /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+:([^:]*:[^:]*):(DEBUG|INFO|WARNING|ERROR|CRITICAL):([^:]*:[^:]*:\d+):(.*)$/;
 
 export function logLines(text: string): LogLine[] {
   const lines: LogLine[] = [];
   for (const line of text.replace(/\n+$/, '').split('\n')) {
     const [, at, process, level, from, message] = HEAD.exec(line) ?? [];
     const last = lines.at(-1);
-    if (at !== undefined) lines.push({ time: at.split(' ')[1], level: level.toLowerCase(), message, from: `${at} · ${process} · ${from}` });
+    if (at !== undefined)
+      lines.push({
+        time: at.split(' ')[1],
+        level: level.toLowerCase(),
+        message,
+        from: `${at} · ${process} · ${from}`,
+      });
     else if (last) last.message += `\n${line}`;
     else if (line) lines.push({ time: '', level: '', message: line, from: '' });
   }

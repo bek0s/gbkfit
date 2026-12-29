@@ -3,7 +3,14 @@
 // scrolls in, the heads of its columns, which sort it, and its rows, which
 // the keyboard reaches. Its cells are never wrapped: a long text is cut
 // (see Cut), a table too wide for its place scrolls.
-import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 
 export function TableHeading({ title, count }: { title: string; count: number }) {
   return (
@@ -38,7 +45,12 @@ export function TablePlace({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <div ref={place} className="ov-scroll" data-before={hidden.before || undefined} data-after={hidden.after || undefined}>
+    <div
+      ref={place}
+      className="ov-scroll"
+      data-before={hidden.before || undefined}
+      data-after={hidden.after || undefined}
+    >
       {children}
     </div>
   );
@@ -77,8 +89,17 @@ export function SortHead({
 }) {
   const active = sort.column === column;
   return (
-    <th className={className} aria-sort={active ? (sort.down ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className="ui-sort" data-active={active || undefined} title={`Sort by ${by}`} onClick={() => onSort({ column, down: active ? !sort.down : downFirst })}>
+    <th
+      className={className}
+      aria-sort={active ? (sort.down ? 'descending' : 'ascending') : 'none'}
+    >
+      <button
+        type="button"
+        className="ui-sort"
+        data-active={active || undefined}
+        title={`Sort by ${by}`}
+        onClick={() => onSort({ column, down: active ? !sort.down : downFirst })}
+      >
         {children}
         <span className="ui-sort-sign" aria-hidden>
           {active ? (sort.down ? '↓' : '↑') : ''}
@@ -90,12 +111,17 @@ export function SortHead({
 
 // The keys of rows in the order of their values at the column sorted by;
 // those of no value last, either way, and ties by key
-export function sortedKeys(keys: readonly string[], values: Readonly<Record<string, Readonly<Record<string, SortValue>>>>, { column, down }: Sort): string[] {
+export function sortedKeys(
+  keys: readonly string[],
+  values: Readonly<Record<string, Readonly<Record<string, SortValue>>>>,
+  { column, down }: Sort,
+): string[] {
   const valueOf = (key: string) => values[key]?.[column] ?? null;
   return [...keys].sort((a, b) => {
     const [x, y] = [valueOf(a), valueOf(b)];
     if (x === null || y === null) return x === y ? byText(a, b) : x === null ? 1 : -1;
-    const order = typeof x === 'number' && typeof y === 'number' ? x - y : byText(String(x), String(y));
+    const order =
+      typeof x === 'number' && typeof y === 'number' ? x - y : byText(String(x), String(y));
     return (down ? -order : order) || byText(a, b);
   });
 }
@@ -130,7 +156,9 @@ export function rowKeys(open: () => void) {
       const target = event.target as HTMLElement;
       if (!row.contains(target) || target.closest('input, textarea, select')) return;
       if (event.key === 'Enter' && target === row) open();
-      const to = { ArrowDown: row.nextElementSibling, ArrowUp: row.previousElementSibling }[event.key];
+      const to = { ArrowDown: row.nextElementSibling, ArrowUp: row.previousElementSibling }[
+        event.key
+      ];
       if (to instanceof HTMLElement) {
         event.preventDefault();
         to.focus();
@@ -139,4 +167,5 @@ export function rowKeys(open: () => void) {
   };
 }
 
-const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const byText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });

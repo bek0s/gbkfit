@@ -12,13 +12,18 @@ test('an option of one item or a list reads as a list', () => {
 });
 
 test('setAt changes a copy, and keeps the form of a list', () => {
-  const options = { components: [{ name: 'a', density: { ptraits: { type: 'x' } } }, { name: 'b' }] };
+  const options = {
+    components: [{ name: 'a', density: { ptraits: { type: 'x' } } }, { name: 'b' }],
+  };
   const next = setAt(options, ['components', 0, 'density', 'ptraits', 0, 'type'], 'y');
   expect(getAt(next, ['components', 0, 'density', 'ptraits'])).toEqual({ type: 'y' });
   expect(options.components[0].density?.ptraits.type).toBe('x');
   // (one item stays one, until a second is added: then a list)
   const two = setAt(next, ['components', 0, 'density', 'ptraits', 1], { type: 'z' });
-  expect(getAt(two, ['components', 0, 'density', 'ptraits'])).toEqual([{ type: 'y' }, { type: 'z' }]);
+  expect(getAt(two, ['components', 0, 'density', 'ptraits'])).toEqual([
+    { type: 'y' },
+    { type: 'z' },
+  ]);
   // (removed: the others in order, a list of one still a list; none: the
   // option gone)
   const one = setAt(options, ['components', 0], undefined);
@@ -44,9 +49,19 @@ test('the rings of every form', () => {
 
 test('the coefficients of self-absorption follow the lines', () => {
   const galaxy = {
-    components: [{ name: 'd', type: 'line_thick_disk', lines: ['halpha', 'nii6583'], self_absorption: { coefficients: { type: 'uniform' } } }],
+    components: [
+      {
+        name: 'd',
+        type: 'line_thick_disk',
+        lines: ['halpha', 'nii6583'],
+        self_absorption: { coefficients: { type: 'uniform' } },
+      },
+    ],
   };
   const next = withOpacitiesInStep(galaxy);
-  expect(getAt(next, ['components', 0, 'self_absorption', 'coefficients'])).toEqual({ halpha: { type: 'uniform' }, nii6583: { type: 'uniform' } });
+  expect(getAt(next, ['components', 0, 'self_absorption', 'coefficients'])).toEqual({
+    halpha: { type: 'uniform' },
+    nii6583: { type: 'uniform' },
+  });
   expect(withOpacitiesInStep(next)).toBe(next);
 });

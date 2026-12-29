@@ -4,7 +4,14 @@
 // and saved together, as a galaxy and its parameters are (see the galaxy
 // screen's draft).
 import { useMemo } from 'react';
-import { useBlockPath, useLensDescription, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
+import {
+  useBlockPath,
+  useLensDescription,
+  useOptionalPiece,
+  usePiece,
+  useProject,
+  useSchema,
+} from '../../api/queries';
 import { useEdits } from '../../components/history';
 import { isObject, type Defs, type Options } from '../../components/schema';
 import { lackingOf, withDefaults } from '../../components/params';
@@ -26,7 +33,13 @@ export function useLensDraft(project: string, name: string) {
   const schema = useSchema();
   const paramsBlock = isObject(paramsPiece.data) ? paramsPiece.data : undefined;
   const saved = useMemo<LensState | undefined>(
-    () => (isObject(lensPiece.data) ? { options: lensPiece.data, properties: isObject(paramsBlock?.properties) ? paramsBlock.properties : {} } : undefined),
+    () =>
+      isObject(lensPiece.data)
+        ? {
+            options: lensPiece.data,
+            properties: isObject(paramsBlock?.properties) ? paramsBlock.properties : {},
+          }
+        : undefined,
     [lensPiece.data, paramsBlock],
   );
   const edits = useEdits(saved);
@@ -35,10 +48,19 @@ export function useLensDraft(project: string, name: string) {
   // (a value for each parameter is saved, as its box shows it: a lens
   // whose file lacks some is not as saved, though not edited)
   const description = useLensDescription(project, state?.options);
-  const described = description.data && !description.isPlaceholderData && !hasError(description.data.problems) ? description.data.parameters : null;
-  const properties = useMemo(() => (state && described ? withDefaults(state.properties, described) : state?.properties), [state, described]);
+  const described =
+    description.data && !description.isPlaceholderData && !hasError(description.data.problems)
+      ? description.data.parameters
+      : null;
+  const properties = useMemo(
+    () => (state && described ? withDefaults(state.properties, described) : state?.properties),
+    [state, described],
+  );
   const paramsDirty = !same(properties, saved?.properties);
-  const dirty = state !== undefined && saved !== undefined && (paramsDirty || !same(state.options, saved.options));
+  const dirty =
+    state !== undefined &&
+    saved !== undefined &&
+    (paramsDirty || !same(state.options, saved.options));
   useUnsaved(dirty && draft !== null);
   const saving = useSaveBlocks(
     project,
@@ -52,7 +74,10 @@ export function useLensDraft(project: string, name: string) {
     if (!dirty) return;
     // (the other options of the params block, e.g. its priors, as they
     // were)
-    if (await saving.save([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock])) edits.settle(state);
+    if (
+      await saving.save([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock])
+    )
+      edits.settle(state);
   };
   return {
     state,
@@ -63,7 +88,8 @@ export function useLensDraft(project: string, name: string) {
     defs: schema.data?.$defs as Defs | undefined,
     dirty,
     lacking: draft === null && saved && described ? lackingOf(saved.properties, described) : 0,
-    edit: (next: (state: LensState) => LensState) => saved && edits.set((current) => next(current ?? saved)),
+    edit: (next: (state: LensState) => LensState) =>
+      saved && edits.set((current) => next(current ?? saved)),
     revert: () => edits.set(null),
     undo: edits.undo,
     redo: edits.redo,
@@ -76,4 +102,3 @@ export function useLensDraft(project: string, name: string) {
 }
 
 export type LensDraft = ReturnType<typeof useLensDraft>;
-

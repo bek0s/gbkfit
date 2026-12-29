@@ -13,16 +13,28 @@ const SCREENS: Screen[] = [
 
 test('every screen of a project has an address that leads back to both', () => {
   for (const project of ['.', 'surveys/ngc 1313', null]) {
-    for (const screen of SCREENS) expect(parseAddress(address(project, screen))).toEqual({ project, screen });
+    for (const screen of SCREENS)
+      expect(parseAddress(address(project, screen))).toEqual({ project, screen });
   }
 });
 
 test('an address without a project is of its screen alone', () => {
-  expect(parseAddress('#block/galaxies/ngc1313%2Fdisk')).toEqual({ project: null, screen: { kind: 'block', folder: 'galaxies', name: 'ngc1313/disk' } });
+  expect(parseAddress('#block/galaxies/ngc1313%2Fdisk')).toEqual({
+    project: null,
+    screen: { kind: 'block', folder: 'galaxies', name: 'ngc1313/disk' },
+  });
 });
 
 test('an address that is not of a screen is of the home', () => {
-  for (const hash of ['', '#', '#runs', '#block/galaxies', '#block/setups/disk/run/last', '#section/fit/psfs', '#draft/observation-form']) {
+  for (const hash of [
+    '',
+    '#',
+    '#runs',
+    '#block/galaxies',
+    '#block/setups/disk/run/last',
+    '#section/fit/psfs',
+    '#draft/observation-form',
+  ]) {
     expect(parseAddress(hash)).toEqual({ project: null, screen: { kind: 'home' } });
   }
   expect(parseAddress('#project/study')).toEqual({ project: 'study', screen: { kind: 'home' } });

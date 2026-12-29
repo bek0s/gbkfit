@@ -12,7 +12,11 @@
 // could not be kept, e.g. a file edited by hand that is no longer valid
 // JSON). The mark of
 // the tab of the browser is in the accent of the theme.
-import { useComputedColorScheme, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
+import {
+  useComputedColorScheme,
+  useMantineColorScheme,
+  type MantineColorScheme,
+} from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { colourMaps, STEPS, THEMES, type Scheme } from '../palette';
 import { setPreference, usePreference, usePreferencesStatus } from '../api/preferences';
@@ -46,10 +50,25 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       <div className="settings">
         <nav className="settings-nav" aria-label="Sections">
           {SECTIONS.map((each) => (
-            <NavItem key={each} label={each} active={each === section} onClick={() => setSection(each)} />
+            <NavItem
+              key={each}
+              label={each}
+              active={each === section}
+              onClick={() => setSection(each)}
+            />
           ))}
         </nav>
-        <div className="settings-page">{section === 'Appearance' ? <Appearance /> : section === 'Layout' ? <Layout /> : section === 'Maps' ? <Maps /> : <Hardware />}</div>
+        <div className="settings-page">
+          {section === 'Appearance' ? (
+            <Appearance />
+          ) : section === 'Layout' ? (
+            <Layout />
+          ) : section === 'Maps' ? (
+            <Maps />
+          ) : (
+            <Hardware />
+          )}
+        </div>
       </div>
       {problem ? (
         <p className="settings-file" data-problem>
@@ -142,20 +161,31 @@ function Maps() {
   const inUse = useComputedColorScheme('dark');
   return (
     <>
-      <Setting
-        name="Colour map"
-        help="Except velocities and residuals"
-      >
+      <Setting name="Colour map" help="Except velocities and residuals">
         <div className="map-choices" role="radiogroup" aria-label="Colour map">
           {COLOUR_MAPS.map(({ name, label }) => (
-            <button key={name} type="button" role="radio" aria-checked={name === chosen.map} className="map-choice" onClick={() => setColourMap({ ...chosen, map: name })}>
-              <span className="map-choice-ramp" style={{ background: gradient({ ...chosen, map: name }, theme[inUse]) }} />
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={name === chosen.map}
+              className="map-choice"
+              onClick={() => setColourMap({ ...chosen, map: name })}
+            >
+              <span
+                className="map-choice-ramp"
+                style={{ background: gradient({ ...chosen, map: name }, theme[inUse]) }}
+              />
               <span>{label}</span>
               {name === chosen.map && <CheckIcon />}
             </button>
           ))}
         </div>
-        <Check label="Inverted" checked={chosen.inverted} onChange={(inverted) => setColourMap({ ...chosen, inverted })} />
+        <Check
+          label="Inverted"
+          checked={chosen.inverted}
+          onChange={(inverted) => setColourMap({ ...chosen, inverted })}
+        />
       </Setting>
     </>
   );
@@ -172,7 +202,12 @@ function Hardware() {
       <ChoiceBox
         label="What renders the previews"
         text={chosen ? deviceName(chosen, devices) : ''}
-        entries={devices.map((device) => ({ label: deviceName(device, devices), description: memoryText(device), current: device === chosen, onClick: () => setPreference('pictures', device.driver) }))}
+        entries={devices.map((device) => ({
+          label: deviceName(device, devices),
+          description: memoryText(device),
+          current: device === chosen,
+          onClick: () => setPreference('pictures', device.driver),
+        }))}
       />
     </Setting>
   );
@@ -182,7 +217,10 @@ function Hardware() {
 // theme from its scheme, rather than the tokens of the page, which change
 // only once the page has been drawn in it)
 function gradient({ map, inverted }: ColourChoice, scheme: Scheme): string {
-  const colours = map in colourMaps ? [...colourMaps[map].colours] : Array.from({ length: STEPS }, (_, i) => scheme[`seq${i}` as keyof Scheme]);
+  const colours =
+    map in colourMaps
+      ? [...colourMaps[map].colours]
+      : Array.from({ length: STEPS }, (_, i) => scheme[`seq${i}` as keyof Scheme]);
   if (inverted) colours.reverse();
   return `linear-gradient(to right, ${colours.join(', ')})`;
 }
@@ -191,7 +229,8 @@ function gradient({ map, inverted }: ColourChoice, scheme: Scheme): string {
 // of a list, one chosen, a map of a galaxy in the colours of its map, and
 // a button of its accent)
 function ThemeSample({ scheme }: { scheme: Scheme }) {
-  const at = (fraction: number) => scheme[`seq${Math.round(fraction * (STEPS - 1))}` as keyof Scheme];
+  const at = (fraction: number) =>
+    scheme[`seq${Math.round(fraction * (STEPS - 1))}` as keyof Scheme];
   const colours = {
     '--sample-bg': scheme.bg,
     '--sample-panel': scheme.panel,

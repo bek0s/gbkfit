@@ -8,7 +8,13 @@ import { useDeleteData, useDescriptions } from '../../api/queries';
 import { whenInFull } from '../../components/format';
 import { Button } from '../../components/ui/basics';
 import { Dialog } from '../../components/ui/overlays';
-import { draftOfPreparation, editsInWords, inProject, type KindInfo, type Preparation } from './model';
+import {
+  draftOfPreparation,
+  editsInWords,
+  inProject,
+  type KindInfo,
+  type Preparation,
+} from './model';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
@@ -42,7 +48,12 @@ export function MadeFrom({
     <div className="ds-made">
       <p>Prepared {whenInFull(record.time)} from</p>
       {originals.map((path) => (
-        <p key={path} className="ds-original" data-gone={describe(path).error ? true : undefined} title={path}>
+        <p
+          key={path}
+          className="ds-original"
+          data-gone={describe(path).error ? true : undefined}
+          title={path}
+        >
           {inProject(path, project)}
           {describe(path).error && <span>, deleted</span>}
         </p>
@@ -57,14 +68,19 @@ export function MadeFrom({
       )}
       {remove.error && <p className="error">{remove.error.message}</p>}
       {confirming && (
-        <Dialog title={one ? 'Delete original' : `Delete ${present.length} originals`} onClose={() => setConfirming(false)}>
+        <Dialog
+          title={one ? 'Delete original' : `Delete ${present.length} originals`}
+          onClose={() => setConfirming(false)}
+        >
           <div className="dialog-form">
             {present.map((path) => (
               <p key={path} className="mono">
                 {inProject(path, project)}
               </p>
             ))}
-            <p>The dataset keeps its copies. It cannot be prepared again from {one ? 'it' : 'them'}.</p>
+            <p>
+              The dataset keeps its copies. It cannot be prepared again from {one ? 'it' : 'them'}.
+            </p>
             <div className="dialog-actions">
               <Button onClick={() => setConfirming(false)}>Cancel</Button>
               <Button kind="danger" disabled={remove.isPending} onClick={() => void deleteAll()}>
@@ -83,13 +99,20 @@ export function originalsOf(record: Preparation): string[] {
   const paths = ['file_d', 'file_e', 'file_m'].flatMap((key) => {
     const value = record.options[key];
     const list = Array.isArray(value) ? value : [value];
-    return list.flatMap((item) => (typeof item === 'string' ? [item] : item && typeof item === 'object' && 'file' in item ? [String(item.file)] : []));
+    return list.flatMap((item) =>
+      typeof item === 'string'
+        ? [item]
+        : item && typeof item === 'object' && 'file' in item
+          ? [String(item.file)]
+          : [],
+    );
   });
   return [...new Set(paths)];
 }
 
 // The files a preparation wrote (paths of the workspace)
 export function preparedFilesOf(record: Preparation): string[] {
-  return Object.values(record.files).flatMap((value) => (Array.isArray(value) ? value.filter((path): path is string => path !== null) : [value]));
+  return Object.values(record.files).flatMap((value) =>
+    Array.isArray(value) ? value.filter((path): path is string => path !== null) : [value],
+  );
 }
-

@@ -53,8 +53,20 @@ export function shortTitles(runs: { setup: string; number: number }[]): string[]
   if (names.length === 1 && runs.length > 1) return runs.map((run) => `run ${run.number}`);
   const words = names.map((name) => name.split(/(?<=[_/-])/));
   let same = 0;
-  while (words.length > 1 && words.every((each) => each.length > same + 1 && each[same] === words[0][same])) same += 1;
-  return runs.map((run) => runTitle(run.setup.split(/(?<=[_/-])/).slice(same).join(''), run.number));
+  while (
+    words.length > 1 &&
+    words.every((each) => each.length > same + 1 && each[same] === words[0][same])
+  )
+    same += 1;
+  return runs.map((run) =>
+    runTitle(
+      run.setup
+        .split(/(?<=[_/-])/)
+        .slice(same)
+        .join(''),
+      run.number,
+    ),
+  );
 }
 
 // A run of a fit in the names of files (e.g. 'disk-run2')
@@ -68,7 +80,10 @@ export type FittedRun = NonNullable<ReturnType<typeof useFittedRuns>['data']>[nu
 // The datasets that a run fitted, by name (one in place, in its setup, by
 // that of the setup), each with the index of its observation
 export function datasetsOf(run: FittedRun): { observation: number; name: string }[] {
-  return run.datasets.map(({ observation, name }) => ({ observation, name: name ?? `the data of ${run.setup}` }));
+  return run.datasets.map(({ observation, name }) => ({
+    observation,
+    name: name ?? `the data of ${run.setup}`,
+  }));
 }
 
 // The dataset that a run fitted alone (null: a joint fit of several): the

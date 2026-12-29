@@ -30,7 +30,12 @@ export function ProjectMenu() {
     ...listed.map((path) =>
       path === project
         ? { label: projectName(path), onClick: () => openProject(path), current: true }
-        : { label: projectName(path), onClick: () => openProject(path), onRemove: () => forgetProject(path), removeLabel: 'Remove from Recent' },
+        : {
+            label: projectName(path),
+            onClick: () => openProject(path),
+            onRemove: () => forgetProject(path),
+            removeLabel: 'Remove from Recent',
+          },
     ),
     ...(all.length > listed.length ? [{ label: 'More…', onClick: () => search('projects') }] : []),
     { line: true },
@@ -126,7 +131,11 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
         {rename.error && <p className="error">{rename.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button kind="primary" submit disabled={!folder || folder === project || rename.isPending}>
+          <Button
+            kind="primary"
+            submit
+            disabled={!folder || folder === project || rename.isPending}
+          >
             Rename
           </Button>
         </div>

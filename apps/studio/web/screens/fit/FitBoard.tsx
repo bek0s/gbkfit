@@ -6,7 +6,14 @@
 // is marked) stays as another run is shown, so that runs are compared by
 // going from one to the other.
 import { useState, type ReactNode } from 'react';
-import { useComponentTypes, useRunCurves, useSchema, useSetupCurves, useSetupObserved, type SetupObserved } from '../../api/queries';
+import {
+  useComponentTypes,
+  useRunCurves,
+  useSchema,
+  useSetupCurves,
+  useSetupObserved,
+  type SetupObserved,
+} from '../../api/queries';
 import { csvText } from '../../components/csv';
 import { readable, significant } from '../../components/format';
 import { save } from '../../components/save';
@@ -48,7 +55,11 @@ interface FitLook extends Look {
 
 export function useFitLook(): FitLook {
   const [board, onBoard] = useBoardState();
-  const [look, setLook] = useState<Look>({ observation: 0, parts: {}, curves: { galaxy: 0, component: null } });
+  const [look, setLook] = useState<Look>({
+    observation: 0,
+    parts: {},
+    curves: { galaxy: 0, component: null },
+  });
   return { ...look, board, onBoard, onLook: (change) => setLook((l) => ({ ...l, ...change })) };
 }
 
@@ -70,7 +81,19 @@ interface Shown {
   empty: ReactNode;
 }
 
-function ObservedBoard({ look, path, setup, observations, model, about, name, own, texts, exports, empty }: Shown) {
+function ObservedBoard({
+  look,
+  path,
+  setup,
+  observations,
+  model,
+  about,
+  name,
+  own,
+  texts,
+  exports,
+  empty,
+}: Shown) {
   const { board, onBoard, onLook, parts } = look;
   const count = Math.max(1, observations.length);
   const index = Math.min(look.observation, count - 1);
@@ -78,17 +101,40 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
   // (as last observed while the setup changes, or has a mistake, but not
   // as another observation or another run)
   const last = useLast(observed.data);
-  const shown = path !== null && last?.observation === index && last.path === path ? last : undefined;
+  const shown =
+    path !== null && last?.observation === index && last.path === path ? last : undefined;
   const error = useLastError(observed);
   const merits = (observed.data?.path === path && observed.data?.merits) || null;
-  const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
+  const label = (i: number) =>
+    observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
   // (the part chosen, while the model has it)
   const part = shown?.parts?.find((each) => each === parts[index]) ?? null;
   const alone = useSetupObserved(path ?? '', part === null ? undefined : setup, index, part);
-  const models: BoardModel[] = shown ? [{ key: 'model', name: model, about, colour: MODEL, chi2: chi2(index), observed: shown, items: itemArrays(shown) }] : [];
+  const models: BoardModel[] = shown
+    ? [
+        {
+          key: 'model',
+          name: model,
+          about,
+          colour: MODEL,
+          chi2: chi2(index),
+          observed: shown,
+          items: itemArrays(shown),
+        },
+      ]
+    : [];
   if (shown && part !== null && alone.data?.observation === index && alone.data.part === part) {
-    models.push({ key: 'part', name: part, about: 'alone', colour: PART, chi2: null, observed: alone.data, items: itemArrays(alone.data), part: true });
+    models.push({
+      key: 'part',
+      name: part,
+      about: 'alone',
+      colour: PART,
+      chi2: null,
+      observed: alone.data,
+      items: itemArrays(alone.data),
+      part: true,
+    });
   }
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const missed = shown && placementMiss(shown);
@@ -109,7 +155,13 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
               text={label(index)}
               entries={observations.map(({ type }, i) => ({
                 label: label(i),
-                description: [type && titled(defs, 'observation', type).label, chi2(i) !== null && `χ²ᵣ ${significant(chi2(i)!, 4)}`].filter(Boolean).join(', ') || undefined,
+                description:
+                  [
+                    type && titled(defs, 'observation', type).label,
+                    chi2(i) !== null && `χ²ᵣ ${significant(chi2(i)!, 4)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || undefined,
                 current: i === index,
                 onClick: () => onLook({ observation: i }),
               }))}
@@ -119,7 +171,11 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
             <PickTool
               label="A part of the model, beside the data"
               text={part ?? 'Whole model'}
-              entries={[null, ...shown!.parts!].map((each) => ({ label: each ?? 'Whole model', current: each === part, onClick: () => onLook({ parts: { ...parts, [index]: each } }) }))}
+              entries={[null, ...shown!.parts!].map((each) => ({
+                label: each ?? 'Whole model',
+                current: each === part,
+                onClick: () => onLook({ parts: { ...parts, [index]: each } }),
+              }))}
             />
           )}
         </>
@@ -135,7 +191,15 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
       ]}
       isBusy={observed.isFetching || alone.isFetching}
       lateness={shown && error ? problemText(error.message) : undefined}
-      empty={observed.error ? <p className="error">{problemText(observed.error.message)}</p> : observed.isFetching ? 'Evaluating the model…' : empty}
+      empty={
+        observed.error ? (
+          <p className="error">{problemText(observed.error.message)}</p>
+        ) : observed.isFetching ? (
+          'Evaluating the model…'
+        ) : (
+          empty
+        )
+      }
     />
   );
 }
@@ -157,38 +221,114 @@ function placementMiss({ placement, velocities }: SetupObserved): string | null 
 
 // The curves of the galaxies of a fit (see plotsOf; galaxies: their
 // options), of one galaxy or component at a time
-function Curves({ look, curves, error, galaxies, name }: { look: FitLook; curves: FitCurves | undefined; error: Error | null; galaxies: Options[]; name: string }) {
+function Curves({
+  look,
+  curves,
+  error,
+  galaxies,
+  name,
+}: {
+  look: FitLook;
+  curves: FitCurves | undefined;
+  error: Error | null;
+  galaxies: Options[];
+  name: string;
+}) {
   const types = useComponentTypes().data;
-  const nameOf = (galaxy: number) => (typeof galaxies[galaxy]?.name === 'string' ? galaxies[galaxy].name : 'Whole galaxy');
+  const nameOf = (galaxy: number) =>
+    typeof galaxies[galaxy]?.name === 'string' ? galaxies[galaxy].name : 'Whole galaxy';
   // (dust does not move)
   const partsOfGalaxy = (galaxy: number) => {
-    const parts = componentsOf(galaxies[galaxy]).filter((c) => types?.[String(c.type)]?.role !== 'dust').map((c, i) => componentName(c, i));
+    const parts = componentsOf(galaxies[galaxy])
+      .filter((c) => types?.[String(c.type)]?.role !== 'dust')
+      .map((c, i) => componentName(c, i));
     return parts.length > 1 ? parts : [];
   };
-  const choices = galaxies.flatMap((_, galaxy): CurvesOf[] => [{ galaxy, component: null }, ...partsOfGalaxy(galaxy).map((component) => ({ galaxy, component }))]);
-  const label = ({ galaxy, component }: CurvesOf) => (component === null ? nameOf(galaxy) : galaxies.length > 1 ? `${nameOf(galaxy)}.${component}` : component);
-  const chosen = choices.find((of) => of.galaxy === look.curves.galaxy && of.component === look.curves.component) ?? { galaxy: 0, component: null };
+  const choices = galaxies.flatMap((_, galaxy): CurvesOf[] => [
+    { galaxy, component: null },
+    ...partsOfGalaxy(galaxy).map((component) => ({ galaxy, component })),
+  ]);
+  const label = ({ galaxy, component }: CurvesOf) =>
+    component === null
+      ? nameOf(galaxy)
+      : galaxies.length > 1
+        ? `${nameOf(galaxy)}.${component}`
+        : component;
+  const chosen = choices.find(
+    (of) => of.galaxy === look.curves.galaxy && of.component === look.curves.component,
+  ) ?? { galaxy: 0, component: null };
   const options = galaxies[chosen.galaxy];
   return (
     <CurvesView
       plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
       radius={curves?.curves.radius ?? []}
       name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
-      empty={error ? <p className="error">{error.message}</p> : curves ? 'No curves along the radius' : 'Reading the curves…'}
+      empty={
+        error ? (
+          <p className="error">{error.message}</p>
+        ) : curves ? (
+          'No curves along the radius'
+        ) : (
+          'Reading the curves…'
+        )
+      }
     >
-      {choices.length > 1 && <PickTool label="What the curves are of" text={label(chosen)} entries={choices.map((of) => ({ label: label(of), current: of === chosen, onClick: () => look.onLook({ curves: of }) }))} />}
+      {choices.length > 1 && (
+        <PickTool
+          label="What the curves are of"
+          text={label(chosen)}
+          entries={choices.map((of) => ({
+            label: label(of),
+            current: of === chosen,
+            onClick: () => look.onLook({ curves: of }),
+          }))}
+        />
+      )}
     </CurvesView>
   );
 }
 
-function DraftCurves({ look, path, setup, galaxies, name }: { look: FitLook; path: string; setup: Options; galaxies: Options[]; name: string }) {
-  const curves = useSetupCurves(path, setup, galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0);
-  return <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />;
+function DraftCurves({
+  look,
+  path,
+  setup,
+  galaxies,
+  name,
+}: {
+  look: FitLook;
+  path: string;
+  setup: Options;
+  galaxies: Options[];
+  name: string;
+}) {
+  const curves = useSetupCurves(
+    path,
+    setup,
+    galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
+  );
+  return (
+    <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />
+  );
 }
 
-function RunCurves({ look, run, galaxies, name }: { look: FitLook; run: string; galaxies: Options[]; name: string }) {
-  const [curves] = useRunCurves([run], galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0);
-  return <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />;
+function RunCurves({
+  look,
+  run,
+  galaxies,
+  name,
+}: {
+  look: FitLook;
+  run: string;
+  galaxies: Options[];
+  name: string;
+}) {
+  const [curves] = useRunCurves(
+    [run],
+    galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
+  );
+  return (
+    <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -222,10 +362,22 @@ export interface RunShown {
 // the list of its problems says it
 function Unmade() {
   const error = useProblemList().find(({ problem }) => problem.severity === 'error');
-  return error ? <p className="error">{[error.place, error.problem.message].filter(Boolean).join(': ')}</p> : 'No data or model yet';
+  return error ? (
+    <p className="error">{[error.place, error.problem.message].filter(Boolean).join(': ')}</p>
+  ) : (
+    'No data or model yet'
+  );
 }
 
-export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftShown; shown: RunShown | null }) {
+export function FitBoard({
+  look,
+  draft,
+  shown,
+}: {
+  look: FitLook;
+  draft: DraftShown;
+  shown: RunShown | null;
+}) {
   if (shown === null) {
     const { path, setup, observations, galaxies, name, isDrawn, isReading, texts } = draft;
     return (
@@ -237,9 +389,29 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
         model="Model"
         about="at the start values"
         name={name}
-        own={isDrawn && setup ? [{ value: 'curves', label: 'Curves', content: <DraftCurves look={look} path={path} setup={setup} galaxies={galaxies} name={name} /> }] : []}
+        own={
+          isDrawn && setup
+            ? [
+                {
+                  value: 'curves',
+                  label: 'Curves',
+                  content: (
+                    <DraftCurves
+                      look={look}
+                      path={path}
+                      setup={setup}
+                      galaxies={galaxies}
+                      name={name}
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
         texts={texts}
-        empty={isReading ? 'Reading the fit…' : galaxies.length > 0 ? <Unmade /> : 'No data or model yet'}
+        empty={
+          isReading ? 'Reading the fit…' : galaxies.length > 0 ? <Unmade /> : 'No data or model yet'
+        }
       />
     );
   }
@@ -247,7 +419,12 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
   const isDone = run.result !== null && run.bestPath !== null && !run.isRunning;
   // (its observations: until they are read, those of the fit, which its
   // runs share, so that the views stay as the runs are looked through)
-  const observations = isDone || run.isReading ? (run.observations.length ? run.observations : draft.observations) : [];
+  const observations =
+    isDone || run.isReading
+      ? run.observations.length
+        ? run.observations
+        : draft.observations
+      : [];
   const isKnown = !run.isReading || observations.some(({ type }) => type !== null);
   const posterior = run.pathOf('posterior');
   return (
@@ -260,17 +437,59 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
       name={name}
       own={
         run.isRunning
-          ? [{ value: 'progress', label: 'Progress', content: <ProgressView reports={run.reports} isQueued={run.state.state === 'queued'} /> }]
+          ? [
+              {
+                value: 'progress',
+                label: 'Progress',
+                content: (
+                  <ProgressView reports={run.reports} isQueued={run.state.state === 'queued'} />
+                ),
+              },
+            ]
           : (isDone || run.isReading) && isKnown
             ? [
-                { value: 'curves', label: 'Curves', content: isDone ? <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} /> : <div className="board-empty">Reading the run…</div> },
-                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={free} /> }] : []),
+                {
+                  value: 'curves',
+                  label: 'Curves',
+                  content: isDone ? (
+                    <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} />
+                  ) : (
+                    <div className="board-empty">Reading the run…</div>
+                  ),
+                },
+                ...(posterior
+                  ? [
+                      {
+                        value: 'posterior' as const,
+                        label: 'Posterior',
+                        content: <PosteriorView path={posterior} free={free} />,
+                      },
+                    ]
+                  : []),
               ]
             : []
       }
       texts={isKnown ? texts : []}
-      exports={isDone ? [{ label: 'Values as CSV', onClick: () => save(new Blob([csvText(table())], { type: 'text/csv' }), `${name}-values.csv`) }] : []}
-      empty={run.failed ? <p className="error">{run.failed}</p> : run.isReading ? 'Reading the run…' : 'No result'}
+      exports={
+        isDone
+          ? [
+              {
+                label: 'Values as CSV',
+                onClick: () =>
+                  save(new Blob([csvText(table())], { type: 'text/csv' }), `${name}-values.csv`),
+              },
+            ]
+          : []
+      }
+      empty={
+        run.failed ? (
+          <p className="error">{run.failed}</p>
+        ) : run.isReading ? (
+          'Reading the run…'
+        ) : (
+          'No result'
+        )
+      }
     />
   );
 }

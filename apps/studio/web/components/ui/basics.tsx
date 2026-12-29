@@ -1,7 +1,13 @@
 // The basic controls (of Mantine; see theme.ts): buttons of a few kinds,
 // buttons of an icon, a close button, a row of a list to navigate (a
 // block, a view, a file), text fields, a callout, and the tabs of the bar.
-import { ActionIcon, Button as MantineButton, CloseButton, NavLink, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button as MantineButton,
+  CloseButton,
+  NavLink,
+  TextInput,
+} from '@mantine/core';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 
 // A button: primary (the main action, filled in the accent: one of the bar,
@@ -33,7 +39,13 @@ export function Button({
   submit?: boolean;
   children: ReactNode;
 } & Omit<ComponentPropsWithRef<'button'>, 'onClick' | 'disabled' | 'title' | 'type' | 'children'>) {
-  const variant = { primary: 'filled', danger: 'filled', plain: 'default', quiet: 'subtle', small: 'subtle' }[kind];
+  const variant = {
+    primary: 'filled',
+    danger: 'filled',
+    plain: 'default',
+    quiet: 'subtle',
+    small: 'subtle',
+  }[kind];
   return (
     <MantineButton
       {...rest}
@@ -55,9 +67,25 @@ export function Button({
 }
 
 // A quiet button of the bar of the Studio, or of a bar as it
-export function BarButton({ title, disabled, onClick, children }: { title?: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+export function BarButton({
+  title,
+  disabled,
+  onClick,
+  children,
+}: {
+  title?: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" className="bar-button" title={title} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className="bar-button"
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
@@ -96,7 +124,15 @@ export function IconButton({
 
 // A button that removes or closes, named for screen readers
 export function Close({ label, onClick }: { label: string; onClick: () => void }) {
-  return <CloseButton size="sm" aria-label={label} title={label} onClick={onClick} className="ui-close" />;
+  return (
+    <CloseButton
+      size="sm"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="ui-close"
+    />
+  );
 }
 
 // A row of a list to navigate or choose from: its label (and what it has
@@ -131,7 +167,15 @@ export function NavItem({
       label={label}
       active={active}
       onClick={onClick}
-      leftSection={opened === undefined ? left : <span className="ui-chevron" data-opened={opened}>▶</span>}
+      leftSection={
+        opened === undefined ? (
+          left
+        ) : (
+          <span className="ui-chevron" data-opened={opened}>
+            ▶
+          </span>
+        )
+      }
       rightSection={right}
       disabled={disabled}
       title={title}
@@ -205,14 +249,30 @@ export function Chip({
   return (
     <span className="ui-chip" title={title}>
       <span className="ui-chip-text">{children}</span>
-      {onRemove && <CloseButton size="xs" aria-label={removeLabel} title={removeLabel} onClick={onRemove} className="ui-chip-remove" />}
+      {onRemove && (
+        <CloseButton
+          size="xs"
+          aria-label={removeLabel}
+          title={removeLabel}
+          onClick={onRemove}
+          className="ui-chip-remove"
+        />
+      )}
     </span>
   );
 }
 
 // A tag that says what a thing is, in a colour of its kind (a CSS colour,
 // e.g. 'var(--role-line)'): its words in that colour, in an outline
-export function Tag({ tone, children, title }: { tone: string; children: ReactNode; title?: string }) {
+export function Tag({
+  tone,
+  children,
+  title,
+}: {
+  tone: string;
+  children: ReactNode;
+  title?: string;
+}) {
   return (
     <span className="ui-tag" style={{ color: tone }} title={title}>
       {children}

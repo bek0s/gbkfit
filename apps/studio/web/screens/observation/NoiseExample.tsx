@@ -22,7 +22,12 @@ const LIGHT = 10;
 const FWHM = 4;
 
 // A galaxy far larger than the example, seen face-on: an even light
-const { options: EVEN, properties } = testGalaxy({ inclination: 0, angle: 0, size: 1000 * SIZE, rotation: 0 }, [0, 0], 0, false);
+const { options: EVEN, properties } = testGalaxy(
+  { inclination: 0, angle: 0, size: 1000 * SIZE, rotation: 0 },
+  [0, 0],
+  0,
+  false,
+);
 const LIT = { ...properties, disk_rpt_a: LIGHT };
 
 // The distribution: its bins, about, and how far it reaches (dispersions)
@@ -30,13 +35,42 @@ const BINS = 33;
 const REACH = 4;
 
 // (canDraw: whether its options have no errors; null: not known yet)
-export function NoiseExample({ project, options, canDraw }: { project: string; options: Options; canDraw: boolean | null }) {
-  const observation = { type: 'pixel_brightness', size: SIZE, step: 1, instrument: { psf: { type: 'gauss', fwhm: FWHM } }, noise: withKey(options, 'spectral_correlation', undefined) };
-  const observed = useObserved(project, canDraw === true ? EVEN : undefined, LIT, observation, null, 'an example of the noise', null, null, true);
+export function NoiseExample({
+  project,
+  options,
+  canDraw,
+}: {
+  project: string;
+  options: Options;
+  canDraw: boolean | null;
+}) {
+  const observation = {
+    type: 'pixel_brightness',
+    size: SIZE,
+    step: 1,
+    instrument: { psf: { type: 'gauss', fwhm: FWHM } },
+    noise: withKey(options, 'spectral_correlation', undefined),
+  };
+  const observed = useObserved(
+    project,
+    canDraw === true ? EVEN : undefined,
+    LIT,
+    observation,
+    null,
+    'an example of the noise',
+    null,
+    null,
+    true,
+  );
   const pathOf = (kind: string) => observed.data?.arrays.find((array) => array.kind === kind)?.path;
   const [model, mock] = [pathOf('model'), pathOf('mock')];
-  const [without, withNoise] = useMaps(model && mock ? [model, mock].map((path) => ({ path, hdu: 0 })) : []);
-  const drawn = useMemo(() => (without && withNoise ? withNoise.map((value, i) => value - without[i]) : undefined), [without, withNoise]);
+  const [without, withNoise] = useMaps(
+    model && mock ? [model, mock].map((path) => ({ path, hdu: 0 })) : [],
+  );
+  const drawn = useMemo(
+    () => (without && withNoise ? withNoise.map((value, i) => value - without[i]) : undefined),
+    [without, withNoise],
+  );
   const values = useLast(drawn);
   const look = useMapLook([SIZE, SIZE], null);
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
@@ -44,7 +78,9 @@ export function NoiseExample({ project, options, canDraw }: { project: string; o
   if (!values) {
     return (
       <Picture label="An example of the noise">
-        <p className={error ? 'error rs-undrawn' : 'note rs-undrawn'}>{error ?? (couldDraw ? 'Drawing…' : 'Nothing to draw yet')}</p>
+        <p className={error ? 'error rs-undrawn' : 'note rs-undrawn'}>
+          {error ?? (couldDraw ? 'Drawing…' : 'Nothing to draw yet')}
+        </p>
       </Picture>
     );
   }
@@ -70,7 +106,15 @@ export function NoiseExample({ project, options, canDraw }: { project: string; o
           stretchKey="noise"
           label="An example of the noise"
         />
-        <Distribution values={values} sigma={sigma} step={options.type === 'poisson' ? 1 / (typeof options.gain === 'number' ? options.gain : 1) : null} />
+        <Distribution
+          values={values}
+          sigma={sigma}
+          step={
+            options.type === 'poisson'
+              ? 1 / (typeof options.gain === 'number' ? options.gain : 1)
+              : null
+          }
+        />
       </div>
     </Picture>
   );
@@ -79,7 +123,15 @@ export function NoiseExample({ project, options, canDraw }: { project: string; o
 // How many of the pixels have each value, in bins, and as a Gaussian of
 // their dispersion would have them; of values a step apart (one count, in
 // the unit of the data; null: of any), as many of them in every bin
-function Distribution({ values, sigma, step }: { values: Float32Array; sigma: number; step: number | null }) {
+function Distribution({
+  values,
+  sigma,
+  step,
+}: {
+  values: Float32Array;
+  sigma: number;
+  step: number | null;
+}) {
   const about = (2 * REACH * sigma) / BINS;
   const inBin = step ? Math.max(1, Math.round(about / step)) : 1;
   const width = step ? inBin * step : about;
@@ -93,7 +145,9 @@ function Distribution({ values, sigma, step }: { values: Float32Array; sigma: nu
     if (bin >= 0 && bin < counts.length) counts[bin] += 1;
   }
   const middles = counts.map((_, bin) => first + bin * width);
-  const gaussian = (value: number) => ((values.length * width) / (sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * (value / sigma) ** 2);
+  const gaussian = (value: number) =>
+    ((values.length * width) / (sigma * Math.sqrt(2 * Math.PI))) *
+    Math.exp(-0.5 * (value / sigma) ** 2);
   const curve = Array.from({ length: 81 }, (_, i): [number, number] => {
     const value = (i / 40 - 1) * REACH * sigma;
     return [value, gaussian(value)];
@@ -101,11 +155,21 @@ function Distribution({ values, sigma, step }: { values: Float32Array; sigma: nu
   return (
     <figure className="nz-values">
       <PictureName title="Its values" about="number of pixels" />
-      <SpectrumPlot values={counts} spectral={middles} unit="in the unit of the data" channel={null} curve={curve} limits={[0, Math.max(...counts, gaussian(0))]} />
+      <SpectrumPlot
+        values={counts}
+        spectral={middles}
+        unit="in the unit of the data"
+        channel={null}
+        curve={curve}
+        limits={[0, Math.max(...counts, gaussian(0))]}
+      />
       <PlotKey
         items={[
           { label: 'the example', colour: 'var(--fg)' },
-          { label: `a Gaussian of its dispersion, ${significant(sigma, 3)}`, colour: 'var(--cat5)' },
+          {
+            label: `a Gaussian of its dispersion, ${significant(sigma, 3)}`,
+            colour: 'var(--cat5)',
+          },
         ]}
       />
     </figure>
@@ -114,5 +178,7 @@ function Distribution({ values, sigma, step }: { values: Float32Array; sigma: nu
 
 function dispersionOf(values: Float32Array): number {
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length) || 1;
+  return (
+    Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length) || 1
+  );
 }
