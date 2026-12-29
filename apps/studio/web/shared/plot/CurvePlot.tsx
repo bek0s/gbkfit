@@ -8,11 +8,11 @@ import { extentOf, isKnown, nearestIndex } from '@/shared/lib/series';
 import { Dot } from '@/shared/ui/text/Dot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { AxisText, BottomAxis, ValueAxis } from './Axes';
-import { CurveKey } from './CurveKey';
 import styles from './CurvePlot.module.css';
 import { cssOf, scaleOf, type Curve } from './curves';
 import { INSET } from './frame';
 import { bandPath, linePath } from './path';
+import { PlotKey, type KeyEntry } from './PlotKey';
 import { ticks } from './ticks';
 
 // A unit of fewer characters ends where the numbers under it do
@@ -186,7 +186,27 @@ export function CurvePlot({
           </div>
         )}
       </div>
-      {scale !== null && <CurveKey curves={curves} />}
+      {scale !== null && (
+        <div className={styles.key}>
+          <PlotKey entries={entriesOf(curves)} />
+        </div>
+      )}
     </div>
   );
+}
+
+// The key of curves: of those of components, the colour of each component, and
+// apart, what their dashes mean; of the others, each
+function entriesOf(curves: Curve[]): KeyEntry[] {
+  const grouped = curves.filter(({ group }) => group !== undefined);
+  const groups = new Map(grouped.map(({ group, colour }) => [group!, colour]));
+  const meant = grouped.filter(({ meaning }) => meaning !== undefined);
+  const meanings = new Map(meant.map((curve) => [curve.meaning!, curve]));
+  return [
+    ...[...groups].map(([label, colour]) => ({ label, colour })),
+    ...[...meanings].map(([label, { dash, width }]) => ({ label, colour: 'muted', dash, width })),
+    ...curves
+      .filter(({ group }) => group === undefined)
+      .map(({ label, colour, dash, width }) => ({ label, colour, dash, width })),
+  ];
 }

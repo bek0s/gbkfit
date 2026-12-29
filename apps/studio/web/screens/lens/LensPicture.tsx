@@ -21,7 +21,7 @@ import { ColourBar } from '@/shared/map/ColourBar';
 import { paintRaster } from '@/shared/map/paint';
 import { onScale, type Scale } from '@/shared/map/scale';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
-import { KeyLine } from '@/shared/plot/CurveKey';
+import { KeyLine } from '@/shared/plot/PlotKey';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
 import { Checkbox } from '@/shared/ui/field/Checkbox';

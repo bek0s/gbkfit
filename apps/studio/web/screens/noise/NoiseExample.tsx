@@ -12,12 +12,12 @@ import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { useMapLook } from '@/shared/map/useMapLook';
+import { PlotKey } from '@/shared/plot/PlotKey';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
-import { PlotKey } from '@/shared/ui/view/PlotKey';
 
 // The pixels of the example along each side, the light in each (in the
 // unit of the data), and the FWHM of the PSF of its instrument, in pixels
@@ -164,11 +164,11 @@ function Distribution({
         limits={[0, Math.max(...counts, gaussian(0))]}
       />
       <PlotKey
-        items={[
-          { label: 'the example', colour: 'var(--fg)' },
+        entries={[
+          { label: 'the example', colour: 'fg' },
           {
             label: `a Gaussian of its dispersion, ${significant(sigma, 3)}`,
-            colour: 'var(--cat5)',
+            colour: 'cat5',
           },
         ]}
       />

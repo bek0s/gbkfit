@@ -2,20 +2,24 @@
   .key {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 2px 14px;
     margin: 0;
     padding: 0;
     list-style: none;
-    font: var(--text-caption);
+    font: var(--text-label);
     color: var(--fg2);
   }
   .key li {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
   }
-  .key i {
-    width: 20px;
-    height: 2px;
+
+  .line {
+    flex: none;
+    width: 22px;
+    height: 8px;
   }
 }

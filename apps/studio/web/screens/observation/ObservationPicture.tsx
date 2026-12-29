@@ -66,6 +66,7 @@ import { useLast } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { robustRange } from '@/shared/map/range';
 import { useStretch } from '@/shared/map/stretch';
+import { PlotKey } from '@/shared/plot/PlotKey';
 import { SpectrumPlace, SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
@@ -77,7 +78,6 @@ import { Note } from '@/shared/ui/state/Note';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
-import { PlotKey } from '@/shared/ui/view/PlotKey';
 import { FieldTool, ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { mapRange, SkyPlane, type SkyMap } from './Planes';
@@ -795,9 +795,9 @@ function SpectrumFigure({
         <SpectrumPlace />
       )}
       <PlotKey
-        items={[
-          { label: 'as observed', colour: 'var(--fg)' },
-          ...(curve ? [{ label: 'LSF', colour: 'var(--cat5)' }] : []),
+        entries={[
+          { label: 'as observed', colour: 'fg' },
+          ...(curve ? [{ label: 'LSF', colour: 'cat5' }] : []),
         ]}
       />
     </figure>

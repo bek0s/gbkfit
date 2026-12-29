@@ -18,6 +18,11 @@
     touch-action: none;
   }
 
+  /* From where the plot begins */
+  .key {
+    padding: 0 4px 0 44px;
+  }
+
   .band {
     fill-opacity: 0.18;
     stroke: none;

@@ -2182,8 +2182,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .psf-grid > [data-part='colour-bar'] {
   margin-top: 11px;
 }
-/* (its FWHM: the contour at half its peak on the map, that level on the
-   cuts, and their key, on a chip, as the map under it may not be dark) */
+/* (the key of its FWHM, the contour at half its peak and the lines at that
+   level on the cuts, on a chip, as the map under it may not be dark) */
 .fwhm-key {
   position: absolute;
   top: 6px;
