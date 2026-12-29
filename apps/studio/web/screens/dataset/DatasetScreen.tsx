@@ -65,8 +65,8 @@ import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import type { Region } from '@/shared/map/useZoom';
 import { Button } from '@/shared/ui/button/Button';
-import { ChoiceBox } from '@/shared/ui/field/fields';
-import { Segments } from '@/shared/ui/field/inputs';
+import { Segments } from '@/shared/ui/field/Segments';
+import { Select } from '@/shared/ui/field/Select';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -186,18 +186,17 @@ function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => voi
   return (
     <div className="ds-kind">
       <b>Kind</b>
-      <ChoiceBox
+      <Select
         label="The kind of data"
-        text={types.find((type) => type.kind === kind)?.label ?? ''}
-        entries={[
-          ...types.flatMap(({ label, kind: each }) =>
-            each ? [{ label, current: each === kind, onClick: () => onChange(each) }] : [],
-          ),
+        value={kind}
+        options={[
+          ...types.flatMap(({ label, kind: each }) => (each ? [{ value: each, label }] : [])),
           { section: 'Not in Studio yet' },
-          ...types.flatMap(({ label, kind: each }) =>
-            each ? [] : [{ label, disabled: true, onClick: () => undefined }],
+          ...types.flatMap(({ label, value, kind: each }) =>
+            each ? [] : [{ value: value as Kind, label, disabled: true }],
           ),
         ]}
+        onChange={onChange}
       />
     </div>
   );
@@ -561,7 +560,7 @@ function EditorBody({
   const toggle = prepared && (
     <>
       <Segments
-        items={[
+        options={[
           { value: 'original', label: 'Original' },
           { value: 'prepared', label: 'Prepared' },
         ]}

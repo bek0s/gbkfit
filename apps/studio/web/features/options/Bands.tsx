@@ -4,7 +4,8 @@
 // that emits in some bands only names them, from those of the images.
 import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
 import { blockPath, usePieces, useProject } from '@/shared/api/queries';
-import { Row, TextBox } from '@/shared/ui/field/fields';
+import { TextInput } from '@/shared/ui/field/TextInput';
+import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { OptionRow, type RowsContext } from './OptionRows';
 
@@ -65,7 +66,7 @@ export function BandRows({
             'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it',
         }}
         box={
-          <TextBox
+          <TextInput
             value={name}
             label="The name of its band"
             placeholder="not known"

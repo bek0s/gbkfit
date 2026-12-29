@@ -6,7 +6,7 @@ import { tokenUrl } from '@/shared/api/client';
 import { useRecipe } from '@/shared/api/queries';
 import { sizeText } from '@/shared/lib/format';
 import { download } from '@/shared/lib/save';
-import { Check } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { DialogList } from '@/shared/ui/overlay/DialogList';
 import styles from './ExportRecipeDialog.module.css';
@@ -39,7 +39,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
       {files.length > 0 && (
         <>
           <div className={styles.choice}>
-            <Check
+            <Checkbox
               checked={withFiles}
               onChange={setWithFiles}
               label={`With its data files, ${size}`}

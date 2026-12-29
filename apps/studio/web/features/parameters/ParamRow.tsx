@@ -9,7 +9,10 @@ import { flushSync } from 'react-dom';
 import { naturalSpan, type Param } from '@/entities/parameter/params';
 import { unitText } from '@/shared/lib/units';
 import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
-import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
+import { InputBox } from '@/shared/ui/field/Box';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Slider } from '@/shared/ui/field/Slider';
+import { Row } from '@/shared/ui/sheet/Row';
 
 // The span of a slider, kept as its value moves in it (one that followed
 // the value would run away from a drag): found again as the value leaves
@@ -96,7 +99,7 @@ export function ParamRow({
         />
       }
       beside={
-        <Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+        <Slider at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
       }
     />
   );
@@ -133,14 +136,13 @@ export function ExpressionBox({
     else onNumber(Number(text));
   };
   return (
-    <input
-      className="sh-num sh-text"
+    <InputBox
       aria-label={label}
       title={typed === null ? expression : undefined}
       value={typed ?? expression}
       placeholder={placeholder}
       autoFocus={autoFocus}
-      data-bad={bad || undefined}
+      invalid={bad}
       spellCheck={false}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setTyped(event.currentTarget.value)}

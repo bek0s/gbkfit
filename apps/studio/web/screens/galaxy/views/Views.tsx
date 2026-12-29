@@ -47,8 +47,8 @@ import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { ChoiceBox } from '@/shared/ui/field/fields';
-import { Segments } from '@/shared/ui/field/inputs';
+import { Segments } from '@/shared/ui/field/Segments';
+import { Select } from '@/shared/ui/field/Select';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -344,18 +344,14 @@ export function Views(props: ViewsProps) {
               />
               <span className="gv-seen">
                 <span className="gv-name">Seen by</span>
-                <ChoiceBox
+                <Select
                   label="The observation that sees the galaxy"
-                  text={seen ?? 'No observation'}
-                  faint={seen === null}
-                  entries={[
-                    { label: 'No observation', current: seen === null, onClick: () => pick(null) },
-                    ...observations.map((name) => ({
-                      label: name,
-                      current: name === seen,
-                      onClick: () => pick(name),
-                    })),
+                  value={seen}
+                  options={[
+                    { value: null, label: 'No observation' },
+                    ...observations.map((name) => ({ value: name, label: name })),
                   ]}
+                  onChange={pick}
                 />
               </span>
             </>
@@ -363,14 +359,14 @@ export function Views(props: ViewsProps) {
         >
           <span className="gv-name">Views</span>
           <Segments
-            items={PRESETS.map((preset) => ({
+            options={PRESETS.map((preset) => ({
               value: preset,
               label: preset,
               title: preset === '1' ? '1 view' : `${preset} views`,
             }))}
             value={PRESETS.find((preset) => Number(preset) === count) ?? null}
             onChange={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
-            onAgain={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
+            onRepeat={(preset) => api.current && applyPreset(api.current, preset, flat, narrow)}
             label="A preset of views"
           />
           <Menu
@@ -624,8 +620,8 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
         <>
           <span className="gv-switches">
             <Segments
-              small
-              items={choices.map(({ label }) => ({ value: label, label }))}
+              size="small"
+              options={choices.map(({ label }) => ({ value: label, label }))}
               value={chosen}
               onChange={(label) => choose(choices.find((choice) => choice.label === label)!.kind)}
               label="What of it the view shows"

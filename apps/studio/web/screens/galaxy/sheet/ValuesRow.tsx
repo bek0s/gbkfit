@@ -15,7 +15,9 @@ import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Slider } from '@/shared/ui/field/Slider';
+import { Row } from '@/shared/ui/sheet/Row';
 
 // (more values than this have no graph, nor points on their small curve)
 const MOST_POINTS = 64;
@@ -135,7 +137,7 @@ export function ValuesRow({
               box={boxOfAll}
               beside={
                 <>
-                  <Track
+                  <Slider
                     at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)}
                     label={all}
                     onAt={(at) => setAll(valueIn(reach, at))}

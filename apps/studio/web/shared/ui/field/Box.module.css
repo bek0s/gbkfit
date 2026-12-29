@@ -1,0 +1,90 @@
+@layer parts {
+  /* What holds a value of a row: a number, at the right of its box, a text,
+     or a choice (data-box) */
+  .box {
+    width: 100%;
+    height: 25px;
+    padding: 0 7px;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    background: var(--field);
+    color: var(--fg);
+    font: var(--text-data);
+    text-align: right;
+    outline: none;
+  }
+  .box[data-box='text'] {
+    text-align: left;
+  }
+  .box[data-box='choice'] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: var(--text-label);
+    text-align: left;
+  }
+
+  .box:focus-visible {
+    border-color: var(--accent);
+  }
+  .box:disabled {
+    color: var(--muted);
+  }
+  .box::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .box[data-bad] {
+    border-color: var(--err);
+    color: var(--err);
+  }
+  .box[data-faint],
+  .box [data-default] {
+    color: var(--muted);
+  }
+  .box:not(:disabled):hover,
+  .box[data-box='choice']:is(:hover, [aria-expanded='true']) {
+    border-color: var(--muted);
+  }
+
+  /* What is typed in the box of a number and is longer than it: the box
+     grows over what is at its left */
+  [data-part='control'] > .box[data-long]:focus {
+    position: relative;
+    z-index: 2;
+    width: 130px;
+    margin-right: calc(var(--box) - 130px);
+  }
+  [data-part='control'] > .box[data-words]:focus {
+    position: relative;
+    z-index: 2;
+    width: var(--control);
+    margin-right: calc(var(--box) - var(--control));
+    text-align: left;
+  }
+
+  .chosen {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .box[data-read] {
+    display: block;
+    overflow: hidden;
+    border-style: dashed;
+    background: none;
+    color: var(--muted);
+    line-height: 24px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lines {
+    height: auto;
+    padding: 4px 7px;
+    resize: vertical;
+  }
+}

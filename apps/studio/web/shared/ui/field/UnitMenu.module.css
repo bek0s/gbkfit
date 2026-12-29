@@ -1,0 +1,31 @@
+@layer parts {
+  /* its ground, under the pointer, is larger than its text */
+  .unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin: -2px -4px;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+  }
+  .unit:is(:hover, [aria-expanded='true']) {
+    background: color-mix(in srgb, var(--fg) 13%, transparent);
+    color: var(--fg);
+  }
+  .typed {
+    width: 46px;
+    height: 20px;
+    padding: 0 4px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--field);
+    color: var(--fg);
+    font: inherit;
+    outline: none;
+  }
+}

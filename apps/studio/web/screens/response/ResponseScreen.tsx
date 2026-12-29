@@ -51,13 +51,17 @@ import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { ticks } from '@/shared/plot/ticks';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { ChoiceBox, Fact, NumberInput, Row } from '@/shared/ui/field/fields';
-import { splitQuantity, Segments } from '@/shared/ui/field/inputs';
-import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
+import { InputBox } from '@/shared/ui/field/Box';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Segments } from '@/shared/ui/field/Segments';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { UnitMenu } from '@/shared/ui/field/UnitMenu';
+import { splitQuantity, useQuantity } from '@/shared/ui/field/useQuantity';
 import { useEscape } from '@/shared/ui/hooks/keys';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Fact, Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { InPlace } from '@/shared/ui/slots';
@@ -461,9 +465,9 @@ function SizeField({
   };
   useWheel(field, (event) => step(event.deltaY < 0 ? 1 : -1));
   return (
-    <input
+    <InputBox
       ref={field}
-      className="sh-num"
+      kind="number"
       value={value}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.currentTarget.value)}
@@ -636,7 +640,7 @@ function Preview({
       <ToolBar
         end={
           <Segments
-            items={[
+            options={[
               { value: 'linear', label: 'Linear' },
               { value: 'log', label: 'Logarithmic' },
             ]}

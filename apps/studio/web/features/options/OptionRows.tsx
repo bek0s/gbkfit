@@ -37,10 +37,15 @@ import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { ChoiceBox, ListInput, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
-import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
+import { ListInput } from '@/shared/ui/field/ListInput';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { TextInput } from '@/shared/ui/field/TextInput';
+import { UnitMenu } from '@/shared/ui/field/UnitMenu';
+import { useQuantity } from '@/shared/ui/field/useQuantity';
 import { Caret, LinkedSign, RemoveSign, UnlinkedSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
+import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { FileBox, SchemaOption } from './SchemaForm';
 
@@ -461,7 +466,7 @@ export function OptionRow({
                 : (ctx.none ?? 'none'))
         }
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
-        className={from && 'sh-text'}
+        wide={from !== undefined}
         onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}
       />,
@@ -534,7 +539,7 @@ export function OptionRow({
       );
     }
     return row(
-      <TextBox
+      <TextInput
         value={names.join(', ')}
         label={heading}
         placeholder={none}
@@ -578,7 +583,7 @@ export function OptionRow({
           valid={Number.isFinite}
           onChange={(v) => set(v, unitGiven)}
         />
-        <TextBox
+        <TextInput
           value={unitGiven}
           label={`The unit of ${heading.toLowerCase()}`}
           placeholder="unit"
@@ -730,7 +735,7 @@ export function OptionRow({
   }
   if (shape === 'text') {
     return row(
-      <TextBox
+      <TextInput
         value={typeof value === 'string' ? value : ''}
         label={heading}
         placeholder={typeof fallback === 'string' ? fallback : 'none'}
@@ -804,7 +809,7 @@ function QuantityRow({
             label={heading}
             placeholder={from ?? 'none'}
             valid={Number.isFinite}
-            className={from && 'sh-text'}
+            wide={from !== undefined}
             onChange={setNumber}
             onClear={() => setNumber(undefined)}
           />

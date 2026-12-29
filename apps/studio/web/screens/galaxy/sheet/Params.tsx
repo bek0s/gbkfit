@@ -18,7 +18,7 @@ import { settingOf, type Param } from '@/entities/parameter/params';
 import { MassScales } from '@/features/parameters/MassScales';
 import { Finder } from '@/features/parameters/ParamList';
 import { searchOf } from '@/shared/lib/search';
-import { Segments } from '@/shared/ui/field/inputs';
+import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ParamLine, type NumbersContext } from './Numbers';
@@ -139,7 +139,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
       <Finder query={query} onQuery={setQuery} onLeave={rows.focus}>
         <Segments
           label="Which parameters"
-          items={FILTERS.map((f) => ({
+          options={FILTERS.map((f) => ({
             value: f.value,
             label: draft.isReading ? f.label : `${f.label} ${count(f.value)}`,
           }))}

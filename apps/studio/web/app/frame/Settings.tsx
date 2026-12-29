@@ -26,8 +26,9 @@ import { COLOUR_MAPS, gradientOf, setColourMap, stopsOf, useColourMap } from '@/
 import { STEPS, THEMES, type Scheme } from '@/shared/design/palette';
 import { setTheme, useTheme } from '@/shared/design/theme';
 import { useTokens } from '@/shared/design/tokens';
-import { ChoiceBox } from '@/shared/ui/field/fields';
-import { Check, Segments } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { Segments } from '@/shared/ui/field/Segments';
+import { Select } from '@/shared/ui/field/Select';
 import { CheckIcon } from '@/shared/ui/icons/icons';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog } from '@/shared/ui/overlay/Dialog';
@@ -108,7 +109,7 @@ function Appearance() {
           label="Light or dark"
           value={colorScheme}
           onChange={setColorScheme}
-          items={[
+          options={[
             { value: 'auto', label: 'System' },
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' },
@@ -147,7 +148,7 @@ function Layout() {
         label="The side of the options of a screen"
         value={side}
         onChange={setSheetSide}
-        items={[
+        options={[
           { value: 'left', label: 'Left' },
           { value: 'right', label: 'Right' },
         ]}
@@ -181,7 +182,7 @@ function Maps() {
             </button>
           ))}
         </div>
-        <Check
+        <Checkbox
           label="Inverted"
           checked={chosen.inverted}
           onChange={(inverted) => setColourMap({ inverted })}
@@ -199,15 +200,16 @@ function Hardware() {
   const chosen = driver ? (deviceOf(devices, driver) ?? devices[0]) : (devices[1] ?? devices[0]);
   return (
     <Setting name="Previews" help="A fit has its own, beside Run">
-      <ChoiceBox
+      <Select
         label="What renders the previews"
-        text={chosen ? deviceName(chosen, devices) : ''}
-        entries={devices.map((device) => ({
+        value={chosen ? devices.indexOf(chosen) : null}
+        options={devices.map((device, i) => ({
+          value: i,
           label: deviceName(device, devices),
           description: memoryText(device),
-          current: device === chosen,
-          onClick: () => setPreference('pictures', device.driver),
         }))}
+        placeholder=""
+        onChange={(i) => setPreference('pictures', devices[i].driver)}
       />
     </Setting>
   );

@@ -47,9 +47,15 @@ import { unitText } from '@/shared/lib/units';
 import { rangeText } from '@/shared/lib/values';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
-import { ChoiceBox, ListInput, NumberInput, Row, TextBox, Track } from '@/shared/ui/field/fields';
-import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
+import { ListInput } from '@/shared/ui/field/ListInput';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { Slider } from '@/shared/ui/field/Slider';
+import { TextInput } from '@/shared/ui/field/TextInput';
+import { UnitMenu } from '@/shared/ui/field/UnitMenu';
+import { useQuantity } from '@/shared/ui/field/useQuantity';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 // What the rows share: the definitions of the schema, the project (the
@@ -558,7 +564,7 @@ function OptionField({
       return row(<ValueBox label={title} node={reading.node} value={value} onChange={onChange} />);
     case 'text':
       return row(
-        <TextBox
+        <TextInput
           label={title}
           value={typeof value === 'string' ? value : ''}
           placeholder={reading.node.default != null ? String(reading.node.default) : 'none'}
@@ -759,7 +765,7 @@ function BlockBox({
       <ChoiceBox
         label={`The ${family} of the project`}
         text={isMissing ? `${value} (missing)` : value}
-        bad={isMissing}
+        invalid={isMissing}
         entries={[
           ...names.map((name) => ({
             label: name,
@@ -1010,7 +1016,7 @@ function NumberBox({
         onClear={() => onChange(undefined)}
       />
       {slider && (
-        <Slider spec={slider} label={label} value={value ?? fallback} onChange={onChange} />
+        <NumberSlider spec={slider} label={label} value={value ?? fallback} onChange={onChange} />
       )}
     </>
   );
@@ -1019,7 +1025,7 @@ function NumberBox({
 // The slider of a number. A logarithmic one moves along the logarithm of
 // the value, and gives it to 3 significant digits; a value beyond its ends
 // puts it at one
-function Slider({
+function NumberSlider({
   spec,
   label,
   value,
@@ -1039,7 +1045,7 @@ function Slider({
     onChange(Number((isLog ? 10 ** x : Math.min(max, x)).toPrecision(isLog ? 3 : 6)));
   };
   return (
-    <Track
+    <Slider
       label={label}
       at={Math.min(1, Math.max(0, (at - min) / (max - min)))}
       step={spec.step / (max - min)}

@@ -12,7 +12,7 @@ import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 import { robustRange, type Colours } from '@/shared/map/range';
-import { Segments } from '@/shared/ui/field/inputs';
+import { Segments } from '@/shared/ui/field/Segments';
 import type { Room } from './layout';
 import {
   alongCut,
@@ -491,7 +491,7 @@ function AlongCut({
             label="The map along the cut"
             value={kind.key}
             onChange={setChosen}
-            items={kinds.map(({ key, title }) => ({ value: key, label: title }))}
+            options={kinds.map(({ key, title }) => ({ value: key, label: title }))}
           />
         )}
       </BlockHead>

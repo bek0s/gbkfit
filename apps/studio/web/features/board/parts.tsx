@@ -24,7 +24,7 @@ import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
 import { HANG } from '@/shared/plot/frame';
 import { ticks, tickText } from '@/shared/plot/ticks';
-import { Check } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -197,7 +197,7 @@ export function ContoursTool({
 }: Pick<ViewProps, 'state' | 'onState'> & { errors: boolean }) {
   return (
     <span title={upperFirst(levelsText(errors))}>
-      <Check
+      <Checkbox
         label="Model contours"
         checked={state.contours}
         onChange={(contours) => onState({ contours })}

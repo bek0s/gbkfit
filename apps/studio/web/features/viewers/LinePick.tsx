@@ -1,6 +1,6 @@
+import { Select } from '@/shared/ui/field/Select';
 // The line that moment maps are about, chosen among those of their cube:
 // the moments of several at once would mix them.
-import { ChoiceBox } from '@/shared/ui/field/fields';
 
 // The line shown of those of a cube: that chosen, if it is one of them, or
 // else the first (null: a cube of one line, or of lines not known, whose
@@ -25,14 +25,11 @@ export function LinePick({
   return (
     <span className="line-pick">
       Line
-      <ChoiceBox
+      <Select
         label="The line the moments are about"
-        text={shown}
-        entries={lines.map((line) => ({
-          label: line,
-          current: line === shown,
-          onClick: () => onChoose(line),
-        }))}
+        value={shown}
+        options={lines.map((line) => ({ value: line, label: line }))}
+        onChange={onChoose}
       />
     </span>
   );

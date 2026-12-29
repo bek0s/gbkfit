@@ -1,0 +1,6 @@
+@layer parts {
+  .label {
+    color: var(--fg);
+    font: var(--text-label);
+  }
+}

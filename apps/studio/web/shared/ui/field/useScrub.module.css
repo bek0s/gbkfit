@@ -1,0 +1,8 @@
+@layer parts {
+  .handle {
+    justify-self: start;
+    cursor: ew-resize;
+    user-select: none;
+    touch-action: none;
+  }
+}

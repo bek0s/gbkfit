@@ -31,7 +31,8 @@ import type { RowsContext } from '@/features/options/OptionRows';
 import { useFitterKinds, useFitterProblems } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { PictureName } from '@/shared/map/MapPanel';
-import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -127,7 +128,7 @@ function TypeRow({
               text={current?.label ?? String(options.type ?? 'Choose')}
               title={current?.description}
               width={368}
-              search
+              searchable
               entries={fitterTypeEntries(kinds, types, defs, options, onChange)}
             />
           }

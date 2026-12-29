@@ -54,7 +54,9 @@ import { PasteColumns, ValuesTable } from '@/features/parameters/ValuesTable';
 import { readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { isValid } from '@/shared/lib/values';
-import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '@/shared/ui/field/fields';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';
 import { isOwnClick } from '@/shared/ui/hooks/clicks';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { useProblemsAt } from '@/shared/ui/state/Problems';
@@ -178,7 +180,7 @@ export function FitRow(props: FitRowProps) {
             }
             chars={CHARS.value}
             settled={several}
-            bad={badValue}
+            invalid={badValue}
             onChange={(v) => onSet(withValues(property, param, [v]))}
             onText={onTie}
           />
@@ -291,7 +293,7 @@ function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
               placeholder={unsetText(param, property, wrong)}
               chars={CHARS.value}
               settled
-              bad={wrong}
+              invalid={wrong}
               onChange={(v) => set(i, withValue(element, v))}
             />
             {(['min', 'max'] as const).map((end) =>
@@ -476,7 +478,7 @@ function LimitInput({
       }
       chars={CHARS.limit}
       settled
-      bad={bad}
+      invalid={bad}
       onChange={onChange}
       onClear={() => own !== undefined && onChange(undefined)}
     />
@@ -511,7 +513,7 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
   };
   return (
     <div className="fit-slide" data-free={free || undefined} data-bad={bad || undefined}>
-      <Track
+      <Slider
         at={placeIn(span, value)}
         label={param.title ?? param.name}
         onAt={(at) => drag(valueIn(span, at))}
@@ -542,7 +544,7 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
               />
             ),
         )}
-      </Track>
+      </Slider>
     </div>
   );
 }
@@ -591,7 +593,7 @@ function FreeLines({
           label={`The prior of ${name}`}
           text={type !== null ? titleOf(defs, 'prior', type) : prior === SEVERAL ? SEVERAL : NONE}
           faint={prior === undefined}
-          bad={isBad}
+          invalid={isBad}
           disabled={!free}
           entries={[
             none,
@@ -727,7 +729,7 @@ function OwnNumber({
         placeholder={value === SEVERAL ? SEVERAL : bad ? 'needed' : unset}
         chars={CHARS.option}
         settled
-        bad={bad}
+        invalid={bad}
         disabled={disabled}
         onChange={onChange}
         onClear={() => value !== undefined && onChange(undefined)}

@@ -8,7 +8,8 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
-import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { OptionRow, type RowsContext } from './OptionRows';
 

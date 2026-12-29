@@ -1,43 +1,12 @@
-// A quantity in a row of a sheet (see ui/field/fields): its number in
-// the box, its unit after the title, a menu of those that its kinds
-// take (e.g. of wavelength: Angstrom, nm, ...; the library reads others
-// too, typed). Its text (e.g. '2.5 Angstrom') is what the
-// configurations hold.
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
-import { splitQuantity } from './inputs';
 import { Caret } from '../icons/signs';
 import { Menu } from '../overlay/Menu';
+import styles from './UnitMenu.module.css';
 
-// The number and the unit of a quantity of a text (none: undefined), and
-// what sets each. The unit picked while there is no number is that of the
-// number typed next; before any is picked, the first of those preferred
-// that it takes, else the first that it takes.
-export function useQuantity(
-  text: string | undefined,
-  kinds: Record<string, string[]>,
-  onChange: (text: string | undefined) => void,
-  preferred: string[] = [],
-) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [number, given] = splitQuantity(text ?? '');
-  const units = Object.values(kinds).flat();
-  const squash = (unit: string) => unit.replace(/\s+/g, '');
-  const unit =
-    given ||
-    picked ||
-    units.find((each) => preferred.some((p) => squash(p) === squash(each))) ||
-    units[0] ||
-    '';
-  return {
-    number: number === '' ? undefined : Number(number),
-    unit,
-    setNumber: (next: number | undefined) =>
-      onChange(next === undefined ? undefined : `${next} ${unit}`.trim()),
-    setUnit: (next: string) => (number === '' ? setPicked(next) : onChange(`${number} ${next}`)),
-  };
-}
-
+// The unit of a quantity, after the title of its row: a menu of those that
+// its kinds take, e.g. of a wavelength Angstrom or nm. The library reads
+// others too, which are typed.
 export function UnitMenu({
   label,
   unit,
@@ -58,7 +27,7 @@ export function UnitMenu({
     <Menu
       label={label}
       width={200}
-      // (its last entry gives the focus to the field that takes its place)
+      // Its last entry gives the focus to the field that takes its place
       returnFocus={false}
       entries={[
         ...Object.entries(kinds).flatMap(([kind, units]) => [
@@ -73,7 +42,7 @@ export function UnitMenu({
         { label: 'Other…', onClick: () => setTyping(true) },
       ]}
       target={
-        <button type="button" className="unit-pick" title={label}>
+        <button type="button" className={styles.unit} title={label}>
           {unitText(unit)}
           <Caret />
         </button>
@@ -82,7 +51,8 @@ export function UnitMenu({
   );
 }
 
-// A unit, typed: set as it is entered or left; Escape: as it was
+// A unit, typed: it is set as it is entered or left, and Escape leaves it as
+// it was
 function UnitField({
   label,
   unit,
@@ -97,7 +67,7 @@ function UnitField({
   const [text, setText] = useState(unit);
   return (
     <input
-      className="unit-field"
+      className={styles.typed}
       aria-label={label}
       value={text}
       autoFocus

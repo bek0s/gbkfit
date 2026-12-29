@@ -87,10 +87,15 @@ import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/map/SkyMarks';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
-import { ChoiceBox, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
+import { TextLines } from '@/shared/ui/field/Box';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { OnOff } from '@/shared/ui/field/OnOff';
+import { ChoiceBox, Select } from '@/shared/ui/field/Select';
+import { TextInput } from '@/shared/ui/field/TextInput';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Row } from '@/shared/ui/sheet/Row';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { Chip } from '@/shared/ui/text/Chip';
@@ -505,15 +510,14 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
             title="Distance"
             titleProps={{ title: optionAbout(properties?.distance, 'distance') }}
             box={
-              <TypePick
-                items={typesOf(defs, 'distance')}
-                value={distanceType}
-                none="None"
+              <Select
                 label="The distance of the galaxy"
+                value={distanceType || null}
+                options={[{ value: null, label: 'None' }, ...typesOf(defs, 'distance')]}
                 onChange={(type) =>
                   set(
                     ['distance'],
-                    type === '' ? undefined : retyped(defs, 'distance', distance, type),
+                    type === null ? undefined : retyped(defs, 'distance', distance, type),
                   )
                 }
               />
@@ -578,10 +582,10 @@ function GravityRows({ ctx }: { ctx: Ctx }) {
         title="Gravity"
         titleProps={{ title: 'The gravity of the mass (gravity)' }}
         box={
-          <TypePick
-            items={typesOf(defs, 'gravity')}
-            value={String(gravity.type)}
+          <Select
             label="The gravity of the galaxy"
+            value={String(gravity.type)}
+            options={typesOf(defs, 'gravity')}
             onChange={(type) =>
               set(
                 ['gravity'],
@@ -1600,12 +1604,16 @@ function SingleLine({
   } else {
     const family = part.family;
     pick = (
-      <TypePick
-        items={typesOf(defs, family, part.types)}
-        value={String(item?.type ?? '')}
-        none={part.optional ? 'None' : undefined}
+      <Select
         label={part.title}
-        onChange={(type) => set(path, type === '' ? undefined : retyped(defs, family, item, type))}
+        value={typeof item?.type === 'string' ? item.type : null}
+        options={[
+          ...(part.optional ? [{ value: null, label: 'None' }] : []),
+          ...typesOf(defs, family, part.types),
+        ]}
+        onChange={(type) =>
+          set(path, type === null ? undefined : retyped(defs, family, item, type))
+        }
       />
     );
     const member = memberOf(defs, family, item?.type);
@@ -1636,31 +1644,6 @@ function SingleLine({
         <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
       )}
     </>
-  );
-}
-
-// A part of options of its own that a component has or not, a choice
-function OnOff({
-  label,
-  description,
-  on,
-  onChange,
-}: {
-  label: string;
-  description?: string;
-  on: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <ChoiceBox
-      label={label}
-      text={on ? 'On' : 'Off'}
-      faint={!on}
-      entries={[
-        { label: 'Off', current: !on, onClick: () => on && onChange(false) },
-        { label: 'On', description, current: on, onClick: () => !on && onChange(true) },
-      ]}
-    />
   );
 }
 
@@ -1881,10 +1864,10 @@ function ItemLine({
       <Row
         title={typeTitle(family)}
         box={
-          <TypePick
-            items={typesOf(defs, family, part.types)}
-            value={String(item.type ?? '')}
+          <Select
             label={`The type of the ${inSentence(part.title)}`}
+            value={typeof item.type === 'string' ? item.type : null}
+            options={typesOf(defs, family, part.types)}
             onChange={(type) => set(path, retyped(defs, family, item, type))}
           />
         }
@@ -1969,12 +1952,14 @@ function HeightLine({
         title={all ? 'Height of all' : 'Height'}
         titleProps={{ title: part.title }}
         box={
-          <TypePick
-            items={typesOf(defs, family, part.types)}
-            value={String(item?.type ?? '')}
-            none={part.nullable ? 'Constant' : undefined}
+          <Select
             label={part.title}
-            onChange={(type) => set(type === '' ? null : retyped(defs, family, item, type))}
+            value={typeof item?.type === 'string' ? item.type : null}
+            options={[
+              ...(part.nullable ? [{ value: null, label: 'Constant' }] : []),
+              ...typesOf(defs, family, part.types),
+            ]}
+            onChange={(type) => set(type === null ? null : retyped(defs, family, item, type))}
           />
         }
       />
@@ -2158,15 +2143,15 @@ function MassPiece({
               titleProps={{ title: option }}
               box={
                 choices.length > 0 || typeof item[option] === 'string' ? (
-                  <TypePick
-                    items={[
+                  <Select
+                    label="The component it follows"
+                    value={typeof item[option] === 'string' ? item[option] : null}
+                    options={[
                       ...(typeof item[option] === 'string' && !choices.includes(item[option])
                         ? [item[option]]
                         : []),
                       ...choices,
                     ].map((choice) => ({ value: choice, label: choice }))}
-                    value={String(item[option] ?? '')}
-                    label="The component it follows"
                     onChange={(choice) => set([...path, option], choice)}
                   />
                 ) : (
@@ -2210,42 +2195,6 @@ function MassPiece({
 
 // ---------------------------------------------------------------------
 // Small parts
-
-// A type of a family to choose (e.g. of a velocity trait), in the box of a
-// row: its title, a menu of the types, each with what it is; none, if it
-// can be
-function TypePick({
-  items,
-  value,
-  onChange,
-  label,
-  none,
-}: {
-  items: TypeChoice[];
-  value: string;
-  onChange: (type: string) => void;
-  label: string;
-  none?: string;
-}) {
-  const current = items.find((t) => t.value === value);
-  const pick = (type: string) => type !== value && onChange(type);
-  return (
-    <ChoiceBox
-      label={label}
-      text={current?.label ?? (value === '' ? (none ?? 'Choose…') : value)}
-      faint={current === undefined && value === ''}
-      entries={[
-        ...(none ? [{ label: none, current: value === '', onClick: () => pick('') }] : []),
-        ...items.map((t) => ({
-          label: t.label,
-          description: t.description,
-          current: t.value === value,
-          onClick: () => pick(t.value),
-        })),
-      ]}
-    />
-  );
-}
 
 type RingsForm = 'sep' | 'len' | 'list';
 
@@ -2292,14 +2241,11 @@ function RingsRows({
       <Row
         title="Radii"
         box={
-          <ChoiceBox
+          <Select
             label={`How the ${unit} are given`}
-            text={RINGS_FORMS.find((each) => each.value === form)!.label}
-            entries={RINGS_FORMS.map((each) => ({
-              label: each.label,
-              current: each.value === form,
-              onClick: () => each.value !== form && toForm(each.value),
-            }))}
+            value={form}
+            options={RINGS_FORMS}
+            onChange={toForm}
           />
         }
         beside={onRemove && <RemoveButton label={`Remove the ${unit}`} onClick={onRemove} />}
@@ -2369,8 +2315,7 @@ function RingsRows({
 function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
   return (
-    <textarea
-      className="sh-num sh-text gm-radii"
+    <TextLines
       value={text ?? radii.join(', ')}
       rows={2}
       onChange={(event) => setText(event.currentTarget.value)}
@@ -2428,7 +2373,7 @@ function TextLine({
       title={title}
       titleProps={{ title: optionAbout(node, option) }}
       box={
-        <TextBox
+        <TextInput
           value={typeof owner[option] === 'string' ? owner[option] : ''}
           placeholder={placeholder}
           label={title}

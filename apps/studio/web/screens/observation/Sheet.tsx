@@ -41,9 +41,10 @@ import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '@/features/o
 import { useLines, type ObservationSampling } from '@/shared/api/queries';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { ChoiceBox, Select } from '@/shared/ui/field/Select';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
+import { Row } from '@/shared/ui/sheet/Row';
 import { countText, MoreRows } from '@/shared/ui/sheet/more';
 import { Section } from '@/shared/ui/sheet/section';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -73,29 +74,23 @@ export function KindBlock({
           title="Kind"
           sub={current?.line ?? ' '}
           box={
-            <ChoiceBox
+            <Select
               label="Its kind"
-              text={
-                current?.title ?? (options.type === undefined ? 'Choose' : String(options.type))
-              }
               title={typeof member?.description === 'string' ? member.description : undefined}
               width={320}
-              entries={kinds.map((k) => ({
-                label: k.title,
-                description: k.line,
-                current: k.type === options.type,
-                onClick: () =>
-                  k.type !== options.type &&
-                  onChange(
-                    retypedObservation(
-                      options,
-                      member,
-                      memberOf(ctx.defs, 'observation', k.type),
-                      k.type,
-                      ctx.defs,
-                    ),
+              value={typeof options.type === 'string' ? options.type : null}
+              options={kinds.map((k) => ({ value: k.type, label: k.title, description: k.line }))}
+              onChange={(type) =>
+                onChange(
+                  retypedObservation(
+                    options,
+                    member,
+                    memberOf(ctx.defs, 'observation', type),
+                    type,
+                    ctx.defs,
                   ),
-              }))}
+                )
+              }
             />
           }
         />

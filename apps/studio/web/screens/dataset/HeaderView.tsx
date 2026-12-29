@@ -3,7 +3,7 @@
 // chosen, if there are several (by its title), its file and HDU over it.
 import { useState } from 'react';
 import { useHeader } from '@/shared/api/queries';
-import { ChoiceBox } from '@/shared/ui/field/fields';
+import { Select } from '@/shared/ui/field/Select';
 import { MiddleCut } from '@/shared/ui/text/truncate';
 import { ToolBar } from '@/shared/ui/view/views';
 
@@ -22,15 +22,15 @@ export function HeaderView({ sources }: { sources: HeaderSource[] }) {
     <>
       <ToolBar>
         {sources.length > 1 && (
-          <ChoiceBox
+          <Select
             label="The header of"
-            text={source?.title ?? ''}
-            entries={sources.map(({ key, title, path, hdu }) => ({
+            value={source.key}
+            options={sources.map(({ key, title, path, hdu }) => ({
+              value: key,
               label: title,
               description: `${path.split('/').pop()} · HDU ${hdu}`,
-              current: key === source?.key,
-              onClick: () => setChosen(key),
             }))}
+            onChange={setChosen}
           />
         )}
         {source && (

@@ -20,7 +20,7 @@ import { ExpressionBox, ParamRow } from '@/features/parameters/ParamRow';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { settled } from '@/shared/lib/values';
-import { Row } from '@/shared/ui/field/fields';
+import { Row } from '@/shared/ui/sheet/Row';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ValuesRow } from './ValuesRow';
 

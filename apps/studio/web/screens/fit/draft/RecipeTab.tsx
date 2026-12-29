@@ -48,7 +48,6 @@ import {
   propertiesOf,
   retyped,
   titled,
-  titleOf,
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
@@ -79,9 +78,9 @@ import {
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
-import { ChoiceBox, Fact, Row } from '@/shared/ui/field/fields';
-import { Choices } from '@/shared/ui/field/inputs';
+import { ChoiceBox, MultiSelect, Select } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Fact, Row } from '@/shared/ui/sheet/Row';
 import { countText, MoreRows } from '@/shared/ui/sheet/more';
 import { AddMenu, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -424,17 +423,17 @@ function DatasetsBlock({
                   title: 'The observation of the model that sees what it is compared with',
                 }}
                 box={
-                  <ChoiceBox
+                  <Select
                     label="The observation it is compared with"
-                    text={labelOf(i)}
-                    disabled={observations.length < 2}
-                    entries={observations.map((_, j) => ({
+                    value={i}
+                    options={observations.map((_, j) => ({
+                      value: j,
                       label: labelOf(j),
                       description:
                         datasets[j] === null || j === i ? undefined : 'Gives its dataset in return',
-                      current: j === i,
-                      onClick: () => j !== i && draft.edit((s) => withDatasetsSwapped(s, i, j)),
                     }))}
+                    disabled={observations.length < 2}
+                    onChange={(j) => draft.edit((s) => withDatasetsSwapped(s, i, j))}
                   />
                 }
               />
@@ -716,9 +715,9 @@ function ObservationsBlock({
               <Row
                 title="Sees"
                 box={
-                  <Choices
+                  <MultiSelect
                     label="What the observation sees of the galaxies"
-                    items={seeable}
+                    options={seeable}
                     value={seenOf(setup, i) ?? []}
                     all="everything"
                     onChange={(next) =>
@@ -791,17 +790,12 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
                 heading
                 title="Likelihood"
                 box={
-                  <ChoiceBox
+                  <Select
                     label="The likelihood of the observations"
-                    text={titleOf(defs, 'likelihood', type)}
-                    faint={!own}
-                    entries={typesOf(defs, 'likelihood').map((t) => ({
-                      label: t.label,
-                      description: t.description,
-                      current: t.value === type,
-                      onClick: () =>
-                        t.value !== type && set(retyped(defs, 'likelihood', own ?? {}, t.value)),
-                    }))}
+                    value={type}
+                    options={typesOf(defs, 'likelihood')}
+                    byDefault={!own}
+                    onChange={(next) => set(retyped(defs, 'likelihood', own ?? {}, next))}
                   />
                 }
               />
@@ -964,7 +958,7 @@ function FitterBlock({
               title={choice?.description}
               faint={fitter == null}
               width={368}
-              search
+              searchable
               entries={entries}
             />
           }

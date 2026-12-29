@@ -25,10 +25,12 @@ import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { KeyLine } from '@/shared/plot/CurvePlot';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
-import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
-import { Check } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Slider } from '@/shared/ui/field/Slider';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
+import { Row } from '@/shared/ui/sheet/Row';
 import { InPlace } from '@/shared/ui/slots';
 import {
   BeforeError,
@@ -149,13 +151,13 @@ export function LensPicture({
           />
         }
       >
-        <Check
+        <Checkbox
           checked={curves}
           onChange={setCurves}
           label="Curves"
           title="The critical curves and the caustics"
         />
-        <Check
+        <Checkbox
           checked={showHandles}
           onChange={setShowHandles}
           label="Handles"
@@ -635,7 +637,7 @@ function TestSource({
             />
           }
           beside={
-            <Track
+            <Slider
               at={placeIn(span, source[key])}
               label={`The test source: ${title}`}
               onAt={(at) => onSource({ ...source, [key]: valueIn(span, at) })}

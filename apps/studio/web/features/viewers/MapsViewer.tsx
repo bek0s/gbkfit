@@ -14,7 +14,7 @@ import { unitText } from '@/shared/lib/units';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
-import { Segments } from '@/shared/ui/field/inputs';
+import { Segments } from '@/shared/ui/field/Segments';
 import { ToolBar, ViewTabs, type PictureText } from '@/shared/ui/view/views';
 import type { Layer } from './CubeViewer';
 
@@ -122,7 +122,7 @@ export function MapsViewer({
             {tools}
             {map.layers.length > 1 && (
               <Segments
-                items={map.layers.map((l) => ({ value: l.key, label: l.title }))}
+                options={map.layers.map((l) => ({ value: l.key, label: l.title }))}
                 value={layer.key}
                 onChange={setLayerKey}
                 label="The layer of the map shown"

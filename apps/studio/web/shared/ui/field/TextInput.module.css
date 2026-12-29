@@ -1,0 +1,6 @@
+@layer parts {
+  input.narrow {
+    flex: none;
+    width: 64px;
+  }
+}

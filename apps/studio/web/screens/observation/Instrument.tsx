@@ -23,10 +23,11 @@ import { OwnRows } from '@/features/options/OwnRows';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
-import { Row } from '@/shared/ui/field/fields';
+import { ChoiceButton, ReadBox } from '@/shared/ui/field/Box';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Row } from '@/shared/ui/sheet/Row';
 import { EyeButton } from '@/shared/ui/sheet/pieces';
 import { Section } from '@/shared/ui/sheet/section';
 import { ProblemField } from '@/shared/ui/state/Problems';
@@ -235,10 +236,9 @@ export function PartPick({
         ...(beams.length ? [{ section: 'Beam of a dataset' }, ...beams] : []),
       ]}
       target={
-        <button type="button" className="sh-num sh-choice" title={text}>
-          <span data-default={value == null || undefined}>{text}</span>
-          <Caret />
-        </button>
+        <ChoiceButton title={text} faint={value == null} end={<Caret />}>
+          {text}
+        </ChoiceButton>
       }
     />
   );
@@ -317,11 +317,7 @@ function SharedRows({
                 ? unitText(properties[key].unit as string)
                 : ''
             }
-            box={
-              <span className={typeof v === 'number' ? 'sh-num ob-ro' : 'sh-num sh-text ob-ro'}>
-                {valueText(v)}
-              </span>
-            }
+            box={<ReadBox kind={typeof v === 'number' ? 'number' : 'text'}>{valueText(v)}</ReadBox>}
           />
         ))}
     </>

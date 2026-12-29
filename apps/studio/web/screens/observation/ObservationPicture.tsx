@@ -70,8 +70,10 @@ import { robustRange } from '@/shared/map/range';
 import { zoomed } from '@/shared/map/SkyMarks';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
-import { Fact, NumberInput, Row, Track } from '@/shared/ui/field/fields';
-import { Check } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Slider } from '@/shared/ui/field/Slider';
+import { Fact, Row } from '@/shared/ui/sheet/Row';
 import { useProblemList } from '@/shared/ui/state/Problems';
 import {
   BeforeError,
@@ -541,7 +543,7 @@ export function ObservationPicture({
         }
       >
         {hasPsf && !isSlit && (
-          <Check
+          <Checkbox
             checked={showPsf}
             label="PSF"
             title="The PSF to scale"
@@ -550,7 +552,7 @@ export function ObservationPicture({
           />
         )}
         {!isSlit && !inRegions && (
-          <Check
+          <Checkbox
             checked={showPixels}
             label="Pixels"
             title="The pixels as they are, and their lines"
@@ -558,7 +560,7 @@ export function ObservationPicture({
           />
         )}
         {hasNoise && (
-          <Check
+          <Checkbox
             checked={showNoise}
             label="Noise"
             title="The noise of the observation, drawn once: the maps are then of the signal above it"
@@ -682,7 +684,7 @@ export function ObservationPicture({
                       />
                     }
                     beside={
-                      <Track
+                      <Slider
                         label={title}
                         at={placeIn(spans[key], knobs[key])}
                         step={0.01}

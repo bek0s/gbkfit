@@ -10,8 +10,8 @@ import { usePVs, type PVDiagram } from '@/shared/api/queries';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
-import { NumberInput } from '@/shared/ui/field/fields';
-import { Segments } from '@/shared/ui/field/inputs';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Segments } from '@/shared/ui/field/Segments';
 import { BAR, GAP, OVER, type Room } from './layout';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
 import {
@@ -153,7 +153,7 @@ export function PVView(props: ViewProps) {
           label="The cuts"
           value={how}
           onChange={(cut) => onMarks({ cut })}
-          items={[
+          options={[
             {
               value: 'axes',
               label: 'Axes',

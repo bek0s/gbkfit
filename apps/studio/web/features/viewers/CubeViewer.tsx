@@ -39,8 +39,9 @@ import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
-import { NumberInput } from '@/shared/ui/field/fields';
-import { Check, NumberField, Segments } from '@/shared/ui/field/inputs';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { NumberField, NumberInput } from '@/shared/ui/field/NumberInput';
+import { Segments } from '@/shared/ui/field/Segments';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
@@ -435,7 +436,7 @@ export function CubeViewer({
                   {() => (
                     <>
                       <h3>Spectrum</h3>
-                      <Check
+                      <Checkbox
                         checked={autoscale}
                         label="Autoscale"
                         title="The range of the values is that of the spectrum shown; off, it is the one typed"
@@ -471,7 +472,7 @@ export function CubeViewer({
             {tools}
             {layers.length > 1 && (
               <Segments
-                items={layers.map((l) => ({ value: l.key, label: l.title }))}
+                options={layers.map((l) => ({ value: l.key, label: l.title }))}
                 value={layer.key}
                 onChange={setLayerKey}
                 label="The cube shown"

@@ -27,9 +27,10 @@ import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
-import { Row } from '@/shared/ui/field/fields';
-import { Check, NumberField } from '@/shared/ui/field/inputs';
-import { ValueRange } from '@/shared/ui/field/sliders';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { NumberField } from '@/shared/ui/field/NumberInput';
+import { RangeSlider } from '@/shared/ui/field/RangeSlider';
+import { Row } from '@/shared/ui/sheet/Row';
 
 export function PrepareForm({
   resolved,
@@ -109,7 +110,7 @@ export function PrepareForm({
         <>
           <div className="ds-part">Errors</div>
           {kind === 'cube' && (
-            <Check
+            <Checkbox
               checked={errorsMadeFrom(resolved) === 'noise'}
               label="From the noise of each channel"
               title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
@@ -192,7 +193,7 @@ export function PrepareForm({
           </Fragment>
         ))}
       <div className="ds-part">Finish</div>
-      <Check
+      <Checkbox
         checked={edits.minify}
         label="Crop to the pixels left"
         title="Crop the files to the box of the pixels left"
@@ -262,7 +263,7 @@ function ValueRows({
       />
       {noise !== null ? (
         <div className="ds-slider">
-          <ValueRange
+          <RangeSlider
             min={-3}
             max={15}
             step={0.1}
@@ -278,7 +279,7 @@ function ValueRows({
       ) : (
         range && (
           <div className="ds-slider">
-            <ValueRange
+            <RangeSlider
               min={range[0]}
               max={range[1]}
               step={Number(significant((range[1] - range[0]) / 200, 1)) || 1}

@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
-import { NumberInput } from '@/shared/ui/field/fields';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Stepper } from '@/shared/ui/view/views';
 import { useArrays } from './MapViews';
 import { picturedOf, short } from './model';

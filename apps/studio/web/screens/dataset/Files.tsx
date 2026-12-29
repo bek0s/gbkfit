@@ -52,7 +52,8 @@ import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
-import { NumberField, Segments } from '@/shared/ui/field/inputs';
+import { NumberField } from '@/shared/ui/field/NumberInput';
+import { Segments } from '@/shared/ui/field/Segments';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { FoldScope } from '@/shared/ui/sheet/fold';
@@ -366,8 +367,8 @@ function ItemRows({
             asked="σ, σ² or 1/σ²?"
             reading={
               <Segments
-                small
-                items={ERROR_KINDS.map(({ kind, title, text }) => ({
+                size="small"
+                options={ERROR_KINDS.map(({ kind, title, text }) => ({
                   value: kind,
                   label: title,
                   title: text,
@@ -404,8 +405,8 @@ function ItemRows({
             readingLabel="≠ 0"
             reading={
               <Segments
-                small
-                items={MASK_KINDS.map(({ kind, text }) => ({
+                size="small"
+                options={MASK_KINDS.map(({ kind, text }) => ({
                   value: kind,
                   label: text.split(' ')[0].toLowerCase(),
                   title: text,

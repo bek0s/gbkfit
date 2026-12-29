@@ -24,8 +24,8 @@ import type { ArrayProblem, CatalogueLine } from '@/shared/api/contract';
 import { useLineRests, useLineVelocities, useSchema, type Velocity } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { ChoiceBox } from '@/shared/ui/field/fields';
-import { NumberField } from '@/shared/ui/field/inputs';
+import { NumberField } from '@/shared/ui/field/NumberInput';
+import { Select } from '@/shared/ui/field/Select';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
@@ -106,11 +106,11 @@ export function SpectralFields({
           axis
         ) : onChange ? (
           // (the line of an axis of another kind is another number)
-          <PickOne
+          <Select
             label="What the values of the spectral axis are"
-            choices={kinds}
+            options={optionsOf(kinds)}
             value={spectral.kind}
-            onPick={(kind) =>
+            onChange={(kind) =>
               kind !== spectral.kind && set({ kind: kind as SpectralKind, line: '', unit: '' })
             }
           />
@@ -122,19 +122,18 @@ export function SpectralFields({
         {!(unitProblem || spectral.axisUnit) ? (
           unitText(keptAxisUnits(data)[2])
         ) : onChange ? (
-          <ChoiceBox
+          <Select
             label="The unit of the spectral axis"
-            text={unitText(spectral.axisUnit) || 'Choose'}
-            faint={!spectral.axisUnit}
-            entries={axisUnits.flatMap(({ title, units }) => [
+            value={spectral.axisUnit || null}
+            options={axisUnits.flatMap(({ title, units }) => [
               ...(quantity === null ? [{ section: title }] : []),
               ...units.map((unit) => ({
+                value: unit,
                 label: unitText(unit),
                 description: quantity === null ? undefined : axisRange(data.spectral_values, unit),
-                current: unit === spectral.axisUnit,
-                onClick: () => set({ axisUnit: unit }),
               })),
             ])}
+            onChange={(unit) => set({ axisUnit: unit })}
           />
         ) : (
           unitText(spectral.axisUnit)
@@ -143,11 +142,11 @@ export function SpectralFields({
       {(conventionProblem || spectral.convention !== null) && (
         <Row label="Velocities" option="convention">
           {onChange ? (
-            <PickOne
+            <Select
               label="The convention of the velocities"
-              choices={conventions}
+              options={optionsOf(conventions)}
               value={spectral.convention}
-              onPick={(convention) => set({ convention: convention as Velocity })}
+              onChange={(convention) => set({ convention: convention as Velocity })}
             />
           ) : (
             titleIn(conventions, spectral.convention)
@@ -166,16 +165,18 @@ export function SpectralFields({
             }
           >
             {onChange ? (
-              <ChoiceBox
+              <Select
                 label="The line"
-                text={chosen ?? (spectral.line.trim() ? 'Other' : 'Choose')}
-                faint={chosen === null}
-                entries={rests.map(({ name, rest }) => ({
+                value={chosen}
+                options={rests.map(({ name, rest }) => ({
+                  value: name,
                   label: name,
                   description: `${rest} ${unitText(unit)}`,
-                  current: name === chosen,
-                  onClick: () => set({ unit, line: rest }),
                 }))}
+                placeholder={spectral.line.trim() ? 'Other' : 'Choose'}
+                onChange={(name) =>
+                  set({ unit, line: rests.find((each) => each.name === name)!.rest })
+                }
               />
             ) : (
               spectral.line &&
@@ -190,11 +191,11 @@ export function SpectralFields({
                 onChange={(line) => set({ line, unit })}
               />
               <span className="sp-unit">
-                <PickOne
+                <Select
                   label="The unit of the line"
-                  choices={units.map((unit) => ({ value: unit, title: unitText(unit) }))}
+                  options={units.map((unit) => ({ value: unit, label: unitText(unit) }))}
                   value={unit}
-                  onPick={setUnit}
+                  onChange={setUnit}
                 />
               </span>
             </Row>
@@ -255,32 +256,8 @@ function Row({
   );
 }
 
-// One of the choices of an option, in a box
-function PickOne({
-  label,
-  choices,
-  value,
-  onPick,
-}: {
-  label: string;
-  choices: AxisChoice[];
-  value: string | null;
-  onPick: (value: string) => void;
-}) {
-  const chosen = choices.find((choice) => choice.value === value);
-  return (
-    <ChoiceBox
-      label={label}
-      text={chosen?.title ?? 'Choose'}
-      faint={chosen === undefined}
-      entries={choices.map(({ value: each, title }) => ({
-        label: title,
-        current: each === value,
-        onClick: () => onPick(each),
-      }))}
-    />
-  );
-}
+const optionsOf = (choices: AxisChoice[]) =>
+  choices.map(({ value, title }) => ({ value, label: title }));
 
 // The choices of an option of a spectral axis in the library (e.g. its
 // kinds, or the conventions of its velocities), each with its title

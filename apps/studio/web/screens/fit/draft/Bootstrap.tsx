@@ -11,14 +11,16 @@ import {
   optionTitle,
   propertiesOf,
   retyped,
-  titleOf,
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
 import { openBlock } from '@/entities/project/place';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
-import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { ReadBox } from '@/shared/ui/field/Box';
+import { OnOff } from '@/shared/ui/field/OnOff';
+import { Select } from '@/shared/ui/field/Select';
+import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/Problems';
 
 export function BootstrapBlock({
@@ -57,19 +59,11 @@ export function BootstrapBlock({
             title="Bootstrap"
             titleProps={{ title: about }}
             box={
-              <ChoiceBox
+              <OnOff
                 label="Bootstrap"
-                text={own ? 'On' : 'Off'}
-                faint={!own}
                 title={about}
-                entries={[
-                  { label: 'Off', current: !own, onClick: () => set(null) },
-                  {
-                    label: 'On',
-                    current: own !== null,
-                    onClick: () => !own && set({ nsamples: rest.nsamples.default }),
-                  },
-                ]}
+                on={own !== null}
+                onChange={(on) => set(on ? { nsamples: rest.nsamples.default } : null)}
               />
             }
           />
@@ -131,36 +125,31 @@ function SchemeRows({
   return (
     <ProblemField path={path} label={title}>
       {isObject(value) && !own ? (
-        <Row
-          title={title}
-          box={<span className="sh-num sh-text ob-ro">by observation, in the file</span>}
-        />
+        <Row title={title} box={<ReadBox>by observation, in the file</ReadBox>} />
       ) : (
         <Row
           title={title}
           titleProps={{ title: about }}
           box={
-            <ChoiceBox
+            <Select
               label={title}
-              text={own ? titleOf(ctx.defs, 'bootstrap_scheme', String(own.type)) : 'Auto'}
-              faint={!own}
-              entries={[
+              value={own ? String(own.type) : null}
+              options={[
                 {
+                  value: null,
                   label: 'Auto',
                   description:
                     'In blocks of twice the PSF and the LSF for data on pixels; from their errors for the others',
-                  current: !own,
-                  onClick: () => onChange(undefined),
                 },
-                ...typesOf(ctx.defs, 'bootstrap_scheme').map((t) => ({
-                  label: t.label,
-                  description: t.description,
-                  current: t.value === own?.type,
-                  onClick: () =>
-                    t.value !== own?.type &&
-                    onChange(retyped(ctx.defs, 'bootstrap_scheme', own ?? {}, t.value)),
-                })),
+                ...typesOf(ctx.defs, 'bootstrap_scheme'),
               ]}
+              onChange={(type) =>
+                onChange(
+                  type === null
+                    ? undefined
+                    : retyped(ctx.defs, 'bootstrap_scheme', own ?? {}, type),
+                )
+              }
             />
           }
         />

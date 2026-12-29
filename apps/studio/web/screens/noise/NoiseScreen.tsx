@@ -17,7 +17,8 @@ import type { RowsContext } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
 import { usePartDescription } from '@/shared/api/queries';
 import { hasError, type Problem } from '@/shared/lib/problems';
-import { ChoiceBox, Row } from '@/shared/ui/field/fields';
+import { Select } from '@/shared/ui/field/Select';
+import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -109,17 +110,12 @@ function TypeRow({
       <Row
         title="Kind"
         box={
-          <ChoiceBox
+          <Select
             label="The kind of the noise"
-            text={type?.label ?? String(value.type ?? 'none')}
             title={type?.description}
-            entries={types.map((t) => ({
-              label: t.label,
-              description: t.description,
-              current: t.value === value.type,
-              onClick: () =>
-                t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)),
-            }))}
+            value={typeof value.type === 'string' ? value.type : null}
+            options={types}
+            onChange={(next) => onChange(retyped(ctx.defs, 'noise', value, next))}
           />
         }
       />
