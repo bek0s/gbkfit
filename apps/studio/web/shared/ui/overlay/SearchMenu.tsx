@@ -65,6 +65,7 @@ export function SearchMenu({
   position,
   width = WIDTH,
   bySection,
+  returnFocus,
 }: {
   label: string;
   target: ReactElement;
@@ -72,6 +73,7 @@ export function SearchMenu({
   position: 'bottom-start' | 'bottom-end';
   width?: number;
   bySection: boolean;
+  returnFocus: boolean;
 }) {
   const [query, setQuery] = useState('');
   // The section shown alone; null: all
@@ -83,8 +85,19 @@ export function SearchMenu({
       combobox.resetSelectedOption();
       setQuery('');
       setOnly(null);
+      if (returnFocus) giveBack();
     },
   });
+  const { selectFirstOption, resetSelectedOption } = combobox;
+  // Its button has the focus as it closes, unless what closed it took it, as a click on
+  // a field does
+  const giveBack = () =>
+    requestAnimationFrame(() => {
+      const isLeft = [document.body, combobox.searchRef.current].includes(
+        document.activeElement as HTMLElement,
+      );
+      if (isLeft) combobox.targetRef.current?.focus();
+    });
   const toggle = (event: MouseEvent<HTMLElement>) => {
     const { top, bottom } = event.currentTarget.getBoundingClientRect();
     const under = window.innerHeight - bottom;
@@ -95,9 +108,9 @@ export function SearchMenu({
   // none is as the menu opens, which would look like the one pointed at
   const isOpen = combobox.dropdownOpened;
   useEffect(() => {
-    if (isOpen && query.trim()) combobox.selectFirstOption();
-    else if (isOpen) combobox.resetSelectedOption();
-  }, [isOpen, query, combobox]);
+    if (isOpen && query.trim()) selectFirstOption();
+    else if (isOpen) resetSelectedOption();
+  }, [isOpen, query, selectFirstOption, resetSelectedOption]);
 
   const groups = groupsOf(entries);
   const all = groups.flatMap((group) => group.actions);

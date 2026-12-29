@@ -53,6 +53,7 @@ export function Menu({
         position={position}
         width={width}
         bySection={search === 'by-section'}
+        returnFocus={returnFocus}
       />
     );
   }
