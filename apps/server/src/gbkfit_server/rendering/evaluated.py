@@ -5,7 +5,7 @@ with those of the data, and what is known of it.
 
 import dataclasses
 from collections.abc import Mapping
-from typing import Any, Literal, cast, get_args
+from typing import Any, Literal, cast
 
 import numpy as np
 
@@ -31,7 +31,7 @@ from gbkfit_server.scene.responses import psf_width
 from gbkfit_server.scene.rotation import Rotation
 from gbkfit_server.scene.sampling import channel_velocities, field_of
 from gbkfit_server.views.answers import Views
-from gbkfit_server.views.cubes import ArrayKind, Cube, Cubes
+from gbkfit_server.views.cubes import ARRAY_KINDS, ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutViews
 from gbkfit_server.workspace.file_states import FileStates
 
@@ -246,8 +246,7 @@ def items_of(
     items: Items = {}
     for output in outputs.values():
         name = output.ids.get('item')
-        if name is None or output.kind not in get_args(
-                ArrayKind.__value__) \
+        if name is None or output.kind not in ARRAY_KINDS \
                 or label not in (None, output.ids.get('observation')):
             continue
         record = output.value \

@@ -8,9 +8,10 @@ import dataclasses
 import hashlib
 import threading
 from collections.abc import Callable, Hashable, Iterator, Mapping
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 import numpy as np
+from pydantic import Field
 
 from gbkfit.io import ErrorKind
 from gbkfit_server.errors import Invalid
@@ -21,6 +22,7 @@ from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 
 
 __all__ = [
+    'ARRAY_KINDS',
     'ArrayKind',
     'Cube',
     'Cubes',
@@ -28,8 +30,15 @@ __all__ = [
 ]
 
 
-type ArrayKind = Literal[
-    'data', 'error', 'model', 'mock', 'residual', 'wresidual']
+_Kind = Literal['data', 'error', 'model', 'mock', 'residual', 'wresidual']
+
+ARRAY_KINDS: tuple[str, ...] = get_args(_Kind)
+
+type ArrayKind = Annotated[
+    _Kind, Field(description=(
+        "`mock`: the model with the noise of the observation; `residual`: "
+        "the data minus the model; `wresidual`: that over the errors of "
+        "the data."))]
 
 
 class Measures:

@@ -1358,7 +1358,7 @@
           "pieces"
         ],
         "summary": "Format Piece",
-        "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it: YAML in block style.",
+        "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it.",
         "operationId": "format_piece",
         "requestBody": {
           "content": {
@@ -3710,7 +3710,8 @@
           "mock",
           "residual",
           "wresidual"
-        ]
+        ],
+        "description": "`mock`: the model with the noise of the observation; `residual`: the data minus the model; `wresidual`: that over the errors of the data."
       },
       "AxisName": {
         "type": "string",
@@ -7794,7 +7795,7 @@
               }
             ],
             "title": "Channels",
-            "description": "The first and the last; null: all, or those of the line."
+            "description": "The first and the last, from 0; null: all, or those of the line."
           },
           "mask_of": {
             "anyOf": [
@@ -7889,7 +7890,7 @@
             "maxItems": 2,
             "minItems": 2,
             "title": "Channels",
-            "description": "The first and the last."
+            "description": "The first and the last, from 0."
           }
         },
         "type": "object",
@@ -8938,7 +8939,7 @@
           "text"
         ],
         "title": "PieceText",
-        "description": "The text of a piece, as a project writes it (YAML)."
+        "description": "The text of a piece, as a project writes it: YAML in block style,\nwith small leaves inline."
       },
       "Pixel": {
         "properties": {
@@ -9175,6 +9176,7 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Channel",
+            "description": "From 0.",
             "default": 0
           }
         },
@@ -9193,7 +9195,8 @@
           },
           "channel": {
             "type": "integer",
-            "title": "Channel"
+            "title": "Channel",
+            "description": "From 0."
           },
           "nchannels": {
             "type": "integer",
@@ -9239,7 +9242,8 @@
         ],
         "type": "array",
         "maxItems": 2,
-        "minItems": 2
+        "minItems": 2,
+        "description": "Along x, then along y."
       },
       "Posterior": {
         "properties": {
@@ -12326,7 +12330,8 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "description": "Its names with their powers, e.g. `Jy km beam-1 s-1`; empty: a number without one; null: not known."
       },
       "UnreadablePiece": {
         "properties": {

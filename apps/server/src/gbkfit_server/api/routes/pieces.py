@@ -137,7 +137,7 @@ def delete_piece(
 def format_piece(piece: PieceContent) -> PieceText:
     """
     Return the text of a piece of its options (e.g. of a dataset, to
-    copy it), as a project writes it: YAML in block style.
+    copy it), as a project writes it.
     """
     return piece_store.piece_text(piece.content)
 

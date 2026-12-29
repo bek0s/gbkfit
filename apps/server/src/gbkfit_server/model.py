@@ -6,9 +6,9 @@ clients send and what the server answers (see api/contract.py).
 import dataclasses
 import math
 from collections.abc import Collection
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from pydantic_core import CoreSchema, core_schema
 
 
@@ -48,15 +48,15 @@ type OptionPath = tuple[str | int, ...]
 
 type Time = AwareDatetime
 
-# A unit, as gbkfit.units.format_unit writes it: '' of a number without
-# one, null if it is not known
-type Unit = str | None
+type Unit = Annotated[str | None, Field(description=(
+    "Its names with their powers, e.g. `Jy km beam-1 s-1`; empty: a number "
+    "without one; null: not known."))]
 
 # Numbers in a row, null where there is none
 type Series = tuple[float | None, ...]
 
-# A position: x, y
-type Point = tuple[float, float]
+type Point = Annotated[
+    tuple[float, float], Field(description="Along x, then along y.")]
 
 
 def finite(value: float | None) -> float | None:

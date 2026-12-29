@@ -57,6 +57,7 @@ class PlanesRequest(ArraysRequest):
     """A channel of a cube, or a map."""
     view: Literal['planes'] = 'planes'
     channel: int = Field(0, ge=0)
+    """From 0."""
 
 
 class Pixel(Model):
@@ -96,7 +97,9 @@ class MomentsRequest(ViewRequest):
     line: str | None = None
     """That they are about; null: all the channels are of one."""
     channels: tuple[int, int] | None = None
-    """The first and the last; null: all, or those of the line."""
+    """
+    The first and the last, from 0; null: all, or those of the line.
+    """
     mask_of: Subject | None = None
     """
     What has the data whose signal is the mask; null: this. Without

@@ -45,6 +45,7 @@ class Plane(Model):
 class PlanesView(Model):
     view: Literal['planes'] = 'planes'
     channel: int
+    """From 0."""
     nchannels: int
     position: Quantity | None
     """Of the channel, along the spectral axis; null: not known."""
@@ -99,7 +100,7 @@ class MomentsView(Model):
     """How that of the data is known; null: it was not needed."""
     line: str | None
     channels: tuple[int, int]
-    """The first and the last."""
+    """The first and the last, from 0."""
 
 
 class PV(Model):

@@ -123,7 +123,10 @@ type NewPiece = Annotated[
 
 
 class PieceText(Model):
-    """The text of a piece, as a project writes it (YAML)."""
+    """
+    The text of a piece, as a project writes it: YAML in block style,
+    with small leaves inline.
+    """
     text: str
 
 
