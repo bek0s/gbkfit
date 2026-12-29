@@ -39,7 +39,6 @@ __all__ = [
     'data_file',
     'delete_data',
     'import_data',
-    'keep_data',
     'keep_prepared',
     'read_folder',
     'read_header',
@@ -304,7 +303,7 @@ def keep_prepared(
 ) -> PreparedFiles:
     """
     Move the files that a task of prep wrote (files, as it returned
-    them) into a folder, each as keep_data keeps it, with the record
+    them) into a folder, each as _keep_data keeps it, with the record
     of how they were prepared (see gbkfit.tasks.prep.Preparation)
     following them, and return their paths.
     """
@@ -315,7 +314,7 @@ def keep_prepared(
     moved = {}
 
     def keep(path: str) -> str:
-        relative = keep_data(workspace, path, folder)
+        relative = _keep_data(workspace, path, folder)
         moved[os.path.abspath(path)] = workspace.path(relative)
         return relative
     with workspace.locked(folder):
@@ -326,7 +325,7 @@ def keep_prepared(
     return kept
 
 
-def keep_data(workspace: Workspace, filename: str, folder: str) -> str:
+def _keep_data(workspace: Workspace, filename: str, folder: str) -> str:
     """
     Move a new file of data (e.g. one that prep wrote) into a
     folder, by its name, as imported files are kept (see _keep), and

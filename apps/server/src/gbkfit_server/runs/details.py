@@ -15,7 +15,10 @@ import gbkfit.setup
 from gbkfit.config import config_text
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.describe.catalogue import library
-from gbkfit_server.describe.recipes import FittedParameter, fitted_parameters
+from gbkfit_server.describe.fitted_parameters import (
+    FittedParameter,
+    fitted_parameters,
+)
 from gbkfit_server.errors import (
     Invalid,
     NotFound,

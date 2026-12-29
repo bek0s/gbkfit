@@ -22,8 +22,7 @@ __all__ = [
     'Executor',
     'LocalExecutor',
     'LocalProcess',
-    'Process',
-    'reason_of'
+    'Process'
 ]
 
 
@@ -126,11 +125,11 @@ class Execution:
         status = await process.wait()
         output = process.output()
         problem = None if status == 0 \
-            else _killed(-status) if status < 0 else reason_of(output)
+            else _killed(-status) if status < 0 else _reason_of(output)
         return Ended(problem, output, process.result())
 
 
-def reason_of(log: str) -> str:
+def _reason_of(log: str) -> str:
     """
     Return why a task failed, of the end of its log: what it says of
     each mistake of what it was given (see

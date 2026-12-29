@@ -31,7 +31,7 @@ from gbkfit_server.describe.estimates import (
     covariance_error,
     estimate_of,
 )
-from gbkfit_server.describe.recipes import FittedParameter
+from gbkfit_server.describe.fitted_parameters import FittedParameter
 from gbkfit_server.errors import MISTAKES
 from gbkfit_server.model import Model, OptionPath, Unit, finite
 

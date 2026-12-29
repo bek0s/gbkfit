@@ -40,8 +40,7 @@ __all__ = [
     'machine_of',
     'manifest_time',
     'read_files',
-    'recipe_of',
-    'why_not_resumed'
+    'recipe_of'
 ]
 
 
@@ -133,7 +132,7 @@ def read_files(
     except Invalid:
         recipe = None
     return RunFiles(
-        written, manifest, state, why_not_resumed(manifest, recipe),
+        written, manifest, state, _why_not_resumed(manifest, recipe),
         None if state == 'running'
         else _facts_of(project, manifest, recipe, state))
 
@@ -160,7 +159,7 @@ def recipe_of(
     return config
 
 
-def why_not_resumed(
+def _why_not_resumed(
         run: gbkfit.outputs.Run, recipe: Mapping[str, Any] | None
 ) -> str | None:
     """
