@@ -36,6 +36,22 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert any('nothing' in p['message'] for p in problems)
 
 
+def test_a_parameter_is_of_the_item_that_makes_it(client):
+    # Whatever other item its name begins with: that of the disk b of
+    # the galaxy a is a_b_incl
+    def galaxy(name, *disks):
+        return dict(name=name, components=[
+            RENDERED['components'][0] | dict(name=disk) for disk in disks])
+    image = dict(type='pixel_spectra', size=[8, 8], step=1, spectral=dict(
+        size=8, step=20, convention='radio'), flux_scale='one')
+    info = described(client, 'setup', dict(
+        galaxies=[galaxy('a', 'b'), galaxy('a_b', 'c')],
+        observations=[image | dict(name='a_b_hi')], params=[]), setup='two')
+    items = {p['name']: p['item'] for p in info['parameters']}
+    assert (items['a_b_incl'], items['a_b_c_incl']) == ('a', 'a_b')
+    assert items['a_b_hi_flux_scale'] == 'a_b_hi'
+
+
 def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
     # A cube from 155 to 445 km/s, 40 by 20 arcsec about the origin
     galaxy = copy.deepcopy(RENDERED)

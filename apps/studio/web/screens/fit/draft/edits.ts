@@ -106,8 +106,9 @@ export function piecesOf(setup: Options): string[] {
 }
 
 // The piece of the galaxy (or lens) that a parameter is of (null: of none)
-export function pieceOf(setup: Options, param: SetupParam): string | null {
-  return placed(setup).find(({ name }) => (name ?? '') === param.item)?.piece ?? null;
+export function pieceOf(setup: Options, { owner: [section, index] }: SetupParam): string | null {
+  if (section !== 'galaxies' && section !== 'lenses') return null;
+  return itemsOf(setup, section)[Number(index)]?.piece ?? null;
 }
 
 const placed = (setup: Options) => [...itemsOf(setup, 'galaxies'), ...itemsOf(setup, 'lenses')];

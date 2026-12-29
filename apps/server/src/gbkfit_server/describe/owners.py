@@ -37,11 +37,7 @@ def parameter_owners(
     Return what makes each of the parameters of these names of a setup,
     of its galaxies, lenses and observations.
     """
-    items = [*group.galaxies(), *group.lenses(), *group.observations()]
-    # They prefix the names of their parameters, the longest first
-    prefixes = sorted(
-        {item.name() for item in items if item.name()}, key=len, reverse=True)
-    options: dict[str, OptionPath] = {}
+    owners = {}
     for section, makers, mappings in (
             ('galaxies', group.galaxies(), group.mappings()),
             ('lenses', group.lenses(), group.lens_mappings())):
@@ -49,10 +45,15 @@ def parameter_owners(
                 zip(makers, mappings, strict=True)):
             own = maker.param_owners()
             for name, parameter in mapping.items():
-                options[parameter] = (section, index, *own.get(name, ()))
+                owners[parameter] = ParameterOwner(
+                    maker.name() or '', (section, index, *own.get(name, ())))
+    # The rest is of the observations, whose names it begins with, the
+    # longest that fits
+    observations = sorted(
+        filter(None, (each.name() for each in group.observations())),
+        key=len, reverse=True)
     return {
-        name: ParameterOwner(
-            next((item for item in prefixes
-                  if name.startswith(f'{item}_')), ''),
-            options.get(name, ()))
+        name: owners.get(name) or ParameterOwner(
+            next((observation for observation in observations
+                  if name.startswith(f'{observation}_')), ''), ())
         for name in names}
