@@ -31,7 +31,7 @@ Node.js, in this folder:
     Format the code.
 ``npm run build``
     Build the page into ``src/gbkfit_studio/page``, which the package
-    ships: a package is built after it.
+    ships: a package is built after it, and not without it.
 ``npm run api``
     Write the types of the API (``web/shared/api/contract.d.ts``) from
     the contract of the server (``../server/openapi.json``). ``dev``,
