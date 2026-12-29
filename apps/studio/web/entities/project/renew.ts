@@ -146,8 +146,8 @@ export const projectChanged = (client: QueryClient, project: string): Promise<vo
 // Resolves once the index is read.
 export async function projectWritten(client: QueryClient, written: ProjectChanged): Promise<void> {
   const { project, revision, moved_from: before, renamed } = written;
-  if (before !== null) follow(client, before, project);
-  if (renamed !== null) followPiece(client, project, renamed);
+  if (before !== null) projectRenamed(client, before, project);
+  if (renamed !== null) pieceRenamed(client, project, renamed);
   const projects = client.getQueryData<ProjectName[]>(projectsKey);
   const isListed = projects?.some(({ path }) => path === project) ?? false;
   if (isListed !== (revision !== null) && client.isMutating({ mutationKey: projectsKey }) === 0)
@@ -157,10 +157,10 @@ export async function projectWritten(client: QueryClient, written: ProjectChange
     await projectChanged(client, project);
 }
 
-// A project was moved: what was read of it is so by its new path too, so that
-// the screen of a block stays, with its edits (see followProjects); only its
-// index says paths, and is read again
-function follow(client: QueryClient, before: string, project: string): void {
+// A project was renamed, in this tab or another: what was read of it is so by its
+// new path too, so that its screen stays, with its edits (see followProjects); only
+// its index says paths, and is read again
+export function projectRenamed(client: QueryClient, before: string, project: string): void {
   changeMemory((memory) => withProjectMoved(memory, before, project));
   for (const key of [projectKey, notesKey, ofPieces, ofPiece])
     for (const [[kind, , ...block], data] of client.getQueriesData({ queryKey: key(before) }))
@@ -170,7 +170,7 @@ function follow(client: QueryClient, before: string, project: string): void {
 
 // A piece of a project was renamed: what was read of it, and of its values,
 // is so by its new name too, until it is read again
-function followPiece(client: QueryClient, project: string, piece: RenamedPiece): void {
+function pieceRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {
   const { folder, name, before } = piece;
   for (const each of hasValues(folder) ? [folder, 'params' as const] : [folder]) {
     const read = client.getQueryData<Piece>(pieceKey(project, each, before));

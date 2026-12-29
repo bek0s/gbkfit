@@ -6,7 +6,7 @@ import type { ProjectName } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
 import { inWorkspace } from './paths';
 import { indexOf, type PieceFolder } from './projectIndex';
-import { notesKey, projectChanged, projectQuery, projectsKey } from './renew';
+import { notesKey, projectChanged, projectQuery, projectRenamed, projectsKey } from './renew';
 
 const pathsOf = (projects: ProjectName[]) => projects.map(({ path }) => path);
 
@@ -59,7 +59,10 @@ export function useRenameProject() {
     mutationKey: projectsKey,
     mutationFn: ({ path, to }: { path: string; to: string }) =>
       call('patch', '/projects/{project}', { path: { project: path }, body: { path: to } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
+    onSuccess: ({ path: now }, { path }) => {
+      projectRenamed(client, path, now);
+      return client.invalidateQueries({ queryKey: projectsKey });
+    },
   });
 }
 

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { projectName, RECENT } from '@/entities/project/projects';
 import { withoutProject } from '@/entities/project/memory';
 import { changeMemory, useMemory } from '@/entities/project/memoryStore';
-import { openProject, projectMoved, usePlace } from '@/entities/project/place';
+import { leaveThen, openProject, projectDeleted, usePlace } from '@/entities/project/place';
 import { useDeleteProject, useProjects, useRenameProject } from '@/entities/project/queries';
 import { search } from '@/entities/project/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
@@ -46,7 +46,7 @@ export function ProjectMenu() {
     { label: 'New project…', onClick: () => setDialog('new') },
     { line: true },
     { label: 'Rename project…', onClick: () => setDialog('rename') },
-    { label: 'Delete project…', onClick: () => setDialog('delete') },
+    { label: 'Delete project…', onClick: () => leaveThen(() => setDialog('delete')) },
     { label: 'Close project', onClick: () => openProject(null) },
   ];
   if (project === null) return <span className={styles.none}>No project</span>;
@@ -83,17 +83,7 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
       action="Rename"
       disabled={!folder || folder === project || rename.isPending}
       error={rename.error}
-      onSubmit={() =>
-        rename.mutate(
-          { path: project, to: folder },
-          {
-            onSuccess: (moved) => {
-              onClose();
-              projectMoved(project, moved.path);
-            },
-          },
-        )
-      }
+      onSubmit={() => rename.mutate({ path: project, to: folder }, { onSuccess: onClose })}
       onClose={onClose}
     >
       <TextField value={path} label="Name" onChange={setPath} />
@@ -120,7 +110,7 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
         remove.mutate(project, {
           onSuccess: () => {
             onClose();
-            projectMoved(project, null);
+            projectDeleted(project);
           },
         })
       }

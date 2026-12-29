@@ -199,10 +199,11 @@ export function followProjects(paths: string[]): void {
   move({ project: now, missing: now === null && !isRecalled ? project : null, isRecalled: false });
 }
 
-// A project was renamed (to: its new path) or deleted (null)
-export function projectMoved(path: string, to: string | null): void {
-  changeMemory((memory) => withProjectMoved(memory, path, to));
-  if (place.get().project === path) openProject(to);
+// A project was deleted: if it was open, none is, and the edits of its screen are
+// gone with it (asked about before, see leaveThen)
+export function projectDeleted(path: string): void {
+  changeMemory((memory) => withProjectMoved(memory, path, null));
+  if (place.get().project === path) open(null, HOME);
 }
 
 // A block of a project was renamed (to: its new name) or deleted (null): its
