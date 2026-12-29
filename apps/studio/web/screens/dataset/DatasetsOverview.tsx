@@ -10,6 +10,7 @@
 // as the page remembers: a pair of numbers (the pixels, their size, the
 // beam) by the area it spans.
 import { useMemo } from 'react';
+import { kept } from '@/entities/dataset/arrays';
 import {
   draftOfDataset,
   isReading,
@@ -125,13 +126,9 @@ function DatasetRow({
   // (what the row sorts by)
   const kindTitle = useDatasetTitle(options?.type);
   const unit = perMap ? 'per map' : (units[0]?.unit ?? null);
+  const [nx, ny, nchannels] = array ? kept(array) : [];
   const [pixels, pixelSize, channelCount, beamSize] = array
-    ? [
-        array.shape[0] * array.shape[1],
-        pixelSide(array),
-        kind === 'cube' ? array.shape[2] : null,
-        beamSide(array),
-      ]
+    ? [nx * ny, pixelSide(array), kind === 'cube' ? (nchannels ?? null) : null, beamSide(array)]
     : [null, null, null, null];
   const prepared = preparation.isLoading ? null : preparation.data ? 'yes' : 'no';
   const time = timeOf(modified);
@@ -165,9 +162,9 @@ function DatasetRow({
         {kindTitle ?? none}
         {maps !== null && `, ${maps}`}
       </td>
-      <NumberCell>{array ? `${array.shape[0]} × ${array.shape[1]}` : none}</NumberCell>
+      <NumberCell>{array ? `${nx} × ${ny}` : none}</NumberCell>
       <NumberCell>{array?.step ? pixelSizeText(array.step) : none}</NumberCell>
-      <NumberCell>{array && kind === 'cube' ? channels(array) : none}</NumberCell>
+      <NumberCell>{(array && kind === 'cube' && channels(array)) || none}</NumberCell>
       <NumberCell>{(array && beam(array)) ?? none}</NumberCell>
       <td>
         {perMap ? (
@@ -210,12 +207,12 @@ function pixelSizeText(step: number[]): string {
 }
 
 // The channels of a cube, and their width (km/s: the server reads the
-// spectral axis as velocities; none while it cannot)
-function channels(array: ArrayInfo): string {
+// spectral axis as velocities), if it can (null: it has none)
+function channels(array: ArrayInfo): string | null {
   const width = array.step?.[2];
-  return width === undefined
-    ? `${array.shape[2]}`
-    : `${array.shape[2]} × ${significant(Math.abs(width), 3)} km/s`;
+  const count = kept(array).at(2);
+  if (count === undefined) return null;
+  return width === undefined ? `${count}` : `${count} × ${significant(Math.abs(width), 3)} km/s`;
 }
 
 // The beam of the data (FWHM, arcsec): its axes, or that it changes from
