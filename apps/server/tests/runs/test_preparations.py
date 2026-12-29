@@ -31,8 +31,9 @@ def test_they_run_one_at_a_time_beside_a_fit(root):
         async with server.running():
             await server.control.start(StartRun(
                 request_id='fit', project='study', setup='disk'))
-            one, two, _ = (
-                server.preparations.start(asked(name)) for name in 'abc')
+            one, two, _ = [
+                await server.preparations.start(asked(name))
+                for name in 'abc']
             await until(lambda: states(server)[0] == 'running')
             [fit] = server.runs.launched()
             assert fit.state == 'starting'
@@ -54,10 +55,10 @@ def test_one_asked_for_twice_runs_once(root):
     async def main():
         server = Server(root, HeldExecutor())
         async with server.running():
-            first = server.preparations.start(asked('a'))
-            again = server.preparations.start(asked('a'))
+            first = await server.preparations.start(asked('a'))
+            again = await server.preparations.start(asked('a'))
             with pytest.raises(Invalid, match="had the request_id 'a'"):
-                server.preparations.start(asked('a').model_copy(
+                await server.preparations.start(asked('a').model_copy(
                     update=dict(is_preview=True)))
             return first.id == again.id, len(server.preparations.all())
 
@@ -70,7 +71,7 @@ def test_one_that_starts_is_stopped(root, closes):
     async def main():
         server = Server(root, StartingExecutor())
         async with asyncio.timeout(5), server.running():
-            one = server.preparations.start(asked('a'))
+            one = await server.preparations.start(asked('a'))
             await asyncio.sleep(0.01)
             if not closes:
                 server.preparations.stop(one.id)
@@ -90,7 +91,7 @@ def test_one_whose_process_is_killed_says_so(root):
     async def main():
         server = Server(root, Executor())
         async with server.running():
-            server.preparations.start(asked('a'))
+            await server.preparations.start(asked('a'))
             await until(lambda: states(server) == ['failed'])
             return server.preparations.all()[0]
 

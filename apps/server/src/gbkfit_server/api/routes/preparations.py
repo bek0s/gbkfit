@@ -27,7 +27,7 @@ async def start_preparation(
     files are (an identical file is used again, and a name that is taken
     gets a number), with the record of how they were prepared.
     """
-    return server.preparations.start(request)
+    return await server.preparations.start(request)
 
 
 @router.get('/preparations/{id}')

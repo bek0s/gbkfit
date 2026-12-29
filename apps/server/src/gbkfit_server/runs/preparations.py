@@ -141,7 +141,7 @@ class Preparations:
         self._executor = executor
         self._events = events
         self._works: dict[str, _Work] = {}
-        self._asked = KnownRequests[PreparationRequest, _Work]()
+        self._asked = KnownRequests[PreparationRequest, _Work](self._start)
         self._turn = asyncio.Semaphore()
         self._running: set[asyncio.Task[None]] = set()
 
@@ -160,7 +160,7 @@ class Preparations:
         """
         return self._work(id_).known
 
-    def start(self, request: PreparationRequest) -> Preparation:
+    async def start(self, request: PreparationRequest) -> Preparation:
         """
         Prepare files as soon as those asked for before are.
 
@@ -174,8 +174,11 @@ class Preparations:
             If an option is not one of the task, or not valid; or if
             another request had the id of this one.
         """
-        if (asked := self._asked.work_of(request)) is not None:
-            return asked.known
+        work = await self._asked.work_of(request)
+        return work.known
+
+    async def _start(self, request: PreparationRequest) -> _Work:
+        """Make the work of a request (see start)."""
         project = self._workspace.open_current_project(request.project)
         options = _checked(self._workspace, request.task, request.options)
         id_ = uuid.uuid4().hex[:12]
@@ -194,12 +197,11 @@ class Preparations:
                     output_dir=str(folder), if_exists='overwrite'),
                 self._workspace.root))
         self._works[id_] = work
-        self._asked.add(request, work)
         self._events.publish(PreparationChanged(preparation=work.known))
         task = asyncio.create_task(self._run(work))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
-        return work.known
+        return work
 
     def stop(self, id_: str) -> None:
         """

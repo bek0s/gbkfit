@@ -18,7 +18,6 @@ from gbkfit_server.errors import (
     InUse,
     Invalid,
     NotFound,
-    ServiceError,
     input_errors,
     refusal,
 )
@@ -71,7 +70,7 @@ class RunControl:
         self._make_room = make_room
         self._room = asyncio.Semaphore(executor.capacity)
         # The runs asked for, and those being run
-        self._asked = KnownRequests[StartRun, asyncio.Task[KnownRun]]()
+        self._asked = KnownRequests[StartRun, KnownRun](self._start)
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def __aenter__(self) -> RunControl:
@@ -99,17 +98,7 @@ class RunControl:
             If the setup cannot be read, or another request had the id
             of this one.
         """
-        asked = self._asked.work_of(request)
-        if asked is None:
-            asked = asyncio.create_task(self._start(request))
-            self._asked.add(request, asked)
-        try:
-            # It goes on also if this client goes away
-            known = await asyncio.shield(asked)
-        except ServiceError:
-            self._asked.forget(request)
-            raise
-        return self._runs.told(known)
+        return self._runs.told(await self._asked.work_of(request))
 
     async def resume(self, run: str) -> Run:
         """

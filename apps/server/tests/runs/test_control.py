@@ -144,6 +144,24 @@ def test_a_run_asked_for_twice_is_run_once(root, fits):
         FIRST, FIRST, SECOND, 'study/runs/new/1')
 
 
+def test_a_run_that_could_not_start_can_be_asked_for_again(
+        root, fits, monkeypatch):
+    # Also if that was no mistake of the client
+    def fails(setup):
+        raise KeyError('nothing')
+
+    async def main():
+        server = Server(root, fits)
+        async with server.running():
+            with monkeypatch.context() as broken:
+                broken.setattr('gbkfit.setup.config_texts', fails)
+                with pytest.raises(KeyError):
+                    await server.control.start(asked('one'))
+            return (await server.control.start(asked('one'))).run
+
+    assert asyncio.run(main()) == FIRST
+
+
 def test_a_run_is_of_its_setup_as_it_was_asked_for(root, fits):
     setup = pathlib.Path(root, 'study/setups/disk.yaml')
 
