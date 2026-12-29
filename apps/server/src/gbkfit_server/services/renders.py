@@ -360,8 +360,8 @@ class Observed:
     and where the galaxy is for it (see Placement; of a setup, its first
     galaxy that the observation sees; None without one), and of a setup,
     the rotation of that galaxy along its major axis (see Rotation; None
-    if it has none), its merits (see Merits; None without data) and the
-    names of the parts of its model that can be seen alone
+    if it has none, or is lensed), its merits (see Merits; None without
+    data) and the names of the parts of its model that can be seen alone
     (see parts.parts_of).
     """
     type: str
@@ -872,7 +872,8 @@ class Renders:
                 placement,
                 vsys=group.mappings()[index].get(placement.vsys))
             observed.lines = _cube_lines(seen, galaxy, values)
-            if component in (None, placing_component(galaxy)):
+            if component in (None, placing_component(galaxy)) \
+                    and not _is_lensed(group, index):
                 observed.rotation = _major_rotation(galaxy, values, seen)
         return observed
 
@@ -1467,6 +1468,17 @@ def _cube_lines(
             offsets[at_rest] + scales[at_rest] * (
                 velocities[own] - offsets[first]) / scales[first])
     return tuple(found[key] for key in sorted(found))
+
+
+def _is_lensed(group: ObservationGroup, index: int) -> bool:
+    """
+    Return whether lenses bend the light of the galaxy of an index of a
+    group: its major axis is then no line on the sky.
+    """
+    multiplane = group.multiplane()
+    return multiplane is not None and any(
+        index in plane.galaxies and multiplane.lensed(p)
+        for p, plane in enumerate(multiplane.planes()))
 
 
 def _major_rotation(

@@ -986,6 +986,38 @@ def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
         .status_code == 400
 
 
+def test_a_lensed_galaxy_has_no_rotation_along_a_line(client, setup):
+    # Its major axis is no line on the sky behind a lens; in front of
+    # it, it is
+    def rotation(redshift):
+        content = dict(
+            driver=dict(type='host'),
+            galaxies=[dict(redshift=redshift, components=[dict(
+                type='line_thin_disk', loose=False, tilted=False,
+                rnodes=list(range(8)), rptraits=dict(type='exponential'),
+                vptraits=dict(type='arctan', direction='tan'),
+                dptraits=dict(type='uniform'))])],
+            lenses=[dict(
+                name='lens', redshift=0.5, source_redshift=1.5,
+                pieces=[dict(type='sie')])],
+            observations=[dict(
+                type='pixel_spectra', size=[16, 12],
+                spectral=dict(
+                    size=24, step=10, rval=-115, convention='radio'))],
+            params=dict(properties=dict(
+                xpos=0, ypos=0, posa=30, incl=30, rpt_a=1, rpt_s=3, vsys=0,
+                vpt_rt=0.1, vpt_vt=100, dpt_a=10,
+                lens_sie_theta_e=2, lens_sie_q=0.8, lens_sie_posa=0,
+                lens_sie_xpos=0, lens_sie_ypos=0)))
+        response = client.post('/api/v1/views/setup-observed', json=dict(
+            path=setup, setup=content, observation=0))
+        assert response.status_code == 200, response.text
+        return response.json()['rotation']
+
+    assert rotation(1.5) is None
+    assert rotation(0.2) is not None
+
+
 def write_pair(root):
     """
     Write a run of two galaxies in one image, 'east' and 'west', disks

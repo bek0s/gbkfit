@@ -3013,12 +3013,12 @@ export interface components {
          *     (see PSFViewInfo; null without one), where the galaxy is for it (of
          *     a setup, its first galaxy the observation sees; null without one),
          *     and of a setup, the rotation of that galaxy along its major axis
-         *     (null if it has none), its merits (null without data) and the names
-         *     of the parts of its model that can be seen alone (its galaxies and
-         *     their components, if several; see SetupObservedRequest); and the
-         *     velocities of its channels (km/s; null without a spectral axis), and
-         *     the channel in the middle of the light of its data (null without a
-         *     cube of data).
+         *     (null if it has none, or is lensed), its merits (null without data)
+         *     and the names of the parts of its model that can be seen alone (its
+         *     galaxies and their components, if several; see
+         *     SetupObservedRequest); and the velocities of its channels (km/s;
+         *     null without a spectral axis), and the channel in the middle of the
+         *     light of its data (null without a cube of data).
          */
         ObservedInfo: {
             /** Type */
