@@ -53,7 +53,6 @@ __all__ = [
     'delete_piece',
     'piece_path',
     'piece_text',
-    'read_options',
     'read_piece',
     'read_pieces',
     'rename_piece',
@@ -398,7 +397,7 @@ def delete_piece(
                     delete_file(target, each, name)
 
 
-def read_options(workspace: Workspace, relative: str) -> dict[str, Any]:
+def _read_options(workspace: Workspace, relative: str) -> dict[str, Any]:
     """
     Return the options of a file of a workspace: of a piece, or of the
     configuration of a run.
@@ -430,7 +429,7 @@ def _read(
     files = _existing(project, folder, name)
     relative = workspace.relative(str(files[folder]))
     has = PieceContent(
-        content=read_options(workspace, relative),
+        content=_read_options(workspace, relative),
         values=_read_values(workspace, files['params'])
         if folder in VALUED else None)
     return Piece(
@@ -453,7 +452,7 @@ def _read_values(workspace: Workspace, file: Path) -> Options:
     """
     if not file.is_file():
         return {}
-    properties = read_options(
+    properties = _read_options(
         workspace, workspace.relative(str(file))).get('properties')
     return properties if isinstance(properties, dict) else {}
 

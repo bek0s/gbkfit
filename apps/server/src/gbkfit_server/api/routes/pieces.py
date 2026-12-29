@@ -1,7 +1,6 @@
 """The routes of the pieces and the setups of projects."""
 
 import contextlib
-from typing import Any
 
 from fastapi import APIRouter, Response, status
 from starlette.convertors import Convertor, register_url_convertor
@@ -118,12 +117,6 @@ def delete_piece(
     with _idle(server, project, folder, name):
         piece_store.delete_piece(
             server.workspace, project, folder, name, if_match, with_runs)
-
-
-@router.get('/pieces/{path:path}')
-def file_options(server: ServerDep, path: str) -> dict[str, Any]:
-    """Return the options of a file (e.g. of the recipe of a run)."""
-    return piece_store.read_options(server.workspace, path)
 
 
 @router.post('/piece-text')

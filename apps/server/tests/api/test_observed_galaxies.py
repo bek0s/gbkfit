@@ -5,12 +5,13 @@ import copy
 import numpy as np
 import pytest
 
+import pieces
 from answers import read_arrays
 from builders import RENDERED, write_data
 
 
 def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
-    galaxy = client.get('/api/v1/pieces/study/galaxies/disk.yaml').json()
+    galaxy = pieces.read(client, 'galaxies', 'disk').json()['content']
     info = client.post('/api/v1/views/observed', json=dict(
         project='study', galaxy=galaxy, properties=dict(rpt_s=2),
         observation='image')).json()
@@ -39,8 +40,8 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
 
 
 def test_a_galaxy_is_observed_with_the_noise_of_its_observation(client):
-    galaxy = client.get('/api/v1/pieces/study/galaxies/disk.yaml').json()
-    image = client.get('/api/v1/pieces/study/observations/image.yaml').json()
+    galaxy = pieces.read(client, 'galaxies', 'disk').json()['content']
+    image = pieces.read(client, 'observations', 'image').json()['content']
 
     def observed(**options):
         info = client.post('/api/v1/views/observed', json=dict(
@@ -249,7 +250,7 @@ def test_a_galaxy_is_observed_paired_with_a_dataset(client, root):
     # their grid replacing that of the observation, and they come with
     # the model
     write_data(root)
-    galaxy = client.get('/api/v1/pieces/study/galaxies/disk.yaml').json()
+    galaxy = pieces.read(client, 'galaxies', 'disk').json()['content']
     for dataset in ('map', dict(
             type='pixel_brightness', data='data/map.fits', error=0.1)):
         info = client.post('/api/v1/views/observed', json=dict(

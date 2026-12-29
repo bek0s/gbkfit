@@ -7,7 +7,6 @@ import type { ArrayEntry, ErrorInfo, paths } from './contract';
 
 const ROOT = '/api/v1';
 const JSON_TYPE = 'application/json';
-const TEXT_TYPE = 'text/plain';
 const BYTES_TYPE = 'application/octet-stream';
 const ARRAYS_TYPE = 'application/vnd.gbkfit.arrays';
 const ERROR_TYPE = 'application/problem+json';
@@ -80,7 +79,7 @@ type Answer<O> = [Content<O>] extends [never]
   ? undefined
   : Content<O> extends { [ARRAYS_TYPE]: infer H extends Header }
     ? Frame<H>
-    : Content<O> extends { [JSON_TYPE]: infer V } | { [TEXT_TYPE]: infer V }
+    : Content<O> extends { [JSON_TYPE]: infer V }
       ? V
       : Blob;
 
@@ -186,12 +185,11 @@ function sentOf(path: string, { path: names = {}, query = {}, body, basedOn }: P
   };
 }
 
-// What a response has, by its type: a value, a text, arrays, or a file.
+// What a response has, by its type: a value, arrays, or a file.
 // (One without content, 204, has a type all the same.)
 function contentOf(type: string, response: Response): Promise<unknown> | undefined {
   if (response.status === 204) return undefined;
   if (type.startsWith(JSON_TYPE)) return response.json();
-  if (type.startsWith(TEXT_TYPE)) return response.text();
   return type === ARRAYS_TYPE ? response.arrayBuffer().then(readFrame) : response.blob();
 }
 

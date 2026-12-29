@@ -37,11 +37,9 @@ test('a change says the revision that it is based on, or that it is of any', asy
   }
 });
 
-test('an answer without content is undefined, and a text is itself', async () => {
+test('an answer without content is undefined', async () => {
   answering(new Response(null, { status: 204, headers: { 'Content-Type': 'application/json' } }));
   expect(await call('delete', '/runs/{run}', { path: { run: 'a' } })).toBeUndefined();
-  answering(new Response('', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
-  expect(await call('get', '/files/{path}', { path: { path: 'a' } })).toBe('');
 });
 
 // An answer of arrays, as the server lays it out (see its

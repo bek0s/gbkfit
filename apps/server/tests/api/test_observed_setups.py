@@ -11,6 +11,7 @@ from astropy.io import fits
 
 from gbkfit.config import FORMAT_VERSION
 
+import pieces
 from builders import write_data, write_pair, write_run_of
 
 
@@ -19,7 +20,7 @@ def test_a_setup_is_observed_with_the_notes_of_its_evaluation(
     # The warnings of the setup itself (of data without errors) are its
     # problems, not notes; that the galaxy is out of the field is one
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = [dict(
         type='pixel_brightness', data='data/map.fits', unit='Jy/beam')]
 
@@ -33,7 +34,7 @@ def test_a_setup_is_observed_with_the_notes_of_its_evaluation(
 
 
 def test_a_setup_is_observed_at_its_starts(client, setup):
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     observed = client.post('/api/v1/views/setup-observed', json=dict(
         path=setup, setup=content, observation=0)).json()
     assert observed['type'] == 'pixel_brightness'
@@ -44,7 +45,7 @@ def test_a_setup_is_observed_at_its_starts(client, setup):
 
 
 def test_a_setup_is_observed_whatever_its_fitter_needs(client, setup):
-    options = client.get(f'/api/v1/pieces/{setup}').json()
+    options = pieces.read(client, 'setups', 'disk').json()['content']
     # A fitter that needs both limits, of which a parameter has one
     options['fitter'] = dict(type='cmaes')
     options['params'] += [dict(properties=dict(rpt_s=dict(value=2, min=1)))]
@@ -61,7 +62,7 @@ def test_a_setup_is_observed_with_the_data_it_pairs(client, root, setup):
     # The data win: their grid replaces that of the observation, and
     # they come with the model
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = ['map']
     observed = client.post('/api/v1/views/setup-observed', json=dict(
         path=setup, setup=content, observation=0)).json()
@@ -82,7 +83,7 @@ def test_a_setup_with_data_is_observed_as_a_fit_evaluates_it(
     # all its observations with data and of each, and where its galaxy
     # is, with its position angle
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = ['map']
     observed = client.post('/api/v1/views/setup-observed', json=dict(
         path=setup, setup=content, observation=0)).json()

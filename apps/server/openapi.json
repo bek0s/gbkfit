@@ -645,46 +645,6 @@
         }
       }
     },
-    "/files/{path}": {
-      "get": {
-        "summary": "Read File",
-        "description": "Return the text of a file (e.g. a piece or a setup).",
-        "operationId": "read_file",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/fitters/describe": {
       "post": {
         "summary": "Fitter Problems",
@@ -1787,48 +1747,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/pieces/{path}": {
-      "get": {
-        "summary": "File Options",
-        "description": "Return the options of a file (e.g. of the recipe of a run).",
-        "operationId": "file_options",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response File Options"
-                }
-              }
-            }
           },
           "default": {
             "description": "Why it was not done",

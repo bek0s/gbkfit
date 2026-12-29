@@ -6,13 +6,14 @@ import pytest
 
 import gbkfit.model
 
+import pieces
 from builders import RENDERED, write_data
 
 
 def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     # As edited: a layer in place after the params piece of the galaxy
     # replaces its inclination; a parameter no layer gives has none
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['params'] = ['disk', dict(properties=dict(incl=60))]
     info = client.post('/api/v1/setups/describe', json=dict(
         path=setup, setup=content)).json()
@@ -68,9 +69,8 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
     # one without data where another has some); the setup is then
     # fitted with that solve, which the library reads
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    observation = client.get(
-        '/api/v1/pieces/study/observations/image.yaml').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    observation = pieces.read(client, 'observations', 'image').json()['content']
 
     def described(properties, *datasets):
         content['observations'] = [
@@ -99,7 +99,7 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
 def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
         client, setup):
     # The value, or 1% of its range where that is larger
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['params'].append(dict(properties=dict(
         incl=dict(value=50, min=20, max=80),
         posa=dict(value=0, min=-90, max=90), xpos=1)))
@@ -119,7 +119,7 @@ def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
             path=setup, setup=content)).json()['fit_refusal']
 
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     assert 'needs a fitter' in refusal(content)
     content['fitter'] = dict(type='scipy.least_squares')
     assert 'needs data' in refusal(content)
@@ -132,7 +132,7 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
     # The data win: the grid of the data of 6 x 5 pixels of 1 arcsec;
     # an image, without channels
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = ['map']
     [observation] = client.post('/api/v1/setups/describe', json=dict(
         path=setup, setup=content)).json()['observations']
@@ -147,7 +147,7 @@ def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
     # each value counts with an error of 1 in its unit, which the
     # library warns of
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content = pieces.read(client, 'setups', 'disk').json()['content']
 
     def described(dataset):
         content['datasets'] = [dataset]
@@ -168,7 +168,7 @@ def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
 
 def test_a_setup_says_what_its_layers_have_beside_its_parameters(
         client, setup):
-    options = client.get(f'/api/v1/pieces/{setup}').json()
+    options = pieces.read(client, 'setups', 'disk').json()['content']
     prior = dict(type='gauss', expr='rpt_s - 2 * rpt_a', mean=0, std=1)
     options['params'] += [dict(
         derived=dict(half='rpt_s / 2', twice=dict(expr='2 * rpt_s')),

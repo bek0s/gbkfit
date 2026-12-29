@@ -1,9 +1,6 @@
-"""
-The routes of the workspace: its projects, and its files of text.
-"""
+"""The routes of the workspace: its projects."""
 
 from fastapi import APIRouter, status
-from fastapi.responses import PlainTextResponse
 
 from gbkfit_server.api.dependencies import IfMatch, ServerDep, idle
 from gbkfit_server.workspace import projects as project_folders
@@ -97,9 +94,3 @@ def write_notes(
     """Write the notes of a project."""
     return project_folders.write_notes(
         server.workspace, project, notes.text, if_match)
-
-
-@router.get('/files/{path:path}', response_class=PlainTextResponse)
-def read_file(server: ServerDep, path: str) -> str:
-    """Return the text of a file (e.g. a piece or a setup)."""
-    return server.workspace.read_text(path)
