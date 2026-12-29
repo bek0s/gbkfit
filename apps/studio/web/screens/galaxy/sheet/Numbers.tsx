@@ -7,7 +7,7 @@
 // so. Whether a fit frees it, and its limits then, are set in the fit;
 // those that its params block gives are kept as its value changes.
 import type { ReactNode } from 'react';
-import type { Options } from '@/entities/library/schema';
+import { withKey, type Options } from '@/entities/library/schema';
 import {
   settingOf,
   shortName,
@@ -56,17 +56,10 @@ function withUnit(text: string, param: Param): string {
   return `${text}${unit.length > 1 ? ' ' : ''}${unit}`;
 }
 
-// What sets the property of a parameter (undefined: none, its default);
-// the edits of one gesture (e.g. the drag of a slider) one step of history
+// What sets the property of a parameter (undefined: none, its default)
 function propertySetter(draft: GalaxyDraft, param: Param) {
-  return (next: unknown, gesture?: string) =>
-    draft.edit(
-      (s) => {
-        const { [param.name]: _, ...rest } = s.properties;
-        return { ...s, properties: next === undefined ? rest : { ...rest, [param.name]: next } };
-      },
-      { gesture },
-    );
+  return (next: unknown) =>
+    draft.edit(({ properties }) => ({ properties: withKey(properties, param.name, next) }));
 }
 
 // A parameter as a row (see the module): its title (else its short name),
@@ -93,15 +86,14 @@ export function ParamLine({
   note?: ReactNode;
 }) {
   const { draft, options, params } = ctx;
-  const properties = draft.state?.properties ?? {};
+  const properties = draft.value?.properties ?? {};
   const setting = settingOf(properties, param);
   const property = properties[param.name];
   const set = propertySetter(draft, param);
   const field = limit === undefined ? ctx.field : Math.min(ctx.field, limit);
   const title = param.title ?? shortName(param, options, params);
   if ('values' in setting) {
-    const setValues = (values: number[], gesture: string) =>
-      set(withValues(property, param, values), gesture);
+    const setValues = (values: number[]) => set(withValues(property, param, values));
     const row = {
       param,
       title,
@@ -114,7 +106,7 @@ export function ParamLine({
       <ParamRow
         {...row}
         value={setting.values[0] ?? param.default ?? 0}
-        onValue={(v) => setValues([v], param.name)}
+        onValue={(v) => setValues([v])}
       />
     ) : (
       <ValuesRow
@@ -175,7 +167,7 @@ export function ParamLine({
 
 // The text of a parameter's value (see valueText), for lines that list them
 export function paramText(ctx: NumbersContext, param: Param): string {
-  const setting = settingOf(ctx.draft.state?.properties ?? {}, param);
+  const setting = settingOf(ctx.draft.value?.properties ?? {}, param);
   const text = valueText(setting);
   return `${shortName(param, ctx.options, ctx.params)} ${'values' in setting ? withUnit(text, param) : text}`;
 }
@@ -183,7 +175,7 @@ export function paramText(ctx: NumbersContext, param: Param): string {
 // The value of a parameter with its unit, if it is known (null: e.g. of one
 // that follows an expression, which the fit works out)
 export function knownText(ctx: NumbersContext, param: Param): string | null {
-  const properties = ctx.draft.state?.properties ?? {};
+  const properties = ctx.draft.value?.properties ?? {};
   const setting = settingOf(properties, param);
   const values =
     'values' in setting

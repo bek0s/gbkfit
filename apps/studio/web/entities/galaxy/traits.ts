@@ -1,0 +1,96 @@
+// Edits of the traits of a component (e.g. of its velocity), and of the
+// heights that go with them: one for each trait, in their order, or one that
+// they share.
+import {
+  asList,
+  asOneOrList,
+  getAt,
+  isObject,
+  setAt,
+  type Options,
+  type Path,
+} from '@/entities/library/schema';
+import type { GalaxyChange } from './edited';
+import { inTurn, removedFrom } from './moves';
+
+// Where the traits are in the options of a galaxy, and their heights (null:
+// they have none)
+export interface TraitPlace {
+  traits: Path;
+  heights: Path | null;
+}
+
+const traitsAt = (options: Options, { traits }: TraitPlace) => asList(getAt(options, traits));
+
+const heightsAt = (options: Options, { heights }: TraitPlace) =>
+  heights === null ? undefined : getAt(options, heights);
+
+// Whether several traits share one height
+export function isHeightShared(options: Options, place: TraitPlace): boolean {
+  return isObject(heightsAt(options, place)) && traitsAt(options, place).length > 1;
+}
+
+// A trait added after the others, with a height of its own (null: none, as
+// where they share one)
+export function withTrait(
+  options: Options,
+  place: TraitPlace,
+  trait: Options,
+  height: Options | null,
+): Options {
+  const next = setAt(options, place.traits, asOneOrList([...traitsAt(options, place), trait]));
+  if (place.heights === null || height === null || isHeightShared(options, place)) return next;
+  return setAt(next, place.heights, asOneOrList([...asList(heightsAt(options, place)), height]));
+}
+
+// A trait taken out, with its own height: one that they share stays
+export function withoutTrait(options: Options, place: TraitPlace, index: number): GalaxyChange {
+  const next = setAt(options, [...place.traits, index], undefined);
+  const { heights } = place;
+  if (heights === null || isHeightShared(options, place))
+    return { options: next, moved: removedFrom(place.traits, index) };
+  const isGiven = asHeights(heightsAt(options, place)).length > index;
+  return {
+    options: isGiven ? setAt(next, [...heights, index], undefined) : next,
+    moved: inTurn([removedFrom(place.traits, index), removedFrom(heights, index)])!,
+  };
+}
+
+// One height for all the traits, the first of theirs; or one for each, a
+// copy of that they shared (start: the height, if they have none)
+export function withHeightShared(
+  options: Options,
+  place: TraitPlace,
+  isShared: boolean,
+  start: Options | null,
+): Options {
+  const first = asList(heightsAt(options, place))[0] ?? start;
+  const each = traitsAt(options, place).map(() => structuredClone(first));
+  return setAt(options, place.heights!, isShared ? first : each);
+}
+
+// The height of a trait given (null: none): those of the others stay, null
+// where they have none
+export function withHeight(
+  options: Options,
+  place: TraitPlace,
+  index: number,
+  height: Options | null,
+): Options {
+  const count = isHeightShared(options, place) ? 1 : traitsAt(options, place).length;
+  const given = asHeights(heightsAt(options, place));
+  const heights = Array.from({ length: Math.max(count, given.length, index + 1) }, (_, i) =>
+    i === index ? height : (given[i] ?? null),
+  );
+  return setAt(
+    options,
+    place.heights!,
+    heights.every((each) => each === null) ? undefined : asOneOrList(heights),
+  );
+}
+
+// Heights as a list, null for a trait that has none
+export function asHeights(given: unknown): unknown[] {
+  if (Array.isArray(given)) return given;
+  return given === undefined || given === null ? [] : [given];
+}

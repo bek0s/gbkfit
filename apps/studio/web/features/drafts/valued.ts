@@ -27,10 +27,7 @@ export const VALUED: DraftForm<Valued> = {
 
 // A value for each parameter is saved, as its box shows it: one whose file
 // lacks some is not as saved, though not edited
-export const withDefaultsOf = (params: Param[]): Completion<Valued> => ({
-  complete: ({ options, properties }) => ({
-    options,
-    properties: withDefaults(properties, params),
-  }),
+export const withDefaultsOf = <T extends Valued>(params: Param[]): Completion<T> => ({
+  complete: (value) => ({ ...value, properties: withDefaults(value.properties, params) }),
   lackingOf: ({ properties }) => lackingOf(properties, params),
 });

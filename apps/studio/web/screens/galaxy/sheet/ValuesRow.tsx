@@ -42,8 +42,7 @@ export function ValuesRow({
   current?: boolean;
   open: boolean;
   onOpen: () => void;
-  // (the edits of one gesture, e.g. a drag, one step of history)
-  onValues: (values: number[], gesture: string) => void;
+  onValues: (values: number[]) => void;
   onText: (expression: string) => void;
 }) {
   const values = elementValues(
@@ -67,7 +66,7 @@ export function ValuesRow({
   };
   const setAll = (value: number) => {
     const v = settled(value, param);
-    if (v !== null) onValues(Array(param.size).fill(v), param.name);
+    if (v !== null) onValues(Array(param.size).fill(v));
   };
   const boxOfAll = (
     <NumberInput
@@ -83,10 +82,7 @@ export function ValuesRow({
   const paste = (_: number, pasted: (number | undefined)[]) => {
     const wrong = pasted.find((v) => v !== undefined && !isValid(v, param));
     if (wrong !== undefined) return `${readable(wrong, 5)}: it can be ${box.allowed}`;
-    onValues(
-      values.map((v, i) => pasted[i] ?? v),
-      `${param.name}/pasted`,
-    );
+    onValues(values.map((v, i) => pasted[i] ?? v));
     return null;
   };
   return (
@@ -126,7 +122,7 @@ export function ValuesRow({
                 radii={radii}
                 reach={reach}
                 unit={unit}
-                onValues={(next) => onValues(next, `${param.name}/graph`)}
+                onValues={onValues}
               />
             )}
             <Row
@@ -163,9 +159,7 @@ export function ValuesRow({
                   {...box}
                   value={values[i]}
                   label={`${param.name}: ${radii ? `at ${radii[i]}″` : `value ${i + 1}`}`}
-                  onChange={(v) =>
-                    onValues(values.with(i, settled(v, param) ?? v), `${param.name}/${i}`)
-                  }
+                  onChange={(v) => onValues(values.with(i, settled(v, param) ?? v))}
                 />
               )}
             />

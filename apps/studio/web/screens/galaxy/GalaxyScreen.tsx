@@ -26,7 +26,6 @@ import {
 import { ofWorkspace } from '@/shared/api/workspace';
 import { problemText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
-import { useUnsaved } from '@/shared/lib/unsaved';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { Tabs } from '@/shared/ui/view/views';
@@ -58,7 +57,6 @@ function GalaxyPage({ name }: { name: string }) {
   const observations = useProject(project).data?.pieces.observations ?? [];
   const draft = useGalaxyDraft(project, name);
   const head = useBlockHead(project, 'galaxies', name);
-  useUnsaved(draft.edited);
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
   // component); the component shown alone in the views)
@@ -70,7 +68,7 @@ function GalaxyPage({ name }: { name: string }) {
   // (the tab of the sheet: the model, or the list of the parameters)
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
   const types = useComponentTypes().data as ComponentTypes | undefined;
-  const options = useMemo(() => draft.state?.options ?? {}, [draft.state]);
+  const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
   const parts = partsOf(options);
   const colours = parts.components.map((part) => part.colour);
@@ -130,7 +128,7 @@ function GalaxyPage({ name }: { name: string }) {
       <section className="screen">
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-        {draft.error && !draft.loaded ? null : !draft.loaded ? (
+        {draft.error && !draft.isRead ? null : !draft.isRead ? (
           <div className="gx-loading" aria-busy="true">
             <div className="gx-map-wait" />
           </div>

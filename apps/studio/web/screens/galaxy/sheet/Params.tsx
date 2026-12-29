@@ -80,8 +80,8 @@ function massOf({ owner: [section, index] }: Param, options: Options): string | 
 }
 
 export function Params({ draft, field, masses, colours, types, defs }: ParamsProps) {
-  const options = draft.state?.options ?? {};
-  const properties = useMemo(() => draft.state?.properties ?? {}, [draft.state]);
+  const options = draft.value?.options ?? {};
+  const properties = useMemo(() => draft.value?.properties ?? {}, [draft.value]);
   const saved = draft.saved?.properties ?? {};
   const params = draft.params;
   const ctx: NumbersContext = { draft, options, params, field };

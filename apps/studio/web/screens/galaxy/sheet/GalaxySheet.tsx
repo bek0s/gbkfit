@@ -23,23 +23,37 @@ import {
   roundStep,
 } from '@/entities/galaxy/components';
 import type { MassScale } from '@/entities/galaxy/massScales';
+import { inPlace } from '@/entities/galaxy/moves';
 import {
   familyOfOption,
   HEAD_OPTIONS,
-  nameBase,
   partsOfType,
   referencesOf,
   ringUnit,
   settingsOfType,
-  withReferencesRenamed,
   type ComponentTypes,
   type PartInfo,
 } from '@/entities/galaxy/parts';
 import {
+  followable,
+  withComponent,
+  withComponentCopied,
+  withMass,
+  withoutPiece,
+  withPieceNamed,
+} from '@/entities/galaxy/pieces';
+import {
+  asHeights,
+  isHeightShared,
+  withHeight,
+  withHeightShared,
+  withoutTrait,
+  withTrait,
+  type TraitPlace,
+} from '@/entities/galaxy/traits';
+import {
   asList,
-  asOneOrList,
   choicesOf,
-  freshName,
   getAt,
   isObject,
   memberOf,
@@ -61,7 +75,7 @@ import {
   type Schema,
   type TypeChoice,
 } from '@/entities/library/schema';
-import { ownedBy, settingOf, type Param } from '@/entities/parameter/params';
+import { ownedBy, settingOf, type OwnerMap, type Param } from '@/entities/parameter/params';
 import { useProjectBands } from '@/features/options/Bands';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { SchemaForm } from '@/features/options/SchemaForm';
@@ -76,7 +90,7 @@ import { ChoiceBox, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
-import type { DescribedState, EditHow, GalaxyDraft } from '../useGalaxyDraft';
+import type { DescribedGalaxy, GalaxyDraft } from '../useGalaxyDraft';
 import { DirectionMark } from './Marks';
 import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';
 
@@ -84,7 +98,8 @@ interface Ctx extends NumbersContext {
   defs: Defs | undefined;
   types: ComponentTypes | undefined;
   project: string;
-  set: (path: Path, value: unknown, how?: EditHow) => void;
+  // Set an option by its path (moved: where that moves what owns parameters)
+  set: (path: Path, value: unknown, moved?: OwnerMap) => void;
   // The length of an arcsec at the distance of the galaxy (kpc), if known
   kpcPerArcsec: number | null;
   // The scales of the components of its mass
@@ -162,21 +177,6 @@ function foldsOf(ctx: Ctx, owner: string): (item: string) => Fold {
   };
 }
 
-// The map of the paths of options as an item of a list is removed: the
-// item gone, those after it one place back
-function removedFrom(list: Path, index: number) {
-  return (owner: Path): Path | null => {
-    if (!startsWith(owner, list) || typeof owner[list.length] !== 'number') return owner;
-    const at = owner[list.length] as number;
-    if (at === index) return null;
-    return at > index ? [...list, at - 1, ...owner.slice(list.length + 1)] : owner;
-  };
-}
-
-// Every path as it is (an edit that renames what owns parameters, e.g. a
-// component renamed, without moving it)
-const inPlace = (owner: Path): Path => owner;
-
 interface ModelProps {
   draft: GalaxyDraft;
   project: string;
@@ -210,11 +210,11 @@ export function Model({
   onIsolate,
 }: ModelProps) {
   const types = useComponentTypes().data as ComponentTypes | undefined;
-  const options = draft.state?.options ?? {};
+  const options = draft.value?.options ?? {};
   const components = componentsOf(options);
   const mass = asList(options.mass);
-  const set = (path: Path, value: unknown, how?: EditHow) =>
-    draft.edit((s) => ({ ...s, options: setAt(s.options, path, value) }), how);
+  const set = (path: Path, value: unknown, moved?: OwnerMap) =>
+    draft.edit(({ options }) => ({ options: setAt(options, path, value), moved }));
   const folds = useFolds(project, galaxy);
   const { room, keep } = useKeptInPlace();
   const [row, setRow] = useState<string | null>(null);
@@ -229,7 +229,7 @@ export function Model({
     set,
     kpcPerArcsec: kpcPerArcsecOf({
       params: draft.params,
-      properties: draft.state?.properties ?? {},
+      properties: draft.value?.properties ?? {},
       kpcPerArcsec: draft.kpcPerArcsec,
     }),
     masses,
@@ -254,64 +254,17 @@ export function Model({
   const show = (key: string) => onOpen((o) => [...o.filter((k) => k !== key), key]);
 
   const addComponent = (type: string) => {
-    // (several components are all named: one without a name is named
-    // after its type, and its parameters with it)
-    const named = components.map((c, i) =>
-      typeof c.name === 'string' && c.name
-        ? c
-        : {
-            ...c,
-            name: freshName(
-              components.map((o) => o.name),
-              c.type ? nameBase(String(c.type)) : `component${i + 1}`,
-            ),
-          },
-    );
-    const added = {
-      ...startOf(draft.defs, 'component', type),
-      name: freshName(
-        named.map((c) => c.name),
-        nameBase(type),
-      ),
-    };
-    draft.edit((s) => ({ ...s, options: { ...s.options, components: [...named, added] } }), {
-      moved: inPlace,
-    });
-    named.forEach((c, i) => {
-      if (c === components[i]) return;
-      folds.rename(componentName(components[i], i), String(c.name));
-      rekey(componentName(components[i], i), String(c.name));
-    });
-    show(String(added.name));
+    const { change, name, named } = withComponent(options, draft.defs, type);
+    draft.edit(() => change);
+    for (const { from, to } of named) {
+      folds.rename(from, to);
+      rekey(from, to);
+    }
+    show(name);
   };
-
   const addMass = (type: string) => {
-    const refs = referencesOf(draft.defs, 'mass_component', type);
-    // (one that follows a component: the first it can follow; else the
-    // first)
-    const follow = followable(components, type)[0] ?? components[0];
-    const extra = Object.fromEntries(
-      Object.entries(refs)
-        .filter(([, what]) => what === 'components')
-        .map(([key]) => [
-          key,
-          follow ? componentName(follow, components.indexOf(follow)) : undefined,
-        ]),
-    );
-    const names = mass.map((m) => m.name);
-    const name = freshName(
-      names,
-      typeof extra.component === 'string' && !names.includes(extra.component)
-        ? extra.component
-        : nameBase(type),
-    );
-    draft.edit((s) => {
-      let next = s.options;
-      // (mass needs the distance of its galaxy, to turn arcsec into kpc)
-      if (next.distance === undefined) next = setAt(next, ['distance'], { type: 'parameter' });
-      const item = startOf(draft.defs, 'mass_component', type, [], { ...extra, name });
-      return { ...s, options: setAt(next, ['mass'], [...asList(next.mass), item]) };
-    });
+    const { change, name } = withMass(options, draft.defs, type);
+    draft.edit(() => change);
     show(massKey(name));
   };
 
@@ -492,7 +445,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
 // parameter of distance in Mpc (D times pi / 648000 Mpc, in kpc), if it has
 // one with a value, else as the library gives it (e.g. of a distance from
 // the redshift)
-export function kpcPerArcsecOf(galaxy: Omit<DescribedState, 'options'>): number | null {
+export function kpcPerArcsecOf(galaxy: Omit<DescribedGalaxy, 'options'>): number | null {
   const param = galaxy.params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
   if (!param) return galaxy.kpcPerArcsec;
   if (param.unit !== 'Mpc') return null;
@@ -661,7 +614,7 @@ function ComponentPiece({
   isolated: boolean;
   onIsolate: (name: string | null) => void;
 }) {
-  const { defs, types, draft, options, params, set } = ctx;
+  const { defs, types, draft, options, params } = ctx;
   const base: Path = ['components', index];
   const components = componentsOf(options);
   const name = componentName(component, index);
@@ -672,76 +625,24 @@ function ComponentPiece({
   // its open items, and what the sheet shows of it)
   const rename = (to: string) => {
     if (components.some((c, i) => i !== index && c.name === to)) return;
-    const old = component.name;
     ctx.folds.rename(name, to);
     onRekey(name, to);
     if (isolated) onIsolate(to);
-    draft.edit(
-      (s) => {
-        const named = setAt(s.options, [...base, 'name'], to);
-        return {
-          ...s,
-          options:
-            typeof old === 'string'
-              ? withReferencesRenamed(defs, named, 'components', old, to)
-              : named,
-        };
-      },
-      { moved: inPlace },
-    );
+    draft.edit(({ options }) => withPieceNamed(options, defs, 'components', index, to));
   };
   const duplicate = () => {
-    // (two components need names: one without a name is named after its
-    // type, as one is added, and its parameters, of no prefix, with it)
-    const named = typeof component.name === 'string' && component.name ? component.name : null;
-    const ownName =
-      named ??
-      freshName(
-        components.map((c) => c.name),
-        component.type ? nameBase(String(component.type)) : `component${index + 1}`,
-      );
-    const prefix = named ? `${named}_` : '';
-    const copyName = freshName([...components.map((c) => c.name), ownName], `${ownName}_copy`);
-    if (!named) {
-      ctx.folds.rename(name, ownName);
-      onRekey(name, ownName);
+    if (draft.value === undefined) return;
+    const { change, name: copy, own } = withComponentCopied(draft.value, index, params);
+    draft.edit(() => change);
+    if (own !== component.name) {
+      ctx.folds.rename(name, own);
+      onRekey(name, own);
     }
-    draft.edit(
-      (s) => {
-        const list = componentsOf(s.options);
-        // (its values too: the parameters of the copy are named after it)
-        const properties = { ...s.properties };
-        for (const p of ownedBy(params, base)) {
-          if (p.name.startsWith(prefix) && p.name in s.properties)
-            properties[`${copyName}_${p.name.slice(prefix.length)}`] = s.properties[p.name];
-        }
-        const own = { ...list[index], name: ownName };
-        return {
-          options: {
-            ...s.options,
-            components: [
-              ...list.slice(0, index),
-              own,
-              { ...structuredClone(component), name: copyName },
-              ...list.slice(index + 1),
-            ],
-          },
-          properties,
-        };
-      },
-      // (those after it, a place on)
-      {
-        moved: (owner) =>
-          owner[0] === 'components' && typeof owner[1] === 'number' && owner[1] > index
-            ? ['components', owner[1] + 1, ...owner.slice(2)]
-            : owner,
-      },
-    );
-    onShow(copyName);
+    onShow(copy);
   };
   const remove = () => {
     if (isolated) onIsolate(null);
-    set(base, undefined, { moved: removedFrom(['components'], index) });
+    draft.edit(({ options }) => withoutPiece(options, 'components', index));
     onRekey(name, null);
   };
   return (
@@ -833,12 +734,6 @@ function itemsText(defs: Defs | undefined, part: PartInfo, holder: Options): str
     ].join(', '),
   );
   return [each.join('; '), ...(isShared ? heightWords(given) : [])].join(', ');
-}
-
-// The heights of the items of a part, as a list (null: none): one for
-// each, or the one that they share
-function asHeights(given: unknown): unknown[] {
-  return Array.isArray(given) ? given : given === undefined || given === null ? [] : [given];
 }
 
 // The direction of a trait within a sentence (e.g. 'tangential')
@@ -1466,9 +1361,7 @@ function OtherOptions({
             value={Object.fromEntries(
               rest.filter((key) => owner[key] !== undefined).map((key) => [key, owner[key]]),
             )}
-            onChange={(next) =>
-              set(base, { ...omitKeys(owner, new Set(rest)), ...next }, { moved: inPlace })
-            }
+            onChange={(next) => set(base, { ...omitKeys(owner, new Set(rest)), ...next }, inPlace)}
           />
         </div>
       )}
@@ -1630,7 +1523,7 @@ function OptionLine({
       value={owner[option]}
       path={[...base, option]}
       sub={note}
-      onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })}
+      onChange={(next) => ctx.set([...base, option], next, inPlace)}
     />
   );
 }
@@ -1692,7 +1585,7 @@ function SingleLine({
           keys={optionsOf(defs, node, new Set())}
           path={path}
           value={item}
-          onChange={(next) => set(path, next, { moved: inPlace })}
+          onChange={(next) => set(path, next, inPlace)}
         />
       );
     }
@@ -1716,7 +1609,7 @@ function SingleLine({
           keys={optionsOf(defs, member, new Set(['type']))}
           path={path}
           value={item}
-          onChange={(next) => set(path, next, { moved: inPlace })}
+          onChange={(next) => set(path, next, inPlace)}
         />
       );
     }
@@ -1783,7 +1676,7 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
             names={namesOf(options).mass ?? []}
             value={component.fluid}
             none="The disks that follow it"
-            onChange={(next) => set(path, next, { moved: inPlace })}
+            onChange={(next) => set(path, next, inPlace)}
           />
         }
       />
@@ -1826,11 +1719,9 @@ function TraitGroup({
   const items = asList(getAt(options, listPath));
   const heights = part.heights;
   const hpath = heights ? [...base, heights.option] : null;
+  const place = { traits: listPath, heights: hpath };
   const given = hpath ? getAt(options, hpath) : undefined;
-  // (one height trait that every item shares: one alone, of several items;
-  // else one for each item)
-  const shared =
-    !!heights && items.length > 1 && given !== undefined && given !== null && !Array.isArray(given);
+  const shared = isHeightShared(options, place);
   // (the height a new trait starts with: a copy of the last, else the start
   // of the first type the component takes)
   const newHeight = (): Options | null => {
@@ -1840,61 +1731,13 @@ function TraitGroup({
     return first ? startOf(defs, heights!.family!, first.value) : null;
   };
   const add = (type: string) => {
-    const start = withDirection(
-      startOf(
-        defs,
-        family,
-        type,
-        items.map((item) => String(item.name ?? '')),
-      ),
-      part,
-    );
-    draft.edit((s) => {
-      let next = setAt(
-        s.options,
-        listPath,
-        asOneOrList([...asList(getAt(s.options, listPath)), start]) ?? [],
-      );
-      // (a trait whose height must be given comes with one, unless they
-      // share one)
-      if (heights && !heights.nullable && !shared && hpath) {
-        const height = newHeight();
-        if (height) next = setAt(next, hpath, asOneOrList([...asList(getAt(next, hpath)), height]));
-      }
-      return { ...s, options: next };
-    });
+    const names = items.map((item) => String(item.name ?? ''));
+    const trait = withDirection(startOf(defs, family, type, names), part);
+    // (one whose height must be given comes with it)
+    const height = heights && !heights.nullable ? newHeight() : null;
+    draft.edit(({ options }) => ({ options: withTrait(options, place, trait, height) }));
     fold.show();
   };
-  const remove = (index: number) => {
-    const perItem = heights && !shared ? hpath : null;
-    const moves = [removedFrom(listPath, index), ...(perItem ? [removedFrom(perItem, index)] : [])];
-    draft.edit(
-      (s) => {
-        let next = setAt(s.options, [...listPath, index], undefined);
-        if (perItem) {
-          const list = getAt(next, perItem);
-          if (Array.isArray(list)) next = setAt(next, [...perItem, index], undefined);
-          else if (list !== undefined && index === 0) next = setAt(next, perItem, undefined);
-        }
-        return { ...s, options: next };
-      },
-      {
-        moved: (owner) =>
-          moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner),
-      },
-    );
-  };
-  // (one height for all: the first given; a height for each, of one they
-  // shared: a copy of it each, so that none changes, those that may have
-  // none too)
-  const share = (one: boolean) =>
-    draft.edit((s) => {
-      const first = asList(getAt(s.options, hpath!))[0] ?? newHeight();
-      return {
-        ...s,
-        options: setAt(s.options, hpath!, one ? first : items.map(() => structuredClone(first))),
-      };
-    });
   const types = typesOf(defs, family, part.types);
   // (heights that can be none show where they are given; none given, what
   // gives one to all)
@@ -1925,7 +1768,15 @@ function TraitGroup({
                 onClick={() => ctx.set(hpath, newHeight())}
               />
             ) : (
-              <button type="button" className="sh-add" onClick={() => share(!shared)}>
+              <button
+                type="button"
+                className="sh-add"
+                onClick={() =>
+                  draft.edit(({ options }) => ({
+                    options: withHeightShared(options, place, !shared, newHeight()),
+                  }))
+                }
+              >
                 {shared ? 'A height for each' : 'One height for all'}
               </button>
             ))}
@@ -1940,22 +1791,16 @@ function TraitGroup({
             path={[...listPath, i]}
             item={item}
             rings={rings}
-            onRemove={() => remove(i)}
+            onRemove={() => draft.edit(({ options }) => withoutTrait(options, place, i))}
           />
           {shown(i) && (
-            <HeightLine
-              ctx={ctx}
-              part={heights!}
-              path={[...hpath!, i]}
-              count={items.length}
-              rings={rings}
-            />
+            <HeightLine ctx={ctx} part={heights!} place={place} index={i} rings={rings} />
           )}
         </div>
       ))}
       {heights && shared && (
         <div className="gm-trait">
-          <HeightLine ctx={ctx} part={heights} path={[...hpath!, 0]} count={1} rings={rings} all />
+          <HeightLine ctx={ctx} part={heights} place={place} index={0} rings={rings} all />
         </div>
       )}
     </Group>
@@ -2067,7 +1912,7 @@ function ItemLine({
           keys={optionsOf(defs, member, without)}
           path={path}
           value={item}
-          onChange={(next) => set(path, next, { moved: inPlace })}
+          onChange={(next) => set(path, next, inPlace)}
         />
       )}
       <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
@@ -2090,43 +1935,26 @@ function heightProperties(member: Schema | undefined): Record<string, Schema> {
 function HeightLine({
   ctx,
   part,
-  path,
-  count,
+  place,
+  index,
   rings,
   all,
 }: {
   ctx: Ctx;
   part: PartInfo;
-  path: Path;
-  count: number;
+  // Where the traits are, and which of them it is the height of
+  place: TraitPlace;
+  index: number;
   rings: number[] | null;
   all?: boolean;
 }) {
   const { defs, draft, options, params } = ctx;
+  const path = [...place.heights!, index];
   const value = getAt(options, path);
   const item = isObject(value) ? value : null;
   const family = part.family!;
-  const set = (next: unknown) =>
-    draft.edit((s) => {
-      // (a list of a height for each item, of nulls but this one; one
-      // alone is the one they share)
-      const list = path.slice(0, -1);
-      const index = path[path.length - 1] as number;
-      const current = getAt(s.options, list);
-      const items: unknown[] = Array.isArray(current)
-        ? [...current]
-        : current === undefined
-          ? []
-          : [current];
-      while (items.length < Math.max(count, index + 1)) items.push(null);
-      items[index] = next;
-      const trimmed = items.every((h) => h === null)
-        ? undefined
-        : items.length === 1
-          ? items[0]
-          : items;
-      return { ...s, options: setAt(s.options, list, trimmed) };
-    });
+  const set = (height: Options | null) =>
+    draft.edit(({ options }) => ({ options: withHeight(options, place, index, height) }));
   const member = memberOf(defs, family, item?.type);
   return (
     <>
@@ -2196,13 +2024,6 @@ function ObjectItem({
 
 // ---------------------------------------------------------------------
 // A part of the mass
-
-// The components a part of the mass can follow (e.g. a traced disk, a
-// disk; a traced spheroid, a spheroid): those of its kind, the last word
-// of their types
-function followable(components: Options[], type: unknown): Options[] {
-  return components.filter((c) => nameBase(String(c.type)) === nameBase(String(type)));
-}
 
 // A part of the mass: a piece as a component is (its name, its type and
 // what it is made of or follows, its numbers in the tooltip); unfolded, a
@@ -2290,23 +2111,12 @@ function MassPiece({
   // its open items, and what the sheet shows of it)
   const rename = (to: string) => {
     if (asList(options.mass).some((m, i) => i !== index && m.name === to)) return;
-    const old = item.name;
     ctx.folds.rename(key, massKey(to));
     onRekey(key, massKey(to));
-    ctx.draft.edit(
-      (s) => {
-        const named = setAt(s.options, [...path, 'name'], to);
-        return {
-          ...s,
-          options:
-            typeof old === 'string' ? withReferencesRenamed(defs, named, 'mass', old, to) : named,
-        };
-      },
-      { moved: inPlace },
-    );
+    ctx.draft.edit(({ options }) => withPieceNamed(options, defs, 'mass', index, to));
   };
   const remove = () => {
-    set(path, undefined, { moved: removedFrom(['mass'], index) });
+    ctx.draft.edit(({ options }) => withoutPiece(options, 'mass', index));
     onRekey(key, null);
   };
   return (
@@ -2613,7 +2423,7 @@ function TextLine({
           value={typeof owner[option] === 'string' ? owner[option] : ''}
           placeholder={placeholder}
           label={title}
-          onChange={(text) => ctx.set([...base, option], text || undefined, { moved: inPlace })}
+          onChange={(text) => ctx.set([...base, option], text || undefined, inPlace)}
         />
       }
     />
