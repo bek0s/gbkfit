@@ -6,7 +6,8 @@
 // project), what was opened last, or the projects of the workspace. The ×
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { useFocusTrap } from '@mantine/hooks';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
@@ -85,6 +86,9 @@ export function GoTo({ onSettings }: { onSettings: () => void }) {
 
 function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) {
   useFocusBack();
+  const box = useFocusTrap();
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   const { project } = usePlace();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(0);
@@ -110,6 +114,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   const widen = () => {
     search('all');
     setChosen(0);
+    input.current?.focus();
   };
   const tagged = tag !== 'all' && !fixed;
   const found: Found[] =
@@ -125,12 +130,19 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           },
         ]
       : matches;
+  // Each group is in one piece, so that what is found is in the order it is shown
+  const groups = [...new Set(found.map(({ group }) => group))].map((title) => ({
+    title,
+    items: found.filter(({ group }) => group === title),
+  }));
+  const idOf = (at: number) => `${id}-${at}`;
   const close = () => search(null);
   const run = (item: Found | undefined) => {
     if (!item) return;
     if (!item.stays) close();
     item.run();
   };
+  const step = (by: number) => setChosen(Math.max(0, Math.min(found.length - 1, chosen + by)));
   const placeholder =
     tag === 'all'
       ? 'Go to anything'
@@ -141,9 +153,16 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
     <div role="presentation" className={styles.scrim} onMouseDown={close}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a press keeps the focus of its field */}
       <div
+        ref={box}
         className={styles.box}
         role="dialog"
+        aria-modal="true"
         aria-label="Go to"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          close();
+        }}
         onMouseDown={(event) => {
           event.stopPropagation();
           // (the input keeps the focus)
@@ -167,8 +186,15 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
             </span>
           )}
           <input
+            ref={input}
             autoFocus
+            data-autofocus
             className={styles.input}
+            role="combobox"
+            aria-expanded={found.length > 0}
+            aria-controls={id}
+            aria-activedescendant={found[chosen] && idOf(chosen)}
+            aria-autocomplete="list"
             value={text}
             placeholder={placeholder}
             aria-label="Go to"
@@ -178,14 +204,15 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
             }}
             onKeyDown={(event) => {
               if (event.key === 'Backspace' && text === '' && tagged) widen();
-              if (event.key === 'Escape') close();
-              if (event.key === 'ArrowDown') setChosen(Math.min(chosen + 1, found.length - 1));
-              if (event.key === 'ArrowUp') setChosen(Math.max(chosen - 1, 0));
               if (event.key === 'Enter') run(found[chosen]);
+              const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+              if (by === undefined) return;
+              event.preventDefault();
+              step(by);
             }}
           />
         </div>
-        <div className={styles.list} role="listbox">
+        <div className={styles.list}>
           {matches.length === 0 && (
             <p className={styles.none}>
               {query
@@ -195,32 +222,42 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
                   : 'Nothing yet'}
             </p>
           )}
-          {found.map((item, i) => (
-            <Fragment key={item.key}>
-              {item.group && item.group !== found[i - 1]?.group && (
-                <div className={styles.group} role="presentation">
-                  {item.group}
-                </div>
-              )}
-              <button
-                type="button"
-                role="option"
-                aria-selected={i === chosen}
-                ref={
-                  i === chosen
-                    ? (element) => element?.scrollIntoView({ block: 'nearest' })
-                    : undefined
-                }
-                className={styles.item}
-                onMouseMove={() => setChosen(i)}
-                onClick={() => run(item)}
-              >
-                {item.icon}
-                <b>{item.title}</b>
-                {item.note && <span>{item.note}</span>}
-              </button>
-            </Fragment>
-          ))}
+          <div id={id} role="listbox" aria-label="Found">
+            {groups.map(({ title, items }) => (
+              <div key={title ?? ''} role={title ? 'group' : 'presentation'} aria-label={title}>
+                {title && (
+                  <div className={styles.group} aria-hidden="true">
+                    {title}
+                  </div>
+                )}
+                {items.map((item) => {
+                  const at = found.indexOf(item);
+                  return (
+                    <button
+                      key={item.key}
+                      id={idOf(at)}
+                      type="button"
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={at === chosen}
+                      ref={
+                        at === chosen
+                          ? (element) => element?.scrollIntoView({ block: 'nearest' })
+                          : undefined
+                      }
+                      className={styles.item}
+                      onMouseMove={() => setChosen(at)}
+                      onClick={() => run(item)}
+                    >
+                      {item.icon}
+                      <b>{item.title}</b>
+                      {item.note && <span>{item.note}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
