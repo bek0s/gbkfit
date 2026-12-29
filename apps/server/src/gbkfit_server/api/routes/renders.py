@@ -40,7 +40,6 @@ from gbkfit_server.rendering.volume import (
 from gbkfit_server.views.datasets import (
     Thumbnail,
     ThumbnailRequest,
-    draw_thumbnail,
 )
 from gbkfit_server.views.instruments import (
     LSFRequest,
@@ -182,8 +181,7 @@ def render_dataset_thumbnail(
     Draw a dataset small, as a picture of what it is: of a cube, its
     light; of maps, its velocities, if it has them, else its first map.
     """
-    return ArraysResponse(
-        encode_arrays(*draw_thumbnail(server.workspace, body)))
+    return ArraysResponse(encode_arrays(*server.thumbnails.of(body)))
 
 
 @router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)

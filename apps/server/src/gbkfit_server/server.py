@@ -50,6 +50,7 @@ from gbkfit_server.runs.preparations import (
 )
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
+from gbkfit_server.views.datasets import Thumbnails
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
@@ -137,6 +138,7 @@ class Server:
     details : Details
     descriptions : Descriptions
     setup_checks : SetupChecker
+    thumbnails : Thumbnails
     recipes : Recipes
     exports : Exports
     renders : Renderer
@@ -171,6 +173,7 @@ class Server:
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
         self.setup_checks = SetupChecker(self.workspace)
+        self.thumbnails = Thumbnails(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)
         self.evaluations = Evaluations(

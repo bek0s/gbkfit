@@ -4,13 +4,16 @@ a fit, beside what is compared with it).
 """
 
 import math
+import threading
 import warnings
-from typing import Literal
+from collections import OrderedDict
+from typing import Literal, NamedTuple
 
 import numpy as np
 from pydantic import Field
 
 from gbkfit.dataset import (
+    Dataset,
     DatasetGrid,
     DatasetPixelBrightness,
     DatasetPixelMoments,
@@ -19,15 +22,20 @@ from gbkfit.dataset import (
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.model import Model
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.named_pieces import load_dataset
+from gbkfit_server.workspace.file_states import FileStates
+from gbkfit_server.workspace.named_pieces import read_dataset
 from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
     'Thumbnail',
     'ThumbnailRequest',
-    'draw_thumbnail'
+    'Thumbnails'
 ]
+
+
+# How many thumbnails are kept: the latest used
+_KEPT = 1024
 
 
 # The datasets whose maps are of the sky
@@ -56,23 +64,64 @@ class Thumbnail(Arrays):
     """The height of its pixels over their width, on the sky."""
 
 
-def draw_thumbnail(
-        workspace: Workspace, request: ThumbnailRequest
-) -> tuple[Thumbnail, dict[str, np.ndarray]]:
+class _Drawn(NamedTuple):
+    """A thumbnail, its values, and the files that it was drawn of."""
+    header: Thumbnail
+    values: np.ndarray
+    files: FileStates
+
+
+class Thumbnails:
+    """
+    The datasets of the projects of a workspace, drawn small: each again
+    only once a file that it was drawn of has changed.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    """
+
+    def __init__(self, workspace: Workspace):
+        self._workspace = workspace
+        self._lock = threading.Lock()
+        # By what was asked for, in the order they were last used
+        self._drawn: OrderedDict[str, _Drawn] = OrderedDict()
+
+    def of(
+            self, request: ThumbnailRequest
+    ) -> tuple[Thumbnail, dict[str, np.ndarray]]:
+        """
+        Return a dataset drawn small, and its values.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
+        Invalid
+            If the dataset cannot be read.
+        """
+        project = self._workspace.open_project(request.project)
+        key = request.model_dump_json()
+        with self._lock:
+            drawn = self._drawn.get(key)
+        if drawn is None or not drawn.files.are_current():
+            read = read_dataset(project, request.dataset)
+            drawn = _Drawn(*_draw(read.dataset, request.size), read.files)
+        with self._lock:
+            self._drawn[key] = drawn
+            self._drawn.move_to_end(key)
+            if len(self._drawn) > _KEPT:
+                self._drawn.popitem(last=False)
+        return drawn.header, dict(values=drawn.values)
+
+
+def _draw(data: Dataset, size: int) -> tuple[Thumbnail, np.ndarray]:
     """
     Draw a dataset small: of a cube, its light; of maps, its velocities,
     if it has them, else its first map. Each pixel is the mean of those
     that it covers.
-
-    Raises
-    ------
-    NotFound
-        If the project does not exist.
-    Invalid
-        If the dataset cannot be read.
     """
-    data = load_dataset(
-        workspace.open_project(request.project), request.dataset)
     items = list(data.keys())
     item = 'moment1' if 'moment1' in items else items[0]
     values = data[item].data()
@@ -88,13 +137,12 @@ def draw_thumbnail(
         elif item == 'moment1':
             quantity = 'velocity'
             values = values - np.nanmedian(values)
-        small = _shrunk(values, request.size)
+        small = _shrunk(values, size)
     ratio = 1.0
     if isinstance(data, _ON_THE_SKY):
         step = data.grid().coords.step
         ratio = float(step[1] / step[0])
-    return Thumbnail(
-        item=item, quantity=quantity, pixel_ratio=ratio), dict(values=small)
+    return Thumbnail(item=item, quantity=quantity, pixel_ratio=ratio), small
 
 
 def _spectral_axis(cube: DatasetGrid) -> int:

@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+from gbkfit_server.workspace.named_pieces import read_dataset
+
 from answers import described, read_arrays
 from builders import write_data
 
@@ -31,6 +33,29 @@ def test_a_dataset_is_drawn_small(client, root):
     assert header['pixel_ratio'] == pytest.approx(0.5)
     assert client.post('/api/v1/renders/dataset-thumbnail', json=dict(
         project='study', dataset='nothing')).status_code == 422
+
+
+def test_a_dataset_is_drawn_again_only_once_its_file_changes(
+        client, root, monkeypatch):
+    read = []
+    monkeypatch.setattr(
+        'gbkfit_server.views.datasets.read_dataset', lambda *args: (
+            read.append(args), read_dataset(*args))[1])
+
+    def thumbnail(size):
+        _, arrays = read_arrays(client.post(
+            '/api/v1/renders/dataset-thumbnail', json=dict(
+                project='study', dataset='map', size=size)))
+        return arrays['values']
+    write_data(root)
+    assert np.all(thumbnail(8) == thumbnail(8))
+    assert len(read) == 1
+    thumbnail(4)
+    assert len(read) == 2
+    path = pathlib.Path(root, 'study/data/map.fits')
+    fits.writeto(path, fits.getdata(path) * 2, fits.getheader(path),
+                 overwrite=True)
+    assert np.all(thumbnail(8) == 2)
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):
