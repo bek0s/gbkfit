@@ -1,6 +1,7 @@
 // The marks of a picture of the sky, over any of them: its scale bar, its
 // compass and its beam.
-import { niceBelow, readable, significant } from '@/shared/lib/format';
+import { readable, significant } from '@/shared/lib/format';
+import { roundBelow } from '@/shared/lib/numbers';
 import { directionOf, lengthText, type Beam, type SkyFrame } from '@/shared/lib/sky';
 import { sizeOf, useMapPixels } from './pixels';
 import styles from './SkyMarks.module.css';
@@ -73,7 +74,7 @@ function BeamMark({
 // image plane, of a half-width; the same in the source plane, so that the
 // planes compare
 export function barLength(half: number): number {
-  return niceBelow((2 * half) / 5);
+  return roundBelow((2 * half) / 5);
 }
 
 // A bar of a length, in the lower right of a plane of a half-width, its label of

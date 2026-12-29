@@ -1,8 +1,9 @@
 // The rings of a component, or its shells, or the nodes of a spheroid, radii on its
 // midplane.
-import { ringRadii, roundStep } from '@/entities/galaxy/components';
+import { ringRadii } from '@/entities/galaxy/components';
 import { ringUnit } from '@/entities/galaxy/parts';
 import { isObject, memberOf, requiredOf, type Options, type Path } from '@/entities/library/schema';
+import { roundNear } from '@/shared/lib/numbers';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ListInput } from '@/shared/ui/field/ListInput';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
@@ -104,7 +105,7 @@ function Radii({
   const options = isObject(value) ? value : {};
   const toForm = (next: Form) => {
     const count = Math.max(radii.length, 2);
-    if (next === 'sep') onChange({ max, sep: roundStep(max / (count - 1)) });
+    if (next === 'sep') onChange({ max, sep: roundNear(max / (count - 1)) });
     else if (next === 'len') onChange({ max, len: count });
     else onChange(radii);
   };

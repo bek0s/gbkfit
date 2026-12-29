@@ -1,5 +1,6 @@
 // The round numbers of an axis.
 import { readable } from '@/shared/lib/format';
+import { stepAbove } from '@/shared/lib/numbers';
 
 // From a low to a high, about count of them, and two at least, as one tells
 // no scale
@@ -7,9 +8,7 @@ const MOST_TRIES = 8;
 
 export function ticks(low: number, high: number, count: number): number[] {
   const span = high - low || 1;
-  const raw = span / count;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power;
+  const step = stepAbove(span / count);
   const result = [];
   for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step)
     result.push(Math.abs(t) < 1e-9 * step ? 0 : t);

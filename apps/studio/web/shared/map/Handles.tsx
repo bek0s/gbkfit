@@ -1,6 +1,7 @@
 // What is dragged over a map: the corners of a crop and the ends of a cut, each
 // by whole pixels, on the map.
 import type { PointerEvent } from 'react';
+import { within } from '@/shared/lib/numbers';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { isShortcut } from '@/shared/ui/hooks/keys';
 import type { Line } from './cut';
@@ -32,8 +33,6 @@ function usePlaces() {
     },
   };
 }
-
-const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 // The outline of a crop, out of which the map is dimmed, unless a box is
 // selected; with onChange, its corners change it, none beyond that across

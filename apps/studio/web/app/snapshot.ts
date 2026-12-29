@@ -49,8 +49,8 @@ function withOne<T extends { id: string }>(all: T[], one: T, isKept: boolean): T
     : [...all, one];
 }
 
-// How many of the runs that ended stay, as many as in a new snapshot
-const ENDED = 8;
+// How many of what ended is kept and listed, as many as in a new snapshot
+export const ENDED = 8;
 
 // The runs with one of them as it is now: in its place, or at the end if it
 // is new, began again, or ended, of which the oldest then goes; and without

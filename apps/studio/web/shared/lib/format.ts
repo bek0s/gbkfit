@@ -133,13 +133,6 @@ export function inSentence(name: string): string {
 // What one of several is called, of the title of them all, e.g. 'PSF' of 'PSFs'
 export const singularOf = (title: string) => title.replace(/s$/, '');
 
-// The round number (1, 2 or 5 times a power of 10) at or below a positive
-// number
-export function niceBelow(x: number): number {
-  const power = 10 ** Math.floor(Math.log10(x));
-  return ([5, 2, 1].find((m) => m * power <= x * (1 + 1e-9)) ?? 1) * power;
-}
-
 // A size in bytes, as people read it
 export function sizeText(bytes: number): string {
   const units = ['B', 'kB', 'MB', 'GB', 'TB'];

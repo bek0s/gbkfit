@@ -19,11 +19,8 @@ import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import { Place } from '@/shared/ui/slots';
-import type { Connection } from '../snapshot';
+import { ENDED, type Connection } from '../snapshot';
 import styles from './StatusBar.module.css';
-
-// How many of what ended it lists
-const ENDED = 8;
 
 export function StatusBar({ connection }: { connection: Connection | null }) {
   const renders = useQuery(rendersQuery).data ?? [];

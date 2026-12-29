@@ -82,10 +82,3 @@ export function ringsOf(options: Options, owner: Path): number[] | null {
   const radii = ringRadii(getAt(options, ['components', owner[1], 'rnodes']));
   return radii.length > 0 ? radii : null;
 }
-
-// A round step near a value (1, 2 or 5 times a power of 10)
-export function roundStep(value: number): number {
-  const power = 10 ** Math.floor(Math.log10(value));
-  const lead = value / power;
-  return (lead < 1.5 ? 1 : lead < 3.5 ? 2 : lead < 7.5 ? 5 : 10) * power;
-}

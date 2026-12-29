@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { asList, freshName, getAt, setAt } from '@/entities/library/schema';
-import { ringRadii, roundStep, withOpacitiesInStep } from './components';
+import { ringRadii, withOpacitiesInStep } from './components';
 
 test('an option of one item or a list reads as a list', () => {
   expect(asList(undefined)).toEqual([]);
@@ -43,8 +43,6 @@ test('the rings of every form', () => {
   expect(ringRadii({ max: 4, len: 3 })).toEqual([0, 2, 4]);
   expect(ringRadii([0, 1, 3])).toEqual([0, 1, 3]);
   expect(ringRadii({ max: 0, sep: 1 })).toEqual([]);
-  expect(roundStep(0.37)).toBeCloseTo(0.5);
-  expect(roundStep(1.2)).toBe(1);
 });
 
 test('the coefficients of self-absorption follow the lines', () => {

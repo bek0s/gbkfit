@@ -1,6 +1,7 @@
 // The slit of an observation in its picture (see ObservationPicture): the
 // way along it on the sky, the positions of its spectra, and its lines.
 import type { Slit } from '@/shared/api/contract';
+import { directionOf } from '@/shared/lib/sky';
 
 // The spectra along a slit: a row of the positions (arcsec along it) for
 // each channel (km/s)
@@ -13,9 +14,7 @@ export interface SlitSpectra {
 
 // The way the positions along a slit increase, on the sky (x to the west, y
 // to the north)
-function wayOf({ position_angle: angle }: Slit): [number, number] {
-  return [-Math.sin((angle * Math.PI) / 180), Math.cos((angle * Math.PI) / 180)];
-}
+const wayOf = ({ position_angle: angle }: Slit) => directionOf(angle, null);
 
 // The spectra along a slit, at their positions: from its reference pixel
 export function slitSpectra(

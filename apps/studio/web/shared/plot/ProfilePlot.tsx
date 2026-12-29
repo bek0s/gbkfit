@@ -7,7 +7,8 @@
 // pointer is given as it moves.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
-import { niceBelow, short } from '@/shared/lib/format';
+import { short } from '@/shared/lib/format';
+import { roundBelow } from '@/shared/lib/numbers';
 import { extentOf, isKnown, nearestIndex, type Value } from '@/shared/lib/series';
 import { AxisText, BottomAxis, ValueAxis } from './Axes';
 import { Grip, NowLine } from './ChannelMarks';
@@ -227,7 +228,7 @@ function Residuals({
   const most = Math.max(0, ...largest) * 1.1 || 1;
   const zero = top + height / 2;
   const yOf = (value: number) => zero - (value / most) * (height / 2);
-  const mark = niceBelow(most);
+  const mark = roundBelow(most);
   return (
     <>
       <line className={styles.zero} x2={width} y1={zero} y2={zero} />

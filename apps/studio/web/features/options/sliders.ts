@@ -1,7 +1,7 @@
 // The sliders of numbers, in a sheet whose picture follows them, e.g. that of a
 // PSF.
 import { rangeOfNumber, type Schema } from '@/entities/library/schema';
-import { niceBelow } from '@/shared/lib/format';
+import { roundBelow } from '@/shared/lib/numbers';
 
 // From min to max by step: of a logarithmic one, the step is that of the
 // logarithm of the value, so that each is the same fraction of it
@@ -38,7 +38,7 @@ export function sliderOf(name: string, node: Schema, number: Schema): SliderSpan
     is_max_exclusive: isMaxExclusive,
   } = rangeOfNumber(number);
   if (min !== null && max !== null) {
-    const step = niceBelow((max - min) / 100);
+    const step = roundBelow((max - min) / 100);
     return { min: isMinExclusive ? min + step : min, max: isMaxExclusive ? max - step : max, step };
   }
   if (node.unit === 'deg') return ANGLES;

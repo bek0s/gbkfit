@@ -4,6 +4,7 @@
 // The right button stretches the colours, by where it is on the map (see
 // stretchAt).
 import { useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { within } from '@/shared/lib/numbers';
 import { isSpaceHeld, useSpace } from '@/shared/ui/hooks/space';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { sizeOf, type MapPixels, type Pixel, type Region } from './pixels';
@@ -52,8 +53,6 @@ const boxOf = ([ax, ay]: Pixel, [bx, by]: Pixel): Region => [
   Math.min(ay, by),
   Math.max(ay, by),
 ];
-
-const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export function useMapGestures(
   canvas: RefObject<HTMLCanvasElement | null>,
