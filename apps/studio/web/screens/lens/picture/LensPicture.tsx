@@ -12,6 +12,7 @@ import { KeyLine } from '@/shared/plot/PlotKey';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
 import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
@@ -150,7 +151,13 @@ export function LensPicture({
           </div>
         </PictureBody>
       ) : (
-        <PictureBody>{note ? <Empty>{note.text}</Empty> : <Waiting />}</PictureBody>
+        <PictureBody>
+          {note ? (
+            <Empty>{note.isBad ? <Failure>{note.text}</Failure> : note.text}</Empty>
+          ) : (
+            <Waiting />
+          )}
+        </PictureBody>
       )}
     </Picture>
   );
