@@ -53,7 +53,6 @@ export function PiecesBlock({
     view.show(withPieceAdded(options, type).name);
   };
   const rename = (from: string, to: string) => {
-    if (!to || names.includes(to)) return;
     edit((now) => withPieceRenamed(now, from, to, paramsOf(from)));
     view.rename(from, to);
   };
@@ -103,6 +102,7 @@ export function PiecesBlock({
               <LensPiece
                 key={i}
                 piece={piece}
+                taken={names.filter((other) => other !== name)}
                 path={['pieces', i]}
                 colour={pieceColour(i)}
                 defs={defs}

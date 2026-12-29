@@ -31,6 +31,7 @@ import type { PiecesView } from '../usePiecesView';
 // redshift. Its eye hides it in the picture alone.
 export function LensPiece({
   piece,
+  taken,
   path,
   colour,
   defs,
@@ -47,6 +48,8 @@ export function LensPiece({
   onRemove,
 }: {
   piece: Options;
+  // The names that it cannot have, of the others
+  taken: string[];
   path: (string | number)[];
   colour: string;
   // The library's schema; undefined: not read yet
@@ -90,6 +93,7 @@ export function LensPiece({
           onFold={() => view.fold(name)}
           onSelect={() => view.select(name)}
           onRename={onRename}
+          taken={taken}
           eye={<EyeButton what="the piece" isHidden={isHidden} onClick={() => view.hide(name)} />}
           menu={[
             {

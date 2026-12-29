@@ -34,7 +34,6 @@ export function Component({
 
   // What refers to it by its name is renamed with it, e.g. the mass that follows it
   const rename = (to: string) => {
-    if (components.some((other, i) => i !== index && other.name === to)) return;
     folds.rename(name, to);
     if (isAlone) onIsolate(to);
     draft.edit(({ options }) => withPieceNamed(options, defs, 'components', index, to));
@@ -62,6 +61,7 @@ export function Component({
           open={isOpen}
           onFold={(line) => folds.toggle(name, line)}
           onRename={rename}
+          taken={components.map(componentName).filter((_, i) => i !== index)}
           menu={[
             ...(components.length > 1 || isAlone
               ? [

@@ -44,7 +44,6 @@ export function MassPiece({ index, item }: { index: number; item: Options }) {
 
   // What refers to it by its name is renamed with it, e.g. a halo that responds to it
   const rename = (to: string) => {
-    if (asList(options.mass).some((other, i) => i !== index && other.name === to)) return;
     folds.rename(key, massKey(to));
     draft.edit(({ options }) => withPieceNamed(options, defs, 'mass', index, to));
   };
@@ -63,6 +62,9 @@ export function MassPiece({ index, item }: { index: number; item: Options }) {
           open={isOpen}
           onFold={(line) => folds.toggle(key, line)}
           onRename={rename}
+          taken={asList(options.mass).flatMap((other, i) =>
+            i !== index && isName(other.name) ? [other.name] : [],
+          )}
           menu={[{ label: 'Remove', onClick: remove }]}
           menuTitle="Rename, remove"
         />
