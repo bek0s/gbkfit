@@ -44,10 +44,12 @@ A view of cubes (e.g. their moments)
     in ``views/cut.py``, which ``cut`` calls. ``/views`` and
     ``/evaluations`` then take it.
 A render (e.g. of a galaxy in 3d)
-    In ``rendering``, what has a ``title`` and a method ``render``, which a
-    worker calls (see ``RenderRequest``); and a route that gives it to
-    ``server.renders.render``. If it has a ``model_key``, the worker keeps
-    what it loads (see ``RenderContext.loaded``).
+    In ``rendering``, the body of its route, and a function that draws it in
+    a worker (see ``draw_volume``); a route gives both to
+    ``server.renders.render``, as a ``RenderTask``. One without a body, as
+    those of a run, is a class with a ``title`` and a method ``render`` (see
+    ``RunLightRequest``). If it has a ``model_key``, the worker keeps what
+    it loads (see ``RenderContext.loaded``).
 An event (e.g. of a run that changed)
     A shape whose ``type`` is its name, beside what it tells of; in
     ``ServerEvent`` of ``server.py``, and what it changes in ``Snapshot``.
