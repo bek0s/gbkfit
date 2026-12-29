@@ -52,7 +52,6 @@ from gbkfit_server.runs.preparations import (
 )
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.settings import Limits
-from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.setup_lines import SetupLines
@@ -140,7 +139,6 @@ class Server:
     control : RunControl
     details : Details
     descriptions : Descriptions
-    datasets : Datasets
     galaxies : Galaxies
     lenses : Lenses
     setups : Setups
@@ -177,7 +175,6 @@ class Server:
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
-        self.datasets = Datasets(self.workspace)
         self.galaxies = Galaxies(self.workspace, SetupLines())
         self.lenses = Lenses(self.workspace)
         self.setups = Setups(self.workspace)

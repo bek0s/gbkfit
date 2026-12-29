@@ -23,6 +23,11 @@ from gbkfit_server.rendering.volume import (
     GalaxyVolumeInfo,
     GalaxyVolumeRequest,
 )
+from gbkfit_server.views.datasets import (
+    Thumbnail,
+    ThumbnailRequest,
+    draw_thumbnail,
+)
 from gbkfit_server.views.instruments import (
     LSFRequest,
     LSFView,
@@ -150,6 +155,19 @@ def render_regions(
         server: ServerDep, body: ObservationDraft) -> ArraysResponse:
     """Draw the regions of an observation of data in regions."""
     return ArraysResponse(encode_arrays(*server.descriptions.regions(body)))
+
+
+@router.post(
+    '/renders/dataset-thumbnail', response_class=ArraysResponse,
+    responses=arrays_of(Thumbnail))
+def render_dataset_thumbnail(
+        server: ServerDep, body: ThumbnailRequest) -> ArraysResponse:
+    """
+    Draw a dataset small, as a picture of what it is: of a cube, its
+    light; of maps, its velocities, if it has them, else its first map.
+    """
+    return ArraysResponse(
+        encode_arrays(*draw_thumbnail(server.workspace, body)))
 
 
 @router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)

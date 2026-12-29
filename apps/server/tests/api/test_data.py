@@ -10,7 +10,7 @@ import pytest
 from astropy.io import fits
 
 import pieces
-from answers import viewed
+from answers import described, viewed
 from builders import SKY_REFERENCES
 
 
@@ -295,8 +295,7 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
                 plane=plane)), dict(view='planes'))
         np.testing.assert_array_equal(arrays['0/data'], values[plane])
     # A dataset of it
-    assert client.post('/api/v1/datasets/check', json=dict(
-        project='study', dataset=dict(
-            type='pixel_moments', moment1=dict(
-                data=dict(file='data/lines.fits', plane=1),
-                error=1)))).json() == []
+    assert described(client, 'dataset', dict(
+        type='pixel_moments', moment1=dict(
+            data=dict(file='data/lines.fits', plane=1),
+            error=1))) == dict(problems=[])

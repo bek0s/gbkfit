@@ -98,6 +98,7 @@ const READ: Partial<Record<DraftPath, PieceFolder[]>> = {
   '/descriptions/observation': OF_OBSERVATION,
   '/renders/regions': OF_OBSERVATION,
   '/descriptions/dataset-sampling': ['datasets'],
+  '/renders/dataset-thumbnail': ['datasets'],
 };
 
 // What the server worked out of the drafts of a project, anew, as a piece that it

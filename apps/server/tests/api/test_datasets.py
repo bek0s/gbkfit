@@ -6,28 +6,30 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+from answers import described, read_arrays
 from builders import write_data
 
 
 def test_a_dataset_is_drawn_small(client, root):
     # An image of 6 x 5 pixels of ones: drawn whole within 8 pixels,
     # and in 3 x 3 within 4, each pixel the mean of those it covers
+    def thumbnail(dataset, **size):
+        header, arrays = read_arrays(client.post(
+            '/api/v1/renders/dataset-thumbnail', json=dict(
+                project='study', dataset=dataset) | size))
+        return header, arrays['values']
     write_data(root)
-    picture = client.post('/api/v1/datasets/picture', json=dict(
-        project='study', dataset='map', size=8)).json()
-    assert (picture['width'], picture['height']) == (6, 5)
-    assert picture['kind'] == 'light' and set(picture['values']) == {1}
-    small = client.post('/api/v1/datasets/picture', json=dict(
-        project='study', dataset='map', size=4)).json()
-    assert (small['width'], small['height']) == (3, 3)
-    assert small['pixel_ratio'] == pytest.approx(1)
+    header, values = thumbnail('map', size=8)
+    assert (header['item'], header['quantity']) == ('brightness', 'light')
+    assert values.shape == (5, 6) and np.all(values == 1)
+    header, values = thumbnail('map', size=4)
+    assert values.shape == (3, 3)
+    assert header['pixel_ratio'] == pytest.approx(1)
     # Of pixels of 2 x 1 arcsec, which it says to keep their shape
-    wide = client.post('/api/v1/datasets/picture', json=dict(
-        project='study', dataset=dict(
-            type='pixel_brightness', data='data/map.fits', step=[2, 1])
-    )).json()
-    assert wide['pixel_ratio'] == pytest.approx(0.5)
-    assert client.post('/api/v1/datasets/picture', json=dict(
+    header, _ = thumbnail(dict(
+        type='pixel_brightness', data='data/map.fits', step=[2, 1]))
+    assert header['pixel_ratio'] == pytest.approx(0.5)
+    assert client.post('/api/v1/renders/dataset-thumbnail', json=dict(
         project='study', dataset='nothing')).status_code == 422
 
 
@@ -41,15 +43,14 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
     dataset = dict(
         type='pixel_brightness', data='data/data.fits',
         error='data/error.fits', error_kind='sigma')
-    response = client.post(
-        '/api/v1/datasets/check', json=dict(project='study', dataset=dataset))
-    assert [p for p in response.json() if p['severity'] == 'error'] == [dict(
+    problems = described(client, 'dataset', dataset)['problems']
+    assert [p for p in problems if p['severity'] == 'error'] == [dict(
         severity='error', path=['error'],
         message='errors 6×5 · must match the data, 5×4')]
     # None out of the workspace
     dataset['error'] = '../../outside.fits'
-    response = client.post(
-        '/api/v1/datasets/check', json=dict(project='study', dataset=dataset))
+    response = client.post('/api/v1/descriptions/dataset', json=dict(
+        project='study', content=dataset))
     assert response.status_code == 422
 
 
@@ -60,10 +61,7 @@ def test_the_values_of_a_dataset_are_checked(client, root):
     fits.writeto(
         pathlib.Path(root, 'study/data/cube.fits'), cube.astype(np.float32))
     dataset = dict(type='pixel_spectra', data='data/cube.fits')
-    response = client.post(
-        '/api/v1/datasets/check-values',
-        json=dict(project='study', dataset=dataset))
-    assert response.json() == [dict(
+    assert described(client, 'dataset-values', dataset)['problems'] == [dict(
         severity='warning', path=['data'],
         message='light at both ends of the spectra · subtract their '
         'continuum')]

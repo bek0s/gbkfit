@@ -1,43 +1,27 @@
-// What the server makes of the datasets of a project: what they give an observation,
-// and their pictures.
+// What the server makes of the datasets of a project: what the library says of them,
+// what they give an observation, and their pictures.
 import { useQuery } from '@tanstack/react-query';
 import { ofData, useViews } from '@/entities/evaluation/queries';
-import { useProject } from '@/entities/project/queries';
-import { call } from '@/shared/api/client';
-import type { DataFileSource, DatasetSamplingRequest } from '@/shared/api/contract';
+import { arrayIn, type Frame } from '@/shared/api/client';
+import type {
+  DataFileSource,
+  DatasetSamplingRequest,
+  Draft,
+  Thumbnail,
+  ThumbnailRequest,
+} from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
-import { keys } from '@/shared/api/queries';
 
-// A dataset of a project drawn small (see the server's /datasets/picture):
-// of a cube, its light summed over its channels; of maps, its velocities
-// (centred on their median), if it has them, else its first map; at most
-// size pixels across (none: nothing); a dataset by name, drawn anew as
-// it is saved (by its time, as its project gives it)
-export function useDatasetPicture(
-  project: string,
-  dataset: string | Record<string, unknown> | null,
-  size = 48,
-) {
-  const saved =
-    useProject(project).data?.pieceOf('datasets', typeof dataset === 'string' ? dataset : '')
-      ?.modified ?? '';
-  return useQuery({
-    queryKey: keys.view('dataset-picture', project, JSON.stringify(dataset), size, saved),
-    enabled: dataset !== null,
-    retry: false,
-    staleTime: Infinity,
-    queryFn: async ({ signal }) => {
-      const picture = await call('post', '/datasets/picture', {
-        signal,
-        body: { project, dataset: dataset ?? '', size },
-      });
-      return {
-        ...picture,
-        values: Float32Array.from(picture.values, (v) => (v === null ? NaN : v)),
-      };
-    },
+/** How the files of a dataset fit together, from their headers alone. */
+export const useDatasetDescription = (dataset: Draft | null) =>
+  useQuery(draftQuery('/descriptions/dataset', dataset));
+
+/** The problems of the values of a dataset, which are read. */
+export const useDatasetValuesDescription = (dataset: Draft | null) =>
+  useQuery({
+    ...draftQuery('/descriptions/dataset-values', dataset),
+    placeholderData: undefined,
   });
-}
 
 /** What a dataset gives an observation of a type (none: of that of such data). */
 export const datasetSamplingQuery = (asked: DatasetSamplingRequest | null) => ({
@@ -47,6 +31,24 @@ export const datasetSamplingQuery = (asked: DatasetSamplingRequest | null) => ({
 
 export const useDatasetSampling = (asked: DatasetSamplingRequest | null) =>
   useQuery(datasetSamplingQuery(asked));
+
+/** A dataset drawn small. */
+interface DatasetPicture extends Thumbnail {
+  values: Float32Array;
+  shape: number[];
+}
+
+export const useDatasetPicture = (asked: ThumbnailRequest | null) =>
+  useQuery({
+    ...draftQuery('/renders/dataset-thumbnail', asked),
+    placeholderData: undefined,
+    select: pictureOf,
+  });
+
+const pictureOf = (drawn: Frame<Thumbnail>): DatasetPicture => ({
+  ...drawn.header,
+  ...arrayIn(drawn, 'values'),
+});
 
 // The values of maps of files, in their order (undefined until read)
 export function useMapsOfFiles(maps: DataFileSource[]): (Float32Array | undefined)[] {

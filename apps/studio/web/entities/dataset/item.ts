@@ -1,8 +1,10 @@
 // An item of a dataset as its screen edits it: a cube, a flux map or a moment map, with its
 // errors and its mask, each an array of a FITS file of the workspace.
-import type { ErrorKind } from '@/shared/api/queries';
+import type { DataArray } from '@/shared/api/contract';
 
 export type Role = 'data' | 'error' | 'mask';
+/** What the values of errors are. */
+export type ErrorKind = NonNullable<DataArray['error_kind']>;
 export type MaskKind = 'valid' | 'invalid';
 
 export const ROLES: { role: Role; title: string }[] = [

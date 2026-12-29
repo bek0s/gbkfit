@@ -113,6 +113,24 @@ def describe_observation(
     return server.descriptions.observation(body)
 
 
+@router.post('/descriptions/dataset')
+def describe_dataset(server: ServerDep, body: Draft) -> Problems:
+    """
+    Return the problems of the files of a dataset, from their headers
+    alone (e.g. errors of another shape than their data).
+    """
+    return server.descriptions.dataset(body)
+
+
+@router.post('/descriptions/dataset-values')
+def describe_dataset_values(server: ServerDep, body: Draft) -> Problems:
+    """
+    Return the problems of the values of a dataset, which are read, of
+    one whose files have none (e.g. a cube with a continuum).
+    """
+    return server.descriptions.dataset_values(body)
+
+
 @router.post('/descriptions/dataset-sampling')
 def describe_dataset_sampling(
         server: ServerDep, body: DatasetSamplingRequest) -> DatasetSampling:

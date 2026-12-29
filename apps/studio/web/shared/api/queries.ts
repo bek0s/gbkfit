@@ -4,7 +4,7 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { call } from './client';
-import type { DataArray, GalaxyRenderInfo } from './contract';
+import type { GalaxyRenderInfo } from './contract';
 
 export const keys = {
   view: (...parts: (string | number)[]) => ['view', ...parts],
@@ -19,9 +19,6 @@ export function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolea
     query.enabled === false ? { ...query, queryKey: ['none', i] } : query,
   );
 }
-
-// What the values of errors are
-export type ErrorKind = NonNullable<DataArray['error_kind']>;
 
 // The curves of a galaxy (by its index: the first) of each of runs at its
 // best fit, and their bands of its posterior, if it has one (see the
@@ -80,36 +77,6 @@ export function useLensDescription(project: string, lens: Record<string, unknown
       ...(await call('post', '/lenses/describe', { signal, body: { project, lens: lens ?? {} } })),
       of: lens ?? {},
     }),
-  });
-}
-
-// The problems of how the files of a dataset of options (its files
-// relative to the project) fit together, from their headers alone (e.g.
-// errors of another shape than their data), each at the path of its
-// option (see the server's check_dataset)
-export function useDatasetCheck(project: string, dataset: Record<string, unknown> | undefined) {
-  return useQuery({
-    queryKey: keys.view('dataset-check', project, JSON.stringify(dataset ?? null)),
-    enabled: dataset !== undefined,
-    placeholderData: keepPreviousData,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/datasets/check', { signal, body: { project, dataset: dataset ?? {} } }),
-  });
-}
-
-// The problems of the values of a dataset of options, which are read
-// (e.g. a cube with a continuum; see the server's check_dataset_values)
-export function useDatasetValuesCheck(
-  project: string,
-  dataset: Record<string, unknown> | undefined,
-) {
-  return useQuery({
-    queryKey: keys.view('dataset-values', project, JSON.stringify(dataset ?? null)),
-    enabled: dataset !== undefined,
-    retry: false,
-    queryFn: ({ signal }) =>
-      call('post', '/datasets/check-values', { signal, body: { project, dataset: dataset ?? {} } }),
   });
 }
 

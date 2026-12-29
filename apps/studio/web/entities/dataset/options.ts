@@ -3,10 +3,17 @@
 import { isObject, type Options } from '@/entities/library/schema';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import type { DataArray } from '@/shared/api/contract';
-import type { ErrorKind } from '@/shared/api/queries';
 import { arrayRef } from './arrays';
 import type { Draft } from './draft';
-import { ERROR_KINDS, MASK_KINDS, ROLES, type FileArray, type Item, type MaskKind } from './item';
+import {
+  ERROR_KINDS,
+  MASK_KINDS,
+  ROLES,
+  type ErrorKind,
+  type FileArray,
+  type Item,
+  type MaskKind,
+} from './item';
 import { KINDS, type KindInfo } from './kinds';
 import { NO_EDITS } from './prepEdits';
 import {

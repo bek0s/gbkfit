@@ -25,6 +25,7 @@ from .dataset_sampling import (
     DatasetSamplingRequest,
     dataset_sampling,
 )
+from .datasets import dataset_problems, dataset_value_problems
 from .instruments import (
     LSFDescription,
     PSFDescription,
@@ -101,6 +102,14 @@ class Descriptions:
     def fitter(self, draft: Draft) -> Problems:
         """Return the problems of a fitter."""
         return self._problems(fitter_parser, draft)
+
+    def dataset(self, draft: Draft) -> Problems:
+        """Return the problems of the files of a dataset."""
+        return dataset_problems(self._workspace, draft)
+
+    def dataset_values(self, draft: Draft) -> Problems:
+        """Return the problems of the values of a dataset."""
+        return dataset_value_problems(self._workspace, draft)
 
     def dataset_sampling(self, request: DatasetSamplingRequest) \
             -> DatasetSampling:

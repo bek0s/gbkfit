@@ -21,13 +21,13 @@ import {
   type Resolved,
 } from '@/entities/dataset/resolved';
 import { NO_SPECTRAL, restOf, type Spectral } from '@/entities/dataset/spectralAxis';
+import { useDatasetDescription, useDatasetValuesDescription } from '@/entities/dataset/queries';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { useHistory } from '@/features/drafts/useHistory';
 import { call } from '@/shared/api/client';
 import type { DataArray, Preparation, PreparationRequest, Reading } from '@/shared/api/contract';
-import { useDatasetCheck, useDatasetValuesCheck } from '@/shared/api/queries';
 import { preparationsQuery } from '@/shared/api/streamed';
 import { newId } from '@/shared/lib/ids';
 import { hasError, type Problem } from '@/shared/lib/problems';
@@ -109,7 +109,7 @@ const TYPED_MS = 600;
 
 // The problems of a draft resolved (of the project, its files relative to
 // it): those of what is given (see problemsOf), and those the library
-// finds of how its files fit together (see useDatasetCheck), once every
+// finds of how its files fit together (see useDatasetDescription), once every
 // file is described and each item has its data (none if not checked); and
 // of its values, which are then read, if asked (values)
 export function useDatasetProblems(
@@ -123,19 +123,19 @@ export function useDatasetProblems(
     draft.items[key].files.data !== undefined &&
     !planeToChoose(draft.items[key].files.data, arrays[key]?.found.data);
   const ready = checked && !isReading(resolved) && slots.every(chosen);
-  const options = ready ? datasetOptions(resolved, project) : undefined;
-  const check = useDatasetCheck(project, options);
+  const asked = ready ? { project, content: datasetOptions(resolved, project) } : null;
+  const check = useDatasetDescription(asked);
   const own = checked ? problemsOf(resolved) : [];
   // (errors that prep is to make are not missing)
   const isMade = errorsMadeFrom(resolved) !== null;
   const ofFiles = ready
-    ? (check.data ?? []).filter(
+    ? (check.data?.problems ?? []).filter(
         ({ severity, path }) => !(isMade && severity === 'warning' && path.join('.') === 'error'),
       )
     : [];
   const sound =
     check.data !== undefined && !check.isPlaceholderData && !hasError([...own, ...ofFiles]);
-  const ofValues = useDatasetValuesCheck(project, values && sound ? options : undefined).data ?? [];
+  const ofValues = useDatasetValuesDescription(values && sound ? asked : null).data?.problems ?? [];
   return [
     ...own,
     ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({

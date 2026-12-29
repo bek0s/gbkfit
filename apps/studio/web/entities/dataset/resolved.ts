@@ -1,11 +1,10 @@
 // A draft of a dataset with its files as the server describes them: which arrays are chosen
 // of them, and which are still to be.
 import type { DataArray, DataFileSource, PreparationRecord, Reading } from '@/shared/api/contract';
-import type { ErrorKind } from '@/shared/api/queries';
 import { imagesOf, kept } from './arrays';
 import type { Draft } from './draft';
 import type { Described } from './files';
-import { ROLES, type FileArray, type Item, type MaskKind, type Role } from './item';
+import { ROLES, type ErrorKind, type FileArray, type Item, type MaskKind, type Role } from './item';
 import type { Kind, Slot } from './kinds';
 
 export interface Resolved {

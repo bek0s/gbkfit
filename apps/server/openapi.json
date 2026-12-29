@@ -136,131 +136,6 @@
         }
       }
     },
-    "/datasets/check": {
-      "post": {
-        "summary": "Check Dataset",
-        "description": "Check how the files of a dataset of the options of a piece of a\nproject fit together, from their headers alone, without reading\ntheir data (e.g. errors of another shape than their data): its\nproblems, each at the path of its option (see gbkfit's check_files).",
-        "operationId": "check_dataset",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Check Dataset"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/datasets/check-values": {
-      "post": {
-        "summary": "Check Dataset Values",
-        "description": "Check the values of a dataset of the options of a piece of a\nproject, which are read, for one whose files have no errors\n(see check_dataset; e.g. a cube with a continuum): its problems,\neach at the path of its option (see gbkfit's check_values).",
-        "operationId": "check_dataset_values",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Check Dataset Values"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/datasets/picture": {
-      "post": {
-        "summary": "Dataset Picture",
-        "description": "Draw a dataset of a project small (see Datasets.picture): of a cube,\nits light summed over its channels; of maps, its velocities, if it\nhas them, else its first map.",
-        "operationId": "dataset_picture",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetPictureRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatasetPictureInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/descriptions/data-file": {
       "post": {
         "summary": "Describe File",
@@ -300,6 +175,45 @@
         }
       }
     },
+    "/descriptions/dataset": {
+      "post": {
+        "summary": "Describe Dataset",
+        "description": "Return the problems of the files of a dataset, from their headers\nalone (e.g. errors of another shape than their data).",
+        "operationId": "describe_dataset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/descriptions/dataset-sampling": {
       "post": {
         "summary": "Describe Dataset Sampling",
@@ -322,6 +236,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DatasetSampling"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/descriptions/dataset-values": {
+      "post": {
+        "summary": "Describe Dataset Values",
+        "description": "Return the problems of the values of a dataset, which are read, of\none whose files have none (e.g. a cube with a continuum).",
+        "operationId": "describe_dataset_values",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Draft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problems"
                 }
               }
             }
@@ -2164,6 +2117,45 @@
         }
       }
     },
+    "/renders/dataset-thumbnail": {
+      "post": {
+        "summary": "Render Dataset Thumbnail",
+        "description": "Draw a dataset small, as a picture of what it is: of a cube, its\nlight; of maps, its velocities, if it has them, else its first map.",
+        "operationId": "render_dataset_thumbnail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThumbnailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thumbnail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/renders/lsf": {
       "post": {
         "summary": "Render Lsf",
@@ -3923,113 +3915,6 @@
         ],
         "title": "DataFileSource",
         "description": "An array of a file of data."
-      },
-      "DatasetPictureInfo": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "light",
-              "velocity"
-            ],
-            "title": "Kind"
-          },
-          "width": {
-            "type": "integer",
-            "title": "Width"
-          },
-          "height": {
-            "type": "integer",
-            "title": "Height"
-          },
-          "pixel_ratio": {
-            "type": "number",
-            "title": "Pixel Ratio"
-          },
-          "values": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Values"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "kind",
-          "width",
-          "height",
-          "pixel_ratio",
-          "values"
-        ],
-        "title": "DatasetPictureInfo",
-        "description": "A dataset drawn small (see DatasetPicture): the name of its map\ndrawn, what it is ('light' or 'velocity', centred on its median),\nits width and height (pixels), the height of its pixels over their\nwidth on the sky, and its values row by row (numpy order; null where\nit has none)."
-      },
-      "DatasetPictureRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "dataset": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "additionalProperties": true,
-                "type": "object"
-              }
-            ],
-            "title": "Dataset"
-          },
-          "size": {
-            "type": "integer",
-            "maximum": 256.0,
-            "minimum": 2.0,
-            "title": "Size",
-            "default": 64
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "dataset"
-        ],
-        "title": "DatasetPictureRequest",
-        "description": "A dataset of a project to draw small (see Datasets.picture): the\nproject, the dataset (a piece of the project by name, or its\noptions) and the most pixels across."
-      },
-      "DatasetRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "dataset": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Dataset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "dataset"
-        ],
-        "title": "DatasetRequest",
-        "description": "A dataset to check: the project of its piece, and its options (its\nfiles relative to the project)."
       },
       "DatasetSampling": {
         "properties": {
@@ -11877,6 +11762,82 @@
             "setup": "#/components/schemas/SetupModel"
           }
         }
+      },
+      "Thumbnail": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "description": "The one of its data items that is drawn."
+          },
+          "quantity": {
+            "type": "string",
+            "enum": [
+              "light",
+              "velocity"
+            ],
+            "title": "Quantity",
+            "description": "light: of a cube, summed over its channels; velocity: about its\nmedian."
+          },
+          "pixel_ratio": {
+            "type": "number",
+            "title": "Pixel Ratio",
+            "description": "The height of its pixels over their width, on the sky."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "item",
+          "quantity",
+          "pixel_ratio"
+        ],
+        "title": "Thumbnail",
+        "description": "A dataset drawn small: the array 'values' (ny, nx)."
+      },
+      "ThumbnailRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 2.0,
+            "title": "Size",
+            "description": "The most pixels across.",
+            "default": 64
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "dataset"
+        ],
+        "title": "ThumbnailRequest",
+        "description": "A dataset of a project to draw small."
       },
       "Time": {
         "type": "string",
