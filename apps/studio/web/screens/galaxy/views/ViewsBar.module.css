@@ -1,0 +1,24 @@
+@layer screens {
+  .name {
+    color: var(--muted);
+  }
+  .seen {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .seen [data-box='choice'] {
+    width: 160px;
+  }
+
+  /* In the room left, so that it moves nothing as it comes */
+  .status {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

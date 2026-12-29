@@ -21,7 +21,7 @@ import { INSET } from '@/shared/plot/frame';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
 import { InPlace } from '@/shared/ui/slots';
-import styles from './PV.module.css';
+import styles from './PVPlot.module.css';
 import { lightOn } from './light';
 
 export function PVPlot({

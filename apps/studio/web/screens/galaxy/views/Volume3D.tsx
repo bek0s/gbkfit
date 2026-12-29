@@ -1,4 +1,4 @@
-// The light of a galaxy as a volume to turn (see Volume): rendered by ray
+// The light of a galaxy as a volume to turn (see VolumeView): rendered by ray
 // marching on the graphics card (three.js, WebGL2), each ray through the
 // box of the volume adding up the light of its voxels, each in the colour
 // of its brightness (the colour map in use), as a glowing gas. A drag

@@ -1,6 +1,6 @@
 // The screen of a galaxy: its sheet, the model (the galaxy as a whole, its
 // components and its mass, see Model), beside its picture, the views (its
-// maps or its cube, and its curves, see Viewer). Its options and the
+// maps or its cube, and its curves, see Views). Its options and the
 // values of its parameters (the params block of the same name) are edited
 // as one draft, with undo and redo, and saved together (see
 // useGalaxyDraft.ts).
