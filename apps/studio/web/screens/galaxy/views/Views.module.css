@@ -79,10 +79,16 @@
   }
   .theme :global(.dv-tab) {
     padding: 0;
+    /* As its view is within its line, for the ring */
+    border-radius: 6px 6px 0 0;
   }
-  .theme :global(.dv-tab):focus-within,
-  .theme :global(.dv-tab):focus {
-    outline: none;
+
+  /* The ring of the page, in place of the faint one of Dockview */
+  .theme :global(.dv-tab):focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .theme :global(.dv-tab)::after {
+    content: none;
   }
   .waiting {
     flex: 1;
