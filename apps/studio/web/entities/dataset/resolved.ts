@@ -7,7 +7,8 @@ import type { Described } from './files';
 import { ROLES, type ErrorKind, type FileArray, type Item, type MaskKind, type Role } from './item';
 import type { Kind, Slot } from './kinds';
 
-export interface Resolved {
+// A draft and the arrays of its files
+export interface DraftArrays {
   kind: Kind;
   // Of the items its dataset is of; none until the library's schema is read
   slots: Slot[];
@@ -15,6 +16,9 @@ export interface Resolved {
   // Of each item, by its key
   arrays: Record<string, Arrays>;
   footprint: Footprint;
+}
+
+export interface Resolved extends DraftArrays {
   // How the data of its first item are read
   reading: Reading;
 }
@@ -107,7 +111,7 @@ export function planeToChoose(file: FileArray | undefined, found: DataArray | un
 }
 
 // Whether a draft waits for the header of a file it names
-export function isReading({ slots, draft, arrays, footprint }: Resolved): boolean {
+export function isReading({ slots, draft, arrays, footprint }: DraftArrays): boolean {
   const isFootprintRead =
     draft.footprint === undefined ||
     footprint.error !== undefined ||

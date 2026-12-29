@@ -9,17 +9,19 @@
 // cut (all of it on hover). A click on the head of a column sorts by it,
 // as the page remembers: a pair of numbers (the pixels, their size, the
 // beam) by the area it spans.
+import { useInViewport } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { kept } from '@/entities/dataset/arrays';
-import { NO_DRAFT } from '@/entities/dataset/draft';
+import { checkedDataset } from '@/entities/dataset/checked';
 import { kindOfType, slotTitle } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
-import { isReading, preparationOf } from '@/entities/dataset/resolved';
-import { useDatasetProblems } from '@/entities/dataset/useDatasetProblems';
+import { DATASET_CHECKS } from '@/entities/dataset/queries';
+import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { useResolved } from '@/entities/dataset/useResolved';
-import { usePiece } from '@/entities/piece/queries';
+import type { Options } from '@/entities/library/schema';
+import { useCheck } from '@/entities/piece/checks';
+import { usePiecesOf } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import {
@@ -36,7 +38,7 @@ import {
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { DataArray } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
-import { hasError } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
@@ -56,12 +58,19 @@ const COLUMNS: Column[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
+const NO_PROBLEMS: readonly Problem[] = [];
+
 // The longest unit shown whole (characters)
 const UNIT_CAP = 20;
 
 export function DatasetsOverview() {
   const project = useProjectPath();
   const info = useProject(project).data;
+  const pieces = usePiecesOf(project, 'datasets');
+  const datasets = useMemo(
+    () => new Map(pieces?.map(({ name, content }) => [name, content])),
+    [pieces],
+  );
   return (
     <ScreenFrame>
       <BlockTable
@@ -73,6 +82,7 @@ export function DatasetsOverview() {
         {(row) => (
           <DatasetRow
             project={project}
+            options={datasets.get(row.name)}
             modified={info?.pieceOf('datasets', row.name)?.modified ?? null}
             {...row}
           />
@@ -82,41 +92,50 @@ export function DatasetsOverview() {
   );
 }
 
-// (modified: when its file last changed, ISO 8601; null: not known)
 function DatasetRow({
   project,
   name,
+  options,
   modified,
   focus,
   onValues,
-}: { project: string; modified: string | null } & TableRow) {
-  const options = usePiece(project, 'datasets', name).data?.content;
+}: {
+  project: string;
+  // (undefined: not read yet, or they cannot be)
+  options: Options | undefined;
+  // When its file last changed (ISO 8601; null: not known)
+  modified: string | null;
+} & TableRow) {
+  const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
+  const check = useCheck(DATASET_CHECKS, project, name, inViewport);
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const draft = useMemo(
-    () => (info && options ? draftOfDataset(info, options, project) : NO_DRAFT),
+    () => (info && options ? draftOfDataset(info, options, project) : undefined),
     [info, options, project],
   );
-  const resolved = useResolved(kind ?? 'cube', draft);
+  // (undefined: not read yet, or of a kind with no screen)
+  const dataset = useMemo(
+    () => info && draft && checkedDataset(info, draft, check),
+    [info, draft, check],
+  );
+  const items = Object.keys(draft?.items ?? {});
+  const maps = kind === 'moments' ? items.length : null;
   // (of a dataset of several maps, the first)
-  const [key] = Object.keys(draft.items);
-  const array = key === undefined ? undefined : resolved.arrays[key]?.found.data;
-  const maps = kind === 'moments' ? Object.keys(draft.items).length : null;
-  // (of a kind with no screen, nothing is read)
+  const array = dataset?.arrays[items[0]]?.found.data;
   const reading =
-    options === undefined || (kind !== undefined && (info === undefined || isReading(resolved)));
+    options === undefined || (kind !== undefined && (dataset === undefined || isReading(dataset)));
   const none = <NoValue reading={reading} />;
-  const problems = useDatasetProblems(project, info && !isReading(resolved) ? resolved : null, {
-    ofValues: false,
-  });
+  const problems = dataset?.problems ?? NO_PROBLEMS;
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
-  const units = resolved.slots.flatMap((slot) => {
-    const unit = unitText(
-      draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit,
-    );
-    return unit ? [{ map: slotTitle(slot), unit }] : [];
-  });
+  const units = dataset
+    ? dataset.slots.flatMap((slot) => {
+        const given = dataset.draft.items[slot.key].unit;
+        const unit = unitText(given || dataset.arrays[slot.key]?.found.data?.unit);
+        return unit ? [{ map: slotTitle(slot), unit }] : [];
+      })
+    : [];
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
   // (what the row sorts by)
   const kindTitle = useDatasetTitle(options?.type);
@@ -125,8 +144,8 @@ function DatasetRow({
   const [pixels, pixelSize, channelCount, beamSize] = array
     ? [nx * ny, pixelSide(array), kind === 'cube' ? (nchannels ?? null) : null, beamSide(array)]
     : [null, null, null, null];
-  const preparation = preparationOf(resolved);
-  const prepared = preparation === undefined ? null : preparation ? 'yes' : 'no';
+  const isPrepared = dataset ? dataset.isPrepared : false;
+  const prepared = isPrepared === undefined ? null : isPrepared ? 'yes' : 'no';
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
     () => ({
@@ -143,16 +162,24 @@ function DatasetRow({
     [name, kindTitle, pixels, pixelSize, channelCount, beamSize, unit, prepared, time],
   );
   useReportRow(name, row, onValues);
-  // (one with an error has no picture)
-  const pictured = array && !hasError(problems) ? name : null;
+  // (one with an error has no picture; of the others, those on the screen)
+  const isPictured = inViewport && array !== undefined && !hasError(problems);
   return (
     <BlockRow
+      ref={ref}
       project={project}
       folder="datasets"
       name={name}
       focus={focus}
       problems={problems}
-      picture={<DatasetThumbnail project={project} dataset={pictured} label={name} size={26} />}
+      picture={
+        <DatasetThumbnail
+          project={project}
+          dataset={isPictured ? name : null}
+          label={name}
+          size={26}
+        />
+      }
     >
       <td>
         {kindTitle ?? none}

@@ -2,15 +2,24 @@
 // what they give an observation, and their pictures.
 import { useQuery } from '@tanstack/react-query';
 import { ofData, useViews } from '@/entities/evaluation/queries';
-import { arrayIn, type Frame } from '@/shared/api/client';
+import type { CheckedFolder } from '@/entities/piece/checks';
+import { arrayIn, call, type Frame } from '@/shared/api/client';
 import type {
   DataFileSource,
+  DatasetCheck,
   DatasetSamplingRequest,
   Draft,
   Thumbnail,
   ThumbnailRequest,
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
+
+/** What the datasets of a project are, by the headers of their files. */
+export const DATASET_CHECKS: CheckedFolder<DatasetCheck> = {
+  folder: 'datasets',
+  ask: (query, signal) => call('get', '/dataset-checks', { query, signal }),
+  onScreen: new Set(),
+};
 
 /** How the files of a dataset fit together, from their headers alone. */
 export const useDatasetDescription = (dataset: Draft | null) =>

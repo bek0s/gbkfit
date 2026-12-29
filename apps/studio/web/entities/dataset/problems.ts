@@ -8,20 +8,22 @@ import type { DataArray } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { imagesOf, kept } from './arrays';
 import { isEmpty, type Item, type Role } from './item';
-import { KINDS, type Kind } from './kinds';
+import { KINDS, type Kind, type Slot } from './kinds';
+import { errorsMadeFrom } from './preparation';
 import { hasEdits, rangeOf, typedIn } from './prepEdits';
 import {
   arrayToChoose,
   errorKindOf,
+  isReading,
   NO_ARRAYS,
   planeToChoose,
   type Arrays,
-  type Resolved,
+  type DraftArrays,
 } from './resolved';
 import { numberOf } from './typed';
 
 // What the user is still to give is an error; what the library finds keeps its severity
-export function problemsOf(resolved: Resolved): Problem[] {
+export function problemsOf(resolved: DraftArrays): Problem[] {
   const ofHeaders = Object.entries(headerProblems(resolved)).flatMap(([key, problems]) =>
     problems.map(({ severity, path, message }): Problem => ({
       severity,
@@ -37,9 +39,36 @@ export function problemsOf(resolved: Resolved): Problem[] {
   ];
 }
 
+// Whether a draft is a dataset that the library can judge: every file is described, and each
+// item has its data
+export function isWhole(resolved: DraftArrays): boolean {
+  const { slots, draft, arrays } = resolved;
+  const hasData = ({ key }: Slot) => {
+    const { data } = draft.items[key].files;
+    return data !== undefined && !planeToChoose(data, arrays[key]?.found.data);
+  };
+  return !isReading(resolved) && slots.every(hasData);
+}
+
+// The problems that the library finds of the dataset of a draft, each at its path in the page.
+// Errors that prep is to make are not missing.
+export function libraryProblems(draft: DraftArrays, found: readonly Problem[]): Problem[] {
+  const areErrorsMade = errorsMadeFrom(draft) !== null;
+  return found
+    .filter(
+      ({ severity, path }) =>
+        !(areErrorsMade && severity === 'warning' && path.join('.') === 'error'),
+    )
+    .map(({ severity, path, message }) => ({
+      severity,
+      path: pagePath(draft.kind, path),
+      message,
+    }));
+}
+
 // The path in the page of an option of a dataset: of a cube or a flux map, under the key of
 // its only item, but for the footprint, which is of the dataset
-export function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
+function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
   return kind === 'moments' || path.length === 0 || path[0] === 'footprint'
     ? path
     : [KINDS[kind].first[0], ...path];
@@ -54,7 +83,7 @@ const error = (path: Problem['path'], message: string): Problem => ({
 const fileName = (path: string | undefined) => path?.split('/').pop();
 
 // What the user is still to give of the files of its items
-function itemsProblems({ kind, slots, draft, arrays }: Resolved): Problem[] {
+function itemsProblems({ kind, slots, draft, arrays }: DraftArrays): Problem[] {
   if (kind === 'moments' && slots.every(({ key }) => isEmpty(draft.items[key])))
     return [error(['files'], 'no map has data')];
   return slots.flatMap(({ key }) =>
@@ -106,7 +135,7 @@ function companionProblem(item: Item, arrays: Arrays, role: Exclude<Role, 'data'
     : null;
 }
 
-function footprintProblems({ draft, footprint }: Resolved): Problem[] {
+function footprintProblems({ draft, footprint }: DraftArrays): Problem[] {
   if (draft.footprint === undefined) return [];
   if (footprint.error)
     return [error(['footprint'], `'${fileName(draft.footprint.file)}' unreadable`)];
@@ -119,13 +148,13 @@ function footprintProblems({ draft, footprint }: Resolved): Problem[] {
 
 // The problems that the library finds of the data of each item, by its key, once every
 // description is of what is given: one read again for a line just typed is of the line before
-export function headerProblems({ slots, arrays }: Resolved): Record<string, Problem[]> {
+export function headerProblems({ slots, arrays }: DraftArrays): Record<string, Problem[]> {
   if (slots.some(({ key }) => !(arrays[key] ?? NO_ARRAYS).current)) return {};
   return Object.fromEntries(slots.map(({ key }) => [key, arrays[key]?.found.data?.problems ?? []]));
 }
 
 // The first problem of the edits, once there are data to judge them by
-function editProblems(resolved: Resolved): Problem[] {
+function editProblems(resolved: DraftArrays): Problem[] {
   const { kind, slots, draft } = resolved;
   const { edits } = draft;
   const data = firstData(resolved);
@@ -156,14 +185,14 @@ function editProblems(resolved: Resolved): Problem[] {
 }
 
 // The data of the first item whose data have the number of axes of the kind
-function firstData({ kind, slots, arrays }: Resolved): DataArray | undefined {
+function firstData({ kind, slots, arrays }: DraftArrays): DataArray | undefined {
   return slots
     .map(({ key }) => arrays[key]?.found.data)
     .find((data) => data !== undefined && kept(data).length === KINDS[kind].ndim);
 }
 
 // What the files of errors of the items hold, as far as it is known
-function errorKindsOf({ slots, draft, arrays }: Resolved) {
+function errorKindsOf({ slots, draft, arrays }: DraftArrays) {
   const items = slots
     .map(({ key }) => ({ item: draft.items[key], arrays: arrays[key] ?? NO_ARRAYS }))
     .filter(({ item }) => item.files.error !== undefined && item.errorValue === null);
