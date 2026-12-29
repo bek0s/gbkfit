@@ -62,11 +62,16 @@ export function isValid(value: number, bounds: Bounds): boolean {
 // kept in its valid range; none where it would fall on an end the range
 // leaves out (e.g. a drag to 0 of '(0, inf)': the value stays as it was)
 export function settled(value: number, bounds: Bounds): number | null {
-  const { period } = bounds;
-  const wrapped = period ? ((value % period) + period) % period : value;
   const [lo, hi] = rangeOf(bounds.valid_range);
-  const kept = Math.min(Math.max(wrapped, lo), hi);
+  const kept = Math.min(Math.max(wrapped(value, bounds.period), lo), hi);
   return isValid(kept, bounds) ? kept : null;
+}
+
+// A value in its period, from 0 to it. The noise of the arithmetic is rounded off, so
+// that 294.1 degrees of 180 are 114.1, not 114.10000000000002.
+function wrapped(value: number, period: number | null | undefined): number {
+  if (!period || (value >= 0 && value < period)) return value;
+  return Number((((value % period) + period) % period).toPrecision(12)) % period;
 }
 
 // A span of values (e.g. of a slider) cut to a valid range, an end the
