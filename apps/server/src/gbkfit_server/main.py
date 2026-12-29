@@ -72,7 +72,7 @@ def main() -> None:
     if not 0 <= args.port <= 65535:
         parser.error("argument --port: must be from 0 to 65535")
     if args.gpus is not None:
-        # Of this process, and of those it starts (jobs and pictures)
+        # Of this process, and of those it starts (fits and pictures)
         os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(args.gpus)
     try:
         server = Server(

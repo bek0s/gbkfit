@@ -2,8 +2,8 @@
 // draft that the dataset screen edits (its items, the spectral axis and
 // the edits of prep), what a draft still needs before it can be a
 // dataset, and the conversions between a draft and what the server takes
-// and gives (the options of a dataset, of a job of prep, and the record of
-// a preparation).
+// and gives (the options of a dataset and of a preparation, and the record
+// of one).
 //
 // A dataset holds items: a cube, a flux map, or moment maps (one item per
 // map). An item is a file of data, with its errors (a file, or one value)

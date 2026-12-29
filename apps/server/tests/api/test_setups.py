@@ -112,7 +112,7 @@ def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
 
 
 def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
-    # A fit without data was a warning alone, and Run started a job
+    # A fit without data was a warning alone, and Run started one
     # that failed: no fitter, then no data, then it can be fitted
     def refusal(content):
         return client.post('/api/v1/setups/describe', json=dict(

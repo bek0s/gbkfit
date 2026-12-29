@@ -2,13 +2,12 @@
 
 from fastapi import APIRouter, Request, status
 
-from gbkfit_server.api.dependencies import ServerDep, busy_in
+from gbkfit_server.api.dependencies import ServerDep, check_idle
 from gbkfit_server.describe.data_files import (
     DataFile,
     DataFileRequest,
     describe_data_file,
 )
-from gbkfit_server.errors import InUse
 from gbkfit_server.workspace import data
 from gbkfit_server.workspace.data import (
     DataFileName,
@@ -68,11 +67,11 @@ def import_data(server: ServerDep, request: ImportRequest) -> DataFileName:
     '/data-files/{file:path}', status_code=status.HTTP_204_NO_CONTENT)
 def delete_data(server: ServerDep, file: str) -> None:
     """
-    Delete a file of data of a project (of its folder data); not while
-    the project names it (a piece, a setup or a run), or a job uses it.
+    Delete a file of data of a project (of its folder data), unless the
+    project names it (a piece, a setup or a run) or a preparation uses
+    it.
     """
-    if busy_in(server, file):
-        raise InUse(f"'{file}' is in use by a job")
+    check_idle(server, file)
     data.delete_data(server.workspace, file)
 
 

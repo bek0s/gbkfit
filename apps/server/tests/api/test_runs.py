@@ -307,6 +307,8 @@ def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
         '/api/v1/runs/study/runs/new/1/resume').status_code == 200
     refused = pieces.rename(client, 'setups', 'new', 'other')
     assert refused.json()['type'] == 'in-use'
+    assert refused.json()['detail'] == (
+        "'study/setups/new.yaml' has a run waiting or running: stop it first")
 
 
 def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root):

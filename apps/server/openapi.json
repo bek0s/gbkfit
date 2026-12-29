@@ -47,7 +47,7 @@
     "/data-files/{file}": {
       "delete": {
         "summary": "Delete Data",
-        "description": "Delete a file of data of a project (of its folder data); not while\nthe project names it (a piece, a setup or a run), or a job uses it.",
+        "description": "Delete a file of data of a project (of its folder data), unless the\nproject names it (a piece, a setup or a run) or a preparation uses\nit.",
         "operationId": "delete_data",
         "parameters": [
           {

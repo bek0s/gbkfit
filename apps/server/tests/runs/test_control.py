@@ -242,7 +242,7 @@ def test_a_setup_is_kept_while_a_run_of_it_waits(root, fits):
                 assert server.runs.busy(path)
             for path in ('study/setups/other.yaml', 'study/runs/disk/11'):
                 assert not server.runs.busy(path)
-            with pytest.raises(InUse, match='stop them first'):
+            with pytest.raises(InUse, match='disk #2 is waiting or running'):
                 await server.control.delete(SECOND)
     asyncio.run(main())
 

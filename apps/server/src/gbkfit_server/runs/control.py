@@ -167,7 +167,7 @@ class RunControl:
         with self._workspace.writing(run):
             if self._runs.busy(run):
                 raise InUse(
-                    f"'{run}' has 1 job(s) queued or running; stop them "
+                    f"the run {_name(known)} is waiting or running: stop it "
                     f"first")
             delete_run(self._workspace, run)
 
