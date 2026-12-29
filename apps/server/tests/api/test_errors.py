@@ -49,6 +49,16 @@ def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
     assert problem['message'] == error['detail']
 
 
+def test_a_query_parameter_that_is_none_of_the_route_is_refused(client):
+    response = client.delete(
+        '/api/v1/pieces/setups/disk', headers={'if-match': '*'},
+        params=dict(project='study', with_run=True))
+    assert response.status_code == 422
+    [problem] = response.json()['problems']
+    assert problem['path'] == ['with_run']
+    assert pieces.read(client, 'setups', 'disk').status_code == 200
+
+
 def test_a_request_of_no_route_is_answered_as_the_others(client):
     response = client.get('/api/v1/nothing')
     assert (response.status_code, response.json()['type']) \

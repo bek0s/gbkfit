@@ -1,7 +1,8 @@
 """
 What the routes share: the server and the names of the pages served with
 it, the end of the client of a request, the revision that a change is
-based on, and the block in which nothing works in a folder.
+based on, the check of a query, and the block in which nothing works in
+a folder.
 """
 
 import contextlib
@@ -11,7 +12,8 @@ from typing import Annotated
 from fastapi import Depends, Header, Request
 from pydantic import AfterValidator
 
-from gbkfit_server.errors import InUse
+from gbkfit_server.errors import InUse, Invalid
+from gbkfit_server.model import Problem
 from gbkfit_server.server import Server
 from gbkfit_server.shared_work import Gone
 
@@ -22,6 +24,7 @@ __all__ = [
     'PagesDep',
     'ServerDep',
     'check_idle',
+    'check_query',
     'idle'
 ]
 
@@ -66,6 +69,26 @@ def _revision(if_match: str) -> str:
 
 # What a change is based on: the revision that the client read, or '*'
 IfMatch = Annotated[str, Header(), AfterValidator(_revision)]
+
+
+def check_query(request: Request) -> None:
+    """
+    Check that a request has no query parameter that its route does not
+    have (e.g. one misspelt, which would do nothing).
+
+    Raises
+    ------
+    Invalid
+        If it has.
+    """
+    known = {'token'} | {
+        param.alias for param in request.scope['route'].dependant.query_params}
+    problems = tuple(
+        Problem(severity='error', path=(name,),
+                message=f"no query parameter '{name}' here")
+        for name in request.query_params if name not in known)
+    if problems:
+        raise Invalid('; '.join(each.message for each in problems), problems)
 
 
 def check_idle(server: Server, path: str) -> None:

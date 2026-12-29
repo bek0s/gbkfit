@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from gbkfit_server.server import Server
 
 from .contract import contract_of
+from .dependencies import check_query
 from .errors import ERRORS, answer_errors
 from .pages import installed_pages
 from .routes import router
@@ -78,7 +79,8 @@ def create_app(
     app.state.server = server
     app.state.pages = tuple(pages)
     app.include_router(
-        router, prefix=API, dependencies=[Depends(authorize(token))],
+        router, prefix=API,
+        dependencies=[Depends(authorize(token)), Depends(check_query)],
         responses=ERRORS)
     answer_errors(app)
 
