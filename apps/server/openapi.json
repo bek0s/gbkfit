@@ -7544,6 +7544,14 @@
         "title": "LogLine",
         "description": "A message of a log, which can be of several lines."
       },
+      "MaskKind": {
+        "type": "string",
+        "enum": [
+          "signal",
+          "data",
+          "none"
+        ]
+      },
       "MassScale": {
         "properties": {
           "component": {
@@ -7833,14 +7841,8 @@
             "title": "Maps"
           },
           "mask": {
-            "type": "string",
-            "enum": [
-              "signal",
-              "data",
-              "none"
-            ],
-            "title": "Mask",
-            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all."
+            "$ref": "#/components/schemas/MaskKind",
+            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all, e.g. of a\nmodel without data."
           },
           "seed_snr": {
             "type": "number",

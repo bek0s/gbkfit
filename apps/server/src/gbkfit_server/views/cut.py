@@ -18,6 +18,7 @@ from gbkfit_server.scene.axes import KMS, SpectralAxis
 
 from .answers import (
     PV,
+    MaskKind,
     MomentMap,
     MomentsView,
     Plane,
@@ -70,6 +71,10 @@ _FITTED = ('h3', 'h4')
 
 # The kinds of the arrays that hold light, whose colours have a range
 _LIGHT = ('data', 'model', 'mock')
+
+# The kinds whose signal is the mask of the views of an item: the first
+# of them that it has
+_MEASURED: tuple[ArrayKind, ...] = ('data', 'mock', 'model')
 
 # What is said of a view, or of several, and their arrays by their names
 type CutView = tuple[ViewAnswer, dict[str, np.ndarray]]
@@ -193,9 +198,9 @@ class _Signal:
     def __init__(self, cubes: Cubes, item: str | None, seed_snr: float):
         self._seed_snr = seed_snr
         kinds = cubes.items[cubes.item_name(item)]
-        self._data = next(
-            kinds[kind] for kind in ('data', 'mock', 'model')
-            if kind in kinds)
+        self._kind: ArrayKind = next(
+            kind for kind in _MEASURED if kind in kinds)
+        self._data = kinds[self._kind]
         self._error = kinds.get('error')
 
     @property
@@ -214,6 +219,13 @@ class _Signal:
         return self._data.measures.get(
             'is_signal_alone',
             lambda: is_signal_alone(self._data.values, self._errors))
+
+    @property
+    def mask_kind(self) -> MaskKind:
+        """Which voxels are in the mask."""
+        if self.is_alone:
+            return 'none' if self._kind == 'model' else 'data'
+        return 'signal' if self.is_masked else 'none'
 
     def is_of(self, cube: Cube) -> bool:
         """Check whether it is the signal of a cube itself."""
@@ -377,8 +389,7 @@ def _moments(
             for kind, cube in seen.kinds.items()))
     return MomentsView(
         maps=tuple(maps),
-        mask='data' if signal.is_alone else
-        'signal' if signal.is_masked else 'none',
+        mask=signal.mask_kind,
         seed_snr=request.seed_snr, grown_to_snr=GROW * request.seed_snr,
         noise=None if not needs_noise else
         'given' if signal.noise_is_given else 'measured',

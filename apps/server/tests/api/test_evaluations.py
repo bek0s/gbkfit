@@ -591,8 +591,9 @@ def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
     asked = dict(view='moments', maps=['moment0'], kinds=['model'])
     (alone, masked), arrays = viewed(
         client, part, asked, asked | dict(mask_of=of))
-    assert (alone['mask'], masked['mask'], masked['noise']) == (
-        'data', 'signal', 'given')
+    # Alone, a model is measured everywhere: there are no data
+    assert (alone['mask'], alone['noise']) == ('none', None)
+    assert (masked['mask'], masked['noise']) == ('signal', 'given')
     assert np.isfinite(arrays['0/model/moment0']).all()
     signal = np.zeros((5, 9), bool)
     signal[0] = True

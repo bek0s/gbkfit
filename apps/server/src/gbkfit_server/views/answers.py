@@ -17,6 +17,7 @@ from .requests import LightKind, MomentName
 
 __all__ = [
     'PV',
+    'MaskKind',
     'MomentMap',
     'MomentsView',
     'PVView',
@@ -29,6 +30,9 @@ __all__ = [
     'ViewAnswer',
     'Views'
 ]
+
+
+type MaskKind = Literal['signal', 'data', 'none']
 
 
 class Plane(Model):
@@ -89,10 +93,11 @@ class MomentsView(Model):
     """Moment maps, and all that made them so."""
     view: Literal['moments'] = 'moments'
     maps: tuple[MomentMap, ...]
-    mask: Literal['signal', 'data', 'none']
+    mask: MaskKind
     """
     The voxels they are of: grown from seeds of signal; all those with a
-    value in the data, which are their signal alone; or all.
+    value in the data, which are their signal alone; or all, e.g. of a
+    model without data.
     """
     seed_snr: float
     grown_to_snr: float

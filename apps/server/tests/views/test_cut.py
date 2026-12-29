@@ -162,7 +162,7 @@ def test_the_moments_of_a_model_are_where_the_data_have_signal(data):
     # Alone, everywhere; but also as in the data of another
     part = cubes_of(of='a part', model=model / 2)
     view, arrays = seen(part, **moments)
-    assert (view.mask, view.noise) == ('data', None)
+    assert (view.mask, view.noise) == ('none', None)
     np.testing.assert_allclose(arrays['model/moment0'], 300)
     view, arrays = seen(part, whole, **moments)
     assert view.mask == 'signal'
