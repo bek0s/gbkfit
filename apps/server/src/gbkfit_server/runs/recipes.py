@@ -11,15 +11,15 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.workspace import Workspace
 
-from .changes import (
+from .files import recipe_of
+from .known import KnownRuns
+from .recipe_changes import (
     Recipe,
     RecipeChanges,
     RecipeChangesRequest,
     SetupRecipe,
     recipe_changes,
 )
-from .files import recipe_of
-from .known import KnownRuns
 
 
 __all__ = [

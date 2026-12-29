@@ -30,6 +30,7 @@ __all__ = [
 # What a task writes before a mistake of what it was given
 _MISTAKE = 'error: '
 
+
 class Process(Protocol):
     """The process of a task, which an executor started."""
 

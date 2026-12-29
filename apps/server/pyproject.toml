@@ -116,7 +116,7 @@ layers = [
     'views | describe',
     'scene | preferences',
     'workspace',
-    'processes',
+    'processes | shared_work',
     'errors | events | background | settings',
     'model']
 exhaustive = true
@@ -143,6 +143,7 @@ source_modules = [
     'gbkfit_server.background',
     'gbkfit_server.settings',
     'gbkfit_server.processes',
+    'gbkfit_server.shared_work',
     'gbkfit_server.model']
 forbidden_modules = ['fastapi', 'starlette', 'uvicorn']
 

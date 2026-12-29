@@ -4,7 +4,7 @@ import dataclasses
 import time
 from collections.abc import Awaitable, Callable
 
-from gbkfit_server.processes.shared_work import Gone, SharedWork
+from gbkfit_server.shared_work import Gone, SharedWork
 
 from .cubes import Cubes
 

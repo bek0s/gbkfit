@@ -26,7 +26,7 @@ import datetime
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Callable, Coroutine
 from typing import Any, Literal, Protocol, Self
 
 from gbkfit_server.errors import (
@@ -39,6 +39,7 @@ from gbkfit_server.errors import (
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model, Time
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
+from gbkfit_server.shared_work import Gone
 from gbkfit_server.workspace.workspace import Workspace
 
 from .request import (
@@ -93,7 +94,7 @@ class Renderer(Protocol):
     async def render[Result](
             self,
             request: RenderRequest[Result],
-            gone: Callable[[], Awaitable[None]] | None = None
+            gone: Gone | None = None
     ) -> Result:
         """Render, and return the result."""
         ...
@@ -231,7 +232,7 @@ class RenderPool:
     async def render[Result](
             self,
             request: RenderRequest[Result],
-            gone: Callable[[], Awaitable[None]] | None = None
+            gone: Gone | None = None
     ) -> Result:
         """
         Render in a worker, and return the result; cancel the render if
@@ -344,7 +345,7 @@ class RenderPool:
             render.worker.process.kill()
 
     async def _leave(
-            self, render: _Asked, gone: Callable[[], Awaitable[None]]
+            self, render: _Asked, gone: Gone
     ) -> None:
         """Cancel a render once its client goes away."""
         await gone()

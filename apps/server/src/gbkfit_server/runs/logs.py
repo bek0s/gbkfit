@@ -1,4 +1,7 @@
-"""The logs of the runs, read as they grow (see gbkfit.logging)."""
+"""
+The logs of the runs, which the tasks of the library write (see
+gbkfit.tasks), read as they grow.
+"""
 
 import datetime
 import re

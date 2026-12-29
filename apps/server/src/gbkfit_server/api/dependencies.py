@@ -5,7 +5,7 @@ based on, and the block in which nothing works in a folder.
 """
 
 import contextlib
-from collections.abc import Awaitable, Callable, Generator
+from collections.abc import Generator
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
@@ -13,6 +13,7 @@ from pydantic import AfterValidator
 
 from gbkfit_server.errors import InUse
 from gbkfit_server.server import Server
+from gbkfit_server.shared_work import Gone
 
 
 __all__ = [
@@ -41,7 +42,7 @@ def _pages(request: Request) -> tuple[str, ...]:
 PagesDep = Annotated[tuple[str, ...], Depends(_pages)]
 
 
-def _gone(connection: Request) -> Callable[[], Awaitable[None]]:
+def _gone(connection: Request) -> Gone:
     """
     Return what waits until the client of a request, whose body has been
     read, goes away.
@@ -52,7 +53,7 @@ def _gone(connection: Request) -> Callable[[], Awaitable[None]]:
     return gone
 
 
-GoneDep = Annotated[Callable[[], Awaitable[None]], Depends(_gone)]
+GoneDep = Annotated[Gone, Depends(_gone)]
 
 
 def _revision(if_match: str) -> str:

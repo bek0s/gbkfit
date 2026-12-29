@@ -14,13 +14,16 @@ from gbkfit_server.api.paths import RUN
 from gbkfit_server.processes.arrays import encode_arrays
 from gbkfit_server.rendering.fit_curves import FitCurves, RunCurvesRequest
 from gbkfit_server.rendering.run_light import RunLightRequest
-from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
 from gbkfit_server.runs.details import RunDetail
 from gbkfit_server.runs.exports import Export
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.posteriors import Posterior
 from gbkfit_server.runs.progress import ProgressHistory
+from gbkfit_server.runs.recipe_changes import (
+    RecipeChanges,
+    RecipeChangesRequest,
+)
 from gbkfit_server.scene.light import Light
 from gbkfit_server.workspace.pieces import PieceText
 
