@@ -10,7 +10,6 @@ from collections.abc import Callable
 
 import numpy as np
 
-import gbkfit.grid
 import gbkfit.io
 import gbkfit.tasks.prep
 import gbkfit.units
@@ -21,22 +20,20 @@ from gbkfit_server.model import (
     Point,
     Problem,
     Problems,
-    Quantity,
     Time,
     Unit,
 )
 from gbkfit_server.scene.axes import (
-    KMS,
     Beam,
     Channels,
     SkyFrame,
     SpectralCoordinates,
+    readable_rest,
+    velocities_of,
 )
 from gbkfit_server.workspace.data import data_file
 from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace
-
-from .catalogue import readable_rest
 
 
 __all__ = [
@@ -294,11 +291,12 @@ def _spectral(
             unit=reading.spectral.unit or hdu.axis_units[-1],
             medium=hdu.spectral_medium,
             frame=None if known is None else known.frame,
-            rest=None if known is None else _rest(known))
+            rest=None if known is None or known.rest is None
+            else readable_rest(known.rest))
     if hdu.spectral_quantity == 'velocity':
-        return _velocities(
+        return velocities_of(
             known, reading.spectral.unit or hdu.axis_units[-1])
-    return None if known is None else _velocities(known, KMS)
+    return None if known is None else velocities_of(known)
 
 
 def _channels(hdu: gbkfit.io.HDUDescription) -> Channels | None:
@@ -310,7 +308,7 @@ def _channels(hdu: gbkfit.io.HDUDescription) -> Channels | None:
         for each in (hdu.coords.step, hdu.coords.rpix, hdu.coords.rval))
     nchannels = hdu.shape[-1]
     return Channels(
-        **dict(_velocities(hdu.coords.spectral, KMS)),
+        **dict(velocities_of(hdu.coords.spectral)),
         first=rval - rpix * step, last=rval + (nchannels - 1 - rpix) * step,
         width=step, nchannels=nchannels)
 
@@ -350,29 +348,6 @@ def _description(
     """
     return gbkfit.io.describe_fits(
         path, spectral=spectral, unit=unit, stated=stated, plane=plane)
-
-
-def _velocities(
-        known: gbkfit.grid.SpectralCoords | None, unit: str
-) -> SpectralCoordinates:
-    """
-    Return what velocities in a unit are, as far as it is known (None:
-    nothing).
-    """
-    if known is None:
-        return SpectralCoordinates(
-            quantity='velocity', unit=unit, convention=None, medium=None,
-            frame=None, rest=None)
-    convention = gbkfit.grid.VelocityConvention.of(known).name()
-    return SpectralCoordinates(
-        quantity='velocity', unit=unit,
-        convention=convention or gbkfit.grid.DopplerConvention.RELATIVISTIC,
-        medium=known.medium, frame=known.frame, rest=_rest(known))
-
-
-def _rest(known: gbkfit.grid.SpectralCoords) -> Quantity | None:
-    """Return the rest of velocities, if it is known."""
-    return None if known.rest is None else readable_rest(known.rest)
 
 
 def _readable_unit(text: str | None) -> str | None:

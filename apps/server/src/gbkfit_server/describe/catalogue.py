@@ -21,9 +21,9 @@ from gbkfit.grid import (
     VelocityConvention,
     air_refractive_index,
 )
-from gbkfit.units import format_unit
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, OneOf, Options, Quantity
+from gbkfit_server.scene.axes import readable_rest, value_in
 from gbkfit_server.workspace.folders import PieceFolder
 
 
@@ -35,8 +35,7 @@ __all__ = [
     'LineRest',
     'PieceFolderFacts',
     'emission_lines',
-    'library',
-    'readable_rest'
+    'library'
 ]
 
 
@@ -224,7 +223,7 @@ def emission_lines(
                 for given, unit in in_units.items()},
             velocity=None if convention is None else float(
                 convention.velocity_at(
-                    _value(rest.to(u.Hz, u.spectral()), u.Hz)))))
+                    value_in(rest.to(u.Hz, u.spectral()), u.Hz)))))
     return tuple(lines)
 
 
@@ -238,25 +237,8 @@ def _rest_in(
     if kind != u.get_physical_type(rest):
         return None
     if medium != Medium.AIR or kind != 'length':
-        return _value(rest, unit)
-    metres = _value(rest, u.m)
+        return value_in(rest, unit)
+    metres = value_in(rest, u.m)
     if metres < AIR_MIN_WAVELENGTH:
         return None
-    return _value(u.Quantity(metres / air_refractive_index(metres), u.m), unit)
-
-
-def readable_rest(rest: u.Quantity) -> Quantity:
-    """
-    Return a rest in the unit that people read it in: a wavelength in
-    Angstrom (um from 1 um), a frequency in GHz (MHz below 1 GHz).
-    """
-    if u.get_physical_type(rest) == 'length':
-        unit = u.Angstrom if _value(rest, u.um) < 1 else u.um
-    else:
-        unit = u.GHz if _value(rest, u.GHz) >= 1 else u.MHz
-    return Quantity(value=_value(rest, unit), unit=format_unit(unit))
-
-
-def _value(quantity: u.Quantity, unit: u.UnitBase) -> float:
-    """Return the number of a quantity in a unit."""
-    return float(cast(float, quantity.to_value(unit)))
+    return value_in(u.Quantity(metres / air_refractive_index(metres), u.m), unit)

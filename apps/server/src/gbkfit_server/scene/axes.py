@@ -3,11 +3,19 @@ The coordinates of the pixels and channels of data and pictures: their
 spectral axis, where their pixels are on the sky, and their beam.
 """
 
-from typing import Literal
+from typing import Literal, cast
 
+import astropy.units as u
 import numpy as np
 
-from gbkfit.grid import DopplerConvention, Medium, RestFrame
+from gbkfit.grid import (
+    DopplerConvention,
+    Medium,
+    RestFrame,
+    SpectralCoords,
+    VelocityConvention,
+)
+from gbkfit.units import format_unit
 from gbkfit_server.model import Model, Point, Quantity
 
 
@@ -20,6 +28,9 @@ __all__ = [
     'SpectralAxis',
     'SpectralCoordinates',
     'SpectralQuantity',
+    'readable_rest',
+    'value_in',
+    'velocities_of',
     'velocity_axis'
 ]
 
@@ -101,3 +112,39 @@ def velocity_axis(velocities: np.ndarray) -> SpectralAxis:
     """Return the axis of channels of velocities (km/s)."""
     return SpectralAxis(
         quantity='velocity', unit=KMS, values=tuple(velocities.tolist()))
+
+
+def velocities_of(
+        known: SpectralCoords | None, unit: str = KMS
+) -> SpectralCoordinates:
+    """
+    Return what velocities in a unit are, as far as it is known (None:
+    nothing).
+    """
+    if known is None:
+        return SpectralCoordinates(
+            quantity='velocity', unit=unit, convention=None, medium=None,
+            frame=None, rest=None)
+    return SpectralCoordinates(
+        quantity='velocity', unit=unit,
+        convention=VelocityConvention.of(known).name()
+        or DopplerConvention.RELATIVISTIC,
+        medium=known.medium, frame=known.frame,
+        rest=None if known.rest is None else readable_rest(known.rest))
+
+
+def readable_rest(rest: u.Quantity) -> Quantity:
+    """
+    Return a rest in the unit that people read it in: a wavelength in
+    Angstrom (um from 1 um), a frequency in GHz (MHz below 1 GHz).
+    """
+    if u.get_physical_type(rest) == 'length':
+        unit = u.Angstrom if value_in(rest, u.um) < 1 else u.um
+    else:
+        unit = u.GHz if value_in(rest, u.GHz) >= 1 else u.MHz
+    return Quantity(value=value_in(rest, unit), unit=format_unit(unit))
+
+
+def value_in(quantity: u.Quantity, unit: u.UnitBase) -> float:
+    """Return the number of a quantity in a unit."""
+    return float(cast(float, quantity.to_value(unit)))
