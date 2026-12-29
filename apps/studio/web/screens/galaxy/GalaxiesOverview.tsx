@@ -118,7 +118,8 @@ function GalaxyRow({
     String((isObject(options?.gravity) && options.gravity.type) || 'newton'),
   ).label;
   const distance = options && params ? distanceText(options, params, properties, defs) : null;
-  const redshift = options ? (typeof options.redshift === 'number' ? options.redshift : 0) : null;
+  const given = options && (options.redshift ?? 0);
+  const redshift = typeof given === 'number' ? given : null;
   // (what the row sorts by)
   const time = timeOf(modified);
   const kindsText = kinds.join(', ') || null;
