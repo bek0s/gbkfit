@@ -394,8 +394,8 @@ def test_a_setup_with_an_error_says_it_in_plain_words(client, disk):
     said = []
     for path, body in (
             ('evaluations', dict(of=setup_of(disk))),
-            ('views/setup-curves', dict(
-                path='study/setups/disk.yaml', setup=disk))):
+            ('renders/setup-curves', dict(
+                project='study', name='disk', content=disk))):
         response = client.post(f'/api/v1/{path}', json=body)
         assert response.status_code == 422
         said.append(response.json()['detail'])

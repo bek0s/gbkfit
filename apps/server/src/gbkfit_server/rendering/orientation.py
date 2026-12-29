@@ -1,36 +1,34 @@
 """
-How a galaxy is seen (see View): at the orientation of its parameters,
-or turned as a whole, face-on or edge-on.
+How a galaxy is seen (see GalaxyView): at the orientation of its
+parameters, or turned as a whole, face-on or edge-on.
 """
 
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 import scipy.ndimage
 
 from gbkfit.model import Galaxy, plane_frame
 from gbkfit.params import ParamValues
+from gbkfit_server.workspace.subjects import GalaxyView
 
 
 __all__ = [
     'ORIENTATIONS',
-    'View',
     'oriented_values',
     'turned_cube',
     'view_turn'
 ]
 
 
-# How a galaxy is seen: at the orientation of its parameters, or turned
-# as a whole so that its reference plane is face-on or edge-on (the posa
-# and incl of that plane then; the major axis of an edge-on one along x;
-# see oriented_values)
-View = Literal['sky', 'face-on', 'edge-on']
+# The posa and the incl of the reference plane of a galaxy that is
+# turned as a whole so that this plane is face-on or edge-on (the major
+# axis of an edge-on one along x; see oriented_values)
 ORIENTATIONS = {'face-on': (0, 0), 'edge-on': (90, 90)}
 
 
 def oriented_values(
-        galaxy: Galaxy, values: dict[str, Any], view: View
+        galaxy: Galaxy, values: dict[str, Any], view: GalaxyView
 ) -> dict[str, Any]:
     """
     Return the values of a galaxy seen in a view: turned as a whole
@@ -64,7 +62,7 @@ def _orientations(galaxy: Galaxy) -> list[tuple[str, str]]:
 
 
 def view_turn(
-        galaxy: Galaxy, values: ParamValues, view: View
+        galaxy: Galaxy, values: ParamValues, view: GalaxyView
 ) -> np.ndarray | None:
     """
     Return the turn of the sky (a rotation, 3 by 3, of x, y and the line

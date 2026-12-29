@@ -1,6 +1,6 @@
 // What the parts of the sheet of a galaxy share, given once by the sheet.
 import { createContext, useContext } from 'react';
-import type { MassScale } from '@/entities/galaxy/massScales';
+import type { MassScale } from '@/shared/api/contract';
 import type { ComponentTypes } from '@/entities/galaxy/parts';
 import type { Defs, Options, Path } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';

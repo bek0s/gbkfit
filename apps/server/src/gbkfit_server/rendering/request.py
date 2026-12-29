@@ -3,6 +3,7 @@
 import dataclasses
 import hashlib
 import json
+from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
 from .context import RenderContext
@@ -12,8 +13,8 @@ __all__ = [
     'CloseModels',
     'LoadedRenderRequest',
     'RenderRequest',
+    'RenderTask',
     'Rendered',
-    'file_title',
     'galaxy_title',
     'key_of'
 ]
@@ -42,6 +43,29 @@ class RenderRequest[Result](Protocol):
             If it is a mistake.
         """
         ...
+
+
+@dataclasses.dataclass(frozen=True)
+class RenderTask[Asked, Result]:
+    """
+    What a function renders of what a client asked for.
+
+    Attributes
+    ----------
+    title : str
+        What it renders, for people.
+    function : Callable
+        The function, of a module: a worker finds it by its name.
+    asked : Any
+        What was asked for.
+    """
+    title: str
+    function: Callable[[RenderContext, Asked], Result]
+    asked: Asked
+
+    def render(self, context: RenderContext) -> Result:
+        """Render it, and return the result (see RenderRequest)."""
+        return self.function(context, self.asked)
 
 
 @runtime_checkable
@@ -103,11 +127,6 @@ def key_of(kind: str, **what: Any) -> str:
         json.dumps([kind, what]).encode(), digest_size=16).hexdigest()
 
 
-def galaxy_title(label: str | None) -> str:
+def galaxy_title(name: str | None) -> str:
     """Return the title of a galaxy, of what it is called, if known."""
-    return f"galaxy {label}" if label else "a galaxy"
-
-
-def file_title(path: str) -> str:
-    """Return the title of a file of a project: its name."""
-    return path.rsplit('/', 1)[-1]
+    return f"galaxy {name}" if name else "a galaxy"

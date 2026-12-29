@@ -1,186 +1,144 @@
 """
 The maps of a galaxy, to see it as it is built: its light, velocity and
 dispersion, of each component and of all, through an ideal observation
-(see ideal), with its curves (see curves).
+(see ideal).
 """
 
-import dataclasses
-from typing import Any, Literal
+from collections.abc import Mapping
+from typing import Literal, NamedTuple
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import Field
 
 from gbkfit.model import Extras, Galaxy
+from gbkfit.model.extras import Extra
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
-from gbkfit_server.model import Model, Point, Series
+from gbkfit_server.model import Model, Point, Unit
 from gbkfit_server.processes.arrays import Arrays
+from gbkfit_server.scene.axes import KMS
 from gbkfit_server.scene.placement import systemic_velocity
+from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
 from .context import RenderContext
-from .curves import MassScale, MassScaleInfo, curves_of, mass_scales_of
-from .extra import extra_unit, extra_values
-from .field import galaxy_centre, load_galaxy
+from .extra import ExtraOutput, extra_unit, outputs_of
+from .field import field_width, galaxy_centre, load_galaxy
 from .ideal import NoLight, evaluate_galaxy
-from .request import galaxy_title
 
 
 __all__ = [
-    'ExtraOutputInfo',
-    'GalaxyRender',
-    'GalaxyRenderInfo',
-    'GalaxyRenderRequest',
-    'component_maps'
+    'GalaxyMap',
+    'GalaxyMaps',
+    'GalaxyMapsRequest',
+    'MapOf',
+    'component_maps',
+    'draw_maps'
 ]
 
+
+type GalaxyQuantity = Literal[
+    'surface_brightness', 'velocity', 'velocity_x', 'velocity_y',
+    'dispersion']
 
 # The maps of each component, by the names of the extra outputs of its
 # plan (see Extras; the first of them it has): its light, after the
 # opacity that dims it, if any, its velocity on the line of sight and in
 # the plane of the sky (x, y), and its dispersion
-_MAPS = dict(
-    light=('obdata', 'bdata'),
-    velocity=('vdata',),
-    vx=('vxdata',),
-    vy=('vydata',),
-    dispersion=('ddata',))
+_MAPS: Mapping[GalaxyQuantity, tuple[str, ...]] = {
+    'surface_brightness': ('obdata', 'bdata'),
+    'velocity': ('vdata',),
+    'velocity_x': ('vxdata',),
+    'velocity_y': ('vydata',),
+    'dispersion': ('ddata',)}
 
 
-class ExtraOutputInfo(Model):
-    """An extra output of the evaluation of a galaxy, to ask for."""
-    name: str
-    ids: dict[str, str]
-    title: str
-    description: str
-    unit: str
-    ndim: int
-    """The number of its dimensions."""
+class GalaxyMapsRequest(GalaxyModel):
+    """A galaxy whose maps to draw."""
+    view: GalaxyView = 'sky'
+    size: int = Field(160, ge=16, le=512)
+    """The pixels across."""
+    field_width: float | None = Field(None, gt=0)
+    """arcsec; null: as wide as the galaxy."""
+    centre: Point | None = None
+    """That of the field, arcsec; null: that of the galaxy."""
 
 
-class GalaxyRenderInfo(Arrays):
-    """
-    A galaxy rendered: its maps by their names (ny, nx), and its curves
-    (see GalaxyRender).
-    """
-    step: float
-    """The size of the pixels; arcsec."""
+class GalaxyMap(Model):
+    """A map of a galaxy; NaN where there is no light."""
+    component: str | None
+    """null: all of them together."""
+    quantity: GalaxyQuantity
+    array: str
+    """Its name among the arrays; (ny, nx)."""
+    unit: Unit
+
+
+class GalaxyMaps(Arrays):
+    """The maps of a galaxy; none, of one that emits no light."""
+    maps: tuple[GalaxyMap, ...]
     size: int
     """The pixels across."""
+    pixel_scale: float
+    """arcsec"""
     centre: Point
-    """That of the maps on the sky; arcsec."""
-    vsys: float | None
-    """The systemic velocity; km/s, null without one."""
-    curves: dict[str, Series]
-    problems: tuple[str, ...]
-    """Those of the curves that could not be drawn."""
-    extras: tuple[ExtraOutputInfo, ...]
-    masses: tuple[MassScaleInfo, ...]
+    """That of the maps, arcsec."""
+    systemic_velocity: float | None
+    """km/s; null: it has none."""
+    extras: tuple[ExtraOutput, ...]
+    """What else its evaluation gives (see `/renders/galaxy-extra`)."""
 
 
-@dataclasses.dataclass
-class GalaxyRender:
-    """
-    A galaxy rendered: the size of its pixels (arcsec) and their number
-    across, the centre of its maps on the sky (x, y; arcsec, as the
-    model measures positions), its systemic velocity (km/s; None without
-    one), its maps by name (ny, nx; 'light',
-    'velocity', 'vx', 'vy' and 'dispersion' of all its components, and
-    '{component}/{map}' of each that has the map, by its name, or its
-    position if it has none, e.g. 'component0/light'; NaN where there is
-    no light; none, of a galaxy that emits no light), and its curves by
-    name ('radius', arcsec, and the functions of radii of the galaxy at
-    them, e.g. 'rotation_gas' and 'vcirc_halo'; see GalaxyFunctions; and
-    of each disk its speeds along each direction it has traits along,
-    'speed_gas:rad', and its dispersion along each direction if it is
-    not isotropic, 'dispersion_gas:tan'), with the problems of the
-    curves that could not be drawn; the extra outputs of the evaluation
-    (see gbkfit.model.Extras: of each, its name, ids, title,
-    description, unit and number of dimensions; see GalaxyExtraRequest);
-    and the scales of the components of its mass.
-    """
-    step: float
-    size: int
-    centre: tuple[float, float]
-    vsys: float | None
-    maps: dict[str, np.ndarray]
-    curves: dict[str, list[float | None]]
-    problems: list[str]
-    extras: list[dict[str, Any]]
-    masses: list[MassScale]
-
-
-class GalaxyRenderRequest(BaseModel):
-    """
-    A galaxy to render (see Renders.galaxy): the project of its piece,
-    its options (its files relative to the project), the values of its
-    parameters (numbers, or lists of them for vectors; the defaults for
-    those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
-    the pixels across, and the width and the centre of its field
-    (arcsec; x and y as the model measures them), if given (by default,
-    about the galaxy, and as wide as it); and what it is, for the
-    pages that show the renders that run long (e.g. the name of its
-    piece).
-    """
-    project: str
-    galaxy: dict[str, Any]
-    properties: dict[str, Any] = {}
-    view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
-    size: int = 160
-    field: float | None = None
-    centre: tuple[float, float] | None = None
-    label: str | None = None
+class MapOf(NamedTuple):
+    """What a map is of (see GalaxyMap)."""
+    component: str | None
+    quantity: GalaxyQuantity
 
     @property
-    def title(self) -> str:
-        return f"{galaxy_title(self.label)}, {self.view}"
-
-    def render(self, context: RenderContext) -> GalaxyRender:
-        """
-        Render the maps and the curves of the galaxy; of one that emits
-        no light (e.g. of mass alone), its curves.
-        """
-        try:
-            seen = evaluate_galaxy(
-                context, self.project, self.galaxy, self.properties,
-                self.view, self.size, self.field, self.centre)
-        except NoLight:
-            return self._unlit(context)
-        maps = component_maps(seen.galaxy, seen.extras)
-        context.tell('drawing the curves')
-        curves, problems = curves_of(seen.galaxy, seen.values, seen.radius)
-        listed = [
-            dict(name=x.name, ids=x.ids, title=x.title,
-                 description=x.description, unit=extra_unit(x.value),
-                 ndim=values.ndim)
-            for x in seen.extras
-            if (values := extra_values(x.value)) is not None]
-        return GalaxyRender(
-            seen.step, self.size, seen.centre,
-            systemic_velocity(seen.galaxy, seen.values),
-            maps, curves, problems, listed,
-            mass_scales_of(seen.galaxy, seen.values, seen.radius))
-
-    def _unlit(self, context: RenderContext) -> GalaxyRender:
-        """
-        Render a galaxy that emits no light (e.g. of mass alone, as the
-        rotation curve of a galaxy is fitted by): its curves, to its
-        largest radius (of the components it has, which only dim; else
-        to the reach of curves_of), and no maps.
-        """
-        galaxy, radius, step = load_galaxy(
-            context, self.project, self.galaxy, self.size)
-        with input_errors():
-            values = param_values(galaxy, self.properties)
-        context.tell('drawing the curves')
-        reach = radius if galaxy.components() else None
-        curves, problems = curves_of(galaxy, values, reach)
-        return GalaxyRender(
-            step, self.size, galaxy_centre(galaxy, values),
-            systemic_velocity(galaxy, values),
-            {}, curves, problems, [], mass_scales_of(galaxy, values, reach))
+    def array(self) -> str:
+        """Its name among the arrays."""
+        return self.quantity if self.component is None \
+            else f'{self.component}/{self.quantity}'
 
 
-def component_maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
+def draw_maps(
+        context: RenderContext, asked: GalaxyMapsRequest
+) -> tuple[GalaxyMaps, dict[str, np.ndarray]]:
+    """Draw the maps of a galaxy."""
+    try:
+        seen = evaluate_galaxy(
+            context, asked, asked.view, asked.size, asked.field_width,
+            asked.centre)
+    except NoLight:
+        return _unlit(context, asked), {}
+    maps = component_maps(seen.galaxy, seen.extras)
+    units = _light_units(seen.galaxy, seen.extras)
+    return GalaxyMaps(
+        maps=tuple(
+            GalaxyMap(
+                component=of.component, quantity=of.quantity,
+                array=of.array, unit=units[of.component]
+                if of.quantity == 'surface_brightness' else KMS)
+            for of in maps),
+        size=asked.size, pixel_scale=seen.step, centre=seen.centre,
+        systemic_velocity=systemic_velocity(seen.galaxy, seen.values),
+        extras=outputs_of(seen.extras)
+    ), {of.array: values for of, values in maps.items()}
+
+
+def _unlit(context: RenderContext, asked: GalaxyMapsRequest) -> GalaxyMaps:
+    """Return what is said of the maps of a galaxy without light."""
+    galaxy, radius = load_galaxy(context, asked.project, asked.content)
+    with input_errors():
+        values = param_values(galaxy, asked.values)
+    return GalaxyMaps(
+        maps=(), size=asked.size,
+        pixel_scale=(asked.field_width or field_width(radius)) / asked.size,
+        centre=asked.centre or galaxy_centre(galaxy, values),
+        systemic_velocity=systemic_velocity(galaxy, values), extras=())
+
+
+def component_maps(
+        galaxy: Galaxy, extras: Extras) -> dict[MapOf, np.ndarray]:
     """
     Return the maps of the components of a galaxy from the extra outputs
     of its ideal observations, and those of all of them: their total
@@ -188,46 +146,77 @@ def component_maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
     weighted by the light of those that have them; NaN where there is no
     light.
     """
-    maps: dict[str, np.ndarray] = {}
-    sums: dict[str, np.ndarray] = {}
+    maps: dict[MapOf, np.ndarray] = {}
+    sums: dict[GalaxyQuantity, np.ndarray] = {}
     weights = None
     total = None
     for i, component in enumerate(galaxy.components()):
         # The label of the component in the extras
         name = component.label(i)
-        own = {}
-        for key, names in _MAPS.items():
-            found = [x for extra in names for x in extras
-                     if x.name == extra and x.ids.get('component') == name]
-            if found:
-                own[key] = np.asarray(found[0].value.data, dtype=float)
-        if 'light' not in own:
+        own: dict[GalaxyQuantity, np.ndarray] = {
+            quantity: np.asarray(found.value.data, dtype=float)
+            for quantity in _MAPS
+            if (found := _found(extras, quantity, name)) is not None}
+        if 'surface_brightness' not in own:
             continue
-        light = own['light']
+        light = own['surface_brightness']
         if light.ndim == 3:
-            own = {key: _projected(value, light) if key != 'light'
-                   else value.sum(axis=0) for key, value in own.items()}
-            light = own['light']
+            own = {
+                quantity: _projected(value, light)
+                if quantity != 'surface_brightness' else value.sum(axis=0)
+                for quantity, value in own.items()}
+            light = own['surface_brightness']
         total = light if total is None else total + light
         dark = ~(np.abs(light) > 0)
-        for key, value in own.items():
-            maps[f'{name}/{key}'] = value if key == 'light' \
+        for quantity, value in own.items():
+            maps[MapOf(name, quantity)] = value \
+                if quantity == 'surface_brightness' \
                 else np.where(dark, np.nan, value)
         if 'velocity' in own:
             weight = np.abs(light)
             weights = weight if weights is None else weights + weight
-            for key in ('velocity', 'vx', 'vy', 'dispersion'):
-                if key in own:
-                    value = np.nan_to_num(own[key]) * weight
-                    sums[key] = value if key not in sums else sums[key] + value
+            for quantity, value in own.items():
+                if quantity == 'surface_brightness':
+                    continue
+                weighted = np.nan_to_num(value) * weight
+                sums[quantity] = weighted if quantity not in sums \
+                    else sums[quantity] + weighted
     if total is not None:
-        maps['light'] = total
+        maps[MapOf(None, 'surface_brightness')] = total
     if weights is not None:
         dark = ~(weights > 0)
-        for key, value in sums.items():
-            maps[key] = np.where(
+        for quantity, value in sums.items():
+            maps[MapOf(None, quantity)] = np.where(
                 dark, np.nan, value / np.where(dark, 1, weights))
     return maps
+
+
+def _light_units(galaxy: Galaxy, extras: Extras) -> dict[str | None, Unit]:
+    """
+    Return the unit of the light of each component of a galaxy, by its
+    label, and by None that of all of them: None, if they have several.
+    """
+    units: dict[str | None, Unit] = {
+        name: extra_unit(found.value)
+        for name in (
+            component.label(i)
+            for i, component in enumerate(galaxy.components()))
+        if (found := _found(extras, 'surface_brightness', name)) is not None}
+    several = set(units.values())
+    return units | {None: several.pop() if len(several) == 1 else None}
+
+
+def _found(
+        extras: Extras, quantity: GalaxyQuantity, component: str
+) -> Extra | None:
+    """
+    Return the extra output that is the map of a quantity of a
+    component, by its label; None if it has none.
+    """
+    return next((
+        extra for name in _MAPS[quantity] for extra in extras
+        if extra.name == name and extra.ids.get('component') == component),
+        None)
 
 
 def _projected(value: np.ndarray, light: np.ndarray) -> np.ndarray:

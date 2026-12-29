@@ -18,8 +18,9 @@ from gbkfit_server.api import create_app
 from gbkfit_server.describe.devices import find_devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
-from gbkfit_server.rendering.maps import GalaxyRenderRequest
+from gbkfit_server.rendering.maps import GalaxyMapsRequest, draw_maps
 from gbkfit_server.rendering.pool import RenderPool
+from gbkfit_server.rendering.request import RenderTask
 from gbkfit_server.rendering.subjects import SubjectRequest
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
@@ -53,10 +54,10 @@ SLOW_VALUES = dict(
     vpt_rt=3, vpt_vt=200, dpt_a=20)
 
 
-def maps_of(galaxy, values, label=None):
+def maps_of(galaxy, values, title=''):
     """The maps of a galaxy of the project 'study', to render."""
-    return GalaxyRenderRequest(
-        project='study', galaxy=galaxy, properties=values, label=label)
+    return RenderTask(title, draw_maps, GalaxyMapsRequest(
+        project='study', content=galaxy, values=values))
 
 
 def test_a_long_render_is_announced_and_can_be_stopped(root):
@@ -72,7 +73,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         async with RenderPool(
                 Workspace(root), events, size=1, moment=0.2) as pool:
             slow = asyncio.create_task(pool.render(
-                maps_of(SLOW, SLOW_VALUES, 'slow')))
+                maps_of(SLOW, SLOW_VALUES, 'galaxy slow, sky')))
             # Announced, and running: not waiting for its worker to
             # start
             await until(lambda: any(
@@ -86,7 +87,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
             # Its worker was stopped: another renders the next
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
-            assert 'light' in result.maps
+            assert 'surface_brightness' in result[1]
         listener.cancel()
         seen = [told for told in seen if told.id == render.id]
         assert (seen[0].state, seen[-1].state) == ('running', 'cancelled')
@@ -100,7 +101,7 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
         async with RenderPool(
                 Workspace(root), Events(), size=1, moment=60) as pool:
             slow = asyncio.create_task(pool.render(
-                maps_of(SLOW, SLOW_VALUES, 'slow')))
+                maps_of(SLOW, SLOW_VALUES, 'galaxy slow, sky')))
             await asyncio.sleep(0.5)
 
             async def gone():
@@ -122,7 +123,7 @@ def test_the_errors_of_a_render_are_its_own(root):
             # The worker goes on
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
-            assert 'light' in result.maps
+            assert 'surface_brightness' in result[1]
     asyncio.run(main())
 
 
@@ -130,8 +131,8 @@ def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
     async def main():
         async with RenderPool(Workspace(root), Events()) as pool:
             with pytest.raises(Failed, match='NoneType'):
-                await pool.render(GalaxyRenderRequest.model_construct(
-                    project=None, galaxy=DISK))
+                await pool.render(RenderTask(
+                    'broken', draw_maps, None))
     asyncio.run(main())
     assert 'Traceback' in caplog.text and 'NoneType' in caplog.text
 
@@ -139,8 +140,8 @@ def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
 def test_a_client_renders_and_stops_it(root, token):
     # Over HTTP, in the workers of a server as it is started
     def view(galaxy, values):
-        return client.post('/api/v1/views/galaxy', json=dict(
-            project='study', galaxy=galaxy, properties=values))
+        return client.post('/api/v1/renders/galaxy-maps', json=dict(
+            project='study', content=galaxy, values=values))
 
     server = Server(root, LocalExecutor())
     app = create_app(server, token, {})
@@ -155,7 +156,7 @@ def test_a_client_renders_and_stops_it(root, token):
             f'/api/v1/renders/{render.id}/stop').status_code == 204
         assert slow.result().status_code == 409
         response = view(DISK, DISK_VALUES)
-        assert 'light' in read_arrays(response)[1]
+        assert 'surface_brightness' in read_arrays(response)[1]
 
 
 @pytest.fixture
@@ -180,7 +181,7 @@ def test_the_maps_of_a_card_are_those_of_the_processor(
         root, card, on_processor):
     on_card = render_context(Workspace(root), card)
     maps, expected = (
-        maps_of(DISK, DISK_VALUES).render(context).maps
+        maps_of(DISK, DISK_VALUES).render(context)[1]
         for context in (on_card, on_processor))
     assert maps.keys() == expected.keys()
     for name, values in maps.items():
@@ -209,7 +210,7 @@ def test_a_worker_that_renders_nothing_is_ended(root):
                 disk = await pool.render(
                     maps_of(DISK, DISK_VALUES, 'disk'))
                 worker, = pool._workers
-                return worker, disk.maps['light']
+                return worker, disk[1]['surface_brightness']
             first, light = await render()
             await pool.release(60)
             assert not first.process.has_ended

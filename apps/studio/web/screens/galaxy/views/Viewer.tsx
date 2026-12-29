@@ -1,15 +1,22 @@
-// A map of a galaxy as it is built (see the server's /views/galaxy): its
+// A map of a galaxy as it is built: its
 // light, velocity or dispersion, of all its components or of one, as
 // seen, face-on (its motions in its plane as arrows) or edge-on. The map
 // is in a map panel (see MapPanel: as every map of the Studio), rendered at
 // about its size on the screen, about the galaxy; its light on the scale
 // of all the views (see light).
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
-import { useId, useMemo, useRef } from 'react';
+import { useId, useMemo } from 'react';
+import {
+  mapOf,
+  useGalaxyMaps,
+  type GalaxyPicture,
+  type GalaxyToDraw,
+} from '@/entities/galaxy/queries';
 import type { Options } from '@/entities/library/schema';
-import { useGalaxyRender, type GalaxyRender } from '@/shared/api/queries';
+import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
+import { useLast } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import { Marks } from '@/shared/map/Marks';
 import { useMapPixels } from '@/shared/map/pixels';
@@ -72,11 +79,8 @@ export function hasHeight(galaxy: Options): boolean {
 const SETTLE_MS = 350;
 
 interface RenderMapProps {
-  project: string;
-  // The options and the properties (for the render; see params.forRender)
-  // of the galaxy, as they settle
-  galaxy: Options;
-  properties: Record<string, unknown>;
+  // As it settles
+  galaxy: GalaxyToDraw;
   orientation: Orientation;
   quantity: Quantity;
   // The component shown alone, if any
@@ -91,9 +95,7 @@ interface RenderMapProps {
 
 // A render of the galaxy: its map, in a map panel, as large as its place
 export function RenderMap({
-  project,
   galaxy,
-  properties,
   orientation,
   quantity,
   isolated,
@@ -103,30 +105,28 @@ export function RenderMap({
 }: RenderMapProps) {
   const { ref: box, width, height } = useElementSize();
   const side = Math.max(120, Math.min(width, height - 40));
-  const key = JSON.stringify([galaxy, properties, orientation]);
+  const key = JSON.stringify([galaxy, orientation]);
   const [settledKey] = useDebouncedValue(key, SETTLE_MS);
   const size = renderSize(
     side || 400,
-    useMemo(() => hasDepth(galaxy), [galaxy]),
+    useMemo(() => hasDepth(galaxy.content), [galaxy.content]),
     settledKey !== key,
   );
-  const render = useGalaxyRender(project, galaxy, properties, orientation, size);
+  const render = useGalaxyMaps({ ...galaxy, view: orientation, size });
   // (the last render that worked stays while the galaxy has a problem)
-  const last = useRef<GalaxyRender | undefined>(undefined);
-  if (render.data) last.current = render.data;
-  const shown = render.data ?? last.current;
+  const shown = useLast(render.data);
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
   const arrows = orientation === 'face-on' && quantity === 'velocity';
   const what: Shown = arrows ? 'speed' : quantity;
   const map = useMemo(
-    () => (shown ? mapOf(shown, what, isolated, scale) : null),
+    () => (shown ? shownOf(shown, what, isolated, scale) : null),
     [shown, what, isolated, scale],
   );
   const unit = quantity === 'light' ? '' : 'km/s';
   const frame = useMemo(
-    () => (shown ? frameAbout(shown.centre, shown.step, [n, n]) : null),
+    () => (shown ? frameAbout(shown.centre, shown.pixel_scale, [n, n]) : null),
     [shown, n],
   );
   const look = useMapLook([n, n], frame, undefined, zoom);
@@ -147,7 +147,7 @@ export function RenderMap({
       label={`The ${quantity} of the galaxy`}
       fallback={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
     >
-      {arrows && shown && <Arrows render={shown} component={isolated} />}
+      {arrows && shown && <Arrows galaxy={shown} component={isolated} />}
       {map && !map.any && (
         <p
           className={styles.note}
@@ -172,21 +172,19 @@ function speedOf(
   return vx.map((x, i) => Math.hypot(x, vy[i]));
 }
 
-// The light of the components of a render that have a map (of one, if
-// given), summed
+// The light of the components of a galaxy that have a map of a quantity (of
+// one, if given), summed
 function lightOf(
-  render: GalaxyRender,
+  galaxy: GalaxyPicture,
   component: string | null,
-  map: string,
+  quantity: GalaxyQuantity,
 ): Float32Array | undefined {
-  if (component !== null) return render.maps[`${component}/light`];
-  const names = Object.keys(render.maps)
-    .filter((key) => key.endsWith(`/${map}`))
-    .map((key) => key.slice(0, -map.length - 1));
-  if (names.length === 0) return undefined;
-  const total = new Float32Array(render.size * render.size);
-  for (const name of names) {
-    const light = render.maps[`${name}/light`];
+  if (component !== null) return mapOf(galaxy, 'surface_brightness', component);
+  const having = galaxy.maps.filter((map) => map.quantity === quantity && map.component !== null);
+  if (having.length === 0) return undefined;
+  const total = new Float32Array(galaxy.size * galaxy.size);
+  for (const map of having) {
+    const light = mapOf(galaxy, 'surface_brightness', map.component);
     if (light) for (let i = 0; i < total.length; i++) total[i] += Math.abs(light[i]) || 0;
   }
   return total;
@@ -202,42 +200,45 @@ interface ShownMap {
   any: boolean;
 }
 
-// The map of a quantity of a render (of all its components or of one), its
+// The quantity of a map of the server that each shows (of the speed: its
+// parts along x and y are weighed as one)
+const QUANTITY_OF: Record<Shown, GalaxyQuantity> = {
+  light: 'surface_brightness',
+  velocity: 'velocity',
+  dispersion: 'dispersion',
+  speed: 'velocity_x',
+};
+
+// The map of a quantity of a galaxy (of all its components or of one), its
 // velocity and dispersion where there is light (above FAINTEST of its
 // peak), its light on a scale
-function mapOf(
-  render: GalaxyRender,
+function shownOf(
+  galaxy: GalaxyPicture,
   quantity: Shown,
   component: string | null,
   scale: Scale,
 ): ShownMap {
-  const prefix = component === null ? '' : `${component}/`;
-  const n = render.size * render.size;
+  const n = galaxy.size * galaxy.size;
   // (the speed in the plane of the sky, of its parts along x and y)
   const raw =
     quantity === 'speed'
-      ? speedOf(render.maps[`${prefix}vx`], render.maps[`${prefix}vy`])
-      : render.maps[`${prefix}${quantity}`];
-  // (the light that weighs a velocity or a dispersion: of the components
-  // that have it, as the server weighs them)
-  const light =
-    quantity === 'light'
-      ? render.maps[`${prefix}light`]
-      : lightOf(render, component, quantity === 'speed' ? 'vx' : quantity);
+      ? speedOf(mapOf(galaxy, 'velocity_x', component), mapOf(galaxy, 'velocity_y', component))
+      : mapOf(galaxy, QUANTITY_OF[quantity], component);
   if (!raw) {
     const empty = new Float32Array(n).fill(NaN);
     return { shown: empty, range: [0, 1], values: empty, bar: [0, 1], any: false };
   }
-  let values = raw;
-  if (quantity !== 'light' && light) {
-    const peak = extentOf(light)?.[1] ?? 0;
-    values = raw.map((v, i) => (light[i] > FAINTEST * peak ? v : NaN));
-  }
+  // (the light that weighs a velocity or a dispersion: of the components
+  // that have it, as the server weighs them)
+  const light =
+    quantity === 'light' ? undefined : lightOf(galaxy, component, QUANTITY_OF[quantity]);
+  const faintest = light ? FAINTEST * (extentOf(light)?.[1] ?? 0) : 0;
+  const values = light ? raw.map((v, i) => (light[i] > faintest ? v : NaN)) : raw;
   const range = extentOf(values);
   if (range === null) return { shown: values, range: [0, 1], values, bar: [0, 1], any: false };
   if (quantity === 'velocity') {
     // (diverging about the systemic velocity)
-    const middle = render.vsys ?? (range[0] + range[1]) / 2;
+    const middle = galaxy.systemic_velocity ?? (range[0] + range[1]) / 2;
     const half = Math.max(range[1] - middle, middle - range[0]);
     const bar = velocityRange([middle - half, middle + half]);
     return { shown: values, range: bar, values, bar, any: true };
@@ -252,18 +253,17 @@ function mapOf(
 
 // The motions in the plane of the sky (vx, vy) as arrows over the map,
 // where there is light; in the pixels of the window
-function Arrows({ render, component }: { render: GalaxyRender; component: string | null }) {
+function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: string | null }) {
   const [x0, x1, y0, y1] = useMapPixels().shown;
   // (the ids of its markers, its own: another view may show arrows too,
   // and a marker of a hidden one draws none)
   const marker = useId();
-  const prefix = component === null ? '' : `${component}/`;
-  const vx = render.maps[`${prefix}vx`];
-  const vy = render.maps[`${prefix}vy`];
-  const light = render.maps[`${prefix}light`];
+  const vx = mapOf(galaxy, 'velocity_x', component);
+  const vy = mapOf(galaxy, 'velocity_y', component);
+  const light = mapOf(galaxy, 'surface_brightness', component);
   const arrows = useMemo(() => {
     if (!vx || !vy || !light) return [];
-    const n = render.size;
+    const n = galaxy.size;
     const every = Math.max(2, (x1 - x0 + 1) / ARROWS_ACROSS);
     const faintest = FAINTEST * 4 * (extentOf(light)?.[1] ?? 0);
     let fastest = 0;
@@ -290,7 +290,7 @@ function Arrows({ render, component }: { render: GalaxyRender; component: string
       }
     }
     return result;
-  }, [vx, vy, light, render.size, x0, x1, y0, y1]);
+  }, [vx, vy, light, galaxy.size, x0, x1, y0, y1]);
   return (
     <Marks>
       <defs>

@@ -25,18 +25,18 @@ import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { coloursOf, type Part } from '@/entities/galaxy/colours';
 import { componentsOf } from '@/entities/galaxy/components';
 import { massCurves } from '@/entities/galaxy/curves';
-import { useEvaluation, useView } from '@/entities/evaluation/queries';
-import { useLibrary } from '@/entities/library/queries';
-import type { Options } from '@/entities/library/schema';
-import { preference, setPreference } from '@/shared/api/preferences';
-import type { ExtraOutputInfo } from '@/shared/api/contract';
 import {
   useGalaxyCurves,
   useGalaxyExtra,
-  RenderLabel,
+  useGalaxyMaps,
   useGalaxyVolume,
-  type GalaxyRender,
-} from '@/shared/api/queries';
+  type GalaxyPicture,
+  type GalaxyToDraw,
+} from '@/entities/galaxy/queries';
+import { useEvaluation, useView } from '@/entities/evaluation/queries';
+import { useLibrary } from '@/entities/library/queries';
+import { preference, setPreference } from '@/shared/api/preferences';
+import type { ExtraOutput, GalaxyCurves } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -87,9 +87,7 @@ type ViewKind =
 // library could make, while it has a problem), what sees it, its
 // components and their colours
 interface ViewsData {
-  project: string;
-  galaxy: Options | undefined;
-  properties: Record<string, unknown>;
+  galaxy: GalaxyToDraw | undefined;
   // Why there is no galaxy to draw, or (of problems) an earlier one
   why: 'empty' | 'problems' | 'waiting';
   components: Part[];
@@ -104,10 +102,12 @@ interface ViewsData {
   dusty: boolean;
   // Whether it is all in a plane: a line, seen edge-on
   flat: boolean;
-  // The render of the galaxy as seen, small: its curves, and the list of
-  // the extra outputs of its evaluation; and why there is none
-  render: GalaxyRender | undefined;
+  // Its curves, and why there are none
+  curves: GalaxyCurves | undefined;
   error: Error | null;
+  // The galaxy as seen, small: the whole field of its maps, and the extra
+  // outputs of its evaluation
+  seen: GalaxyPicture | undefined;
   // The scale of its light
   scale: Scale;
   // The part of the maps of an orientation shown
@@ -175,7 +175,7 @@ function panelId(): string {
 }
 
 // What the views ask for, by the first word of its key
-const DRAWN = new Set<unknown>(['view', 'evaluation', 'view-of']);
+const DRAWN = new Set<unknown>(['draft', 'evaluation', 'view-of']);
 
 const PRESETS = ['1', '2', '4'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -218,7 +218,7 @@ function applyPreset(api: DockviewApi, preset: Preset, flat: boolean, narrow: bo
 
 interface ViewsProps extends Omit<
   ViewsData,
-  'dusty' | 'flat' | 'render' | 'error' | 'scale' | 'zoomOf' | 'layoutKey'
+  'dusty' | 'flat' | 'curves' | 'error' | 'seen' | 'scale' | 'zoomOf' | 'layoutKey'
 > {
   onSeenBy: (observation: string | null) => void;
   // (all the components again, not one alone)
@@ -226,13 +226,15 @@ interface ViewsProps extends Omit<
 }
 
 export function Views(props: ViewsProps) {
-  const { project, galaxy, properties, seenBy, observations, isolated, why, onSeenBy, onShowAll } =
-    props;
-  const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
-  const { data: render, error } = useGalaxyCurves(project, galaxy, properties);
+  const { galaxy, observations, isolated, why, onSeenBy, onShowAll } = props;
+  const seenBy = props.seenBy !== null && observations.includes(props.seenBy) ? props.seenBy : null;
+  const { data: curves, error } = useGalaxyCurves(galaxy ?? null);
+  const { data: seen } = useGalaxyMaps(galaxy ? { ...galaxy, view: 'sky', size: 64 } : null);
   const types = useLibrary().data?.component_types;
-  const dusty = componentsOf(galaxy ?? {}).some((c) => types?.[String(c.type)]?.role === 'dust');
-  const flat = galaxy !== undefined && !hasHeight(galaxy);
+  const dusty = componentsOf(galaxy?.content ?? {}).some(
+    (c) => types?.[String(c.type)]?.role === 'dust',
+  );
+  const flat = galaxy !== undefined && !hasHeight(galaxy.content);
   const { ref: room, width } = useElementSize();
   const narrow = width > 0 && width < NARROW;
   const layoutKey = narrow ? NARROW_LAYOUT_KEY : LAYOUT_KEY;
@@ -255,11 +257,12 @@ export function Views(props: ViewsProps) {
   };
   const data: ViewsData = {
     ...props,
-    seenBy: seen,
+    seenBy,
     dusty,
     flat,
-    render,
+    curves,
     error,
+    seen,
     scale,
     zoomOf,
     layoutKey,
@@ -336,7 +339,7 @@ export function Views(props: ViewsProps) {
         <ToolBar
           end={
             <>
-              {render && <WholeField render={render} zoom={zoomOf('sky')} />}
+              {seen && <WholeField seen={seen} zoom={zoomOf('sky')} />}
               <ToolMenu
                 side="end"
                 label="How the light is drawn"
@@ -355,7 +358,7 @@ export function Views(props: ViewsProps) {
                 <span className={styles.name}>Seen by</span>
                 <Select
                   label="The observation that sees the galaxy"
-                  value={seen}
+                  value={seenBy}
                   options={[
                     { value: null, label: 'No observation' },
                     ...observations.map((name) => ({ value: name, label: name })),
@@ -425,14 +428,14 @@ export function Views(props: ViewsProps) {
 }
 
 // The field of the maps of the views, as those of every viewer (see
-// MapField), of the whole of them (that of the render given)
-function WholeField({ render, zoom: kept }: { render: GalaxyRender; zoom: KeptZoom }) {
+// MapField), of the whole of them (that of the galaxy as seen)
+function WholeField({ seen, zoom: kept }: { seen: GalaxyPicture; zoom: KeptZoom }) {
   const zoom = useZoom(PIXELS, PIXELS, 1, kept);
   return (
     <MapField
       look={{
         zoom,
-        frame: frameAbout(render.centre, (render.step * render.size) / PIXELS, [PIXELS, PIXELS]),
+        frame: frameAbout(seen.centre, (seen.pixel_scale * seen.size) / PIXELS, [PIXELS, PIXELS]),
       }}
     />
   );
@@ -513,7 +516,7 @@ function viewEntries(
       onClick: () => isCurrent || choose(kind),
     };
   };
-  const extras = (data.render?.extras ?? []).filter((x) => x.ndim >= 1 && x.ndim <= 3);
+  const extras = (data.seen?.extras ?? []).filter((x) => x.ndim >= 1 && x.ndim <= 3);
   return [
     { section: data.seenBy ? `Through ${data.seenBy}` : 'Through an observation' },
     entry(
@@ -566,7 +569,7 @@ function viewEntries(
 }
 
 // An extra output by its title and what it is of (e.g. its component)
-function extraLabel(extra: ExtraOutputInfo): string {
+function extraLabel(extra: ExtraOutput): string {
   const of = extra.ids.component ?? (extra.name.startsWith('total_') ? 'all' : null);
   return of ? `${extra.title} · ${of}` : extra.title;
 }
@@ -687,32 +690,29 @@ function ViewBody(props: IDockviewPanelProps<{ view: ViewKind }>) {
   );
 }
 
-function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; galaxy: Options }) {
+function ViewContent({
+  kind,
+  data,
+  galaxy,
+}: {
+  kind: ViewKind;
+  data: ViewsData;
+  galaxy: GalaxyToDraw;
+}) {
   const colours = coloursOf(data.components);
   const massColours = coloursOf(data.mass);
   // (a galaxy without components, of mass alone, emits no light: its
   // curves only)
-  if (componentsOf(galaxy).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass')
+  if (componentsOf(galaxy.content).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass')
     return <Empty>No components, no light</Empty>;
   switch (kind.kind) {
     case 'seen':
-      return (
-        data.seenBy && (
-          <SeenView
-            project={data.project}
-            galaxy={galaxy}
-            properties={data.properties}
-            observation={data.seenBy}
-          />
-        )
-      );
+      return data.seenBy && <SeenView galaxy={galaxy} observation={data.seenBy} />;
     case 'map':
       if (kind.orientation === 'edge-on' && data.flat) return <Empty>{FLAT}</Empty>;
       return (
         <RenderMap
-          project={data.project}
           galaxy={galaxy}
-          properties={data.properties}
           orientation={kind.orientation}
           quantity={kind.quantity}
           isolated={data.isolated}
@@ -725,9 +725,9 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
       if (data.error) return <ViewError message={data.error.message} />;
       return (
         <Profiles
-          render={data.render}
+          drawn={data.curves}
           quantity={kind.quantity}
-          options={galaxy}
+          options={galaxy.content}
           colours={colours}
           massColours={massColours}
           rings={data.rings}
@@ -735,10 +735,10 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
       );
     case 'mass':
       if (data.error) return <ViewError message={data.error.message} />;
-      return data.render ? (
+      return data.curves ? (
         <CurvePlot
-          curves={massCurves(data.render, colours, massColours)}
-          radius={data.render.curves.radius ?? []}
+          curves={massCurves(data.curves.curves, colours, massColours)}
+          radius={data.curves.radii}
           rings={data.rings}
           unit="km/s"
           empty="No mass"
@@ -749,7 +749,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
     case 'slices':
       return <SlicesView data={data} galaxy={galaxy} />;
     case '3d':
-      return <Volume3DView data={data} galaxy={galaxy} />;
+      return <Volume3DView galaxy={galaxy} />;
     case 'pv':
       return <PVView data={data} galaxy={galaxy} axis={kind.axis} />;
     case 'extra':
@@ -769,18 +769,10 @@ function PVView({
   axis,
 }: {
   data: ViewsData;
-  galaxy: Options;
+  galaxy: GalaxyToDraw;
   axis: 'major' | 'minor';
 }) {
-  const cube = useEvaluation({
-    kind: 'galaxy',
-    project: data.project,
-    content: galaxy,
-    values: data.properties,
-    title: useContext(RenderLabel),
-    view: 'sky',
-    size: 128,
-  });
+  const cube = useEvaluation({ kind: 'galaxy', ...galaxy, view: 'sky', size: 128 });
   const pv = useView(cube.data ?? null, {
     view: 'pv',
     item: null,
@@ -803,22 +795,25 @@ function PVView({
 
 const ORIGIN: [number, number] = [0, 0];
 
-function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {
-  const volume = useGalaxyVolume(data.project, galaxy, data.properties, 96);
+// The voxels across the light in 3d
+const VOXELS = 96;
+
+function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: GalaxyToDraw }) {
+  const volume = useGalaxyVolume({ ...galaxy, size: VOXELS });
   return (
     <Slices
       volume={volume.data}
       error={volume.error}
       scale={data.scale}
       zoom={data.zoomOf('face-on')}
-      centre={data.render?.centre ?? ORIGIN}
+      centre={data.seen?.centre ?? ORIGIN}
       kpcPerArcsec={data.kpcPerArcsec}
     />
   );
 }
 
-function Volume3DView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {
-  const volume = useGalaxyVolume(data.project, galaxy, data.properties, 96);
+function Volume3DView({ galaxy }: { galaxy: GalaxyToDraw }) {
+  const volume = useGalaxyVolume({ ...galaxy, size: VOXELS });
   return <VolumeView volume={volume.data} error={volume.error} />;
 }
 
@@ -830,10 +825,11 @@ function ExtraView({
   extra,
 }: {
   data: ViewsData;
-  galaxy: Options;
+  galaxy: GalaxyToDraw;
   extra: { name: string; ids: Record<string, string> };
 }) {
-  const rendered = useGalaxyExtra(data.project, galaxy, data.properties, extra, 'sky', 128);
+  const { name, ids } = extra;
+  const rendered = useGalaxyExtra({ ...galaxy, name, ids, view: 'sky', size: 128 });
   const shown = useMemo(() => {
     const e = rendered.data;
     if (!e) return null;
@@ -855,8 +851,8 @@ function ExtraView({
       nx,
       ny,
       range: [low, high === low ? low + 1 : high] as [number, number],
-      unit: unitText(e.unit),
-      frame: frameAbout(e.centre, e.step, [nx, ny]),
+      unit: unitText(e.output.unit),
+      frame: frameAbout(e.centre, e.pixel_scale, [nx, ny]),
     };
   }, [rendered.data]);
   if (rendered.error) return <ViewError message={rendered.error.message} />;
@@ -867,25 +863,20 @@ function ExtraView({
         curves={[
           {
             name: 'extra',
-            label: rendered.data?.title ?? '',
+            label: rendered.data?.output.title ?? '',
             colour: 'accent',
             values: shown.values,
           },
         ]}
         radius={shown.values.map((_, i) => i)}
-        unit={unitText(rendered.data?.unit)}
+        unit={unitText(rendered.data?.output.unit)}
         empty="No values"
         across={ELEMENTS}
       />
     );
   }
   return (
-    <ExtraMap
-      map={shown}
-      name={extra.name}
-      title={rendered.data?.title ?? extra.name}
-      data={data}
-    />
+    <ExtraMap map={shown} name={name} title={rendered.data?.output.title ?? name} data={data} />
   );
 }
 

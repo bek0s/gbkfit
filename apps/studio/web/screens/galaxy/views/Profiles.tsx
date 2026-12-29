@@ -10,9 +10,9 @@
 // disk along its radius, of a cone from its apex, of a spheroid from its
 // axis.
 import { componentName, componentsOf } from '@/entities/galaxy/components';
-import { motionsOf, parseCurve } from '@/entities/galaxy/curves';
+import { circularSpeeds, curvesOf, drawnAs, motionsOf } from '@/entities/galaxy/curves';
 import type { Options } from '@/entities/library/schema';
-import type { GalaxyRender } from '@/shared/api/queries';
+import type { GalaxyCurves, Curve as RadialCurve } from '@/shared/api/contract';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import type { Curve } from '@/shared/plot/curves';
 
@@ -26,14 +26,14 @@ export const PROFILE_QUANTITIES: { value: ProfileQuantity; label: string }[] = [
 ];
 
 export function Profiles({
-  render,
+  drawn,
   quantity,
   options,
   colours,
   massColours,
   rings,
 }: {
-  render: GalaxyRender | undefined;
+  drawn: GalaxyCurves | undefined;
   quantity: ProfileQuantity;
   options: Options;
   // The colour of each component and of each part of the mass, by name,
@@ -44,80 +44,71 @@ export function Profiles({
 }) {
   const components = componentsOf(options);
   // (one component without a name: its curves are named after none)
-  const nameOf = (suffix: string) =>
-    suffix || (components.length ? componentName(components[0], 0) : 'component');
-  const colourOf = (suffix: string) => colours.get(nameOf(suffix)) ?? 'fg2';
+  const nameOf = ({ component }: RadialCurve) =>
+    component ?? (components.length ? componentName(components[0], 0) : 'component');
+  const colourOf = (curve: RadialCurve) => colours.get(nameOf(curve)) ?? 'fg2';
   const curves: Curve[] = [];
-  const all = render?.curves ?? {};
+  const all = drawn?.curves ?? [];
   let unit = 'km/s';
   if (quantity === 'speed' || quantity === 'dispersion') {
     // (the circular speeds under the others: a component that the mass
     // moves turns at them)
     if (quantity === 'speed') {
-      if (all.vcirc)
+      const { total, parts } = circularSpeeds(all);
+      if (total)
         curves.push({
-          name: 'vcirc',
+          ...drawnAs(total),
           label: 'circular speed of the mass',
           colour: 'fg',
-          values: all.vcirc,
           width: 2.4,
         });
-      for (const name of Object.keys(all).filter((n) => n.startsWith('vcirc_'))) {
+      for (const curve of parts) {
+        const component = curve.component ?? '';
         curves.push({
-          name,
-          label: `mass of ${name.slice(6)}`,
-          colour: massColours.get(name.slice(6)) ?? 'muted',
-          values: all[name],
+          ...drawnAs(curve),
+          label: `mass of ${component}`,
+          colour: massColours.get(component) ?? 'muted',
           dash: '8 3 2 3',
           width: 1.2,
         });
       }
     }
-    for (const { name, component, word, dash } of motionsOf(all, quantity)) {
+    for (const { curve, word, dash } of motionsOf(all, quantity)) {
       curves.push({
-        name,
-        label: `${nameOf(component)} · ${word}`,
-        group: nameOf(component),
+        ...drawnAs(curve),
+        label: `${nameOf(curve)} · ${word}`,
+        group: nameOf(curve),
         meaning: word,
-        colour: colourOf(component),
-        values: all[name],
+        colour: colourOf(curve),
         dash,
       });
     }
   } else if (quantity === 'density') {
     // (each relative to its peak)
     unit = 'relative to its peak';
-    for (const name of Object.keys(all)) {
-      const parsed = parseCurve(name, 'density');
-      if (parsed === null) continue;
-      const peak = Math.max(
-        0,
-        ...all[name].filter((v): v is number => v !== null && Number.isFinite(v)),
-      );
+    for (const curve of curvesOf(all, 'density')) {
+      const peak = Math.max(0, ...curve.values.filter((v) => v !== null));
       if (peak <= 0) continue;
       curves.push({
-        name,
-        label: nameOf(parsed.component),
-        group: nameOf(parsed.component),
-        colour: colourOf(parsed.component),
-        values: all[name].map((v) => (v === null ? null : v / peak)),
+        ...drawnAs(curve),
+        label: nameOf(curve),
+        group: nameOf(curve),
+        colour: colourOf(curve),
+        values: curve.values.map((v) => (v === null ? null : v / peak)),
       });
     }
   } else {
     // (the position angle, and the inclination dashed, of each component)
     unit = '°';
-    for (const name of Object.keys(all)) {
-      const parsed = parseCurve(name, 'orientation');
-      if (parsed === null) continue;
-      const incl = parsed.direction === 'incl';
+    for (const curve of curvesOf(all, 'orientation')) {
+      const incl = curve.direction === 'incl';
       const meaning = incl ? 'inclination' : 'position angle';
       curves.push({
-        name,
-        label: `${nameOf(parsed.component)} · ${meaning}`,
-        group: nameOf(parsed.component),
+        ...drawnAs(curve),
+        label: `${nameOf(curve)} · ${meaning}`,
+        group: nameOf(curve),
         meaning,
-        colour: colourOf(parsed.component),
-        values: all[name],
+        colour: colourOf(curve),
         dash: incl ? '5 3' : undefined,
       });
     }
@@ -131,10 +122,10 @@ export function Profiles({
   return (
     <CurvePlot
       curves={curves}
-      radius={all.radius ?? []}
+      radius={drawn?.radii ?? []}
       rings={rings}
       unit={unit}
-      empty={render ? empty[quantity] : 'Rendering…'}
+      empty={drawn ? empty[quantity] : 'Rendering…'}
       isLog={quantity === 'density'}
     />
   );

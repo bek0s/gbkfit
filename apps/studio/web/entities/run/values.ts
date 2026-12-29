@@ -1,7 +1,6 @@
 // The values of the results of runs as rows: of a run so far, and of several
 // runs side by side, each row the same quantity in all of them.
-import type { MassScale } from '@/entities/galaxy/massScales';
-import type { FittedElement, ResultValue } from '@/shared/api/contract';
+import type { FittedElement, MassScale, ResultValue } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import type { Ends } from './result';
 
@@ -89,18 +88,13 @@ export function massValuesOf({
     .map((scale) => ({
       name: `${label.slice(0, -scale.component.length)}${scale.name}`,
       title: null,
-      radius: scale.within,
+      radius: scale.radius,
       unit: scale.unit,
       value: scale.value,
-      error: endsOf(scale),
+      error: scale.error,
       limits: null,
       state: 'derived',
     }));
-}
-
-/** The error of a scale of a mass (null: it has none). */
-export function endsOf({ below, above }: MassScale): Ends | null {
-  return below === null || above === null ? null : { below, above };
 }
 
 /**

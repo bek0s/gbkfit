@@ -210,6 +210,31 @@ export function useRunLight(run: AnyRun, observations: number, isReady: boolean)
   });
 }
 
+/**
+ * The curves of a galaxy of a run (by its index) at its best fit, with their bands,
+ * and the scales of its mass (null: of no run).
+ */
+const curvesQuery = (run: AnyRun | null, galaxy: number) => {
+  const { queryKey, enabled } = ofRun(run, 'curves');
+  return queryOptions({
+    queryKey: [...queryKey, galaxy],
+    enabled,
+    retry: false,
+    queryFn: ({ signal }) =>
+      call('get', '/runs/{run}/curves', { path: { run: run!.run }, query: { galaxy }, signal }),
+  });
+};
+
+/** Those of a galaxy of each of several runs, in their order. */
+export const useRunCurves = (runs: AnyRun[], galaxy = 0) =>
+  useQueries({ queries: runs.map((run) => curvesQuery(run, galaxy)) });
+
+/** Those of each of so many galaxies of a run. */
+export const useCurvesOfGalaxies = (run: AnyRun | null, count: number) =>
+  useQueries({
+    queries: Array.from({ length: count }, (_, galaxy) => curvesQuery(run, galaxy)),
+  });
+
 /** How often the log of a run that goes is read (ms). */
 const LOG_EVERY = 3000;
 

@@ -11,14 +11,17 @@ import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
-import { useGalaxyValuesDescription } from '@/entities/galaxy/queries';
+import {
+  useGalaxyCurves,
+  useGalaxyValuesDescription,
+  type GalaxyToDraw,
+} from '@/entities/galaxy/queries';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { RenderLabel, useGalaxyCurves } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
@@ -36,15 +39,6 @@ import { Views } from './views/Views';
 const MARGIN = 1.15;
 
 export function GalaxyScreen({ name }: { name: string }) {
-  // (its renders are of it, in the Activity drawer)
-  return (
-    <RenderLabel.Provider value={name}>
-      <GalaxyPage name={name} />
-    </RenderLabel.Provider>
-  );
-}
-
-function GalaxyPage({ name }: { name: string }) {
   const project = useProjectPath();
   // (what sees it, remembered for it; the observations of the project)
   const [seenBy, setSeenBy] = useRemembered<string | null>(
@@ -79,9 +73,13 @@ function GalaxyPage({ name }: { name: string }) {
     [drawn],
   );
   // (what the picture shows; and the scales of its mass, at its values)
-  const pictured =
+  const content =
     drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
-  const masses = useGalaxyCurves(project, pictured, drawnProperties).data?.masses ?? [];
+  const pictured = useMemo<GalaxyToDraw | undefined>(
+    () => content && { project, content, values: drawnProperties, title: name },
+    [project, content, drawnProperties, name],
+  );
+  const masses = useGalaxyCurves(pictured ?? null).data?.mass_scales ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -139,13 +137,11 @@ function GalaxyPage({ name }: { name: string }) {
             }
             picture={
               <Views
-                project={project}
                 seenBy={seenBy}
                 onSeenBy={setSeenBy}
                 observations={observations}
                 galaxy={pictured}
                 why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
-                properties={drawnProperties}
                 components={drawnParts.components}
                 mass={drawnParts.mass}
                 isolated={isolated}

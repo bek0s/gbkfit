@@ -11,9 +11,9 @@ import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
 import { progressText } from '@/entities/run/progress';
+import { useCurvesOfGalaxies } from '@/entities/run/queries';
 import { massValuesOf, valuesSoFar, type TabledValue } from '@/entities/run/values';
 import type { ResultValue } from '@/shared/api/contract';
-import { useCurvesOfGalaxies } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
@@ -39,11 +39,11 @@ export function useRunResult(run: FitRun | null): RunResult {
   const recipe = run?.recipe ?? null;
   const galaxies = recipe ? inPlace(recipe, 'galaxies') : [];
   const curves = useCurvesOfGalaxies(
-    run?.entry.run ?? '',
+    run?.entry ?? null,
     run?.result && run.bestFit ? galaxies.length : 0,
   );
   const masses = curves.flatMap(({ data }, i) => {
-    const scales = data?.masses ?? [];
+    const scales = data?.mass_scales ?? [];
     const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
     return [...new Set(scales.map((scale) => scale.component))].map((component) => ({
       label: `${galaxy}${component}`,

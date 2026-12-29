@@ -1,11 +1,11 @@
-// The light of a galaxy in 3d (see the server's /views/galaxy-volume),
+// The light of a galaxy in 3d (see useGalaxyVolume),
 // face-on so that z is along its axis: as slices along z (its plane, and
 // two heights above it), each a map of the light at that height (see
 // MapPanel) on one range of colours, so that the light falling off with
 // height shows; and as a volume to turn (see Volume3D, loaded only as it is
 // shown).
 import { lazy, Suspense, useMemo } from 'react';
-import type { GalaxyVolume } from '@/shared/api/queries';
+import type { GalaxyVolume } from '@/entities/galaxy/queries';
 import { significant } from '@/shared/lib/format';
 import { frameAbout, lengthText } from '@/shared/lib/sky';
 import type { Scale } from '@/shared/map/scale';
@@ -70,7 +70,7 @@ function SlicesOf({
   kpcPerArcsec,
 }: SlicesProps & { volume: GalaxyVolume }) {
   const [nz, ny, nx] = volume.shape;
-  const zero = Math.round(Math.min(Math.max(volume.zero, 0), nz - 1));
+  const zero = Math.round(Math.min(Math.max(volume.plane, 0), nz - 1));
   const { slices, light } = useMemo(() => {
     const planeAt = (z: number) => volume.values.subarray(z * nx * ny, (z + 1) * nx * ny);
     const totals = Array.from({ length: nz }, (_, z) =>
@@ -91,12 +91,12 @@ function SlicesOf({
     };
   }, [volume, scale, zero, nx, ny, nz]);
   const frame = useMemo(
-    () => frameAbout(centre, volume.step, [nx, ny]),
-    [centre, volume.step, nx, ny],
+    () => frameAbout(centre, volume.pixel_scale, [nx, ny]),
+    [centre, volume.pixel_scale, nx, ny],
   );
   const look = useMapLook([ny, nx], frame, undefined, zoom);
   const heightText = (z: number) => {
-    const height = (z - zero) * volume.depthStep;
+    const height = (z - zero) * volume.depth_scale;
     return z === zero
       ? '0'
       : kpcPerArcsec === null

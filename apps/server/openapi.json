@@ -2191,6 +2191,162 @@
         }
       }
     },
+    "/renders/galaxy-curves": {
+      "post": {
+        "summary": "Render Galaxy Curves",
+        "description": "Draw the curves of a galaxy along its radius (e.g. the rotation of\nits disks and the circular velocity of its mass), with the scales of\nits mass.",
+        "operationId": "render_galaxy_curves",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyCurves"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/galaxy-extra": {
+      "post": {
+        "summary": "Render Galaxy Extra",
+        "description": "Draw an extra output of a galaxy, one of those that its maps come\nwith.",
+        "operationId": "render_galaxy_extra",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyExtraRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyExtra"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/galaxy-maps": {
+      "post": {
+        "summary": "Render Galaxy Maps",
+        "description": "Draw the maps of a galaxy, through an ideal observation: the light,\nthe velocities and the dispersion of each of its components and of\nall of them.",
+        "operationId": "render_galaxy_maps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyMapsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyMaps"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/galaxy-volume": {
+      "post": {
+        "summary": "Render Galaxy Volume",
+        "description": "Draw the light of a galaxy in 3d, face-on.",
+        "operationId": "render_galaxy_volume",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyVolumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyVolume"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/renders/lens": {
       "post": {
         "summary": "Render Lens",
@@ -2330,6 +2486,45 @@
               "application/vnd.gbkfit.arrays": {
                 "schema": {
                   "$ref": "#/components/schemas/Regions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/setup-curves": {
+      "post": {
+        "summary": "Render Setup Curves",
+        "description": "Draw the curves of a galaxy of a setup, as it is saved or as it is\nedited, at the starts of its parameters.",
+        "operationId": "render_setup_curves",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupCurvesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitCurves"
                 }
               }
             }
@@ -2514,6 +2709,69 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run}/curves": {
+      "get": {
+        "summary": "Run Curves",
+        "description": "Return the curves of a galaxy of a run at its best fit, with their\nbands over no more than so many samples of its parameters, if it has\nany, and the scales of its mass with their errors.",
+        "operationId": "run_curves",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "galaxy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Galaxy"
+            }
+          },
+          {
+            "name": "samples",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Samples"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitCurves"
+                }
+              }
+            }
           },
           "default": {
             "description": "Why it was not done",
@@ -2955,201 +3213,6 @@
           }
         }
       }
-    },
-    "/views/galaxy": {
-      "post": {
-        "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): its maps ('light',\n'velocity', 'vx', 'vy', 'dispersion' and '{component}/{map}'; NaN\nwhere there is no light), and its curves (by name, with 'radius';\nnull where not defined). The render is cancelled if the client goes\naway (see RenderPool).",
-        "operationId": "view_galaxy",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GalaxyRenderRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/GalaxyRenderInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/galaxy-extra": {
-      "post": {
-        "summary": "View Galaxy Extra",
-        "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra). The render is cancelled if the client goes away\n(see RenderPool).",
-        "operationId": "view_galaxy_extra",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GalaxyExtraRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/GalaxyExtraInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/galaxy-volume": {
-      "post": {
-        "summary": "View Galaxy Volume",
-        "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume).\nThe render is cancelled if the client goes away (see RenderPool).",
-        "operationId": "view_galaxy_volume",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GalaxyVolumeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/vnd.gbkfit.arrays": {
-                "schema": {
-                  "$ref": "#/components/schemas/GalaxyVolumeInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/run-curves": {
-      "post": {
-        "summary": "View Run Curves",
-        "description": "Return the curves of a galaxy of a run at its best fit, and their\nbands of the samples of its parameters, if it has any\n(see Renders.run_curves). The render is cancelled if the client goes\naway (see RenderPool).",
-        "operationId": "view_run_curves",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RunCurvesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FitCurvesInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/setup-curves": {
-      "post": {
-        "summary": "View Setup Curves",
-        "description": "Return the curves of a galaxy of a setup of a project of the given\noptions at the starts of its parameters (see Renders.setup_curves).\nThe render is cancelled if the client goes away (see RenderPool).",
-        "operationId": "view_setup_curves",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupCurvesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FitCurvesInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -3534,6 +3597,80 @@
         ],
         "title": "ComponentType",
         "description": "A type of component: its role and its shape, the two halves of its\ntype (e.g. 'line' and 'thick_disk'), its parts, and the traits it\ntakes."
+      },
+      "Curve": {
+        "properties": {
+          "family": {
+            "type": "string",
+            "title": "Family",
+            "description": "That of the library: 'rotation', 'vcirc', 'speed', ..."
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component",
+            "description": "The component, of the light or of the mass, that it is of; null: the\nwhole galaxy, or its one component without a name."
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Of a speed or a dispersion (e.g. 'rad'), or which angle of an\norientation ('posa' or 'incl'); null: it has none."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Series",
+            "description": "At each of the radii."
+          },
+          "p16": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Series"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The 16th percentile over the samples of a fit; null: it has none."
+          },
+          "p84": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Series"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "family",
+          "component",
+          "direction",
+          "unit",
+          "values",
+          "p16",
+          "p84"
+        ],
+        "title": "Curve",
+        "description": "A function of the radius."
       },
       "DataArray": {
         "properties": {
@@ -4635,7 +4772,7 @@
         "title": "ExportFile",
         "description": "A file that a recipe names."
       },
-      "ExtraOutputInfo": {
+      "ExtraOutput": {
         "properties": {
           "name": {
             "type": "string",
@@ -4646,7 +4783,8 @@
               "type": "string"
             },
             "type": "object",
-            "title": "Ids"
+            "title": "Ids",
+            "description": "What it is of, by the kind of each: e.g. its component."
           },
           "title": {
             "type": "string",
@@ -4657,8 +4795,7 @@
             "title": "Description"
           },
           "unit": {
-            "type": "string",
-            "title": "Unit"
+            "$ref": "#/components/schemas/Unit"
           },
           "ndim": {
             "type": "integer",
@@ -4676,8 +4813,8 @@
           "unit",
           "ndim"
         ],
-        "title": "ExtraOutputInfo",
-        "description": "An extra output of the evaluation of a galaxy, to ask for."
+        "title": "ExtraOutput",
+        "description": "An extra output of the evaluation of a galaxy."
       },
       "FileAxis": {
         "properties": {
@@ -4734,89 +4871,55 @@
         "title": "FileEntry",
         "description": "A file in a folder."
       },
-      "FitCurvesInfo": {
+      "FitCurves": {
         "properties": {
-          "curves": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Curves"
-          },
-          "low": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Low"
-          },
-          "high": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "High"
-          },
-          "nsamples": {
-            "type": "integer",
-            "title": "Nsamples"
-          },
           "problems": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Problem"
             },
             "type": "array",
             "title": "Problems"
           },
-          "masses": {
+          "radii": {
             "items": {
-              "$ref": "#/components/schemas/MassScaleInfo"
+              "type": "number"
             },
             "type": "array",
-            "title": "Masses"
+            "title": "Radii",
+            "description": "arcsec"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/Curve"
+            },
+            "type": "array",
+            "title": "Curves"
+          },
+          "mass_scales": {
+            "items": {
+              "$ref": "#/components/schemas/MassScale"
+            },
+            "type": "array",
+            "title": "Mass Scales",
+            "description": "In the order of the components of the mass."
+          },
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples",
+            "description": "The samples that the bands are of; 0: there are no bands."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "curves",
-          "low",
-          "high",
-          "nsamples",
           "problems",
-          "masses"
+          "radii",
+          "curves",
+          "mass_scales",
+          "nsamples"
         ],
-        "title": "FitCurvesInfo",
-        "description": "The curves of a galaxy of a fit, of a run at its best fit or of a\nsetup at its starts (see FitCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples of the\nparameters of the run (none without any); the problems of the curves\nthat failed; and the scales of the components of its mass."
+        "title": "FitCurves",
+        "description": "The curves of a galaxy of a fit, with their bands."
       },
       "FitError": {
         "properties": {
@@ -5655,6 +5758,50 @@
         "title": "GalaxyAlone",
         "description": "The ideal cube of the lines of a galaxy, about it."
       },
+      "GalaxyCurves": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "radii": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Radii",
+            "description": "arcsec"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/Curve"
+            },
+            "type": "array",
+            "title": "Curves"
+          },
+          "mass_scales": {
+            "items": {
+              "$ref": "#/components/schemas/MassScale"
+            },
+            "type": "array",
+            "title": "Mass Scales",
+            "description": "In the order of the components of the mass."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "radii",
+          "curves",
+          "mass_scales"
+        ],
+        "title": "GalaxyCurves",
+        "description": "The curves of a galaxy; its problems are those not drawn."
+      },
       "GalaxyDescription": {
         "properties": {
           "problems": {
@@ -5741,7 +5888,7 @@
         "title": "GalaxyDraft",
         "description": "A galaxy of a project."
       },
-      "GalaxyExtraInfo": {
+      "GalaxyExtra": {
         "properties": {
           "dtype": {
             "type": "string",
@@ -5758,35 +5905,15 @@
             "title": "Arrays",
             "default": []
           },
-          "name": {
-            "type": "string",
-            "title": "Name"
+          "output": {
+            "$ref": "#/components/schemas/ExtraOutput"
           },
-          "ids": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Ids"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          },
-          "step": {
+          "pixel_scale": {
             "type": "number",
-            "title": "Step",
-            "description": "The size of its pixels across; arcsec."
+            "title": "Pixel Scale",
+            "description": "arcsec"
           },
-          "depth_step": {
+          "depth_scale": {
             "anyOf": [
               {
                 "type": "number"
@@ -5795,12 +5922,12 @@
                 "type": "null"
               }
             ],
-            "title": "Depth Step",
-            "description": "Their size along its depth; arcsec, null without one."
+            "title": "Depth Scale",
+            "description": "The size of the pixels along the depth, arcsec; null: a map."
           },
           "centre": {
             "$ref": "#/components/schemas/Point",
-            "description": "That of its maps on the sky; arcsec."
+            "description": "That of its maps, arcsec."
           }
         },
         "additionalProperties": false,
@@ -5808,17 +5935,13 @@
         "required": [
           "dtype",
           "arrays",
-          "name",
-          "ids",
-          "title",
-          "description",
-          "unit",
-          "step",
-          "depth_step",
+          "output",
+          "pixel_scale",
+          "depth_scale",
           "centre"
         ],
-        "title": "GalaxyExtraInfo",
-        "description": "An extra output of the evaluation of a galaxy: the array of its\nname, with its values."
+        "title": "GalaxyExtra",
+        "description": "An extra output of a galaxy: the array 'values', e.g. a map (ny, nx)\nor a cube of depth (nz, ny, nx)."
       },
       "GalaxyExtraRequest": {
         "properties": {
@@ -5826,16 +5949,25 @@
             "type": "string",
             "title": "Project"
           },
-          "galaxy": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Galaxy"
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
-          "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties",
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
             "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
           },
           "name": {
             "type": "string",
@@ -5850,21 +5982,31 @@
             "default": {}
           },
           "view": {
-            "type": "string",
-            "enum": [
-              "sky",
-              "face-on",
-              "edge-on"
-            ],
-            "title": "View",
+            "$ref": "#/components/schemas/GalaxyView",
             "default": "sky"
           },
           "size": {
             "type": "integer",
+            "maximum": 512.0,
+            "minimum": 16.0,
             "title": "Size",
+            "description": "The pixels across.",
             "default": 160
-          },
-          "label": {
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content",
+          "name"
+        ],
+        "title": "GalaxyExtraRequest",
+        "description": "An extra output of a galaxy to draw, one of those of its maps."
+      },
+      "GalaxyMap": {
+        "properties": {
+          "component": {
             "anyOf": [
               {
                 "type": "string"
@@ -5873,19 +6015,33 @@
                 "type": "null"
               }
             ],
-            "title": "Label"
+            "title": "Component",
+            "description": "null: all of them together."
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/GalaxyQuantity"
+          },
+          "array": {
+            "type": "string",
+            "title": "Array",
+            "description": "Its name among the arrays; (ny, nx)."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "project",
-          "galaxy",
-          "name"
+          "component",
+          "quantity",
+          "array",
+          "unit"
         ],
-        "title": "GalaxyExtraRequest",
-        "description": "An extra output of a galaxy to render (see Renders.extra): as\nGalaxyRenderRequest, with the name and the ids of the output\n(see the list of a render of the galaxy)."
+        "title": "GalaxyMap",
+        "description": "A map of a galaxy; NaN where there is no light."
       },
-      "GalaxyRenderInfo": {
+      "GalaxyMaps": {
         "properties": {
           "dtype": {
             "type": "string",
@@ -5902,21 +6058,28 @@
             "title": "Arrays",
             "default": []
           },
-          "step": {
-            "type": "number",
-            "title": "Step",
-            "description": "The size of the pixels; arcsec."
+          "maps": {
+            "items": {
+              "$ref": "#/components/schemas/GalaxyMap"
+            },
+            "type": "array",
+            "title": "Maps"
           },
           "size": {
             "type": "integer",
             "title": "Size",
             "description": "The pixels across."
           },
+          "pixel_scale": {
+            "type": "number",
+            "title": "Pixel Scale",
+            "description": "arcsec"
+          },
           "centre": {
             "$ref": "#/components/schemas/Point",
-            "description": "That of the maps on the sky; arcsec."
+            "description": "That of the maps, arcsec."
           },
-          "vsys": {
+          "systemic_velocity": {
             "anyOf": [
               {
                 "type": "number"
@@ -5925,37 +6088,16 @@
                 "type": "null"
               }
             ],
-            "title": "Vsys",
-            "description": "The systemic velocity; km/s, null without one."
-          },
-          "curves": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Series"
-            },
-            "type": "object",
-            "title": "Curves"
-          },
-          "problems": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Problems",
-            "description": "Those of the curves that could not be drawn."
+            "title": "Systemic Velocity",
+            "description": "km/s; null: it has none."
           },
           "extras": {
             "items": {
-              "$ref": "#/components/schemas/ExtraOutputInfo"
+              "$ref": "#/components/schemas/ExtraOutput"
             },
             "type": "array",
-            "title": "Extras"
-          },
-          "masses": {
-            "items": {
-              "$ref": "#/components/schemas/MassScaleInfo"
-            },
-            "type": "array",
-            "title": "Masses"
+            "title": "Extras",
+            "description": "What else its evaluation gives (see `/renders/galaxy-extra`)."
           }
         },
         "additionalProperties": false,
@@ -5963,83 +6105,31 @@
         "required": [
           "dtype",
           "arrays",
-          "step",
+          "maps",
           "size",
+          "pixel_scale",
           "centre",
-          "vsys",
-          "curves",
-          "problems",
-          "extras",
-          "masses"
+          "systemic_velocity",
+          "extras"
         ],
-        "title": "GalaxyRenderInfo",
-        "description": "A galaxy rendered: its maps by their names (ny, nx), and its curves\n(see GalaxyRender)."
+        "title": "GalaxyMaps",
+        "description": "The maps of a galaxy; none, of one that emits no light."
       },
-      "GalaxyRenderRequest": {
+      "GalaxyMapsRequest": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
           },
-          "galaxy": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Galaxy"
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
-          "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties",
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
             "default": {}
           },
-          "view": {
-            "type": "string",
-            "enum": [
-              "sky",
-              "face-on",
-              "edge-on"
-            ],
-            "title": "View",
-            "default": "sky"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size",
-            "default": 160
-          },
-          "field": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Field"
-          },
-          "centre": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Centre"
-          },
-          "label": {
+          "title": {
             "anyOf": [
               {
                 "type": "string"
@@ -6048,16 +6138,100 @@
                 "type": "null"
               }
             ],
-            "title": "Label"
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
+          },
+          "view": {
+            "$ref": "#/components/schemas/GalaxyView",
+            "default": "sky"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The pixels across.",
+            "default": 160
+          },
+          "field_width": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Width",
+            "description": "arcsec; null: as wide as the galaxy."
+          },
+          "centre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That of the field, arcsec; null: that of the galaxy."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "galaxy"
+          "content"
         ],
-        "title": "GalaxyRenderRequest",
-        "description": "A galaxy to render (see Renders.galaxy): the project of its piece,\nits options (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'),\nthe pixels across, and the width and the centre of its field\n(arcsec; x and y as the model measures them), if given (by default,\nabout the galaxy, and as wide as it); and what it is, for the\npages that show the renders that run long (e.g. the name of its\npiece)."
+        "title": "GalaxyMapsRequest",
+        "description": "A galaxy whose maps to draw."
+      },
+      "GalaxyModel": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
+            "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "GalaxyModel",
+        "description": "A galaxy to evaluate."
+      },
+      "GalaxyQuantity": {
+        "type": "string",
+        "enum": [
+          "surface_brightness",
+          "velocity",
+          "velocity_x",
+          "velocity_y",
+          "dispersion"
+        ]
       },
       "GalaxyThrough": {
         "properties": {
@@ -6147,7 +6321,7 @@
           "edge-on"
         ]
       },
-      "GalaxyVolumeInfo": {
+      "GalaxyVolume": {
         "properties": {
           "dtype": {
             "type": "string",
@@ -6164,20 +6338,20 @@
             "title": "Arrays",
             "default": []
           },
-          "step": {
+          "pixel_scale": {
             "type": "number",
-            "title": "Step",
+            "title": "Pixel Scale",
             "description": "The size of the voxels across; arcsec."
           },
-          "depth_step": {
+          "depth_scale": {
             "type": "number",
-            "title": "Depth Step",
+            "title": "Depth Scale",
             "description": "Their size along z; arcsec."
           },
-          "zero": {
+          "plane": {
             "type": "number",
-            "title": "Zero",
-            "description": "The voxel of the plane of the galaxy along z."
+            "title": "Plane",
+            "description": "That of the plane of the galaxy along z, in voxels."
           }
         },
         "additionalProperties": false,
@@ -6185,12 +6359,12 @@
         "required": [
           "dtype",
           "arrays",
-          "step",
-          "depth_step",
-          "zero"
+          "pixel_scale",
+          "depth_scale",
+          "plane"
         ],
-        "title": "GalaxyVolumeInfo",
-        "description": "The light of a galaxy in 3d, face-on: the array 'light'\n(nz, ny, nx)."
+        "title": "GalaxyVolume",
+        "description": "The light of a galaxy in 3d, face-on: the array 'light'\n(nz, ny, nx), from below its plane to above it."
       },
       "GalaxyVolumeRequest": {
         "properties": {
@@ -6198,23 +6372,15 @@
             "type": "string",
             "title": "Project"
           },
-          "galaxy": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Galaxy"
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
           },
-          "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties",
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
             "default": {}
           },
-          "size": {
-            "type": "integer",
-            "title": "Size",
-            "default": 96
-          },
-          "label": {
+          "title": {
             "anyOf": [
               {
                 "type": "string"
@@ -6223,16 +6389,26 @@
                 "type": "null"
               }
             ],
-            "title": "Label"
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The voxels across.",
+            "default": 96
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "galaxy"
+          "content"
         ],
         "title": "GalaxyVolumeRequest",
-        "description": "A galaxy to render in 3d (see Renders.volume): as\nGalaxyRenderRequest, but always face-on."
+        "description": "A galaxy to draw in 3d."
       },
       "Header": {
         "properties": {
@@ -6964,7 +7140,7 @@
         "title": "LogLine",
         "description": "A message of a log, which can be of several lines."
       },
-      "MassScaleInfo": {
+      "MassScale": {
         "properties": {
           "component": {
             "type": "string",
@@ -6972,7 +7148,8 @@
           },
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "As derived values call it, e.g. 'm200c_halo' or 'mass_gas'."
           },
           "unit": {
             "type": "string",
@@ -6987,9 +7164,10 @@
                 "type": "null"
               }
             ],
-            "title": "Value"
+            "title": "Value",
+            "description": "null: the component has none."
           },
-          "within": {
+          "radius": {
             "anyOf": [
               {
                 "type": "number"
@@ -6998,43 +7176,33 @@
                 "type": "null"
               }
             ],
-            "title": "Within"
+            "title": "Radius",
+            "description": "That a mass is within, arcsec; null: it is a scale of a halo."
           },
-          "below": {
+          "error": {
             "anyOf": [
               {
-                "type": "number"
+                "$ref": "#/components/schemas/FitError"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Below"
-          },
-          "above": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Above"
+            "description": "null: it is of no fit, or its fit gives it none."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "component",
           "name",
           "unit",
           "value",
-          "within",
-          "below",
-          "above"
+          "radius",
+          "error"
         ],
-        "title": "MassScaleInfo",
-        "description": "A scale of a component of the mass of a galaxy (see MassScale): the\nname of the component, that of the scale ('m200c_halo', or\n'mass_gas'), its unit, its value (none if the component has none),\nthe radius that a mass is within (arcsec; none: a scale of a halo),\nand of a fit, its errors below and above (none if it has none)."
+        "title": "MassScale",
+        "description": "A scale of a component of the mass of a galaxy: of its halo (e.g.\nits mass M_200c), or of any other its mass within the largest radius\nof the galaxy."
       },
       "Medium": {
         "type": "string",
@@ -10202,33 +10370,6 @@
         "title": "RunChanged",
         "description": "The state or the files of a run changed, or it is new."
       },
-      "RunCurvesRequest": {
-        "properties": {
-          "run": {
-            "type": "string",
-            "title": "Run"
-          },
-          "galaxy": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Galaxy",
-            "default": 0
-          },
-          "samples": {
-            "type": "integer",
-            "maximum": 1000.0,
-            "minimum": 1.0,
-            "title": "Samples",
-            "default": 100
-          }
-        },
-        "type": "object",
-        "required": [
-          "run"
-        ],
-        "title": "RunCurvesRequest",
-        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, the index of its galaxy whose they are,\nand the most samples of its parameters of their bands."
-      },
       "RunDeleted": {
         "properties": {
           "type": {
@@ -10715,14 +10856,25 @@
       },
       "SetupCurvesRequest": {
         "properties": {
-          "path": {
+          "project": {
             "type": "string",
-            "title": "Path"
+            "title": "Project"
           },
-          "setup": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Setup"
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its place among the setups, whether it is saved or not."
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: as it is saved."
           },
           "galaxy": {
             "type": "integer",
@@ -10731,13 +10883,14 @@
             "default": 0
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "path",
-          "setup"
+          "project",
+          "name"
         ],
         "title": "SetupCurvesRequest",
-        "description": "A setup whose curves to give at the starts of its parameters\n(see Renders.setup_curves): as SetupRequest, with the index of its\ngalaxy whose they are."
+        "description": "A setup, and which of its galaxies to draw the curves of."
       },
       "SetupDescription": {
         "properties": {

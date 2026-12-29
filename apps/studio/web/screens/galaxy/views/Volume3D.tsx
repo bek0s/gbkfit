@@ -8,7 +8,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { GalaxyVolume } from '@/shared/api/queries';
+import type { GalaxyVolume } from '@/entities/galaxy/queries';
 import { tableOf, useRamp } from '@/shared/design/ramp';
 import { ViewError } from './ViewError';
 import styles from './Volume3D.module.css';
@@ -157,9 +157,9 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
     const size = new THREE.Vector3(
-      nx * volume.step,
-      ny * volume.step,
-      Math.max(nz, 1) * volume.depthStep,
+      nx * volume.pixel_scale,
+      ny * volume.pixel_scale,
+      Math.max(nz, 1) * volume.depth_scale,
     );
     size.divideScalar(Math.max(size.x, size.y, size.z));
     // (the gain of the light: the brightest column along z, face-on, near

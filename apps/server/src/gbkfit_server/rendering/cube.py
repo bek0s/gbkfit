@@ -30,9 +30,9 @@ from gbkfit_server.workspace.subjects import GalaxyAlone
 
 from .context import RenderContext
 from .evaluated import Evaluated, evaluated_through, items_of
-from .field import galaxy_centre, load_galaxy, reference_pixel
+from .field import field_width, galaxy_centre, load_galaxy, reference_pixel
 from .ideal import component_names, lines_cube_options
-from .maps import component_maps
+from .maps import MapOf, component_maps
 from .orientation import oriented_values
 
 
@@ -73,8 +73,9 @@ def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
     with input_errors():
         resolved = resolve_pieces(
             project, dict(galaxies=[subject.content]))
-    galaxy, _, step = load_galaxy(
-        context, subject.project, resolved.config['galaxies'][0], size)
+    galaxy, radius = load_galaxy(
+        context, subject.project, resolved.config['galaxies'][0])
+    step = field_width(radius) / size
     with input_errors():
         moving = moving_lines(galaxy)
         if not moving:
@@ -118,17 +119,18 @@ def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
         rotation=major_rotation(galaxy, own, seen))
 
 
-def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:
+def _velocity_range(
+        maps: Mapping[MapOf, np.ndarray]) -> tuple[float, float]:
     """
     Return the velocities (km/s) that hold the light of the maps of a
     galaxy (see component_maps): those of each component, each within
     _SIGMAS times its dispersion; _NO_VELOCITIES if it has none.
     """
     lows, highs = [], []
-    for name, velocity in maps.items():
-        if not name.endswith('velocity'):
+    for (component, quantity), velocity in maps.items():
+        if quantity != 'velocity':
             continue
-        dispersion = maps.get(name.replace('velocity', 'dispersion'))
+        dispersion = maps.get(MapOf(component, 'dispersion'))
         spread = _SIGMAS * np.nan_to_num(dispersion) \
             if dispersion is not None else 0
         finite = np.isfinite(velocity)

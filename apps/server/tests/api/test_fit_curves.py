@@ -1,6 +1,7 @@
 """The routes of the curves of the galaxies of runs and setups."""
 
 import pathlib
+from urllib.parse import quote
 
 import numpy as np
 import pytest
@@ -11,16 +12,27 @@ from gbkfit.config import FORMAT_VERSION
 from builders import write_pair
 
 
+def run_curves(client, run, **asked):
+    """The answer of the curves of a run."""
+    return client.get(f'/api/v1/runs/{quote(run)}/curves', params=asked)
+
+
+def the(family, curves):
+    """The one curve of a family, of an answer of curves."""
+    [curve] = [
+        curve for curve in curves.json()['curves']
+        if curve['family'] == family]
+    return curve
+
+
 def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
     run = write_pair(root)
-
-    def curves(galaxy):
-        return client.post('/api/v1/views/run-curves', json=dict(
-            run=run, galaxy=galaxy))
     east, west = (
-        curves(galaxy).json()['curves']['rotation'] for galaxy in (0, 1))
+        the('rotation', run_curves(client, run, galaxy=galaxy))['values']
+        for galaxy in (0, 1))
     assert west[-1] == pytest.approx(2 * east[-1])
-    assert curves(2).status_code == 422
+    assert run_curves(client, run, galaxy=2).status_code == 422
+    assert run_curves(client, 'study/runs/pair/9').status_code == 404
 
 
 def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
@@ -61,18 +73,16 @@ def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
                 writer.write(f'fit/{kind}.ecsv', kind, Table(table))
     far = 100 * 2 / np.pi * np.arctan(7 / 0.1)
     for number in (1, 2, 3):
-        curves = client.post('/api/v1/views/run-curves', json=dict(
-            run=f'study/runs/disk/{number}')).json()
-        assert curves['nsamples'] == 21
-        assert curves['curves']['radius'][-1] == 7
-        assert curves['curves']['rotation'][-1] == pytest.approx(far)
-        assert curves['low']['rotation'][-1] == pytest.approx(
-            far * 0.9317, rel=3e-3)
-        assert curves['high']['rotation'][-1] == pytest.approx(
-            far * 1.0683, rel=3e-3)
-    alone = client.post('/api/v1/views/run-curves', json=dict(
-        run='study/runs/disk/4')).json()
-    assert alone['nsamples'] == 0 and alone['low'] == {}
+        curves = run_curves(client, f'study/runs/disk/{number}')
+        assert curves.json()['nsamples'] == 21
+        assert curves.json()['radii'][-1] == 7
+        rotation = the('rotation', curves)
+        assert rotation['values'][-1] == pytest.approx(far)
+        assert rotation['p16'][-1] == pytest.approx(far * 0.9317, rel=3e-3)
+        assert rotation['p84'][-1] == pytest.approx(far * 1.0683, rel=3e-3)
+    alone = run_curves(client, 'study/runs/disk/4')
+    assert alone.json()['nsamples'] == 0
+    assert the('rotation', alone)['p16'] is None
 
 
 def test_the_curves_of_a_setup_are_at_its_starts(client, root):
@@ -98,15 +108,15 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, root):
             xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=3, vsys=0,
             vpt_rt=0.1, dpt_a=10, distance=10, mass_dark_c=10,
             mass_dark_v=100, vpt_vt=dict(value=speed, min=50, max=400))
-        return client.post('/api/v1/views/setup-curves', json=dict(
-            path='study/setups/new.yaml', galaxy=galaxy,
-            setup=dict(setup, params=dict(properties=properties))))
-    slow, fast = (curves(speed).json() for speed in (100, 200))
-    assert fast['curves']['rotation'][-1] == pytest.approx(
-        2 * slow['curves']['rotation'][-1])
-    assert slow['nsamples'] == 0 and slow['low'] == {}
-    assert slow['masses'] and all(
-        scale['below'] is None for scale in slow['masses'])
+        return client.post('/api/v1/renders/setup-curves', json=dict(
+            project='study', name='new', galaxy=galaxy,
+            content=dict(setup, params=dict(properties=properties))))
+    slow, fast = (curves(speed) for speed in (100, 200))
+    assert the('rotation', fast)['values'][-1] == pytest.approx(
+        2 * the('rotation', slow)['values'][-1])
+    assert slow.json()['nsamples'] == 0
+    scales = slow.json()['mass_scales']
+    assert scales and all(scale['error'] is None for scale in scales)
     assert curves(100, galaxy=1).status_code == 422
 
 
@@ -150,18 +160,18 @@ def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
         with gbkfit.outputs.create(str(pathlib.Path(root, run)), 'fit') as writer:
             writer.write('fit/restart.yaml', 'restart_config', config)
             writer.write(f'fit/{kind}.ecsv', kind, Table(columns))
-        curves = client.post(
-            '/api/v1/views/run-curves', json=dict(run=run)).json()
-        masses = curves['masses']
+        masses = run_curves(client, run).json()['mass_scales']
         assert {scale['component'] for scale in masses} == {'dark'}
         given[kind] = {scale['name']: scale for scale in masses}
     speed = {kind: given[kind]['v200c_dark'] for kind in given}
     assert speed['posterior']['unit'] == 'km s-1'
     for kind, value in dict(posterior=160, bootstrap=150, laplace=150).items():
         assert speed[kind]['value'] == pytest.approx(value, abs=0.6)
-        assert speed[kind]['below'] == pytest.approx(41, abs=0.6)
-        assert speed[kind]['above'] == pytest.approx(41, abs=0.6)
+        error = speed[kind]['error']
+        assert error['kind'] == dict(laplace='covariance').get(kind, kind)
+        assert error['below'] == pytest.approx(41, abs=0.6)
+        assert error['above'] == pytest.approx(41, abs=0.6)
         concentration = given[kind]['c200c_dark']
         assert concentration['value'] == pytest.approx(10)
-        assert concentration['below'] is concentration['above'] is None
-        assert given[kind]['m200c_dark']['above'] > 0
+        assert concentration['error'] is None
+        assert given[kind]['m200c_dark']['error']['above'] > 0

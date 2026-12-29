@@ -4,7 +4,8 @@
 // any other, its mass within the largest radius of the galaxy (see the
 // library's GalaxyFunctions): at the values of its parameters, or of a fit,
 // with their errors.
-import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
+import { symbolOf } from '@/entities/galaxy/massScales';
+import type { MassScale } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import styles from './MassScales.module.css';

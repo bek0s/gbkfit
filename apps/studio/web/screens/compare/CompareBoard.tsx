@@ -5,12 +5,13 @@
 // of each result along its radius, and the tables of their merits and of
 // their values (see tables).
 import { useState } from 'react';
+import { curvesOf, drawnAs } from '@/entities/galaxy/curves';
+import { useRunCurves } from '@/entities/run/queries';
 import { Board, type OwnView } from '@/features/board/Board';
 import { changes, CurvesView, type CurvePlotted } from '@/features/board/views/CurvesView';
-import { withBands, type FitCurves } from '@/features/board/fitCurves';
 import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState } from '@/features/board/state';
-import { useRunCurves } from '@/shared/api/queries';
+import type { FitCurves } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
 import {
@@ -131,31 +132,29 @@ export function CompareBoard({
 // ---------------------------------------------------------------------------
 // The curves
 
-// The curves of each kind, by the prefix of the names of the functions of
-// the components (see the server's /views/run-curves), its title, its unit
-// and whether on a logarithmic axis
+// The families of curves of the components, each with its title, its unit
+// and whether it is on a logarithmic axis
 const FAMILIES = [
-  { prefix: 'rotation', title: 'Rotation', unit: 'km/s', log: false },
-  { prefix: 'dispersion', title: 'Dispersion', unit: 'km/s', log: false },
-  { prefix: 'density', title: 'Light', unit: '', log: true },
+  { family: 'rotation', title: 'Rotation', unit: 'km/s', log: false },
+  { family: 'dispersion', title: 'Dispersion', unit: 'km/s', log: false },
+  { family: 'density', title: 'Light', unit: '', log: true },
 ];
 
 function CompareCurves({ known, name }: { known: Known[]; name: string }) {
   const fitted = known.filter((k) => k.fit !== null);
-  const curves = useRunCurves(fitted.map((k) => k.result.run.run));
+  const curves = useRunCurves(fitted.map((k) => k.result.run));
   const infos = fitted.flatMap((k, i) =>
     curves[i].data ? [{ result: k.result, info: curves[i].data }] : [],
   );
   // (the radii of the plot: of the curves reaching farthest)
-  const farthest = (radius: (number | null)[]) => radius.at(-1) ?? 0;
-  const radius = infos.reduce<(number | null)[]>(
-    (most, { info }) =>
-      farthest(info.curves.radius ?? []) > farthest(most) ? info.curves.radius : most,
+  const farthest = (radii: number[]) => radii.at(-1) ?? 0;
+  const radius = infos.reduce<number[]>(
+    (most, { info: { radii } }) => (farthest(radii) > farthest(most) ? radii : most),
     [],
   );
-  const plots: CurvePlotted[] = FAMILIES.map(({ prefix, ...family }) => ({
-    ...family,
-    curves: infos.flatMap(({ result, info }) => curvesOf(info, prefix, result)),
+  const plots: CurvePlotted[] = FAMILIES.map(({ family, ...plot }) => ({
+    ...plot,
+    curves: infos.flatMap(({ result, info }) => curvesOfResult(info, family, result)),
   }));
   return (
     <CurvesView
@@ -176,20 +175,25 @@ function CompareCurves({ known, name }: { known: Known[]; name: string }) {
   );
 }
 
-// The curves of a kind of the components of a result, in its colour, each
-// named after the result, as files name it (e.g. 'fit-run1 rotation_disk')
-function curvesOf(info: FitCurves, prefix: string, result: CompareResult): Curve[] {
-  const names = Object.keys(info.curves).filter(
-    (name) => (name === prefix || name.startsWith(`${prefix}_`)) && !name.includes(':'),
-  );
-  const curves = names.map((name): Curve => ({
-    name,
-    label: names.length > 1 ? `${result.short}, ${name.slice(prefix.length + 1)}` : result.short,
-    colour: result.colour,
-    values: info.curves[name],
-    radius: info.curves.radius,
-  }));
-  return withBands(curves, info)
-    .filter(changes)
-    .map((curve) => ({ ...curve, name: `${result.name} ${curve.name}` }));
+// The curves of a family of the components of a result (but those along a
+// direction), in its colour, each named after the result, as files name it
+// (e.g. 'fit-run1 rotation_disk')
+function curvesOfResult(
+  { curves, radii }: FitCurves,
+  family: string,
+  result: CompareResult,
+): Curve[] {
+  const own = curvesOf(curves, family).filter(({ direction }) => direction === null);
+  return own
+    .map((curve): Curve => {
+      const drawn = drawnAs(curve);
+      return {
+        ...drawn,
+        name: `${result.name} ${drawn.name}`,
+        label: own.length > 1 ? `${result.short}, ${curve.component ?? ''}` : result.short,
+        colour: result.colour,
+        radius: radii,
+      };
+    })
+    .filter(changes);
 }

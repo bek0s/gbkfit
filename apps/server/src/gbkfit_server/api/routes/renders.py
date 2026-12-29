@@ -4,24 +4,37 @@ model work in a worker (see RenderPool), are cancelled if the client
 goes away, and once they run long can be stopped by anyone.
 """
 
+import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response, status
+import numpy as np
+from fastapi import APIRouter, Path, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.describe.observations import Regions
-from gbkfit_server.processes.arrays import encode_arrays
-from gbkfit_server.rendering.extra import GalaxyExtraInfo, GalaxyExtraRequest
-from gbkfit_server.rendering.fit_curves import (
-    FitCurvesInfo,
-    RunCurvesRequest,
-    SetupCurvesRequest,
+from gbkfit_server.processes.arrays import Arrays, encode_arrays
+from gbkfit_server.rendering.curves import GalaxyCurves, draw_curves
+from gbkfit_server.rendering.extra import (
+    GalaxyExtra,
+    GalaxyExtraRequest,
+    draw_extra,
 )
-from gbkfit_server.rendering.maps import GalaxyRenderInfo, GalaxyRenderRequest
+from gbkfit_server.rendering.fit_curves import (
+    FitCurves,
+    SetupCurvesRequest,
+    draw_setup_curves,
+)
+from gbkfit_server.rendering.maps import (
+    GalaxyMaps,
+    GalaxyMapsRequest,
+    draw_maps,
+)
+from gbkfit_server.rendering.request import RenderTask, galaxy_title
 from gbkfit_server.rendering.volume import (
-    GalaxyVolumeInfo,
+    GalaxyVolume,
     GalaxyVolumeRequest,
+    draw_volume,
 )
 from gbkfit_server.views.datasets import (
     Thumbnail,
@@ -38,6 +51,7 @@ from gbkfit_server.views.instruments import (
 )
 from gbkfit_server.views.lenses import LensRequest, LensView, view_lens
 from gbkfit_server.workspace.drafts import ObservationDraft
+from gbkfit_server.workspace.subjects import GalaxyModel
 
 
 __all__ = [
@@ -49,84 +63,72 @@ router = APIRouter()
 
 
 @router.post(
-    '/views/galaxy', response_class=ArraysResponse,
-    responses=arrays_of(GalaxyRenderInfo))
-async def view_galaxy(
-        server: ServerDep, request: GalaxyRenderRequest,
-        gone: GoneDep) -> Response:
+    '/renders/galaxy-maps', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyMaps))
+async def render_galaxy_maps(
+        server: ServerDep, body: GalaxyMapsRequest, gone: GoneDep
+) -> ArraysResponse:
     """
-    Render a galaxy of the options of a piece of a project at values of
-    its parameters, through an ideal observation (see Renders.galaxy;
-    over a field of a width and centre, if given): its maps ('light',
-    'velocity', 'vx', 'vy', 'dispersion' and '{component}/{map}'; NaN
-    where there is no light), and its curves (by name, with 'radius';
-    null where not defined). The render is cancelled if the client goes
-    away (see RenderPool).
+    Draw the maps of a galaxy, through an ideal observation: the light,
+    the velocities and the dispersion of each of its components and of
+    all of them.
     """
-    render = await server.renders.render(request, gone)
-    return ArraysResponse(encode_arrays(
-        GalaxyRenderInfo.model_validate(render, from_attributes=True),
-        render.maps))
+    title = f"{galaxy_title(body.title)}, {body.view}"
+    return await _arrays(
+        *await server.renders.render(RenderTask(title, draw_maps, body), gone))
+
+
+@router.post('/renders/galaxy-curves')
+async def render_galaxy_curves(
+        server: ServerDep, body: GalaxyModel, gone: GoneDep) -> GalaxyCurves:
+    """
+    Draw the curves of a galaxy along its radius (e.g. the rotation of
+    its disks and the circular velocity of its mass), with the scales of
+    its mass.
+    """
+    title = f"the curves of {galaxy_title(body.title)}"
+    return await server.renders.render(
+        RenderTask(title, draw_curves, body), gone)
 
 
 @router.post(
-    '/views/galaxy-volume', response_class=ArraysResponse,
-    responses=arrays_of(GalaxyVolumeInfo))
-async def view_galaxy_volume(
-        server: ServerDep, request: GalaxyVolumeRequest,
-        gone: GoneDep) -> Response:
-    """
-    Render the light of a galaxy in 3d, face-on (see Renders.volume).
-    The render is cancelled if the client goes away (see RenderPool).
-    """
-    volume = await server.renders.render(request, gone)
-    return ArraysResponse(encode_arrays(
-        GalaxyVolumeInfo.model_validate(volume, from_attributes=True),
-        dict(light=volume.values)))
+    '/renders/galaxy-volume', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyVolume))
+async def render_galaxy_volume(
+        server: ServerDep, body: GalaxyVolumeRequest, gone: GoneDep
+) -> ArraysResponse:
+    """Draw the light of a galaxy in 3d, face-on."""
+    title = f"{galaxy_title(body.title)} in 3d"
+    return await _arrays(*await server.renders.render(
+        RenderTask(title, draw_volume, body), gone))
 
 
 @router.post(
-    '/views/galaxy-extra', response_class=ArraysResponse,
-    responses=arrays_of(GalaxyExtraInfo))
-async def view_galaxy_extra(
-        server: ServerDep, request: GalaxyExtraRequest,
-        gone: GoneDep) -> Response:
+    '/renders/galaxy-extra', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyExtra))
+async def render_galaxy_extra(
+        server: ServerDep, body: GalaxyExtraRequest, gone: GoneDep
+) -> ArraysResponse:
     """
-    Render an extra output of the evaluation of a galaxy (see
-    Renders.extra). The render is cancelled if the client goes away
-    (see RenderPool).
+    Draw an extra output of a galaxy, one of those that its maps come
+    with.
     """
-    extra = await server.renders.render(request, gone)
-    return ArraysResponse(encode_arrays(
-        GalaxyExtraInfo.model_validate(extra, from_attributes=True),
-        {extra.name: extra.values}))
+    title = f"{galaxy_title(body.title)}, {body.name} {body.view}"
+    return await _arrays(
+        *await server.renders.render(RenderTask(title, draw_extra, body), gone))
 
 
-@router.post('/views/run-curves')
-async def view_run_curves(
-        server: ServerDep, request: RunCurvesRequest,
-        gone: GoneDep) -> FitCurvesInfo:
+@router.post('/renders/setup-curves')
+async def render_setup_curves(
+        server: ServerDep, body: SetupCurvesRequest, gone: GoneDep
+) -> FitCurves:
     """
-    Return the curves of a galaxy of a run at its best fit, and their
-    bands of the samples of its parameters, if it has any
-    (see Renders.run_curves). The render is cancelled if the client goes
-    away (see RenderPool).
+    Draw the curves of a galaxy of a setup, as it is saved or as it is
+    edited, at the starts of its parameters.
     """
-    curves = await server.renders.render(request, gone)
-    return FitCurvesInfo.model_validate(curves, from_attributes=True)
-
-
-@router.post('/views/setup-curves')
-async def view_setup_curves(
-        server: ServerDep, request: SetupCurvesRequest,
-        gone: GoneDep) -> FitCurvesInfo:
-    """
-    Return the curves of a galaxy of a setup of a project of the given
-    options at the starts of its parameters (see Renders.setup_curves).
-    The render is cancelled if the client goes away (see RenderPool).
-    """
-    curves = await server.renders.render(request, gone)
-    return FitCurvesInfo.model_validate(curves, from_attributes=True)
+    title = f"the curves of {body.name}"
+    return await server.renders.render(
+        RenderTask(title, draw_setup_curves, body), gone)
 
 
 @router.post(
@@ -190,3 +192,10 @@ async def stop_render(
     answered with 'cancelled'.
     """
     server.renders.stop(id_)
+
+
+async def _arrays(
+        header: Arrays, arrays: dict[str, np.ndarray]) -> ArraysResponse:
+    """Return the answer of a render of arrays."""
+    return ArraysResponse(
+        await asyncio.to_thread(encode_arrays, header, arrays))

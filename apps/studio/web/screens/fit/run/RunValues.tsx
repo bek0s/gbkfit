@@ -5,12 +5,12 @@
 // and of the mass of the galaxies. A search finds them by title or name.
 import { UNMOVED_NOTE } from '@/entities/fit/limits';
 import type { FitRun } from '@/entities/fit/run';
-import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
+import { symbolOf } from '@/entities/galaxy/massScales';
 import { errorsOf, errorsText, valueText } from '@/entities/run/result';
-import { endsOf, valueTitle } from '@/entities/run/values';
+import { valueTitle } from '@/entities/run/values';
 import { Finder } from '@/features/parameters/Finder';
 import { LimitLine } from '@/features/parameters/LimitLine';
-import type { FitResult, Placement, ResultValue } from '@/shared/api/contract';
+import type { FitResult, MassScale, Placement, ResultValue } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
@@ -133,7 +133,7 @@ export function RunValues({
                   <i>{unitText(scale.unit)}</i>
                 </td>
                 <td>{significant(scale.value!, 4)}</td>
-                <td colSpan={2}>{errorsText({ ...scale, error: endsOf(scale) })}</td>
+                <td colSpan={2}>{errorsText(scale)}</td>
               </tr>
             ))}
           </tbody>

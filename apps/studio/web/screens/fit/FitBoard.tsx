@@ -6,19 +6,20 @@
 // is marked) stays as another run is shown, so that runs are compared by
 // going from one to the other.
 import { useState, type ReactNode } from 'react';
+import { useSetupCurves } from '@/entities/fit/queries';
 import type { FitRun } from '@/entities/fit/run';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { isSameSubject, useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import { titled, type Options } from '@/entities/library/schema';
+import { useRunCurves } from '@/entities/run/queries';
 import type { NamedValue } from '@/entities/run/values';
 import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/views/CurvesView';
-import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
+import { plotsOf, type CurvesOf } from '@/features/board/fitCurves';
 import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState, type BoardState } from '@/features/board/state';
-import type { RunModel, SetupModel } from '@/shared/api/contract';
-import { useRunCurves, useSetupCurves } from '@/shared/api/queries';
+import type { AnyRun, FitCurves, RunModel, SetupDraft, SetupModel } from '@/shared/api/contract';
 import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
@@ -275,7 +276,7 @@ function Curves({
   return (
     <CurvesView
       plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
-      radius={curves?.curves.radius ?? []}
+      radius={curves?.radii ?? []}
       name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
       empty={
         error ? (
@@ -304,22 +305,19 @@ function Curves({
 
 function DraftCurves({
   look,
-  path,
   setup,
   galaxies,
   name,
 }: {
   look: FitLook;
-  path: string;
-  setup: Options;
+  setup: SetupDraft;
   galaxies: Options[];
   name: string;
 }) {
-  const curves = useSetupCurves(
-    path,
-    setup,
-    galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
-  );
+  const curves = useSetupCurves({
+    ...setup,
+    galaxy: galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
+  });
   return (
     <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />
   );
@@ -332,7 +330,7 @@ function RunCurves({
   name,
 }: {
   look: FitLook;
-  run: string;
+  run: AnyRun;
   galaxies: Options[];
   name: string;
 }) {
@@ -350,7 +348,6 @@ function RunCurves({
 
 // The fit as a new run starts (galaxies: the options of its galaxies)
 export interface DraftShown {
-  path: string;
   setup: Options | undefined;
   // What is evaluated of it (null: it has no model, or that is not known yet)
   of: SetupModel | null;
@@ -394,7 +391,7 @@ export function FitBoard({
   shown: RunShown | null;
 }) {
   if (shown === null) {
-    const { path, setup, of, observations, galaxies, name, isReading, texts } = draft;
+    const { setup, of, observations, galaxies, name, isReading, texts } = draft;
     return (
       <ObservedBoard
         look={look}
@@ -412,8 +409,7 @@ export function FitBoard({
                   content: (
                     <DraftCurves
                       look={look}
-                      path={path}
-                      setup={setup}
+                      setup={{ project: of.project, name: of.name, content: of.content }}
                       galaxies={galaxies}
                       name={name}
                     />
@@ -467,7 +463,7 @@ export function FitBoard({
                   value: 'curves',
                   label: 'Curves',
                   content: isDone ? (
-                    <RunCurves look={look} run={run.entry.run} galaxies={galaxies} name={name} />
+                    <RunCurves look={look} run={run.entry} galaxies={galaxies} name={name} />
                   ) : (
                     <Empty>Reading the run…</Empty>
                   ),

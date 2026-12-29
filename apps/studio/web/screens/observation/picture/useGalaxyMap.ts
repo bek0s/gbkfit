@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useGalaxyRender } from '@/shared/api/queries';
+import { mapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
+import type { GalaxyQuantity } from '@/shared/api/contract';
 import { frameAbout } from '@/shared/lib/sky';
 import { useLast } from '@/shared/lib/useLast';
 import type { Quantity } from './quantities';
@@ -10,9 +11,9 @@ import type { Sampled } from './useSampled';
 // The pixels across the map
 const SIZE = 200;
 
-// The name of the map of each quantity in a render of a galaxy
-const RENDERED: Record<Quantity, string> = {
-  intensity: 'light',
+// Those of the maps of the server
+const QUANTITY_OF: Record<Quantity, GalaxyQuantity> = {
+  intensity: 'surface_brightness',
   velocity: 'velocity',
   dispersion: 'dispersion',
 };
@@ -39,24 +40,29 @@ export function useGalaxyMap({
   quantity: Quantity;
 }): { map: SkyMap | undefined; isFailed: boolean } {
   const [x, y] = field?.centre ?? [0, 0];
-  const { data, isError } = useGalaxyRender(
-    project,
-    field && galaxy ? galaxy.options : undefined,
-    galaxy?.properties ?? {},
-    'sky',
-    SIZE,
-    field && { width, centre: [x - moved[0], y - moved[1]] },
+  const { data, isError } = useGalaxyMaps(
+    field && galaxy
+      ? {
+          project,
+          content: galaxy.options,
+          values: galaxy.properties,
+          view: 'sky',
+          size: SIZE,
+          field_width: width,
+          centre: [x - moved[0], y - moved[1]],
+        }
+      : null,
   );
   const map = useMemo((): SkyMap | undefined => {
-    const values = data?.maps[RENDERED[quantity]];
+    const values = data && mapOf(data, QUANTITY_OF[quantity]);
     if (!values) return undefined;
     const isLight = quantity === 'intensity';
     return {
-      values: isLight ? values : whereBright(values, data.maps.light, FAINT),
+      values: isLight ? values : whereBright(values, mapOf(data, 'surface_brightness'), FAINT),
       nx: data.size,
       ny: data.size,
-      frame: frameAbout([x, y], data.step, [data.size, data.size]),
-      colours: quantity === 'velocity' ? (data.vsys ?? 'median') : 'sequential',
+      frame: frameAbout([x, y], data.pixel_scale, [data.size, data.size]),
+      colours: quantity === 'velocity' ? (data.systemic_velocity ?? 'median') : 'sequential',
       zero: isLight,
       unit: isLight ? '' : 'km/s',
     };

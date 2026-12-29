@@ -12,6 +12,7 @@ from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.processes.arrays import encode_arrays
+from gbkfit_server.rendering.fit_curves import FitCurves, RunCurvesRequest
 from gbkfit_server.rendering.run_light import RunLightRequest
 from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
 from gbkfit_server.runs.details import RunDetail
@@ -139,6 +140,21 @@ async def run_light(
     without the dust.
     """
     return await server.renders.render(RunLightRequest(run, observation), gone)
+
+
+@router.get(f'/runs/{RUN}/curves')
+async def run_curves(
+        server: ServerDep, run: str, gone: GoneDep,
+        galaxy: Annotated[int, Query(ge=0)] = 0,
+        samples: Annotated[int, Query(ge=1, le=1000)] = 100
+) -> FitCurves:
+    """
+    Return the curves of a galaxy of a run at its best fit, with their
+    bands over no more than so many samples of its parameters, if it has
+    any, and the scales of its mass with their errors.
+    """
+    return await server.renders.render(
+        RunCurvesRequest(run, galaxy, samples), gone)
 
 
 @router.post('/recipe-changes')

@@ -10,16 +10,15 @@
 // observation cannot see the galaxy, if it cannot (e.g. a band of an
 // image that none of its components emits in).
 import { useDebouncedValue } from '@mantine/hooks';
-import { useContext, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { momentOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
-import type { Options } from '@/entities/library/schema';
+import type { GalaxyToDraw } from '@/entities/galaxy/queries';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import type { EvaluatedItem } from '@/shared/api/contract';
-import { RenderLabel } from '@/shared/api/queries';
 import { pixelOf, skyFrameOf } from '@/shared/lib/sky';
 import { type Region } from '@/shared/map/pixels';
 import { Empty } from '@/shared/ui/state/Empty';
@@ -36,25 +35,17 @@ const SHOWN = ['pixel_spectra', 'pixel_brightness', 'pixel_moments'];
 const SETTLE_MS = 300;
 
 interface SeenViewProps {
-  project: string;
-  galaxy: Options;
-  properties: Record<string, unknown>;
+  galaxy: GalaxyToDraw;
   observation: string;
 }
 
-export function SeenView({ project, galaxy, properties, observation }: SeenViewProps) {
+export function SeenView({ galaxy, observation }: SeenViewProps) {
   // (a key of text, so that the same galaxy, settled, is not asked again)
-  const [settledKey] = useDebouncedValue(JSON.stringify([galaxy, properties]), SETTLE_MS);
-  const [settledGalaxy, settledProperties] = useMemo(
-    () => JSON.parse(settledKey) as [Options, Record<string, unknown>],
-    [settledKey],
-  );
+  const [settledKey] = useDebouncedValue(JSON.stringify(galaxy), SETTLE_MS);
+  const settled = useMemo(() => JSON.parse(settledKey) as GalaxyToDraw, [settledKey]);
   const observed = useEvaluation({
     kind: 'galaxy-through',
-    project,
-    content: settledGalaxy,
-    values: settledProperties,
-    title: useContext(RenderLabel),
+    ...settled,
     observation,
     dataset: null,
     shift: 'into-field',

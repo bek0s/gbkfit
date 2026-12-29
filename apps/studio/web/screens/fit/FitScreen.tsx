@@ -57,7 +57,6 @@ export function FitScreen({ name }: { name: string }) {
   const project = useProjectPath();
   const { screen } = usePlace();
   const draft = useEditedBlock(project, 'setups', name);
-  const { path } = draft;
   const number = (screen.kind === 'block' ? screen.run : undefined) ?? null;
   const known = useRunsOf(project, name);
   const entries = known ?? NO_RUNS;
@@ -159,7 +158,6 @@ export function FitScreen({ name }: { name: string }) {
   const observations = useItemOptions(project, settled ?? {}, 'observations');
   const setup = draft.options;
   const drafted: DraftShown = {
-    path,
     setup: settled,
     of,
     observations: itemsOf(settled ?? {}, 'observations').map((item, i) => {

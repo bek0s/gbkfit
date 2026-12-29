@@ -97,8 +97,7 @@ def test_what_a_project_that_is_gone_had_is_not_found(client):
         response = client.get(f'/api/v1/{path}')
         assert response.status_code == 404
         assert 'gone is not a project' in response.json()['detail']
-    response = client.post('/api/v1/views/run-curves', json=dict(
-        run='gone/runs/disk/1'))
+    response = client.get('/api/v1/runs/gone%2Fruns%2Fdisk%2F1/curves')
     assert response.status_code == 404
     assert response.json()['detail'] == 'no run 1 of disk'
 
@@ -124,7 +123,7 @@ def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):
 
     async def main():
         # The request, and then the end of its connection
-        body = json.dumps(dict(project='study', galaxy={})).encode()
+        body = json.dumps(dict(project='study', content={})).encode()
         received = [
             dict(type='http.request', body=body), dict(type='http.disconnect')]
         sent = []
@@ -135,7 +134,7 @@ def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):
         async def send(message):
             sent.append(message)
         await create_app(server, token, {})(dict(
-            type='http', method='POST', path='/api/v1/views/galaxy',
+            type='http', method='POST', path='/api/v1/renders/galaxy-maps',
             query_string=b'', headers=[
                 (b'authorization', f'Bearer {token}'.encode()),
                 (b'content-type', b'application/json')]), receive, send)

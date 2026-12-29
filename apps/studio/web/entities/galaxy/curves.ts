@@ -1,66 +1,72 @@
-// The curves of a galaxy along its radius (see the server's
-// /views/galaxy), by their names: which component and which direction each
-// is of, and those of the circular speeds of its mass.
-import type { GalaxyRender } from '@/shared/api/queries';
+// The curves of a galaxy along its radius, as plots of them name them and
+// draw them.
+import type { Curve as RadialCurve } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
 
-// The circular speeds of the mass of a render: in all (and in Newtonian
+/** The curves of a family (e.g. 'rotation'), in their order. */
+export const curvesOf = (curves: RadialCurve[], family: string): RadialCurve[] =>
+  curves.filter((curve) => curve.family === family);
+
+/** A curve by its name, as files have it (e.g. 'speed_gas:rad'), with its band. */
+export const drawnAs = ({
+  family,
+  component,
+  direction,
+  values,
+  p16,
+  p84,
+}: RadialCurve): Pick<Curve, 'name' | 'values' | 'band'> => ({
+  name: `${component === null ? family : `${family}_${component}`}${direction === null ? '' : `:${direction}`}`,
+  values,
+  band: p16 && p84 ? { low: p16, high: p84 } : undefined,
+});
+
+/** The circular speeds of the mass of a galaxy, in all and of each component of it. */
+export function circularSpeeds(curves: RadialCurve[]): {
+  total: RadialCurve | undefined;
+  parts: RadialCurve[];
+} {
+  const speeds = curvesOf(curves, 'vcirc');
+  return {
+    total: speeds.find(({ component }) => component === null),
+    parts: speeds.filter(({ component }) => component !== null),
+  };
+}
+
+// The circular speeds of the mass of a galaxy: in all (and in Newtonian
 // gravity, if it differs), of each mass component (in its colour: see
 // massColours), with the rotation of its components over them (each in
 // the colour of its component)
 export function massCurves(
-  render: Pick<GalaxyRender, 'curves'>,
+  all: RadialCurve[],
   colours: Map<string, string>,
   massColours: Map<string, string>,
 ): Curve[] {
-  const curves: Curve[] = [];
-  const names = Object.keys(render.curves);
-  const own = (name: string, family: string) =>
-    name === family ? '' : name.slice(family.length + 1);
-  const masses = names.filter((n) => n.startsWith('vcirc_'));
-  // (of one mass component, its curve is that of all)
-  for (const name of masses.length > 1 ? masses : []) {
-    curves.push({
-      name,
-      label: own(name, 'vcirc'),
-      colour: massColours.get(own(name, 'vcirc')) ?? 'muted',
-      values: render.curves[name],
-      dash: '5 4',
-    });
-  }
-  if (render.curves.vnewton && differs(render.curves.vnewton, render.curves.vcirc)) {
-    curves.push({
-      name: 'vnewton',
-      label: 'Newtonian',
-      colour: 'muted',
-      values: render.curves.vnewton,
-      dash: '2 3',
-    });
-  }
-  if (render.curves.vcirc)
-    curves.push({
-      name: 'vcirc',
-      label: 'circular speed',
-      colour: 'fg',
-      values: render.curves.vcirc,
-      width: 2.4,
-    });
+  const { total, parts: masses } = circularSpeeds(all);
+  const newtonian = curvesOf(all, 'vnewton').find(({ values }) => differs(values, total?.values));
   // (of the components that rotate: not e.g. a cone that flows out only)
-  for (const name of names.filter(
-    (n) =>
-      (n === 'rotation' || n.startsWith('rotation_')) &&
-      render.curves[n].some((v) => v !== null && v !== 0),
-  )) {
-    const component = own(name, 'rotation');
-    curves.push({
-      name,
-      label: `rotation of ${component || 'the component'}`,
-      colour: colours.get(component) ?? 'fg2',
-      values: render.curves[name],
+  const rotations = curvesOf(all, 'rotation').filter(({ values }) =>
+    values.some((v) => v !== null && v !== 0),
+  );
+  return [
+    // (of one mass component, its curve is that of all)
+    ...(masses.length > 1 ? masses : []).map((curve): Curve => ({
+      ...drawnAs(curve),
+      label: curve.component ?? '',
+      colour: massColours.get(curve.component ?? '') ?? 'muted',
+      dash: '5 4',
+    })),
+    ...(newtonian
+      ? [{ ...drawnAs(newtonian), label: 'Newtonian', colour: 'muted', dash: '2 3' }]
+      : []),
+    ...(total ? [{ ...drawnAs(total), label: 'circular speed', colour: 'fg', width: 2.4 }] : []),
+    ...rotations.map((curve): Curve => ({
+      ...drawnAs(curve),
+      label: `rotation of ${curve.component ?? 'the component'}`,
+      colour: colours.get(curve.component ?? '') ?? 'fg2',
       width: 1.4,
-    });
-  }
-  return curves;
+    })),
+  ];
 }
 
 function differs(a: (number | null)[], b: (number | null)[] | undefined): boolean {
@@ -83,41 +89,19 @@ const DIRECTIONS: Record<string, { word: string; dash?: string }> = {
   los: { word: 'along the line of sight', dash: '8 3' },
 };
 
-// (a curve's name: its family, its component's suffix and its direction,
-// e.g. 'speed_gas:rad'; of one component without a name, 'speed:rad')
-export function parseCurve(
-  name: string,
-  family: string,
-): { component: string; direction: string | null } | null {
-  if (name !== family && !name.startsWith(`${family}_`) && !name.startsWith(`${family}:`))
-    return null;
-  const [head, direction] = name.split(':');
-  return {
-    component: head === family ? '' : head.slice(family.length + 1),
-    direction: direction ?? null,
-  };
-}
-
-// The curves of the speeds along each direction, or of the dispersion, of
-// the components of a galaxy among its curves (see the server's
-// /views/galaxy): the component each is of ('' of one without a name), and
-// its direction, in words and in its dash
+/**
+ * The speeds along each direction, or the dispersions, of the components of a
+ * galaxy, each with its direction in words and in its dash (a dispersion of none is
+ * isotropic).
+ */
 export function motionsOf(
-  curves: GalaxyRender['curves'],
+  curves: RadialCurve[],
   quantity: 'speed' | 'dispersion',
-): { name: string; component: string; word: string; dash?: string }[] {
-  return Object.keys(curves).flatMap((name) => {
-    const parsed = parseCurve(name, quantity);
-    if (parsed === null) return [];
-    // (a dispersion along directions: the isotropic one is not given)
-    const direction = parsed.direction ?? (quantity === 'dispersion' ? null : 'tan');
-    return [
-      {
-        name,
-        component: parsed.component,
-        word: direction ? (DIRECTIONS[direction]?.word ?? direction) : 'isotropic',
-        dash: direction ? DIRECTIONS[direction]?.dash : undefined,
-      },
-    ];
+): { curve: RadialCurve; word: string; dash?: string }[] {
+  return curvesOf(curves, quantity).map((curve) => {
+    const direction = curve.direction ?? (quantity === 'dispersion' ? null : 'tan');
+    return direction === null
+      ? { curve, word: 'isotropic' }
+      : { curve, ...(DIRECTIONS[direction] ?? { word: direction }) };
   });
 }

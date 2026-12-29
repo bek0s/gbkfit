@@ -1,17 +1,13 @@
-"""
-The field of a render: the pixels across it, the size of each, and
-its centre.
-"""
-
-from collections.abc import Mapping
-from typing import Any
+"""A galaxy to render, and the field that its renders are of."""
 
 from gbkfit.config import paths_relative_to
 from gbkfit.model import Galaxy, galaxy_parser
 from gbkfit.params import ParamValues
-from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.placement import middle_value, placing_frame
 from gbkfit_server.scene.radius import largest_radius
+from gbkfit_server.workspace.drafts import PieceOrOptions
+from gbkfit_server.workspace.reader import piece_options
 
 from .context import RenderContext
 
@@ -24,9 +20,6 @@ __all__ = [
 ]
 
 
-# The most pixels across a render
-_MOST = 512
-
 # The field of a render: this times the largest radius of the galaxy
 # (the last node of its disks and cones, or the bounding radius of the
 # others; see largest_radius)
@@ -34,30 +27,24 @@ _MARGIN = 1.15
 
 
 def load_galaxy(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        size: int
-) -> tuple[Galaxy, float, float]:
+        context: RenderContext, project: str, content: PieceOrOptions
+) -> tuple[Galaxy, float]:
     """
-    Return a galaxy of the options of a piece of a project, its
-    largest radius (arcsec) and the size of the pixels of its
-    renders of size pixels across (arcsec).
+    Return a galaxy of a project, a piece of it by name or the options
+    of one, and its largest radius (arcsec).
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If the size is not one, or the galaxy is not valid.
+        If the galaxy is not valid, or the project has none of the name.
     """
-    if not 16 <= size <= _MOST:
-        raise Invalid(f"the size must be from 16 to {_MOST}; it is {size}")
-    root = context.workspace.open_project(project).path
-    with input_errors(), paths_relative_to(root):
-        galaxy = galaxy_parser.load(dict(options))
-        radius = largest_radius(galaxy)
-    return galaxy, radius, field_width(radius) / size
+    opened = context.workspace.open_project(project)
+    with input_errors(), paths_relative_to(opened.path):
+        galaxy = galaxy_parser.load(dict(
+            piece_options(opened, 'galaxies', content)))
+        return galaxy, largest_radius(galaxy)
 
 
 def field_width(radius: float) -> float:

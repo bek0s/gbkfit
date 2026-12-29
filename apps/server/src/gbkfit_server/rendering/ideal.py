@@ -4,7 +4,6 @@ fine pixels, no PSF, LSF or noise.
 """
 
 import dataclasses
-from collections.abc import Mapping
 from typing import Any
 
 import gbkfit.model
@@ -13,11 +12,14 @@ from gbkfit.model import Component, Extras, Galaxy, orbit_weights
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.model import Point
 from gbkfit_server.scene.lines import emits_lines, moving_lines
+from gbkfit_server.workspace.drafts import GalaxyDraft
+from gbkfit_server.workspace.subjects import GalaxyView
 
 from .context import RenderContext
-from .field import galaxy_centre, load_galaxy, reference_pixel
-from .orientation import View, oriented_values
+from .field import field_width, galaxy_centre, load_galaxy, reference_pixel
+from .orientation import oriented_values
 
 
 __all__ = [
@@ -44,32 +46,39 @@ class _Evaluated:
     """
     A galaxy evaluated through its ideal observations
     (see evaluate_galaxy): the galaxy, the values of its parameters,
-    the extra outputs of the evaluation, its largest radius, the size of
-    its pixels and the centre of its field on the sky (x, y; arcsec).
+    the extra outputs of the evaluation, the size of its pixels and the
+    centre of its field on the sky (x, y; arcsec).
     """
     galaxy: Galaxy
     values: dict[str, Any]
     extras: Extras
-    radius: float
     step: float
-    centre: tuple[float, float]
+    centre: Point
 
 
 def evaluate_galaxy(
-        context: RenderContext,
-        project: str,
-        options: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        view: View,
-        size: int,
-        field: float | None = None,
-        centre: tuple[float, float] | None = None
+        context: RenderContext, draft: GalaxyDraft, view: GalaxyView,
+        size: int, field: float | None = None, centre: Point | None = None
 ) -> _Evaluated:
     """
-    Evaluate a galaxy of the options of a piece of a project through
-    its ideal observations (see _stand_ins), seen as given, over a
-    field of a width and centre (arcsec, x and y as the model measures
-    them), if given; by default, about the galaxy, and as wide as it.
+    Evaluate a galaxy through its ideal observations (see _stand_ins).
+
+    Parameters
+    ----------
+    context : RenderContext
+        What it is evaluated with.
+    draft : GalaxyDraft
+        The galaxy, and the values of its parameters.
+    view : GalaxyView
+        The side that it is seen from.
+    size : int
+        The pixels across.
+    field : float, optional
+        The width of the field, arcsec; by default as wide as the
+        galaxy.
+    centre : tuple of float, optional
+        That of the field, x and y as the model measures them, arcsec;
+        by default that of the galaxy.
 
     Raises
     ------
@@ -80,15 +89,12 @@ def evaluate_galaxy(
         evaluated (e.g. it has no component that emits light).
     """
     context.tell('setting up')
-    galaxy, radius, step = load_galaxy(context, project, options, size)
-    if field is not None:
-        if not field > 0:
-            raise Invalid(f"the field must be wider than 0; it is {field}")
-        step = field / size
+    galaxy, radius = load_galaxy(context, draft.project, draft.content)
+    step = (field_width(radius) if field is None else field) / size
     # The mistakes of the options and of the values, and what the
     # model cannot evaluate of them
     with input_errors():
-        values = param_values(galaxy, properties)
+        values = param_values(galaxy, draft.values)
         centre = centre or galaxy_centre(galaxy, values)
         group = _stand_ins(
             galaxy, size, step, reference_pixel(size, step, centre))
@@ -98,7 +104,7 @@ def evaluate_galaxy(
         extras = Extras()
         context.tell('evaluating')
         plan.model_h(oriented_values(galaxy, values, view), extras)
-    return _Evaluated(galaxy, values, extras, radius, step, centre)
+    return _Evaluated(galaxy, values, extras, step, centre)
 
 
 def _stand_ins(

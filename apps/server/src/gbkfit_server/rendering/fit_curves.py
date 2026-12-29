@@ -5,36 +5,38 @@ of the samples of its parameters.
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Iterable, Iterator, Mapping
+from typing import Any, NamedTuple
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 import gbkfit.outputs
 from gbkfit.fitting import weighted_quantiles
 from gbkfit.model import Galaxy, GalaxyFunctions
 from gbkfit.params import ParamEvaluationError, ParamSpace
+from gbkfit_server.describe.estimates import covariance_error, estimate_of
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.radius import largest_radius
+from gbkfit_server.workspace.drafts import SetupDraft
 
 from .context import RenderContext
 from .curves import (
+    Band,
+    CurveOf,
+    GalaxyCurves,
     MassScale,
-    MassScaleInfo,
     curves_of,
-    finite_list,
     mass_scales_of,
 )
-from .request import file_title
-from .setup import current_texts, described_setup, setup_texts
+from .setup_source import SetupSource
 
 
 __all__ = [
     'FitCurves',
-    'FitCurvesInfo',
     'RunCurvesRequest',
-    'SetupCurvesRequest'
+    'SetupCurvesRequest',
+    'draw_setup_curves'
 ]
 
 
@@ -48,285 +50,280 @@ _SAMPLES = ('bootstrap', 'posterior', 'laplace')
 _NMASS = 1000
 
 
-class FitCurvesInfo(BaseModel):
-    """
-    The curves of a galaxy of a fit, of a run at its best fit or of a
-    setup at its starts (see FitCurves): 'radius' (arcsec) and each
-    curve, by name (none where not defined); the 16th and the 84th
-    percentiles of each at its radii, of nsamples samples of the
-    parameters of the run (none without any); the problems of the curves
-    that failed; and the scales of the components of its mass.
-    """
-    curves: dict[str, list[float | None]]
-    low: dict[str, list[float | None]]
-    high: dict[str, list[float | None]]
+class FitCurves(GalaxyCurves):
+    """The curves of a galaxy of a fit, with their bands."""
     nsamples: int
-    problems: list[str]
-    masses: list[MassScaleInfo]
+    """The samples that the bands are of; 0: there are no bands."""
 
 
-@dataclasses.dataclass
-class FitCurves:
+class SetupCurvesRequest(SetupDraft):
+    """A setup, and which of its galaxies to draw the curves of."""
+    galaxy: int = Field(0, ge=0)
+
+
+@dataclasses.dataclass(frozen=True)
+class RunCurvesRequest:
     """
-    The curves of a galaxy of a fit, of a run at its best fit or of a
-    setup at its starts (see curves_of: 'radius', and each of its
-    functions of radii at them), with the problems of those that failed;
-    and of a run with samples of its parameters (see _SAMPLES), the band
-    of each curve (none of 'radius'): at each radius, the 16th and the
-    84th percentiles of its values at them (nsamples of them; 0, and no
-    bands, without any); and the scales of its mass, with their errors.
-    """
-    curves: dict[str, list[float | None]]
-    low: dict[str, list[float | None]]
-    high: dict[str, list[float | None]]
-    nsamples: int
-    problems: list[str]
-    masses: list[MassScale]
+    The curves of a galaxy of a run at its best fit.
 
-
-class RunCurvesRequest(BaseModel):
-    """
-    A run whose curves to give (see Renders.run_curves): its folder,
-    relative to the workspace, the index of its galaxy whose they are,
-    and the most samples of its parameters of their bands.
+    Attributes
+    ----------
+    run : str
+        The run.
+    galaxy : int
+        The index of the galaxy.
+    samples : int
+        The most samples of its parameters that the bands are of.
     """
     run: str
-    galaxy: int = Field(0, ge=0)
-    samples: int = Field(100, ge=1, le=1000)
+    galaxy: int
+    samples: int
 
     @property
     def title(self) -> str:
-        return f"the curves of {self.run.split('/runs/')[-1]}"
+        return f"the curves of {self.run.split('runs/')[-1]}"
 
     def render(self, context: RenderContext) -> FitCurves:
         """
-        Return the curves of the galaxy at the best fit of the run (its
-        fit/restart.yaml at its starts, of an older version of the
-        format in the current one; see current_texts), and their bands
-        of the samples of its parameters, if it has any, evenly spread
-        in their weight, with the scales of its mass (see FitCurves).
+        Draw the curves, with their bands and the errors of the scales
+        of the mass, if the run has samples of its parameters.
+
+        Raises
+        ------
+        NotFound
+            If there is no such run.
+        Invalid
+            If it has no best fit yet, or no such galaxy.
         """
-        record = context.workspace.open_run(self.run)
+        context.tell('setting up')
+        source = SetupSource.of_run(context.workspace, self.run)
         with input_errors():
-            best = record.products('restart_config')
-            if not best:
-                raise Invalid(f"the run '{self.run}' has no best fit")
-            filename = record.filename(best[0])
-            return _fit_curves(
-                filename, current_texts(filename), self.galaxy, record,
-                self.samples, context.tell)
+            fitted = _FittedGalaxy.of(source, self.galaxy)
+            context.tell('evaluating')
+            return fitted.curves(_Samples.of(
+                context.workspace.open_run(self.run), fitted.space),
+                self.samples)
 
 
-class SetupCurvesRequest(BaseModel):
+def draw_setup_curves(
+        context: RenderContext, asked: SetupCurvesRequest) -> FitCurves:
+    """Draw the curves of a galaxy of a setup, at its starts."""
+    context.tell('setting up')
+    source = SetupSource.of_setup(
+        context.workspace, asked.project, asked.name, asked.content)
+    with input_errors():
+        fitted = _FittedGalaxy.of(source, asked.galaxy)
+        context.tell('evaluating')
+        return fitted.curves(None, 0)
+
+
+class _FittedGalaxy(NamedTuple):
     """
-    A setup whose curves to give at the starts of its parameters
-    (see Renders.setup_curves): as SetupRequest, with the index of its
-    galaxy whose they are.
+    A galaxy of a setup, to draw its curves at values of the parameters
+    of the setup.
+
+    Attributes
+    ----------
+    galaxy : Galaxy
+        The galaxy.
+    names : Mapping of str to str
+        The names of its parameters in the setup, by its own.
+    space : ParamSpace
+        The parameters of the setup.
+    radius : float
+        The largest radius of the galaxy (arcsec).
+    functions : GalaxyFunctions
+        Its functions of the radius, planned.
     """
-    path: str
-    setup: dict[str, Any]
-    galaxy: int = Field(0, ge=0)
+    galaxy: Galaxy
+    names: Mapping[str, str]
+    space: ParamSpace
+    radius: float
+    functions: GalaxyFunctions
 
-    @property
-    def title(self) -> str:
-        return f"the curves of {file_title(self.path)}"
-
-    def render(self, context: RenderContext) -> FitCurves:
+    @classmethod
+    def of(cls, source: SetupSource, index: int) -> _FittedGalaxy:
         """
-        Return the curves of the galaxy of the setup of the given
-        options, as the file of the path (e.g. as it is edited), at the
-        starts of its parameters, with the scales of its mass (see
-        FitCurves).
+        Return a galaxy of a setup, of what it is read from.
+
+        Raises
+        ------
+        Invalid
+            If the setup has an error, or no such galaxy.
         """
-        filename = context.workspace.path(self.path)
-        with input_errors():
-            return _fit_curves(
-                filename, setup_texts(filename, self.setup), self.galaxy,
-                None, 0, context.tell)
+        description = source.describe()
+        group, space = description.group, description.params
+        if group is None or space is None:
+            raise Invalid("the setup has no galaxies and observations")
+        if index >= len(group.galaxies()):
+            raise Invalid(f"the setup has no galaxy {index}")
+        galaxy = group.galaxies()[index]
+        return cls(
+            galaxy, group.mappings()[index], space, largest_radius(galaxy),
+            galaxy.plan_functions())
 
-
-def _fit_curves(
-        filename: str,
-        texts: Mapping[str, str] | None,
-        galaxy: int,
-        record: gbkfit.outputs.Run | None,
-        samples: int,
-        tell: Callable[[str], None]
-) -> FitCurves:
-    """
-    Return the curves of the galaxy of the given index of a setup, of
-    its file and the texts of the files that it is of, at the starts of
-    its parameters; and of the record of a run, if given, their bands of
-    the samples of its parameters, of at most the given number of them,
-    and the errors of the scales of its mass.
-    """
-    tell('setting up')
-    _, group, space = described_setup(filename, texts)
-    if not 0 <= galaxy < len(group.galaxies()):
-        raise Invalid(f"the setup has no galaxy {galaxy}")
-    model, mapping = group.galaxies()[galaxy], group.mappings()[galaxy]
-
-    def own(values: Mapping[str, Any]) -> dict[str, Any]:
-        # The values of the galaxy, by its own names
-        return {o: values[n] for o, n in mapping.items() if n in values}
-    radius = largest_radius(model)
-    functions = model.plan_functions()
-    values = own(space.reference())
-    tell('evaluating')
-    curves, problems = curves_of(model, values, radius, functions)
-    if record is None:
+    def curves(self, samples: _Samples | None, count: int) -> FitCurves:
+        """
+        Draw its curves at the starts of the parameters, with their
+        bands of at most a count of samples, and the scales of its mass,
+        with their errors; without samples, with neither.
+        """
+        start = self._own(self.space.reference())
+        drawn = curves_of(self.galaxy, start, self.radius, self.functions)
+        bands, nsamples = ({}, 0) if samples is None \
+            else self._bands(samples, count, drawn.values)
+        scales = self._scales(start)
         return FitCurves(
-            curves, {}, {}, 0, problems,
-            mass_scales_of(model, values, radius, functions))
-    kind = _samples_of(record)
-    low, high, count = _bands(
-        model, space, own, radius, functions,
-        None if kind is None else record.read(record.products(kind)[0]),
-        samples, [name for name in curves if name != 'radius'])
-    return FitCurves(
-        curves, low, high, count, problems, _fitted_masses(
-            model, space, own, radius, functions, record))
+            problems=drawn.problems, radii=tuple(drawn.radii.tolist()),
+            curves=drawn.curves(bands),
+            mass_scales=tuple(
+                scales if samples is None
+                else self._with_errors(scales, samples)),
+            nsamples=nsamples)
+
+    def _own(self, values: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the values of the galaxy, by its own names."""
+        return {
+            own: values[name] for own, name in self.names.items()
+            if name in values}
+
+    def _scales(self, values: dict[str, Any]) -> list[MassScale]:
+        """Return the scales of its mass at its values."""
+        return mass_scales_of(
+            self.galaxy, values, self.radius, self.functions)
+
+    def _bands(
+            self, samples: _Samples, count: int, curves: Iterable[CurveOf]
+    ) -> tuple[dict[CurveOf, Band], int]:
+        """
+        Return the bands of its curves over at most a count of samples,
+        and how many these are.
+        """
+        stacks: dict[CurveOf, list[np.ndarray]] = {of: [] for of in curves}
+        nsamples = 0
+        for values, ntimes in samples.spread(self.space, count):
+            nsamples += 1
+            drawn = curves_of(
+                self.galaxy, self._own(values), self.radius, self.functions)
+            for of, stack in stacks.items():
+                if of in drawn.values:
+                    curve = drawn.values[of]
+                    stack.extend([
+                        np.where(np.isfinite(curve), curve, np.nan)] * ntimes)
+        return {
+            of: Band(*weighted_quantiles(np.asarray(stack), _BAND))
+            for of, stack in stacks.items() if stack}, nsamples
+
+    def _with_errors(
+            self, scales: list[MassScale], samples: _Samples
+    ) -> list[MassScale]:
+        """
+        Return the scales of its mass as its parameters are quoted (see
+        estimate_of), of their values over the samples.
+        """
+        drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
+        for values, ntimes in samples.spread(self.space, _NMASS) \
+                if scales else ():
+            for scale in self._scales(self._own(values)):
+                if scale.value is not None:
+                    drawn[scale.name].extend([scale.value] * ntimes)
+        return [
+            scale if scale.value is None or not drawn[scale.name]
+            else samples.quoted(scale, drawn[scale.name])
+            for scale in scales]
 
 
-def _samples_of(record: gbkfit.outputs.Run) -> str | None:
+@dataclasses.dataclass(frozen=True)
+class _Samples:
     """
-    Return the kind of the best samples of its parameters that a run
-    has (see _SAMPLES; None if it has none).
-    """
-    return next((kind for kind in _SAMPLES if record.products(kind)), None)
+    The samples of the parameters of a fit.
 
+    Attributes
+    ----------
+    kind : str
+        The product that they are (see _SAMPLES).
+    table : Table
+        A column of the values of each free element, and of each solved
+        one, and one of the weights of the samples, if they differ.
+    counts_beam, is_scaled : bool
+        Those of the errors of the covariance of the fit (see FitError).
+    """
+    kind: str
+    table: Any
+    counts_beam: bool
+    is_scaled: bool
 
-def _bands(
-        galaxy: Galaxy,
-        space: ParamSpace,
-        own: Callable[[Mapping[str, Any]], dict[str, Any]],
-        radius: float,
-        functions: GalaxyFunctions,
-        table: Any,
-        samples: int,
-        names: list[str]
-) -> tuple[dict[str, list[float | None]], dict[str, list[float | None]],
-           int]:
-    """
-    Return the bands of curves of a galaxy (see FitCurves: by name,
-    their 16th and 84th percentiles at each radius, and the number of
-    samples) of samples of its parameters (an astropy Table of a column
-    for each element, and of the weights of the samples, if any; none:
-    no bands), at most the given number, at even steps of the weight of
-    those before them (evenly spread, if of equal weights): each the
-    values of the free elements of the space, and of its solved ones, at
-    a row (those of the galaxy by its own names, see own). A sample that
-    the model cannot take (e.g. of a Laplace approximation, past a
-    limit) is left out.
-    """
-    if table is None or not _samples_space(table, space):
-        return {}, {}, 0
-    count = 0
-    stacks: dict[str, list[list[float]]] = {name: [] for name in names}
-    for row, ntimes in zip(*_spread_rows(table, samples), strict=True):
-        try:
-            values = _sampled_values(table, space, row)
-        except ParamEvaluationError:
-            continue
-        sample, _ = curves_of(galaxy, own(values), radius, functions)
-        count += 1
-        for name in names:
-            if name in sample:
-                curve = [np.nan if v is None else v for v in sample[name]]
-                stacks[name].extend([curve] * ntimes)
-    low, high = {}, {}
-    for name, stack in stacks.items():
-        if stack:
-            quantiles = weighted_quantiles(np.asarray(stack), _BAND)
-            low[name] = finite_list(quantiles[0])
-            high[name] = finite_list(quantiles[1])
-    return low, high, count
+    @classmethod
+    def of(
+            cls, run: gbkfit.outputs.Run, space: ParamSpace
+    ) -> _Samples | None:
+        """
+        Return the best samples that a run has of the free elements of a
+        space; None if it has none.
+        """
+        kind = next((kind for kind in _SAMPLES if run.products(kind)), None)
+        if kind is None:
+            return None
+        table = run.read(run.products(kind)[0])
+        if len(table) == 0 or any(
+                name not in table.colnames for name in space.free_elements()):
+            return None
+        solutions = [
+            solution for result in run.products('fit_result')
+            for solution in run.read(result)['solutions']]
+        covariance = solutions[0].get('covariance') if solutions else None
+        return cls(
+            kind, table, 'raw_std' in (covariance or {}),
+            (covariance or {}).get('scaled', False))
 
+    def spread(
+            self, space: ParamSpace, count: int
+    ) -> Iterator[tuple[Mapping[str, Any], int]]:
+        """
+        Yield the values of the parameters at no more than a count of
+        the samples, at even steps of the weight of those before them
+        (evenly spread, if of equal weights), and how many times each is
+        drawn (more than once, of much weight). A sample that the model
+        cannot take (e.g. of a Laplace approximation, past a limit) is
+        left out.
+        """
+        table = self.table
+        weights = np.asarray(table['weight'], float) \
+            if 'weight' in table.colnames else np.ones(len(table))
+        before = np.cumsum(weights)
+        count = min(count, len(table))
+        rows, ntimes = np.unique(
+            np.searchsorted(
+                before, (np.arange(count) + 0.5) / count * before[-1]),
+            return_counts=True)
+        solved = [name for name in space.solves() if name in table.colnames]
+        for row, times in zip(rows, ntimes, strict=True):
+            try:
+                values = space.evaluate(
+                    {name: float(table[name][row])
+                     for name in space.free_elements()},
+                    {name: float(table[name][row]) for name in solved})
+            except ParamEvaluationError:
+                continue
+            yield values, int(times)
 
-def _samples_space(table: Any, space: ParamSpace) -> bool:
-    """
-    Return whether a table has samples of the free elements of a space.
-    """
-    return len(table) > 0 and all(
-        name in table.colnames for name in space.free_elements())
-
-
-def _spread_rows(table: Any, count: int) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the rows of at most the given number of the samples of a
-    table, at even steps of the weight of those before them (evenly
-    spread, if of equal weights), and how many times each is drawn (more
-    than once, of much weight).
-    """
-    weights = (
-        np.asarray(table['weight'], float) if 'weight' in table.colnames
-        else np.ones(len(table)))
-    before = np.cumsum(weights)
-    count = min(count, len(table))
-    return np.unique(
-        np.searchsorted(
-            before, (np.arange(count) + 0.5) / count * before[-1]),
-        return_counts=True)
-
-
-def _sampled_values(
-        table: Any, space: ParamSpace, row: int) -> Mapping[str, Any]:
-    """
-    Return the values of the parameters of a space at a sample, a row of
-    a table of its free elements, and of its solved ones, if it has
-    them.
-    """
-    solved = [name for name in space.solves() if name in table.colnames]
-    return space.evaluate(
-        {name: float(table[name][row]) for name in space.free_elements()},
-        {name: float(table[name][row]) for name in solved})
-
-
-def _fitted_masses(
-        galaxy: Galaxy,
-        space: ParamSpace,
-        own: Callable[[Mapping[str, Any]], dict[str, Any]],
-        radius: float,
-        functions: GalaxyFunctions,
-        record: gbkfit.outputs.Run
-) -> list[MassScale]:
-    """
-    Return the scales of the mass of a galaxy of a fit
-    (see mass_scales_of), as the page gives its parameters: of a
-    bootstrap or of a fit of one solution, those of the best fit, with
-    half their 16th to 84th percentiles over its samples (the refits, or
-    the Laplace samples) as their errors; of a posterior, its median,
-    with these percentiles as its errors; own: the values of the galaxy,
-    by its own names, of those of the space.
-    """
-    scales = mass_scales_of(galaxy, own(space.reference()), radius, functions)
-    kind = _samples_of(record)
-    if not scales or kind is None:
-        return scales
-    table = record.read(record.products(kind)[0])
-    if not _samples_space(table, space):
-        return scales
-    drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
-    for row, ntimes in zip(*_spread_rows(table, _NMASS), strict=True):
-        try:
-            values = own(_sampled_values(table, space, row))
-        except ParamEvaluationError:
-            continue
-        for scale in mass_scales_of(galaxy, values, radius, functions):
-            if scale.value is not None:
-                drawn[scale.name].extend([scale.value] * ntimes)
-    for scale in scales:
-        if scale.value is None or not drawn[scale.name]:
-            continue
-        low, median, high = np.quantile(
-            drawn[scale.name], (_BAND[0], 0.5, _BAND[1]))
-        # One that no free parameter changes has no errors
+    def quoted(self, scale: MassScale, values: list[float]) -> MassScale:
+        """
+        Return a scale of a mass as it is quoted (see estimate_of), of
+        its values at the samples: its spread is half of what is between
+        their 16th and 84th percentiles. It has no error if no free
+        parameter changes it.
+        """
+        low, median, high = map(
+            float, np.quantile(values, (_BAND[0], 0.5, _BAND[1])))
         if high - low <= 1e-9 * abs(median):
-            continue
-        if kind == 'posterior':
-            scale.value = float(median)
-            scale.below = float(median - low)
-            scale.above = float(high - median)
-        else:
-            scale.below = scale.above = float(high - low) / 2
-    return scales
+            return scale
+        half = (high - low) / 2
+        estimate = estimate_of(
+            scale.value,
+            half if self.kind == 'bootstrap' else None,
+            (low, median, high) if self.kind == 'posterior' else None,
+            covariance_error(half, None, self.counts_beam, self.is_scaled)
+            if self.kind == 'laplace' else None)
+        return scale.model_copy(update=dict(
+            value=estimate.value, error=estimate.error))
