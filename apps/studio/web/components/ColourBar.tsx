@@ -5,7 +5,7 @@
 // sequential ramp, chooses the colour map of all the maps (each with its
 // swatch), and inverts it (see useColourMap).
 import { useElementSize } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, signedLog, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
 import { tickText, ticks } from './format';
 import { DropMenu, type MenuEntry } from './ui/overlays';
@@ -27,6 +27,18 @@ function marksOf([low, high]: [number, number], scale: Scale, most: number): num
   if (scale !== 'log') return ticks(low, high, most);
   const first = Math.ceil(Math.log10(low) - 1e-9);
   return Array.from({ length: Math.floor(Math.log10(high) + 1e-9) - first + 1 }, (_, i) => 10 ** (first + i));
+}
+
+// (about the width of a digit of a value, in px)
+const DIGIT = 7;
+
+// Where the text of a value is (x along a bar of a width, in px): centred on
+// it, but within the bar, clear of the values of a bar beside it
+function placeOf(x: number, text: string, width: number): CSSProperties {
+  const half = (text.length * DIGIT) / 2;
+  if (x < half) return { left: 0, transform: 'none' };
+  if (x > width - half) return { right: 0, transform: 'none' };
+  return { left: x };
 }
 
 export function ColourBar({
@@ -79,11 +91,14 @@ export function ColourBar({
           <DropMenu label="Colours" entries={entries} target={<button type="button" className="colour-ramp" style={{ background }} title={diverging ? 'Reset the stretch' : 'Choose the colour map'} aria-label="Colours" />} />
         )}
         {range &&
-          marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => (
-            <span key={value} style={{ left: `${at(value, range) * 100}%` }}>
-              {scale === 'signedLog' && value === 1 ? '±1' : tickText(value, all)}
-            </span>
-          ))}
+          marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => {
+            const text = scale === 'signedLog' && value === 1 ? '±1' : tickText(value, all);
+            return (
+              <span key={value} style={placeOf(at(value, range) * width, text, width)}>
+                {text}
+              </span>
+            );
+          })}
       </div>
       {unit && <span className="colour-unit">{unit}</span>}
     </div>
