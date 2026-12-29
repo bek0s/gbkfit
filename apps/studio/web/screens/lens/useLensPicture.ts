@@ -7,7 +7,7 @@ import { useLensDrawing, type LensDrawing } from '@/entities/lens/queries';
 import type { Options } from '@/entities/library/schema';
 import type { Point } from '@/shared/api/contract';
 import { nextField } from '@/shared/lib/sky';
-import { useLast } from '@/shared/lib/useLast';
+import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import type { PictureNote } from './picture/LensPicture';
 
 const SETTLE_MS = 80;
@@ -68,7 +68,7 @@ export function useLensPicture({
     };
   }, [described, isBare, properties, hidden]);
   const [asked] = useDebouncedValue(shown, SETTLE_MS);
-  const { data, isError, error } = useLensDrawing(
+  const drawing = useLensDrawing(
     asked && {
       project,
       ...asked,
@@ -77,10 +77,11 @@ export function useLensPicture({
     },
   );
   // The last one stays while the next comes, and while the lens cannot be drawn
-  const view = useLast(bare ?? (asked && !isError ? data : undefined));
+  const { data: last, error } = useLastAnswer(drawing);
+  const view = useLast(bare ?? (asked ? last : undefined));
 
   // The field fitted is kept, and the source is brought into its source plane
-  const fitted = frame === null && data ? data : null;
+  const fitted = frame === null && drawing.data ? drawing.data : null;
   useEffect(() => {
     if (!fitted) return;
     const { half_width: half, centre } = fitted;
@@ -97,7 +98,7 @@ export function useLensPicture({
     if (pieces.length === 0) return { text: 'No pieces: the source as it is', isBad: false };
     if (isFailing) return { text: 'The lens has an error', isBad: true };
     if (isBare) return { text: 'Every piece hidden: the source as it is', isBad: false };
-    if (isError) return { text: error.message, isBad: true };
+    if (error) return { text: error.message, isBad: true };
     if (view && view.left_out.length > 0)
       return {
         text: `Not drawn: ${view.left_out.join(', ')}, the mass of a galaxy`,
