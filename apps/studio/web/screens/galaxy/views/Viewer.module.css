@@ -11,15 +11,15 @@
     text-align: center;
   }
   .arrows line {
-    stroke: var(--hint-fg);
+    stroke: var(--ink);
     stroke-width: 1.3;
     vector-effect: non-scaling-stroke;
   }
   .head {
-    fill: var(--hint-fg);
+    fill: var(--ink);
   }
   .halo line {
-    stroke: var(--bg);
+    stroke: var(--ink-halo);
     stroke-width: 3.6;
     opacity: 0.7;
   }

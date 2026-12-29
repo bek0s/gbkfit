@@ -332,7 +332,7 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
           <path className={styles.head} d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
-      {/* (each over a dark halo, to read on light and dark alike) */}
+      {/* Each over a halo, to read on light and dark alike */}
       <g className={styles.halo}>
         {arrows.map((a) => (
           <line
