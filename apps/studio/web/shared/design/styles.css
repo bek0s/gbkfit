@@ -1007,9 +1007,23 @@ button:disabled {
   color: var(--muted);
   opacity: 0.6;
 }
-.tool-button:focus-visible {
+/* (the focus of every button: a ring within it, or, of one that is only a
+   text, about it) */
+:is(
+  .tool-button,
+  .tool-text,
+  .bar-button,
+  .sh-icon,
+  .sh-add,
+  .ui-icon-button,
+  .ui-item-menu-button
+):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+:is(.ob-add, .ds-link):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .tool-text {
   height: 28px;
