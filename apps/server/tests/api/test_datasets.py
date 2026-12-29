@@ -2,12 +2,29 @@
 
 import pathlib
 
+import astropy.units as u
 import numpy as np
 import pytest
 from astropy.io import fits
 
+from gbkfit.dataset import (
+    Data,
+    DatasetPixelBrightness,
+    DatasetPixelMoments,
+    DatasetPixelSpectra,
+    DatasetProfile,
+    DatasetRegionMoments,
+    DatasetRegionSpectra,
+    DatasetSlitlessSpectra,
+    DatasetSlitSpectra,
+    DatasetVisibilities,
+    RegionsBins,
+    UVCoverage,
+)
+from gbkfit.grid import SpectralAxis
 from gbkfit.tasks.prep import Preparation, write_preparation
-from gbkfit_server.workspace.named_pieces import read_dataset
+from gbkfit_server.workspace.file_states import NO_FILES
+from gbkfit_server.workspace.named_pieces import ReadDataset, read_dataset
 
 import pieces
 from answers import described, read_arrays
@@ -35,6 +52,49 @@ def test_a_dataset_is_drawn_small(client, root):
     assert header['pixel_ratio'] == pytest.approx(0.5)
     assert client.post('/api/v1/renders/dataset-thumbnail', json=dict(
         project='study', dataset='nothing')).status_code == 404
+
+
+def one_of_each_type():
+    """A small dataset of each type of the library."""
+    def data(*shape):
+        return Data(np.ones(shape), error=np.ones(shape))
+    axis = SpectralAxis(step=10)
+    bins = RegionsBins([[0, 1, 2]], step=1)
+    return [
+        DatasetPixelBrightness(data(4, 4), step=1),
+        DatasetPixelMoments({0: data(4, 4)}, step=1),
+        DatasetPixelSpectra(data(5, 4, 4), step=1, spectral=axis),
+        DatasetProfile(dict(speed=data(3)), [1, 2, 3] * u.arcsec),
+        DatasetRegionMoments({0: data(3)}, bins),
+        DatasetRegionSpectra(data(5, 3), bins, axis),
+        DatasetSlitSpectra(data(5, 4), step=1, spectral=axis),
+        DatasetSlitlessSpectra(data(4, 4), step=1),
+        DatasetVisibilities(data(2, 3), data(2, 3), UVCoverage(
+            np.ones((3, 3)), [1.4e9, 1.5e9], (0, 0), 'lsrk', '1.42 GHz'))]
+
+
+def test_the_datasets_on_a_grid_have_a_picture(client, monkeypatch):
+    types = client.get('/api/v1/library').json()['dataset_types']
+    datasets = {each.type(): each for each in one_of_each_type()}
+    assert datasets.keys() == types.keys()
+    monkeypatch.setattr(
+        'gbkfit_server.views.datasets.read_dataset',
+        lambda project, options: ReadDataset(
+            datasets[options['type']], NO_FILES))
+    drawn = set()
+    for type_, facts in types.items():
+        response = client.post('/api/v1/renders/dataset-thumbnail', json=dict(
+            project='study', dataset=dict(type=type_)))
+        if facts['has_picture']:
+            _, arrays = read_arrays(response)
+            assert arrays['values'].ndim == 2
+            drawn.add(type_)
+        else:
+            assert response.status_code == 422
+            assert response.json()['type'] == 'invalid'
+    assert drawn == {
+        'pixel_brightness', 'pixel_moments', 'pixel_spectra',
+        'slit_spectra', 'slitless_spectra'}
 
 
 def test_a_dataset_is_drawn_again_only_once_its_file_changes(

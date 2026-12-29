@@ -4630,6 +4630,21 @@
         "title": "DatasetSource",
         "description": "A dataset as a fit has it: masked, in its units."
       },
+      "DatasetType": {
+        "properties": {
+          "has_picture": {
+            "type": "boolean",
+            "title": "Has Picture",
+            "description": "Whether `/renders/dataset-thumbnail` draws it: it is on a grid, e.g.\nof pixels."
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_picture"
+        ],
+        "title": "DatasetType",
+        "description": "A type of dataset."
+      },
       "Device": {
         "properties": {
           "name": {
@@ -7314,6 +7329,14 @@
             "title": "Component Types",
             "description": "By their type, in the order of the library."
           },
+          "dataset_types": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DatasetType"
+            },
+            "type": "object",
+            "title": "Dataset Types",
+            "description": "By their type, in the order of the library."
+          },
           "fitter_kinds": {
             "items": {
               "$ref": "#/components/schemas/FitterKind"
@@ -7330,6 +7353,7 @@
           "preparation_options",
           "piece_folders",
           "component_types",
+          "dataset_types",
           "fitter_kinds"
         ],
         "title": "Library",

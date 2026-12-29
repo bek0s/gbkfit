@@ -12,15 +12,11 @@ from typing import Literal, NamedTuple
 import numpy as np
 from pydantic import Field
 
-from gbkfit.dataset import (
-    Dataset,
-    DatasetGrid,
-    DatasetPixelBrightness,
-    DatasetPixelMoments,
-    DatasetPixelSpectra,
-)
+from gbkfit.dataset import Dataset, DatasetGrid
 from gbkfit_server.arrays import Arrays
+from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model
+from gbkfit_server.scene.pictures import has_picture
 from gbkfit_server.workspace.drafts import PieceOrOptions
 from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_pieces import read_dataset
@@ -36,11 +32,6 @@ __all__ = [
 
 # How many thumbnails are kept: the latest used
 _KEPT = 1024
-
-
-# The datasets whose maps are of the sky
-_ON_THE_SKY = (
-    DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra)
 
 
 class ThumbnailRequest(Model):
@@ -99,7 +90,8 @@ class Thumbnails:
         NotFound
             If the project does not exist.
         Invalid
-            If the dataset cannot be read.
+            If the dataset cannot be read, or has no picture (see
+            has_picture).
         """
         project = self._workspace.open_project(request.project)
         key = request.model_dump_json()
@@ -107,6 +99,10 @@ class Thumbnails:
             drawn = self._drawn.get(key)
         if drawn is None or not drawn.files.are_current():
             read = read_dataset(project, request.dataset)
+            if not has_picture(type(read.dataset)):
+                raise Invalid(
+                    f"{read.dataset.type()} is not on a grid: it has no "
+                    f"picture")
             drawn = _Drawn(*_draw(read.dataset, request.size), read.files)
         with self._lock:
             self._drawn[key] = drawn
@@ -139,7 +135,7 @@ def _draw(data: Dataset, size: int) -> tuple[Thumbnail, np.ndarray]:
             values = values - np.nanmedian(values)
         small = _shrunk(values, size)
     ratio = 1.0
-    if isinstance(data, _ON_THE_SKY):
+    if data.sky_pixels and isinstance(data, DatasetGrid):
         step = data.grid().coords.step
         ratio = float(step[1] / step[0])
     return Thumbnail(item=item, quantity=quantity, pixel_ratio=ratio), small

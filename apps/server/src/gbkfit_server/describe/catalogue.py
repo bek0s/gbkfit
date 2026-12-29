@@ -1,8 +1,8 @@
 """
 What the library has to choose from, for the forms of the pieces: the
 schemas of its configurations and of its preparations of data, the
-folders of the pieces, its types of components and its fitters, and the
-emission lines of its catalogue.
+folders of the pieces, its types of components and of datasets and its
+fitters, and the emission lines of its catalogue.
 """
 
 import functools
@@ -18,6 +18,7 @@ import gbkfit.model
 import gbkfit.project
 import gbkfit.tasks
 from gbkfit.config import SchemaWriter, option_types, registered_families
+from gbkfit.dataset import Dataset, dataset_parser
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter
 from gbkfit.grid import (
     AIR_MIN_WAVELENGTH,
@@ -28,6 +29,7 @@ from gbkfit.grid import (
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, OneOf, Options, Quantity
 from gbkfit_server.scene.axes import readable_rest, value_in
+from gbkfit_server.scene.pictures import has_picture
 from gbkfit_server.workspace.folders import (
     PIECE_FOLDERS,
     STUDIO_PIECES,
@@ -38,6 +40,7 @@ from gbkfit_server.workspace.folders import (
 __all__ = [
     'ComponentPart',
     'ComponentType',
+    'DatasetType',
     'FitterKind',
     'Library',
     'LineRest',
@@ -73,6 +76,15 @@ class ComponentType(Model):
     directions: tuple[str, ...]
     """Those that its velocity traits take."""
     dispersion_directions: tuple[str, ...]
+
+
+class DatasetType(Model):
+    """A type of dataset."""
+    has_picture: bool
+    """
+    Whether `/renders/dataset-thumbnail` draws it: it is on a grid, e.g.
+    of pixels.
+    """
 
 
 type FitterFamily = Annotated[str, OneOf(FITTER_FAMILY_TITLES)]
@@ -132,6 +144,8 @@ class Library(Model):
     piece_folders: tuple[PieceFolderFacts, ...]
     component_types: dict[str, ComponentType]
     """By their type, in the order of the library."""
+    dataset_types: dict[str, DatasetType]
+    """By their type, in the order of the library."""
     fitter_kinds: tuple[FitterKind, ...]
     """By their family."""
 
@@ -148,6 +162,8 @@ def library() -> Library:
     components = cast(
         dict[str, type[gbkfit.model.Component]],
         gbkfit.model.component_parser.registered_classes())
+    datasets = cast(
+        dict[str, type[Dataset]], dataset_parser.registered_classes())
     families = list(FITTER_FAMILY_TITLES)
     return Library(
         version=gbkfit.__version__,
@@ -158,6 +174,9 @@ def library() -> Library:
         piece_folders=tuple(map(_folder_facts, PIECE_FOLDERS)),
         component_types={
             type_: _component_type(cls) for type_, cls in components.items()},
+        dataset_types={
+            type_: DatasetType(has_picture=has_picture(cls))
+            for type_, cls in datasets.items()},
         fitter_kinds=tuple(sorted(
             (_fitter_kind(member.type, cast(type[Fitter], member.cls))
              for member in registered_families()['fitter'].members),
