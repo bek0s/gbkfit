@@ -47,7 +47,7 @@ class Invalid(ServiceError):
 
 
 class Failed(ServiceError):
-    """A service failed (e.g. the worker of a session ended)."""
+    """A service failed (e.g. the worker of a render ended)."""
 
 
 class Cancelled(ServiceError):

@@ -29,7 +29,6 @@ from typing import Any
 import astropy.units
 import numpy as np
 import ruamel.yaml
-from astropy.io import fits
 
 import gbkfit.dataset
 import gbkfit.grid
@@ -1134,31 +1133,6 @@ class Workspace:
             products=[p.dump() for p in run.products()],
             datasets=[] if project is None or sources is None
             else run_datasets(project, sources))
-
-    def array(self, relative: str, plane: int | None = None) -> np.ndarray:
-        """
-        Return the data of a FITS file as float32, or one plane of them
-        (along their first axis).
-
-        Raises
-        ------
-        NotFound
-            If the file does not exist.
-        Invalid
-            If it has no data, or not the plane.
-        """
-        try:
-            data = fits.getdata(self.path(relative))
-        except FileNotFoundError as e:
-            raise NotFound(f"no file '{relative}'") from e
-        except (OSError, IndexError) as e:
-            raise Invalid(f"'{relative}' has no data: {e}") from e
-        if plane is not None:
-            if not 0 <= plane < data.shape[0] or data.ndim < 2:
-                raise Invalid(
-                    f"'{relative}' of shape {data.shape} has no plane {plane}")
-            data = data[plane]
-        return np.ascontiguousarray(data, dtype=np.float32)
 
 
 def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:

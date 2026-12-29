@@ -7,7 +7,6 @@ import contextlib
 from typing import Any
 
 from .background import repeat
-from .checks import Checks
 from .comparisons import Comparisons
 from .datasets import Datasets
 from .errors import Invalid
@@ -24,7 +23,6 @@ from .recipes import Recipes
 from .render_pool import Renderer, RenderPool
 from .responses import Responses
 from .run_watch import RunWatch
-from .sessions import Sessions
 from .setups import Setups
 from .views import Views
 from .workspace import Workspace
@@ -35,9 +33,9 @@ __all__ = [
 ]
 
 
-# How long what nothing uses is kept (the cubes in memory, the processes
-# of the renders and those of the sessions, with what they hold of the
-# GPU), and how often it is looked for (s)
+# How long what nothing uses is kept (the cubes in memory, and the
+# processes of the renders, with what they hold of the GPU), and how
+# often it is looked for (s)
 _UNUSED = 600
 _LOOK = 60
 
@@ -65,8 +63,6 @@ class Server:
     events : Events
     jobs : Jobs
     runs : RunWatch
-    sessions : Sessions
-    checks : Checks
     views : Views
     responses : Responses
     fitters : Fitters
@@ -90,8 +86,6 @@ class Server:
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
         self.runs = RunWatch(self.workspace, self.jobs, self.events)
-        self.sessions = Sessions(self.workspace)
-        self.checks = Checks(self.workspace)
         self.views = Views(self.workspace)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
@@ -135,12 +129,11 @@ class Server:
             repeat(self._release, _LOOK, "releasing what nothing uses"))
 
     async def close(self) -> None:
-        """Close the sessions, stop the jobs, and end the renders."""
+        """Stop the jobs, and end the renders."""
         if self._releasing is not None:
             self._releasing.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._releasing
-        await self.sessions.close_all()
         await self.jobs.close()
         await self.runs.close()
         await self.renders.close()
@@ -149,5 +142,4 @@ class Server:
         """Release what nothing uses."""
         self.views.release(_UNUSED)
         await self.renders.release(_UNUSED)
-        await self.sessions.release(_UNUSED)
         return_memory()

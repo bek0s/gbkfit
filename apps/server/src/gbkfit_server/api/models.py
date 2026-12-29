@@ -18,8 +18,6 @@ __all__ = [
     'ChangesRequest',
     'ChannelVelocities',
     'ChannelsInfo',
-    'CheckRequest',
-    'CheckResult',
     'ComponentPartInfo',
     'ComponentType',
     'CopyRequest',
@@ -33,7 +31,6 @@ __all__ = [
     'DatasetPictureRequest',
     'DatasetRequest',
     'DeviceInfo',
-    'Diagnostic',
     'FieldInfo',
     'FileEntry',
     'FitCurvesInfo',
@@ -98,8 +95,6 @@ __all__ = [
     'RunningInfo',
     'SamplingInfo',
     'ServerInfo',
-    'SessionInfo',
-    'SessionRequest',
     'SetupCurvesRequest',
     'SetupFluxesRequest',
     'SetupInfo',
@@ -1383,43 +1378,6 @@ class HeaderInfo(BaseModel):
     file: its cards, as lines of text.
     """
     cards: list[str]
-
-
-class SessionRequest(BaseModel):
-    """A live session to open: its configuration (its path)."""
-    config: str
-
-
-class SessionInfo(BaseModel):
-    """
-    A live session: its id, its configuration, its free parameters (by
-    element name), with their properties (e.g. their values, min and
-    max), and whether it has data (and so residuals and a chi-square).
-    """
-    id: str
-    config: str
-    free: dict[str, dict[str, Any]]
-    data: bool
-
-
-class CheckRequest(BaseModel):
-    """
-    The text of a file to check (e.g. not saved yet), and its path.
-    """
-    path: str
-    text: str
-
-
-class Diagnostic(BaseModel):
-    """A problem of a text: its line (from 1), severity and message."""
-    line: int
-    severity: Literal['error', 'warning']
-    message: str
-
-
-class CheckResult(BaseModel):
-    """The problems of a text (see the checker of the server)."""
-    diagnostics: list[Diagnostic]
 
 
 class ProjectRequest(BaseModel):

@@ -1,6 +1,6 @@
 """
 Frames: messages of a header (JSON) and binary data (e.g. arrays),
-between the server and the workers of its sessions, and to its clients.
+between the server and the workers of its renders, and to its clients.
 A frame is the length of its header (4 bytes, big-endian), its header
 (UTF-8), and its data: as many bytes as its header says ('nbytes').
 """

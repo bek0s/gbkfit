@@ -5,7 +5,7 @@ build-backend = 'setuptools.build_meta'
 [project]
 name = 'gbkfit-server'
 dynamic = ['version']
-description = 'The server of GBKFIT: projects, runs, jobs and live sessions over HTTP'
+description = 'The server of GBKFIT: projects, runs and jobs over HTTP'
 readme = 'README.rst'
 license = 'BSD-3-Clause'
 authors = [{ name = 'Georgios Bekiaris', email = 'gbkfit@gmail.com' }]
@@ -100,8 +100,8 @@ type = 'layers'
 containers = ['gbkfit_server.services']
 layers = [
     # What is started: the server, and the processes it starts
-    'server | render_worker | session_worker | checker',
-    'renders | setups | lenses | comparisons | recipes | fitters | render_pool | run_watch | sessions | checks',
+    'server | render_worker',
+    'renders | setups | lenses | comparisons | recipes | fitters | render_pool | run_watch',
     'placement | galaxies | responses | jobs',
     'observations',
     'datasets',

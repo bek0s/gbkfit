@@ -3521,81 +3521,6 @@
         }
       }
     },
-    "/api/v1/raw/{path}": {
-      "get": {
-        "summary": "Raw",
-        "description": "Return a file as it is, of the type of its name (e.g. a figure, to\nshow in a page with the token in the query).",
-        "operationId": "raw_api_v1_raw__path__get",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/check": {
-      "post": {
-        "summary": "Check",
-        "description": "Check the text of a file (e.g. as it is edited) as its task would:\na configuration itself, a piece of a project in the setups that name\nit; and return its problems, by line.",
-        "operationId": "check_api_v1_check_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/runs/{path}": {
       "get": {
         "summary": "Run",
@@ -3653,58 +3578,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/arrays/{path}": {
-      "get": {
-        "summary": "Array",
-        "description": "Return the data of a FITS file, or one plane of them (along their\nfirst axis), as a frame of one array (float32).",
-        "operationId": "array_api_v1_arrays__path__get",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "plane",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plane"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/octet-stream": {}
-            }
           },
           "422": {
             "description": "Validation Error",
@@ -4164,116 +4037,6 @@
                       "minimum": 0
                     }
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/sessions": {
-      "post": {
-        "summary": "Open Session",
-        "description": "Open a live session of a configuration: set it up once, to evaluate\nit at the values of its free parameters (see evaluate). One that no\nclient is connected to for a while is closed.",
-        "operationId": "open_session_api_v1_sessions_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionInfo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/sessions/{id_}": {
-      "get": {
-        "summary": "Session",
-        "description": "Return a live session.",
-        "operationId": "session_api_v1_sessions__id___get",
-        "parameters": [
-          {
-            "name": "id_",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Id "
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionInfo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Close Session",
-        "description": "Close a live session.",
-        "operationId": "close_session_api_v1_sessions__id___delete",
-        "parameters": [
-          {
-            "name": "id_",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Id "
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4745,42 +4508,6 @@
         ],
         "title": "ChannelsInfo",
         "description": "The channels of an observation: the velocities of the first and the\nlast (km/s), their width (km/s) and their number."
-      },
-      "CheckRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "text"
-        ],
-        "title": "CheckRequest",
-        "description": "The text of a file to check (e.g. not saved yet), and its path."
-      },
-      "CheckResult": {
-        "properties": {
-          "diagnostics": {
-            "items": {
-              "$ref": "#/components/schemas/Diagnostic"
-            },
-            "type": "array",
-            "title": "Diagnostics"
-          }
-        },
-        "type": "object",
-        "required": [
-          "diagnostics"
-        ],
-        "title": "CheckResult",
-        "description": "The problems of a text (see the checker of the server)."
       },
       "ComponentPartInfo": {
         "properties": {
@@ -5295,34 +5022,6 @@
         ],
         "title": "DeviceInfo",
         "description": "A device of the machine of the server that evaluates models: the\nconfiguration of its driver (the section 'driver' of a setup that\nruns on it), its name, and of a graphics card, its memory and how\nmuch of it is free (bytes; null if not known)."
-      },
-      "Diagnostic": {
-        "properties": {
-          "line": {
-            "type": "integer",
-            "title": "Line"
-          },
-          "severity": {
-            "type": "string",
-            "enum": [
-              "error",
-              "warning"
-            ],
-            "title": "Severity"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "type": "object",
-        "required": [
-          "line",
-          "severity",
-          "message"
-        ],
-        "title": "Diagnostic",
-        "description": "A problem of a text: its line (from 1), severity and message."
       },
       "DopplerConvention": {
         "type": "string",
@@ -8513,53 +8212,6 @@
         ],
         "title": "ServerInfo",
         "description": "The server: its name and version, the path of its API, and the names\nof the pages it serves (at /<name>/)."
-      },
-      "SessionInfo": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "config": {
-            "type": "string",
-            "title": "Config"
-          },
-          "free": {
-            "additionalProperties": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Free"
-          },
-          "data": {
-            "type": "boolean",
-            "title": "Data"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "config",
-          "free",
-          "data"
-        ],
-        "title": "SessionInfo",
-        "description": "A live session: its id, its configuration, its free parameters (by\nelement name), with their properties (e.g. their values, min and\nmax), and whether it has data (and so residuals and a chi-square)."
-      },
-      "SessionRequest": {
-        "properties": {
-          "config": {
-            "type": "string",
-            "title": "Config"
-          }
-        },
-        "type": "object",
-        "required": [
-          "config"
-        ],
-        "title": "SessionRequest",
-        "description": "A live session to open: its configuration (its path)."
       },
       "SetupCurvesRequest": {
         "properties": {

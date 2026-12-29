@@ -1,7 +1,6 @@
 """
 Tests for the services of the server: the workspace, the jobs (which run
-the tasks of the library), the live sessions, and the preferences of
-the user.
+the tasks of the library), and the preferences of the user.
 """
 
 import asyncio
@@ -22,35 +21,17 @@ from astropy.io import fits
 import gbkfit.io
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices
-from gbkfit_server.services.errors import Gone, Invalid, NotFound
+from gbkfit_server.services.errors import Gone, Invalid
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.preferences import Preferences, user_folder
 from gbkfit_server.services.runs import set_paused
 from gbkfit_server.services.server import Server
-from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, KeptCubes, Views
 from gbkfit_server.services.workspace import Workspace
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
-
-
-def write_data_setup(root):
-    """
-    Write a setup of the project whose observation is paired with data
-    (data/image.fits, with errors of 0.01).
-    """
-    study = pathlib.Path(root, 'study')
-    yaml.dump(dict(
-        driver=dict(type='host'), galaxies=['disk'],
-        observations=['image'],
-        datasets=[dict(
-            type='pixel_brightness', data='data/image.fits', error=0.01,
-            step=[1, 1])],
-        params=['disk']),
-        study / 'setups/fit.yaml')
 
 
 async def ended(job, timeout=60):
@@ -613,122 +594,6 @@ def test_the_jobs_of_a_folder_are_busy_until_they_end(root, setup):
 
     job, (inside, outside), of_run, after = asyncio.run(run())
     assert (inside, outside, of_run, after) == ([job], [], [job], [])
-
-
-def test_the_latest_values_replace_those_not_taken():
-    async def run():
-        latest = Latest()
-        for value in (1, 2, 3):
-            latest.put(value)
-        return await latest.get()
-    assert asyncio.run(run()) == 3
-
-
-def model(frame):
-    """Return the model of the one data item of a frame of a result."""
-    header, data = frames.decode(frame)
-    (array,) = [
-        array for info, array in zip(
-            header['arrays'], frames.arrays(header, data), strict=True)
-        if info['kind'] == 'model']
-    return array
-
-
-def test_a_session_evaluates_its_model_at_new_values(root, setup):
-    async def run():
-        server = Server(root, LocalExecutor())
-        session = await server.sessions.open(setup)
-        results = [
-            await session.evaluate(values)
-            for values in ({}, dict(incl=80), dict(nothing=1))]
-        await server.close()
-        return session.info(), results
-
-    info, (start, steeper, unknown) = asyncio.run(run())
-    assert info['free']['incl'] == dict(value=45, min=0, max=90)
-    assert info['data'] is False
-    image = model(start)
-    assert image.shape == (12, 16) and image.sum() > 0
-    assert not np.allclose(image, model(steeper))
-    assert frames.decode(unknown)[0] == dict(
-        type='error', message="no free elements ['nothing']", nbytes=0)
-
-
-def test_a_session_of_a_sampler_starts_at_the_median_of_the_priors(
-        root, setup):
-    # Free elements without a value: the session failed to open; and a
-    # value it refuses does not stay for the next evaluations
-    params = pathlib.Path(root, 'study/params/disk.yaml')
-    properties = yaml.load(params)
-    properties['properties']['incl'] = dict(min=0, max=90)
-    yaml.dump(properties, params)
-
-    async def run():
-        server = Server(root, LocalExecutor())
-        session = await server.sessions.open(setup)
-        results = [
-            frames.decode(await session.evaluate(values))[0]['type']
-            for values in (dict(incl='steep'), {})]
-        await server.close()
-        return session.info(), results
-
-    info, results = asyncio.run(run())
-    assert info['free']['incl'] == dict(min=0, max=90)
-    assert results == ['error', 'result']
-
-
-def test_a_session_with_data_has_residuals_and_a_chi_square(root, setup):
-    # The data are the model at the start: its residuals and chi-square
-    # are 0 there, and not elsewhere
-    async def run():
-        server = Server(root, LocalExecutor())
-        session = await server.sessions.open(setup)
-        fits.writeto(f'{root}/study/data/image.fits', model(
-            await session.evaluate({})))
-        await server.sessions.close(session.id)
-        session = await server.sessions.open('study/setups/fit.yaml')
-        results = [
-            frames.decode(await session.evaluate(values))
-            for values in ({}, dict(incl=80))]
-        data = frames.decode(session.data())
-        await server.close()
-        return session.info(), data, results
-
-    write_data_setup(root)
-    info, data, (start, steeper) = asyncio.run(run())
-    assert info['data'] is True
-    assert [a['kind'] for a in data[0]['arrays']] == ['data']
-    kinds = {a['kind']: x for a, x in zip(
-        start[0]['arrays'], frames.arrays(*start), strict=True)}
-    assert {'model', 'residual'} <= set(kinds)
-    np.testing.assert_allclose(kinds['residual'], 0, atol=1e-6)
-    assert start[0]['chi2'] == pytest.approx(0, abs=1e-9)
-    assert steeper[0]['chi2'] > 1
-
-
-def test_a_session_that_no_client_uses_is_closed(root, setup):
-    async def run():
-        server = Server(root, LocalExecutor())
-        session = await server.sessions.open(setup)
-        with session.using():
-            await server.sessions.release(0)
-            assert server.sessions.get(session.id) is session
-        await server.sessions.release(60)
-        assert server.sessions.get(session.id) is session
-        await server.sessions.release(0)
-        with pytest.raises(NotFound):
-            server.sessions.get(session.id)
-        await server.close()
-    asyncio.run(run())
-
-
-def test_a_session_of_an_invalid_configuration_does_not_open(root):
-    async def run():
-        server = Server(root, LocalExecutor())
-        await server.sessions.open('study/galaxies/disk.yaml')
-    with pytest.raises(Invalid, match="cannot set up"):
-        asyncio.run(run())
-
 
 
 def test_preferences_are_kept_in_the_folder_of_the_user(user_home):

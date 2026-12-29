@@ -1,12 +1,11 @@
 """
 The routes of the API (version 1): thin, over the services of the
-server. Paths are relative to its workspace. Arrays and the results of
-sessions are frames (see gbkfit_server.services.frames). The routes of
-the files run in threads (they block); those of the jobs, renders,
-events and sessions in the event loop of their services.
+server. Paths are relative to its workspace. Arrays are frames
+(see gbkfit_server.services.frames). The routes of the files run in
+threads (they block); those of the jobs, renders and events in the event
+loop of their services.
 """
 
-import asyncio
 import dataclasses
 import functools
 import os
@@ -24,17 +23,13 @@ from fastapi import (
     Query,
     Request,
     Response,
-    WebSocket,
-    WebSocketException,
     status,
 )
 from fastapi.responses import (
-    FileResponse,
     PlainTextResponse,
     StreamingResponse,
 )
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from starlette.requests import HTTPConnection
 
 import gbkfit
 import gbkfit.config
@@ -52,13 +47,10 @@ from gbkfit.io import SpectralReading
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices as list_devices
 from gbkfit_server.services.errors import (
-    Failed,
     Invalid,
-    NotFound,
     input_errors,
 )
 from gbkfit_server.services.server import Server
-from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, Reading
 from gbkfit_server.services.workspace import rest_text
 
@@ -67,8 +59,6 @@ from .models import (
     CatalogueLine,
     ChangeInfo,
     ChangesRequest,
-    CheckRequest,
-    CheckResult,
     ComponentPartInfo,
     ComponentType,
     CopyRequest,
@@ -134,8 +124,6 @@ from .models import (
     RunInfo,
     RunningInfo,
     SamplingInfo,
-    SessionInfo,
-    SessionRequest,
     SetupCurvesRequest,
     SetupFluxesRequest,
     SetupInfo,
@@ -154,9 +142,9 @@ __all__ = [
 router = APIRouter()
 
 
-def _server(connection: HTTPConnection) -> Server:
+def _server(request: Request) -> Server:
     """Return the server of the app (see create_app)."""
-    return connection.app.state.server
+    return request.app.state.server
 
 
 ServerDep = Annotated[Server, Depends(_server)]
@@ -1334,28 +1322,6 @@ def write_file(
     server.workspace.write_text(path, text)
 
 
-@router.get(
-    '/raw/{path:path}', response_class=FileResponse,
-    responses={200: {'content': {'application/octet-stream': {}}}})
-def raw(server: ServerDep, path: str) -> FileResponse:
-    """
-    Return a file as it is, of the type of its name (e.g. a figure, to
-    show in a page with the token in the query).
-    """
-    return FileResponse(server.workspace.file(path))
-
-
-@router.post('/check')
-async def check(server: ServerDep, request: CheckRequest) -> CheckResult:
-    """
-    Check the text of a file (e.g. as it is edited) as its task would:
-    a configuration itself, a piece of a project in the setups that name
-    it; and return its problems, by line.
-    """
-    return CheckResult.model_validate(dict(
-        diagnostics=await server.checks.check(request.path, request.text)))
-
-
 @router.get('/runs/{path:path}')
 def run(server: ServerDep, path: str) -> RunInfo:
     """Return a run: its manifest."""
@@ -1370,20 +1336,6 @@ def delete_run(server: ServerDep, path: str) -> None:
     """
     _idle(server, path)
     server.workspace.delete_run(path)
-
-
-@router.get(
-    '/arrays/{path:path}', response_class=Response,
-    responses={200: {'content': {'application/octet-stream': {}}}})
-def array(server: ServerDep, path: str, plane: int | None = None) -> Response:
-    """
-    Return the data of a FITS file, or one plane of them (along their
-    first axis), as a frame of one array (float32).
-    """
-    data = server.workspace.array(path, plane)
-    return Response(
-        frames.array_frame(dict(path=path, plane=plane), [({}, data)]),
-        media_type='application/octet-stream')
 
 
 @router.get('/jobs')
@@ -1516,73 +1468,3 @@ async def events(server: ServerDep) -> AsyncIterator[ServerSentEvent]:
     yield ServerSentEvent(comment='connected')
     async for event in server.events.subscribe():
         yield ServerSentEvent(event=event.kind, data=event.data)
-
-
-@router.post('/sessions', status_code=status.HTTP_201_CREATED)
-async def open_session(
-        server: ServerDep, request: SessionRequest) -> SessionInfo:
-    """
-    Open a live session of a configuration: set it up once, to evaluate
-    it at the values of its free parameters (see evaluate). One that no
-    client is connected to for a while is closed.
-    """
-    session = await server.sessions.open(request.config)
-    return SessionInfo.model_validate(session.info())
-
-
-@router.get('/sessions/{id_}')
-async def session(server: ServerDep, id_: str) -> SessionInfo:
-    """Return a live session."""
-    return SessionInfo.model_validate(server.sessions.get(id_).info())
-
-
-@router.delete('/sessions/{id_}', status_code=status.HTTP_204_NO_CONTENT)
-async def close_session(server: ServerDep, id_: str) -> None:
-    """Close a live session."""
-    await server.sessions.close(id_)
-
-
-@router.websocket('/sessions/{id_}/evaluate')
-async def evaluate(websocket: WebSocket, server: ServerDep, id_: str) -> None:
-    """
-    Evaluate a live session: the client gets the frame of the data first
-    (see Session.data), then sends values of free parameters ({values:
-    {element: value}}, e.g. as it moves a slider), and gets the frame of
-    each result (see Session.evaluate). Values sent while others are
-    evaluated replace them (see Latest).
-    """
-    try:
-        live = server.sessions.get(id_)
-    except NotFound as e:
-        raise WebSocketException(
-            status.WS_1008_POLICY_VIOLATION, str(e)) from e
-    await websocket.accept()
-    await websocket.send_bytes(live.data())
-    latest = Latest()
-
-    async def receive() -> None:
-        async for message in websocket.iter_json():
-            if not isinstance(message, dict) \
-                    or not isinstance(message.get('values'), dict):
-                await websocket.close(
-                    status.WS_1003_UNSUPPORTED_DATA,
-                    "a message is {values: {element: value}}")
-                return
-            latest.put(message['values'])
-
-    receiving = asyncio.create_task(receive())
-    try:
-        with live.using():
-            while True:
-                getting = asyncio.create_task(latest.get())
-                await asyncio.wait(
-                    (receiving, getting), return_when=asyncio.FIRST_COMPLETED)
-                if not getting.done():
-                    getting.cancel()
-                    break
-                await websocket.send_bytes(
-                    await live.evaluate(getting.result()))
-    except Failed as e:
-        await websocket.close(status.WS_1011_INTERNAL_ERROR, str(e)[-120:])
-    finally:
-        receiving.cancel()

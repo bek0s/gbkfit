@@ -1,6 +1,6 @@
 """
 Tests for the API of the server: its token, and the round trips of a
-project, a job and its run, and a live session.
+project, and a job and its run.
 """
 
 import asyncio
@@ -77,7 +77,7 @@ def test_the_server_says_which_folder_it_serves(client, root):
         folder=root, name=pathlib.Path(root).name, is_project=False)
 
 
-def test_a_job_writes_a_run_whose_arrays_are_read(client, setup):
+def test_a_job_writes_a_run(client, setup):
     response = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
         mode='model', config=setup, profile_iters=0)))
     assert response.status_code == 201
@@ -89,31 +89,8 @@ def test_a_job_writes_a_run_whose_arrays_are_read(client, setup):
         time.sleep(0.1)
     assert job['state'] == 'complete', job['output']
     run = client.get(f"/api/v1/runs/{job['run']}").json()
-    (model,) = [p for p in run['products'] if p['kind'] == 'model']
-    frame = client.get(f"/api/v1/arrays/{job['run']}/{model['path']}").content
-    (image,) = frames.arrays(*frames.decode(frame))
-    assert image.shape == (12, 16)
+    assert 'model' in {product['kind'] for product in run['products']}
     assert client.get('/api/v1/runs/study/nothing').status_code == 404
-    # Any file of it as it is, e.g. its configuration
-    raw = client.get(f"/api/v1/raw/{job['run']}/config.yaml")
-    assert raw.status_code == 200 and b'galaxies' in raw.content
-    assert client.get('/api/v1/raw/study/nothing.png').status_code == 404
-
-
-def test_a_session_evaluates_values_sent_over_a_websocket(
-        client, token, setup):
-    session = client.post('/api/v1/sessions', json=dict(config=setup)).json()
-    assert session['free']['incl']['value'] == 45
-    url = f"/api/v1/sessions/{session['id']}/evaluate?token={token}"
-    with client.websocket_connect(url) as websocket:
-        # The frame of the data comes first: here, none
-        assert frames.decode(websocket.receive_bytes())[0]['type'] == 'ready'
-        websocket.send_json(dict(values=dict(incl=80)))
-        header, data = frames.decode(websocket.receive_bytes())
-    assert header['type'] == 'result' and header['chi2'] is None
-    assert frames.arrays(header, data)[0].shape == (12, 16)
-    assert client.delete(
-        f"/api/v1/sessions/{session['id']}").status_code == 204
 
 
 def test_the_contract_is_that_of_the_api():
@@ -207,85 +184,6 @@ def test_the_pages_are_served_and_the_link_leads_to_the_first(
         assert response.headers['location'] == f'/studio/?token={token}'
         assert '<title>Studio</title>' in client.get('/studio/').text
         assert client.get('/api').json()['pages'] == ['studio']
-
-
-def test_a_text_is_checked_in_place(client, root, setup):
-    # A setup with an unknown section (an error), and a piece with a
-    # misspelt type (in the setup that names it)
-    text = (pathlib.Path(root) / setup).read_text() + 'bogus: 1\n'
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=setup, text=text)).json()['diagnostics']
-    assert diagnostic['severity'] == 'error'
-    assert "'bogus'" in diagnostic['message']
-    piece = 'study/galaxies/disk.yaml'
-    text = (pathlib.Path(root) / piece).read_text().replace(
-        'exponential', 'exponentail')
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=piece, text=text)).json()['diagnostics']
-    assert diagnostic['severity'] == 'error'
-    assert "did you mean 'exponential'" in diagnostic['message']
-    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
-    lines = text.splitlines()
-    assert 'ptraits' in lines[diagnostic['line'] - 1]
-
-
-def test_a_dataset_is_checked_in_the_setups_that_pair_it(
-        client, root, setup):
-    # At the place of its observation in their section datasets
-    write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
-        datasets=['map']))
-    piece = 'study/datasets/map.yaml'
-    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=piece, text=text)).json()['diagnostics']
-    assert diagnostic['severity'] == 'error'
-    assert "'bogus'" in diagnostic['message']
-    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
-
-
-def test_a_lens_is_checked_in_the_setups_that_name_it(client, root, setup):
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='lenses', name='cluster'))
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
-        lenses=['cluster']))
-    piece = 'study/lenses/cluster.yaml'
-    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=piece, text=text)).json()['diagnostics']
-    assert "'bogus'" in diagnostic['message']
-    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
-
-
-def test_a_psf_is_checked_in_the_setups_that_use_it(client, root, setup):
-    # Through the observation that names it
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='psfs', name='beam'))
-    observation = 'study/observations/image.yaml'
-    content = client.get(f'/api/v1/pieces/{observation}').json()
-    client.put(f'/api/v1/pieces/{observation}', json=content | dict(
-        instrument=dict(psf='beam')))
-    piece = 'study/psfs/beam.yaml'
-    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=piece, text=text)).json()['diagnostics']
-    assert "'bogus'" in diagnostic['message']
-    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
-
-
-def test_a_piece_used_under_a_name_of_a_setup_is_checked_in_it(
-        client, root, setup):
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
-        observations=[dict(name='sky', use='image')]))
-    piece = 'study/observations/image.yaml'
-    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
-    (diagnostic,) = client.post('/api/v1/check', json=dict(
-        path=piece, text=text)).json()['diagnostics']
-    assert "'bogus'" in diagnostic['message']
-    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
 
 
 def test_projects_and_pieces_are_created_from_templates(client):

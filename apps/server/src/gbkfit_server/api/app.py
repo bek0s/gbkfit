@@ -14,12 +14,10 @@ from fastapi import (
     FastAPI,
     HTTPException,
     Request,
-    WebSocketException,
     status,
 )
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.requests import HTTPConnection
 
 from gbkfit.config import error_message
 from gbkfit_server.services.errors import (
@@ -63,7 +61,7 @@ def create_app(
     """
     Return the app of a server, whose API needs a token: in the header
     Authorization ('Bearer <token>' or 'token <token>'), or in the query
-    (?token=..., e.g. of a link, of events or of a WebSocket).
+    (?token=..., e.g. of a link or of an EventSource).
 
     It serves the pages at /<name>/, and / leads to the first of them
     (with the query, e.g. the token), or else to the information of the
@@ -134,18 +132,16 @@ def openapi() -> dict:
     return create_app(None, '', {}).openapi()
 
 
-def _authorize(token: str) -> Callable[[HTTPConnection], None]:
+def _authorize(token: str) -> Callable[[Request], None]:
     """Return the dependency that checks the token of a request."""
-    def authorize(connection: HTTPConnection) -> None:
-        given = connection.query_params.get('token')
-        scheme, _, value = connection.headers.get('authorization', '') \
+    def authorize(request: Request) -> None:
+        given = request.query_params.get('token')
+        scheme, _, value = request.headers.get('authorization', '') \
             .partition(' ')
         if scheme.lower() in ('bearer', 'token'):
             given = value
         if given is None \
                 or not secrets.compare_digest(given.encode(), token.encode()):
-            if connection.scope['type'] == 'websocket':
-                raise WebSocketException(status.WS_1008_POLICY_VIOLATION)
             raise HTTPException(
                 status.HTTP_401_UNAUTHORIZED, "a valid token is needed",
                 headers={'WWW-Authenticate': 'Bearer'})
