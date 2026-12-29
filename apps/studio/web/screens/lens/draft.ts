@@ -11,7 +11,7 @@ import { lackingOf, withDefaults } from '../../components/params';
 import { hasError } from '../../components/Problems';
 import { same, useSaveBlocks, useUnsaved } from '../editing';
 
-export interface LensState {
+interface LensState {
   options: Options;
   properties: Options;
 }

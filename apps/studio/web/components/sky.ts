@@ -61,7 +61,7 @@ export function skyAlong([dx, dy]: [number, number], frame: SkyFrame | null): nu
 
 // A field on the sky: its centre, and its size along its pixels (x, y;
 // arcsec)
-export interface SkyField {
+interface SkyField {
   centre: [number, number];
   size: [number, number];
 }

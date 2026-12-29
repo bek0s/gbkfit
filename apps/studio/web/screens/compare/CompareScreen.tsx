@@ -62,14 +62,14 @@ export function CompareScreen({ name }: { name: string }) {
   );
   // (at its line: that a run is gone, and what is wrong with a result)
   const isRead = fitted !== undefined;
+  const resultsKey = JSON.stringify(results);
   const problems = useMemo(
     () =>
       results.flatMap(({ fitted: run, glance }, i): Problem[] =>
         run === null ? (isRead ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }] : []) : (glance?.warnings ?? []).map(({ message }) => ({ severity: 'warning', path: ['runs', i], message })),
       ),
-    // (as what they are of changes: new lists each time)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(results), isRead],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the results change, not their list
+    [resultsKey, isRead],
   );
   if (project === null) return null;
   return (

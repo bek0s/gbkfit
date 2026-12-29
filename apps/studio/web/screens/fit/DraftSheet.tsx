@@ -1,5 +1,5 @@
 // The sheet of a new run of a fit: its parameters (see FitParams) and its
-// recipe (see Recipe), a tab each; and at its foot, how many of its
+// recipe (see RecipeTab), a tab each; and at its foot, how many of its
 // parameters the fit frees and where it starts, or why it cannot run, with
 // where it runs and what runs it (see DraftFoot).
 import { useCallback } from 'react';
@@ -11,7 +11,7 @@ import { Tabs } from '../../components/ui/views';
 import type { EditedBlock } from '../editing';
 import { DraftFoot, type Running } from './DraftFoot';
 import { FitParams } from './FitParams';
-import { Recipe, useItemOptions, type SetupParam } from './Recipe';
+import { RecipeTab, useItemOptions, type SetupParam } from './RecipeTab';
 import type { Options } from './recipe';
 import type { SharedChanges } from './Runs';
 
@@ -66,7 +66,7 @@ export function DraftSheet({
       {tab === 'params' ? (
         <FitParams project={project} path={draft.path} setup={setup} draft={draft} params={params} isDescribed={isDescribed} isReading={running.isPending} valued={valued} galaxies={galaxies} derived={description?.derived} jointPriors={description?.joint_priors} defs={draft.defs} />
       ) : (
-        <Recipe project={project} setup={setup} draft={draft} params={params} description={description} valued={valued} galaxies={galaxies} shared={shared} onNewFit={onNewFit} />
+        <RecipeTab project={project} setup={setup} draft={draft} params={params} description={description} valued={valued} galaxies={galaxies} shared={shared} onNewFit={onNewFit} />
       )}
     </Sheet>
   );

@@ -70,7 +70,7 @@ interface BlockProps {
   isFixed: boolean;
 }
 
-export function Recipe({
+export function RecipeTab({
   project,
   setup,
   draft,

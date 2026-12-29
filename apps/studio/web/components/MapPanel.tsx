@@ -45,7 +45,7 @@ const GESTURES = 'Wheel: zoom · drag: pan · right drag: colours · double clic
 // else its own), and whether a drag selects one; kept as the viewer shows
 // another map of the same field (or its zoom, by what several maps share
 // it with: see KeptZoom)
-export interface MapLook {
+interface MapLook {
   shape: [number, number];
   frame: SkyFrame | null;
   zoom: ReturnType<typeof useZoom>;
@@ -106,7 +106,7 @@ export function MapField({ look: { zoom, frame } }: { look: Pick<MapLook, 'zoom'
   );
 }
 
-export interface MapPanelProps {
+interface MapPanelProps {
   look: MapLook;
   // Its name over it, and what is said of it beside the name (none: no
   // room is kept for them, e.g. in a pane, whose head names it)
@@ -320,7 +320,7 @@ function signed(value: number, digits = 3): string {
 
 // The side of the largest square in the space of a stage, less what is
 // over and under it (undefined until the stage is measured)
-export function useSquare(room: number) {
+function useSquare(room: number) {
   const stage = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<number>();
   useLayoutEffect(() => {

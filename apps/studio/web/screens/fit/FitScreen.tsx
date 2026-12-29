@@ -25,7 +25,7 @@ import { deviceRefusal } from './DeviceMenu';
 import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
-import { useItemOptions, type SetupParam } from './Recipe';
+import { useItemOptions, type SetupParam } from './RecipeTab';
 import { itemsOf, needsSolve, placesOf, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
 import { valuesTable } from './resultTables';
 import { observationType, useFitRun } from './run';

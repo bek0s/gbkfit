@@ -537,6 +537,7 @@ export function CutEnds({ shape: [ny, nx], zoom, line, onChange }: { shape: [num
         className="board-end"
         role="slider"
         aria-label={`The ${k ? 'second' : 'first'} end of the cut`}
+        aria-valuenow={Math.round(x)}
         aria-valuetext={`Pixel ${Math.round(x)}, ${Math.round(y)}`}
         title="Drag this end of the cut"
         style={{ left: `${100 * left}%`, top: `${100 * top}%` }}

@@ -79,7 +79,7 @@ export function lackingOf(properties: Properties, params: Pick<Param, 'name' | '
 }
 
 // The value of element i of a setting's values (one for all, or one each)
-export function valueAt(values: number[], i: number): number | undefined {
+function valueAt(values: number[], i: number): number | undefined {
   return values.length === 1 ? values[0] : values[i];
 }
 
@@ -368,7 +368,7 @@ function componentNameAt(options: Options, index: number): string | null {
   return isObject(component) && typeof component.name === 'string' ? component.name : null;
 }
 
-export function ownerKey(owner: Path): string {
+function ownerKey(owner: Path): string {
   return owner.join('/');
 }
 

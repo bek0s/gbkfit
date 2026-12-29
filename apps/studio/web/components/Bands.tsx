@@ -8,7 +8,7 @@ import { ProblemField } from './Problems';
 import { isObject, propertiesOf, resolve, type Schema } from './schema';
 import { Row, TextBox } from './ui/rows';
 
-export interface Band {
+interface Band {
   name: string;
   wavelength: string;
 }

@@ -132,6 +132,7 @@ function ObservationRow({
   const kindTitle = options ? title('observation', options.type) : null;
   // (its own; null: it gives none)
   const pixels = options?.size == null ? null : pairOf(options.size);
+  const pixelCount = pixels && pixels[0] * pixels[1];
   const channelCount = objectAt(options ?? {}, 'spectral').size;
   const channels = typeof channelCount === 'number' ? channelCount : null;
   const psfText = partText(instrument.psf, psfOptions, psf, (type) => title('psf', type), pathOf('psfs', instrument.psf) !== null);
@@ -145,8 +146,8 @@ function ObservationRow({
   // (what the row sorts by)
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
-    () => ({ name, kind: kindTitle, pixels: pixels && pixels[0] * pixels[1], channels, psf: psf.value, lsf: lsf.value, noise: noiseText, modified: time }),
-    [name, kindTitle, pixels?.join(), channels, psf.value, lsf.value, noiseText, time],
+    () => ({ name, kind: kindTitle, pixels: pixelCount, channels, psf: psf.value, lsf: lsf.value, noise: noiseText, modified: time }),
+    [name, kindTitle, pixelCount, channels, psf.value, lsf.value, noiseText, time],
   );
   useReportRow(name, row, onValues);
   return (

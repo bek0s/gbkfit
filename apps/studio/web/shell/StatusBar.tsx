@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 import type { components } from '../api/schema';
 import { useCancelRender, useJobs, useProject, useRenders, useRunning, useStopJob, useStopRun } from '../api/queries';
-import type { Connection } from '../api/events.worker';
+import type { Connection } from '../api/eventMessages';
 import { duration, when } from '../components/format';
 import { Button } from '../components/ui/basics';
 import { DropPanel } from '../components/ui/overlays';

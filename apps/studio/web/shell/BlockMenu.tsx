@@ -119,7 +119,7 @@ function BlockTitle({
   if (renaming) return <TitleInput project={project} folder={folder} name={name} path={path} onDone={() => onRenaming(false)} />;
   return (
     <h1 className="block-title">
-      <span className="block-title-box" title={`Rename the ${what}`} onClick={() => onRenaming(true)}>
+      <span role="presentation" className="block-title-box" title={`Rename the ${what}`} onClick={() => onRenaming(true)}>
         <span className="block-title-text">{name}</span>
       </span>
     </h1>

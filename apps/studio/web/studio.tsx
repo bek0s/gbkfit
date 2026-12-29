@@ -22,7 +22,7 @@ import type { Block } from './screens/users';
 const REMEMBERED = 40;
 
 // Something opened, and when (ISO 8601)
-export type Opened<T> = T & { at: string };
+type Opened<T> = T & { at: string };
 
 // What is searched: all, what was opened last, the projects, or a section
 export type Searched = 'all' | 'recent' | 'projects' | SectionKey;
@@ -34,7 +34,7 @@ interface Renames {
   blocks: Record<string, Record<string, Record<string, string>>>;
 }
 
-export interface Studio {
+interface Studio {
   // The path of the open project in the workspace (null: none)
   project: string | null;
   openProject: (path: string | null) => void;
@@ -101,12 +101,12 @@ export interface Studio {
   reopen: () => void;
 }
 
-export type ChangedAnswer = 'reload' | 'overwrite';
+type ChangedAnswer = 'reload' | 'overwrite';
 
 // A block that is saved, what uses it, and whether the save changes the data
 // or the model of their fits, which those with results then cannot run
 // again
-export interface SharedBlock extends Block {
+interface SharedBlock extends Block {
   users: Block[];
   locksRuns: boolean;
 }
@@ -163,10 +163,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const setUnsaved = useCallback((value: boolean) => {
     unsaved.current = value;
   }, []);
-  const [asking, setAsking] = useState<{ then: () => void } | null>(null);
-  const leaving = useCallback((then: () => void) => {
-    if (!loses()) then();
-    else setAsking({ then });
+  const [asking, setAsking] = useState<{ leave: () => void } | null>(null);
+  const leaving = useCallback((leave: () => void) => {
+    if (!loses()) leave();
+    else setAsking({ leave });
   }, []);
 
   const reopen = useCallback(() => {
@@ -218,7 +218,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
       push(address(shown.current.project, shown.current.screen));
       setAsking({
-        then: () => {
+        leave: () => {
           lose();
           window.history.back();
         },
@@ -417,7 +417,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
                 kind="danger"
                 onClick={() => {
                   setAsking(null);
-                  asking.then();
+                  asking.leave();
                 }}
               >
                 Leave

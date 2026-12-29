@@ -117,8 +117,8 @@ export function SkyPlane({
     }
     context.putImageData(data, 0, 0);
     return offscreen;
-    // (drawn again in the colours of the theme and the colour map)
-  }, [map, low, high, scheme, colourMap]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- drawn again in other colours
+  }, [map, low, high, scheme, colourMap]);
   // (the window of its pixels shown: the field about its centre)
   const window = map ? windowOf(map, width) : null;
   useEffect(() => {
@@ -149,7 +149,8 @@ export function SkyPlane({
       }
       context.stroke();
     }
-  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the window changes, a new one each time
+  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, sharp, grid, map, scheme]);
   const pixelAt = (event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>): [number, number] | null => {
     if (!map || !window) return null;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -169,6 +170,7 @@ export function SkyPlane({
   return (
     <div
       ref={box}
+      role="presentation"
       className="ob-plane"
       title={onCentre ? 'Drag to move the galaxy (only for the picture, not saved)' : undefined}
       data-picks={onPick || onCentre ? true : undefined}

@@ -68,6 +68,7 @@ export function Tabs<T extends string>({
   const first = items.find((item) => !item.disabled)?.value;
   const inTabOrder = items.some((item) => item.value === value) ? value : first;
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- its tabs take the focus
     <div
       ref={list}
       className="tabs"
@@ -181,7 +182,7 @@ export function ViewTabs<T extends string>({
 
 // The views seldom seen, a menu at the end of the tabs: named by the one
 // shown, if it is one of them
-export function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
+function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
   const shown = entries.find((entry) => 'current' in entry && entry.current);
   return (
     <DropMenu

@@ -38,7 +38,7 @@ interface Block {
   params: Param[];
 }
 
-export interface ParamsProps {
+interface ParamsProps {
   draft: GalaxyDraft;
   field: number;
   // The scales of the components of its mass
@@ -68,7 +68,7 @@ function massOf({ owner: [section, index] }: Param, options: Options): string | 
 
 export function Params({ draft, field, masses, colours, types, defs }: ParamsProps) {
   const options = draft.state?.options ?? {};
-  const properties = draft.state?.properties ?? {};
+  const properties = useMemo(() => draft.state?.properties ?? {}, [draft.state]);
   const saved = draft.saved?.properties ?? {};
   const params = draft.params;
   const ctx: NumbersContext = { draft, options, params, field };
@@ -141,9 +141,11 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
       <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()}>
         <Segments label="Which parameters" items={FILTERS.map((f) => ({ value: f.value, label: draft.isReading ? f.label : `${f.label} ${count(f.value)}` }))} value={filter} onChange={setFilter} />
       </Finder>
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the arrow keys walk its rows, which hold controls */}
       <div
         className="gp-list"
         ref={list}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
         tabIndex={0}
         onKeyDown={onKey}
         // (a click on a row, but on what takes the keys itself, gives them

@@ -3,7 +3,7 @@
 // GBKFIT, whose format this one updates: nothing is saved in it before;
 // and what a screen says there (see ScreenHead).
 import { useMemo, useState, type ReactNode } from 'react';
-import type { Connection } from '../api/events.worker';
+import type { Connection } from '../api/eventMessages';
 import { useMigrateProject, useProject } from '../api/queries';
 import { whenBriefly } from '../components/format';
 import { ProblemSign, type Severity } from '../components/Problems';
@@ -26,7 +26,11 @@ export function Notices({ connection }: { connection: Connection | null }) {
   const older = useOlder();
   const [updating, setUpdating] = useState(false);
   // (what the page shows, e.g. a run that runs, is of when it was lost)
-  const since = useMemo(() => (connection === 'disconnected' ? whenBriefly(new Date().toISOString()) : null), [connection]);
+  const since = useMemo(
+    // oxlint-disable-next-line react/purity -- the time at which it was lost
+    () => (connection === 'disconnected' ? whenBriefly(new Date().toISOString()) : null),
+    [connection],
+  );
   return (
     <div className="app-notices">
       {since !== null && <Notice>No connection to the server since {since}: nothing can be saved or run until it is back</Notice>}

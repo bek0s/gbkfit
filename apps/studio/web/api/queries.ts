@@ -678,7 +678,7 @@ export function useImportData(project: string) {
 // the others forgotten, so that none shows the old values first. (A setup
 // that is written itself has another key.)
 function renewSetups(client: QueryClient, path: string) {
-  for (const view of ['setup', 'setup-observed', 'setup-curves', 'setup-cost']) {
+  for (const view of ['setup', 'setup-observed', 'setup-curves']) {
     const others = { queryKey: keys.view(view), predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[2] !== path };
     client.removeQueries({ ...others, type: 'inactive' });
     void client.invalidateQueries(others);
@@ -795,7 +795,7 @@ type ProjectInfo = components['schemas']['ProjectInfo'];
 // The folders of the blocks whose values the Studio keeps in the params
 // block of their name (e.g. the galaxy disk in params/disk.yaml); the
 // server renames and deletes that block with them
-export const VALUED = ['galaxies', 'lenses'];
+const VALUED = ['galaxies', 'lenses'];
 
 // The file of a block renamed (from its file): of the same folder and
 // format
@@ -1283,7 +1283,7 @@ export function useGalaxyVolume(project: string, galaxy: Record<string, unknown>
 }
 
 // An extra output of a galaxy rendered (see the server's /views/galaxy-extra)
-export interface GalaxyExtra {
+interface GalaxyExtra {
   values: Float32Array;
   shape: number[];
   title: string;
@@ -1650,7 +1650,7 @@ export type Observed = NonNullable<ReturnType<typeof useObserved>['data']>;
 
 // The field of a render of a galaxy: its width and its centre (x, y;
 // arcsec, as the model measures positions)
-export type GalaxyField = { width: number; centre: [number, number] };
+type GalaxyField = { width: number; centre: [number, number] };
 
 // The sampling of an observation of options of a piece of a project alone
 // (see the server's /observations/sampling): its field on the sky and its

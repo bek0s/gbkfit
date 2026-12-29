@@ -151,6 +151,7 @@ export function SpectrumPlot({
   const [left, right] = shown ? [Math.min(edge(shown[0], -1), edge(shown[1], 1)), Math.max(edge(shown[0], -1), edge(shown[1], 1))] : [0, 0];
   return (
     <div className="spectrum" ref={place}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the arrow keys step through its channels */}
       <svg
         ref={svg}
         width={plotWidth}

@@ -44,7 +44,7 @@ import { draftOfDataset, kindOfType } from '../dataset/model';
 import { useKindInfo } from '../dataset/hooks';
 import { objectAt, textAt } from './model';
 
-export type Family = 'psf' | 'lsf';
+type Family = 'psf' | 'lsf';
 
 // The type a new PSF or LSF starts as (e.g. one added to a sum; its
 // options are the library's start of it)
@@ -266,9 +266,11 @@ function DrawnOn({
   const isPsf = family === 'psf';
   const [x, y] =
     drawn.source === 'typed' ? [drawn.x, drawn.y] : used === null ? ['', ''] : [significant(used[0], 3), significant(used[1] ?? used[0], 3)];
+  const usedKey = used?.join();
   useEffect(() => {
     if (drawn.source !== 'typed' && used !== null && used.length === 2 && used[0] !== used[1]) setLinked(false);
-  }, [used?.join()]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the size changes, not what gives it
+  }, [usedKey]);
   // (the entries of a submenu: those of the blocks given; none, said)
   const entries = (source: 'dataset' | 'observation', names: string[]): MenuEntry[] =>
     names.length === 0

@@ -5,7 +5,7 @@
 // what is typed goes with the page.
 import { useLayoutEffect, useSyncExternalStore, type RefObject } from 'react';
 
-export interface Refused {
+interface Refused {
   // What the number is of, and why it is none of its own
   label: string;
   message: string;

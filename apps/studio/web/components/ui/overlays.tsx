@@ -61,6 +61,7 @@ export function Dialog({ title, onClose, wide, children }: { title: ReactNode; o
 // what is left out
 export function DialogList({ label, items, isFaint = false }: { label: string; items: { key: string; name: string; note: ReactNode }[]; isFaint?: boolean }) {
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keys scroll it
     <ul className="dialog-list" aria-label={label} tabIndex={0} data-faint={isFaint || undefined}>
       {items.map(({ key, name, note }) => (
         <li key={key}>

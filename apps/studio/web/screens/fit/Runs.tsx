@@ -68,6 +68,8 @@ export function useResultGlance(run: string | null): FitResultGlance | null | un
 // read)
 export function useResultGlances(runs: string[]): (FitResultGlance | null | undefined)[] {
   const texts = useRunProductTexts(runs, 'fit_result');
+  // (a new list each time; as JSON, one not read would be the same as none)
+  const textsKey = texts.map(String).join('\n');
   return useMemo(
     () =>
       texts.map((text) => {
@@ -80,20 +82,18 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null | unde
           return null;
         }
       }),
-    // (as the texts change: a new list each time; as JSON, one not read
-    // would be the same as none)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [texts.map(String).join('\n')],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the texts change, not their list
+    [textsKey],
   );
 }
 
 // The runs of a fit of a project (its setup, by name, and its file
 // relative to the workspace), oldest first
 export function useFitRuns(project: string, name: string, path: string): RunEntry[] {
-  const runs = useProject(project).data?.runs ?? [];
-  const jobs = useJobs().data ?? [];
+  const runs = useProject(project).data?.runs;
+  const jobs = useJobs().data;
   const running = useRunningPaths();
-  return useMemo(() => runsOf(runs, jobs, running, name, path), [runs, jobs, running, name, path]);
+  return useMemo(() => runsOf(runs ?? [], jobs ?? [], running, name, path), [runs, jobs, running, name, path]);
 }
 
 // The same, of the runs of its project, the jobs of the server and the

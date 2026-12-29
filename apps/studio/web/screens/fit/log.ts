@@ -2,7 +2,7 @@
 // its time, its level, its message (with the lines after it that have no
 // head of their own, e.g. of a table), and where it comes from. The head
 // of a line is 'date time:process:thread:LEVEL:module:function:line:'.
-export interface LogLine {
+interface LogLine {
   time: string;
   level: string;
   message: string;

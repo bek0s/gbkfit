@@ -115,7 +115,7 @@ function foldsOf(ctx: Ctx, owner: string): (item: string) => Fold {
 
 // The map of the paths of options as an item of a list is removed: the
 // item gone, those after it one place back
-export function removedFrom(list: Path, index: number) {
+function removedFrom(list: Path, index: number) {
   return (owner: Path): Path | null => {
     if (!startsWith(owner, list) || typeof owner[list.length] !== 'number') return owner;
     const at = owner[list.length] as number;
@@ -126,9 +126,9 @@ export function removedFrom(list: Path, index: number) {
 
 // Every path as it is (an edit that renames what owns parameters, e.g. a
 // component renamed, without moving it)
-export const inPlace = (owner: Path): Path => owner;
+const inPlace = (owner: Path): Path => owner;
 
-export interface ModelProps {
+interface ModelProps {
   draft: GalaxyDraft;
   project: string;
   // The name of the galaxy (what the sheet remembers is its own)

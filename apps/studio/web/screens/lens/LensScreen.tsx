@@ -58,7 +58,7 @@ export function LensScreen({ name }: { name: string }) {
   // (the description of the options as they are: none while it comes; its
   // problems, or those of the options before, while it comes)
   const current = description.data && !description.isPlaceholderData ? description.data : undefined;
-  const problems = description.data?.problems ?? [];
+  const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
   // (whether the lens cannot be made: of warnings alone, it is)
   const failing = hasError(problems);
   // (each at its field, see components/Problems; a failure to describe the
@@ -68,7 +68,7 @@ export function LensScreen({ name }: { name: string }) {
       ...problems.map((p) => ({ ...p, message: problemText(p.message) })),
       ...(description.error ? [{ severity: 'error' as const, path: [], message: problemText(description.error.message) }] : []),
     ],
-    [description.data, description.error],
+    [problems, description.error],
   );
   // (the parameters of each piece: of the last description of no error,
   // so that the rows stay while the next comes and while the lens has an

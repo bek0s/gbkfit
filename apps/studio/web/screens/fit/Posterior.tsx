@@ -109,7 +109,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
     for (let col = 0; col <= row; col++) {
       const [x, y] = [left(col), top(row)];
       if (row === col) {
-        const counts = new Array(BINS).fill(0);
+        const counts = Array.from({ length: BINS }, () => 0);
         samples[col].forEach((v) => {
           const b = bin(v, col);
           if (b >= 0 && b < BINS) counts[b]++;
@@ -124,7 +124,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
           </g>,
         );
       } else {
-        const counts = new Array(BINS * BINS).fill(0);
+        const counts = Array.from({ length: BINS * BINS }, () => 0);
         for (let s = 0; s < samples[0].length; s++) {
           const [bx, by] = [bin(samples[col][s], col), bin(samples[row][s], row)];
           if (bx >= 0 && bx < BINS && by >= 0 && by < BINS) counts[by * BINS + bx]++;

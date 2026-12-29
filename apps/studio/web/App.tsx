@@ -126,7 +126,8 @@ function MissingBlock({ folder, name, names }: { folder: string; name: string; n
   useEffect(() => {
     if (now !== null) movedBlock(folder, name, now);
     else void refetch();
-  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each name
+  }, [now]);
   if (now !== null) return null;
   return (
     <section className="screen empty-section">

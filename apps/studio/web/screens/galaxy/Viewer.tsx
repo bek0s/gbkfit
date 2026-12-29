@@ -65,7 +65,7 @@ export function hasHeight(galaxy: Options): boolean {
 // renderSize)
 const SETTLE_MS = 350;
 
-export interface RenderMapProps {
+interface RenderMapProps {
   project: string;
   // The options and the properties (for the render; see params.forRender)
   // of the galaxy, as they settle

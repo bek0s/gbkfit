@@ -7,7 +7,7 @@ import type { RangeInfo } from '../api/client';
 // What a value is settled by: the valid range of its parameter (see the
 // server's RangeInfo), and its period, if it has one (e.g. a position
 // angle)
-export interface Bounds {
+interface Bounds {
   range?: RangeInfo | null;
   period?: number | null;
 }
@@ -81,7 +81,7 @@ export function spanIn(span: [number, number], bounds: Bounds, step: number): [n
 
 // The step of a drag over a span: a thousandth of the span, a power of
 // ten (e.g. 0.001 of a redshift over 0 to 4)
-export function snapStep(span: [number, number]): number {
+function snapStep(span: [number, number]): number {
   return 10 ** Math.floor(Math.log10(Math.abs(span[1] - span[0]) / 1000 || 1e-3));
 }
 

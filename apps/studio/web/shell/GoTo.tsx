@@ -101,7 +101,8 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   };
   const placeholder = tag === 'all' ? 'Go to anything' : tag === 'projects' ? 'Find a project' : `Find in ${inSentence(titleOfTag(tag))}`;
   return (
-    <div className="goto-scrim" onMouseDown={close}>
+    <div role="presentation" className="goto-scrim" onMouseDown={close}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a press keeps the focus of its field */}
       <div
         className="goto-box"
         role="dialog"
@@ -227,5 +228,5 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
-  }, [tag, project, info, projects, defs, families, recent, visited, go, openProject, openSection, start, onSettings]);
+  }, [tag, info, projects, defs, families, recent, visited, go, openProject, openSection, start, onSettings]);
 }

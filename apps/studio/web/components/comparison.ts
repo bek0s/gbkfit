@@ -3,7 +3,7 @@
 // options: runs, the runs whose best fits it compares, by their folders
 // relative to the project (e.g. 'runs/disk/2'). The data that each fitted
 // are those of its run (see the server's /fitted).
-import { blockPath, useFittedRuns, usePieces, useProject } from '../api/queries';
+import { blockPath, usePieces, useProject, type useFittedRuns } from '../api/queries';
 import { isObject, type Options } from './schema';
 
 // The runs of the options of a comparison (none yet: nothing)

@@ -22,7 +22,7 @@ import { linesOf, ProfilePlot } from './ProfilePlot';
 // diverge about the systemic one, see middleOf), the data and their errors,
 // and of each model its map and its residuals: over the noise (none of
 // moments) and the data minus it
-export interface MapKind {
+interface MapKind {
   key: string;
   title: string;
   unit: string;

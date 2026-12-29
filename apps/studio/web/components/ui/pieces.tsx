@@ -111,7 +111,7 @@ export function PieceHead({
       <span className="sh-piece-text" title={open ? undefined : about}>
         <span className="sh-piece-name">
           {renaming ? (
-            <span onClick={stop} onKeyDown={stop}>
+            <span role="presentation" onClick={stop} onKeyDown={stop}>
               <NameText
                 value={name}
                 taken={taken}
@@ -134,7 +134,7 @@ export function PieceHead({
       </span>
       {eye === undefined ? <span className="sh-eye-room" /> : eye}
       {entries.length > 0 && (
-        <span onClick={stop} onKeyDown={stop}>
+        <span role="presentation" onClick={stop} onKeyDown={stop}>
           <DropMenu
             label={`The ${kind} ${name}`}
             width={240}
@@ -155,7 +155,7 @@ export function PieceHead({
         </span>
       )}
       {end && (
-        <span onClick={stop} onKeyDown={stop}>
+        <span role="presentation" onClick={stop} onKeyDown={stop}>
           {end}
         </span>
       )}

@@ -4,7 +4,7 @@
 // Returns how the connection to them is (null: not known yet).
 import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import type { Connection, EventMessage } from './events.worker';
+import type { Connection, EventMessage } from './eventMessages';
 import { loadPreferences, preferencesChanged } from './preferences';
 import { servesAnother } from './workspace';
 import { tokenUrl } from './client';

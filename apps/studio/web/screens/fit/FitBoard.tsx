@@ -40,7 +40,7 @@ interface Look {
   curves: CurvesOf;
 }
 
-export interface FitLook extends Look {
+interface FitLook extends Look {
   board: BoardState;
   onBoard: (change: (state: BoardState) => BoardState) => void;
   onLook: (change: Partial<Look>) => void;

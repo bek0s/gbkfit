@@ -26,7 +26,7 @@ import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitRow';
 import { useFreeOptions } from './fitter';
 import { asParam, groupsOf } from './groups';
-import { useItemOptions, type SetupParam } from './Recipe';
+import { useItemOptions, type SetupParam } from './RecipeTab';
 import { layeredPieces, leftoverKeys, ownProperties, sourceOf, withOwnProperty, type Options } from './recipe';
 import { radiiOf } from './resultValues';
 
@@ -153,9 +153,11 @@ export function FitParams({
     <div className="fit-params">
       <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()} />
       <ProblemField path={['params']} label="The parameters">
+        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the arrow keys walk its rows, which hold controls */}
         <div
           className="gp-list"
           ref={list}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys walk its rows, which hold controls
           tabIndex={0}
           onKeyDown={onKey}
           // (a click on a row, but on what takes the keys itself, gives them

@@ -12,7 +12,7 @@ import { isObject, titled, type Defs } from '../../components/schema';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
 import { piecesOf } from '../lens/options';
-import { useItemOptions } from './Recipe';
+import { useItemOptions } from './RecipeTab';
 import { datasetOf, IN_PLACE, itemLabel, itemsOf, seenOf, type Options } from './recipe';
 
 // A line of the picture: from a piece to another (by the keys of their
@@ -151,8 +151,7 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-    // (again as the links change: the boxes then change too)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the links change, not their list
   }, [key]);
   return (
     <div ref={area} className="fit-map-area">

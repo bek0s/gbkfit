@@ -129,8 +129,7 @@ h2 { margin: 0; font: var(--text-heading); }
 .sibling-detail[data-state="running"] { color: var(--accent-text); }
 .sibling-detail[data-state="failed"] { color: var(--err); }
 
-/* making and finding: the naming dialog, Go to */
-.naming { display: grid; gap: 10px; }
+/* finding: Go to */
 .goto-scrim { position: fixed; inset: 0; z-index: 200; background: var(--dim); }
 .goto-box { position: absolute; left: 50%; top: 10vh; width: min(560px, 92vw); transform: translateX(-50%); padding: 8px; background: var(--raise); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 18px 60px var(--shadow); }
 .goto-field { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 9px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
@@ -585,7 +584,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .stage { min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
 .screen { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .screen-body { flex: 1; min-height: 0; display: grid; gap: 14px; align-content: start; padding: 14px 18px 18px; overflow: auto; }
-.card { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 
 /* the components of Mantine, as the page shows them (see components/ui):
    rows of lists, a chevron, the tabs of the bar, panels, callouts */
@@ -632,8 +630,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .block-title[data-renaming] .block-title-text { visibility: hidden; }
 .block-title-input { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font: inherit; letter-spacing: inherit; outline: none; }
 .block-title-error { font: var(--text-label); }
-.why { display: inline-flex; align-items: center; gap: 7px; font: var(--text-body); color: var(--fg); }
-.why::before { content: '!'; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--warn-fill); color: var(--on-warn); font: var(--text-caption); font-weight: 600; }
 .screen-error { padding: 8px 18px 0; }
 .form-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 4px; padding: 4px 0; }
 .form-file > .ui-close { margin: 0 -3px 0 0; color: var(--muted); }
@@ -897,8 +893,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
   .nz-values { flex: none; }
   .nz-values .spectrum { height: 230px; }
 }
-/* The drafts of the screens of galaxies and observations (see Drafts) */
-.outline { padding: 8px; display: grid; gap: 1px; }
 
 /* The screen of a galaxy (screens/galaxy): its sheet, the model, beside
    its picture, the views. */
@@ -1035,7 +1029,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 /* (its pills; narrow, a menu of them) */
 .gv-switches, .gv-switch-menu { flex: none; margin-left: auto; }
 .gv-switch-menu { display: none; }
-.gv-switch-menu .tool-menu { height: 24px; font: var(--text-label); }
 @container gv-head (max-width: 470px) {
   .gv-switches { display: none; }
   .gv-switch-menu { display: block; }
@@ -1130,10 +1123,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gp-kbd { display: inline-block; margin: 0 4px 0 0; padding: 1px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); font: var(--text-data-small); line-height: 14px; }
 .gp-list { display: grid; outline: none; border-radius: 6px; }
 .gp-list:focus-visible:not(:has(.sh-row[data-current])) { box-shadow: 0 0 0 2px var(--sel); }
-.gp-group { display: grid; }
-.gp-ghead { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding-left: 4px; font: var(--text-heading); color: var(--muted); }
-.gp-ghead i { width: 8px; height: 8px; border-radius: 50%; }
-.gp-tie.sh-num { border-color: var(--accent); text-align: left; }
 /* (of a galaxy: the rows in blocks, a row of the keys tinted from edge to
    edge) */
 .gp-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
@@ -1205,17 +1194,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ds-link:hover { text-decoration-thickness: 2px; }
 .ds-danger { color: var(--err); }
 
-/* the picture beside a sheet (of the lens, of a fit), and what
-   it says while it has nothing to show */
-.ob-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px 18px 16px; }
+/* what a picture says while it has nothing to show */
 .ob-empty { margin: auto; padding: 20px; color: var(--muted); font: var(--text-body); text-align: center; }
-
-/* (the forms of docks of rows of a label and a field: of a fit) */
-.ob-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.ob-label { font: var(--text-label); color: var(--muted); }
-.ob-field { min-width: 0; }
-.ob-field .ui-segments { justify-self: start; }
-.ob-text { margin: 0; color: var(--muted); font: var(--text-label); }
 
 /* the screen of an observation (see screens/observation): its sheet, in
    the sections and rows of every sheet, and its picture */
@@ -1235,12 +1215,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-kind small { font: var(--text-data-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* (a value by default, in a choice: faint) */
 .sh-choice [data-default] { color: var(--muted); }
-/* (a piece without a mark or a colour of its own: of a fit) */
-.ob-piece { --piece: var(--line2); }
-.ob-piece > .problem-field > .sh-piece-head { grid-template-columns: 12px minmax(0, 1fr) auto auto; }
-.ob-piece .sh-dot { display: none; }
-.ob-piece[data-none] .sh-piece-type { color: var(--muted); }
-.ob-piece .sh-piece-body { border-left-color: var(--line2); }
 /* (a value set elsewhere, read only: dashed; a text, from its left) */
 .sh-num.ob-ro { display: block; overflow: hidden; border-style: dashed; background: none; color: var(--muted); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 /* (values and their unit, side by side: e.g. the radii of profiles) */

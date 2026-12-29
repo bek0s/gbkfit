@@ -104,7 +104,7 @@ export function ownProperties(setup: Options): Options {
 
 // The properties of the fit's own layer that hold whatever the layers
 // before it give: all of them, where it is the last layer
-export function lastProperties(setup: Options): Options {
+function lastProperties(setup: Options): Options {
   return isOwn(layersOf(setup).at(-1)) ? ownProperties(setup) : {};
 }
 
@@ -353,7 +353,7 @@ export function withObservation(setup: Options, piece: string, valued: Set<strin
 // The setup with what a value that the data have and the model has not
 // counts as (in errors), of one whose likelihood is not given: maps have
 // such values (e.g. the velocity of a pixel without light), and need it
-export const MISSING_RESIDUAL = 3;
+const MISSING_RESIDUAL = 3;
 
 export function withMissingResidual(setup: Options): Options {
   return setup.likelihoods === undefined ? { ...setup, likelihoods: { type: 'gauss', missing_residual: MISSING_RESIDUAL } } : setup;

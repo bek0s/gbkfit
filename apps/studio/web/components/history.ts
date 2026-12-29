@@ -18,7 +18,7 @@ interface History<T> {
   completed: T | null;
 }
 
-export interface Edits<T> {
+interface Edits<T> {
   // The value as edited (null: as saved), and that as saved, completed
   // (see complete; null: not completed)
   value: T | null;

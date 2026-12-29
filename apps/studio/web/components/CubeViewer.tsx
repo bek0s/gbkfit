@@ -48,7 +48,7 @@ export interface Layer extends MapSource {
 }
 
 type Moment = 'flux' | 'velocity' | 'dispersion' | 'skewness' | 'kurtosis' | 'h3' | 'h4';
-export type View = 'channel' | Moment;
+type View = 'channel' | Moment;
 
 // The moment maps (by order), what they are, how their colours run
 // (sequential, diverging about their median, e.g. velocities, or about 0),

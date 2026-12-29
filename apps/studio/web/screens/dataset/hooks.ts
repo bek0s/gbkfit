@@ -221,7 +221,8 @@ export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolve
     last.current = { key, array: found, spectral, edits };
     if (before === null || before.key === key || spectral !== NO_SPECTRAL || edits !== NO_EDITS || !sameAxes(before.array, found)) return;
     keepOver({ spectral: before.spectral, edits: before.edits });
-  }, [key, found, spectral, edits]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the data or what is said of them change
+  }, [key, found, spectral, edits]);
 }
 
 // A job of prep that the screen starts and follows: the request it ran

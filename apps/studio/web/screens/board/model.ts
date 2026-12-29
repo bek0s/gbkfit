@@ -100,7 +100,7 @@ export function frameIn(observed: SetupObserved, array: ObservedArray | undefine
 // The residuals
 
 // The residuals over the noise: the colours span this many σ about 0
-export const RESIDUAL_SIGMAS = 5;
+const RESIDUAL_SIGMAS = 5;
 
 // How the residuals are shown: over the noise (in σ), or the data minus the
 // model (in the unit of the data)
@@ -227,7 +227,7 @@ export function angleOf([[x0, y0], [x1, y1]]: Line, frame: SkyFrame | null): num
 // The cut across a map of a shape (nx, ny) and a frame at a position angle,
 // its ends as far on the sky (a half of its length, in the units of
 // skyAlong) from a pixel, but on the map
-export function cutAt([nx, ny]: number[], frame: SkyFrame | null, centre: Pixel, pa: number, half: number): Line {
+function cutAt([nx, ny]: number[], frame: SkyFrame | null, centre: Pixel, pa: number, half: number): Line {
   const [dx, dy] = directionOf(pa, frame);
   const pixels = half / skyAlong([dx, dy], frame);
   const end = (side: 1 | -1): Pixel => {

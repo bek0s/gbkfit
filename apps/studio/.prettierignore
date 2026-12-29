@@ -1,0 +1,3 @@
+# (generated: npm run api, and python -m palette)
+web/api/schema.d.ts
+web/themes.json

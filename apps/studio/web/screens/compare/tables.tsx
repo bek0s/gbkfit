@@ -214,7 +214,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
       </>
     ),
     about: row.name,
-    cells: known.map((_, i) => <ValueCell row={row} index={i} known={known} reference={reference} />),
+    cells: known.map((k, i) => <ValueCell key={k.result.run} row={row} index={i} known={known} reference={reference} />),
   }));
   const table = () =>
     comparedTable(

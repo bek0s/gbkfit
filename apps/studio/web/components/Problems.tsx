@@ -66,7 +66,8 @@ interface Registry {
   // Shows the field of a problem, once what holds it is opened
   // (see useProblemReveal)
   lead: (problem: Problem) => void;
-  reveal: { current: ((path: Path) => void) | null };
+  // What opens the holder of a field (see useProblemReveal; null: nothing)
+  setReveal: (open: ((path: Path) => void) | null) => void;
   // The home shown (its key; null: none)
   shown: string | null;
 }
@@ -80,7 +81,7 @@ const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length &&
 // The home of a problem among the fields: that whose path, or the prefix
 // it catches, starts the most of its path (the path, of the same length;
 // null: none)
-export function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'>[]): Path | null {
+function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'>[]): Path | null {
   let best: Path | null = null;
   let length = -1;
   for (const home of homes) if (startsWith(path, home.path) && home.path.length > length) [best, length] = [home.path, home.path.length];
@@ -145,6 +146,9 @@ export function ProblemsProvider({ problems, places = NO_PLACES, children }: { p
     if (home.element) firstControl(home.element)?.focus({ preventScroll: true });
   }, []);
   const reveal = useRef<((path: Path) => void) | null>(null);
+  const setReveal = useCallback((open: ((path: Path) => void) | null) => {
+    reveal.current = open;
+  }, []);
   const lead = useCallback(
     (problem: Problem) => {
       flushSync(() => reveal.current?.(problem.path));
@@ -179,8 +183,9 @@ export function ProblemsProvider({ problems, places = NO_PLACES, children }: { p
         return [problem, home && keyOf(home)] as const;
       }),
     );
-  }, [problems, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const value = useMemo(() => ({ problems, homes, register, lookup, placeOf, lead, reveal, shown }), [problems, homes, register, lookup, placeOf, lead, shown]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the version is that of the fields
+  }, [problems, version]);
+  const value = useMemo(() => ({ problems, homes, register, lookup, placeOf, lead, setReveal, shown }), [problems, homes, register, lookup, placeOf, lead, setReveal, shown]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -193,13 +198,11 @@ function useRegistry(): Registry {
 // Opens what holds the field of a problem, by its path, before it is shown
 // (e.g. the tab of the parameters)
 export function useProblemReveal(open: (path: Path) => void) {
-  const { reveal } = useRegistry();
+  const { setReveal } = useRegistry();
   useLayoutEffect(() => {
-    reveal.current = open;
-    return () => {
-      reveal.current = null;
-    };
-  }, [reveal, open]);
+    setReveal(open);
+    return () => setReveal(null);
+  }, [setReveal, open]);
 }
 
 // The first control of an element that can take the focus, if any
@@ -212,7 +215,7 @@ function firstControl(element: HTMLElement): HTMLElement | null {
 // gives the ref of its element, its problems, worst first, the worst
 // severity of them (null: none), their messages, and whether it is shown
 // (see ProblemCounter)
-export function useProblemHome(path: Path, label: string, catches?: Path) {
+function useProblemHome(path: Path, label: string, catches?: Path) {
   const { problems, homes, register, shown } = useRegistry();
   const fold = useFold();
   const key = keyOf(path);

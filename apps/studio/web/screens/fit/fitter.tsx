@@ -1,5 +1,5 @@
 // The parts of a fitter that its own screen (see FitterScreen) and the
-// recipe of a fit (see Recipe) share: the menu of the fitters of the
+// recipe of a fit (see RecipeTab) share: the menu of the fitters of the
 // library, by family (each with what it is), and the options of a fitter
 // of a type, a row each, by the schema of its type (see OptionRows), those
 // seldom set shown as asked.
@@ -81,10 +81,10 @@ export function fitterTypeEntries(kinds: FitterKind[], types: TypeChoice[], defs
 // they are is the library's): what stops them, how they step and report,
 // and the numerics of their errors
 const SELDOM = new Set([
-  ...['ftol', 'xtol', 'gtol', 'tolfun', 'tolx', 'dlogz', 'dlogz_init', 'frac_remain', 'f_live', 'min_ess', 'timeout'],
-  ...['step', 'f_scale', 'bipop', 'thin', 'width', 'light_mode', 'n_batch', 'batch', 'max_points', 'discard_exploration'],
-  ...['new_level_interval', 'save_interval', 'thread_steps', 'backtracking', 'beta', 'min_rows'],
-  ...['laplace_samples', 'rcond', 'seed', 'verbose'],
+  'ftol', 'xtol', 'gtol', 'tolfun', 'tolx', 'dlogz', 'dlogz_init', 'frac_remain', 'f_live', 'min_ess', 'timeout',
+  'step', 'f_scale', 'bipop', 'thin', 'width', 'light_mode', 'n_batch', 'batch', 'max_points', 'discard_exploration',
+  'new_level_interval', 'save_interval', 'thread_steps', 'backtracking', 'beta', 'min_rows',
+  'laplace_samples', 'rcond', 'seed', 'verbose',
 ]);
 
 // The options of a fitter of the options given, a row each, in the order

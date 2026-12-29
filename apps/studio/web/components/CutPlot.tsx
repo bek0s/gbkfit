@@ -16,7 +16,7 @@ const HEADROOM = 0.08;
 
 // A line of a cut, of a kind (e.g. through the peak, or through a pixel
 // clicked or under the pointer), which its colour and weight say
-export type CutLine = { values: (number | null)[]; kind: string };
+type CutLine = { values: (number | null)[]; kind: string };
 
 export function CutPlot({
   lines,

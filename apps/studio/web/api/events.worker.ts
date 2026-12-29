@@ -3,20 +3,13 @@
 // connections to a server at most, and with one for each tab a seventh
 // would never load. The name of the worker is the address of the events,
 // with their token. It posts to each tab EventMessages.
-const EVENTS = ['job', 'run', 'progress', 'render', 'preferences'] as const;
+import { EVENTS, type Connection, type EventMessage } from './eventMessages';
 
-// How the connection is: connected; disconnected, if the server cannot be
-// reached; or refused, if it does not take the token (it started again,
-// with another)
-export type Connection = 'connected' | 'disconnected' | 'refused';
-
-// What a tab hears: how the connection is, or an event, with its data
-export type EventMessage = { type: Connection } | { type: (typeof EVENTS)[number]; data: string };
+declare const self: SharedWorkerGlobalScope;
 
 // (how long to wait before another try, if the browser gave up, in ms)
 const RETRY = 3000;
 
-const worker = self as unknown as { name: string; onconnect: (event: MessageEvent) => void };
 const tabs: MessagePort[] = [];
 // (null: not known yet)
 let connection: Connection | null = null;
@@ -31,7 +24,7 @@ function become(now: Connection): void {
 }
 
 function connect(): void {
-  const source = new EventSource(worker.name);
+  const source = new EventSource(self.name);
   source.onopen = () => become('connected');
   source.onerror = async () => {
     const closed = source.readyState === EventSource.CLOSED;
@@ -47,14 +40,14 @@ function connect(): void {
 // not say why it failed)
 async function isRefused(): Promise<boolean> {
   try {
-    const { status } = await fetch(worker.name, { signal: AbortSignal.timeout(RETRY) });
+    const { status } = await fetch(self.name, { signal: AbortSignal.timeout(RETRY) });
     return status === 401;
   } catch {
     return false;
   }
 }
 
-worker.onconnect = (event) => {
+self.onconnect = (event) => {
   const tab = event.ports[0];
   tabs.push(tab);
   if (connection !== null) tab.postMessage({ type: connection } satisfies EventMessage);

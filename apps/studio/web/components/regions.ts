@@ -4,7 +4,7 @@
 import { readable } from './format';
 import type { Region } from './MapView';
 
-export interface RegionStats {
+interface RegionStats {
   count: number;
   sum: number;
   mean: number;

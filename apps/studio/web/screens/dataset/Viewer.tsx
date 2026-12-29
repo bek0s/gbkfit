@@ -158,7 +158,7 @@ function useLeftOut({ kind, draft, arrays }: Resolved, keys: string[], edits: Ed
       });
     });
     return out;
-    // (the keys are those of the values)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the keys are those of the values
   }, [edits, values]);
 }
 

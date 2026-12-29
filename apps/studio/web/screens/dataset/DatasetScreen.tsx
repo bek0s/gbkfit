@@ -93,8 +93,8 @@ export function NewDataset() {
     .map((slot) => editor.state.draft.items[slot.key].files.data?.file)
     .find((file) => file !== undefined);
   useEffect(() => {
-    // (not of the names taken, which change as this one is added)
     if (!named) setName(firstFile ? suggestName(firstFile, taken) : '');
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names taken change as this one is added
   }, [firstFile, named]);
   const trimmed = name.trim();
   const commit = useCommit(root, editor, async (content) => {

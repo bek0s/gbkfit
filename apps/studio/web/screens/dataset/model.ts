@@ -18,9 +18,8 @@ import type { ErrorKind, MapSource, Medium, Reading, SpectralKindOption, Spectra
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
-export type { ErrorKind };
-export type MaskKind = 'valid' | 'invalid';
-export type Colours = 'sequential' | 'median' | 'zero';
+type MaskKind = 'valid' | 'invalid';
+type Colours = 'sequential' | 'median' | 'zero';
 
 export const ROLES: { role: Role; title: string }[] = [
   { role: 'data', title: 'Data' },
@@ -53,9 +52,9 @@ export interface Slot {
 }
 
 // The tasks of prep of the files of each kind (see gbkfit.tasks.prep)
-export type PrepTask = 'prep_pixel_spectra' | 'prep_pixel_moments' | 'prep_pixel_brightness';
+type PrepTask = 'prep_pixel_spectra' | 'prep_pixel_moments' | 'prep_pixel_brightness';
 
-export interface KindFacts {
+interface KindFacts {
   kind: Kind;
   // The type of the dataset in GBKFIT (its title is the library's: see
   // useDatasetTitle), and the task of prep of its files
@@ -301,7 +300,7 @@ export const NO_ARRAYS: Arrays = { found: {}, inFile: {}, errors: {}, current: t
 
 // What the server said of a file (see useDescriptions): its arrays, why it
 // cannot be described, and whether that is of the inputs given now
-export interface Described {
+interface Described {
   arrays?: ArrayInfo[];
   error?: string;
   current: boolean;
@@ -325,7 +324,7 @@ export function arraysOf(item: Item, described: (path: string) => Described, ndi
 // The footprint of a draft as the server describes its file: its array
 // (see chosenArray), the arrays of its file, why it cannot be described,
 // and whether that is of the inputs given
-export interface Footprint {
+interface Footprint {
   found?: ArrayInfo;
   inFile: ArrayInfo[];
   error?: string;
@@ -411,7 +410,7 @@ export function maskKindOf(item: Item, arrays: Arrays): MaskKind {
 // ---------------------------------------------------------------------------
 // The spectral axis
 
-export type Spectrum = 'wavelength' | 'frequency';
+type Spectrum = 'wavelength' | 'frequency';
 
 // The units of the rest of a line offered, by what the axis is (those of
 // the units of an axis offered)
@@ -492,7 +491,7 @@ function spectralOfOptions(options: unknown): Spectral {
 // The option spectral of a dataset of a cube, and of prep, of the spectral
 // axis of a draft: a rest only of channels of wavelengths or frequencies
 // (see spectrumOf), of the array of its data
-export function spectralOptions(spectral: Spectral, data: ArrayInfo | undefined): SpectralOptions {
+function spectralOptions(spectral: Spectral, data: ArrayInfo | undefined): SpectralOptions {
   const rest = spectrumOf(data) !== null ? restOf(spectral) : null;
   return {
     ...(rest !== null ? { rest } : {}),

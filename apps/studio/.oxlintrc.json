@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "import", "jsx-a11y", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "options": { "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": ["web/api/schema.d.ts"],
+  "rules": {
+    "import/no-cycle": "error",
+    "react/rules-of-hooks": "error",
+    "typescript/consistent-type-imports": "error",
+
+    // What the React Compiler asks for, which the page does not use
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/preserve-manual-memoization": "off",
+
+    // The elements of the browser look different from those of the Studio
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // What takes the focus as it appears is opened by the user, to type in it
+    "jsx-a11y/no-autofocus": "off",
+    "jsx-a11y/label-has-associated-control": ["error", { "controlComponents": ["NumberInput"] }],
+    // The elements that the rule leaves out by default, and the empty cells
+    // of a table
+    "jsx-a11y/control-has-associated-label": [
+      "error",
+      { "ignoreElements": ["audio", "canvas", "embed", "input", "textarea", "tr", "video", "td"] }
+    ]
+  }
+}

@@ -27,7 +27,7 @@ const SHOWN = ['pixel_spectra', 'pixel_brightness', 'pixel_moments'];
 // (as the edits settle, ms)
 const SETTLE_MS = 300;
 
-export interface SeenViewProps {
+interface SeenViewProps {
   project: string;
   galaxy: Options;
   properties: Record<string, unknown>;

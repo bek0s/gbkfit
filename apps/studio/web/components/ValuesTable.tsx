@@ -38,7 +38,7 @@ export function ValuesTable({
     under.focus();
   };
   return (
-    <div className="vt" style={{ maxHeight: SHOWN * LINE }} title={PASTE_NOTE} onScroll={(event) => setTop(event.currentTarget.scrollTop)} onKeyDown={onKeyDown}>
+    <div role="presentation" className="vt" style={{ maxHeight: SHOWN * LINE }} title={PASTE_NOTE} onScroll={(event) => setTop(event.currentTarget.scrollTop)} onKeyDown={onKeyDown}>
       {first > 0 && <div style={{ height: first * LINE }} />}
       {Array.from({ length: last - first }, (_, i) => first + i).map((line) => (
         <div key={line} className="vt-line" data-line={line}>

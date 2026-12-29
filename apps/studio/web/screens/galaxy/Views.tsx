@@ -46,7 +46,7 @@ import { hasHeight, RenderMap, type Orientation, type Quantity } from './Viewer'
 import { Slices, VolumeView } from './Volume';
 
 // What a view shows
-export type ViewKind =
+type ViewKind =
   | { kind: 'seen' }
   | { kind: 'map'; orientation: Orientation; quantity: Quantity }
   | { kind: 'profiles'; quantity: ProfileQuantity }
@@ -169,7 +169,7 @@ function applyPreset(api: DockviewApi, preset: Preset, flat: boolean, narrow: bo
   add(kinds[3], { referencePanel: second, direction: 'below' });
 }
 
-export interface ViewsProps extends Omit<ViewsData, 'dusty' | 'flat' | 'render' | 'error' | 'scale' | 'zoomOf' | 'layoutKey'> {
+interface ViewsProps extends Omit<ViewsData, 'dusty' | 'flat' | 'render' | 'error' | 'scale' | 'zoomOf' | 'layoutKey'> {
   onSeenBy: (observation: string | null) => void;
   // (all the components again, not one alone)
   onShowAll: () => void;

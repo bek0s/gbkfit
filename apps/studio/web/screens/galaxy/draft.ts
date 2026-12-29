@@ -20,7 +20,7 @@ import { lackingOf, transition, withDefaults, withPartsBefore, type OwnerMap, ty
 import { useLast } from '../../components/useLast';
 import { same, useSaveBlocks } from '../editing';
 
-export interface State {
+interface State {
   options: Options;
   properties: Properties;
 }
@@ -128,7 +128,7 @@ export function useGalaxyDraft(project: string, name: string) {
   const [settled] = useDebouncedValue(state?.options, 200);
   const description = useGalaxyParameters(project, settled);
   const fresh = description.isSuccess && !description.isPlaceholderData;
-  const params = description.data?.parameters ?? [];
+  const params = useMemo(() => description.data?.parameters ?? [], [description.data]);
   const problems = description.data?.problems ?? [];
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)
@@ -154,7 +154,7 @@ export function useGalaxyDraft(project: string, name: string) {
     const radii = (options: Options) => (component: number) => ringRadii(getAt(options, ['components', component, 'rnodes']));
     const properties = transition(state.properties, described.params, params, moved, { before: radii(described.options), after: radii(settled) });
     if (JSON.stringify(properties) !== JSON.stringify(state.properties)) setHistory((h) => ({ ...h, present: { options: state.options, properties } }));
-    // (once per description, or state shown)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per description, or state shown
   }, [description.data, valid, state]);
 
   // The state to draw: the one shown once the library has described it
@@ -172,7 +172,7 @@ export function useGalaxyDraft(project: string, name: string) {
   const partial = useMemo(() => {
     if (!fresh || whole || settled === undefined || JSON.stringify(settled) !== JSON.stringify(state?.options)) return null;
     return withPartsBefore(described?.params ?? [], params, movedBy(pending.current), settled);
-  }, [description.data, fresh, settled, state, described]);
+  }, [params, whole, fresh, settled, state, described]);
 
   // (a value for each parameter is saved, as its box shows it: a galaxy
   // whose file lacks some is not as saved, though not edited)

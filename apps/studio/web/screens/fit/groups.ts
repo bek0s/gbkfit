@@ -7,7 +7,7 @@ import { asList, titled, type Defs } from '../../components/schema';
 import { componentName, componentsOf } from '../galaxy/options';
 import { pieceName, piecesOf } from '../lens/options';
 import { itemsOf, type Options } from './recipe';
-import type { SetupParam } from './Recipe';
+import type { SetupParam } from './RecipeTab';
 
 // A group of parameters: what makes them (e.g. a component of a galaxy), by
 // its name and what it is
@@ -20,7 +20,7 @@ export interface Group {
 
 // The options of the galaxies and of the lenses of a fit, in their order
 // (null: not read yet)
-export interface Models {
+interface Models {
   galaxies: (Options | null)[];
   lenses: (Options | null)[];
 }

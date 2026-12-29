@@ -9,7 +9,7 @@ import { isObject, memberOf, propertiesOf, requiredOf, type Defs, type Options, 
 import { lineList, lineName } from './options';
 
 // A type of component, as the server gives it
-export interface ComponentType {
+interface ComponentType {
   // Its role and its shape, the two halves of its type, with their titles
   // (e.g. 'line', 'Lines'; 'thick_disk', 'Thick disk')
   role: string;

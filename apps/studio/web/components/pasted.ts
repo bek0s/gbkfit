@@ -9,7 +9,7 @@ import { resample } from './params';
 
 // A value for each element (undefined: it stays as it is), or what is
 // wrong
-export type Pasted = { values: (number | undefined)[] } | { problem: string };
+type Pasted = { values: (number | undefined)[] } | { problem: string };
 
 // What can be pasted, for people
 export const PASTE_NOTE = 'A column can be pasted: values, from this line down; or radii and values, read between the radii (the rings outside them stay)';

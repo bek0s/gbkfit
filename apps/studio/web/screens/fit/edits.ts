@@ -6,10 +6,10 @@ import { useMemo, useRef } from 'react';
 import { settingOf, tiedValues, withFreedom, withValues, type Setting } from '../../components/params';
 import type { EditedBlock } from '../editing';
 import { asParam } from './groups';
-import type { SetupParam } from './Recipe';
+import type { SetupParam } from './RecipeTab';
 import { currentProperties, itemsOf, ownProperties, withOwnProperty, type Options } from './recipe';
 
-export interface ParamEdits {
+interface ParamEdits {
   // (of every parameter, by its name; the settings those of the properties)
   properties: Options;
   settings: Map<string, Setting>;

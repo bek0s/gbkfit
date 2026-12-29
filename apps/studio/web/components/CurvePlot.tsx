@@ -42,7 +42,7 @@ export interface Curve {
 }
 
 // The colour of CSS of a curve: of its token, or as given
-export function paintOf(colour: string): string {
+function paintOf(colour: string): string {
   return /^(#|rgb|hsl|(var|color-mix)\()/.test(colour) ? colour : `var(--${colour})`;
 }
 

@@ -44,7 +44,7 @@ export function linesOf({ region, pixels, finer }: InRegions, one: number | null
   return outlineOf(region, pixels[0], one, at, finer > 1);
 }
 
-export type RegionMaps = Record<'intensity' | 'velocity' | 'dispersion', Float32Array>;
+type RegionMaps = Record<'intensity' | 'velocity' | 'dispersion', Float32Array>;
 
 // The light of the spectra of regions (a row of them for each channel),
 // its mean velocity and its dispersion, over channels of velocities (km/s):

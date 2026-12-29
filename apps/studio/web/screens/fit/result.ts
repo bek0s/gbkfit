@@ -5,7 +5,7 @@ import { readable, significant } from '../../components/format';
 import { elementAt, keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 
-export interface Solution {
+interface Solution {
   free: Record<string, number>;
   elements: Record<string, number>;
   // (the values worked out of the parameters, if its recipe has any)
@@ -93,13 +93,6 @@ export function limitOf(result: FitResult, name: string): 'min' | 'max' | null {
   const value = result.solutions[0].free[name];
   const to = (limit: 'min' | 'max') => (isObject(property) && typeof property[limit] === 'number' ? Math.abs(value - property[limit]) : Infinity);
   return to('min') <= to('max') ? 'min' : 'max';
-}
-
-// The range of a free parameter of a result (null: it has not both limits)
-export function rangeOf(result: FitResult, name: string): [number, number] | null {
-  const property = propertyOf(result.params.properties ?? {}, name);
-  const [min, max] = isObject(property) ? [property.min, property.max] : [undefined, undefined];
-  return typeof min === 'number' && typeof max === 'number' && max > min ? [min, max] : null;
 }
 
 // How many pixels the widest beam of the data of a result covers, if the

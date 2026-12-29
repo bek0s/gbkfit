@@ -11,7 +11,7 @@ import type { Screen } from './navigation';
 
 export type SectionKey = 'home' | 'data' | 'galaxies' | 'lenses' | 'observations' | 'compare' | 'fit';
 
-export interface Group {
+interface Group {
   folder: string;
   // The name of the group, and what one of its blocks is
   title: string;

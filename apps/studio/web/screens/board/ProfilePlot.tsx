@@ -32,7 +32,7 @@ type Values = (number | null)[];
 
 // A model of a profile: its name, its colour and its values, and whether
 // it is a part of a model alone, which leaves no residuals
-export interface ProfileLine {
+interface ProfileLine {
   key: string;
   name: string;
   colour: string;
@@ -110,6 +110,7 @@ export function ProfilePlot({
   const longest = Math.max(...up.map((value) => tickText(value, up).length)) * NUMBER_WIDTH + 6;
   return (
     <div className="spectrum board-profile" ref={ref} style={{ marginLeft: Math.max(0, longest - BESIDE) }}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- the arrow keys step through its channels */}
       <svg
         ref={svg}
         width={width}

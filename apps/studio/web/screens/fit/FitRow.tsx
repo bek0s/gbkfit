@@ -33,7 +33,7 @@ import { limitPlace } from './limits';
 // The characters that the boxes of a row show, at most
 const CHARS = { value: 7, limit: 7, option: 8 };
 
-export interface FitRowProps {
+interface FitRowProps {
   // (solve: how the data give it, if they can: of a flux scale)
   // (step_scale: what a relative step of it is a fraction of)
   param: Param & { solve: Options | null; step_scale: number | null };
@@ -77,6 +77,7 @@ export function FitRow(props: FitRowProps) {
   const several = param.size > 1;
   const row = (
     <div
+      role="presentation"
       className="fit-param"
       data-open={open || undefined}
       data-current={current || undefined}

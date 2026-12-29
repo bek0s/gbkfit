@@ -8,7 +8,7 @@ import { choicesOf, isObject, memberOf, optionTitle, propertiesOf, titleOf, type
 import { plainText } from '../fit/changes';
 import type { CompareResult } from './results';
 
-export interface Difference {
+interface Difference {
   title: string;
   // (null: a recipe has no such thing)
   values: (string | null)[];

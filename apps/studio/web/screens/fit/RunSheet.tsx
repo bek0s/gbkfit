@@ -14,7 +14,7 @@ import { Sheet } from '../../components/ui/sheet';
 import { Tabs } from '../../components/ui/views';
 import { groupsOf, type Group } from './groups';
 import { progressText } from './Live';
-import type { SetupParam } from './Recipe';
+import type { SetupParam } from './RecipeTab';
 import { itemsOf, type Options } from './recipe';
 import type { FitRun } from './run';
 import { massValuesOf, useParamFacts, valuesOf, valuesSoFar, type ResultValue } from './resultValues';

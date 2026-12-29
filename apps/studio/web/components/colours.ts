@@ -38,7 +38,7 @@ export function token(name: string): number[] {
 
 // The colour maps that can be chosen for the sequential ramp: that of
 // the theme, or one of the palette
-export type ColourMap = string;
+type ColourMap = string;
 
 export const COLOUR_MAPS: { name: ColourMap; label: string }[] = [
   { name: 'studio', label: 'Of the theme' },

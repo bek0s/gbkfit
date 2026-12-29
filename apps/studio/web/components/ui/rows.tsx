@@ -52,6 +52,7 @@ export function Row({
 } & Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onClick'>) {
   return (
     <div
+      role="presentation"
       {...rest}
       ref={ref}
       className={['sh-row', onOpen && 'sh-opens', className].filter(Boolean).join(' ')}

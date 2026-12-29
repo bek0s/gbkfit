@@ -129,7 +129,7 @@ const isMeasure = (node: Schema) => node.type === 'object' && isObject(node.prop
 
 // The shape of an option of its node, as its value is (e.g. a number that
 // can be a table along the spectral axis is a number while it is one)
-export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
+function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
   const all = alternatives(node, defs);
   if (all.length === 0) return 'form';
   if (choicesOf(all.length === 1 ? all[0] : { oneOf: all })) return 'choice';

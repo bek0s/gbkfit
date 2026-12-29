@@ -5,8 +5,6 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './schema';
 
-export type ProjectInfo = components['schemas']['ProjectInfo'];
-export type Job = components['schemas']['JobInfo'];
 export type ArrayInfo = components['schemas']['ArrayInfo'];
 export type ArrayProblem = components['schemas']['ArrayProblem'];
 export type CatalogueLine = components['schemas']['CatalogueLine'];
@@ -60,7 +58,7 @@ api.use({
 // The message of an error response: the detail the server gave (a
 // message, or the messages of a request it refused, one per field), or
 // its status
-export function errorMessage(error: unknown, status: number, statusText: string): string {
+function errorMessage(error: unknown, status: number, statusText: string): string {
   const detail = (error as { detail?: unknown } | null | undefined)?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) {

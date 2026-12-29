@@ -11,7 +11,7 @@ export interface FrameArray {
   values: Float32Array;
 }
 
-export interface Frame {
+interface Frame {
   header: Record<string, unknown>;
   arrays: FrameArray[];
 }

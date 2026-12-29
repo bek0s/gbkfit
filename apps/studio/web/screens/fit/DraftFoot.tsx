@@ -8,7 +8,7 @@ import { useProblemList } from '../../components/Problems';
 import { Button } from '../../components/ui/basics';
 import { DeviceMenu } from './DeviceMenu';
 import { countsText } from './groups';
-import type { SetupParam } from './Recipe';
+import type { SetupParam } from './RecipeTab';
 import { datasetOf, itemsOf, type Options } from './recipe';
 import { nameOf, useFitRuns, useResultGlances, type SharedChanges } from './Runs';
 

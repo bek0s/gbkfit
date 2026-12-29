@@ -74,8 +74,6 @@ export type Scheme = {
 } & Steps<'seq'> &
   Steps<'div'>;
 
-export type Kind = 'dark' | 'light';
-
 // A theme: its name, and its schemes; the greys of its light scheme, and
 // the shades of its accent and error, as Mantine's ten (from light to dark:
 // that of the dark scheme the fifth, that of the light one the eighth; see
