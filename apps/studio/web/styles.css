@@ -262,6 +262,9 @@ h2 { margin: 0; font: var(--text-heading); }
 .picture-name b { font: var(--text-heading); color: var(--fg); }
 .picture-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .picture-about[data-bad], .before-error { color: var(--err); }
+/* (what is drawn of before an error, see Picture: maps and curves, not the
+   marks and the handles over them) */
+[data-stale] :is(canvas, .map > svg, .board-over, .spectrum, .cut, .gx-plot-area > svg, .gx-arrows, .ln-curve) { opacity: .35; }
 .picture-about[data-warn] { color: var(--warn); }
 .picture-name-end { margin-left: auto; display: inline-flex; gap: 2px; }
 /* (what the lines of a plot are, under it) */
@@ -1275,8 +1278,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-outline, .ob-outline-halo { fill: none; stroke: var(--fg); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .ob-outline-halo { stroke: var(--bg); stroke-width: 3; opacity: .7; }
 .ob-centre { fill: var(--bg); stroke: var(--fg); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
-/* (a picture of what it is of as it was) */
-:is(.ob-pictures [data-stale], .nz-body[data-stale]) :is(canvas, .spectrum) { opacity: .35; }
 .line-pick { display: inline-flex; align-items: center; gap: 8px; font: var(--text-label); }
 .line-pick .sh-num { width: 140px; height: 28px; }
 

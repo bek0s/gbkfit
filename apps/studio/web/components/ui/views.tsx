@@ -10,9 +10,11 @@ import { ZoomWholeIcon } from '../icons';
 import { Caret } from './basics';
 import { DropMenu, type MenuEntry } from './overlays';
 
-export function Picture({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+// (isStale: whether what it draws is of before an error, and dimmed; of a
+// part of it alone, data-stale on the element of the part)
+export function Picture({ label, className, isStale, children }: { label: string; className?: string; isStale?: boolean; children: ReactNode }) {
   return (
-    <section className={['picture', className].filter(Boolean).join(' ')} aria-label={label}>
+    <section className={['picture', className].filter(Boolean).join(' ')} aria-label={label} data-stale={isStale || undefined}>
       {children}
     </section>
   );

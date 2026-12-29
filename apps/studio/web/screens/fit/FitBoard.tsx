@@ -14,7 +14,7 @@ import { titled, type Defs } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
 import { problemText, useProblemList } from '../../components/Problems';
 import type { PictureText } from '../../components/ui/views';
-import { useLast } from '../../components/useLast';
+import { useLast, useLastError } from '../../components/useLast';
 import { Board, type OwnView } from '../board/Board';
 import { CurvesView } from '../board/CurvesView';
 import { itemArrays, kindOfType, type BoardModel } from '../board/model';
@@ -79,6 +79,7 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
   const last = useLast(observed.data);
   const shown = path !== null && last?.observation === index && last.path === path ? last : undefined;
   const merits = (observed.data?.path === path && observed.data?.merits) || null;
+  const error = useLastError(observed);
   const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
   // (the part chosen, while the model has it)
@@ -132,7 +133,7 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
         ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
       ]}
       isBusy={observed.isFetching || alone.isFetching}
-      lateness={shown && observed.error ? problemText(observed.error.message) : undefined}
+      lateness={shown && error ? problemText(error.message) : undefined}
       empty={observed.error ? <p className="error">{problemText(observed.error.message)}</p> : observed.isFetching ? 'Evaluating the model…' : empty}
     />
   );

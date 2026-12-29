@@ -242,7 +242,7 @@ export function Views(props: ViewsProps) {
   }
   return (
     <ViewsContext.Provider value={data}>
-      <Picture label="The views" className="gv">
+      <Picture label="The views" className="gv" isStale={why === 'problems'}>
         <ToolBar
           end={
             <>

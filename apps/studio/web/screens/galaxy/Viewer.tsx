@@ -105,7 +105,7 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
   const frame = useMemo(() => (shown ? frameAbout(shown.centre, shown.step, [n, n]) : null), [shown, n]);
   const look = useMapLook([n, n], frame, undefined, zoom);
   return (
-    <div className="gx-render" ref={box}>
+    <div className="gx-render" ref={box} data-stale={(render.isError && shown !== undefined) || undefined}>
       <MapPanel
         look={look}
         values={map?.shown ?? null}

@@ -114,7 +114,7 @@ export function LensPicture({
   }, [onClearPick]);
   const shown = showHandles ? handles : null;
   return (
-    <Picture label="The picture of the lens" className="ln">
+    <Picture label="The picture of the lens" className="ln" isStale={note?.bad}>
       <ViewTabs label="What the image plane shows" items={MODES} value={mode} onChange={setMode} />
       <ToolBar end={<FieldTool text={view ? `${significant(2 * view.half, 3)}″` : ''} whole="Fit the field to the lens" onWider={view && (() => onZoom(true))} onNarrower={view && (() => onZoom(false))} onWhole={view && onFit} />}>
         <Check checked={curves} onChange={setCurves} label="Curves" title="The critical curves and the caustics" />

@@ -134,7 +134,7 @@ export function Board({
   };
   const mine = own.find(({ value }) => value === view);
   return (
-    <Picture label={label} className="board">
+    <Picture label={label} className="board" isStale={lateness !== undefined && !mine && !text}>
       {(views.length > 0 || texts.length > 0) && (
         <ViewTabs label={label} items={views} value={view} onChange={(next) => change({ view: next, text: null })} texts={texts} text={text?.key ?? null} onText={(key) => change({ text: key })} />
       )}

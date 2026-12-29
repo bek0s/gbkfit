@@ -51,8 +51,8 @@ export function NoiseExample({ project, options, canDraw }: { project: string; o
   const sigma = dispersionOf(values);
   const isStale = !couldDraw || error !== null;
   return (
-    <Picture label="An example of the noise">
-      <div className="picture-body nz-body" data-stale={isStale || undefined}>
+    <Picture label="An example of the noise" isStale={isStale}>
+      <div className="picture-body nz-body">
         <MapPanel
           look={look}
           title="An example"

@@ -34,6 +34,7 @@ import { Section } from '../../components/ui/section';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { BeforeError, Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
+import { useLast, useLastError } from '../../components/useLast';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
 import { ScreenHead } from '../../shell/ScreenHead';
@@ -88,9 +89,10 @@ const VELOCITY = 'velocity';
 const PIXELS = 'pixels';
 
 // How an LSF is drawn (see LsfAt), whether it is drawn yet, whether its
-// options are being described (its last drawing stays), and why it is
-// not drawn, if it cannot be
-type LsfDrawing = { at: LsfAt; drawable: boolean; pending: boolean; wanting: string | null };
+// options are being described (its last drawing stays), the error of its
+// options, if any (its last drawing stays, dimmed), and why it is not drawn,
+// if it cannot be
+type LsfDrawing = { at: LsfAt; drawable: boolean; pending: boolean; error: string | null; wanting: string | null };
 
 // A unit of the widths of an LSF as the library gives it, with its kind
 // (e.g. Angstrom, of wavelength)
@@ -156,12 +158,10 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
     known: known && widths !== null,
   };
   const rest = of !== null && byRest.length > 0 ? onData.rest : null;
-  // (why it is not drawn: none while it is read)
+  // (why it is not drawn: none while it is read, or of an error)
   const wanting =
     widths === null
-      ? known && described.isSuccess
-        ? 'Nothing to draw yet'
-        : null
+      ? null
       : of === null
       ? own === null
         ? `Widths in ${widths.filter((width) => width.kind !== PIXELS).map((width) => unitText(width.unit)).join(' and ')} share no axis: choose an observation or a dataset`
@@ -175,6 +175,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
     // rest)
     drawable: known && widths !== null && (of === null ? own !== null : byRest.length === 0 || rest !== null),
     pending: !known,
+    error: problems.find(({ severity }) => severity === 'error')?.message ?? null,
     wanting,
   };
   // (the size of the pixels or channels it is drawn on, as the server drew
@@ -498,9 +499,7 @@ function Preview({
       >
         {pixels}
       </ToolBar>
-      <div className="picture-body">
-        {family === 'psf' ? <PsfFigure project={project} options={options} step={step} scale={scale} problem={problem} /> : <LsfFigure project={project} options={options} lsf={lsf} scale={scale} problem={problem} />}
-      </div>
+      {family === 'psf' ? <PsfFigure project={project} options={options} step={step} scale={scale} problem={problem} /> : <LsfFigure project={project} options={options} lsf={lsf} scale={scale} problem={problem} />}
     </Picture>
   );
 }
@@ -558,15 +557,15 @@ function PsfFigure({ project, options, step, scale, problem }: { project: string
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [pin]);
-  const data = view.data;
-  const error = view.error?.message ?? null;
+  const data = useLast(view.data);
+  const error = useLastError(view)?.message ?? null;
   const name = <FigureName title="On the sky" scale={scale} problem={problem} error={data ? error : null} />;
   if (data === undefined) {
     return (
-      <>
+      <div className="picture-body">
         {name}
         <Undrawn error={error} />
-      </>
+      </div>
     );
   }
   const ny = data.values.length;
@@ -634,7 +633,7 @@ function PsfFigure({ project, options, step, scale, problem }: { project: string
       .map((v) => ({ v, at: (v / d + c + 0.5 - first) / (last - first + 1) }))
       .filter(({ at }) => (1 - at) * length > 12);
   return (
-    <>
+    <div className="picture-body" data-stale={error !== null || undefined}>
       {name}
       <div className="psf-place" ref={place.ref}>
         {w > 0 && h > 0 && (
@@ -681,7 +680,7 @@ function PsfFigure({ project, options, step, scale, problem }: { project: string
           </InPlace>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -701,13 +700,14 @@ const FEWEST = 11;
 // narrower than a channel); not drawn, why, where it would be
 function LsfFigure({ project, options, lsf, scale, problem }: { project: string; options: Options; lsf: LsfDrawing; scale: Scale; problem: string | null }) {
   const view = useLsfView(project, options, lsf.at, lsf.drawable);
-  const data = lsf.drawable || lsf.pending ? view.data : undefined;
-  const error = (lsf.drawable && view.error?.message) || null;
+  const last = useLast(lsf.drawable ? view.data : undefined);
+  const data = lsf.wanting === null ? last : undefined;
+  const error = lsf.error ?? (lsf.drawable ? (view.error?.message ?? null) : null);
   return (
-    <>
+    <div className="picture-body" data-stale={error !== null || undefined}>
       <FigureName title="Along the spectrum" scale={scale} problem={problem} error={data ? error : null} />
       {data ? <LsfPlot {...data} scale={scale} /> : <Undrawn error={error} text={lsf.wanting} />}
-    </>
+    </div>
   );
 }
 
