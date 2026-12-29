@@ -78,6 +78,9 @@ _VALUED = ('galaxies', 'lenses')
 # How many descriptions of files of data are kept: the latest used
 _DESCRIPTIONS = 64
 
+# How many texts of pieces are kept as options: the latest used
+_TEXTS = 1024
+
 
 @dataclasses.dataclass
 class ProjectInfo:
@@ -1345,7 +1348,7 @@ def _replace_runs(
         if names.keys().isdisjoint(runs):
             continue
         now = [names.get(run, run) for run in runs]
-        content['runs'] = [run for run in now if run is not None]
+        content = content | dict(runs=[run for run in now if run is not None])
         path.write_text(config_text(content), encoding='utf-8')
 
 
@@ -1459,14 +1462,23 @@ def _latest_runs(runs: Sequence[gbkfit.project.RunRef]) -> dict[str, str]:
 
 def _read_yaml_quietly(path: Path) -> Any:
     """
-    Return the options of a file of YAML (or JSON, which YAML reads);
-    none if it cannot be read.
+    Return the options of a file of YAML (or JSON, which YAML reads),
+    to read only (see _options_of); none if it cannot be read.
     """
     try:
-        text = path.read_text(encoding='utf-8')
-        return ruamel.yaml.YAML(typ='safe').load(text)
+        return _options_of(path.read_text(encoding='utf-8'))
     except (OSError, ruamel.yaml.YAMLError):
         return None
+
+
+@functools.lru_cache(_TEXTS)
+def _options_of(text: str) -> Any:
+    """
+    Return the options of a text of YAML, kept, and so never to be
+    changed: a project is read at each event of its runs, and the texts
+    of its pieces take most of that time.
+    """
+    return ruamel.yaml.YAML(typ='safe').load(text)
 
 
 def _prune(base: Path, folder: Path) -> None:
