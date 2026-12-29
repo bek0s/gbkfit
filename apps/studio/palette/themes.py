@@ -180,8 +180,9 @@ TARGETS: dict[str, Any] = {
 
 # The hues of the states, the same in every theme, as they are read
 # everywhere: an error red, a warning yellow, success green (towards
-# teal, the further from the two with colour blindness); of a theme whose
-# accent is near one of them, a red or a yellow a step away from it
+# teal, the further from the two with colour blindness); of a theme
+# whose accent is near one of them, a red or a yellow a step away from
+# it
 STATES = dict(ok=(160, 0.14), warn=(80, 0.15), err=(22, 0.18))
 
 # The colours of the roles of the components (what their light is:
@@ -242,8 +243,8 @@ def _by_lightness(target: float) -> Meets:
 def _sampled(
         name: str, rising: bool | None = None, start: float = 0.0
 ) -> list[str]:
-    # A colour map of Matplotlib (or the grey of the Studio, from black to
-    # white) in steps, from a fraction of it (start) to its end; a
+    # A colour map of Matplotlib (or the grey of the Studio, from black
+    # to white) in steps, from a fraction of it (start) to its end; a
     # sequential one from dark to light (rising), or from light to dark
     def colour(fraction: float) -> str:
         if name == 'grey':

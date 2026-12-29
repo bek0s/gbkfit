@@ -18,7 +18,9 @@ from gbkfit.tasks._runner import _exit_on_termination
 
 
 def run_task(*args, stdin=None):
-    """Run the runner with the given arguments, and a text on its stdin."""
+    """
+    Run the runner with the given arguments, and a text on its stdin.
+    """
     return subprocess.run(
         [sys.executable, '-m', 'gbkfit.tasks', *args],
         capture_output=True, text=True, input=stdin)

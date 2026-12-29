@@ -24,12 +24,13 @@ made): what every theme, in either scheme, is held to, measured
 - the ramps of the maps: the sequential one rising (or falling) in
   lightness at every step, over most of the range, its colour changing
   about evenly, and its low end apart from the window, so that a map is
-  seen as far as it goes; the diverging one about a grey middle, each arm away
-  from it steadily, the two alike in lightness. (The published colour
-  maps are even by the measure of their authors, CAM02-UCS: by that of
-  OKLab, the steps of their colour differ by up to about 2.6 times, and
-  the arms of the diverging ones by up to about 0.09 in lightness; the
-  floors and ceilings below hold them, and catch a ramp made badly.)
+  seen as far as it goes; the diverging one about a grey middle, each
+  arm away from it steadily, the two alike in lightness. (The published
+  colour maps are even by the measure of their authors, CAM02-UCS: by
+  that of OKLab, the steps of their colour differ by up to about 2.6
+  times, and the arms of the diverging ones by up to about 0.09 in
+  lightness; the floors and ceilings below hold them, and catch a ramp
+  made badly.)
 
 And, as information, how the accent sits with the greys: the hues of the
 two, and how much more colourful the accent is.
