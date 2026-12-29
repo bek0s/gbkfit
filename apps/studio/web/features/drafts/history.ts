@@ -35,6 +35,12 @@ export const NO_HISTORY: History<never> = {
   last: null,
 };
 
+// That of a value whose screen opens with edits of it (null: with none), all of them one step
+export function begunWith<T>(saved: T | undefined, edited: T | null): History<T> {
+  if (edited === null) return NO_HISTORY;
+  return { ...NO_HISTORY, past: saved === undefined ? [] : [saved], shown: edited };
+}
+
 // Whether what is shown is what is saved
 export const isAsSaved = <T>({ shown, filled }: History<T>): boolean =>
   shown === null || shown === filled;

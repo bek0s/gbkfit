@@ -1,12 +1,13 @@
 // A draft of a block of the project: what a screen edits of it (its options;
 // of a galaxy or a lens, also the values of its parameters), as saved and as
 // edited, with a history.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePiece } from '@/entities/piece/queries';
 import type { Block } from '@/entities/project/blockKinds';
 import type { Piece, PieceContent } from '@/shared/api/contract';
 import { isSame } from '@/shared/lib/same';
 import { useUnsaved } from '@/shared/lib/unsaved';
+import { forgetHandedOver, handedOver } from './handedOver';
 import { useHistory, type Edits } from './useHistory';
 
 // What is edited of a block, by what it has
@@ -33,7 +34,9 @@ export function useDraft<T>(project: string, block: Block, form: DraftForm<T>): 
   const { data: piece, error } = usePiece(project, block.folder, block.name);
   const saved = useMemo(() => piece && form.read(piece), [piece, form]);
   const isAlike = (a: T, b: T) => isSame(form.write(a), form.write(b));
-  const edits = useHistory(saved, isAlike);
+  const [edited] = useState(() => handedOver<T>(project, block));
+  useEffect(forgetHandedOver, []);
+  const edits = useHistory(saved, isAlike, edited);
   const { value, isAsSaved, filled } = edits;
   const isEdited =
     !isAsSaved &&

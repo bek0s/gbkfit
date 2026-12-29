@@ -20,6 +20,7 @@ import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
+import { forgetHandedOver, handedOver } from '@/features/drafts/handedOver';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { hasError } from '@/shared/lib/problems';
 import { Button } from '@/shared/ui/button/Button';
@@ -31,7 +32,7 @@ import { ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { useCopyConfig } from './copyConfig';
 import { DatasetFrame } from './DatasetFrame';
 import { EditDatasetScreen } from './EditDatasetScreen';
-import { forgetHandedOver, handedOver, type Editing } from './editor/editing';
+import type { Editing } from './editor/editing';
 import { Files } from './files/Files';
 import { MadeFrom } from './MadeFrom';
 import { DataProperties } from './Properties';
@@ -62,7 +63,9 @@ export function DatasetScreen({ name }: { name: string }) {
   const originals = record ? originalsOf(record) : [];
   const known = useDataFiles(originals.map((file) => ({ file })));
 
-  const [editing, setEditing] = useState<Editing | null>(() => handedOver(project, name));
+  const [editing, setEditing] = useState(() =>
+    handedOver<Editing>(project, { folder: 'datasets', name }),
+  );
   useEffect(forgetHandedOver, []);
   if (editing && info && piece.data)
     return (

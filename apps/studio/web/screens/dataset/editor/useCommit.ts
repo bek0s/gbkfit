@@ -7,15 +7,19 @@ import type { Resolved } from '@/entities/dataset/resolved';
 import type { Options } from '@/entities/library/schema';
 import type { PreparedFiles } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
+import { isSame } from '@/shared/lib/same';
+import type { Editing } from './editing';
 import type { Editor } from './useEditor';
 import { usePreparing } from './usePreparing';
 
+// Where the edits go on that were made while it was saved; null: none were
+type Later = () => Editing | null;
+
 interface Actions {
   // Writes the dataset; whether the project has it now under the name of the editor
-  write: (content: Options, isPrepared: boolean) => Promise<boolean>;
-  // Once it does: what was saved, and what the editor shows by then, which is another if it was
-  // edited meanwhile
-  onSaved: (saved: Draft, shown: Draft) => void;
+  write: (content: Options, isPrepared: boolean, later: Later) => Promise<boolean>;
+  // Once it does
+  onSaved: (saved: Draft, later: Later) => void;
 }
 
 // A save, all of it as it is when Save is pressed: its files can take a while to be made
@@ -36,18 +40,20 @@ export function useCommit(
   const preparing = usePreparing(project, null);
   const [isWriting, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const shown = useRef(state.draft);
-  shown.current = state.draft;
+  const latest = useRef(state.draft);
+  latest.current = state.draft;
   const finish = async (
     { resolved, write, onSaved }: Pressed,
     prepared: readonly PreparedFiles[] | null,
   ) => {
+    const saved = resolved.draft;
+    const later = () => (isSame(saved, latest.current) ? null : { saved, shown: latest.current });
     setWriting(true);
     try {
       const content = prepared
         ? preparedOptions(resolved, prepared, project)
         : datasetOptions(resolved, project);
-      if (await write(content, prepared !== null)) onSaved(resolved.draft, shown.current);
+      if (await write(content, prepared !== null, later)) onSaved(saved, later);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

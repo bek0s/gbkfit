@@ -11,8 +11,16 @@ import { pieceKey, projectChanged, projectQuery } from '@/entities/project/renew
 import { ANY, ApiError } from '@/shared/api/client';
 import type { Piece, PieceContent } from '@/shared/api/contract';
 import { isSame } from '@/shared/lib/same';
+import { handOver } from './handedOver';
 import { askToOverwrite, sharedBlock, type SharedAnswer } from './questions';
 import { useBase } from './useBase';
+
+interface Save {
+  has: PieceContent;
+  to: SharedAnswer;
+  // What is edited by then, null if it is what is saved
+  later: () => unknown;
+}
 
 // The saving of the edits of a block (saved: as it is saved; undefined: not
 // read). If it is not as it was when the edits started (edited), the user is
@@ -20,7 +28,7 @@ import { useBase } from './useBase';
 // is not saved unless written over. If several others use it, the user is
 // asked where the edits go first (see SharedBlockDialog): saved as a new
 // block, under a free name to be typed, its screen opens in the place of this
-// one.
+// one, with what was edited since (later: that, null if nothing was).
 export function useSaveBlock(
   project: string,
   { folder, name }: Block,
@@ -69,27 +77,31 @@ export function useSaveBlock(
     });
     baseRef.current = written.revision;
   };
-  const saveAsNew = async (has: PieceContent) => {
-    const free = freeName(name, takenNames(info, folder));
-    await create.mutateAsync({ folder, name: free, ...has });
-    leaveThen(() => openNew({ folder, name: free }), true);
+  const saveAsNew = async (has: PieceContent, later: () => unknown) => {
+    const block = { folder, name: freeName(name, takenNames(info, folder)) };
+    await create.mutateAsync({ ...block, ...has });
+    leaveThen(() => {
+      const edited = later();
+      if (edited !== null) handOver({ project, block, edited });
+      openNew(block);
+    }, true);
   };
   const saving = useMutation({
-    mutationFn: ({ has, to }: { has: PieceContent; to: SharedAnswer }) =>
-      (to === 'new' ? saveAsNew : saveHere)(has),
+    mutationFn: ({ has, to, later }: Save) =>
+      to === 'new' ? saveAsNew(has, later) : saveHere(has),
   });
 
   // Save it where it was answered; whether this block has it now
-  const write = async (has: PieceContent, to: SharedAnswer): Promise<boolean> => {
-    await saving.mutateAsync({ has, to });
-    return to === 'all';
+  const write = async (save: Save): Promise<boolean> => {
+    await saving.mutateAsync(save);
+    return save.to === 'all';
   };
   return {
     ask,
     write,
-    save: async (has: PieceContent): Promise<boolean> => {
+    save: async (has: PieceContent, later: () => unknown): Promise<boolean> => {
       const to = await ask(!isSame(has.content, saved?.content));
-      return to !== null && write(has, to);
+      return to !== null && write({ has, to, later });
     },
     isPending: saving.isPending,
     error: saving.error,

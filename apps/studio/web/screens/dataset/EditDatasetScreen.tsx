@@ -48,10 +48,11 @@ export function EditDatasetScreen({
   // Where it is to be saved, which is asked before its files are prepared
   const to = useRef<SharedAnswer>('all');
   const commit = useCommit(project, editor, {
-    write: async (options, isPrepared) => {
+    write: async (options, isPrepared, later) => {
       // With the options saved that a draft does not hold
       const content = savedAgain(info, saved.content, options, isPrepared);
-      if (!(await saving.write({ content, values: null }, to.current))) return false;
+      if (!(await saving.write({ has: { content, values: null }, to: to.current, later })))
+        return false;
       // The copies of the last preparation that it no longer reads go; the server keeps
       // any that the project still names
       const { items } = draftOfDataset(info, content, project);
@@ -62,7 +63,7 @@ export function EditDatasetScreen({
         if (!read.includes(file)) await remove.mutateAsync(file).catch(() => undefined);
       return true;
     },
-    onSaved: (written, shown) => (isSame(written, shown) ? onDone() : setDraft(written)),
+    onSaved: (written, later) => (later() === null ? onDone() : setDraft(written)),
   });
   const save = async () => {
     const answer = await saving.ask();

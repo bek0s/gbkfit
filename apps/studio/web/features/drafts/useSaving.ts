@@ -1,5 +1,6 @@
 // How the edits of a draft are saved, or let go, as the head of its screen
 // does (see ScreenHead).
+import { useRef } from 'react';
 import { isSame } from '@/shared/lib/same';
 import type { Draft } from './useDraft';
 import { useSaveBlock } from './useSaveBlock';
@@ -33,12 +34,15 @@ export function useSaving<T>(draft: Draft<T>, completion: Completion<T> | null =
   const saving = useSaveBlock(project, block, piece, !draft.isAsSaved);
   const lacking =
     completion !== null && value !== undefined && !isEdited ? completion.lackingOf(value) : 0;
+  const shown = useRef(value);
+  shown.current = value;
   const save = async () => {
     if (piece === undefined || value === undefined) return;
     const completed = completion?.complete(value) ?? value;
     const has = draft.write(completed);
     if (isSame(has, { content: piece.content, values: piece.values })) return;
-    if (await saving.save(has)) draft.settle(value, completed);
+    const later = () => (isSame(shown.current, value) ? null : shown.current);
+    if (await saving.save(has, later)) draft.settle(value, completed);
   };
   return {
     dirty: isEdited || lacking > 0,

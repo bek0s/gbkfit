@@ -6,16 +6,15 @@ import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { HeadMenu } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
+import { handOver } from '@/features/drafts/handedOver';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { hasError, type Problem } from '@/shared/lib/problems';
-import { isSame } from '@/shared/lib/same';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useCopyConfig } from './copyConfig';
 import { DatasetFrame } from './DatasetFrame';
 import { DatasetEditor } from './editor/DatasetEditor';
-import { handOver } from './editor/editing';
 import { useCommit } from './editor/useCommit';
 import { useEditor } from './editor/useEditor';
 import styles from './NewDatasetScreen.module.css';
@@ -42,14 +41,16 @@ export function NewDatasetScreen() {
   }, [firstFile, isNamed]);
   const name = typed.trim();
 
+  const block = { folder: 'datasets', name } as const;
   const commit = useCommit(project, editor, {
     write: async (content) => {
-      await create.mutateAsync({ folder: 'datasets', name, content });
+      await create.mutateAsync({ ...block, content });
       return true;
     },
-    onSaved: (saved, shown) => {
-      if (!isSame(saved, shown)) handOver({ project, name, editing: { saved, shown } });
-      go({ kind: 'block', folder: 'datasets', name }, true);
+    onSaved: (_, later) => {
+      const edited = later();
+      if (edited !== null) handOver({ project, block, edited });
+      go({ kind: 'block', ...block }, true);
     },
   });
   const own = [...editor.problems, ...nameProblems(name, taken)];

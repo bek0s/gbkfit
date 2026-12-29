@@ -2,9 +2,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { gestureNow } from '@/shared/lib/gesture';
 import {
+  begunWith,
   followed,
   isAsSaved,
-  NO_HISTORY,
   redone,
   reverted,
   settled,
@@ -34,9 +34,14 @@ export interface Edits<T> {
   canRedo: boolean;
 }
 
-// (isSame: whether two values are the same as saved)
-export function useHistory<T>(saved: T | undefined, isSame: (a: T, b: T) => boolean): Edits<T> {
-  const [history, setHistory] = useState<History<T>>(NO_HISTORY);
+// (isSame: whether two values are the same as saved; edited: what it was edited to before,
+// null: it was not)
+export function useHistory<T>(
+  saved: T | undefined,
+  isSame: (a: T, b: T) => boolean,
+  edited: T | null = null,
+): Edits<T> {
+  const [history, setHistory] = useState<History<T>>(() => begunWith(saved, edited));
   const [last, setLast] = useState(saved);
   if (saved !== last) {
     setLast(saved);

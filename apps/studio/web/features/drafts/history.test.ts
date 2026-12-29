@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  begunWith,
   followed,
   isAsSaved,
   NO_HISTORY,
@@ -136,4 +137,11 @@ test('what is shown as saved follows what is saved, and edits stay', () => {
   expect(followed(edited(['a']), 'other', isSame).shown).toBe('a');
   // (but the same, read again: e.g. what was just saved)
   expect(followed(filled, SAVED, isSame)).toBe(filled);
+});
+
+test('a screen that opens with edits undoes them in one step', () => {
+  const history = begunWith(SAVED, 'edited');
+  expect(isAsSaved(history)).toBe(false);
+  expect(allUndone(history)).toEqual([SAVED]);
+  expect(begunWith<string>(SAVED, null)).toBe(NO_HISTORY);
 });
