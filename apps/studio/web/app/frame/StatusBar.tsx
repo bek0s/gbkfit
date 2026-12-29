@@ -4,8 +4,9 @@
 // of data), and what ended last; at its right the selection of a map and
 // what is under the pointer (put there by the picture they are on, see
 // InPlace). Previews of preparations that were not kept are left out.
+import { useInterval } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { go, usePlace } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useStopRun } from '@/entities/run/queries';
@@ -107,8 +108,12 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
               })
             );
           };
-          const failed = (run: Run) =>
-            stopRun.error && stopRun.variables.run === run.run ? stopRun.error.message : null;
+          // Why one was not stopped (null: it was not asked to, or is being)
+          const failed = {
+            render: (id: string) => whyNot(stopRender, stopRender.variables === id),
+            run: ({ run }: Run) => whyNot(stopRun, stopRun.variables?.run === run),
+            preparation: (id: string) => whyNot(stopPreparation, stopPreparation.variables === id),
+          };
           return (
             <>
               <ActivityList title="Running" empty={active + queued === 0}>
@@ -116,7 +121,13 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine
                     key={render.id}
                     name={`Render of ${render.title}`}
-                    when={`${render.stage}, ${duration((Date.now() - Date.parse(render.started)) / 1000)}`}
+                    when={
+                      failed.render(render.id) ?? (
+                        <>
+                          {render.stage}, <Elapsed since={render.started} />
+                        </>
+                      )
+                    }
                     act="Cancel"
                     onAct={() => stopRender.mutate(render.id)}
                   />
@@ -125,7 +136,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine
                     key={run.run}
                     name={nameOf(run)}
-                    when={failed(run) ?? `since ${when(run.created)}`}
+                    when={failed.run(run) ?? `since ${when(run.created)}`}
                     onOpen={open(run)}
                     act="Stop"
                     onAct={() => stopRun.mutate({ run: run.run })}
@@ -135,7 +146,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine
                     key={one.id}
                     name={nameOfPreparation(one)}
-                    when={`since ${when(one.started!)}`}
+                    when={failed.preparation(one.id) ?? `since ${when(one.started!)}`}
                     act="Stop"
                     onAct={() => stopPreparation.mutate(one.id)}
                   />
@@ -144,7 +155,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine
                     key={run.run}
                     name={nameOf(run)}
-                    when={failed(run) ?? 'waiting'}
+                    when={failed.run(run) ?? 'waiting'}
                     onOpen={open(run)}
                     act="Remove"
                     onAct={() => stopRun.mutate({ run: run.run })}
@@ -154,7 +165,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine
                     key={one.id}
                     name={nameOfPreparation(one)}
-                    when="waiting"
+                    when={failed.preparation(one.id) ?? 'waiting'}
                     act="Remove"
                     onAct={() => stopPreparation.mutate(one.id)}
                   />
@@ -181,6 +192,16 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
       <Place name="readout" className={styles.readout} />
     </footer>
   );
+}
+
+const whyNot = ({ error }: { error: Error | null }, isOfIt: boolean) =>
+  isOfIt && error ? error.message : null;
+
+// The time since something started, which goes on while it is shown
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(Date.now);
+  useInterval(() => setNow(Date.now()), 1000, { autoInvoke: true });
+  return duration((now - Date.parse(since)) / 1000);
 }
 
 function ActivityList({
@@ -212,7 +233,7 @@ function ActivityLine({
 }: {
   name: string;
   state?: Run['state'] | Preparation['state'];
-  when: string;
+  when: ReactNode;
   onOpen?: (() => void) | null;
   act?: string;
   onAct?: () => void;
