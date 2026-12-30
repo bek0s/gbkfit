@@ -1,7 +1,7 @@
 """
-Galaxies, alone or with an observation, that are loaded once and
-evaluated at any values (see LoadedAlone and LoadedThrough), as if they
-were loaded for them.
+Galaxies that are loaded once and evaluated at different values, alone
+or through an observation (see LoadedAlone and LoadedThrough). The
+result must be the same as that of a galaxy loaded for these values.
 """
 
 import pathlib
@@ -22,14 +22,16 @@ from loaded import assert_same
 from stand_ins import PROCESSOR, render_context
 
 
-# The galaxy is out of its field, unless it is moved into it
+# The galaxy lies outside this field unless it is moved into it
 CUBE = dict(
     type='pixel_spectra', size=[20, 10], step=2, rpix=[-10, 30],
     spectral=dict(size=30, step=5, convention='radio'),
     instrument=dict(psf=dict(type='gauss', bmaj=6, bmin=3, bpa=30)),
     noise=dict(type='gauss', rms=0.01))
 
-# Its channels end within a line that is wide: a plan warns of that once
+# With the values WIDE the channels end within the line, which gives a
+# warning. A plan gives this warning only once, but every evaluation
+# must have it.
 MOMENTS = dict(
     type='pixel_moments', size=[20, 10], step=2, orders=[0, 1],
     spectral=dict(size=30, step=5, convention='radio'))
@@ -46,18 +48,18 @@ def context(root):
 
 
 def context_of(root):
-    """The context of the renders of another worker."""
+    """Return the context of a new worker."""
     return render_context(Workspace(root), PROCESSOR, KeptModels())
 
 
 def through(observation, content='disk', **options):
-    """A galaxy through an observation of the project."""
+    """Return the subject of a galaxy seen through an observation."""
     return GalaxyThrough(
         project='study', content=content, observation=observation, **options)
 
 
 def evaluation_of(context, subject):
-    """A galaxy, evaluated."""
+    """Return the evaluation of a galaxy."""
     return evaluate(context, subject)
 
 
@@ -82,7 +84,8 @@ def test_a_loaded_galaxy_is_as_one_loaded_anew(what, changes, context, root):
         assert_same(evaluated, evaluation_of(context_of(root), subject))
         seen.append(next(iter(evaluated.items.values()))['model'].array)
         problems += evaluated.facts.problems
-    # They did change it, and what they changed is back
+    # The changes have an effect, and undoing them gives the first model
+    # again
     assert not np.array_equal(seen[0], seen[1])
     assert not np.array_equal(seen[1], seen[2])
     np.testing.assert_array_equal(seen[0], seen[-1])
@@ -102,7 +105,7 @@ def test_a_galaxy_alone_is_loaded_for_all_its_values_and_sides(
         evaluated = evaluation_of(context, subject)
         assert load_alone(context, subject) is loaded
         assert_same(evaluated, evaluation_of(context_of(root), subject))
-        # It is there for its next views
+        # The evaluation is kept for the next views
         assert evaluation_of(context, subject) is evaluated
         seen.append(evaluated.facts.spectral_axis)
     assert seen[0] != seen[1] and seen[1] != seen[2] and seen[0] == seen[3]

@@ -1,6 +1,7 @@
 """
-Setups that are loaded once and evaluated with any parameters (see
-LoadedSetup), as if they were loaded with them.
+Setups that are loaded once and evaluated with different parameters (see
+LoadedSetup). The result must be the same as that of a setup loaded with
+these parameters.
 """
 
 import copy
@@ -49,22 +50,23 @@ def disk(root):
 
 
 def with_values(content, **properties):
-    """The options of the setup with other values of parameters."""
+    """Return the options of the setup with other values."""
     return content | dict(params=['disk', dict(properties=properties)])
 
 
 def evaluation_of(context, content, observation=0):
-    """The setup of the project of some options, evaluated."""
+    """Return the loaded setup for some options, and its evaluation."""
     loaded, params = load_setup(context, 'study', 'disk', content)
     with input_errors():
         return loaded, evaluate_setup(
             context, loaded, params, observation, None)
 
 
-# What is changed of parameters: a value, back again, one is fixed, one
-# is tied, one is solved for, and one has a prior
+# The changes: another value, the first value again, a fixed parameter,
+# a parameter tied to another, a parameter with a prior, and the first
+# value again
 def _changed(properties):
-    """Yield the properties of the parameters of a setup, changed."""
+    """Yield changed properties of the parameters of a setup."""
     free = [
         name for name, value in properties.items()
         if isinstance(value, dict) and 'value' in value]
@@ -82,7 +84,8 @@ def _changed(properties):
 @pytest.mark.parametrize('case', [
     'thin_disk_moments', 'lens_foreground', 'params_features'])
 def test_a_loaded_setup_is_as_one_loaded_anew(case, root):
-    # A lens moves the planes that are laid out behind it
+    # The setup with a lens is a special case: a change of the lens
+    # moves the planes behind it
     filename = str(GOLDEN / case / 'config.yaml')
     golden = yaml.load(pathlib.Path(filename).read_text(encoding='utf-8'))
     context = render_context(Workspace(root), PROCESSOR)
@@ -104,7 +107,7 @@ def test_a_loaded_setup_is_as_one_loaded_anew(case, root):
         expected = evaluated(LoadedSetup(source(change)), change)
         assert_same(evaluated(kept, change), expected)
         seen.append(next(iter(expected.items.values()))['model'].array)
-    # They did change it
+    # The changes have an effect
     assert not np.array_equal(seen[0], seen[1])
     assert not np.array_equal(seen[2], seen[1])
 
@@ -130,7 +133,8 @@ def test_a_setup_is_loaded_again_once_a_file_of_it_changes(
     study = pathlib.Path(root, 'study')
     first, evaluated = evaluation_of(context, disk)
     assert evaluation_of(context, disk)[0] is first
-    # Another galaxy of the same name, and data that are touched
+    # First the galaxy has other rings, then the data only have a new
+    # time
     galaxy = study / 'galaxies/disk.yaml'
     options = yaml.load(galaxy.read_text(encoding='utf-8'))
     options['components'][0]['rnodes'] = list(range(5))
@@ -157,7 +161,7 @@ def test_the_pieces_of_the_parameters_are_read_each_time(
     model, half = (
         x.items['brightness']['model'].array for x in (after, before))
     np.testing.assert_allclose(model, 2 * half)
-    # They are among the files that it was made of
+    # The evaluation depends on this file too
     assert str(piece) in dict(after.files.states)
 
 
