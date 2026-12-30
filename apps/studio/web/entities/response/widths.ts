@@ -1,4 +1,4 @@
-// The widths of the responses of instruments.
+// The widths of PSFs as ellipses.
 import type { PsfWidth } from '@/shared/api/contract';
 import type { Ellipse } from '@/shared/lib/sky';
 
