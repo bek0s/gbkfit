@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { meritsOf } from '@/entities/run/merits';
 import { nameOf } from '@/entities/run/names';
 import { hasResult, isGoing, signOf } from '@/entities/run/states';
+import { StateSign } from '@/features/fits/RunSign';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
 import { PlusIcon } from '@/shared/ui/icons/icons';
@@ -91,12 +92,8 @@ export function RunsBar({
           title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')}
           onClick={() => onShow(run.entry)}
         >
-          {/* (its sign, unless it is done with nothing wrong, or not known) */}
-          {!['complete', 'unknown'].includes(run.state.state) && (
-            <i data-state={run.state.state} aria-hidden="true">
-              {run.state.sign}
-            </i>
-          )}
+          {/* (its sign, unless it is done with nothing wrong) */}
+          {run.state.state !== 'complete' && <StateSign {...run.state} />}
           <b>{nameOf(run.entry)}</b>
           <span>
             {textOf(run)}

@@ -41,36 +41,42 @@ export function hasConverged({ warnings }: FittedRun): boolean {
   return !warnings.some(({ kind }) => kind === 'not_converged');
 }
 
-// The word and the sign of each state, and how it looks (see RunSign.module.css)
-const SIGNS: Record<AnyRun['state'], [word: string, sign: string, look: string]> = {
-  queued: ['Waiting', '◌', 'queued'],
-  starting: ['Running', '●', 'running'],
-  running: ['Running', '●', 'running'],
-  stopping: ['Running', '●', 'running'],
-  complete: ['Done', '✓', 'complete'],
-  paused: ['Paused', '❚❚', 'paused'],
-  stopped: ['Stopped', '■', 'stopped'],
-  failed: ['Failed', '✕', 'failed'],
-  unreadable: ['Unreadable', '✕', 'failed'],
-};
-
-export interface Signed {
+/** The word and the sign of a state. */
+interface StateSigned {
   word: string;
   sign: string;
-  /** How it looks: 'warned' of one that is done with something wrong. */
-  state: string;
+  /** How it looks (see RunSign.module.css): 'warned' of one that is done with something wrong. */
+  state: 'queued' | 'running' | 'complete' | 'paused' | 'stopped' | 'failed' | 'warned';
+}
+
+const RUNNING: StateSigned = { word: 'Running', sign: '●', state: 'running' };
+
+/** Those of each state of a run, whatever its result (see signOf). */
+export const SIGNS: Record<AnyRun['state'], StateSigned> = {
+  queued: { word: 'Waiting', sign: '◌', state: 'queued' },
+  starting: RUNNING,
+  running: RUNNING,
+  stopping: RUNNING,
+  complete: { word: 'Done', sign: '✓', state: 'complete' },
+  paused: { word: 'Paused', sign: '❚❚', state: 'paused' },
+  stopped: { word: 'Stopped', sign: '■', state: 'stopped' },
+  failed: { word: 'Failed', sign: '✕', state: 'failed' },
+  unreadable: { word: 'Unreadable', sign: '✕', state: 'failed' },
+};
+
+export interface Signed extends StateSigned {
   /** Why it failed, or all that is wrong with it, in lines (null: nothing). */
   warning: string | null;
 }
 
 /** The state of a run, as a word and a sign (never colour alone). */
 export function signOf(run: AnyRun): Signed {
-  const [word, sign, state] = SIGNS[run.state];
-  if ('problem' in run && run.problem !== null) return { word, sign, state, warning: run.problem };
+  const plain = SIGNS[run.state];
+  if ('problem' in run && run.problem !== null) return { ...plain, warning: run.problem };
   const warnings = run.state === 'complete' ? warningsOfFit(run) : [];
   const warned = warnedText(warnings);
   return warned === null
-    ? { word, sign, state, warning: null }
+    ? { ...plain, warning: null }
     : {
         word: upperFirst(warned),
         sign: '!',

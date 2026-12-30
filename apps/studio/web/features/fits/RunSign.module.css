@@ -1,34 +1,36 @@
 @layer screens {
   .sign {
-    display: inline-grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
-    font-size: 11px;
-    line-height: 1;
+    font-style: normal;
+    font-size: 10px;
   }
   .sign[data-state='running'] {
     color: var(--accent);
   }
-  /* That a run ended says nothing of how good it is: not in green */
-  .sign[data-state='complete'] {
-    color: var(--muted);
-  }
-  .sign[data-state='paused'] {
-    font-size: 8px;
-  }
   .sign[data-state='warned'] {
-    color: var(--warn);
     font-size: 13px;
     font-weight: 700;
   }
-  .sign[data-state='stopped'] {
+  .sign:is([data-state='warned'], [data-state='stopped']) {
     color: var(--warn);
   }
   .sign[data-state='failed'] {
     color: var(--err);
   }
-  .sign[data-state='queued'] {
+  .alone {
+    display: inline-grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    line-height: 1;
+  }
+  .alone:not([data-state='warned']) {
+    font-size: 11px;
+  }
+  .alone[data-state='paused'] {
+    font-size: 8px;
+  }
+  /* That a run ended says nothing of how good it is: not in green */
+  .alone:is([data-state='complete'], [data-state='queued']) {
     color: var(--muted);
   }
 }

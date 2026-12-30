@@ -43,23 +43,6 @@
     font: var(--text-label);
     color: var(--fg2);
   }
-  .run i {
-    font-style: normal;
-    font-size: 10px;
-  }
-  .run i[data-state='running'] {
-    color: var(--accent);
-  }
-  .run i[data-state='warned'] {
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .run i:is([data-state='warned'], [data-state='stopped']) {
-    color: var(--warn);
-  }
-  .run i[data-state='failed'] {
-    color: var(--err);
-  }
   .new {
     gap: 6px;
     margin-right: 12px;

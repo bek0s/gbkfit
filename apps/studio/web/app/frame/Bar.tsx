@@ -13,6 +13,7 @@ import { useProject } from '@/entities/project/queries';
 import { foldersOf, SECTIONS } from '@/entities/location/sections';
 import { go, usePlace, useProjectPath } from '@/entities/location/place';
 import { useRuns } from '@/entities/run/queries';
+import { SIGNS } from '@/entities/run/states';
 import { BarTitle } from '@/features/blocks/BarTitle';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
@@ -148,24 +149,14 @@ function detailOf(
   const type = info.pieceOf(folder, name)?.type;
   if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {
-    const latest = runs?.findLast(({ setup, state }) => setup === name && state in LATEST);
-    return latest ? detail(...LATEST[latest.state]!) : null;
+    // (of one that waits nothing is said: the one before it is)
+    const latest = runs?.findLast(({ setup, state }) => setup === name && state !== 'queued');
+    if (!latest) return null;
+    const { word, sign, state } = SIGNS[latest.state];
+    return detail(`${state === 'complete' ? '' : `${sign} `}${word.toLowerCase()}`, state);
   }
   return null;
 }
-
-// How the latest run of a fit went, in a word, and how it looks (of one
-// that waits nothing is said: the one before it is)
-const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
-  complete: ['done', 'complete'],
-  paused: ['❚❚ paused', 'paused'],
-  stopped: ['■ stopped', 'stopped'],
-  starting: ['● running', 'running'],
-  running: ['● running', 'running'],
-  stopping: ['● running', 'running'],
-  failed: ['✕ failed', 'failed'],
-  unreadable: ['✕ unreadable', 'failed'],
-};
 
 function detail(text: string | null, state?: string): ReactNode {
   return text ? (
