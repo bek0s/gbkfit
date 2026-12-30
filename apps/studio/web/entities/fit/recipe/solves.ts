@@ -1,15 +1,15 @@
-// The flux scales of a fit that are solved from the data: each has the solve that the
-// library offers for it, in the fit's own layer.
+// The flux scales of a fit that are solved from the data. The library suggests a solve for each,
+// and the fit's own layer has it.
 import { isObject, type Options } from '@/shared/lib/options';
 import { leftoverKeys, ownProperties, withOwnProperty } from './layers';
 
-// Whether a parameter is a flux scale that nothing gives a value yet
+// Whether a parameter is a flux scale that has no value yet
 export function needsSolve(param: { properties: Options; solve: Options | null }): boolean {
   return param.solve !== null && Object.keys(param.properties).length === 0;
 }
 
-// The setup with each flux scale of its observations that needs one given its solve, and
-// without the solves of the scales it no longer has; itself where nothing changes
+// The setup with a solve for each flux scale that needs one, and without the solves of flux scales
+// that no longer exist. If nothing changes, it is the same object.
 export function withSolves(
   setup: Options,
   params: { name: string; properties: Options; solve: Options | null }[],

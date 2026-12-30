@@ -1,6 +1,6 @@
-// The edits of the items of a fit, which keep all that names them right: the layers of
-// their values, the fit's own values and the ties between them, the depth order, and the
-// data and the sight of each observation.
+// The changes of the galaxies, lenses and observations of a fit. They also change everything that
+// refers to an item by its name or its position: the layers with values, the ties, the depth order,
+// and the data and the seen galaxies of the observations.
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
 import { pieceNameOf } from '@/entities/project/names';
@@ -12,8 +12,8 @@ import { itemsOf, itemValue, namesOfItems, type RecipeItem, type RecipeSection }
 import { ownProperties, withOwnProperty, withPieceLayers } from './layers';
 import { withoutSeen, withSeen, withSeenRenamed, withSeens } from './seen';
 
-// The setup with the items of a section, and the layers of their values. The valued are
-// the pieces of the project with saved values.
+// The setup with other items in a section, and with the layers for their values. `valued` are the
+// pieces of the project that have saved values.
 export function withItems(
   setup: Options,
   section: RecipeSection,
@@ -23,9 +23,9 @@ export function withItems(
   return withPieceLayers({ ...setup, [section]: items.map(itemValue) }, setup, valued);
 }
 
-// The setup with a piece put in place as one more galaxy or lens, under a free name.
-// The only galaxy of a setup can be without one: as a second comes it is named too,
-// given the names of its parameters before.
+// The setup with a piece added as another galaxy or lens, under a name that is free. A single
+// galaxy can have no name. When a second galaxy is added, the first one also gets a name, so its
+// parameters get new names. `parameters` are their old names.
 export function withItemPlaced(
   setup: Options,
   section: 'galaxies' | 'lenses',
@@ -44,8 +44,8 @@ export function withItemPlaced(
   return add(named, freeName(pieceNameOf(piece), namesOfItems(named)));
 }
 
-// The setup with an item of a section given another name, or none, given the names of its
-// parameters before: their prefix is its name
+// The setup with another name for an item, or without one. The names of its parameters begin with
+// this name, so they change too. `parameters` are their old names.
 export function withItemName(
   setup: Options,
   section: RecipeSection,
@@ -70,7 +70,7 @@ export function withItemName(
   return withSeenRenamed(old === null ? next : withDepthRenamed(next, old, name), old, name);
 }
 
-// The setup without an item of a section, given the names of its parameters
+// The setup without an item. `parameters` are the names of its parameters.
 export function withoutItem(
   setup: Options,
   section: RecipeSection,
@@ -88,7 +88,7 @@ export function withoutItem(
     : next;
 }
 
-// The setup with an observation of a piece added, without data, seeing everything
+// The setup with an observation added. It has no data and sees all galaxies.
 export function withObservation(setup: Options, piece: string, valued: Set<string>): Options {
   const items = itemsOf(setup, 'observations');
   const added = [...items, { name: null, piece, options: null }];
@@ -96,8 +96,7 @@ export function withObservation(setup: Options, piece: string, valued: Set<strin
   return withSeen(withDataset(next, items.length, null), items.length, null);
 }
 
-// The setup with another piece for the observation at an index, which keeps its name, its data
-// and what it sees
+// The setup with another piece for an observation, which keeps its name, its data and what it sees
 export function withObservationPiece(
   setup: Options,
   index: number,
@@ -108,7 +107,7 @@ export function withObservationPiece(
   return withItems(setup, 'observations', items.with(index, { ...items[index], piece }), valued);
 }
 
-// The setup without the observation at an index, nor its data and what it sees
+// The setup without an observation, its data and what it sees
 export function withoutObservation(setup: Options, index: number, valued: Set<string>): Options {
   const items = itemsOf(setup, 'observations').toSpliced(index, 1);
   const alone = withSeens(

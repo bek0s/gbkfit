@@ -1,10 +1,10 @@
 import type { Options } from '@/shared/lib/options';
 
-// What a value that the data have and the model has not counts as, in errors. Maps have
-// such values, as the velocity of a pixel without light, and need it.
+// The residual, in errors, that counts where the data have a value and the model has none. A fit of
+// maps needs it, because a pixel without light has no velocity.
 const MISSING_RESIDUAL = 3;
 
-// The setup of a fit whose likelihood is not given, with what a missing value counts as
+// The setup with this option, if it has no section for the likelihood
 export function withMissingResidual(setup: Options): Options {
   return setup.likelihoods === undefined
     ? { ...setup, likelihoods: { type: 'gauss', missing_residual: MISSING_RESIDUAL } }

@@ -1,7 +1,6 @@
-// What changed between two recipes of a fit (see the server's
-// /recipe-changes) as short texts, e.g. 'halo profile: Burkert → NFW',
-// 'disk_posa: fixed → free', '+ wind (Cone of lines)': the pieces by their
-// names, the options and the types by their titles in the schema.
+// The changes between two recipes of a fit (see the server's /recipe-changes) as short texts, e.g.
+// 'halo profile: Burkert → NFW', 'disk_posa: fixed → free' or '+ wind (Cone of lines)'. Parts have
+// their names. Options and types have their titles from the schema.
 import {
   choicesOf,
   membersOf,
@@ -16,21 +15,19 @@ import type { RecipeChange } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { isObject } from '@/shared/lib/options';
 
-// A change as it is told: an option that is absent is as one that is null
+// A change for the texts. An absent option counts as null.
 interface Change extends Pick<RecipeChange, 'path' | 'owners'> {
   before: unknown;
   after: unknown;
 }
 
 export interface ChangeTexts {
-  // (those of pieces first, and the options of a piece with several
-  // changes as one text)
+  // The changes of whole parts come first. If an option set has many changes, they are one text.
   short: string[];
   all: string[];
 }
 
-// The lists of the pieces of a recipe, each with what one that has no
-// name is called
+// The lists of a recipe, and the word for an item that has no name
 const PIECES: Record<string, string> = {
   galaxies: 'galaxy',
   components: 'component',
@@ -39,10 +36,10 @@ const PIECES: Record<string, string> = {
   datasets: 'dataset',
 };
 
-// The options that say nothing beside those in them
+// Options that are left out of the texts, because the options inside them say enough
 const PLAIN = new Set(['instrument', 'params', 'properties']);
 
-// The most options of one piece that are told one by one
+// If an option set has more changes than this, only their number is given
 const OPTIONS_CAP = 2;
 
 export function changeTexts(recipeChanges: RecipeChange[], schema: Schema): ChangeTexts {
@@ -53,8 +50,8 @@ export function changeTexts(recipeChanges: RecipeChange[], schema: Schema): Chan
     before: before?.value ?? null,
     after: after?.value ?? null,
   }));
-  // (the parameters of pieces that came, went or are of another type come
-  // and go with them)
+  // When a part is added, removed or gets another type, its parameters change with it. Their
+  // changes are left out.
   const rebuilt = changes.some((change) => change.path[0] !== 'params' && isOfPiece(change));
   const told = changes.filter(
     (change) =>
@@ -76,8 +73,7 @@ export function changeTexts(recipeChanges: RecipeChange[], schema: Schema): Chan
   return { short: [...new Set(short)], all: ordered.map((c) => c.text) };
 }
 
-// Whether a change is of a piece (or a group of options) as a whole: one
-// of another type, one added or one taken out
+// Whether a whole part or option set has changed: it was added, was removed, or has another type
 function isOfPiece({ path, before, after }: Change): boolean {
   if (path[0] === 'params') return false;
   return (
@@ -87,7 +83,7 @@ function isOfPiece({ path, before, after }: Change): boolean {
   );
 }
 
-// The text of a change, and the piece that it is of
+// The text of a change, and the part that has changed
 function textOf(change: Change, schema: Schema, defs: Defs): { piece: string; text: string } {
   const { path, before, after } = change;
   if (path[0] === 'params' && path[1] === 'properties' && path.length > 2)
@@ -111,8 +107,8 @@ function textOf(change: Change, schema: Schema, defs: Defs): { piece: string; te
   };
 }
 
-// The path of a change in words, and the nodes of the schema at its end
-// (of a change of a type, those of the piece)
+// The path of a change in words, and the nodes of the schema at its end. If the type has changed,
+// these are the nodes of the part.
 function walked(
   { path, owners }: Change,
   schema: Schema,
@@ -126,7 +122,7 @@ function walked(
     const of = nodes
       .flatMap((node) => leavesOf(node, defs))
       .filter((node) => owners[i] === null || typeOf(node) === owners[i]);
-    // (a place in a list, or a name in one)
+    // The key is a position in a list, or the name of an item
     const lists = of.filter((node) => isObject(node.items));
     const options = of.flatMap((node): Schema[] =>
       key in propertiesOf(node) ? [propertiesOf(node)[key]] : [],
@@ -135,7 +131,7 @@ function walked(
     if (options.length === 0 && (lists.length > 0 || typeof key === 'number')) {
       nodes = lists.map((node) => node.items as Schema);
       if (typeof key === 'string') {
-        // (its name says more than the list that it is in, e.g. 'mass')
+        // The name of the item says more than the name of the list, e.g. 'mass'
         if (!(list in PIECES)) words.pop();
         words.push(key);
       } else if (list === 'observations' || list === 'datasets')
@@ -155,8 +151,8 @@ function walked(
   return { words: words.length > 0 ? words : [unnamed || String(path.at(-1))], nodes };
 }
 
-// What a node of the schema can be: its choices, with their references
-// followed (of a family, its members)
+// The nodes that a node of the schema can stand for: its choices, or the members of its family.
+// References are followed.
 function leavesOf(node: Schema, defs: Defs): Schema[] {
   const resolved = resolveRef(node, defs);
   if (Array.isArray(resolved.anyOf))
@@ -165,7 +161,7 @@ function leavesOf(node: Schema, defs: Defs): Schema[] {
   return members.length > 0 ? members : [resolved];
 }
 
-// The title of a type of the pieces that nodes of the schema can be
+// The title of a type, among the nodes of the schema
 function typeTitle(nodes: Schema[], type: unknown, defs: Defs): string {
   const member = nodes
     .flatMap((node) => leavesOf(node, defs))
@@ -173,8 +169,8 @@ function typeTitle(nodes: Schema[], type: unknown, defs: Defs): string {
   return optionTitle(member, String(type));
 }
 
-// The change of a property of a parameter (or of one of its elements, or
-// of one of its numbers, e.g. its minimum)
+// The change of a property of a parameter, of one of its elements, or of one of its numbers, e.g.
+// the minimum
 function propertyText(
   path: Change['path'],
   before: unknown,
@@ -192,7 +188,7 @@ function propertyText(
   };
 }
 
-// How a parameter is set by its property (null: it is not)
+// How a property sets its parameter; null means that it is not set
 function settingText(property: unknown): string {
   if (property === null) return 'not set';
   if (Array.isArray(property)) {
@@ -204,8 +200,8 @@ function settingText(property: unknown): string {
   return 'solve' in property ? 'solved' : 'free';
 }
 
-// The value of an option as text (its default, if it is not given; null:
-// too long for one)
+// The value of an option as text. If the value is not given, it is the default. The result is null
+// if the value is too long for a text.
 function valueText(value: unknown, nodes: Schema[], defs: Defs): string | null {
   const given = value ?? nodes[0]?.default ?? null;
   const choice = nodes
@@ -219,7 +215,7 @@ function valueText(value: unknown, nodes: Schema[], defs: Defs): string | null {
   return file ? (given.split('/').pop() ?? given) : plainText(given);
 }
 
-// (null: too long for a text)
+// A value as text; null if it is too long
 export function plainText(value: unknown): string | null {
   if (value === null || value === undefined) return 'none';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
@@ -234,7 +230,7 @@ export function plainText(value: unknown): string | null {
   return value.map(plainText).join(', ');
 }
 
-// The most values of a list that are told
+// A list with more values than this is too long for a text
 const LIST_CAP = 3;
 
 function fromTo(before: string | null, after: string | null): string {

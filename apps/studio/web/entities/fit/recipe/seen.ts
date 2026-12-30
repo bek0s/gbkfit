@@ -1,6 +1,6 @@
-// What the observations of a fit see: at the position of each, names of galaxies and of
-// components ('galaxy.component', or the component alone of the only galaxy), or null for
-// everything. Without the section, every observation sees everything.
+// The galaxies and components that each observation of a fit sees. An item is a list of names: a
+// galaxy, a component as 'galaxy.component', or only the component if the fit has a single galaxy.
+// With null, or without the section, an observation sees everything.
 import type { Options } from '@/shared/lib/options';
 import { itemsOf } from './items';
 import { ofEach, withPositions } from './positions';
@@ -13,13 +13,13 @@ function seensOf(setup: Options): (string[] | null)[] {
   );
 }
 
-// What the observation at an index sees, null for everything
+// The names that the observation at an index sees; null for everything
 export function seenOf(setup: Options, index: number): string[] | null {
   return seensOf(setup)[index] ?? null;
 }
 
-// The setup with what its observations see changed, given the names that each sees. One
-// left without a name sees everything.
+// The setup with changed names. `change` gets the names for each observation. An observation
+// without any names left sees everything.
 export function withSeens(
   setup: Options,
   change: (seens: (string[] | null)[]) => (string[] | null)[],
@@ -37,10 +37,10 @@ export function withSeen(setup: Options, index: number, names: string[] | null):
   return withSeens(setup, (seens) => seens.with(index, names));
 }
 
-// The setup with a galaxy renamed in what its observations see: its name, and the galaxy
-// of its components. One named from none, as a second galaxy comes, now qualifies the
-// names of its components; one that loses its name, as the only one left, takes it off
-// them, and is itself everything.
+// The setup after a galaxy was renamed. The names of the galaxy and of its components change. `old`
+// is null if the single galaxy had no name; its components then get the name of the galaxy in
+// front. `name` is null if the galaxy, now the only one, loses its name; its components then have
+// no prefix, and the galaxy itself is left out.
 export function withSeenRenamed(setup: Options, old: string | null, name: string | null): Options {
   const rename = (entry: string): string | null => {
     const [galaxy, component] = entry.includes('.') ? entry.split('.', 2) : [null, entry];
@@ -53,8 +53,8 @@ export function withSeenRenamed(setup: Options, old: string | null, name: string
   );
 }
 
-// The setup with a galaxy taken out of what its observations see. One that saw nothing
-// else sees everything.
+// The setup after a galaxy was removed. An observation that saw only this galaxy now sees
+// everything.
 export function withoutSeen(setup: Options, galaxy: string): Options {
   return withSeens(setup, (seens) =>
     seens.map((names) => names && names.filter((entry) => entry.split('.', 1)[0] !== galaxy)),

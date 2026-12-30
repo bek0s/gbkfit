@@ -14,7 +14,8 @@ test('a new run takes the values, the limits and the ties of a run', () => {
     },
   };
   const next = withValuesOf(fit, ['incl', 'vt', 'vsys', 'posa'], run);
-  // The run had no vsys, which is as it was, and posa is tied to what is gone
+  // The run had no vsys, so the value of the setup stays. posa is left out, because it is tied to a
+  // parameter that the setup does not have.
   expect(next.params).toEqual([
     'ngc',
     { properties: { vsys: { value: 1 }, incl: { value: 55, min: 20, max: 85 }, 'vt[0:2]': 80 } },

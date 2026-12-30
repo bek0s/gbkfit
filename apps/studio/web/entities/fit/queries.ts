@@ -1,5 +1,5 @@
-// What the library says of the setups of a project, as they are edited or saved, and
-// of a fitter; the curves of the galaxies of a setup, and its recipe to run elsewhere.
+// What the server computes for the setups of a project: the descriptions of setups and fitters, the
+// curves of the galaxies, and the recipe to run on another computer.
 import { useQuery } from '@tanstack/react-query';
 import type { CheckedFolder } from '@/entities/piece/checks';
 import { useDescribed } from '@/entities/piece/described';
@@ -14,26 +14,26 @@ export const useFitterDescription = (fitter: Draft | null) =>
 export const useSetupDescription = (setup: SetupDraft | null) =>
   useQuery(draftQuery('/descriptions/setup', setup));
 
-/** Of a galaxy of it, at the starts of its parameters. */
+/** The curves of a galaxy of a setup at the start values. */
 export const useSetupCurves = (asked: SetupCurvesRequest | null) =>
   useLiveQuery(draftQuery('/renders/setup-curves', asked), asked?.galaxy_index);
 
-/** The recipe of a setup, as it is saved, to be run elsewhere, and the files that it names. */
+/** The recipe of a saved setup to run on another computer, and the files that it names. */
 export const useRecipeExport = (project: string, setup: string) =>
   useQuery({
     queryKey: ['export', project, setup],
-    // Asked for anew each time
+    // The recipe is read again each time
     gcTime: 0,
     retry: false,
     queryFn: ({ signal }) =>
       call('get', '/exports/{setup}', { signal, path: { setup }, query: { project } }),
   });
 
-/** The address of the zip of that recipe, with the files that it names or without. */
+/** The URL of a zip file with the recipe, with or without the data files. */
 export const recipeExportUrl = (project: string, setup: string, withFiles: boolean): string =>
   tokenUrl('/export-files/{setup}', { path: { setup }, query: { project, with_data: withFiles } });
 
-/** What is wrong with the fits of a project, or why each cannot be run. */
+/** The problems of the fits of a project, and why a fit cannot be run. */
 export const SETUP_CHECKS: CheckedFolder<SetupCheck> = {
   folder: 'setups',
   nameOf: ({ setup }) => setup,

@@ -1,5 +1,5 @@
-// What changed in the recipe of a fit since one of its runs, in words; and
-// whether its runs still share their data and their model.
+// The changes of the recipe of a fit since one of its runs, as texts, and whether the runs of the
+// fit still have the same data and model.
 import { useMemo } from 'react';
 import { useLibrary } from '@/entities/library/queries';
 import { useProject } from '@/entities/project/queries';
@@ -9,8 +9,8 @@ import { hasResult, isGoing } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
 import { changeTexts, type ChangeTexts } from './changes';
 
-// The texts of what changed in the recipe of a setup since a run (null: of
-// none); null until known, and if either cannot be read
+// The changes of the recipe of a setup since a run, as texts; null until they are known, or if one
+// of the recipes cannot be read. Nothing is read if `since` is null.
 export function useChangeTexts(
   project: string,
   setup: string,
@@ -24,12 +24,12 @@ export function useChangeTexts(
   );
 }
 
-// The version of the pieces of a project: with those that a setup names, its
-// recipe changes
+// The revision of the project. It changes with every piece, so also with the pieces that a setup
+// names.
 const useVersion = (project: string): string => useProject(project).data?.revision ?? '';
 
-// What the runs of a fit share is its data and its model: these sections of
-// its recipe (the others can differ)
+// The sections of a recipe with the data and the model. The runs of a fit share them, and can
+// differ in the others.
 const SHARED = [
   'datasets',
   'galaxies',
@@ -41,15 +41,14 @@ const SHARED = [
 ];
 
 export interface SharedChanges {
-  // (the name of the run whose data and model the next ones have)
+  // The name of the run whose data and model the next runs should have
   since: string;
-  // What changed in them since, as short texts
+  // The changes of the data and the model since this run, as short texts
   changed: string[];
 }
 
-// The last run of a fit (its setup) that has a result, or that waits or
-// runs, and what changed since in the data and the model that its next runs
-// would have (null: it has no such run)
+// The last run of a fit that has a result or is still going, and the changes of the data and the
+// model since then; null if there is no such run
 export function useSharedChanges(
   project: string,
   setup: string,

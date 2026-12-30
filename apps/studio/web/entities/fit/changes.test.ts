@@ -57,7 +57,7 @@ const schema = {
   },
 };
 
-// (null: absent)
+// `before` or `after` is null if the option is absent
 const change = (
   path: RecipeChange['path'],
   owner: string | null,
@@ -81,7 +81,7 @@ test('pieces are told by their names and the titles of their types', () => {
         change([...at, 'disk', 'vptraits', 1], null, null, { type: 'tanh' }),
         change([...at, 'disk', 'loose'], 'disk', null, true),
         change(['fitter', 'type'], 'emcee', 'lsq', 'emcee'),
-        // (of the halo, with it)
+        // A parameter of the halo, which changes with its profile
         change(['params', 'properties', 'halo_c'], null, 12, null),
       ],
       schema,

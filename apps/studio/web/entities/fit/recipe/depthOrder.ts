@@ -1,8 +1,8 @@
-// The depth order of the galaxies of a fit, in front first: their names, and groups of
-// them, each as {name: [galaxies]}.
+// The depth order of the galaxies of a fit. It is a list from front to back with names of galaxies
+// and groups of galaxies. A group is {name: [galaxies]}.
 import { isObject, withKey, type Options } from '@/shared/lib/options';
 
-// A group as its name and its galaxies, null of what is not one
+// The name and the galaxies of a group; null if the item is not a group
 function groupOf(item: unknown): [string, unknown[]] | null {
   const entries = isObject(item) ? Object.entries(item) : [];
   if (entries.length !== 1) return null;
@@ -10,7 +10,7 @@ function groupOf(item: unknown): [string, unknown[]] | null {
   return Array.isArray(galaxies) ? [name, galaxies] : null;
 }
 
-// A depth order as people read it, e.g. 'arm › merger (a, b)'
+// A depth order as text, e.g. 'arm › merger (a, b)'
 export function depthText(order: unknown[]): string {
   return order
     .map((item) => {
@@ -20,9 +20,8 @@ export function depthText(order: unknown[]): string {
     .join(' › ');
 }
 
-// The setup with a galaxy of its depth order renamed, or taken out for a name of null. A
-// group needs two galaxies: one left with one is that galaxy alone. An order left with
-// none is no order.
+// The setup after a galaxy was renamed, or removed if the name is null, in the depth order. A group
+// with only one galaxy left is replaced by this galaxy. An empty depth order is removed.
 export function withDepthRenamed(setup: Options, old: string, name: string | null): Options {
   if (!Array.isArray(setup.depth_order)) return setup;
   const renamed = (names: unknown[]) =>

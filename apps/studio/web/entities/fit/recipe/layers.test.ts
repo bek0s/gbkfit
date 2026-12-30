@@ -21,7 +21,7 @@ test('the values of what a galaxy no longer has are left over', () => {
     'halo_vt[1]',
     'halo_log_m',
   ]);
-  // The library could not tell the parameters
+  // Without parameters the library was not able to describe the setup
   expect(leftoverKeys(setup, [])).toEqual([]);
 });
 
@@ -42,7 +42,7 @@ test('the values of a galaxy are of its piece, of the fit, of both or of neither
     giversOf({ galaxies: ['ngc'], params }, piece, ['disk_incl', 'disk_vt'], valued);
   expect(of(['ngc', own])).toEqual({ ofPiece: true, ofFit: true });
   expect(of(['ngc'])).toEqual({ ofPiece: true, ofFit: false });
-  // The fit leaves its layer out, or it is written in the fit
+  // The section params does not name the piece, or the galaxy is written in the fit
   expect(of([own])).toEqual({ ofPiece: false, ofFit: true });
   expect(of([], null)).toEqual({ ofPiece: false, ofFit: false });
 });

@@ -1,13 +1,14 @@
-// What a new run takes of an earlier one, from the recipe of that: all is resolved in it,
-// the properties of every parameter in one layer and the fitter in place.
+// Copies values and options from the recipe of an earlier run into a setup. In the recipe of a run
+// one layer has the properties of all parameters, and the options of the fitter are given.
 import { hashKey } from '@tanstack/react-query';
 import { keyName } from '@/entities/parameter/param';
 import { withNames } from '@/entities/parameter/ties';
 import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { ownProperties, withOwnProperty } from './layers';
 
-// The setup with what a run had of the parameters that it has too, given the names of all
-// its own, in the fit's own layer. A tie to a parameter that it has not is not taken.
+// The setup with the properties that a run had for the same parameters, in the fit's own layer.
+// `names` are the parameters of the setup. A tie to a parameter that the setup does not have is
+// left out.
 export function withValuesOf(setup: Options, names: string[], recipe: Options): Options {
   const given =
     isObject(recipe.params) && isObject(recipe.params.properties) ? recipe.params.properties : {};
@@ -27,8 +28,8 @@ export function withValuesOf(setup: Options, names: string[], recipe: Options): 
   return taken.reduce((next, [key, property]) => withOwnProperty(next, key, property), cleared);
 }
 
-// The setup with the fitter and the bootstrap of a run. A fitter of the project, shared,
-// stays if its options are the same.
+// The setup with the fitter and the bootstrap of a run. If the setup uses a fitter of the project
+// (`shared`) with the same options, it keeps the name of this fitter.
 export function withFitterOf(
   setup: Options,
   recipe: Options,

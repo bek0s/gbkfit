@@ -1,47 +1,46 @@
-// The data of a fit: at the position of each observation a dataset of the project by
-// name, one in place, or null. Without the section, no observation has data.
+// The data of a fit. The section has an item for each observation, in the same order: the name of a
+// dataset, the options of a dataset, or null. Without the section no observation has data.
 import type { Options } from '@/shared/lib/options';
 import { itemsOf } from './items';
 import { ofEach, withPositions } from './positions';
 
-// The section is a list, or one item
+// The section can be a single item in place of a list
 function datasetsOf(setup: Options): unknown[] {
   const value = setup.datasets;
   return Array.isArray(value) ? value : value === undefined ? [] : [value];
 }
 
-// The data that the observation at an index is paired with, null for none
+// The data of the observation at an index; null if it has none
 export function datasetOf(setup: Options, index: number): unknown {
   return datasetsOf(setup)[index] ?? null;
 }
 
-// The first observation without data, null if each has its own
+// The index of the first observation without data; null if all have data
 export function freeObservation(setup: Options): number | null {
   const free = itemsOf(setup, 'observations').findIndex((_, i) => datasetOf(setup, i) === null);
   return free < 0 ? null : free;
 }
 
-// The setup with the data of its observations changed, given those of each
+// The setup with changed data. `change` gets the data of each observation.
 export function withDatasets(setup: Options, change: (datasets: unknown[]) => unknown[]): Options {
   const count = itemsOf(setup, 'observations').length;
   return withPositions(setup, 'datasets', change(ofEach(datasetsOf(setup), count)));
 }
 
-// The setup with the observation at an index paired with a dataset of the project by
-// name, or with none
+// The setup with a dataset of the project for the observation at an index, or without data for it
 export function withDataset(setup: Options, index: number, dataset: string | null): Options {
   return withDatasets(setup, (datasets) => datasets.with(index, dataset));
 }
 
-// The setup with a dataset of the project added: to its first observation without one, if
-// any is
+// The setup with a dataset for its first observation without data. If all have data, the setup does
+// not change.
 export function withDatasetAdded(setup: Options, dataset: string): Options {
   const free = freeObservation(setup);
   return free === null ? setup : withDataset(setup, free, dataset);
 }
 
-// The setup with the data of two observations swapped, as where a dataset is moved to
-// another observation, which gives its own in return
+// The setup with the data of two observations swapped, e.g. after the user has moved a dataset to
+// another observation
 export function withDatasetsSwapped(setup: Options, first: number, second: number): Options {
   return withDatasets(setup, (datasets) =>
     datasets.with(first, datasets[second]).with(second, datasets[first]),

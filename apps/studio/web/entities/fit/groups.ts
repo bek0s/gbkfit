@@ -1,6 +1,6 @@
-// The parameters of a fit as its sheets list them: by what makes them (a
-// component of a galaxy, a part of its mass, a piece of a lens, an
-// observation), and how many of them it frees.
+// The parameters of a fit in groups, as the sheets list them, and the number of free parameters. A
+// group has the parameters of a component of a galaxy, of a part of its mass, of a piece of a lens,
+// or of an observation.
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { titled, type Defs } from '@/entities/library/schema';
@@ -11,12 +11,12 @@ import { inSentence } from '@/shared/lib/format';
 import { asList, type Options } from '@/shared/lib/options';
 import { itemsOf } from './recipe/items';
 
-// A parameter of the setup, as the server describes it: owner, the option
-// of the setup that makes it (e.g. ['galaxies', 0, 'components', 1])
+// A parameter of the setup, as the server describes it. Its owner is the path of the option that
+// makes it, e.g. ['galaxies', 0, 'components', 1].
 export type SetupParam = SetupParameter;
 
-// A group of parameters, or of their values: what makes them (e.g. a
-// component of a galaxy), by its name and what it is
+// A group of parameters or of their values. The title is the name of the owner, e.g. a component of
+// a galaxy, and `sub` says what it is.
 export interface Group<P> {
   key: string;
   title: string;
@@ -26,21 +26,20 @@ export interface Group<P> {
 
 type Made = Pick<SetupParam, 'owner' | 'item'>;
 
-// The options of the galaxies and of the lenses of a fit, in their order
-// (null: not read yet)
+// The options of the galaxies and lenses of a fit, in their order; null for those that are not read
+// yet
 interface Models {
   galaxies: (Options | null)[];
   lenses: (Options | null)[];
 }
 
-// The options of the galaxies, or of the lenses, of the recipe of a run,
-// which has its pieces in place
+// The options of the galaxies or the lenses in the recipe of a run, which contains the options of
+// all pieces
 export function modelsInPlace(recipe: Options, section: 'galaxies' | 'lenses'): Options[] {
   return itemsOf(recipe, section).map(({ options }) => options ?? {});
 }
 
-// Parameters, or their values, by their groups, in the order of the first
-// of each, with all of its own
+// The parameters or their values in groups. The groups are in the order of their first parameters.
 export function groupsOf<P extends Made>(
   params: P[],
   setup: Options,
@@ -57,9 +56,8 @@ export function groupsOf<P extends Made>(
   return [...groups.values()];
 }
 
-// The values of the result of a run by what makes them; those without a
-// title in none: they are derived, or of a recipe that the library cannot
-// set up
+// The values of the result of a run in groups. Values without a title are left out. They are
+// derived values, or the library cannot set up the recipe.
 export function valueGroups(
   values: ResultValue[],
   recipe: Options | null | undefined,
@@ -78,10 +76,9 @@ export function valueGroups(
   );
 }
 
-// The group of a parameter: the component of a galaxy that makes it (its
-// name, and its type), the part of its mass, or the rest of it; the piece of
-// a lens or the rest of it; or the item it is of (e.g. an observation, of
-// its offsets)
+// The group of a parameter. For a galaxy it is a component with its type, a part of the mass, or
+// the galaxy itself. For a lens it is a piece or the lens itself. Otherwise it is the item that the
+// parameter belongs to, e.g. an observation with an offset.
 function groupOf(
   param: Made,
   setup: Options,
@@ -133,8 +130,8 @@ function groupOf(
   return { key: `i/${param.item}`, title: param.item || 'other', sub: '' };
 }
 
-// The radii of the rings that the values of a parameter are of: those of
-// its component, if it has one value for each (null: it has not)
+// The radii of the rings to which the values of a parameter belong; null if the parameter does not
+// have one value for each ring
 export function radiiOf(
   { owner: [section, galaxy, part, component], size }: SetupParam,
   galaxies: (Options | null)[],
@@ -144,16 +141,15 @@ export function radiiOf(
   return size > 1 && radii.length === size ? radii : null;
 }
 
-// A parameter of a fit, as one of the galaxy that makes it (its owner
-// relative to it)
+// A parameter of a fit in the form of a parameter of its galaxy, with the owner relative to the
+// galaxy
 export function asParam(param: SetupParam): Param {
   return { ...param, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
 }
 
-// How many parameters of a fit are free, fixed, tied and solved, of their
-// settings (those set otherwise, e.g. by elements apart, in none); of the
-// free ones their values too, all of which are fitted, if some have several
-// (e.g. one per ring)
+// The numbers of free, fixed, tied and solved parameters. Parameters with any other setting are not
+// counted. If some free parameters have several values, e.g. one for each ring, the number of
+// fitted values is given too.
 export function paramCountsText(
   params: SetupParam[],
   settings: Setting[] = params.map((param) => settingOf(param.properties, param)),

@@ -1,24 +1,27 @@
-// What the fit's own value of a parameter can go back to.
+// The value to which a parameter returns when the fit's own value is removed.
 import { withValues } from '@/entities/parameter/setting';
 import { isSame } from '@/shared/lib/same';
 import { asParam, type SetupParam } from '../groups';
 
 export type WayBack =
-  // The property that its galaxy or its lens gives, which shows once the fit's own is out
+  // The property from the galaxy or the lens. It counts again when the fit's own property is
+  // removed.
   | { to: 'piece'; property: unknown }
-  // Its default, which has to be a value of the fit's own: the library takes none by itself
+  // The default. It must be written into the fit's own layer, because the library does not use a
+  // default by itself.
   | { to: 'default'; property: unknown };
 
 /**
- * What the fit's own property of a parameter (undefined: it has none) can go back to, given that
- * of its piece (undefined: this gives none). Null: to nothing, as it is there, or as the fit
- * solves it from the data, and would again.
+ * Where a parameter can return to. `own` is its property in the fit's own layer, and `ofPiece` the
+ * property from its piece; both are undefined if there is none. The result is null if there is
+ * nothing to return to: the parameter already has this value, or it is solved from the data and
+ * would be solved again.
  */
 export function wayBackOf(param: SetupParam, own: unknown, ofPiece: unknown): WayBack | null {
   if (own !== undefined && isSame(own, { solve: param.solve })) return null;
   if (ofPiece !== undefined) return own === undefined ? null : { to: 'piece', property: ofPiece };
   if (param.default === null) return null;
-  // The limits of a free one stay
+  // A free parameter stays free, with its limits
   const before = typeof own === 'string' ? undefined : own;
   const property = withValues(before, asParam(param), [param.default]);
   return own !== undefined && isSame(property, own) ? null : { to: 'default', property };

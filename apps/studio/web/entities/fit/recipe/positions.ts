@@ -1,14 +1,14 @@
-// The sections of a setup that say something of each observation at its position: the
-// data it is paired with, and what it sees. Null is nothing said, and a section that says
-// nothing of any observation is left out.
+// The sections of a setup with an item for each observation, in the same order: `datasets` for the
+// data, and `seen` for the galaxies that the observation sees. An item is null if nothing is given.
+// A section with only null is left out.
 import type { Options } from '@/shared/lib/options';
 
-// What a section says of each of a number of observations
+// The items for this number of observations, with null for those that are missing
 export function ofEach<T>(values: (T | null)[], count: number): (T | null)[] {
   return Array.from({ length: count }, (_, i) => values[i] ?? null);
 }
 
-// The setup with what one of these sections says
+// The setup with these items in the section
 export function withPositions(
   setup: Options,
   section: 'datasets' | 'seen',

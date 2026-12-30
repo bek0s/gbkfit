@@ -9,7 +9,7 @@ const KINDS: [RecipeSection, string][] = [
   ['observations', 'observation'],
 ];
 
-// What the items of a fit and its datasets are called, by their paths
+// The labels of the items of a fit and of their datasets, by their paths
 export function placesOf(setup: Options): ProblemPlace[] {
   const items = KINDS.flatMap(([section, kind]) =>
     itemsOf(setup, section).map((item, i) => ({
