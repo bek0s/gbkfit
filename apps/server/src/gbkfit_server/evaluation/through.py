@@ -33,6 +33,7 @@ from gbkfit_server.rendering.task import key_of
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.placement import placement_of
 from gbkfit_server.scene.radius import largest_radius
+from gbkfit_server.scene.rotation import major_rotation
 from gbkfit_server.scene.sampling import field_of
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyThrough
@@ -293,7 +294,8 @@ def evaluate_through(
     return Evaluated.of(
         seen, items, loaded.files + value_files, notes,
         lines=lines_in_cube(seen, galaxy, values), shift=shift,
-        placement=placement_of(galaxy, values, seen), statistics=statistics)
+        placement=placement_of(galaxy, values, seen),
+        rotation=major_rotation(galaxy, values, seen), statistics=statistics)
 
 
 def _shift_into(

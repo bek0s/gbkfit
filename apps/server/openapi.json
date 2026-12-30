@@ -5218,7 +5218,7 @@
                 "type": "null"
               }
             ],
-            "description": "The rotation of the same galaxy. null if the galaxy does not rotate\nor is lensed. Also null for a galaxy through an observation, and for\na part that is not the component that places the galaxy."
+            "description": "The rotation of the same galaxy. null if the galaxy does not rotate\nor is lensed, or if the observation has no velocities. Also null for\na part that is not the component that places the galaxy."
           },
           "statistics": {
             "anyOf": [

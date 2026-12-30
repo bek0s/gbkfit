@@ -140,7 +140,7 @@ class EvaluationFacts(Model):
     rotation: Rotation | None
     """
     The rotation of the same galaxy. null if the galaxy does not rotate
-    or is lensed. Also null for a galaxy through an observation, and for
+    or is lensed, or if the observation has no velocities. Also null for
     a part that is not the component that places the galaxy.
     """
     statistics: EvaluationStatistics | None

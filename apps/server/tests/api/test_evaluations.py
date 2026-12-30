@@ -229,6 +229,23 @@ def test_an_observation_gives_its_psf_and_its_rotation(client):
         assert info['sky']['rotation'] == 20
 
 
+def test_a_galaxy_through_an_observation_has_its_rotation(client):
+    values = dict(vsys=100, vpt_rt=1, vpt_vt=200, incl=30, posa=30)
+    info, _ = evaluated(client, through(CUBE, GAS, values=values))
+    positions, velocities = map(np.array, info['rotation'].values())
+    # An arctangent on the line of sight, receding towards the position
+    # angle
+    np.testing.assert_allclose(
+        velocities, 100 + 200 * np.sin(np.radians(30))
+        * 2 / np.pi * np.arctan(positions), atol=0.2)
+    assert positions.min() == -positions.max() < 0
+    # An image of the same gas has no velocities
+    info, _ = evaluated(client, through(dict(
+        type='pixel_brightness', tracer=dict(type='lines'),
+        size=[20, 10], step=2), GAS, values=values))
+    assert info['rotation'] is None
+
+
 def test_a_slit_gives_the_positions_along_it(client):
     info, _ = evaluated(client, through(dict(
         type='slit_spectra', size=8, step=2, rpix=3, slit_pa=0,
