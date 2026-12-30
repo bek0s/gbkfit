@@ -1,7 +1,6 @@
-// The path of the light of a lens: you, the lens at its redshift and the
-// source its quoted strengths are of at its own, apart as their distances
-// are (comoving, of a flat LCDM of matter density 0.3: a sketch, not the
-// cosmology of a setup), with the rays bent at the lens.
+// A sketch of the path of the light from the source through the lens to you, with the rays bent at
+// the lens. The distances in the sketch are in proportion to the comoving distances in a flat LCDM
+// cosmology with this matter density. The cosmology of a setup is not used.
 import { significant } from '@/shared/lib/format';
 import styles from './LightPath.module.css';
 
@@ -17,7 +16,7 @@ function distance(z: number): number {
   return (sum * z) / steps;
 }
 
-// A redshift as written (to 6 digits; ? if none)
+// The text for a redshift, with 6 digits; ? if there is none
 function zOf(z: number | undefined): string {
   return z === undefined ? '?' : significant(z, 6);
 }
@@ -35,7 +34,7 @@ export function LightPath({
   const at = (z: number) => x0 + (distance(z) / far) * (width - 2 * x0);
   const xl = lens === undefined ? width / 3 : at(lens);
   const xs = width - x0;
-  // (its name clear of the others)
+  // The word "lens" must not overlap the other words
   const name = Math.max(x0 + 34, Math.min(xs - 48, xl));
   return (
     <svg

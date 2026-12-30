@@ -1,8 +1,8 @@
-// The screen of a lens of the project: a bending of the light of the galaxies behind it,
-// at a redshift, made of pieces, e.g. an SIE and a shear, or the mass of a galaxy. Its
-// sheet has the path of the light with the redshifts, and its pieces with their options
-// and parameters, whose values are those of the params piece of the same name, saved with
-// it. Its picture shows what the lens makes of a source behind it.
+// The screen of a lens. A lens has a redshift and bends the light of the galaxies behind it. It is
+// made of pieces, e.g. an SIE and a shear, or the mass of a galaxy. The sheet has the path of the
+// light with the redshifts, and the pieces with their options and parameters. The values of the
+// parameters are in the params piece with the same name, which is saved together with the lens. The
+// picture shows the images of a source behind the lens.
 import { useMemo } from 'react';
 import { paramsByPiece, valueOf, type DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
@@ -39,8 +39,8 @@ export function LensScreen({ name }: { name: string }) {
   const pieces = useMemo(() => piecesOf(options ?? {}), [options]);
   const piecesView = usePiecesView(name, pieces.map(pieceName));
 
-  // While the description of the options as they are comes, the problems are those of the
-  // options before; and while they have an error, the parameters are the last known
+  // Until new options are described, the problems are those of the options before. While the
+  // options have an error, the parameters are the last known ones.
   const { data, isCurrent, problems } = useLensDescription(
     options ? { project, content: options } : null,
   );
@@ -65,8 +65,8 @@ export function LensScreen({ name }: { name: string }) {
   });
   const { view, reach } = drawing;
 
-  // What the picture has of each piece shown: the handles of the one selected, and a dot
-  // at the centre of any other
+  // The picture has handles for the selected piece, and a dot at the centre of each other piece
+  // that is shown
   const { hidden } = piecesView;
   const selected =
     piecesView.selected !== null && !hidden.has(piecesView.selected) ? piecesView.selected : null;
@@ -80,8 +80,8 @@ export function LensScreen({ name }: { name: string }) {
     if (piece === selected || hidden.has(piece)) return [];
     return dotOf(piece, valued(piece), partColour(i)) ?? [];
   });
-  // A value that a handle sets is rounded as a drag of its slider is. One that follows an
-  // expression has no slider, and no handle moves it.
+  // A value that is set by a handle is rounded in the same way as by a slider. A parameter that
+  // follows an expression has no slider, and a handle does not change it.
   const setValue = (key: string, value: number) => {
     const param = params.find((each) => each.name === key);
     if (!param || !('values' in settingOf(properties, param))) return;

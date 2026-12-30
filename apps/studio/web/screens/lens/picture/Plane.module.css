@@ -1,5 +1,5 @@
 @layer screens {
-  /* A plane, its positions hung left of it and under it */
+  /* The numbers of the positions are at the left of the plane and under it */
   .plane {
     position: relative;
     aspect-ratio: 1;

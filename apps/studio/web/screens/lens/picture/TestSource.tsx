@@ -8,10 +8,10 @@ import { Row } from '@/shared/ui/sheet/Row';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import styles from './TestSource.module.css';
 
-// The largest size, in half-widths of the field
+// The largest size of the test source, as a fraction of the half-width of the field
 const LARGEST = 0.13;
 
-// The numbers of the test source, and how many times the lens magnifies it
+// The size and the position of the test source, and its magnification by the lens
 export function TestSource({
   view,
   source,

@@ -9,16 +9,16 @@ import { LightPath } from './LightPath';
 const SOURCE_NOTE =
   'The redshift of the source that the strengths of its pieces (e.g. an Einstein radius) are quoted for, but of those with their own\nDrag sideways to change it';
 
-// The lens itself: the path of the light, its redshift, and that of the source that the
-// strengths of its pieces are quoted for, as lens models quote them, e.g. an Einstein
-// radius
+// The section with the path of the light, the redshift of the lens, and the source redshift. Lens
+// models give strengths, e.g. an Einstein radius, for a source at a certain redshift, which is the
+// source redshift.
 export function LightPathSection({
   options,
   viewSource,
   onEdit,
 }: {
   options: Options;
-  // The redshift of the source that the picture is of; null: not known
+  // The source redshift of the picture; null if it is not known
   viewSource: number | null;
   onEdit: (change: (options: Options) => Options) => void;
 }) {

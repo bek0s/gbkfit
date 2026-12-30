@@ -2,7 +2,8 @@ import { handleProps } from '@/shared/ui/hooks/drag';
 import styles from './Knob.module.css';
 import type { PlaneScale } from './Plane';
 
-// A round handle on a plane, which says where it is dragged to, unless the plane does
+// A round handle on a plane. `onMove` gets the position of the pointer during a drag. It is left
+// out if the plane itself takes the drag.
 export const Knob = ({
   at: [x, y],
   place,
@@ -11,7 +12,7 @@ export const Knob = ({
 }: {
   at: [x: number, y: number];
   place: PlaneScale;
-  // px
+  // In px
   radius: number;
   onMove?: (x: number, y: number) => void;
 }) => (

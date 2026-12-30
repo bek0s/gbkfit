@@ -25,9 +25,9 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import type { PiecesView } from '../usePiecesView';
 
-// A piece of a lens: a line, which a click selects, for its handles in the picture, and
-// unfolds to its options that are not parameters, its parameters, and its own source
-// redshift. Its eye hides it in the picture alone.
+// A piece of a lens in the sheet. A click on its line selects the piece, which then has handles in
+// the picture, and unfolds its options, its parameters and its source redshift. The eye hides the
+// piece in the picture, and does not change the lens.
 export function LensPiece({
   piece,
   taken,
@@ -47,19 +47,20 @@ export function LensPiece({
   onRemove,
 }: {
   piece: Options;
-  // The names that it cannot have, of the others
+  // The names of the other pieces, which this piece cannot have
   taken: string[];
   path: (string | number)[];
   colour: string;
-  // The library's schema; undefined: not read yet
+  // The library's schema; undefined until it is read
   defs: Defs | undefined;
-  // Its parameters, those of all the pieces, and the properties of these
+  // The parameters of this piece, the parameters of all pieces, and the properties of all these
+  // parameters
   own: Param[];
   params: Param[];
   properties: Options;
   // How far the picture reaches from the origin (arcsec)
   field: number;
-  // The source redshift of the lens, as given
+  // The option `source_redshift` of the lens
   lensSource: unknown;
   view: PiecesView;
   onChange: (piece: Options) => void;
@@ -71,7 +72,7 @@ export function LensPiece({
   const name = pieceName(piece);
   const isOpen = view.open.isOpen(name);
   const isHidden = view.hidden.has(name);
-  // Not while the pieces that they can name are being read
+  // The options need the names of the pieces of the project, which may still be read
   const hasOptions = useContext(OptionsContext) !== null;
   const source = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
   return (
@@ -140,12 +141,12 @@ export function LensPiece({
   );
 }
 
-// The options of a piece that have their place elsewhere: on its line, or in a row of
-// their own
+// The options that are shown elsewhere, on the line of the piece or in a row of their own
 const APART = ['type', 'name', 'source_redshift'];
 
-// The options of a piece that are not parameters: those it needs, e.g. the galaxy whose
-// mass it is, over its parameters, or the others, e.g. the orders of multipoles, under them
+// The options of a piece, without its parameters. The options that the piece needs are over the
+// parameters, e.g. the galaxy that gives the mass. The other options are under the parameters, e.g.
+// the orders of multipoles.
 function LensPieceOptions({
   piece,
   path,
@@ -167,17 +168,17 @@ function LensPieceOptions({
   return <OptionRows node={form} keys={keys} value={piece} path={path} onChange={onChange} />;
 }
 
-// The source redshift of a piece: its own, or that of the lens, shown faint until one is
-// set
+// The source redshift of a piece. If the piece has none of its own, that of the lens is used, and
+// is shown as the placeholder.
 const SourceRow = ({
   own,
   lens,
   onChange,
 }: {
-  // Undefined: none of its own
+  // undefined if the piece has no source redshift of its own
   own: unknown;
   lens: number | null;
-  // undefined: that of the lens again
+  // Called with undefined to use the source redshift of the lens again
   onChange: (value: number | undefined) => void;
 }) => (
   <Row
@@ -208,15 +209,16 @@ const SourceRow = ({
   />
 );
 
-// Whether the strength of a piece of a type is quoted for a source: it has the option
+// Whether the strength of a type of piece is given for a source, i.e. whether the type has the
+// option `source_redshift`
 function canBeQuoted(defs: Defs | undefined, type: string): boolean {
   if (!defs) return false;
   const member = membersOf(defs.lens_piece ?? {}, defs).find((each) => typeOf(each) === type);
   return 'source_redshift' in propertiesOf(member);
 }
 
-// The type of a piece in a few words, e.g. 'singular isothermal ellipsoid', and the
-// galaxy whose mass it is
+// The type of a piece in a few words, e.g. 'singular isothermal ellipsoid'. The type `mass` also
+// has the name of the galaxy that gives the mass.
 function typeText(defs: Defs | undefined, piece: Options): string {
   const title = inSentence(titleOf(defs, 'lens_piece', String(piece.type)));
   const type = title.replace(/ \([A-Z]+\)$/, '');

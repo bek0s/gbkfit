@@ -1,8 +1,8 @@
-// What a lens makes of a source behind it: the image plane, with the images of a round
-// test source, or as the convergence or the magnification of the lens, with its critical
-// curves and the handles of the piece selected, which set its parameters; and at its side,
-// or under it in a narrow picture, the source plane, with the caustics and the test source,
-// which a drag moves, and the numbers of the source, which are not saved.
+// The picture of a lens. The image plane shows the images of a round test source, or the
+// convergence or the magnification of the lens. It also has the critical curves, and the handles of
+// the selected piece, which set the parameters of the piece. The source plane shows the caustics
+// and the test source, which can be dragged. The numbers of the test source are under the source
+// plane, and are not saved.
 import { useState, type ReactNode } from 'react';
 import type { Source } from '@/entities/lens/deflection';
 import type { LensDrawing } from '@/entities/lens/queries';
@@ -40,24 +40,24 @@ export function LensPicture({
   onClearPick,
   onHandle,
 }: {
-  // What it draws; undefined: nothing yet
+  // The drawing of the server; undefined if there is none yet
   view: LensDrawing | undefined;
   note: PictureNote | null;
-  // Whether it is seen to be behind the lens as it is
+  // Whether the drawing is older than the lens for a noticeable time
   isLate: boolean;
   onZoom: (isWider: boolean) => void;
-  // Fits the field to the lens again
+  // Fits the field to the lens
   onFit: () => void;
   source: Source;
   onSource: (source: Source) => void;
-  // The piece selected, and its handles
+  // The name of the selected piece, and its handles
   selected: string | null;
   handles: Handles | null;
   // The centres of the other pieces
   dots: CentreDot[];
   onPick: (piece: string) => void;
   onClearPick: () => void;
-  // Sets a parameter, by its name
+  // Sets the value of a parameter, by its name
   onHandle: (name: string, value: number) => void;
 }) {
   const [mode, setMode] = useState<Mode>('images');
@@ -157,7 +157,7 @@ export function LensPicture({
 const PlaneNote = ({ text, isBad }: PictureNote) =>
   isBad ? <BeforeError why={text} /> : <span title={text}>{text}</span>;
 
-// A line of a plane, in the line of its name
+// The entry of a line in the key of a plane
 const LineKey = ({
   colour,
   dash,

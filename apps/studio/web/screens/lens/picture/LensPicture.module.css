@@ -1,5 +1,5 @@
-/* The image plane, as large a square as fits beside the source plane, which is
-   over the numbers of the test source; in a narrow picture, one under the other */
+/* The image plane is a square, as large as fits beside the source plane. The numbers of the test
+   source are under the source plane. In a narrow picture, all are under each other. */
 @layer screens {
   .planes {
     flex-direction: row;
@@ -26,8 +26,7 @@
     width: max(150px, min(100%, 100cqh - 190px));
   }
 
-  /* At the end of the line of the name of a plane: its curves, or what is said
-     of it */
+  /* The key of the curves, or a note, at the right of the title of a plane */
   .key {
     margin-left: auto;
     min-width: 0;

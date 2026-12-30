@@ -10,9 +10,9 @@ import styles from './ImagePlane.module.css';
 import { COLOURS, CRITICAL, type Mode } from './modes';
 import { Plane } from './Plane';
 
-// The image plane of a lens: the images of the source, or a map of the lens, with its
-// critical curves, the handles of the piece selected and the centres of the others, a dot
-// each, which a click selects
+// The image plane of a lens, which shows the images of the source, or a map of the lens. The
+// critical curves and the handles of the selected piece are drawn over it. Each other piece has a
+// dot at its centre. A click on a dot selects the piece.
 export function ImagePlane({
   view,
   source,
@@ -50,7 +50,7 @@ export function ImagePlane({
     },
     [valueAt, range, scale],
   );
-  // The light is read to a thousandth of that of the centre of the source
+  // The light is shown with 3 decimals. It is 1 at the centre of the source.
   const read = (x: number, y: number) =>
     mode === 'images'
       ? `light ${Number(valueAt(x, y).toFixed(3))}`

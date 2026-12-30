@@ -13,27 +13,28 @@ import styles from './Plane.module.css';
 
 export type Position = [x: number, y: number];
 
-// Where things are on a plane as it is drawn, px from its top left corner
+// Converts positions on the sky (arcsec) to places on the drawn plane (px from its top left corner)
 export interface PlaneScale {
   width: number;
   x: (x: number) => number;
   y: (y: number) => number;
   length: (arcsec: number) => number;
-  // The position under a pointer, arcsec
+  // The position under a pointer (arcsec)
   under: (pointer: { clientX: number; clientY: number }) => Position;
 }
 
-// The pixels across the map
+// The number of pixels along each side of the map
 const PIXELS = 300;
 
-// The room of a number along the edges, and how far one is at least from their ends (px)
+// The space for a number along an edge, and the smallest distance of a number from the ends of the
+// edge (px)
 const ROOM = 70;
 const END = 12;
 
-// The image plane or the source plane of a lens, north up and east left, so that +x is
-// west: a map, what is drawn over it, the marks of the sky, and the positions along its
-// left and lower edges. The position under the pointer reads in the bar at the foot, with
-// what the map has there.
+// The image plane or the source plane of a lens. North is up and east is left, so that +x is west.
+// It has a map, the shapes over the map, a scale bar and a compass, and the positions along its
+// left and lower edges. The status bar shows the position under the pointer and the value of the
+// map there.
 export function Plane({
   view,
   half,
@@ -46,15 +47,15 @@ export function Plane({
   children,
 }: {
   view: LensDrawing;
-  // The half-width of its field, about the centre of the view
+  // The half-width of the field (arcsec). Its centre is that of the view.
   half: number;
-  // Where a position is on the ramp of the colours, from 0 to 1
+  // The place of a position in the colour ramp, from 0 to 1
   map: (x: number, y: number) => number;
   diverging?: boolean;
   read?: (x: number, y: number) => string;
   label: string;
   title?: string;
-  // Takes the position of a press anywhere on it, and of the drag from there
+  // Called with the position of a press anywhere on the plane, and then during the drag
   onDrag?: (position: Position) => void;
   children: (place: PlaneScale) => ReactNode;
 }) {

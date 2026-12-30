@@ -7,8 +7,8 @@ import { Knob } from './Knob';
 import { CAUSTIC } from './modes';
 import { Plane } from './Plane';
 
-// The source plane of a lens, half as wide as the image plane: the test source, which a
-// drag moves, and the caustics
+// The source plane of a lens, with the caustics and the test source, which can be dragged. Its
+// field is half as wide as that of the image plane.
 export function SourcePlane({
   view,
   source,

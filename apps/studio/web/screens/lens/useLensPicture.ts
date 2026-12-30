@@ -10,21 +10,21 @@ import { nextField } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import type { PictureNote } from '@/shared/ui/view/FigureTitle';
 
-// The points across the field that the lens is worked out at
+// The number of points along each side of the field at which the server evaluates the lens
 const SIZE = 96;
 
-// The field of the picture: its half-width and its centre (x, y), arcsec
+// The field of the picture: its half-width and its centre (arcsec)
 interface Frame {
   half: number;
   centre: Point;
 }
 
-// How far the picture reaches until the field is fitted, arcsec
+// How far the picture reaches before the server has fitted the field (arcsec)
 const REACH = 3;
 
-// What the picture of a lens draws: the lens without its hidden pieces, at the values of
-// its parameters, over a field that is fitted to it as the screen opens and then kept as
-// it is edited, until it is zoomed or fitted again
+// The state of the picture of a lens, which shows the lens without its hidden pieces. The server
+// fits the field to the lens when the screen opens. The field then stays the same during edits,
+// until the user zooms or fits it again.
 export function useLensPicture({
   project,
   pieces,
@@ -35,19 +35,20 @@ export function useLensPicture({
 }: {
   project: string;
   pieces: Options[];
-  // The lens as the library describes it; undefined: with an error, or not yet
+  // The description of the lens; undefined if the lens has an error or is not described yet
   described: DescribedLens | undefined;
-  // Whether it has an error, as last described
+  // Whether the lens had an error in the last description
   isFailing: boolean;
   properties: Options;
-  // The names of its pieces that are hidden
+  // The names of the hidden pieces
   hidden: ReadonlySet<string>;
 }) {
-  // null: until the server fits one
+  // null until the server has fitted the field
   const [frame, setFrame] = useState<Frame | null>(null);
   const [source, setSource] = useState<Source>({ x: 0.1, y: 0.05, size: 0.1 });
 
-  // Without a piece to show, the picture is of the source as it is, which needs no server
+  // If no piece is shown, the picture has the source without a lens. The server is not needed for
+  // this.
   const isBare =
     pieces.length === 0 || (!isFailing && pieces.every((piece) => hidden.has(pieceName(piece))));
   const bare = useMemo(() => (isBare ? bareView(frame) : undefined), [isBare, frame]);
@@ -73,12 +74,12 @@ export function useLensPicture({
       ...(frame && { half_width: frame.half, centre: frame.centre }),
     },
   );
-  // The last one stays while the next comes, and while the lens cannot be drawn
+  // The last drawing stays until the next one arrives, and while the lens cannot be drawn
   const { data: last, error } = useLastAnswer(drawing);
   const view = useLast(bare ?? (shown ? last : undefined));
   const parameters = useLast(described?.parameters) ?? [];
 
-  // The field fitted is kept, and the source is brought into its source plane
+  // Keeps the fitted field, and moves the source into the new source plane if it is outside
   const fitted = frame === null && drawing.data ? drawing.data : null;
   useEffect(() => {
     if (!fitted) return;
@@ -110,7 +111,7 @@ export function useLensPicture({
     isLate: shown !== null && drawing.isLate,
     source,
     setSource,
-    // How far it reaches from the origin, arcsec
+    // How far the picture reaches from the origin (arcsec)
     reach: frame
       ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1]))
       : REACH,
@@ -123,7 +124,8 @@ export function useLensPicture({
   };
 }
 
-// The view of no lens: the source as it is, by default over 4 arcsec about the origin
+// The view without a lens, which has no deflection. The default field is 4 arcsec around the
+// origin.
 function bareView(frame: Frame | null): LensDrawing {
   const { half, centre } = frame ?? { half: 2, centre: [0, 0] };
   return {

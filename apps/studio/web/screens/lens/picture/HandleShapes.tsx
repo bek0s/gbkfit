@@ -9,15 +9,15 @@ import type { PlaneScale } from './Plane';
 
 interface ShapesProps {
   handles: Handles;
-  // The half-width of the field, arcsec
+  // The half-width of the field (arcsec)
   half: number;
   place: PlaneScale;
-  // Sets a parameter, by its name, to the value under the pointer, which the screen
-  // rounds as the row of it does
+  // Sets a parameter, by its name, to the value under the pointer. The screen then rounds the
+  // value.
   onHandle: (name: string, value: number) => void;
 }
 
-// The handles of the piece selected: a drag of one sets the parameters it shows
+// The handles of the selected piece. The drag of a handle sets the parameters that it shows.
 export const HandleShapes = (props: ShapesProps) =>
   props.handles.kind === 'shear' ? <ShearHandle {...props} /> : <ShapeHandles {...props} />;
 
@@ -28,8 +28,8 @@ const setterOf =
     if (name !== undefined) onHandle(name, value);
   };
 
-// The strength of a shear is the length of its line, this many half-widths of the field
-// for a shear of 1
+// The line of a shear is as long as the shear is strong. A shear of 1 would be this many
+// half-widths of the field long.
 const SHEAR_LENGTH = 8;
 
 function ShearHandle(props: ShapesProps) {
@@ -58,9 +58,9 @@ function ShearHandle(props: ShapesProps) {
   );
 }
 
-// The centre of a shape and, if it has an angle, its ellipse, with a handle at the end of
-// its major axis and one at that of its minor axis. One without an Einstein radius is
-// drawn at a size that fits the field.
+// The handles of a shape: one at its centre and, if the shape has an angle, an ellipse with one at
+// the end of its major axis and one at the end of its minor axis. The ellipse has the size of the
+// Einstein radius. Without an Einstein radius it has a size that fits the field.
 function ShapeHandles(props: ShapesProps) {
   const { handles, half, place } = props;
   const { names, values } = handles;
@@ -133,7 +133,7 @@ function ShapeHandles(props: ShapesProps) {
   );
 }
 
-// The position angle of an axis from one place to another: 0 to 180
+// The position angle of the axis through two positions, from 0 to 180 degrees
 const axisAngle = (from: [x: number, y: number], to: [x: number, y: number]) =>
   angleOf([from, to], null) % 180;
 
@@ -155,10 +155,10 @@ const Line = ({
   />
 );
 
-// The room that they need on either side of them (px)
+// The space that a text needs on each side of its middle (px)
 const WORDS = 66;
 
-// What a handle shows, in words, kept inside the plane wherever the handle is
+// The text of a handle with the values that it sets. The text always stays inside the plane.
 const Words = ({
   at: [x, y],
   below,
@@ -166,7 +166,7 @@ const Words = ({
   children,
 }: {
   at: [x: number, y: number];
-  // px
+  // The distance of the text below the handle (px)
   below: number;
   place: PlaneScale;
   children: ReactNode;

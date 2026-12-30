@@ -1,11 +1,7 @@
-// The lenses of the project at a glance, the screen of the section before
-// any lens is opened: one row each (see PieceRow), with its pieces (their
-// kinds; their names on hover), its redshift and that of the source its
-// quoted strengths are of, how many parameters it has, and when its file
-// last changed; a sign after its name says the worst of its problems,
-// all of them on hover. What the library says of it (its parameters and
-// problems) is of the lens as saved. A click on the head of a column
-// sorts by it, as the page remembers.
+// The overview of the lenses of the project, which is shown before a lens is opened. Each lens has
+// a row (see PieceRow) with its pieces, its redshift, the redshift of its source, its number of
+// parameters, and the time of its last change. The parameters and the problems are those of the
+// saved lens.
 import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDescription } from '@/entities/lens/queries';
@@ -70,7 +66,7 @@ export function LensesOverview() {
   );
 }
 
-// (modified: when its file last changed, ISO 8601; null: not known)
+// `modified` is the time of the last change of the file (ISO 8601), or null if it is not known
 function LensRow({
   project,
   name,
@@ -94,7 +90,7 @@ function LensRow({
   const kinds = pieces.map((p) => titleOf(defs, 'lens_piece', String(p.type)));
   const redshift = typeof options?.redshift === 'number' ? options.redshift : null;
   const source = typeof options?.source_redshift === 'number' ? options.source_redshift : null;
-  // (what the row sorts by)
+  // The values that the table sorts by
   const time = timeOf(modified);
   const kindsText = kinds.join(', ') || null;
   const row = useMemo<RowValues>(

@@ -1,5 +1,5 @@
-// The draft of a lens of the project: its options and the properties of its
-// parameters (by the names of the lens: e.g. sie_theta_e).
+// The draft of a lens: its options, and the properties of its parameters, by the names that the
+// parameters have in the lens, e.g. `sie_theta_e`
 import { useLensDescription } from '@/entities/lens/queries';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { useDraft } from '@/features/drafts/useDraft';

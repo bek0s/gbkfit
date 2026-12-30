@@ -1,5 +1,5 @@
-// What the image plane can show: the images of the source, or the convergence or the
-// magnification of the lens.
+// The modes of the image plane: the images of the source, the convergence of the lens, or its
+// magnification
 import type { Scale } from '@/shared/map/scale';
 import type { ViewItem } from '@/shared/ui/view/ViewTabs';
 
@@ -11,8 +11,8 @@ export const MODES: ViewItem<Mode>[] = [
   { value: 'mu', label: 'Magnification μ' },
 ];
 
-// What its colours run over: the light, that of the centre of the source being 1, the
-// convergence, and the magnification with its sign, negative where the image is mirrored
+// The range and the scale of the colours in each mode. The light is 1 at the centre of the source.
+// The magnification has a sign, and is negative where the image is mirrored.
 export const COLOURS: Record<
   Mode,
   { range: [low: number, high: number]; scale: Scale; diverging: boolean }
@@ -22,6 +22,6 @@ export const COLOURS: Record<
   mu: { range: [-100, 100], scale: 'signedLog', diverging: true },
 };
 
-// The colours of the curves of each plane, tokens
+// The colours of the critical curves and of the caustics (tokens)
 export const CRITICAL = 'cat1';
 export const CAUSTIC = 'cat2';

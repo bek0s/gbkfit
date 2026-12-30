@@ -19,8 +19,8 @@ import type { LensDraft } from '../useLensDraft';
 import type { PiecesView } from '../usePiecesView';
 import { LensPiece } from './LensPiece';
 
-// The pieces of a lens, e.g. an SIE and a shear, or the mass of a galaxy. An edit of one
-// takes the properties of its parameters with it.
+// The section with the pieces of a lens, e.g. an SIE and a shear, or the mass of a galaxy. If a
+// piece is renamed, copied or removed, the same is done with the properties of its parameters.
 export function PiecesSection({
   project,
   draft: { defs, edit },
@@ -37,7 +37,7 @@ export function PiecesSection({
   properties: Options;
   // The parameters of each piece, by its name
   byPiece: Map<string, Param[]>;
-  // Those of all the pieces
+  // The parameters of all pieces
   params: Param[];
   view: PiecesView;
   // How far the picture reaches from the origin (arcsec)

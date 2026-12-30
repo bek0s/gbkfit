@@ -2,14 +2,14 @@ import { pathThrough } from '@/shared/plot/path';
 import styles from './Curves.module.css';
 import type { PlaneScale } from './Plane';
 
-// The critical curves or the caustics of a lens, each a line of positions, on a plane
+// The critical curves or the caustics of a lens on a plane. Each curve is a list of positions.
 export const Curves = ({
   lines,
   colour,
   place,
 }: {
   lines: number[][][];
-  // A token
+  // The name of a token
   colour: string;
   place: PlaneScale;
 }) => (

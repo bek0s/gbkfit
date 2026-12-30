@@ -6,10 +6,11 @@ const without = (names: ReadonlySet<string>, name: string) =>
 
 export type PiecesView = ReturnType<typeof usePiecesView>;
 
-// What the screen shows of the pieces of a lens, by their names: those unfolded in its
-// sheet, those hidden in the picture, and the one selected, whose handles are in the
-// picture. It is kept as pieces are added, removed or renamed, and through an undo; what
-// is hidden and selected, until the screen is left.
+// The state of the pieces of a lens on the screen, by the names of the pieces: which pieces are
+// unfolded in the sheet, which are hidden in the picture, and which piece is selected. The picture
+// has handles for the selected piece. The state is kept when pieces are added, removed or renamed,
+// and after an undo. The hidden and the selected pieces are forgotten when the user leaves the
+// screen.
 export function usePiecesView(lens: string, names: string[]) {
   const open = useOpenParts('lens', lens, names[0]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -18,7 +19,7 @@ export function usePiecesView(lens: string, names: string[]) {
     names.length > 1 &&
     !hidden.has(name) &&
     names.every((each) => each === name || hidden.has(each));
-  // Selects a piece and unfolds it, e.g. as it is added
+  // Selects a piece and unfolds it, e.g. after it was added
   const show = (name: string) => {
     setSelected(name);
     open.show(name);
@@ -29,7 +30,7 @@ export function usePiecesView(lens: string, names: string[]) {
     selected,
     isAlone,
     show,
-    // The same, or, if it was selected, folds it and selects it no longer
+    // Selects a piece and unfolds it. If the piece is selected already, this is undone.
     select: (name: string) => {
       if (name !== selected) return show(name);
       setSelected(null);
@@ -38,7 +39,7 @@ export function usePiecesView(lens: string, names: string[]) {
     selectNone: () => setSelected(null),
     hide: (name: string) =>
       setHidden((now) => (now.has(name) ? without(now, name) : new Set([...now, name]))),
-    // Hides every other piece, or none if they are
+    // Hides all other pieces, or shows all pieces if the others are hidden already
     showAlone: (name: string) =>
       setHidden(new Set(isAlone(name) ? [] : names.filter((each) => each !== name))),
     rename: (from: string, to: string) => {
