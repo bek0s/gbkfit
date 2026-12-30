@@ -47,12 +47,14 @@ export function AlongCut({
       title="Along the cut"
       beside={
         kinds.length > 1 && (
-          <Segments
-            label="The map along the cut"
-            value={kind.key}
-            onChange={setChosen}
-            options={kinds.map(({ key, title }) => ({ value: key, label: title }))}
-          />
+          <div data-export="skip">
+            <Segments
+              label="The map along the cut"
+              value={kind.key}
+              onChange={setChosen}
+              options={kinds.map(({ key, title }) => ({ value: key, label: title }))}
+            />
+          </div>
         )
       }
     >
