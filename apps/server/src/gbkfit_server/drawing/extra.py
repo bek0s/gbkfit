@@ -111,8 +111,9 @@ def _draw_extra(
         if extra.name == asked.name and extra.ids == asked.ids), None)
     values = None if extra is None else _values_of(extra)
     if extra is None or values is None:
-        raise Invalid(
-            f"the galaxy has no extra output {asked.name} of {asked.ids}")
+        component = asked.ids.get('component')
+        of = f" of {component}" if component else ""
+        raise Invalid(f"the galaxy has no output {asked.name}{of}")
     return GalaxyExtra(
         output=_output_of(extra, values), pixel_scale=seen.step,
         centre=seen.centre), dict(

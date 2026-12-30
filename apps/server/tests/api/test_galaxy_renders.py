@@ -313,9 +313,13 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
     assert arrays['values'].shape == (32, 32)
     assert extra['output'] == velocity
     assert velocity['quantity'] == 'velocity'
+    # A component that was removed or renamed
     response = rendered(
-        client, 'galaxy-extra', RENDERED, size=32, name='none')
+        client, 'galaxy-extra', RENDERED, size=32, name='vdata',
+        ids=velocity['ids'] | dict(component='other'))
     assert response.status_code == 422
+    assert response.json()['detail'] == (
+        "the galaxy has no output vdata of other")
 
 
 def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
