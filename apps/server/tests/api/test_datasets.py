@@ -78,7 +78,7 @@ def test_the_datasets_on_a_grid_have_a_picture(client, monkeypatch):
     datasets = {each.type(): each for each in one_of_each_type()}
     assert datasets.keys() == types.keys()
     monkeypatch.setattr(
-        'gbkfit_server.views.datasets.read_dataset',
+        'gbkfit_server.views.thumbnails.read_dataset',
         lambda project, options: ReadDataset(
             datasets[options['type']], NO_FILES))
     drawn = set()
@@ -101,7 +101,7 @@ def test_a_dataset_is_drawn_again_only_once_its_file_changes(
         client, root, monkeypatch):
     read = []
     monkeypatch.setattr(
-        'gbkfit_server.views.datasets.read_dataset', lambda *args: (
+        'gbkfit_server.views.thumbnails.read_dataset', lambda *args: (
             read.append(args), read_dataset(*args))[1])
 
     def thumbnail(size):

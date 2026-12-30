@@ -30,10 +30,6 @@ from gbkfit_server.evaluation.setup_curves import (
     SetupCurvesRequest,
     setup_curves_task,
 )
-from gbkfit_server.views.datasets import (
-    Thumbnail,
-    ThumbnailRequest,
-)
 from gbkfit_server.views.instruments import (
     LSFRequest,
     LSFView,
@@ -43,6 +39,10 @@ from gbkfit_server.views.instruments import (
     view_psf,
 )
 from gbkfit_server.views.lenses import LensRequest, LensView, view_lens
+from gbkfit_server.views.thumbnails import (
+    Thumbnail,
+    ThumbnailRequest,
+)
 from gbkfit_server.workspace.drafts import ObservationDraft
 from gbkfit_server.workspace.subjects import GalaxyModel
 

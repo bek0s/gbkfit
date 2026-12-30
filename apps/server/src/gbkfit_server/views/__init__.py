@@ -7,6 +7,6 @@ cubes are those of a file or of a dataset (see sources), or of a model
 (see evaluation.evaluated); they are kept for the next views (see
 cube_store).
 
-The rest is drawn at once: datasets, small (see datasets), PSFs and LSFs
-(see instruments), and lenses.
+The rest is drawn at once: datasets, small (see thumbnails), PSFs and
+LSFs (see instruments), and lenses.
 """

@@ -77,7 +77,7 @@ Check it
 With ``pip install --group check``: ``ruff check``, ``lint-imports`` (the
 layers), ``pyright`` and ``pytest``. The tests of a module alone are in
 the folder of its package in ``tests``. What clients are told is tested in
-``tests/api``, by subject: most of ``describe``, ``scene`` and
-``rendering`` is tested there. The modules beside these folders are what
-tests share, e.g. projects (``builders.py``) and what stands in for the
-workers (``stand_ins.py``).
+``tests/api``, by subject: most of ``describe``, ``scene``, ``drawing``
+and ``evaluation`` is tested there. The modules beside these folders are
+what tests share, e.g. projects (``builders.py``) and what stands in for
+the workers (``stand_ins.py``).

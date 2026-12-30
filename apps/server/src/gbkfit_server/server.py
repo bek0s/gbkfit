@@ -52,7 +52,7 @@ from gbkfit_server.tasks.preparations import (
     PreparationChanged,
     Preparations,
 )
-from gbkfit_server.views.datasets import Thumbnails
+from gbkfit_server.views.thumbnails import Thumbnails
 from gbkfit_server.workspace.changes import ProjectChange, ProjectChanged
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
