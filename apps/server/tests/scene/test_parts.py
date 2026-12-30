@@ -1,6 +1,6 @@
 """
-Tests for the parts of the model of an observation (its galaxies and
-their components, each seen alone) and their light.
+The parts of the model of an observation, and their light. A part is a
+galaxy or a component of a galaxy, seen alone.
 """
 
 import numpy as np
@@ -22,7 +22,7 @@ VELOCITIES = dict(vsys=0, vpt_vt=60, dpt_a=20)
 
 
 def gas(name, **options):
-    """A thick disk of gas that rotates."""
+    """Return a thick disk of rotating gas."""
     return dict(
         type='line_thick_disk', name=name, rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=2),
@@ -31,14 +31,14 @@ def gas(name, **options):
 
 
 def dust(name):
-    """A thick disk of dust, grey."""
+    """Return a thick disk of dust with a grey extinction."""
     return dict(
         type='dust_thick_disk', name=name, rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=1)) | RINGS
 
 
 def cube(**options):
-    """A cube of about the light of halpha and nii6583."""
+    """Return a cube whose channels cover halpha and nii6583."""
     return dict(
         type='pixel_spectra', size=[24, 24], step=[1, 1],
         spectral=dict(size=60, step=40, rval=400, rest='6564.6 Angstrom',
@@ -47,15 +47,18 @@ def cube(**options):
 
 
 def values_of(name, light, **values):
-    """The values of a component, by the names of a group."""
+    """
+    Return the values of a component, with the names that the parameters
+    have in a group.
+    """
     return {f'{name}_{key}': value for key, value in (
         FRAME | dict(rpt_a=light, rpt_s=2, rht_s=0.5) | values).items()}
 
 
 def planned(galaxies, observation, properties, **options):
     """
-    Return the plan of a group of galaxies and an observation, and the
-    values of its parameters.
+    Return the plan of galaxies seen by an observation, and the values
+    of the parameters.
     """
     group = ObservationGroup(
         galaxy_parser.load(galaxies), observation_parser.load(observation),
@@ -66,9 +69,9 @@ def planned(galaxies, observation, properties, **options):
 
 def dusty_pair(seen=None):
     """
-    Return the plan and the values of a cube of two galaxies: near, a
-    disk of gas with another of its own (thin), and dust; and far,
-    behind it, of gas alone.
+    Return the plan and the values of a cube of two galaxies. 'near' has
+    two disks of gas and a disk of dust. 'far' lies behind it and has
+    one disk of gas.
     """
     return planned(
         [dict(name='near', components=[
@@ -84,7 +87,7 @@ def dusty_pair(seen=None):
 
 
 def test_the_parts_of_a_model_sum_to_it():
-    # With dust that dims all of them, also of a galaxy behind it
+    # The dust dims all parts, also the galaxy behind it
     plan, values = dusty_pair()
     parts = {part.name: part for part in parts_of(plan.group(), 0)}
     assert list(parts) == ['near', 'near.disk', 'near.inner', 'far']
@@ -111,7 +114,7 @@ def test_a_model_of_one_part_has_none():
 def test_the_light_is_of_each_line_and_without_the_dust():
     plan, values = dusty_pair()
     result = light_of(plan, 0, values)
-    # No data give the unit of the light
+    # Without data the light has no unit
     assert result.unit is None
     found = {(p.galaxy, p.component, p.line): p for p in result.parts}
     assert list(found) == [
@@ -128,19 +131,21 @@ def test_the_light_is_of_each_line_and_without_the_dust():
         assert second.unattenuated_flux == pytest.approx(
             ratio * first.unattenuated_flux, rel=1e-3)
         assert 0 < first.flux < 0.9 * first.unattenuated_flux
-    # The light of the galaxy behind, without that in front
+    # The light of the galaxy behind equals its light without the galaxy
+    # in front
     alone, values = dusty_pair(seen=[['far']])
     assert light_of(alone, 0, values).total == pytest.approx(sum(
         found['far', 'disk', line].unattenuated_flux for line in LINES), rel=1e-4)
 
 
 @pytest.mark.parametrize('observation, expected, unit', [
-    # A cube per beam: over the area of the beam and the velocities
+    # The cube is integrated over the area of the beam and over the
+    # velocities
     (cube(unit='Jy/beam'), 40 / (np.pi / (4 * np.log(2)) * 9), 'Jy km/s'),
-    # A cube per wavelength: over the wavelengths of its channels
+    # The cube is integrated over the wavelengths of its channels
     (cube(unit='1e-20 erg/s/cm2/Angstrom'),
      6564.6 * 40 / 299792.458, '1e-20 erg/s/cm2'),
-    # An image per solid angle
+    # The image is integrated over the solid angle
     (dict(type='pixel_brightness', size=[24, 24], step=[0.5, 0.5],
           unit='mJy/arcsec2'), 0.25, 'mJy'),
 ])
@@ -185,6 +190,6 @@ def test_the_parts_before_and_behind_a_lens_sum_to_the_image():
         part_model(plan, 0, part, values)['brightness'].data
         for part in parts_of(plan.group(), 0))
     np.testing.assert_allclose(lens + arc, whole, atol=1e-5 * whole.max())
-    # The arc is far from where it is without the lens
+    # The arc must not be where the galaxy would be without the lens
     assert arc.sum() > 1.5 * lens.sum()
     assert np.hypot(*(np.argwhere(arc == arc.max())[0] - 19.5)) > 8
