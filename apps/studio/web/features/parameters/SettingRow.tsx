@@ -9,11 +9,10 @@ import { Note } from '@/shared/ui/state/Note';
 import { ExpressionBox, ParamRow } from './ParamRow';
 import styles from './SettingRow.module.css';
 
-// A parameter of a galaxy or a lens as a row of its sheet, as its property sets it: one
-// value is typed in its box, or set by the slider at its side (see ParamRow). The box
-// takes an expression too, which the parameter then follows: it shows the expression, its
-// value now beside it, and a number typed in it frees the parameter. One set otherwise in
-// its params piece, e.g. by element, says so.
+// The row of a parameter in the sheet of a galaxy or a lens, for any property. A single value has a
+// box and a slider (see ParamRow). An expression typed in the box ties the parameter: the row then
+// shows the expression and its present value, and a number typed there unties it. Any other
+// property, e.g. values by element, is named but not edited.
 export function SettingRow({
   param,
   title,
@@ -25,13 +24,13 @@ export function SettingRow({
 }: {
   param: Param;
   title: string;
-  // All those that an expression can name, and their properties
+  // All parameters that an expression can name, and their properties
   params: Param[];
   properties: Properties;
-  // The half-width of the field of the view (arcsec), for the reach of the sliders of
-  // lengths and positions
+  // The half-width of the field of the view (arcsec). The sliders of lengths and positions reach as
+  // far.
   field: number;
-  // Whether the keys of its list act on it
+  // Whether the arrow keys of the list act on this row
   current?: boolean;
   onSet: (property: unknown) => void;
 }) {

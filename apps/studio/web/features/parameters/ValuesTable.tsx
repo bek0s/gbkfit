@@ -1,9 +1,9 @@
-// The values of a parameter of several (e.g. one per ring) as a table: a
-// line for each, what it is (the radius of its ring, or its place) and its
-// cells (its value; in a fit, its limits too), on the columns of the grid
-// it is in. A long one scrolls, and only the lines in sight are made.
-// Enter goes to the cell under one. A column of numbers can be pasted on a
-// cell, or on a box that sets a whole column (see PasteColumns).
+// The values of a parameter that has several, e.g. one for each ring, as a table. A line has the
+// radius of the ring, or the number of the value, and then the cells: the value, and in a fit its
+// limits. The table uses the columns of the grid that holds it.
+//
+// A long table scrolls, and only the lines near the view are made. Enter goes to the cell below. A
+// column of numbers can be pasted (see PasteColumns).
 import {
   useEffect,
   useState,
@@ -17,8 +17,8 @@ import { useLast } from '@/shared/lib/useLast';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import styles from './ValuesTable.module.css';
 
-// The height of a line (px; see .line in its styles), the most lines in
-// sight, and those made beyond them, on each side
+// The height of a line (px), as .line in the styles has it; the most lines in view; and the lines
+// made above and below the view
 const LINE = 24;
 const SHOWN = 10;
 const BEYOND = 10;
@@ -29,9 +29,9 @@ export function ValuesTable({
   cells,
 }: {
   size: number;
-  // The radii of the rings that the values are of (null: not of rings)
+  // The radii of the rings; null if the values do not belong to rings
   radii: number[] | null;
-  // The cells of a line
+  // The cells of a line, by the index of the line
   cells: (line: number) => ReactNode;
 }) {
   const [top, setTop] = useState(0);
@@ -72,9 +72,8 @@ export function ValuesTable({
   );
 }
 
-// The cell of a number box: its line (see data-line), and its place among
-// the cells, after what the line is; null of a box that is of no line. The
-// box of a row of a sheet (see Row), of the line that the row is.
+// The line and the column of a number box in a table, or in the row of a sheet that sets a whole
+// column; null for any other box
 function cellOf(target: EventTarget): { line: number; column: number } | null {
   const line = target instanceof HTMLInputElement ? target.parentElement : null;
   const row = line?.dataset.part === 'control' ? line.parentElement : null;
@@ -86,12 +85,14 @@ function cellOf(target: EventTarget): { line: number; column: number } | null {
   };
 }
 
-// What takes a column of numbers pasted on the boxes in it, those of the
-// lines of a table (from the one it is pasted on), or of a line that sets
-// all of them (data-line 0: from the first): the values of the elements of
-// a column, by its place (undefined: as they are); what it gives is what is
-// wrong with them, if anything. What is not taken says why in a tooltip,
-// until the next click or key.
+// Lets the user paste a column of numbers on the number boxes in it. On a box of a table, the
+// numbers go to this line and the next ones. On a box that sets a whole column (data-line 0), they
+// start at the first line.
+//
+// onPaste: Take the column and its new values, by line; undefined for a value that stays. Return
+// the problem of the values, or null.
+//
+// The problem is shown in a tooltip until the next click or key.
 export function PasteColumns({
   size,
   radii,
@@ -117,15 +118,15 @@ export function PasteColumns({
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
     const cell = cellOf(event.target);
     const text = event.clipboardData.getData('text');
-    // (one number is typed into its box)
+    // A single number is pasted into its box by the browser.
     if (!cell || !isColumn(text)) return;
     event.preventDefault();
-    // (left first, for what is typed in it not to be set over the paste)
+    // Leaving the box sets the text typed in it. This must come before the paste, not overwrite it.
     (event.target as HTMLInputElement).blur();
     const pasted = pastedValues(text, cell.line, size, radii);
     setProblem('problem' in pasted ? pasted.problem : onPaste(cell.column, pasted.values));
   };
-  // (as it fades out too)
+  // The text stays while the tooltip fades out.
   const said = useLast(problem ?? undefined);
   return (
     <ProblemTip text={said ?? null} opened={problem !== null} position="top">

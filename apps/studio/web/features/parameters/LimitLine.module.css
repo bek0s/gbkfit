@@ -1,6 +1,6 @@
 @layer screens {
-  /* A mark is as tall as the room of the line but its edges, --line-height;
-     its colour, --mark */
+  /* --line-height is the height of the line. A mark is as tall as the line, but at most 10 px.
+     --mark is the colour of a mark. */
   .line {
     --height: var(--line-height, 14px);
     position: relative;

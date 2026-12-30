@@ -2,9 +2,9 @@ import { useRef, type ReactNode } from 'react';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
 import styles from './Finder.module.css';
 
-// The field that finds parameters by their titles or names, over a list of them;
-// / goes to it from anywhere on the page but a field, and Escape clears it and
-// leaves it. Beside it is what else of the list is chosen.
+// The search field over a list of parameters, which finds them by title or name. The / key moves
+// the focus to the field, unless the focus is in another field. Escape clears the field and leaves
+// it. The children are other filters of the list, beside the field.
 export function Finder({
   query,
   onQuery,

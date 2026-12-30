@@ -1,6 +1,5 @@
 @layer screens {
-  /* A line of a fixed height each, on the columns of the grid that the table
-     is in */
+  /* Each row has a fixed height and lies on the columns of the grid around the table */
   .table {
     grid-column: 1 / -1;
     display: grid;

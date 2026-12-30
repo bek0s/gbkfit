@@ -1,5 +1,5 @@
 @layer screens {
-  /* The value now of a parameter that follows an expression */
+  /* The present value of a parameter that follows an expression */
   [data-part='control'] > .now {
     flex: none;
     max-width: 40%;

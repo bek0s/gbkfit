@@ -4,21 +4,21 @@ import { Slider } from '@/shared/ui/field/Slider';
 
 type Span = [number, number];
 
-// How far an arrow key moves the knob, a fraction of the span
+// An arrow key moves the knob by this fraction of the span
 const STEP = 0.01;
 
-// The place of a value on a span, a fraction of it
+// The place of a value on a span, as a fraction from 0 to 1
 export function placeIn([low, high]: Span, value: number): number {
   return Math.max(0, Math.min(1, (value - low) / (high - low || 1)));
 }
 
-// The value at a fraction of a span, rounded as a drag (see snap)
+// The value at a fraction of a span, rounded for a drag (see snap)
 export function valueIn(span: Span, at: number): number {
   return snap(span[0] + at * (span[1] - span[0]), span);
 }
 
-// The slider beside the box of a number, over a span. The Tab goes from box to box, past the
-// sliders between them, unless one is a stop of it.
+// A slider over a span, beside the box of a number. The Tab key skips the slider, because the box
+// sets the same value, unless `isTabStop` is set.
 export const SpanSlider = ({
   span,
   value,

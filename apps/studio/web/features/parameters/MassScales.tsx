@@ -1,21 +1,21 @@
-// The scales of a component of the mass of a galaxy, which its parameters
-// give, in a line: of a halo, its mass, radius, circular velocity and
-// concentration at its overdensity, and its scale density and radius; of
-// any other, its mass within the largest radius of the galaxy (see the
-// library's GalaxyFunctions): at the values of its parameters, or of a fit,
-// with their errors.
+// The scales of one component of the mass of a galaxy, in one line. A halo has its mass, radius,
+// circular velocity and concentration at its overdensity, and its scale density and scale radius.
+// Any other component has its mass within the largest radius of the galaxy. The values are those at
+// the values of the parameters, or those of a fit with their errors. See GalaxyFunctions in the
+// library.
 import { symbolOf } from '@/entities/galaxy/massScales';
 import type { MassScale } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import styles from './MassScales.module.css';
 
-// One that its component has
+// A scale that the component has
 type KnownScale = MassScale & { value: number };
 
-// (label: before them, e.g. the name of the component; errorsOf: the
-// errors of a scale as text; those that a component does not have are left
-// out)
+// Scales without a value are left out.
+//
+// label: Text before the scales, e.g. the name of the component.
+// errorsOf: Return the errors of a scale as text.
 export function MassScales({
   scales,
   label,
@@ -32,7 +32,7 @@ export function MassScales({
       {label && `${label}: `}
       {known.map((scale, i) => (
         <span key={scale.name} title={`${scale.name}, as the derived values of a fit call it`}>
-          {/* (a line can break after the dot, not before it) */}
+          {/* The line can break after the dot, not before it. */}
           {i > 0 && '\u00a0· '}
           <span>
             {symbolOf(scale)} = {significant(scale.value, 4)}

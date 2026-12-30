@@ -1,5 +1,5 @@
 @layer screens {
-  /* It stays in sight over the list */
+  /* The finder stays in sight while the list scrolls */
   .finder {
     position: sticky;
     top: 0;

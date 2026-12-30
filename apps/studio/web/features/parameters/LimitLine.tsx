@@ -2,9 +2,8 @@ import clsx from 'clsx';
 import { limitPlace } from '@/entities/fit/limits';
 import styles from './LimitLine.module.css';
 
-// A line from one limit of a parameter to the other, with a mark where each of
-// its values is, and where it started (null: not told); without a limit, or
-// room between them, the line alone
+// A line between the two limits of a parameter, with a mark at each value and a mark at the start
+// value, if this is given. The line has no marks if a limit is missing or both limits are equal.
 export function LimitLine({
   limits: [min, max],
   values,
