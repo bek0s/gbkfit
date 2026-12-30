@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import gbkfit.outputs
+import gbkfit.setup
 from gbkfit_server.errors import InUse, NotFound
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
@@ -91,6 +92,19 @@ def test_the_files_of_a_preparation_are_kept(root):
             await server.preparations.stop(done.id)
             await until(lambda: is_idle(server, file))
     asyncio.run(main())
+
+
+def test_a_setup_whose_project_moves_as_it_is_checked_is_not_found(
+        root, monkeypatch):
+    server = Server(root, HeldExecutor())
+    describe = gbkfit.setup.describe
+
+    def once_moved(*args, **options):
+        rename_project(server.workspace, 'study', 'moved')
+        return describe(*args, **options)
+    monkeypatch.setattr(gbkfit.setup, 'describe', once_moved)
+    with pytest.raises(NotFound, match='study'):
+        asyncio.run(server.control.start(A_RUN))
 
 
 @pytest.mark.parametrize('what', ['run', 'preparation'])

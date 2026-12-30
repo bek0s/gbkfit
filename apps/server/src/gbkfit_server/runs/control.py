@@ -184,6 +184,8 @@ class RunControl:
             errors = (Problem(
                 severity='error', path=(), message=check.fit_problem),)
         if errors:
+            # The files of a project that moved meanwhile are missing
+            self._workspace.open_project(request.project)
             raise Invalid(
                 f"the setup '{request.setup}' cannot be fitted: "
                 + '; '.join(map(_text_of, errors)), errors)
