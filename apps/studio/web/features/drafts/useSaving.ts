@@ -43,7 +43,10 @@ export function useSaving<T>(
     const completed = completion?.complete(value) ?? value;
     const has = draft.write(completed);
     if (isSame(has, { content: piece.content, values: piece.values })) return;
-    const later = () => (isSame(shown.current, value) ? null : shown.current);
+    const later = () => {
+      const now = shown.current;
+      return now === undefined || isSame(now, value) ? null : (completion?.complete(now) ?? now);
+    };
     if (await saving.save(has, later)) draft.settle(value, completed);
   };
   return {
