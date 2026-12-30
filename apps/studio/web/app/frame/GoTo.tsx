@@ -12,12 +12,12 @@ import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
 import { useProject, useProjects } from '@/entities/project/queries';
-import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
-import { search, useSearched, type Searched } from '@/entities/project/search';
+import { SECTION_KEYS, SECTION_OF, SECTIONS } from '@/entities/location/sections';
+import { search, useSearched, type Searched } from '@/entities/location/search';
 import { BLOCK_FOLDERS, BLOCK_KINDS } from '@/entities/project/blockKinds';
-import { useMemory } from '@/entities/project/memoryStore';
-import { sectionOf } from '@/entities/project/navigation';
-import { go, openProject, openSection, usePlace } from '@/entities/project/place';
+import { useMemory } from '@/entities/location/memoryStore';
+import { sectionOf } from '@/entities/location/navigation';
+import { go, openProject, openSection, usePlace } from '@/entities/location/place';
 import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { inSentence, when } from '@/shared/lib/format';
@@ -302,7 +302,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     );
     if (tag === 'recent') return lately;
     const blocks = BLOCK_FOLDERS.flatMap((folder) => {
-      const { many, section } = BLOCK_KINDS[folder];
+      const { many } = BLOCK_KINDS[folder];
+      const section = SECTION_OF[folder];
       const family = families?.find((each) => each.folder === folder)?.family;
       return (info?.names[folder] ?? []).map((name) => {
         const type = info?.pieceOf(folder, name)?.type ?? undefined;
@@ -339,7 +340,7 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
       group: 'Make',
       icon: BLOCK_ICONS[folder],
       title: `New ${inSentence(BLOCK_KINDS[folder].one)}`,
-      section: BLOCK_KINDS[folder].section,
+      section: SECTION_OF[folder],
       run: () => start(folder),
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];

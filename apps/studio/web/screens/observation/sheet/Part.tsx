@@ -4,7 +4,7 @@
 // shown as they are there: it is opened, or made its own, to change them.
 import { retyped } from '@/entities/library/newItems';
 import { formsOf, optionTitle, propertiesOf, typesOf } from '@/entities/library/schema';
-import { openBlock } from '@/entities/project/place';
+import { openBlock } from '@/entities/location/place';
 import { useOptionsScope } from '@/features/options/context';
 import { MemberOptions } from '@/features/options/OptionRow';
 import { axesText, readable } from '@/shared/lib/format';

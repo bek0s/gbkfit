@@ -9,7 +9,7 @@ import {
   withProjectsOf,
   withShown,
 } from './memory';
-import type { Block } from './blockKinds';
+import type { Block } from '@/entities/project/blockKinds';
 import type { Screen } from './navigation';
 
 const DISK: Screen = { kind: 'block', folder: 'galaxies', name: 'disk' };

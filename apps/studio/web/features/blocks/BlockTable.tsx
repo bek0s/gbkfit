@@ -16,7 +16,7 @@ import {
   type Ref,
 } from 'react';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
-import { go } from '@/entities/project/place';
+import { go } from '@/entities/location/place';
 import { inSentence, when } from '@/shared/lib/format';
 import { failureOf, placeText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';

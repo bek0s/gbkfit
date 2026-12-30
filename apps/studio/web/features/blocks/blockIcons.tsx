@@ -1,8 +1,8 @@
 // The icons of the sections (of the rail) and of the blocks of each
 // folder (of the menus and lists that mix them).
 import type { ReactNode } from 'react';
+import type { SectionKey } from '@/entities/location/sections';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import type { SectionKey } from '@/entities/project/sections';
 import {
   CompareIcon,
   DataIcon,

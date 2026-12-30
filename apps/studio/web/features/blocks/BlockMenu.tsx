@@ -12,7 +12,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
 import { useCopyBlock, useDeleteBlock, useRenameBlock } from '@/entities/piece/queries';
 import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
-import { blockMoved, go, usePlace } from '@/entities/project/place';
+import { blockMoved, go, usePlace } from '@/entities/location/place';
 import { useReferences } from '@/entities/project/queries';
 import { fitMoved, useRunsOf } from '@/entities/run/queries';
 import type { Saving } from '@/features/drafts/useSaving';

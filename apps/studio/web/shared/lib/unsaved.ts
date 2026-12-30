@@ -1,6 +1,6 @@
 // What leaving the screen would lose: the edits of its parts that are not
 // saved, and the numbers typed that no field can take (see
-// ui/field/refused). What leaves it asks first (see project/place), and so
+// ui/field/refused). What leaves it asks first (see location/place), and so
 // does the browser, as the page is closed or loaded again.
 import { useEffect, type RefObject } from 'react';
 import { createStore } from './store';

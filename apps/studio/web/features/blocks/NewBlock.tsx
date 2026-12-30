@@ -10,7 +10,7 @@ import type { Defs } from '@/entities/library/schema';
 import { useCreateBlock } from '@/entities/piece/queries';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { blockNameOf } from '@/entities/project/names';
-import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
+import { go, leaveThen, openNew, usePlace } from '@/entities/location/place';
 import { takenNames } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';

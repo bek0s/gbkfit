@@ -19,10 +19,10 @@ import { DATASET_CHECKS } from '@/entities/dataset/queries';
 import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { useProjectPath } from '@/entities/location/place';
 import { useCheck } from '@/entities/piece/checks';
 import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
-import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,

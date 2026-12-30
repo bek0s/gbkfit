@@ -21,7 +21,7 @@ import { needsSolve, withSolves } from '@/entities/fit/recipe/solves';
 import { useFitRun } from '@/entities/fit/run';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { useSharedChanges } from '@/entities/fit/changedSince';
-import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
+import { showRun, usePlace, useProjectPath } from '@/entities/location/place';
 import { deviceRefusal } from '@/entities/library/devices';
 import { useDevices } from '@/entities/library/queries';
 import { useRunsOf, useStartRun } from '@/entities/run/queries';

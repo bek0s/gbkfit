@@ -1,8 +1,10 @@
+import { BLOCK_FOLDERS, type BlockFolder } from '@/entities/project/blockKinds';
+
 // The sections of the Studio, as its rail shows them: the home of the
 // project; the blocks it is built of, the data side first (datasets, the
 // observations of them) and then the models (galaxies, lenses); the fits of
 // the ones to the others; and the comparisons of the fits. Each but home has
-// an overview, the screen of all its blocks (see blockKinds.ts).
+// an overview, the screen of all its blocks.
 export const SECTIONS = {
   home: 'Home',
   data: 'Datasets',
@@ -18,3 +20,21 @@ export type SectionKey = keyof typeof SECTIONS;
 export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 
 export const isSection = (key: string): key is SectionKey => Object.hasOwn(SECTIONS, key);
+
+/** The section of the blocks of each folder. */
+export const SECTION_OF: Record<BlockFolder, SectionKey> = {
+  datasets: 'data',
+  observations: 'observations',
+  psfs: 'observations',
+  lsfs: 'observations',
+  noise: 'observations',
+  galaxies: 'galaxies',
+  lenses: 'lenses',
+  setups: 'fit',
+  fitters: 'fit',
+  comparisons: 'compare',
+};
+
+/** The folders of a section: its overview lists the blocks of each, those of the first at first. */
+export const foldersOf = (section: SectionKey): BlockFolder[] =>
+  BLOCK_FOLDERS.filter((folder) => SECTION_OF[folder] === section);

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { newDraft } from '@/entities/dataset/draft';
 import { datasetNameOf } from '@/entities/dataset/names';
+import { go, useProjectPath } from '@/entities/location/place';
 import { useCreateBlock } from '@/entities/piece/queries';
-import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { HeadMenu } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';

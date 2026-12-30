@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { openProject } from '@/entities/project/place';
+import { openProject } from '@/entities/location/place';
 import { useCreateProject } from '@/entities/project/queries';
 import { TextField } from '@/shared/ui/field/TextField';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';

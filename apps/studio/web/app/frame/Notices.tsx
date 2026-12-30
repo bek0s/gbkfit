@@ -3,7 +3,7 @@
 // GBKFIT (see OlderProject); and what a screen says there (see
 // ScreenHead).
 import { useMemo, useState } from 'react';
-import { usePlace } from '@/entities/project/place';
+import { usePlace } from '@/entities/location/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { whenBriefly } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';

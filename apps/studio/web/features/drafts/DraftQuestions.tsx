@@ -1,6 +1,6 @@
 // The dialogs of what is asked as a screen with edits is left (see
-// project/place), and as they are saved (see questions.ts).
-import { leaving } from '@/entities/project/place';
+// location/place), and as they are saved (see questions.ts).
+import { leaving } from '@/entities/location/place';
 import { useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';

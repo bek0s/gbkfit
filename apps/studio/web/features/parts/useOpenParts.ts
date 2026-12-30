@@ -1,4 +1,4 @@
-import { useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/location/place';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { useRemembered } from '@/shared/lib/remember';
 

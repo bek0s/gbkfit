@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { datasetSamplingQuery, useDatasetSampling } from '@/entities/dataset/queries';
 import { memberOf, propertiesOf, resolve, titleOf, type Defs } from '@/entities/library/schema';
+import { go, useProjectPath } from '@/entities/location/place';
 import {
   ellipseOf,
   hasOption,
@@ -23,7 +24,6 @@ import {
 } from '@/entities/observation/observationOptions';
 import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
-import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDrawing } from '@/entities/response/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';

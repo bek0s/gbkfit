@@ -4,11 +4,17 @@
 // time, and the bar at the foot (what the server does, and what is under
 // the pointer). A screen that fails leaves the rest as it is.
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { blockNow } from '@/entities/location/memory';
+import { memoryNow } from '@/entities/location/memoryStore';
+import { overviewOf, type Screen } from '@/entities/location/navigation';
+import {
+  blockMoved,
+  followProjects,
+  go,
+  usePlace,
+  useProjectPath,
+} from '@/entities/location/place';
 import { BLOCK_KINDS, type Block } from '@/entities/project/blockKinds';
-import { blockNow } from '@/entities/project/memory';
-import { memoryNow } from '@/entities/project/memoryStore';
-import { overviewOf, type Screen } from '@/entities/project/navigation';
-import { blockMoved, followProjects, go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useProject, useProjects } from '@/entities/project/queries';
 import { NewBlockDialog } from '@/features/blocks/NewBlock';
 import { DraftQuestions } from '@/features/drafts/DraftQuestions';
@@ -72,7 +78,7 @@ export function App() {
   );
 }
 
-// The screen shown (made anew at each visit, see project/place)
+// The screen shown (made anew at each visit, see location/place)
 function ScreenView({ screen }: { screen: Screen }) {
   const info = useProject(useProjectPath());
   // (nothing until the project is read: a screen would say that it has

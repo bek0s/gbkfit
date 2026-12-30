@@ -3,7 +3,7 @@
 // left, and what was renamed since, so that an address of an old name still
 // leads to it. Kept in the browser (see memoryStore.ts); each change here
 // gives the memory that follows from it.
-import type { Block } from './blockKinds';
+import type { Block } from '@/entities/project/blockKinds';
 import { sameScreen, sectionOf, type Screen } from './navigation';
 import type { SectionKey } from './sections';
 
@@ -33,6 +33,9 @@ export const NOTHING: Memory = {
   places: {},
   renames: { projects: {}, blocks: {} },
 };
+
+// How many of what was opened last a list shows (the search has them all)
+export const RECENT = 5;
 
 // How many projects, and blocks of each, are remembered as opened: more than
 // are shown at first, so that others take the place of those taken off

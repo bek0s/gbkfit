@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useStopPreparation } from '@/entities/dataset/preparations';
 import { useStopRender } from '@/entities/evaluation/queries';
-import { go, usePlace } from '@/entities/project/place';
+import { go, usePlace } from '@/entities/location/place';
 import { useProject } from '@/entities/project/queries';
 import { useStopRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';

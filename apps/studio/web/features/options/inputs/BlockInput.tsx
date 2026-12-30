@@ -1,7 +1,7 @@
 import { useLibrary } from '@/entities/library/queries';
 import { startOf } from '@/entities/library/newItems';
 import { typesOf } from '@/entities/library/schema';
-import { openBlock } from '@/entities/project/place';
+import { openBlock } from '@/entities/location/place';
 import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useOptionsScope } from '../context';

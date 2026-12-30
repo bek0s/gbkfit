@@ -18,7 +18,7 @@ import { titled, type Defs } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';
 import { settingText } from '@/entities/parameter/text';
 import { usePiece } from '@/entities/piece/queries';
-import { useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/location/place';
 import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,

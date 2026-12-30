@@ -11,8 +11,8 @@ import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDescription } from '@/entities/lens/queries';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
+import { useProjectPath } from '@/entities/location/place';
 import { usePiece } from '@/entities/piece/queries';
-import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,

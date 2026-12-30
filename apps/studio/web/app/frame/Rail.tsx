@@ -4,9 +4,9 @@
 // overview; on a block, its own section goes up to the overview that has
 // the block.
 import clsx from 'clsx';
-import { overviewOf, sectionOf } from '@/entities/project/navigation';
-import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
-import { go, openSection, usePlace } from '@/entities/project/place';
+import { overviewOf, sectionOf } from '@/entities/location/navigation';
+import { SECTION_KEYS, SECTIONS } from '@/entities/location/sections';
+import { go, openSection, usePlace } from '@/entities/location/place';
 import { SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { SettingsIcon } from '@/shared/ui/icons/icons';
 import styles from './Rail.module.css';

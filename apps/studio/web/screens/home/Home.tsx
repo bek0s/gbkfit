@@ -3,13 +3,12 @@
 // to the first one, in four steps.
 import clsx from 'clsx';
 import { useState } from 'react';
-import { RECENT } from '@/entities/project/projects';
 import { useNotes, useProject } from '@/entities/project/queries';
-import { search } from '@/entities/project/search';
+import { search } from '@/entities/location/search';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import { withoutBlock } from '@/entities/project/memory';
-import { changeMemory, useMemory } from '@/entities/project/memoryStore';
-import { go, useProjectPath } from '@/entities/project/place';
+import { RECENT, withoutBlock } from '@/entities/location/memory';
+import { changeMemory, useMemory } from '@/entities/location/memoryStore';
+import { go, useProjectPath } from '@/entities/location/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { SaveButton } from '@/features/blocks/ScreenHead';

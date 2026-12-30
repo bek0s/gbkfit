@@ -1,6 +1,6 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
-import { useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/location/place';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDrawing } from '@/entities/response/queries';
 import type { Draft } from '@/shared/api/contract';

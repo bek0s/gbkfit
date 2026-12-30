@@ -1,10 +1,10 @@
 // The saving of the edits of a screen in the project.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { leaveThen, openNew, reopen } from '@/entities/location/place';
 import { pieceKey, useCreateBlock, useUpdateBlock } from '@/entities/piece/queries';
 import { hasValues, type Block } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf, type Reference } from '@/entities/project/links';
 import { blockNameOf } from '@/entities/project/names';
-import { leaveThen, openNew, reopen } from '@/entities/project/place';
 import { takenNames } from '@/entities/project/projectIndex';
 import { projectChanged, projectQuery, useProject } from '@/entities/project/queries';
 import { ANY, ApiError } from '@/shared/api/client';

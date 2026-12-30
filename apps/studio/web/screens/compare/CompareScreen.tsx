@@ -25,7 +25,7 @@ import { useDefs } from '@/entities/library/queries';
 import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
-import { go, useProjectPath } from '@/entities/project/place';
+import { go, useProjectPath } from '@/entities/location/place';
 import { bicBehind } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf, warningsOfFit } from '@/entities/run/states';

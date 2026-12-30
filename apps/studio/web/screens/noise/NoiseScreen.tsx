@@ -6,8 +6,8 @@
 // home of its problems, as the library finds them; and the blocks that
 // name it. Its picture is an example of it (see NoiseExample). Its edits
 // are written to its file when saved (also Ctrl+S).
+import { useProjectPath } from '@/entities/location/place';
 import { useNoiseDescription } from '@/entities/observation/queries';
-import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';

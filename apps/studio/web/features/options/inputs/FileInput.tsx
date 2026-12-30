@@ -1,7 +1,7 @@
 import { arrayRef } from '@/entities/dataset/arrays';
 import { useDataFile } from '@/entities/dataset/files';
+import { useProjectPath } from '@/entities/location/place';
 import { inProject, inWorkspace } from '@/entities/project/paths';
-import { useProjectPath } from '@/entities/project/place';
 import {
   ArrayButton,
   FileLine,

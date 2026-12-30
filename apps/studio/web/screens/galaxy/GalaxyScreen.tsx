@@ -15,8 +15,8 @@ import {
   useGalaxyValuesDescription,
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
+import { useProjectPath } from '@/entities/location/place';
 import { forRender } from '@/entities/parameter/setting';
-import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';

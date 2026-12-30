@@ -14,7 +14,7 @@ import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { titled, type Defs } from '@/entities/library/schema';
-import { go } from '@/entities/project/place';
+import { go } from '@/entities/location/place';
 import { inSentence } from '@/shared/lib/format';
 import { isObject, type Options } from '@/shared/lib/options';
 import { Note } from '@/shared/ui/state/Note';

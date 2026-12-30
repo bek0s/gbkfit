@@ -2,12 +2,12 @@
 // address of the page says it (see navigation.ts) and leads to it; what goes
 // elsewhere is here, for any part of the page. A screen with edits not saved
 // is left once the user says so.
+import { isBlockFolder, type Block } from '@/entities/project/blockKinds';
 import { workspace } from '@/shared/api/workspace';
 import { arrivedAt, pushEntry, replaceEntry, startEntries } from '@/shared/lib/entries';
 import { createQuestion } from '@/shared/lib/question';
 import { createStore, useStore } from '@/shared/lib/store';
 import { forgetLosses, wouldLose } from '@/shared/lib/unsaved';
-import { isBlockFolder, type Block } from './blockKinds';
 import {
   projectNow,
   screenMoved,

@@ -2,8 +2,8 @@
 // dataset with an observation, or the observations that have a PSF in
 // their instrument), a section of the sheet of its screen; each opens from
 // it.
+import { openBlock } from '@/entities/location/place';
 import { kindOf, type Block } from '@/entities/project/blockKinds';
-import { openBlock } from '@/entities/project/place';
 import { useReferences } from '@/entities/project/queries';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Section } from '@/shared/ui/sheet/Section';

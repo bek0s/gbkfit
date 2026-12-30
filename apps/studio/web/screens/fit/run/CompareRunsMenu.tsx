@@ -10,7 +10,7 @@ import {
 } from '@/entities/comparison/comparison';
 import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
-import { go } from '@/entities/project/place';
+import { go } from '@/entities/location/place';
 import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
 import type { AnyRun } from '@/shared/api/contract';

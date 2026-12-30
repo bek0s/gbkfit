@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/location/place';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useSettled } from '@/shared/ui/hooks/useSettled';

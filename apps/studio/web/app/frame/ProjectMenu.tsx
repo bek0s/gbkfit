@@ -5,12 +5,12 @@
 // projects. A workspace that is itself a project has no other: its name
 // alone.
 import { useState } from 'react';
-import { projectName, RECENT } from '@/entities/project/projects';
-import { withoutProject } from '@/entities/project/memory';
-import { changeMemory, useMemory } from '@/entities/project/memoryStore';
-import { leaveThen, openProject, projectDeleted, usePlace } from '@/entities/project/place';
+import { projectName } from '@/entities/project/projects';
+import { RECENT, withoutProject } from '@/entities/location/memory';
+import { changeMemory, useMemory } from '@/entities/location/memoryStore';
+import { leaveThen, openProject, projectDeleted, usePlace } from '@/entities/location/place';
 import { useDeleteProject, useProjects } from '@/entities/project/queries';
-import { search } from '@/entities/project/search';
+import { search } from '@/entities/location/search';
 import { useRenameProject } from '@/entities/renewal/renames';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { workspace } from '@/shared/api/workspace';

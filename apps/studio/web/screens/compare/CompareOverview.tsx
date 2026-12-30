@@ -8,9 +8,9 @@
 // the page remembers; each opens from its row.
 import { useMemo } from 'react';
 import { comparedRuns, datasetNames, runTitle } from '@/entities/comparison/comparison';
+import { useProjectPath } from '@/entities/location/place';
 import { usePiece } from '@/entities/piece/queries';
 import { inWorkspace } from '@/entities/project/paths';
-import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { rankedByBic } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';

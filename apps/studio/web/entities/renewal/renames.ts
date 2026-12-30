@@ -1,11 +1,11 @@
 // A project or a piece of it that is renamed, here or elsewhere: what was read of it is so by
 // its new name too, and its screen stays, with its edits.
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { withProjectMoved } from '@/entities/location/memory';
+import { changeMemory } from '@/entities/location/memoryStore';
+import { blockMoved } from '@/entities/location/place';
 import { pieceKey, piecesKey } from '@/entities/piece/queries';
 import { hasValues, isBlockFolder } from '@/entities/project/blockKinds';
-import { withProjectMoved } from '@/entities/project/memory';
-import { changeMemory } from '@/entities/project/memoryStore';
-import { blockMoved } from '@/entities/project/place';
 import { notesKey, projectChanged, projectKey, projectsKey } from '@/entities/project/queries';
 import { fitMoved } from '@/entities/run/queries';
 import { call } from '@/shared/api/client';

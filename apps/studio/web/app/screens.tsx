@@ -2,11 +2,11 @@
 // the blocks of each folder; and that of a dataset being added. The code of
 // each is read apart from the page (see lazyScreen).
 import type { QueryClient } from '@tanstack/react-query';
+import type { Screen } from '@/entities/location/navigation';
+import type { SectionKey } from '@/entities/location/sections';
 import { pieceQuery } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import type { Screen } from '@/entities/project/navigation';
 import { projectQuery } from '@/entities/project/queries';
-import type { SectionKey } from '@/entities/project/sections';
 import { lazyScreen, type LazyScreen } from './lazyScreen';
 
 export const SECTION_SCREENS: Record<SectionKey, LazyScreen<object>> = {

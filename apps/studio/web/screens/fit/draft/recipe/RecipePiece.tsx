@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { go } from '@/entities/location/place';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import { go } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { Button } from '@/shared/ui/button/Button';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';

@@ -17,8 +17,8 @@ import { noiseOf, objectAt, pairOf } from '@/entities/observation/observationOpt
 import { useNoiseDescription, useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
-import { overviewOf } from '@/entities/project/navigation';
-import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { overviewOf } from '@/entities/location/navigation';
+import { go, usePlace, useProjectPath } from '@/entities/location/place';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import {

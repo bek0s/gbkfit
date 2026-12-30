@@ -10,6 +10,7 @@ const FOLDERS = {
   entities: [
     'evaluation',
     'project',
+    'location',
     'piece',
     'library',
     'parameter',

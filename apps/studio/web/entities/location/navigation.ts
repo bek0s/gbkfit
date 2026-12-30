@@ -3,8 +3,8 @@
 // block/<folder>/<name>, new-dataset or section/<key>; of a fit
 // that shows a run, .../run/<number>), so that the browser's back,
 // forward, reload and bookmarks keep both.
-import { BLOCK_KINDS, foldersOf, isBlockFolder, type BlockFolder } from './blockKinds';
-import { isSection, type SectionKey } from './sections';
+import { isBlockFolder, type BlockFolder } from '@/entities/project/blockKinds';
+import { foldersOf, isSection, SECTION_OF, type SectionKey } from './sections';
 
 export type Screen =
   | { kind: 'home' }
@@ -19,7 +19,7 @@ export type Screen =
 
 // The overview that lists the blocks of a folder
 export function overviewOf(folder: BlockFolder): Screen {
-  const key = BLOCK_KINDS[folder].section;
+  const key = SECTION_OF[folder];
   return foldersOf(key)[0] === folder ? { kind: 'section', key } : { kind: 'section', key, folder };
 }
 
@@ -31,7 +31,7 @@ export function sectionOf(screen: Screen): SectionKey {
     case 'section':
       return screen.key;
     case 'block':
-      return BLOCK_KINDS[screen.folder].section;
+      return SECTION_OF[screen.folder];
     case 'new-dataset':
       return 'data';
   }
@@ -69,7 +69,7 @@ function parseScreen([kind, ...rest]: string[]): Screen {
   }
   if (kind === 'section' && isSection(key)) {
     if (rest.length === 1) return { kind, key };
-    if (rest.length === 2 && isBlockFolder(name) && BLOCK_KINDS[name].section === key)
+    if (rest.length === 2 && isBlockFolder(name) && SECTION_OF[name] === key)
       return { kind, key, folder: name };
   }
   return { kind: 'home' };

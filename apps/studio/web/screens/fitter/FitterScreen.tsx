@@ -13,7 +13,7 @@ import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
 import { typesOf, type Defs, type TypeChoice } from '@/entities/library/schema';
-import { useProjectPath } from '@/entities/project/place';
+import { useProjectPath } from '@/entities/location/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';

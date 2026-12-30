@@ -2,12 +2,12 @@
 // last (of those of the workspace, if none was); and which one the
 // workspace does not have, if the address asked for it.
 import { useState } from 'react';
-import { projectName, RECENT } from '@/entities/project/projects';
-import { withoutProject } from '@/entities/project/memory';
-import { changeMemory, useMemory } from '@/entities/project/memoryStore';
-import { openProject, usePlace } from '@/entities/project/place';
+import { projectName } from '@/entities/project/projects';
+import { RECENT, withoutProject } from '@/entities/location/memory';
+import { changeMemory, useMemory } from '@/entities/location/memoryStore';
+import { openProject, usePlace } from '@/entities/location/place';
 import { useProjects } from '@/entities/project/queries';
-import { search } from '@/entities/project/search';
+import { search } from '@/entities/location/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { Button } from '@/shared/ui/button/Button';
 import { Failure } from '@/shared/ui/state/Note';

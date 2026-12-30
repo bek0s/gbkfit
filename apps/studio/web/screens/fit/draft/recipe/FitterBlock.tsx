@@ -1,7 +1,7 @@
 import { useLibrary } from '@/entities/library/queries';
 import { typesOf, type Defs } from '@/entities/library/schema';
+import { openBlock } from '@/entities/location/place';
 import { usePieces } from '@/entities/piece/queries';
-import { openBlock } from '@/entities/project/place';
 import {
   FitterOptionRows,
   fitterOptionsText,

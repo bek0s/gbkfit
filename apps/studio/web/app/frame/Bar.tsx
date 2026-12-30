@@ -6,12 +6,12 @@
 import type { ReactNode } from 'react';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { BLOCK_KINDS, foldersOf, type BlockFolder } from '@/entities/project/blockKinds';
-import { overviewOf, sectionOf } from '@/entities/project/navigation';
+import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
+import { overviewOf, sectionOf } from '@/entities/location/navigation';
 import type { ProjectIndex } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
-import { SECTIONS } from '@/entities/project/sections';
-import { go, usePlace, useProjectPath } from '@/entities/project/place';
+import { foldersOf, SECTIONS } from '@/entities/location/sections';
+import { go, usePlace, useProjectPath } from '@/entities/location/place';
 import { useRuns } from '@/entities/run/queries';
 import { BarTitle } from '@/features/blocks/BarTitle';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
