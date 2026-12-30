@@ -21,9 +21,8 @@ import { anotherOf, MARK, RecipePart } from './RecipePart';
 import { useComing } from './useComing';
 import { gridText } from './words';
 
-// The datasets of the fit, each with the observation that it is compared with. One is
-// added to the first observation without a dataset; without its dataset, an
-// observation is a model alone.
+// The datasets of the fit, each with the observation that it is compared with. A new dataset goes
+// to the first observation without one. An observation without a dataset is a model alone.
 export function DatasetsSection() {
   const { setup, isFixed } = useRecipe();
   const count = itemsOf(setup, 'observations').length;
@@ -125,7 +124,7 @@ function DatasetPart({ index }: { index: number }) {
   );
 }
 
-// What a dataset is, as the library titles its type
+// The title that the library gives to the type of a dataset
 function DatasetKind({ dataset }: { dataset: unknown }) {
   const { project, defs } = useRecipe();
   const name = typeof dataset === 'string' ? dataset : null;

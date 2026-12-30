@@ -4,8 +4,8 @@ import { usePiece } from '@/entities/piece/queries';
 import { Thumbnail } from '@/features/viewers/Thumbnail';
 import { isObject, type Options } from '@/shared/lib/options';
 
-// A galaxy of the fit drawn small: the light of its model, at the values of its piece,
-// if it has them, as its own screen shows it
+// A small picture of a galaxy of the fit: the light of its model, as its own screen shows it. It
+// uses the saved values of its piece, if there are any.
 export function GalaxyThumbnail({
   project,
   item,

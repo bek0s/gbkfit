@@ -1,11 +1,11 @@
-// What the library says of the observations of a recipe, in a few words.
+// Short texts of what the library says about the observations of a recipe
 import type { DataErrors, Sampling } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { channelsText } from '@/shared/lib/widthText';
 
-// The pixels and their size, or the number of regions, and the channels, e.g.
-// '44 × 44 px of 8″, 40 × 12 km/s'
+// The number of pixels and their size, or the number of regions, and the channels, e.g. '44 × 44 px
+// of 8″, 40 × 12 km/s'
 export function gridText({
   field,
   channels,
@@ -19,9 +19,9 @@ export function gridText({
     .join(', ');
 }
 
-// Those of the dataset, or none: each value then counts with an error of 1 in its unit,
-// of which the library warns at the dataset, unless the fit fits the noise (errors: of
-// each data item of an observation)
+// Where the errors of the data come from, for each data item of an observation. They are those of
+// the dataset, or there are none. Without errors, each value counts with an error of 1 in its unit,
+// unless the fit fits the noise. The library warns about it at the dataset.
 export function dataErrorsText(errors: DataErrors[]): string {
   const textOf = ({ has_errors: isGiven, unit, is_unit_noise: isOne }: DataErrors) => {
     if (isGiven) return 'Of its dataset';

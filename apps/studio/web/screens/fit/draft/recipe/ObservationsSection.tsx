@@ -20,14 +20,15 @@ import { anotherOf, RecipePart } from './RecipePart';
 import { useComing } from './useComing';
 import { dataErrorsText, gridText } from './words';
 
-// The observations of the model of the fit, how it is seen
+// The observations of the fit, i.e. how its model is seen
 export function ObservationsSection() {
   const { project, setup, isFixed, pieces, valued } = useRecipe();
   const coming = useComing();
   const items = itemsOf(setup, 'observations');
   const options = useItemOptions(project, setup, 'observations');
   const all = pieces.observations ?? [];
-  // How many of the same piece come before one, as a fit can have several
+  // How many observations of the same piece come before this one, as a fit can have a piece several
+  // times
   const placeOf = (i: number) =>
     items.slice(0, i).filter((each) => each.piece === items[i].piece).length;
   return (
@@ -61,14 +62,14 @@ export function ObservationsSection() {
   );
 }
 
-// One of them: what it sees of the galaxies, the errors of its data, the noise of its
-// mock data and its grid
+// An observation of the fit: what it sees of the galaxies, the errors of its data, the noise of its
+// mock data, and its grid
 function ObservationPart({
   index,
   options,
 }: {
   index: number;
-  // null: not read yet
+  // Null while they are read
   options: Options | null;
 }) {
   const { setup, edit, defs, pieces, valued, galaxies, description } = useRecipe();
@@ -138,8 +139,9 @@ function ObservationPart({
   );
 }
 
-// What the observations of a fit can see, by name: of one galaxy, its named components;
-// of several, the galaxies, whole, and their named components, 'galaxy.component'
+// The names of what the observations of a fit can see. In a fit with one galaxy, they are the
+// components that have a name. In a fit with several, they are the galaxies, and their components
+// as 'galaxy.component'.
 function seeableOf(setup: Options, galaxies: (Options | null)[]): string[] {
   const items = itemsOf(setup, 'galaxies');
   return items.flatMap((item, g) => {

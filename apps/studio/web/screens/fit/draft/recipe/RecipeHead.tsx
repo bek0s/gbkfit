@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import styles from './RecipeHead.module.css';
 
-// The head of a part of the recipe: what its pieces have in common, and what is done
-// with them all
+// The head of a part of the recipe. It has what the items under it have in common, and the button
+// that acts on all of them.
 export const RecipeHead = ({
   title,
   action,
@@ -19,7 +19,7 @@ export const RecipeHead = ({
   </div>
 );
 
-// What changed in the pieces of the recipe since a run was made of them
+// The pieces of the recipe that changed since a run was made of them
 export const Changed = ({ since, changed }: { since: string; changed: string[] }) => (
   <p className={styles.changed}>
     Changed since {since}: {changed.join(', ')}

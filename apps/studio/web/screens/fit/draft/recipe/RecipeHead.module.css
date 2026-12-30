@@ -1,5 +1,5 @@
 @layer screens {
-  /* What some of its pieces have in common, over them */
+  /* What some items of the recipe have in common, above them */
   .head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

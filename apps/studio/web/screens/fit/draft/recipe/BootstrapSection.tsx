@@ -20,8 +20,8 @@ import { useRecipe } from './context';
 const ABOUT =
   'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';
 
-// Whether the errors of a fit come from refits of its model plus its residuals redrawn,
-// and the options of those refits, a row each
+// Whether the errors of a fit come from a bootstrap, i.e. from refits of the model plus redrawn
+// residuals, and a row for each option of the refits
 export function BootstrapSection({ defs }: { defs: Defs }) {
   const { setup, edit, pieces } = useRecipe();
   const own = isObject(setup.bootstrap) ? setup.bootstrap : null;
@@ -48,7 +48,7 @@ export function BootstrapSection({ defs }: { defs: Defs }) {
             />
             {own && (
               <>
-                {/* Always written, so that the file says it */}
+                {/* The number of refits is always written, so that the file says it */}
                 <OptionRow
                   name="nsamples"
                   node={rest.nsamples}
@@ -78,8 +78,8 @@ export function BootstrapSection({ defs }: { defs: Defs }) {
   );
 }
 
-// How the residuals are redrawn: by a scheme for all the datasets, with its options, or
-// by the library's own for each; or by schemes by observation, as the file gives them
+// How the residuals are redrawn. It is one scheme with its options for all datasets, or what the
+// library uses for each. A file can also have a scheme for each observation, which is only shown.
 function SchemeRows({
   title,
   about,

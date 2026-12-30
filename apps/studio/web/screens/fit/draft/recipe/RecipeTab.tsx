@@ -1,10 +1,12 @@
-// The recipe of a new run, a tab of its sheet: its datasets, what it is fitted to; its
-// model, the galaxies and the lenses it puts in place and its observations, how the
-// model is seen; their likelihood; its fitter; and the bootstrap of its errors.
+// The recipe of a new run, a tab of its sheet. It has the datasets that are fitted, the galaxies
+// and the lenses of the model, the observations that see it, the likelihood, the fitter, and the
+// bootstrap of the errors.
 //
-// The runs of a fit are of the same data and model: once it has one, these are only
-// read here, and changed in a new fit; the fitter and the bootstrap can differ. The
-// words of the setups (of:, use:) stay in the file (see entities/fit/recipe).
+// All runs of a fit have the same data and model. Once a fit has a run, these are only shown here,
+// and another fit is needed to change them. The fitter and the bootstrap can differ from run to
+// run.
+//
+// The page does not use the words of the file, such as `of` and `use` (see entities/fit/recipe).
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
 import type { EditedPiece } from '@/features/drafts/useEditedPiece';
@@ -37,14 +39,14 @@ export function RecipeTab({
   draft: EditedPiece;
   params: SetupParam[];
   description: SetupDescription | undefined;
-  // The pieces that have values saved
+  // The pieces that have saved values
   valued: Set<string>;
-  // The options of each galaxy of the fit, in its order; null: not read yet
+  // The options of each galaxy of the fit, in the same order. Null while they are read.
   galaxies: (Options | null)[];
-  // The run whose data and model the next ones have, and what changed in them since;
-  // null: the fit has no run yet
+  // The run whose data and model the next runs have, and what changed in them since. Null if the
+  // fit has no run yet.
   shared: SharedChanges | null;
-  // Makes a fit of this recipe, without runs
+  // Makes another fit with this recipe and without runs
   onNewFit: () => void;
 }) {
   const isFixed = shared !== null;

@@ -24,10 +24,10 @@ type PlacedSection = 'galaxies' | 'lenses';
 
 interface PlacedKind {
   title: string;
-  // What one is called, alone and in a sentence
+  // The name of one of them, alone and in a sentence
   one: string;
   kind: string;
-  // What it is made of, and the family of those in the library's schema
+  // The parts of one of them, and their family in the schema of the library
   partsOf: (options: Options) => Options[];
   family: string;
 }
@@ -49,9 +49,8 @@ const KINDS: Record<PlacedSection, PlacedKind> = {
   },
 };
 
-// The galaxies, or the lenses, that the model of the fit puts in place: each a piece of
-// the project, under a name of its own in the fit where that needs one, which its
-// parameters are then named after
+// The galaxies or the lenses of the model of the fit. Each is a piece of the project. If a fit has
+// several, each has a name in the fit, and the names of its parameters start with it.
 export function ModelsSection({ section }: { section: PlacedSection }) {
   const { project, setup, edit, isFixed, pieces, params, valued } = useRecipe();
   const { title, kind } = KINDS[section];
@@ -104,7 +103,7 @@ function PlacedPart({
 }: {
   section: PlacedSection;
   index: number;
-  // null: not read yet
+  // Null while they are read
   options: Options | null;
 }) {
   const { project, setup, edit, defs, pieces, params, valued } = useRecipe();
@@ -158,11 +157,11 @@ function PlacedPart({
   );
 }
 
-// The names of the parameters of an item of the fit, by its name in it
+// The names of the parameters of an item of the fit, given the name of the item in the fit
 const parametersOf = (params: { item: string; name: string }[], name: string | null): string[] =>
   params.filter(({ item }) => item === (name ?? '')).map((param) => param.name);
 
-// Where the values of the parameters of an item come from
+// A text that says where the values of the parameters of an item come from
 function valuesText(
   setup: Options,
   piece: string | null,

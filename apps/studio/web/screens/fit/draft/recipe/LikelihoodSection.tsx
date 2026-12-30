@@ -11,11 +11,11 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useRecipe } from './context';
 import { ModelRows } from './ModelRows';
 
-// That of the library while none is given
+// The likelihood that the library uses if the recipe has none
 const DEFAULT = 'gauss';
 
-// The likelihood of the observations: one for all, or one for each, as the file gives
-// them, which are not edited here
+// The likelihood of the observations. It is one for all of them. A file can also have one for each,
+// which are not edited here.
 export function LikelihoodSection() {
   const { setup, edit, defs } = useRecipe();
   const { likelihoods } = setup;

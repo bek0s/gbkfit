@@ -10,12 +10,12 @@ import { useRecipe } from './context';
 import { ModelRows } from './ModelRows';
 import styles from './RecipePart.module.css';
 
-// The size of the picture on the line of a piece (px)
+// The side of the picture in the line of an item in px
 export const MARK = 26;
 
-// A piece of the data or the model of the recipe: its line, with its picture or the
-// sign of its kind, its name, what it is and its menu, which unfolds what the fit has
-// of it. One that is only read has what opens it in the place of its menu.
+// An item of the data or the model of the recipe. Its line has a picture or the icon of its kind,
+// its name, a text and its menu. It unfolds to what the fit has of the item. If the data and the
+// model are fixed, a button that opens the piece takes the place of the menu.
 export function RecipePart({
   folder,
   kind,
@@ -31,19 +31,19 @@ export function RecipePart({
   children,
 }: {
   folder: ScreenFolder;
-  // What it is called, e.g. 'galaxy'
+  // The word for the item, e.g. 'galaxy'
   kind: string;
   name: string;
-  // The piece of the project that it is; null: written in the fit
+  // The piece of the project that the item is. Null if it is written in the fit itself.
   piece: string | null;
   type: ReactNode;
   picture?: ReactNode;
-  // That of its problems, and of others that it takes while folded
+  // The path of the problems of the item, and that of others that it shows while it is folded
   path: (string | number)[];
   catches?: (string | number)[];
   menu: MenuEntry[];
   onRename?: (name: string) => void;
-  // The names that it cannot have
+  // The names that the item cannot have
   taken?: string[];
   children: ReactNode;
 }) {
@@ -87,8 +87,8 @@ export function RecipePart({
   );
 }
 
-// The entry of its menu that puts another piece of the project in its place, if there
-// is another
+// The entry of the menu that replaces an item by another piece of the project. There is none if the
+// project has no other piece.
 export function anotherOf(
   kind: string,
   all: string[],

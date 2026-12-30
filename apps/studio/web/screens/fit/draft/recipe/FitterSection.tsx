@@ -15,9 +15,9 @@ import { Fact, RowActions } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useRecipe } from './context';
 
-// The fitter of the fit: one of the project, which the fits that name it share, with
-// what opens it and what makes a copy of it the fit's own; or one written in the fit,
-// of a type of the library, with a row for each of its options
+// The fitter of the fit. It can be a fitter of the project, which all fits that name it share. A
+// button opens it, and another copies it into the fit. It can also be written in the fit itself,
+// with a type of the library and a row for each of its options.
 export function FitterSection({ defs }: { defs: Defs }) {
   const { project, setup, edit, pieces } = useRecipe();
   const { fitter } = setup;

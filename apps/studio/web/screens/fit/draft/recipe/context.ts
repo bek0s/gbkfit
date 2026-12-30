@@ -1,4 +1,4 @@
-// What the parts of the recipe of a new run share, given once by its tab.
+// What the parts of the recipe of a new run share. The tab of the recipe gives it once for all.
 import { createContext, useContext } from 'react';
 import type { SetupParam } from '@/entities/fit/groups';
 import type { Defs } from '@/entities/library/schema';
@@ -9,18 +9,18 @@ export interface RecipeScope {
   project: string;
   setup: Options;
   edit: (change: (setup: Options) => Options) => void;
-  // Whether its data and its model are only read, as those of a fit with runs are
+  // Whether the data and the model are only shown, as in a fit that has runs
   isFixed: boolean;
-  // The library's schema; undefined: not read yet
+  // The schema of the library. Undefined while it is read.
   defs: Defs | undefined;
   // The pieces of the project, by their folder
   pieces: Record<string, string[]>;
-  // The pieces that have values saved
+  // The pieces that have saved values
   valued: Set<string>;
   params: SetupParam[];
-  // The options of each galaxy of the fit, in its order; null: not read yet
+  // The options of each galaxy of the fit, in the same order. Null while they are read.
   galaxies: (Options | null)[];
-  // The recipe as the library described it last
+  // The last description of the recipe by the library
   description: SetupDescription | undefined;
 }
 
