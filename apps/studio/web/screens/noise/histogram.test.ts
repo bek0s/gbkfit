@@ -12,12 +12,12 @@ describe('the histogram of values about 0', () => {
     expect(middles[0]).toBeCloseTo(-middles[32]);
     expect(middles[32] + width / 2).toBeCloseTo(8);
     expect([counts[0], counts[16]]).toEqual([1, 2]);
-    // What is farther is in none
+    // The value 9 is outside all bins
     expect(counts.reduce((sum, count) => sum + count)).toBe(3);
   });
 
   it('has as many of values a step apart in every bin', () => {
-    // Two steps are nearest to the width of a bin
+    // A width of two steps is nearest to the usual width of a bin
     const { counts, width } = histogramOf(evenly(-60, 60, 1), 10, 1);
     expect(width).toBe(2);
     expect(new Set(counts)).toEqual(new Set([2]));

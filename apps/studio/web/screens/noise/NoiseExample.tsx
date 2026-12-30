@@ -1,9 +1,9 @@
-// The picture of a noise model: an example of it, drawn by the library as
-// it draws that of mock data (the noise of an observation of an image, less
-// the image without it), and the distribution of its values, beside a
-// Gaussian of their dispersion. The image is of an even light, for a noise
-// of the signal, and has a PSF, for one that the instrument correlates. It
-// has no channels: what correlates them is not in the example.
+// The picture of a noise model: an example of the noise, and the distribution of its values with a
+// Gaussian of the same dispersion. The library draws the example in the same way as the noise of
+// mock data. It evaluates an image with and without noise, and the example is the difference. The
+// image has an even light, because some noise depends on the signal. It has a PSF, because the
+// instrument can correlate the noise. It has no channels, so that the example does not show a
+// correlation of the channels.
 import { useMemo } from 'react';
 import { useEvaluation, useView } from '@/entities/evaluation/queries';
 import { testGalaxy } from '@/entities/observation/testGalaxy';
@@ -21,13 +21,13 @@ import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { histogramOf, REACH } from './histogram';
 import styles from './NoiseExample.module.css';
 
-// The pixels of the example along each side, the light in each (in the
-// unit of the data), and the FWHM of the PSF of its instrument, in pixels
+// The number of pixels along each side of the example, the light in each pixel (in the unit of the
+// data), and the FWHM of the PSF of the instrument (in pixels)
 const SIZE = 64;
 const LIGHT = 10;
 const FWHM = 4;
 
-// A galaxy far larger than the example, seen face-on: an even light
+// A face-on galaxy that is much larger than the example, which gives an even light
 const { options: EVEN, properties } = testGalaxy(
   { inclination: 0, angle: 0, size: 1000 * SIZE, rotation: 0 },
   [0, 0],
@@ -36,7 +36,7 @@ const { options: EVEN, properties } = testGalaxy(
 );
 const LIT = { ...properties, disk_rpt_a: LIGHT };
 
-// (canDraw: whether its options have no errors; null: not known yet)
+// `canDraw` says whether the options have no error; null while this is not known
 export function NoiseExample({
   project,
   options,
@@ -128,8 +128,7 @@ export function NoiseExample({
   );
 }
 
-// How many of the pixels have each value, in bins, and as a Gaussian of
-// their dispersion would have them
+// The histogram of the values of the pixels, with the Gaussian of the same dispersion
 function Distribution({
   values,
   sigma,
@@ -137,7 +136,8 @@ function Distribution({
 }: {
   values: Float32Array;
   sigma: number;
-  // What the values are apart: one count, in the unit of the data (null: any)
+  // The step between possible values, which is one count in the unit of the data; null if the
+  // values can be any number
   step: number | null;
 }) {
   const { middles, counts, width } = histogramOf(values, sigma, step);

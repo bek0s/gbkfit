@@ -1,11 +1,7 @@
-// A noise model, a piece of the project (noise/<name>): the noise that
-// the mock data of the observations that name it take (see the library's
-// Noise). Its sheet: its type, then the rows of its options, as an
-// observation edits a noise of its own (see Instrument: the form of its
-// type, e.g. by an RMS or an error map, and what correlates it), each the
-// home of its problems, as the library finds them; and the pieces that
-// name it. Its picture is an example of it (see NoiseExample). Its edits
-// are written to its file when saved (also Ctrl+S).
+// The screen of a noise model, which is the noise in the mock data of the observations that use it
+// (see the library's Noise). The sheet has the options, with the problems that the library finds at
+// their rows, and the pieces that use the noise model. The picture is an example of the noise (see
+// NoiseExample).
 import { useProjectPath } from '@/entities/location/pageLocation';
 import { useNoiseDescription } from '@/entities/observation/queries';
 import { useEditedPiece } from '@/features/drafts/useEditedPiece';
@@ -27,7 +23,7 @@ export function NoiseScreen({ name }: { name: string }) {
   const edited = useEditedPiece(project, 'noise', name);
   const head = usePieceHead(project, 'noise', name);
   const { options, defs } = edited;
-  // (its problems, as its options settle)
+  // While the options change quickly, only the settled options are described
   const settled = useSettled(options, 300);
   const described = useNoiseDescription(settled ? { project, content: settled } : null);
   return (
@@ -55,7 +51,6 @@ export function NoiseScreen({ name }: { name: string }) {
                 </Sheet>
               </OptionsContext>
             }
-            // (its options as they settle)
             picture={
               <NoiseExample
                 project={project}

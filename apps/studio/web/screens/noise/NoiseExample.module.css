@@ -1,6 +1,6 @@
 @layer screens {
-  /* An example of a noise, and the distribution of its values, as tall, beside
-     it, or under it in a narrow window */
+  /* The distribution is beside the example and as tall as the example. In a narrow window it is
+     under the example. */
   .body {
     --side: min(55cqw, 100cqh - 82px);
     flex-direction: row;
