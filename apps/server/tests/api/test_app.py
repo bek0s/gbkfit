@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.errors import Cancelled
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 
 from stand_ins import RendersHere
 

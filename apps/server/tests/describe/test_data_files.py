@@ -14,8 +14,8 @@ from gbkfit_server.describe.data_files import (
     DataFileRequest,
     describe_data_file,
 )
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace
 

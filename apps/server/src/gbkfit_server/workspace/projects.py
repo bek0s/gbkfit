@@ -1,7 +1,7 @@
 """
 The projects of a workspace: created, renamed, deleted, and migrated to
 the current version of the format. Whoever changes one so sees to it
-that nothing is at work in it (see gbkfit_server.runs.jobs).
+that nothing is at work in it (see gbkfit_server.tasks.jobs).
 """
 
 import os

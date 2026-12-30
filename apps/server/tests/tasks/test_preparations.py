@@ -8,9 +8,9 @@ import pytest
 
 from gbkfit_server.errors import Invalid
 from gbkfit_server.runs.models import StartRun
-from gbkfit_server.runs.preparation_folders import make_folder
-from gbkfit_server.runs.preparations import PreparationRequest
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.preparation_folders import make_folder
+from gbkfit_server.tasks.preparations import PreparationRequest
 
 from stand_ins import (
     HeldExecutor,

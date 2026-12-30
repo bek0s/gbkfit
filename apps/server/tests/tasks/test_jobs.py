@@ -10,8 +10,8 @@ import pytest
 import gbkfit.outputs
 from gbkfit_server.errors import InUse, NotFound
 from gbkfit_server.runs.models import StartRun
-from gbkfit_server.runs.preparations import PreparationRequest
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.preparations import PreparationRequest
 from gbkfit_server.workspace.projects import rename_project
 
 from builders import write_cube

@@ -9,9 +9,9 @@ import pytest
 import gbkfit.outputs
 from gbkfit_server.errors import Invalid, NotFound
 from gbkfit_server.runs import known
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.pieces import delete_piece
 from gbkfit_server.workspace.revisions import ANY
 

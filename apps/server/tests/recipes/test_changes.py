@@ -2,7 +2,7 @@
 
 import copy
 
-from gbkfit_server.runs.recipe_changes import recipe_changes
+from gbkfit_server.recipes.changes import recipe_changes
 
 
 RECIPE = dict(

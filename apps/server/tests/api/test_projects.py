@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 import gbkfit.project
 from gbkfit_server.api import create_app
 from gbkfit_server.errors import Invalid
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.projects import (
     delete_project,
     migrate_project,

@@ -4,7 +4,7 @@
 from fastapi import APIRouter, Response, status
 
 from gbkfit_server.api.dependencies import ServerDep
-from gbkfit_server.runs.preparations import Preparation, PreparationRequest
+from gbkfit_server.tasks.preparations import Preparation, PreparationRequest
 
 
 __all__ = [

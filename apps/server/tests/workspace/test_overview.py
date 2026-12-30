@@ -4,8 +4,8 @@ import pathlib
 
 import pytest
 
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
 

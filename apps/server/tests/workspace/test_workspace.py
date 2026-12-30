@@ -13,8 +13,8 @@ from astropy.io import fits
 import gbkfit.project
 from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.preferences import PreferenceValues
-from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.changes import ProjectChange, RenamedPiece
 from gbkfit_server.workspace.data import (
     delete_data,

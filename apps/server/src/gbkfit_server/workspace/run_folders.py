@@ -3,7 +3,7 @@ The folders of the runs of the setups of a project (runs/<setup>/<n>;
 see gbkfit.project.Project.runs): deleted, moved as their setup is
 renamed, or marked as paused; and what the runs were made of. Whoever
 deletes or moves one sees to it that it is not running (see
-gbkfit_server.runs.jobs).
+gbkfit_server.tasks.jobs).
 """
 
 import contextlib

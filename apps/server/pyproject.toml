@@ -112,7 +112,9 @@ layers = [
     'main',
     'api',
     'server',
-    'rendering | runs | preferences',
+    'rendering | recipes | preferences',
+    'runs',
+    'tasks',
     'views | describe',
     'scene',
     'workspace',
@@ -127,12 +129,20 @@ type = 'acyclic_siblings'
 ancestors = ['gbkfit_server']
 
 [[tool.importlinter.contracts]]
+name = 'The renders know nothing of what the server runs'
+type = 'forbidden'
+source_modules = ['gbkfit_server.rendering']
+forbidden_modules = ['gbkfit_server.runs', 'gbkfit_server.tasks']
+
+[[tool.importlinter.contracts]]
 name = 'Only the API and the command use the web framework'
 type = 'forbidden'
 source_modules = [
     'gbkfit_server.server',
     'gbkfit_server.rendering',
+    'gbkfit_server.recipes',
     'gbkfit_server.runs',
+    'gbkfit_server.tasks',
     'gbkfit_server.views',
     'gbkfit_server.describe',
     'gbkfit_server.scene',

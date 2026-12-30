@@ -11,7 +11,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.setup
-from gbkfit_server.runs.exports import Exports
+from gbkfit_server.recipes.exports import Exports
 from gbkfit_server.workspace.workspace import Workspace
 
 

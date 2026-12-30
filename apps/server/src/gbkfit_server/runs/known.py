@@ -19,11 +19,12 @@ from gbkfit_server.background import Repeated
 from gbkfit_server.errors import NotFound
 from gbkfit_server.events import Publisher
 from gbkfit_server.model import now
+from gbkfit_server.tasks.executor import Ended, Execution
+from gbkfit_server.tasks.jobs import Job
 from gbkfit_server.workspace.names import run_name, run_name_of
 from gbkfit_server.workspace.run_folders import set_paused
 from gbkfit_server.workspace.workspace import Workspace
 
-from .executor import Ended, Execution
 from .files import (
     NEVER_STARTED,
     EndedFacts,
@@ -31,7 +32,6 @@ from .files import (
     RunFiles,
     read_files,
 )
-from .jobs import Job
 from .models import (
     AnyRun,
     EndedRun,
