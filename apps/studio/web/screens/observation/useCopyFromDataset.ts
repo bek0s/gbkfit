@@ -7,14 +7,15 @@ import { objectAt, withKey, type Options, type Path } from '@/shared/lib/options
 import type { Problem } from '@/shared/lib/problems';
 import { useStateOf } from '@/shared/lib/useStateOf';
 
-// Copies what a dataset gives to an observation, into its options as they are once the
-// dataset is read
+// Copies the sampling or the beam of a dataset into the options of an observation. The dataset is
+// read first, and the user can change the options in the meantime. The copy goes into the newest
+// options.
 export function useCopyFromDataset(
   project: string,
   { options, edit, defs }: Pick<EditedPiece, 'options' | 'edit' | 'defs'>,
 ) {
   const client = useQueryClient();
-  // What went wrong, at the row of what was copied, until the next edit
+  // The problem of the last copy, which is shown at its row until the next edit
   const [problem, setProblem] = useStateOf<Problem | null>(options, null);
   const copy = async (
     query: { dataset: string; type?: string },
@@ -30,10 +31,10 @@ export function useCopyFromDataset(
   };
   return {
     problem,
-    // All that it gives
+    // Copies all that the dataset gives
     copyAll: (dataset: string) =>
       copy({ dataset }, ['sampling'], (given) => (now) => likeDataset(now, given, defs)),
-    // The beam of its data, as the PSF
+    // Copies the beam of the data as the PSF
     copyBeam: (dataset: string) =>
       copy({ dataset, type: String(options?.type) }, ['instrument', 'psf'], (given) => {
         const { psf, psf_problem: noBeam } = given;

@@ -23,26 +23,26 @@ const MOMENT_OF: Record<SeenQuantity, MomentName> = {
   dispersion: 'moment2',
 };
 
-// The same of regions, which are of any size and so of any light: what is below it
-// is the rounding of a galaxy that is not in them
+// The least light of a region that gets a velocity, as a fraction of the brightest region. It is
+// much lower than for pixels, because regions have any size and thus any light. Light below it is
+// only a rounding error, and the galaxy is not in the region.
 const ROUNDING = 1e-5;
 
 export interface ObservedMap {
   map: SkyMap | undefined;
-  // The cube whose moments it is of
+  // The cube that the map was measured from; undefined for other observations
   cube: EvaluatedItem | undefined;
-  // Which of its arrays it is of
+  // Whether the map is of the model, or of the model with noise
   kind: 'model' | 'mock';
   isPending: boolean;
-  // Whether the observation does not measure the quantity, as moment maps without
-  // the moment of its order do not
+  // Whether the observation does not measure the quantity, e.g. because it has no moment map of it
   isLacking: boolean;
 }
 
-// The map of a quantity of a galaxy as an observation sees it: of the moments of its
-// cube, about the line chosen of several; of its moment maps, or its image; or of
-// its regions, each of one value, of its spectra or its moments. With its noise it
-// is as the observation would measure it, of the signal above the noise.
+// The map of a quantity of a galaxy as an observation sees it. For a cube, the map is a moment,
+// about the chosen line if there are several. For moment maps or an image, it is the map or the
+// image itself. For regions, each region has one value, from its spectrum or its moments. If the
+// observation has noise, only the signal above the noise is measured.
 export function useObservedMap({
   observed,
   isNoisy,
@@ -64,7 +64,7 @@ export function useObservedMap({
   const isOfItems = drawnKind?.measures === 'moments';
   const isOfRegions = drawnKind?.at === 'regions';
   const spectraItem = drawnKind?.measures === 'spectra' ? itemOf(observed, 'spectra') : undefined;
-  // The one array that the map is of
+  // The item that the map comes from. Only one of the three is defined.
   const cube = drawnKind?.at === 'pixels' ? spectraItem : undefined;
   const inSpectra = isOfRegions ? spectraItem : undefined;
   const item = isOfItems
@@ -91,7 +91,7 @@ export function useObservedMap({
     const source = cube ?? item ?? inSpectra;
     const frame = skyFrameOf(observed?.sky ?? null);
     if (!source || !frame) return undefined;
-    // The values of the map, and the light where they are
+    // The values of the map, and the light at the same pixels or regions
     const read = (): [Float32Array | undefined, Float32Array | undefined] => {
       if (cube) return [ofCube?.get(MOMENT_OF[quantity]), ofCube?.get('moment0')];
       if (item) return [itemValues, lightValues];
@@ -102,7 +102,7 @@ export function useObservedMap({
     if (!values) return undefined;
 
     const isLight = quantity === 'intensity';
-    // The moments of noisy spectra are already of their signal alone
+    // The moments of noisy spectra are already without the noise
     const isWhole = isLight || (hasNoise && !item);
     const shown = isWhole
       ? values

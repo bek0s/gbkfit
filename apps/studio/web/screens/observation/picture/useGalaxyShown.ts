@@ -7,21 +7,21 @@ import type { Sampled } from './useSampled';
 
 export type Offset = [x: number, y: number];
 
-// The galaxy that an observation is drawn with, only for its picture: the test
-// galaxy, or one of the project, whose parameters have the values it is saved with.
+// The galaxy of the picture. It is the test galaxy, or a galaxy of the project with its saved
+// values.
 export interface GalaxyShown {
-  // The one of the project; null: the test galaxy
+  // The name of the galaxy of the project; null for the test galaxy
   picked: string | null;
-  // Picks another, which is then where it is, undragged
+  // Picks another galaxy, which starts at its own position
   pick: (name: string | null) => void;
-  // Those of the test galaxy; null until the field is known
+  // The knobs of the test galaxy; null until the field is known
   knobs: TestKnobs | null;
   setKnob: (key: keyof TestKnobs, value: number) => void;
-  // How far it is dragged (arcsec) from the centre of the field, of the test
-  // galaxy, or from the centre that its parameters give; null: not dragged
+  // How far the galaxy was dragged from its own position (arcsec); null if it was not dragged. The
+  // position of the test galaxy is the centre of the field.
   shift: Offset | null;
   setShift: (shift: Offset) => void;
-  // null until it is known
+  // The galaxy to draw; null until it is known
   galaxy: DrawnGalaxy | null;
 }
 
@@ -29,7 +29,7 @@ export interface DrawnGalaxy {
   options: Options;
   // The values of its parameters
   properties: Options;
-  // The name it is asked for with
+  // The title of the galaxy in the request
   label: string;
 }
 
@@ -38,7 +38,7 @@ export const TEST = 'test';
 export function useGalaxyShown(
   project: string,
   { field, slit, channels }: Sampled,
-  // Whether the observation sees it in lines, or in the light of a continuum
+  // Whether the observation sees lines, and not a continuum
   isInLines: boolean,
 ): GalaxyShown {
   const [picked, setPicked] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function useGalaxyShown(
         ? { options: piece.content, properties: piece.values ?? {}, label: picked }
         : null;
     if (!field || !knobs) return null;
-    // At the centre of the field and of the channels
+    // The test galaxy is at the centre of the field and of the channels
     const centre: Offset = [field.centre[0] + dx, field.centre[1] + dy];
     const vsys = channels ? (channels.first + channels.last) / 2 : 0;
     return { ...testGalaxy(knobs, centre, vsys, isInLines), label: TEST };
@@ -75,6 +75,6 @@ export function useGalaxyShown(
   };
 }
 
-// The width of a field, arcsec
+// The width of a field (arcsec)
 export const fieldWidthOf = (field: Sampled['field']): number | null =>
   field && Math.max(field.size[0], field.size[1]);

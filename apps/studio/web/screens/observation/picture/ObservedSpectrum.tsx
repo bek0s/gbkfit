@@ -5,13 +5,13 @@ import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import styles from './ObservationPicture.module.css';
 import type { SpectrumShown } from './useSpectrumShown';
 
-// An LSF on channels of a width of its own, km/s
+// The values of an LSF on its own channels, whose width is `step` (km/s)
 export interface LsfShown {
   values: number[];
   step: number;
 }
 
-// The spectrum of what is picked in the picture, with the LSF to scale
+// The spectrum of the picked pixel, position or region, with the LSF to scale
 export function ObservedSpectrum({
   spectrum,
   unit,
@@ -50,8 +50,8 @@ export function ObservedSpectrum({
   );
 }
 
-// An LSF on a spectrum: about the mean velocity of its light, as tall as nearly half
-// its peak
+// The curve of an LSF over a spectrum. It is centred at the mean velocity of the light, and is
+// nearly half as high as the peak of the spectrum.
 function lsfCurve({ values, velocities }: SpectrumShown, lsf: LsfShown): [number, number][] {
   const light = values.map((v) => Math.max(0, v ?? 0));
   const total = light.reduce((sum, v) => sum + v, 0);

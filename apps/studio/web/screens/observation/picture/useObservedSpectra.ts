@@ -5,14 +5,14 @@ import { drawnKindOf } from '@/entities/observation/kinds';
 import { noiseOfRegions } from '@/entities/observation/regions';
 import type { EvaluatedItem } from '@/shared/api/contract';
 
-// The spectra of a galaxy along a slit, or of regions
+// The spectra along a slit, or the spectra of regions
 export interface Spectra {
-  // A row of them for each channel
+  // A row for each channel, with a value for each spectrum
   values: Float32Array;
-  // Of the channels, km/s
+  // The velocities of the channels (km/s)
   velocities: number[];
   unit: string;
-  // The least that is signal in each; null: without noise
+  // For each spectrum, the smallest value that counts as signal; null if there is no noise
   floors: Float32Array | null;
 }
 
@@ -42,8 +42,8 @@ export function useObservedSpectra(
 export const itemOf = (observed: Evaluated | undefined, name: string) =>
   observed?.items.find((item) => item.name === name);
 
-// The values of an item of a galaxy observed (undefined: of none, or not read
-// yet), with its noise (mock) or without
+// The values of an item of an evaluation, with noise (`mock`) or without. They are undefined if
+// there is no item, or until they are read.
 export function useValues(
   observed: Evaluated | undefined,
   item: EvaluatedItem | undefined,
@@ -58,7 +58,7 @@ export function useValues(
   return isPlaceholderData ? undefined : data?.of[kind]?.values;
 }
 
-// One of them, by its place
+// One of the spectra, by its index
 export function spectrumAt({ values, velocities }: Spectra, place: number): (number | null)[] {
   const n = values.length / velocities.length;
   return velocities.map((_, channel) => {

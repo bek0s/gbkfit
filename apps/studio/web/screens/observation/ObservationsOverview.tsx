@@ -1,15 +1,8 @@
-// The observations of the project at a glance, the screen of the section
-// before any of its pieces is opened: a tab for each kind of piece of the
-// section (its observations, and the PSFs, LSFs and noise they can share
-// by name), each with how many there are, and a table of the pieces of the
-// tab shown (see PieceRow), which the page remembers. An observation has
-// its kind, its pixels and channels (its own: the data a setup pairs it
-// with have theirs), and its PSF, LSF and noise in a few words, each with a
-// link to its piece if it is shared; a shared part has its kind and its
-// size (the FWHM of a PSF or an LSF as the server draws it, the level of a
-// noise). A sign after a name says the worst of its problems, as the
-// library finds them (of an observation, alone), all of them on hover. A
-// click on the head of a column sorts by it, as the page remembers.
+// The overview of the observations of the project, and of the PSFs, LSFs and noise models that
+// observations can share. Each of these folders has a tab with a table of its pieces (see
+// PieceRow). An observation has its kind, its pixels, its channels, and its PSF, LSF and noise in a
+// few words, with a link if they are shared. A PSF, an LSF or a noise model has its kind and its
+// size.
 import { useMemo, type ReactNode, type Ref } from 'react';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
@@ -49,7 +42,7 @@ import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import styles from './ObservationsOverview.module.css';
 
-// The folders of the section, a tab each
+// The folders that have a tab
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';
 
 const TABS: { key: Folder; title: string; tip?: string }[] = [
@@ -70,8 +63,8 @@ const OBSERVATION_COLUMNS: TableColumn[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
-// The columns of the shared parts of each kind: their size is the FWHM of
-// a PSF or an LSF, the level of a noise
+// The columns of the tables of PSFs, LSFs and noise models. The size is the FWHM of a PSF or an
+// LSF, or the level of a noise.
 const PART_COLUMNS: Record<Exclude<Folder, 'observations'>, TableColumn[]> = {
   psfs: partColumns('PSF', { title: 'Size', by: 'the FWHM of the PSF', isDescribed: true }),
   lsfs: partColumns('LSF', { title: 'Width', by: 'the FWHM of the LSF', isDescribed: true }),
@@ -131,7 +124,7 @@ export function ObservationsOverview() {
           )}
         </PieceTable>
       ) : (
-        // (one table of each kind: its order and its rows its own)
+        // The key gives each folder a table of its own, with its own order and rows
         <PieceTable
           key={folder}
           id={folder}
@@ -163,21 +156,21 @@ function ObservationRow({
   onValues,
 }: {
   project: string;
-  // The pieces of the project, by folder
+  // The names of the pieces of the project, by folder
   pieces: Record<string, string[]>;
   defs: Defs | undefined;
-  // When its file last changed (ISO 8601; null: not known)
+  // The time of the last change of the file (ISO 8601); null if it is not known
   modified: string | null;
 } & TableRow) {
   const piece = usePiece(project, 'observations', name);
   const options = piece.data?.content;
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
-  // (the piece of the project that a part names; null: none, or given in
-  // place)
+  // The name of the piece that a part uses; null if there is no such piece, or if the part has
+  // options of its own
   const named = (folder: string, value: unknown) =>
     typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
 
-  // (its PSF, LSF and noise: of the project, or given in place)
+  // The PSF, the LSF and the noise, from a piece or from the options of the observation
   const instrument = options ? objectAt(options, 'instrument') : {};
   const psfPiece = usePiece(project, 'psfs', named('psfs', instrument.psf)).data?.content;
   const lsfPiece = usePiece(project, 'lsfs', named('lsfs', instrument.lsf)).data?.content;
@@ -194,7 +187,7 @@ function ObservationRow({
 
   const none = <NoValue reading={piece.isPending} />;
   const kindTitle = options ? title('observation', options.type) : null;
-  // (its own; null: it gives none)
+  // null if the observation has no pixels of its own
   const pixels = options?.size == null ? null : pairOf(options.size);
   const pixelCount = pixels && pixels[0] * pixels[1];
   const channelCount = objectAt(options ?? {}, 'spectral').size;
@@ -215,11 +208,11 @@ function ObservationRow({
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
   const problems = rowProblems(piece, described);
-  // (a size that it has not: that of the data of a fit, or none)
+  // The text in place of a size that the observation does not give
   const unsized = (key: string) =>
     described.data?.from_data.includes(key) ? <Faint>{FROM_DATA}</Faint> : none;
 
-  // (what the row sorts by)
+  // The values that the table sorts by
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
     () => ({
@@ -272,9 +265,8 @@ function ObservationRow({
   );
 }
 
-// A PSF, LSF or noise of an observation: what it is in a few words, and,
-// if it is shared, a link to its piece
-// (of one it names that the project does not have, the name alone)
+// The cell of the PSF, the LSF or the noise of an observation: a few words about it and, if it is
+// shared, a link to its piece. If the project does not have the piece, only its name is shown.
 function PartCell({
   folder,
   value,
@@ -298,10 +290,8 @@ function PartCell({
   );
 }
 
-// A PSF or an LSF of an observation in a few words, its kind and its size
-// (e.g. 'Gaussian 3.53″'), of its options (of the project, if it has the
-// piece it names, or in place); '…' while they are read, none if it has
-// none or they cannot be
+// The kind and the size of a PSF or an LSF of an observation, e.g. 'Gaussian 3.53″'. It is a sign
+// of waiting while the piece is read, and null if there is no PSF or LSF, or no such piece.
 function partText(
   value: unknown,
   options: Options | undefined,
@@ -315,12 +305,12 @@ function partText(
 }
 
 // ---------------------------------------------------------------------------
-// The shared parts: PSFs, LSFs and noise
+// The PSFs, the LSFs and the noise models
 
 interface PartRowProps extends TableRow {
   project: string;
   defs: Defs | undefined;
-  // When its file last changed (ISO 8601; null: not known)
+  // The time of the last change of the file (ISO 8601); null if it is not known
   modified: string | null;
 }
 
@@ -344,8 +334,8 @@ function PsfRow(props: PartRowProps) {
   );
 }
 
-// (its width as its options give it: at no rest, which one of wavelength or
-// frequency needs)
+// The width is in the unit of the options, because a width in wavelength or frequency cannot be
+// converted to a velocity without a rest
 function LsfRow(props: PartRowProps) {
   const piece = usePiece(props.project, 'lsfs', props.name);
   const options = piece.data?.content;
@@ -438,9 +428,8 @@ function PartRow({
 // ---------------------------------------------------------------------------
 // Sizes
 
-// The size of a PSF, an LSF or a noise in a few words, its value (what its
-// column sorts by), and why it cannot be known (all null: not known yet,
-// or none)
+// The size of a PSF, an LSF or a noise: its text, the value that the table sorts by, and why the
+// size cannot be known. All are null if the size is not known yet, or if there is none.
 interface Size {
   text: string | null;
   value: number | null;
@@ -449,8 +438,8 @@ interface Size {
 
 const NO_SIZE: Size = { text: null, value: null, error: null };
 
-// The FWHM of a PSF (arcsec: one number if it is round, else those of its
-// axes; it sorts by the FWHM of its area)
+// The FWHM of a PSF (arcsec), with one number if the PSF is round, or one for each axis. The table
+// sorts by the geometric mean of both.
 function psfSize(psf: PsfDescription | null | undefined): Size {
   if (!psf?.width) return { ...NO_SIZE, error: psf?.width_problem ?? null };
   const { fwhm_major: major, fwhm_minor: minor } = psf.width;
@@ -463,8 +452,7 @@ function lsfSize(lsf: LsfDescription | null | undefined): Size {
   return { text: `${significant(value, 3)} ${unitText(unit)}`, value, error: null };
 }
 
-// The level of a noise of its options: the dispersion it is of, or that it
-// is of an error map
+// The level of a noise: its dispersion, or the words 'error map'
 function noiseLevel(options: Options | undefined): Size {
   if (typeof options?.rms === 'number')
     return { text: significant(options.rms, 3), value: options.rms, error: null };

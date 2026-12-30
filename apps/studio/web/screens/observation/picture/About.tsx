@@ -8,8 +8,8 @@ export interface FitPair {
   dataset: string;
 }
 
-// Beside the name of what the observation sees: how much of it there is, or why it is
-// not of the observation as it is
+// The text beside the title of the observed map: its size, or a note, e.g. why the map is older
+// than the observation
 export function AboutSeen({
   note,
   hasDrawing,
@@ -17,11 +17,11 @@ export function AboutSeen({
   pair,
 }: {
   note: PictureNote | null;
-  // Whether there is a drawing, if only the last
+  // Whether there is a drawing, also if it is an older one
   hasDrawing: boolean;
-  // In words
+  // The text for the size
   size: string;
-  // Of an observation on the data of a fit
+  // The fit and the dataset that give the sampling; null if the observation has its own sampling
   pair: FitPair | null;
 }) {
   if (note?.isBad && hasDrawing) return <BeforeError why={note.text} />;
@@ -38,7 +38,8 @@ export function AboutSeen({
   );
 }
 
-// Beside the name of the galaxy: why it is not all in the observation, if it is not
+// The text beside the title of the galaxy. It warns if the galaxy is outside the field or the
+// channels of the observation.
 export function AboutGalaxy({ placement }: { placement: Placement | null | undefined }) {
   const {
     is_in_field: isInField,

@@ -33,9 +33,9 @@ const PARTS: PartKind[] = [
   },
 ];
 
-// The instrument of an observation: a section for each of the parts that its kind
-// takes, with its width at its title, and an eye that hides it in the picture. A part
-// that need not be said is a row alone while there is none.
+// The sections of the instrument, one for each part that the kind of the observation takes. A
+// section has the width of the part at its title, and an eye that hides the part in the picture. An
+// optional part that is not given has only a row.
 export function InstrumentSections({
   options,
   takes,
@@ -48,17 +48,17 @@ export function InstrumentSections({
   onHide,
 }: {
   options: Options;
-  // The keys of the parts that its kind takes
+  // The keys of the parts that the kind of the observation takes
   takes: string[];
   onChange: (options: Options) => void;
-  // By the key of the part: the options of the shared one it names (see PartRows),
-  // and its width in words
+  // By the key of a part: the options of the shared piece that it names (see PartRows), and the
+  // text for its width
   shared: Partial<Record<string, Options | null>>;
   widths: Partial<Record<string, string | null>>;
-  // Those of the project, whose beam can be the PSF
+  // The datasets of the project, whose beams can be copied as the PSF
   datasets: string[];
   onCopyBeam: (dataset: string) => void;
-  // The parts that the picture is without
+  // The parts that are hidden in the picture
   hidden: ReadonlySet<string>;
   onHide: (key: string) => void;
 }) {

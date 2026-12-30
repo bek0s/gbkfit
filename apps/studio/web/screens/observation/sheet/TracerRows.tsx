@@ -16,17 +16,16 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row, RowGroup } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 
-// What the data of an observation trace of the light of the components: its tracer,
-// e.g. lines, a continuum in a band or the velocities of stars, with the options of
-// its type. By default it is the first that the kind takes, whose band, of an image,
-// can still be set.
+// The rows of the tracer, which says what light the data trace, e.g. lines, a continuum in a band,
+// or the velocities of stars. The default is the first tracer that the kind of the observation
+// takes. If this tracer has a band, the band can be set although the tracer is not given.
 export function TracerRows({
   options,
   member,
   onChange,
 }: {
   options: Options;
-  // The schema of its kind
+  // The schema of the kind of the observation
   member: Schema;
   onChange: (options: Options) => void;
 }) {

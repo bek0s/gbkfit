@@ -1,19 +1,17 @@
-// The picture of an observation: a galaxy as this observation sees it, its model on
-// the pixels of the observation, through its instrument, without data, beside the
-// same galaxy before the observation. The two are of one size, over one field: that
-// of the observation, or a zoom of it about its centre. Their colours are on one
-// scale, under both, unless they do not compare: their light, which is of units of
-// their own, or a galaxy out of the field.
+// The picture of an observation. One map shows a galaxy as the observation sees it, i.e. on its
+// pixels and through its instrument. The other map shows the same galaxy before the observation.
+// Both maps show the same field, which is that of the observation or a zoom of it. They share one
+// scale of colours if their values can be compared. This is not so for the light, which has
+// different units, nor for a galaxy outside the field.
 //
-// The galaxy is only for the picture, not saved: a test galaxy with a few knobs, or
-// any galaxy of the project. A drag in its view moves it in both. A click on a pixel
-// of a cube, on a position of a slit or on a region shows its spectrum, with the LSF
+// The galaxy is only used for the picture, and is not saved. It is a test galaxy with a few knobs,
+// or a galaxy of the project. A drag in the second map moves the galaxy in both maps. A click on a
+// pixel of a cube, on a position of a slit, or on a region shows the spectrum there, with the LSF
 // to scale.
 //
-// The picture keeps its last state while the next is made, and while the observation
-// or the galaxy cannot be drawn: it is then dimmed, as it is while the next is late,
-// and says why beside its name, so that nothing moves or flashes, and nothing old
-// passes for new.
+// The last picture stays until the next one arrives, and while the observation or the galaxy cannot
+// be drawn. In the second case, and if the next picture is late, the last picture is dimmed and a
+// note says why. Thus nothing moves or flashes, and an old picture is not taken for a new one.
 import { useMemo, useState } from 'react';
 import { drawnKindOf } from '@/entities/observation/kinds';
 import { regionName } from '@/entities/observation/regions';
@@ -51,7 +49,7 @@ import { useObservedSpectra } from './useObservedSpectra';
 import type { Sampled } from './useSampled';
 import { useSpectrumShown } from './useSpectrumShown';
 
-// How long a map is waited for before the picture says so
+// The time after which a note says that a map is awaited (ms)
 const SLOW_MS = 1000;
 
 export function ObservationPicture({
@@ -70,22 +68,22 @@ export function ObservationPicture({
   drawn: DrawnObservation;
   // The title of the kind of the observation
   kindTitle: string;
-  // Of one that takes its sampling from the data of a fit: the dataset it is drawn
-  // on, and the fit that pairs them; or why it has none
+  // If the observation takes its sampling from data: the dataset that gives it, with the fit that
+  // pairs them, or the reason why there is no dataset
   pair: FitPair | null;
   unsampled: string | null;
   hasPsf: boolean;
-  // As the server draws them; null: not drawn, e.g. hidden
+  // The PSF and the LSF; null if they are not drawn, e.g. because they are hidden
   psf: Ellipse | null;
   lsf: LsfShown | null;
-  // Those of the project
+  // The names of the galaxies of the project
   galaxies: string[];
   onOpenGalaxy: (name: string) => void;
 }) {
   const { options, sampled, shown, observed, couldDraw, isWrong, isNoisy, placement } = drawn;
   const drawnKind = drawnKindOf(options?.type);
   const isSlit = drawnKind?.at === 'slit';
-  // An image, of light alone
+  // An image has only light, and no velocities
   const isImage = drawnKind?.measures === 'brightness';
   const { field, slit, inRegions } = sampled;
   const fieldWidth = fieldWidthOf(field);
@@ -99,7 +97,7 @@ export function ObservationPicture({
   const width = zoom ?? fieldWidth ?? 100;
   const [pixel, setPixel] = useState<Pixel | null>(null);
 
-  // As the observation sees the galaxy
+  // The galaxy as the observation sees it
   const { picked, shift } = shown;
   const { last, failed } = observed;
   const spectra = useObservedSpectra(observed.data, isNoisy);
@@ -122,7 +120,7 @@ export function ObservationPicture({
   );
   const seen = isSlit ? alongSlit : map;
 
-  // Before the observation
+  // The galaxy before the observation
   const galaxy = useGalaxyMap({
     project,
     galaxy: drawnKind ? shown.galaxy : null,
@@ -136,8 +134,8 @@ export function ObservationPicture({
 
   const ownRange = useMemo(() => mapRange(map), [map]);
   const galaxyRange = useMemo(() => mapRange(galaxy.map), [galaxy.map]);
-  // Both views are in the colours of the first, to compare them, or of both if it is
-  // of regions, which can be a few
+  // Both maps have the range of colours of the observed map, so that they can be compared. An
+  // observed map of regions can have very few values. The range then covers both maps.
   const isCompared = quantity !== 'intensity' && last?.placement?.is_in_field === true;
   const sharedRange = isCompared
     ? inRegions
@@ -322,8 +320,9 @@ export function ObservationPicture({
   );
 }
 
-// Where the galaxy is without a drag: the test galaxy at the centre of the field, one
-// of the project where its parameters place it, null until the server has said where
+// The position of the galaxy before it is dragged. The test galaxy is at the centre of the field,
+// and a galaxy of the project is where its parameters place it. null until the server has given
+// this position.
 function homeOf(
   picked: string | null,
   field: Sampled['field'],
@@ -337,13 +336,13 @@ function homeOf(
   return [centre[0] - dx, centre[1] - dy];
 }
 
-// How much the observation measures, in words
+// The text for the number of pixels or regions
 function sizeText({ field, inRegions }: Sampled): string {
   if (inRegions) return `${inRegions.count} region${inRegions.count === 1 ? '' : 's'}`;
   return field?.pixels ? `${field.pixels[0]} × ${field.pixels[1]} pixels` : '';
 }
 
-// The colour bar of a map, or of both; its room, while there is none
+// The colour bar of one map or of both. Without a map, it only keeps its space.
 const MapBar = ({
   map,
   range,

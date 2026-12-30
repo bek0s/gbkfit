@@ -6,15 +6,15 @@ import { givenCount, objectAt, withKey, type Options } from '@/shared/lib/option
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 
-// The spectral axis of a sampling: its channels, how many, how wide and where they
-// are; and its other options, shown as asked
+// The rows of the spectral axis: the number, the width and the position of the channels. The other
+// options of the axis are folded.
 export function ChannelRows({
   options,
   member,
   onChange,
 }: {
   options: Options;
-  // The schema of its kind
+  // The schema of the kind of the observation
   member: Schema;
   onChange: (options: Options) => void;
 }) {
@@ -43,7 +43,7 @@ export function ChannelRows({
   );
 }
 
-// The schema of the axis, of an option that need not be given
+// The schema of the spectral axis. The option can also be null, so that its schema is a choice.
 function axisOf(node: Schema, defs: Defs): Schema {
   const whole = resolveRef(node, defs);
   const forms = (whole.anyOf as Schema[] | undefined) ?? [];

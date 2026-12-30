@@ -14,13 +14,14 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ChannelRows } from './ChannelRows';
 import { CopyDataset, type NamedDataset } from './CopyDataset';
 
-// The number of its pixels and their size, shown first
+// The number and the size of the pixels are shown first
 const FIRST_KEYS = ['size', 'step'];
 
-// Where an observation measures: what its kind alone has, e.g. its slit, in sections
-// of their own; and its sampling, its pixels and its channels and, shown as asked,
-// where it is on the sky, with what they make at its title. The sampling has the menu
-// that copies a dataset, or else the first of the others.
+// The sections that say where an observation measures. Options that only some kinds have, e.g.
+// those of a slit, are in sections of their own. The section of the sampling has the pixels and the
+// channels, and folded rows for the position on the sky. Its title shows the field and the
+// velocities. The menu that copies a dataset is at the section of the sampling, or at the first
+// section if there is none.
 export function SamplingSections({
   options,
   member,
@@ -30,7 +31,7 @@ export function SamplingSections({
   onCopy,
 }: {
   options: Options;
-  // The schema of its kind
+  // The schema of the kind of the observation
   member: Schema;
   sampling: Sampling | undefined;
   onChange: (options: Options) => void;
@@ -121,15 +122,15 @@ export function SamplingSections({
   );
 }
 
-// The field of a dataset that cannot be copied, over the rows that it would fill
+// The place for the problem of a dataset that cannot be copied, over the rows that it would fill
 const CopyField = ({ children }: { children: ReactNode }) => (
   <ProblemField path={['sampling']} label="Sampling">
     {children}
   </ProblemField>
 );
 
-// The field and the velocities of a sampling, e.g. '684″, 200 to 656 km/s'; of one
-// that is from the data, its channels, which no row says
+// The field and the velocities of a sampling, e.g. '684″, 200 to 656 km/s'. If the sampling comes
+// from data, the text has the channels instead, because no row shows them.
 function samplingText(sampling: Sampling | undefined, isFromData: boolean): string {
   const { field = null, channels = null } = sampling ?? {};
   const parts = isFromData
@@ -144,7 +145,7 @@ function samplingText(sampling: Sampling | undefined, isFromData: boolean): stri
   return parts.filter(Boolean).join(', ');
 }
 
-// The size of a field, one number if it is a square
+// The text for the size of a field, with one number if the field is a square
 function sizeText({ width, height }: SkyField): string {
   const isSquare = Math.abs(width - height) < 1e-6 * width;
   return `${readable(width, 3)}″${isSquare ? '' : ` × ${readable(height, 3)}″`}`;

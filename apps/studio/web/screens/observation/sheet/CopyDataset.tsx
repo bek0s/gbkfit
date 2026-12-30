@@ -5,12 +5,12 @@ import styles from './CopyDataset.module.css';
 
 export interface NamedDataset {
   name: string;
-  // The title of its kind
+  // The title of the kind of the dataset
   kind: string;
 }
 
-// The menu that makes an observation like a dataset, of its kind, its sampling and its
-// beam, or leaves its sampling to the library
+// The menu that copies the kind, the sampling and the beam of a dataset to the observation. Another
+// entry removes the options of the sampling, so that the library uses its defaults.
 export function CopyDataset({
   datasets,
   onCopy,

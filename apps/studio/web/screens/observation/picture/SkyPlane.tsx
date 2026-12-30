@@ -15,11 +15,10 @@ import { InSlot } from '@/shared/ui/slots';
 import type { ColourRange, SkyMap } from './skyMap';
 import styles from './SkyPlane.module.css';
 
-// The device pixels across the canvas, at most
+// The most device pixels along each side of the canvas
 const MOST_PIXELS = 1200;
 
-// The lines of the pixels are drawn while a pixel is at least this wide, in device
-// pixels
+// The grid of the pixels is drawn if a pixel is at least this wide (device pixels)
 const LEAST_GRID = 6;
 
 // The radius of the mark of the centre of a galaxy, as a fraction of the field
@@ -27,10 +26,10 @@ const CENTRE = 0.016;
 
 type Position = [x: number, y: number];
 
-// A map of the sky over a square field about its centre, whether or not the map
-// fills it, with the marks of the sky, the PSF to scale at a corner, the lines of its
-// pixels, and those of a slit or of regions. What is under the pointer shows in the
-// bar at the foot of the page. A drag can move the centre of a galaxy.
+// A map of the sky in a square field. The map may be smaller than the field. The marks of the sky,
+// the PSF to scale, the grid of the pixels, and the outline of a slit or of regions can be drawn
+// over the map. The status bar shows the value under the pointer. A drag can move the centre of a
+// galaxy.
 export function SkyPlane({
   map,
   range,
@@ -49,33 +48,34 @@ export function SkyPlane({
   onCentre,
 }: {
   map: SkyMap | undefined;
-  // That of its colours
+  // The range of the colours
   range: ColourRange | null;
-  // Of the field, arcsec
+  // The width of the field (arcsec)
   width: number;
   psf?: Ellipse | null;
-  // Whether its pixels are drawn as they are, not smoothed, and with their lines
+  // Whether the pixels are drawn without smoothing, and whether they have a grid
   sharp?: boolean;
   grid?: boolean;
-  // What is at a pixel, if that is worth a name, as it is not of a render
+  // The name of a pixel for the status bar. It is left out if the pixels have no meaning of their
+  // own.
   nameOf?: (pixel: Pixel) => string | null;
   compass?: boolean;
-  // The pixel that is marked, and what a click on one does
+  // The marked pixel, and the function for a click on a pixel
   picked?: Pixel | null;
   onPick?: (pixel: Pixel) => void;
-  // Lines over it, and those about what is picked: paths from the centre of the
-  // field, x to the right and y up, arcsec
+  // The outlines of all regions or of the slit, and the outline of the picked region. They are
+  // paths relative to the centre of the field, with x to the right and y up (arcsec).
   outline?: string;
   marked?: string;
-  // The centre of the field as the model measures positions, arcsec; the centre of
-  // the galaxy, marked, and what a drag does with where it puts it
+  // The centre of the field in the positions of the model (arcsec), the centre of the galaxy, which
+  // is marked, and the function that gets its new position during a drag
   origin?: Position;
   centre?: Position | null;
   onCentre?: (centre: Position) => void;
 }) {
   const { ref: box, width: side } = useElementSize();
 
-  // The map in colours, one pixel for each of its pixels
+  // The map as an image, with one pixel for each pixel of the map
   const [low, high] = range ?? [0, 1];
   const ramp = useRamp(map !== undefined && map.colours !== 'sequential');
   const image = useMemo(() => {
@@ -99,7 +99,7 @@ export function SkyPlane({
     const [x0, , , y1] = pixels.shown;
     const [across, up] = sizeOf(pixels.shown);
     context.imageSmoothingEnabled = !sharp;
-    // The rows of the image are from the top
+    // The first row of the image is at the top
     context.drawImage(image, x0, image.height - 1 - y1, across, up, 0, 0, size, size);
     if (grid && size / Math.max(across, up) >= LEAST_GRID)
       drawGrid(context, pixels, `rgba(${rgb(tokens.fg).join(', ')}, 0.12)`);
@@ -109,8 +109,8 @@ export function SkyPlane({
   const [pointer, setPointer] = useState<Pixel | null>(null);
   const [across, up] = sizeOf(pixels.shown);
   const [middleX, middleY] = [pixels.shape[1] / 2, pixels.shape[0] / 2];
-  // The arcsec of a pixel across and up, and the position on the sky of a place on the map,
-  // x to the right, which is west, and y up, north
+  // The size of a pixel of the map (arcsec), and the position on the sky of a place on the map. x
+  // is to the right, which is west, and y is up, which is north.
   const [stepX, stepY] = [width / across, width / up];
   const positionAt = (x: number, y: number): Position => [
     snap(origin[0] + (x - middleX) * stepX, [0, width]),
@@ -118,7 +118,7 @@ export function SkyPlane({
   ];
   const { handlers } = useMapGestures(canvas, pixels, {
     onHover: setPointer,
-    // Of a pixel of the map: the field can reach beyond it
+    // The field can reach beyond the map, where there is no pixel to pick
     onPick: onPick && (() => map && pointer && onPick(pointer)),
     onPlace: onCentre && ((x, y) => onCentre(positionAt(x, y))),
   });
@@ -169,8 +169,8 @@ export function SkyPlane({
   );
 }
 
-// The pixels of a map that a square field about its centre shows, so many arcsec wide: it
-// can start within one, or reach beyond the map. Without a map yet, a hundred.
+// The pixels of a map that the field shows. The edge of the field can be inside a pixel or outside
+// the map. Without a map, there are 100 pixels along each side.
 function fieldOf(map: SkyMap | undefined, width: number): MapPixels {
   const { nx, ny } = map ?? { nx: 100, ny: 100 };
   const [across, up] = map
@@ -180,7 +180,7 @@ function fieldOf(map: SkyMap | undefined, width: number): MapPixels {
   return { shape: [ny, nx], shown: [x0, x0 + across - 1, y0, y0 + up - 1], selection: null };
 }
 
-// The lines between the pixels of a field, over a square canvas
+// Draws the lines between the pixels on a square canvas
 function drawGrid(context: CanvasRenderingContext2D, { shown }: MapPixels, colour: string) {
   const size = context.canvas.width;
   const [x0, , y0] = shown;

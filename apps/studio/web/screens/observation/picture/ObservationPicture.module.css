@@ -1,8 +1,7 @@
 @layer screens {
-  /* The galaxy as the observation sees it and the galaxy itself, squares of
-     one size, as large as the width and the height leave them, over their
-     colour bars; then the spectrum of a pixel and the galaxy shown, one
-     under the other where the squares are small */
+  /* The two maps are squares of the same size, as large as the place allows, with their colour bars
+     under them. The spectrum and the choice of the galaxy are below. In a narrow picture they are
+     under each other. */
   .body {
     container-type: size;
     overflow: auto;

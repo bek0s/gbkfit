@@ -10,16 +10,16 @@ import { spectrumAt, type Spectra } from './useObservedSpectra';
 
 export interface SpectrumShown {
   values: (number | null)[];
-  // Of its channels, km/s
+  // The velocities of the channels (km/s)
   velocities: number[];
-  // What it is of, in words
+  // The text for the place of the spectrum, e.g. 'of pixel 3, 4'
   of: string | null;
-  // The pixel it is of, of a cube
+  // The pixel of the spectrum; null if the observation is not a cube
   pixel: Pixel | null;
 }
 
-// The spectrum of the pixel of a cube, of the position along a slit or of the region
-// that is picked, or, until one is, of the middle one: the last that was read
+// The spectrum of the picked pixel, position along a slit, or region. If none is picked, the middle
+// one is used. The last spectrum stays until the next one is read.
 export function useSpectrumShown({
   observed,
   pixel,
@@ -30,19 +30,19 @@ export function useSpectrumShown({
   inRegions,
 }: {
   observed: Evaluated | undefined;
-  // What was clicked: along a slit, its position is x
+  // The clicked pixel. For a slit, x is the index of the position.
   pixel: Pixel | null;
   cube: ObservedMap['cube'];
   kind: ObservedMap['kind'];
   spectra: Spectra | undefined;
-  // Of an observation along a slit, its spectra; null: it is not
+  // The spectra of a slit; null if the observation has no slit
   alongSlit: SlitSpectra | undefined | null;
   inRegions: InRegions | null;
 }): {
   spectrum: SpectrumShown | undefined;
-  // The pixel of the cube
+  // The pixel of the cube that the spectrum is of; null without a cube
   at: Pixel | null;
-  // The position along the slit, or the region
+  // The index of the position along the slit, or of the region
   place: number | null;
 } {
   const at = cube ? pixelOr(pixel, pixelsOf(cube)) : null;
@@ -85,10 +85,10 @@ export function useSpectrumShown({
 
 const middleOf = (n: number) => Math.floor((n - 1) / 2);
 
-// The pixel picked, or the middle one of a cube without it
+// The picked pixel, or the middle pixel if the cube does not have the picked one
 const pixelOr = (pixel: Pixel | null, [nx, ny]: number[]): Pixel =>
   pixel && pixel[0] < nx && pixel[1] < ny ? pixel : [middleOf(nx), middleOf(ny)];
 
-// The same of a place among n; null: there is none
+// The picked index, or the middle one of n if there is no such index; null if n is 0
 const placeOr = (place: number | undefined, n: number): number | null =>
   n === 0 ? null : place !== undefined && place < n ? place : middleOf(n);

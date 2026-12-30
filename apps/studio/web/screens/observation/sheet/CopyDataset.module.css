@@ -1,5 +1,5 @@
 @layer screens {
-  /* In the head of a section: what its rows are copied from */
+  /* The button in the head of a section that opens the menu of the datasets */
   .copy {
     display: inline-flex;
     align-items: center;

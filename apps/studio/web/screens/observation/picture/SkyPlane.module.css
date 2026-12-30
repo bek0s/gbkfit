@@ -1,6 +1,5 @@
 @layer screens {
-  /* Where it is empty, it is of the colour of the pixels without a value of
-     every map */
+  /* The background has the colour that pixels without a value have in all maps */
   .plane {
     position: relative;
     width: 100%;
@@ -19,7 +18,7 @@
     touch-action: none;
   }
 
-  /* The lines of a slit or of regions, on a halo */
+  /* The outline of a slit or of regions, with a halo */
   .outline,
   .halo {
     fill: none;

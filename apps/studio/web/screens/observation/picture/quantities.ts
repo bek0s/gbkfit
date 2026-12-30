@@ -1,4 +1,4 @@
-// What the maps of the picture of an observation show
+// The quantities that the maps of the picture can show
 export type SeenQuantity = 'intensity' | 'velocity' | 'dispersion';
 
 export const QUANTITIES: { value: SeenQuantity; label: string }[] = [

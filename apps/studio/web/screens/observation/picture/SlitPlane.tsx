@@ -10,9 +10,9 @@ import type { Pixel } from '@/shared/map/pixels';
 import type { Stretching } from '@/shared/map/stretch';
 import { InSlot } from '@/shared/ui/slots';
 
-// The spectra along a slit, drawn as the cuts of the page of a fit are: the offset
-// along the slit across, the velocity up. A click picks a position, whose spectrum
-// shows under it; what is under the pointer shows in the bar at the foot of the page.
+// The spectra along a slit, drawn in the same way as the cuts of a fit. The position along the slit
+// is the horizontal axis, and the velocity is the vertical axis. A click picks a position, whose
+// spectrum is then shown. The status bar shows the value under the pointer.
 export function SlitPlane({
   spectra,
   range,
@@ -25,7 +25,7 @@ export function SlitPlane({
   range: [number, number] | null;
   colours: Stretching;
   about: ReactNode;
-  // The position picked, by its place along the slit
+  // The index of the picked position along the slit
   picked: number | null;
   onPick: (position: number) => void;
 }) {

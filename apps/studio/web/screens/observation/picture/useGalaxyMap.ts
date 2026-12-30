@@ -9,20 +9,19 @@ import type { SkyMap } from './skyMap';
 import type { DrawnGalaxy, Offset } from './useGalaxyShown';
 import type { Sampled } from './useSampled';
 
-// The pixels across the map
+// The number of pixels along each side of the map
 const SIZE = 200;
 
-// Those of the maps of the server
+// The names of the quantities on the server
 const QUANTITY_OF: Record<SeenQuantity, GalaxyQuantity> = {
   intensity: 'surface_brightness',
   velocity: 'velocity',
   dispersion: 'dispersion',
 };
 
-// The map of a quantity of the galaxy before the observation, over the same field
-// as the observation: the last that was drawn. The test galaxy is moved itself; for
-// a galaxy of the project that is moved, which stays where its parameters place it,
-// the field is moved the other way.
+// The last map of a quantity of the galaxy before the observation, over the same field as the
+// observation. A drag of the test galaxy changes its own position. A galaxy of the project stays
+// where its parameters place it, and the field is moved in the opposite direction instead.
 export function useGalaxyMap({
   project,
   galaxy,
@@ -32,10 +31,10 @@ export function useGalaxyMap({
   quantity,
 }: {
   project: string;
-  // null: none is drawn
+  // null if no galaxy is drawn
   galaxy: DrawnGalaxy | null;
   field: Sampled['field'];
-  // Of the field as shown (arcsec)
+  // The width of the field that is shown (arcsec)
   width: number;
   moved: Offset;
   quantity: SeenQuantity;

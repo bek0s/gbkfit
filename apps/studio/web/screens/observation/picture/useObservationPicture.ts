@@ -8,8 +8,8 @@ import { useSampled, type SampledObservation } from './useSampled';
 
 export type DrawnObservation = ReturnType<typeof useObservationPicture>;
 
-// What the picture of an observation is of: where the observation measures, the galaxy that
-// is shown, and this as the observation sees it
+// The state of the picture of an observation: the sampling, the galaxy that is shown, and the
+// galaxy as the observation sees it
 export function useObservationPicture({
   project,
   options,
@@ -17,9 +17,9 @@ export function useObservationPicture({
   measured,
 }: {
   project: string;
-  // As edited; undefined: not read
+  // The options in the editor; undefined until they are read
   options: Options | undefined;
-  // Whether none of its problems is an error; null: not known yet
+  // Whether the observation has no error; null while this is not known
   canDraw: boolean | null;
   measured: SampledObservation;
 }) {
@@ -41,21 +41,21 @@ export function useObservationPicture({
   return {
     options,
     sampled,
-    // Whether where it measures is not known yet at all
+    // Whether the sampling was not known yet at any time
     isReading,
     shown,
     observed,
-    // Whether the mock data have the noise of the observation, and whether that is asked for
+    // Whether the picture has the noise of the observation, and whether the user wants the noise
     isNoisy,
     showNoise,
     setShowNoise,
-    // As last known; undefined: not yet
+    // The last known `canDraw`; undefined if it was never known
     couldDraw,
-    // Whether the picture is not of the observation as it is, since this has an error or
-    // could not be drawn
+    // Whether the picture is out of date, because the observation has an error or could not be
+    // drawn
     isWrong,
-    // What is said of the observation and the galaxy, if it is of them as they are: where
-    // the galaxy is, and what the library notes as it draws them
+    // The placement of the galaxy, and the warnings of the library about the drawing. They are left
+    // out if the drawing is out of date.
     placement: isCurrent ? last.placement : undefined,
     notes: isCurrent ? last.problems : [],
   };

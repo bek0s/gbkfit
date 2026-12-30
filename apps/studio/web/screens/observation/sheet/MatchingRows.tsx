@@ -6,7 +6,7 @@ import { unitText } from '@/shared/lib/units';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 
-// The offsets of its frame that a fit can fit, an option of two switches
+// The option `offsets` has a switch for each offset that a fit can find
 const OFFSETS = [
   {
     key: 'position',
@@ -20,15 +20,15 @@ const OFFSETS = [
   },
 ];
 
-// How the model of an observation is matched to the data that a fit pairs it with. Its
-// unit is said while the rows are folded.
+// The rows that say how the model is matched to the data of a fit. The unit is shown while the rows
+// are folded.
 export function MatchingRows({
   options,
   member,
   onChange,
 }: {
   options: Options;
-  // The schema of its kind
+  // The schema of the kind of the observation
   member: Schema;
   onChange: (options: Options) => void;
 }) {

@@ -1,13 +1,8 @@
-// The screen of an observation of the project: how an instrument sees the
-// galaxies, on a sampling of its own (the data a fit pairs it with have
-// theirs), or on that of those data, if it gives none: its picture is then
-// on that of the first dataset a fit pairs it with. Its sheet sets it (see
-// Sheet: its kind first, which decides the rest; its sampling; its
-// instrument; its light and noise), and its picture shows a galaxy as it
-// sees it beside the galaxy itself (see ObservationPicture). The
-// problems the library finds in it, alone, and what it notes as it
-// makes the picture are at their rows, and counted in the bar. Its
-// options are edited as a whole, and saved or reverted (see useEditedPiece).
+// The screen of an observation, which says how an instrument sees the galaxies. The sheet has the
+// kind, which decides the other options, then the sampling, the instrument, the light and the
+// noise. The picture shows a galaxy as the observation sees it, beside the galaxy itself (see
+// ObservationPicture). An observation can take its sampling from data. The picture then uses the
+// first dataset that a fit pairs with the observation.
 import { useMemo, useState } from 'react';
 import {
   hasOption,
@@ -49,7 +44,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const { options, set, defs, pieces } = edited;
   const copied = useCopyFromDataset(project, edited);
 
-  // The parts of its instrument that are hidden in the picture, not saved
+  // The parts of the instrument that are hidden in the picture. They are not saved.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const hide = (key: string) =>
     setHidden((now) =>
@@ -71,8 +66,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const member = options ? memberOf(defs, 'observation', options.type) : undefined;
   const title = (family: string, type: unknown) =>
     type === undefined ? '—' : titleOf(defs, family, String(type));
-  // A quantity of an observation with channels starts in their unit: e.g. the width of its
-  // LSF in km/s
+  // A new quantity starts in the unit of the channels, e.g. the width of the LSF in km/s
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;
   const datasets = pieces.datasets ?? [];
   return (
@@ -160,8 +154,8 @@ export function ObservationScreen({ name }: { name: string }) {
   );
 }
 
-// An observation as its picture draws it: without the parts of its instrument that are
-// hidden; without a PSF, without its unit too, of light per beam, which needs one
+// The options of an observation without the hidden parts of its instrument, for the picture. If the
+// PSF is hidden, the unit is left out too, because a unit per beam needs a PSF.
 function withoutParts(options: Options, hidden: ReadonlySet<string>): Options {
   if (hidden.size === 0) return options;
   const kept = Object.entries(objectAt(options, 'instrument')).filter(([key]) => !hidden.has(key));
@@ -169,8 +163,7 @@ function withoutParts(options: Options, hidden: ReadonlySet<string>): Options {
   return hidden.has('psf') ? withKey(next, 'unit', undefined) : next;
 }
 
-// The unit of the channels of an observation, as its schema gives it
-// (that of the width of the channels of a spectral axis), if any
+// The unit of the width of the channels in the schema of an observation; null if there is none
 function unitOfChannels(defs: Defs | undefined): string | null {
   const step = defs
     ? propertiesOf(resolveRef({ $ref: '#/$defs/SpectralAxis' }, defs)).step

@@ -13,13 +13,13 @@ import { hasError } from '@/shared/lib/problems';
 import { KMS } from '@/shared/lib/units';
 import { lsfText, psfText } from './sheet/widthText';
 
-// An observation as its screen edits it: its options, which are saved as a whole, the pieces
-// that it names, what the library says of it alone, and where it measures
+// The state of the screen of an observation: the options, the pieces that they name, the
+// description by the library, and the sampling
 export function useObservationDraft(project: string, name: string) {
   const edited = useEditedPiece(project, 'observations', name);
   const { options, pieces } = edited;
 
-  // Its PSF, LSF and noise, of the project or given in place
+  // The PSF, the LSF and the noise, from a piece or from the options of the observation
   const named = (folder: string, value: unknown) =>
     typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
   const instrument = options ? objectAt(options, 'instrument') : {};
@@ -31,8 +31,8 @@ export function useObservationDraft(project: string, name: string) {
   const alone = options ? { project, content: options } : null;
   const described = useObservationDescription(alone);
 
-  // Of one that takes its sampling from the data of a fit: the first dataset that a fit pairs
-  // it with, and the observation on the sampling of it
+  // An observation can take its sampling from data. `pair` is then the first dataset that a fit
+  // pairs with it, and `sampled` has the options with the sampling of this dataset.
   const pairs = useProject(project).data?.pairs;
   const fromData = described.data?.from_data ?? [];
   const pair = (fromData.length > 0 && pairs?.find((each) => each.observation === name)) || null;
@@ -49,7 +49,8 @@ export function useObservationDraft(project: string, name: string) {
   const { data: { sampling } = {}, isPlaceholderData: isOld } = pair ? ofPair : described;
   const isReadingData = pair !== null && givenByData.isPending;
 
-  // Its LSF is drawn on its channels, which widths in channels and Hanning smoothing are of
+  // The LSF is drawn for these channels, because widths in pixels and a Hanning smoothing depend on
+  // them
   const channel = sampling?.channels ? Math.abs(sampling.channels.width) : null;
   const lsf = useLsfDrawing(
     lsfOptions
@@ -69,33 +70,34 @@ export function useObservationDraft(project: string, name: string) {
   return {
     edited,
     instrument,
-    // The pieces it names, as read
+    // The options of the pieces that the observation names (see readOf)
     psfOptions: readOf(psfPiece),
     lsfOptions: readOf(lsfPiece),
     noiseOptions: readOf(noisePiece),
-    // The problems that the library finds in it, alone
+    // The problems of the observation without a dataset
     problems: described.problems,
-    // Its options that the data give, and the dataset of a fit that it is then drawn on
+    // The names of the options that come from data, and the pair of the observation with a dataset
     fromData,
     pair,
-    // Its options on the sampling of that dataset, or as they are
+    // The options with the sampling of the dataset, or unchanged without a pair
     sampled,
-    // Where it measures, as the library said last
+    // The last known sampling, and the observation that it was asked for
     measured: { asked: paired ?? alone, sampling, isOld },
-    // Its PSF and LSF as drawn, if they are known, and their widths in words
+    // The PSF and the LSF for the picture, null if they are not known, and the texts for their
+    // widths
     psf,
     lsf: drawnLsf && { values: drawnLsf.values, step: drawnLsf.channel_width },
     widths: {
       psf: psfText(psf, sampling?.field?.pixel_scale[0] ?? null),
       lsf: drawnLsf && lsfText(drawnLsf.fwhm, channel),
     },
-    // Whether it can be drawn: none of its problems is an error, and it has a sampling; null
-    // while the problems of the options as they are come, or the sampling of its data
+    // Whether the observation can be drawn, i.e. it has no error and has a sampling. null while the
+    // problems of the newest options or the sampling of the data are not known.
     canDraw:
       !described.isCurrent || isReadingData
         ? null
         : !hasError(described.problems) && (fromData.length === 0 || onData !== undefined),
-    // Why one that takes its sampling from the data has none to be drawn on
+    // Why there is no sampling, if the observation takes it from data
     unsampled:
       fromData.length === 0 || onData || isReadingData
         ? null
@@ -105,8 +107,8 @@ export function useObservationDraft(project: string, name: string) {
   };
 }
 
-// The options of a piece that an observation names: undefined while it is read, null if it
-// cannot be (not in the project, or unreadable: the problems of the observation say why)
+// The options of a piece that an observation names. They are undefined while the piece is read, and
+// null if it does not exist or cannot be read. The problems of the observation then say why.
 function readOf(query: { data?: Piece; isLoading: boolean }): Options | null | undefined {
   return query.isLoading ? undefined : (query.data?.content ?? null);
 }

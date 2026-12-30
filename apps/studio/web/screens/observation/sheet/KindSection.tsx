@@ -8,8 +8,8 @@ import { PlainSection } from '@/shared/ui/sheet/PlainSection';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 
-// The kind of an observation, a menu of all with what each is in a line, which
-// decides the options it has
+// The section with the kind of the observation, which decides the options that the observation has.
+// The menu has a line of text about each kind.
 export function KindSection({
   options,
   member,

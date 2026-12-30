@@ -3,9 +3,8 @@ import { slitOutline } from '@/entities/observation/slit';
 import { skyOf, type SkyFrame } from '@/shared/lib/sky';
 import type { Sampled } from './useSampled';
 
-// The lines of where an observation measures, as paths about the centre of its
-// field: over the map of the galaxy, those of a slit or of the regions; over the map
-// of the regions, theirs
+// The outlines of a slit or of regions, as paths relative to the centre of the field. `galaxy` is
+// for the map of the galaxy, and `regions` is for the observed map of the regions.
 export interface Outlines {
   galaxy?: string;
   regions?: string;
@@ -14,7 +13,7 @@ export interface Outlines {
 export function outlinesOf(
   isSlit: boolean,
   { slit, inRegions, field }: Sampled,
-  // Of the map of the regions
+  // The pixels of the map of the regions on the sky
   frame: SkyFrame | undefined,
 ): Outlines {
   if (isSlit) return { galaxy: slit ? slitOutline(slit) : '' };
@@ -30,6 +29,6 @@ export function outlinesOf(
   };
 }
 
-// The lines of one of the regions, over their map
+// The outline of one region, for the map of the regions
 export const outlineOfRegion = (region: number, inRegions: InRegions, frame: SkyFrame): string =>
   regionLines(inRegions, region, placeInPicture(inRegions.pixels, frame));

@@ -4,22 +4,22 @@ import type { InRegions } from '@/entities/observation/regions';
 import type { ObservationDraft, Sampling } from '@/shared/api/contract';
 import { useLast } from '@/shared/lib/useLast';
 
-// An observation, on the sampling of its data if it takes it from them, and what it
-// samples
+// An observation and its sampling. The sampling comes from a dataset if the observation takes it
+// from data.
 export interface SampledObservation {
-  // null: not read yet
+  // null until the observation is read
   asked: ObservationDraft | null;
-  // As the library said last; undefined: not yet
+  // The last known sampling; undefined if it was never known
   sampling: Sampling | undefined;
-  // Whether it is of the observation before, while the library describes this one
+  // Whether the sampling is still that of the options before
   isOld: boolean;
 }
 
-// Where an observation measures, as its picture needs it. It is as last known
-// while the observation has a problem, so that the picture keeps its field.
+// The sampling of an observation for its picture. While the observation has a problem, this is the
+// last known sampling, so that the picture keeps its field.
 export interface Sampled {
-  // That of the picture: of its data, or a square about its slit, as wide as this
-  // is long, which has no pixels
+  // The field of the picture (arcsec). For a slit, it is a square around the slit that is as wide
+  // as the slit is long, and has no pixels.
   field: { centre: number[]; size: number[]; pixels: number[] | null } | null;
   slit: Sampling['slit'];
   inRegions: InRegions | null;
@@ -28,7 +28,7 @@ export interface Sampled {
 
 export function useSampled({ asked, sampling, isOld }: SampledObservation): {
   sampled: Sampled;
-  // Whether it is not known yet at all
+  // Whether the sampling was not known yet at any time
   isReading: boolean;
 } {
   const isInRegions = sampling?.nregions != null;

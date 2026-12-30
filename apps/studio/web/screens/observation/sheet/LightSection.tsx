@@ -18,8 +18,8 @@ const NOISE: PartKind = {
   none: 'No mock data',
 };
 
-// What an observation sees of the light, and the noise of its mock data; and, shown as
-// asked, how its model is matched to data, and how accurately and fast it is made
+// The section with the tracer of the light and the noise of mock data. The options for matching the
+// model to data, and for accuracy and speed, are folded.
 export function LightSection({
   options,
   member,
@@ -27,9 +27,9 @@ export function LightSection({
   onChange,
 }: {
   options: Options;
-  // The schema of its kind
+  // The schema of the kind of the observation
   member: Schema;
-  // The options of the shared noise model it names (see PartRows)
+  // The options of the shared noise model that the observation names (see PartRows)
   noise: Options | null | undefined;
   onChange: (options: Options) => void;
 }) {

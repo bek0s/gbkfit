@@ -1,7 +1,7 @@
-// A part of an observation that can be a piece of the project, shared by name: those
-// of its instrument, and its noise. A part is none, or its own, of a type and of a
-// form of it, with a row for each of its options, or a shared one, whose options are
-// shown as they are there: it is opened, or made its own, to change them.
+// A part of an observation that can be shared, i.e. a part of its instrument or its noise. The part
+// can be absent. It can have options of its own, with a row for each option. It can also be the
+// name of a piece of the project. The options of the piece are then shown and cannot be changed
+// here. The user can open the piece, or copy its options into the observation.
 import { retyped } from '@/entities/library/newItems';
 import { formsOf, optionTitle, propertiesOf, typesOf } from '@/entities/library/schema';
 import { openPiece } from '@/entities/location/pageLocation';
@@ -19,21 +19,21 @@ import { Row, RowActions } from '@/shared/ui/sheet/Row';
 import { Note } from '@/shared/ui/state/Note';
 
 export interface PartKind {
-  // Its option, and the family of its options in the library's schema
+  // The name of its option, which is also the name of the family in the library's schema
   key: string;
   title: string;
-  // What it is in a sentence
+  // The name of the part in a sentence
   what: string;
-  // The folder of the shared ones; null: they are not shared
+  // The folder of the pieces; null if the part cannot be shared
   folder: string | null;
-  // What an observation without it has
+  // The description of an observation without the part
   none: string;
-  // Whether it is to be said that there is none
+  // Whether the absence of the part must be given as null
   isNeeded?: boolean;
 }
 
-// What a part is, a menu: none, its own of a type, a shared one, or the beam of a
-// dataset, for a PSF
+// The menu that chooses a part: none, a type with options of its own, a shared piece, or, for a
+// PSF, the beam of a dataset
 export function PartPick({
   part,
   value,
@@ -94,8 +94,8 @@ export function PartPick({
   );
 }
 
-// The options of a part: its own, or those of the shared one, with what opens it and
-// what makes it its own
+// The rows with the options of a part. A shared part also has a button that opens the piece, and a
+// button that copies its options into the observation.
 export function PartRows({
   part,
   path,
@@ -106,7 +106,7 @@ export function PartRows({
   part: PartKind;
   path: (string | number)[];
   value: unknown;
-  // Those of the shared one; undefined while they are read, null if they cannot be
+  // The options of the shared piece; undefined while they are read, null if they cannot be read
   shared: Options | null | undefined;
   onChange: (value: unknown) => void;
 }) {
@@ -135,8 +135,8 @@ export function PartRows({
   );
 }
 
-// The options of a shared part as they are there, only read. Why they cannot be read
-// is a problem of the part, not said here.
+// The options of a shared piece, which cannot be changed here. If they cannot be read, the reason
+// is a problem of the part, and nothing is shown here.
 function SharedRows({
   family,
   name,

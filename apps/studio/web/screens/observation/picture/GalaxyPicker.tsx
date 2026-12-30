@@ -45,8 +45,8 @@ const KNOBS: Knob[] = [
   },
 ];
 
-// The galaxy of the picture: the test galaxy, with its knobs, or one of the project,
-// with what the picture takes of it
+// The section that chooses the galaxy of the picture. The test galaxy has a row for each knob. A
+// galaxy of the project has rows for its position and its velocity, which cannot be changed here.
 export function GalaxyPicker({
   project,
   shown,
@@ -61,9 +61,9 @@ export function GalaxyPicker({
   // The galaxies of the project
   galaxies: string[];
   fieldWidth: number | null;
-  // Whether the observation sees velocities: an image does not
+  // Whether the observation sees velocities. An image does not.
   hasVelocities: boolean;
-  // Where its parameters place it, in the picture as it is
+  // The placement of the galaxy in the present picture
   placement: Placement | null | undefined;
   onOpen: (name: string) => void;
 }) {
@@ -152,8 +152,8 @@ const KnobRow = ({
   />
 );
 
-// What the picture takes of a galaxy of the project: what gives the values of its
-// parameters, null for their defaults, and where they place it
+// The rows of a galaxy of the project: the file that has the values of its parameters, its centre
+// and its velocity. `params` is null if the parameters have their defaults.
 function GalaxyFacts({
   params,
   placement,
