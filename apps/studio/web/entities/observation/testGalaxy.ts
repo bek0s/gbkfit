@@ -5,7 +5,9 @@
 // The user can change four numbers: its inclination, position angle, size (the scale length of its
 // light) and rotation speed. The galaxy is at the centre of the field of the observation, and its
 // systemic velocity is at the centre of the channels (see the server's /observations/sampling).
+import { memberOf, type Defs } from '@/entities/library/schema';
 import { isObject, type Options } from '@/shared/lib/options';
+import { familyTypesOf } from './kinds';
 
 export interface TestKnobs {
   inclination: number;
@@ -87,13 +89,14 @@ export function testGalaxy(
   return { options, properties };
 }
 
-// Whether an observation sees the light of lines. Its tracer decides. Without a tracer every
-// observation with channels sees lines. Channels alone do not decide it, because the velocities of
-// stars are measured in their continuum.
-export function seesLines(options: Options): boolean {
+// Whether an observation sees the light of lines. Its tracer decides. Without a tracer, it has the
+// first of the tracers that its type can have. Channels alone do not decide it, because the
+// velocities of stars are measured in their continuum.
+export function seesLines(options: Options, defs: Defs | undefined): boolean {
   const { tracer } = options;
-  const type = isObject(tracer) ? tracer.type : tracer;
-  return typeof type === 'string' ? type === 'lines' : options.type !== 'pixel_brightness';
+  const given = isObject(tracer) ? tracer.type : tracer;
+  const taken = familyTypesOf(memberOf(defs, 'observation', options.type), 'tracer', defs);
+  return (given ?? taken?.[0] ?? 'lines') === 'lines';
 }
 
 // A size rounded to 2 significant digits

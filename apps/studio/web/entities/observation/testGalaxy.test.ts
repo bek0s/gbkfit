@@ -2,10 +2,27 @@ import { expect, test } from 'vitest';
 import { seesLines, testGalaxy } from './testGalaxy';
 
 test('the test galaxy has the light that the observation sees', () => {
-  expect(seesLines({ type: 'pixel_spectra' })).toBe(true);
-  expect(seesLines({ type: 'pixel_moments', tracer: { type: 'losvd' } })).toBe(false);
-  expect(seesLines({ type: 'pixel_brightness' })).toBe(false);
-  expect(seesLines({ type: 'pixel_brightness', tracer: { type: 'lines' } })).toBe(true);
+  const observation = (type: string, tracers: string[]) => ({
+    properties: {
+      type: { const: type },
+      tracer: { anyOf: tracers.map((tracer) => ({ $ref: `#/$defs/tracer.${tracer}` })) },
+    },
+  });
+  const tracer = (type: string) => ({ properties: { type: { const: type } } });
+  const defs = {
+    observation: {
+      oneOf: [{ $ref: '#/$defs/observation.cube' }, { $ref: '#/$defs/observation.image' }],
+    },
+    'observation.cube': observation('pixel_spectra', ['lines', 'losvd']),
+    'observation.image': observation('pixel_brightness', ['continuum', 'lines']),
+    'tracer.lines': tracer('lines'),
+    'tracer.losvd': tracer('losvd'),
+    'tracer.continuum': tracer('continuum'),
+  };
+  expect(seesLines({ type: 'pixel_spectra' }, defs)).toBe(true);
+  expect(seesLines({ type: 'pixel_spectra', tracer: { type: 'losvd' } }, defs)).toBe(false);
+  expect(seesLines({ type: 'pixel_brightness' }, defs)).toBe(false);
+  expect(seesLines({ type: 'pixel_brightness', tracer: 'lines' }, defs)).toBe(true);
 });
 
 test('the test galaxy is placed where it is asked to be', () => {

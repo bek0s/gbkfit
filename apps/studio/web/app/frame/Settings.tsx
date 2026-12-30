@@ -212,12 +212,14 @@ function Maps() {
   );
 }
 
-// The choice of the device that renders the pictures. If none is chosen, it is the first graphics
-// card, if there is one. If the chosen card is gone, it is the processor. The server does the same.
+// The choice of the device that renders the pictures. If none is chosen, it is the default of the
+// server. If the chosen card is gone, it is the processor. The server does the same.
 function Hardware() {
   const devices = useDevices().data ?? [];
   const driver = usePreference<Options | null>('pictures', isDriver, null);
-  const chosen = driver ? (deviceOf(devices, driver) ?? devices[0]) : (devices[1] ?? devices[0]);
+  const chosen = driver
+    ? (deviceOf(devices, driver) ?? devices[0])
+    : devices.find((device) => device.is_default);
   return (
     <Setting name="Previews" help="A fit has its own, beside Run">
       <Select

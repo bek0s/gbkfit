@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDefs } from '@/entities/library/queries';
 import { seesLines } from '@/entities/observation/testGalaxy';
 import type { Options } from '@/shared/lib/options';
 import { useLast } from '@/shared/lib/useLast';
@@ -24,7 +25,7 @@ export function useObservationPicture({
   measured: SampledObservation;
 }) {
   const { sampled, isReading } = useSampled(measured);
-  const shown = useGalaxyShown(project, sampled, seesLines(options ?? {}));
+  const shown = useGalaxyShown(project, sampled, seesLines(options ?? {}, useDefs()));
   const [showNoise, setShowNoise] = useState(true);
   const isNoisy = options?.noise != null && showNoise;
   const couldDraw = useLast(canDraw ?? undefined);
