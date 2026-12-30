@@ -160,6 +160,16 @@ gmodel_output(const GridArgs<T>& g, const FieldsArgs<T>& f)
             : Output::Light;
 }
 
+// Call fn with flag as its template argument
+template<typename F> void
+with_flag(bool flag, F&& fn)
+{
+    if (flag)
+        fn.template operator()<true>();
+    else
+        fn.template operator()<false>();
+}
+
 // Call fn with the output of the kernel of a component on a grid, with
 // fields or not (see gmodel_output), as its template argument: for the
 // drivers, which launch the kernel of that output

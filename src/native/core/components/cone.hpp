@@ -29,9 +29,12 @@ struct ConePoint
     // distance from the apex
     int rnidx = 0;
     T rn = 0;
-    // Its position, its azimuth around the axis, and its height, the
-    // distance from the mid-surface of the walls (see SmconeVoxel::height)
-    T x = 0, y = 0, z = 0, theta = 0, h = 0;
+    // Its position, and its height, the distance from the mid-surface of
+    // the walls (see SmconeVoxel::height)
+    T x = 0, y = 0, z = 0, h = 0;
+    // The position and the azimuth around the axis that the traits take
+    // (see DiskPoint)
+    T xt = 0, yt = 0, theta = 0;
 };
 
 // The evaluation of the voxel (x, y, z) of a smooth cone, one piece of the
@@ -140,7 +143,11 @@ struct SmconeVoxel
         p.z = zn + t * cos_incl;
         p.rn = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
         p.rnidx = ring_index(p.rn, a.nrnodes, a.rnodes);
-        p.theta = std::atan2(p.y, p.x);
+        p.xt = p.x;
+        p.yt = p.y;
+        if (a.theta0)
+            transform_theta0(p.xt, p.yt, a.theta0[0] * DEG_TO_RAD<T>);
+        p.theta = std::atan2(p.yt, p.xt);
         p.h = height(t);
         return p;
     }
@@ -186,7 +193,7 @@ struct SmconeVoxel
         // and the systemic velocity
         T vvalue = gmodel_traits_sum<vp_trait<T>, vh_trait<T>>(
                 a.vpt, a.vht, p.rnidx, a.rnodes, a.nrnodes,
-                p.x, p.y, p.rn, p.theta, p.h,
+                p.xt, p.yt, p.rn, p.theta, p.h,
                 [&](int i, T value) {
                     return vp_cone_project(
                             value, a.vpt_directions[i], p.x, p.y, p.z, p.rn,
@@ -198,14 +205,17 @@ struct SmconeVoxel
         T vvec[3] = {0, 0, 0};
         if (g.vvec_cmp) {
             gmodel_cone_velocity(
-                    vvec, a, p.rnidx, p.x, p.y, p.z, p.rn, p.theta, p.h);
+                    vvec, a, p.rnidx, p.xt, p.yt, p.z, p.rn, p.theta, p.h);
+            if (a.theta0)
+                transform_theta0_inverse(
+                        vvec[0], vvec[1], a.theta0[0] * DEG_TO_RAD<T>);
             gmodel_vector_to_grid(vvec, posa, incl, g);
         }
 
         // Dispersion traits (positive, as that of a disk)
         const T dvalue = std::abs(gmodel_traits_sum<dp_trait<T>, dh_trait<T>>(
                 a.dpt, a.dht, p.rnidx, a.rnodes, a.nrnodes,
-                p.x, p.y, p.rn, p.theta, p.h, Unprojected{}));
+                p.xt, p.yt, p.rn, p.theta, p.h, Unprojected{}));
 
         // The opacity in front of the light, and the light that it lets
         // through (that of the image, or of the first line)
@@ -227,7 +237,7 @@ struct SmconeVoxel
             fields.add(rvalue, vvalue, dvalue, T(z));
             if (a.opt.uids) {
                 gmodel_line_opacity_fields_write(
-                        idx, rvalue, p.rnidx, p.x, p.y, p.rn, p.theta,
+                        idx, rvalue, p.rnidx, p.xt, p.yt, p.rn, p.theta,
                         a, g, f);
             }
         }

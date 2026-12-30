@@ -32,6 +32,7 @@ struct ConeArrays
     Values posa;
     Values incl;
     Values wall;
+    Values theta0;
     Traits rpt;
     Traits rht;
     Traits vpt;
@@ -75,7 +76,8 @@ struct ConeArrays
                 "vsys needs one value");
         require(xpos.shape(0) == 1 && ypos.shape(0) == 1
                 && posa.shape(0) == 1 && incl.shape(0) == 1
-                && wall.shape(0) == 1,
+                && wall.shape(0) == 1
+                && (!theta0.is_valid() || theta0.shape(0) == 1),
                 "the geometry of a cone needs one value of each parameter");
         a.vsys = data(vsys);
         a.xpos = xpos.data();
@@ -83,6 +85,7 @@ struct ConeArrays
         a.posa = posa.data();
         a.incl = incl.data();
         a.wall = wall.data();
+        a.theta0 = data(theta0);
 
         require(rpt.has_value() && rht.has_value(),
                 "a cone needs density traits and density height traits");
@@ -108,8 +111,8 @@ struct ConeArrays
         nb::class_<ConeArrays>(m, ("Cone" + suffix).c_str())
                 .def(nb::init<
                                 bool, bool, Values, Values, Values, Values,
-                                Values, Values, Values, Traits, Traits,
-                                Traits, Traits, Traits, Traits, Traits,
+                                Values, Values, Values, Values, Traits,
+                                Traits, Traits, Traits, Traits, Traits, Traits,
                                 Traits, Ints, Ints>(),
                         nb::arg("positive"), nb::arg("negative"),
                         nb::arg("rnodes").noconvert(),
@@ -119,6 +122,7 @@ struct ConeArrays
                         nb::arg("posa").noconvert(),
                         nb::arg("incl").noconvert(),
                         nb::arg("wall").noconvert(),
+                        nb::arg("theta0").noconvert().none() = nb::none(),
                         nb::arg("rpt").none() = nb::none(),
                         nb::arg("rht").none() = nb::none(),
                         nb::arg("vpt").none() = nb::none(),

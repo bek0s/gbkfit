@@ -292,23 +292,34 @@ gmodel_spheroid_jeans_kinematics(
 // theta, times their height traits of |z| (cylinders), and its dispersion
 // traits of the spherical radius r and theta, on spheres, with their
 // velocity ellipsoid aligned with them; and the mean velocity as a vector
-// of its frame, if wanted (vector)
-template<typename T> constexpr void
+// of its frame, if wanted (vector). Turned: whether it has theta0 (see
+// gmodel_smspheroid_evaluate_voxel).
+template<bool Turned, typename T> constexpr void
 gmodel_spheroid_traits_kinematics(
         T x, T y, T z, T R, T theta, T incl, const SpheroidArgs<T>& a,
         T& velocity, T& dispersion, T* vector)
 {
     const int rnidx = ring_index(R, a.nrnodes, a.rnodes);
-    if (vector)
+    // The position and the azimuth that the traits take (see DiskPoint)
+    T xt = x, yt = y, thetat = theta;
+    if constexpr (Turned) {
+        transform_theta0(xt, yt, a.theta0[0] * DEG_TO_RAD<T>);
+        thetat = std::atan2(yt, xt);
+    }
+    if (vector) {
         gmodel_disk_velocity(
                 vector, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
-                a.nrnodes, x, y, R, theta, z, z, incl);
+                a.nrnodes, xt, yt, R, thetat, z, z, incl);
+        if constexpr (Turned)
+            transform_theta0_inverse(
+                    vector[0], vector[1], a.theta0[0] * DEG_TO_RAD<T>);
+    }
 
     // Velocity traits: their speeds, projected on the line of sight, and
     // the systemic velocity
     velocity = a.vsys[0] + gmodel_traits_sum<vp_trait<T>, vh_trait<T>>(
             a.vpt, a.vht, rnidx, a.rnodes, a.nrnodes,
-            x, y, R, theta, z,
+            xt, yt, R, thetat, z,
             [&](int i, T value) {
                 return vp_disk_project(
                         value, a.vpt_directions[i], R, theta, z, incl);
@@ -329,7 +340,7 @@ gmodel_spheroid_traits_kinematics(
                                       : DPT_DIRECTION_ISO] += value;
             },
             a.dpt, a.dht, rsidx, a.rnodes, a.nrnodes,
-            r * std::cos(theta), r * std::sin(theta), r, theta, T{0},
+            r * std::cos(thetat), r * std::sin(thetat), r, thetat, T{0},
             Unprojected{});
     const T iso = sums[DPT_DIRECTION_ISO];
     // (the polar angle from the axis; at the centre, as at the midplane)
@@ -349,7 +360,7 @@ gmodel_spheroid_traits_kinematics(
 // inclination incl (radians), of its kinematics (see
 // gmodel_spheroid_moves), and the mean velocity as a vector of its frame,
 // if wanted (vector)
-template<typename T> constexpr void
+template<bool Turned, typename T> constexpr void
 gmodel_spheroid_kinematics(
         T x, T y, T z, T incl, const SpheroidArgs<T>& a,
         T& velocity, T& dispersion, T* vector)
@@ -360,7 +371,7 @@ gmodel_spheroid_kinematics(
         gmodel_spheroid_jeans_kinematics(
                 R, theta, z, incl, a, velocity, dispersion, vector);
     else
-        gmodel_spheroid_traits_kinematics(
+        gmodel_spheroid_traits_kinematics<Turned>(
                 x, y, z, R, theta, incl, a, velocity, dispersion, vector);
 }
 
@@ -393,8 +404,10 @@ gmodel_spheroid_light_write(
 // a warp keeps them to add up in order. Only this voxel writes to its
 // other outputs. Out is what it writes (see Output; its line opacity, if
 // a.opt has traits, of the spherical radius and the azimuth, on spheres,
-// as its dispersion traits; at the centre of the voxel).
-template<Output Out, typename T, typename LightT>
+// as its dispersion traits; at the centre of the voxel), and Turned
+// whether it has theta0 (see SpheroidArgs), whose code only the kernels of
+// turned spheroids have.
+template<Output Out, bool Turned, typename T, typename LightT>
 constexpr void
 gmodel_smspheroid_evaluate_voxel(
         int x, int y, int z, const SpheroidArgs<T>& a, const GridArgs<T>& g,
@@ -445,7 +458,7 @@ gmodel_smspheroid_evaluate_voxel(
             if (moves && density)
             {
                 T v, s, vs[3];
-                gmodel_spheroid_kinematics(
+                gmodel_spheroid_kinematics<Turned>(
                         xs, ys, zs, incl, a, v, s, vector ? vs : nullptr);
                 const T dv = v - vref;
                 sum_v += density * dv;
@@ -471,7 +484,7 @@ gmodel_smspheroid_evaluate_voxel(
     {
         rvalue = gmodel_spheroid_density(xn, yn, zn, a);
         if (moves && rvalue)
-            gmodel_spheroid_kinematics(
+            gmodel_spheroid_kinematics<Turned>(
                     xn, yn, zn, incl, a, vvalue, dvalue, vector);
     }
     if (!rvalue)
@@ -494,6 +507,8 @@ gmodel_smspheroid_evaluate_voxel(
             x, y, z, rvalue, orvalue, vvalue, vvec, dvalue,
             dimmed ? &opacity : nullptr, g, f, light);
     if (Out == Output::Fields && a.opt.uids) {
+        if constexpr (Turned)
+            transform_theta0(xn, yn, a.theta0[0] * DEG_TO_RAD<T>);
         const T theta = std::atan2(yn, xn);
         gmodel_line_opacity_fields_write(
                 index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]),

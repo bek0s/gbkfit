@@ -77,7 +77,7 @@ struct VoxelFields
 // (see LightAdd), dimmed by the opacity in front of it, its maps, its
 // fields to fields (see VoxelFields), and of a thick disk, its line
 // opacity
-template<Output Out, bool FullKinematics, typename T, typename LightT>
+template<Output Out, bool RareTerms, typename T, typename LightT>
 constexpr void
 gmodel_smdisk_emit(
         int x, int y, int z, T pz, bool is_thin, T rvalue,
@@ -86,8 +86,8 @@ gmodel_smdisk_emit(
 {
     // Velocity traits: their speeds, projected on the line of sight
     // (a thin disk is in its plane: h is not a height)
-    T vvalue = gmodel_disk_los_velocity<FullKinematics>(
-            a, p.rnidx, p.x, p.y, p.rn, p.theta, p.h,
+    T vvalue = gmodel_disk_los_velocity<RareTerms>(
+            a, p.rnidx, p.xt, p.yt, p.rn, p.theta, p.h,
             is_thin ? T(0) : p.h, p.incl);
 
     // Apply systemic velocity
@@ -96,18 +96,16 @@ gmodel_smdisk_emit(
     // The velocity as a vector of the grid (if wanted)
     T vvec[3] = {0, 0, 0};
     if (g.vvec_cmp) {
-        gmodel_disk_velocity(
-                vvec, a.vpt, a.vht, a.vpt_directions, p.rnidx, a.rnodes,
-                a.nrnodes, p.x, p.y, p.rn, p.theta, p.h,
-                is_thin ? T(0) : p.h, p.incl,
-                FullKinematics ? a.vpress : nullptr);
+        gmodel_disk_frame_velocity<RareTerms>(
+                vvec, a, p.rnidx, p.xt, p.yt, p.rn, p.theta, p.h,
+                is_thin ? T(0) : p.h, p.incl);
         gmodel_vector_to_grid(vvec, p.posa, p.incl, g);
     }
 
     // Dispersion traits, and the dispersion of the vertical equilibrium,
     // on the line of sight
-    const T dvalue = gmodel_disk_dispersion<FullKinematics>(
-            a, p.rnidx, p.x, p.y, p.rn, p.theta, p.h, p.incl);
+    const T dvalue = gmodel_disk_dispersion<RareTerms>(
+            a, p.rnidx, p.xt, p.yt, p.rn, p.theta, p.h, p.incl);
 
     // The opacity in front of the light (that of a thin disk is a layer,
     // which only the opacity in front of it dims), and the light that it
@@ -147,7 +145,7 @@ gmodel_smdisk_emit(
     // each line
     if (Out == Output::Fields && !is_thin && a.opt.uids) {
         gmodel_line_opacity_fields_write(
-                idx, rvalue, p.rnidx, p.x, p.y, p.rn, p.theta, a, g, f);
+                idx, rvalue, p.rnidx, p.xt, p.yt, p.rn, p.theta, a, g, f);
     }
 }
 
@@ -156,7 +154,7 @@ gmodel_smdisk_emit(
 // (xn, yn, zn) of the sky (see SmdiskVoxel); rnidx 1 for a disk that is
 // not loose or tilted, whose one ring there follows from its plane. It
 // gives its light to light (see LightAdd), writes its other outputs, and
-// adds its fields to fields (see gmodel_smdisk_emit). FullKinematics and
+// adds its fields to fields (see gmodel_smdisk_emit). RareTerms and
 // RingSearch: those of the kernel (see SmdiskVoxel).
 //
 // A thin disk is seen at a slant: its light is its surface density over
@@ -166,7 +164,7 @@ gmodel_smdisk_emit(
 // or loose one, whose rings change their geometry with the radius (see
 // gmodel_smdisk_crossing_area). On a grid with a depth axis, it is where
 // its plane crosses the line of sight, at the depth y sin(incl).
-template<Output Out, bool FullKinematics, bool RingSearch, typename T,
+template<Output Out, bool RareTerms, bool RingSearch, typename T,
          typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_ring(
@@ -174,23 +172,23 @@ gmodel_smdisk_evaluate_ring(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
         VoxelFields<T>& fields, const LightT& light)
 {
-    const DiskPoint<T> p = gmodel_smdisk_point<RingSearch>(
+    const DiskPoint<T> p = gmodel_smdisk_point<RareTerms, RingSearch>(
             a, true, xn, yn, zn, rnidx, rn);
     T pz = 0;
     if (g.spat_step[2] != 0) {
         pz = (p.y * std::sin(p.incl) - g.spat_zero[2]) / g.spat_step[2];
     }
     if (!gmodel_selected(
-            a.spt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn, p.theta))
+            a.spt, p.rnidx, a.rnodes, a.nrnodes, p.xt, p.yt, p.rn, p.theta))
         return;
     T rvalue = gmodel_ptraits_sum<rp_trait<T>>(
-            a.rpt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn, p.theta);
+            a.rpt, p.rnidx, a.rnodes, a.nrnodes, p.xt, p.yt, p.rn, p.theta);
     if (!rvalue)
         return;
     rvalue /= std::abs(
             RingSearch ? gmodel_smdisk_crossing_area(a, xn, yn, p)
                        : std::cos(p.incl));
-    gmodel_smdisk_emit<Out, FullKinematics>(
+    gmodel_smdisk_emit<Out, RareTerms>(
             x, y, 0, pz, true, rvalue, p, a, g, f, fields, light);
 }
 

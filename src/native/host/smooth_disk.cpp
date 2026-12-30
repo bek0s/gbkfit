@@ -10,10 +10,10 @@ smooth_disk_evaluate(
 {
     const int size_z = gmodel_smdisk_size_z(a, g);
     with_disk_kernel(
-            a, g, f, [&]<Output Out, bool Full, bool Search, bool Thick>() {
+            a, g, f, [&]<Output Out, bool Rare, bool Search, bool Thick>() {
         host::for_each_spaxel(g, [&](int x, int y) {
             for (int z = 0; z < size_z; ++z) {
-                gmodel_smdisk_evaluate_spaxel<Out, Full, Search, Thick>(
+                gmodel_smdisk_evaluate_spaxel<Out, Rare, Search, Thick>(
                         x, y, z, a, g, f, LightAdd<host::add<T>>{});
             }
         });

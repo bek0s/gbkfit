@@ -29,6 +29,9 @@ struct ConeArgs
     const T* posa = nullptr;
     const T* incl = nullptr;
     const T* wall = nullptr;
+    // The azimuth of its line of nodes, if it is seen from another side
+    // (see DiskArgs::theta0)
+    const T* theta0 = nullptr;
 
     // Density (r), velocity (v) and dispersion (d) polar and height
     // traits, and selection (s) polar traits. The polar traits are

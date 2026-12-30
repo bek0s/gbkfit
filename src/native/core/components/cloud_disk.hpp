@@ -206,7 +206,7 @@ gmodel_mcdisk_write_voxel(
 // Evaluate the cloud ci of a Monte Carlo disk: the output of the grid
 // and its fields (see gmodel_output; its line opacity, if a.opt has
 // traits), with the rarer terms of the kinematics if it has them (see
-// gmodel_disk_full_kinematics), and its velocity as a vector, if wanted
+// gmodel_disk_rare_terms), and its velocity as a vector, if wanted
 // (g.vvec_cmp). One kernel for all of them, unlike the smooth components:
 // measured on a GPU, the Monte Carlo disk runs about 10 % faster so than
 // as a kernel for each. A kernel for each deposit of its light (Linear,
@@ -322,6 +322,8 @@ gmodel_mcdisk_evaluate_cloud(
     incli *= DEG_TO_RAD<T>;
 
     T xn = xd, yn = yd, zn = zd;
+    if (a.theta0)
+        transform_theta0_inverse(xn, yn, gmodel_disk_theta0(a, rnidx, rd));
     transform_cpos_posa_incl_inverse(xn, yn, zn, xposi, yposi, posai, incli);
 
     // world-to-image transform
@@ -350,8 +352,8 @@ gmodel_mcdisk_evaluate_cloud(
     c.rvalue = rvalue;
 
     // Velocity traits: their speeds, projected on the line of sight
-    const bool full = gmodel_disk_full_kinematics(a);
-    c.vvalue = full
+    const bool rare = gmodel_disk_rare_terms(a);
+    c.vvalue = rare
             ? gmodel_disk_los_velocity<true>(
                     a, rnidx, xd, yd, rd, theta, height, height, incli)
             : gmodel_disk_los_velocity<false>(
@@ -362,16 +364,14 @@ gmodel_mcdisk_evaluate_cloud(
 
     // The velocity as a vector of the grid (if wanted)
     if (g.vvec_cmp) {
-        gmodel_disk_velocity(
-                c.vvec, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
-                a.nrnodes, xd, yd, rd, theta, height, height, incli,
-                a.vpress);
+        gmodel_disk_frame_velocity<true>(
+                c.vvec, a, rnidx, xd, yd, rd, theta, height, height, incli);
         gmodel_vector_to_grid(c.vvec, posai, incli, g);
     }
 
     // Dispersion traits, and the dispersion of the vertical equilibrium,
     // on the line of sight
-    c.dvalue = full
+    c.dvalue = rare
             ? gmodel_disk_dispersion<true>(
                     a, rnidx, xd, yd, rd, theta, height, incli)
             : gmodel_disk_dispersion<false>(

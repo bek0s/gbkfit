@@ -23,6 +23,17 @@ struct DiskArgs
     const T* ypos = nullptr;
     const T* posa = nullptr;
     const T* incl = nullptr;
+    // The azimuth of the line of nodes of each ring (degrees), measured
+    // from the origin of its patterns: a point at the azimuth theta from
+    // the line of nodes (see DiskPoint) is at theta + theta0 for the
+    // traits. One value for each value of posa. Only a disk that is seen
+    // from another side than that of its parameters has it (see Turn in
+    // geometries.py). Without it, the patterns start at the line of nodes.
+    const T* theta0 = nullptr;
+    // With theta0, the inclination of each ring of its parameters
+    // (degrees), if the disk has velocity traits along the line of sight:
+    // this line is that of the parameters
+    const T* incl0 = nullptr;
     // sin(posa), cos(posa), sin(incl) and cos(incl) of each value of posa
     // and incl, for the search of the rings through a point of a loose or
     // tilted disk (see ring_crossing), or through a voxel of a thick disk

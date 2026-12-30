@@ -18,12 +18,14 @@ spheroid_evaluate(
         return;
     }
     with_gmodel_output(g, f, [&]<Output Out>() {
+    with_flag(a.theta0 != nullptr, [&]<bool Turned>() {
         host::for_each_spaxel(g, [&](int x, int y) {
             for (int z = 0; z < g.spat_size[2]; ++z) {
-                gmodel_smspheroid_evaluate_voxel<Out>(
+                gmodel_smspheroid_evaluate_voxel<Out, Turned>(
                         x, y, z, a, g, f, LightAdd<host::add<T>>{});
             }
         });
+    });
     });
 }
 

@@ -184,13 +184,13 @@ gmodel_piece_light(
         const T t = height.t;
         const PointT p = point(t);
         if (!gmodel_selected(
-                a.spt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn,
+                a.spt, p.rnidx, a.rnodes, a.nrnodes, p.xt, p.yt, p.rn,
                 p.theta))
             return;
         T value = 0;
         rp_trait(
                 value, a.rpt.uids[i], pconsts, pparams, p.rnidx, a.rnodes,
-                a.nrnodes, p.x, p.y, p.rn, p.theta);
+                a.nrnodes, p.xt, p.yt, p.rn, p.theta);
         const T volume = e0.volume
                 + (e1.volume - e0.volume) * (t - e0.t) / (e1.t - e0.t);
         value *= height.value / std::abs(volume);

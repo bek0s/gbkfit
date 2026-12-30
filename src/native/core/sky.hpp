@@ -59,6 +59,22 @@ transform_cpos_posa_incl(T& x, T& y, T& z, T xposi, T yposi, T posai, T incli)
     transform_incl(y, z, incli);
 }
 
+// The position (x, y) in the plane of a ring along the axes of its
+// patterns, from that along its line of nodes, whose azimuth is theta0
+// (radians, see DiskArgs::theta0)
+template<typename T> constexpr void
+transform_theta0(T& x, T& y, T theta0)
+{
+    transform_rh_rotate_z(x, y, x, y, theta0);
+}
+
+// Inverse of transform_theta0()
+template<typename T> constexpr void
+transform_theta0_inverse(T& x, T& y, T theta0)
+{
+    transform_rh_rotate_z(x, y, x, y, -theta0);
+}
+
 // Inverse of transform_cpos_posa_incl(): from disk to sky coordinates
 template<typename T> constexpr void
 transform_cpos_posa_incl_inverse(

@@ -34,6 +34,8 @@ struct DiskArrays
     Values ypos;
     Values posa;
     Values incl;
+    Values theta0;
+    Values incl0;
     Traits rpt;
     Traits rht;
     Traits vpt;
@@ -129,10 +131,10 @@ struct DiskArrays
         nb::class_<DiskArrays>(m, ("Disk" + suffix).c_str())
                 .def(nb::init<
                                 bool, bool, Values, Values, Values, Values,
-                                Values, Values, Traits, Traits, Traits,
+                                Values, Values, Values, Values, Traits,
                                 Traits, Traits, Traits, Traits, Traits,
-                                Traits, Ints, Ints, Ints, Values, Values,
-                                Values, bool, Values>(),
+                                Traits, Traits, Traits, Ints, Ints, Ints,
+                                Values, Values, Values, bool, Values>(),
                         nb::arg("loose"), nb::arg("tilted"),
                         nb::arg("rnodes").noconvert(),
                         nb::arg("vsys").noconvert().none() = nb::none(),
@@ -140,6 +142,8 @@ struct DiskArrays
                         nb::arg("ypos").noconvert(),
                         nb::arg("posa").noconvert(),
                         nb::arg("incl").noconvert(),
+                        nb::arg("theta0").noconvert().none() = nb::none(),
+                        nb::arg("incl0").noconvert().none() = nb::none(),
                         nb::arg("rpt").none() = nb::none(),
                         nb::arg("rht").none() = nb::none(),
                         nb::arg("vpt").none() = nb::none(),
@@ -173,6 +177,8 @@ private:
         a.ypos = ypos.data();
         a.posa = posa.data();
         a.incl = incl.data();
+        a.theta0 = data(theta0);
+        a.incl0 = data(incl0);
         a.posa_incl_sincos = data(posa_incl_sincos);
         a.ring_bounds = data(ring_bounds);
         const size_t nloose = loose ? a.nrnodes : 1;
@@ -182,6 +188,9 @@ private:
                 && posa.shape(0) == ntilted && incl.shape(0) == ntilted,
                 "the geometry needs a value for each node of a loose or "
                 "tilted disk, and one value otherwise");
+        require((!theta0.is_valid() || theta0.shape(0) == ntilted)
+                && (!incl0.is_valid() || incl0.shape(0) == ntilted),
+                "theta0 and incl0 need a value for each value of posa");
         // The disks that search their rings, see DiskArgs::ring_bounds
         const bool search = loose || tilted || (thick() && zpt.has_value());
         require(!search

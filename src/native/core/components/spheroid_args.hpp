@@ -18,6 +18,9 @@ struct SpheroidArgs
     const T* posa = nullptr;
     const T* incl = nullptr;
     const T* vsys = nullptr;
+    // The azimuth of its line of nodes, if it is seen from another side
+    // (see DiskArgs::theta0). Only its traits depend on the azimuth.
+    const T* theta0 = nullptr;
 
     // The radius (arcsec) of the sphere around the centre that holds the
     // density (see terms)

@@ -34,6 +34,7 @@ struct SpheroidArrays
     Values posa;
     Values incl;
     Values vsys;
+    Values theta0;
     T rmax;
     Values terms;
     Values function;
@@ -78,7 +79,8 @@ struct SpheroidArrays
         a.projected = projected;
         require(xpos.shape(0) == 1 && ypos.shape(0) == 1
                 && posa.shape(0) == 1 && incl.shape(0) == 1
-                && vsys.shape(0) == 1,
+                && vsys.shape(0) == 1
+                && (!theta0.is_valid() || theta0.shape(0) == 1),
                 "the geometry of a spheroid needs one value of each "
                 "parameter");
         a.xpos = xpos.data();
@@ -86,6 +88,7 @@ struct SpheroidArrays
         a.posa = posa.data();
         a.incl = incl.data();
         a.vsys = vsys.data();
+        a.theta0 = data(theta0);
         require(rmax > 0, "rmax must be greater than zero");
         a.rmax = rmax;
         density_args(a);
@@ -99,9 +102,10 @@ struct SpheroidArrays
     {
         nb::class_<SpheroidArrays>(m, ("Spheroid" + suffix).c_str())
                 .def(nb::init<
-                                Values, Values, Values, Values, Values, T,
                                 Values, Values, Values, Values, Values,
-                                Values, Values, std::array<int, 2>, bool,
+                                Values, T, Values, Values, Values, Values,
+                                Values, Values, Values,
+                                std::array<int, 2>, bool,
                                 Values, Traits, Traits, Traits, Traits,
                                 Traits, Ints, Ints, Ints>(),
                         nb::arg("xpos").noconvert(),
@@ -109,6 +113,7 @@ struct SpheroidArrays
                         nb::arg("posa").noconvert(),
                         nb::arg("incl").noconvert(),
                         nb::arg("vsys").noconvert(),
+                        nb::arg("theta0").noconvert().none() = nb::none(),
                         nb::arg("rmax"),
                         nb::arg("terms").noconvert(),
                         nb::arg("function").noconvert(),

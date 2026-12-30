@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "core/components/disk_args.hpp"
+#include "core/components/disk_kinematics.hpp"
 #include "core/components/grid_args.hpp"
 #include "core/components/rings.hpp"
 #include "core/constants.hpp"
@@ -89,12 +90,16 @@ struct DiskPoint
     // The systemic velocity, the position angle and the inclination
     // (radians) of the ring
     T vsys = 0, posa = 0, incl = 0;
-    // The point in the frame of the ring (see transform_cpos_posa_incl),
-    // its azimuth there, and its height above the midplane, which the
-    // vertical distortion traits displace by zeta, of the derivatives
-    // zeta_dr and zeta_dtheta (see gmodel_disk_displacement)
-    T x = 0, y = 0, h = 0, theta = 0;
+    // The point in the frame of the ring, whose x axis is its line of
+    // nodes (see transform_cpos_posa_incl), and its height above the
+    // midplane, which the vertical distortion traits displace by zeta, of
+    // the derivatives zeta_dr and zeta_dtheta (see
+    // gmodel_disk_displacement)
+    T x = 0, y = 0, h = 0;
     T zeta = 0, zeta_dr = 0, zeta_dtheta = 0;
+    // The position and the azimuth that the traits take: those in the
+    // frame, but for a disk with theta0 (see DiskArgs)
+    T xt = 0, yt = 0, theta = 0;
 };
 
 // Place the point p of a disk, of its position (x, y) in the frame of its
@@ -103,20 +108,34 @@ struct DiskPoint
 // gmodel_disk_ring_search), from the ring of p (a step or two away, see
 // ring_index_near), its azimuth, and its height above the midplane, which
 // the vertical distortion traits displace (of a thick disk; as the Monte
-// Carlo disk places its clouds), with the slopes of the displacement
-template<bool RingSearch, typename T> constexpr void
+// Carlo disk places its clouds), with the slopes of the displacement in the
+// frame of the ring. RareTerms: see gmodel_disk_rare_terms.
+template<bool RareTerms, bool RingSearch, typename T> constexpr void
 gmodel_disk_point_place(const DiskArgs<T>& a, DiskPoint<T>& p)
 {
     if constexpr (!RingSearch) {
         p.rn = std::sqrt(p.x * p.x + p.y * p.y);
         p.rnidx = ring_index_near(p.rn, p.rnidx, a.nrnodes, a.rnodes);
     }
-    p.theta = std::atan2(p.y, p.x);
+    p.xt = p.x;
+    p.yt = p.y;
+    if constexpr (RareTerms) {
+        if (a.theta0)
+            transform_theta0(
+                    p.xt, p.yt, gmodel_disk_theta0(a, p.rnidx, p.rn));
+    }
+    p.theta = std::atan2(p.yt, p.xt);
     if (a.zpt.uids)
     {
         p.zeta = gmodel_disk_displacement(
                 a, p.rnidx, p.rn, p.theta, p.zeta_dr, p.zeta_dtheta);
         p.h -= p.zeta;
+        // (the patterns turn with the radius in the frame of the rings)
+        if constexpr (RareTerms) {
+            if (a.theta0 && a.tilted)
+                p.zeta_dr += p.zeta_dtheta * DEG_TO_RAD<T>
+                        * nodewise_slope(p.rn, p.rnidx, a.rnodes, a.theta0);
+        }
     }
 }
 
@@ -126,7 +145,8 @@ gmodel_disk_point_place(const DiskArgs<T>& a, DiskPoint<T>& p)
 // from its plane (rnidx 1, or a ring near it). A thin disk has no
 // heights: its point is where its plane crosses the line of sight of
 // (xn, yn), and its h is zn as it is.
-template<bool RingSearch, typename T> constexpr DiskPoint<T>
+template<bool RareTerms, bool RingSearch, typename T>
+constexpr DiskPoint<T>
 gmodel_smdisk_point(
         const DiskArgs<T>& a, bool is_thin, T xn, T yn, T zn, int rnidx, T rn)
 {
@@ -154,7 +174,7 @@ gmodel_smdisk_point(
     p.h = zn;
     p.rnidx = rnidx;
     p.rn = rn;
-    gmodel_disk_point_place<RingSearch>(a, p);
+    gmodel_disk_point_place<RareTerms, RingSearch>(a, p);
     return p;
 }
 
@@ -162,12 +182,12 @@ gmodel_smdisk_point(
 // plane, shift further along the line of sight (of the sky): (0, sin incl,
 // cos incl) in the frame of the plane (see transform_incl), from its
 // height above the plane, not its midplane
-template<typename T> constexpr DiskPoint<T>
+template<bool RareTerms, typename T> constexpr DiskPoint<T>
 gmodel_smdisk_point_deeper(const DiskArgs<T>& a, DiskPoint<T> p, T shift)
 {
     p.y += shift * std::sin(p.incl);
     p.h += p.zeta + shift * std::cos(p.incl);
-    gmodel_disk_point_place<false>(a, p);
+    gmodel_disk_point_place<RareTerms, false>(a, p);
     return p;
 }
 

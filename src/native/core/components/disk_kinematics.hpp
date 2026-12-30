@@ -9,6 +9,8 @@
 #include "core/components/disk_args.hpp"
 #include "core/components/grid_args.hpp"
 #include "core/components/trait_sums.hpp"
+#include "core/constants.hpp"
+#include "core/sky.hpp"
 #include "core/traits/factors.hpp"
 #include "core/traits/nodes.hpp"
 #include "core/traits/uids.hpp"
@@ -108,6 +110,40 @@ gmodel_disk_velocity(
             Unprojected{});
 }
 
+// The azimuth of the line of nodes of a disk with theta0 (radians), at the
+// radius r of the ring rnidx (see DiskArgs::theta0)
+template<typename T> constexpr T
+gmodel_disk_theta0(const DiskArgs<T>& a, int rnidx, T r)
+{
+    return (a.tilted ? nodewise(r, rnidx, a.rnodes, a.theta0) : a.theta0[0])
+            * DEG_TO_RAD<T>;
+}
+
+// The velocity of the velocity traits of a disk at a point of its traits
+// (see DiskPoint), as a vector of the frame of its ring (see
+// gmodel_disk_velocity). With theta0 (see DiskArgs), the vector is made
+// along the axes of the patterns, and turned to those of the frame.
+template<bool RareTerms, typename T> constexpr void
+gmodel_disk_frame_velocity(
+        T* out, const DiskArgs<T>& a, int rnidx,
+        T x, T y, T r, T theta, T h, T z, T incl)
+{
+    if constexpr (RareTerms) {
+        // (the line of sight of the parameters)
+        if (a.incl0)
+            incl = (a.tilted ? nodewise(r, rnidx, a.rnodes, a.incl0)
+                             : a.incl0[0]) * DEG_TO_RAD<T>;
+    }
+    gmodel_disk_velocity(
+            out, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes, a.nrnodes,
+            x, y, r, theta, h, z, incl, RareTerms ? a.vpress : nullptr);
+    if constexpr (RareTerms) {
+        if (a.theta0)
+            transform_theta0_inverse(
+                    out[0], out[1], gmodel_disk_theta0(a, rnidx, r));
+    }
+}
+
 // The speed on the line of sight of the velocity traits of a disk at the
 // point (x, y) of its frame, with a pressure support: that of
 // gmodel_disk_los_velocity, its tangential traits as one, corrected for
@@ -138,15 +174,23 @@ gmodel_disk_los_velocity_pressure(
 // point (x, y) of its frame, at the radius r and the azimuth theta, with
 // its height traits at the height h, seen at the inclination incl
 // (radians), each projected by its direction at the height z (see
-// vp_disk_project); with a pressure support, the tangential ones as one,
-// corrected for it (see gmodel_disk_los_velocity_pressure), in the kernels
-// of the full kinematics (see gmodel_disk_full_kinematics)
-template<bool FullKinematics, typename T> constexpr T
+// vp_disk_project). In the kernels of the rare terms (see
+// gmodel_disk_rare_terms), with a pressure support, the tangential ones as
+// one, corrected for it (see gmodel_disk_los_velocity_pressure), and of a
+// disk with theta0, whose point is that of the traits, see
+// gmodel_disk_frame_velocity
+template<bool RareTerms, typename T> constexpr T
 gmodel_disk_los_velocity(
         const DiskArgs<T>& a, int rnidx,
         T x, T y, T r, T theta, T h, T z, T incl)
 {
-    if constexpr (FullKinematics) {
+    if constexpr (RareTerms) {
+        if (a.theta0) {
+            T v[3];
+            gmodel_disk_frame_velocity<true>(
+                    v, a, rnidx, x, y, r, theta, h, z, incl);
+            return v[1] * std::sin(incl) + v[2] * std::cos(incl);
+        }
         if (a.vpress)
             return gmodel_disk_los_velocity_pressure(
                     a, rnidx, x, y, r, theta, h, z, incl);
@@ -216,17 +260,18 @@ gmodel_spherical_ellipsoid_dispersion(
     return std::sqrt(rad * rad + tan * tan + pol * pol);
 }
 
-// Whether a disk takes the kernels of the full kinematics (their template
-// parameter FullKinematics), which alone have the code of its rarer terms,
-// so that the other kernels have none of its registers and local memory
-// (on a GPU): its dispersion is anisotropic (its dispersion traits have
-// directions, or the dispersion of its equilibrium is along z only, see
-// gmodel_disk_dispersion), or its pressure support corrects its tangential
-// traits (see gmodel_disk_los_velocity)
+// Whether a disk takes the kernels of the rare terms (their template
+// parameter RareTerms), which alone have their code, so that the other
+// kernels have none of its registers and local memory (on a GPU): its
+// dispersion is anisotropic (its dispersion traits have directions, or the
+// dispersion of its equilibrium is along z only, see
+// gmodel_disk_dispersion), its pressure support corrects its tangential
+// traits (see gmodel_disk_los_velocity), or it is seen from another side
+// (see DiskArgs::theta0)
 template<typename T> constexpr bool
-gmodel_disk_full_kinematics(const DiskArgs<T>& a)
+gmodel_disk_rare_terms(const DiskArgs<T>& a)
 {
-    return a.dpt_directions || a.deq_vertical || a.vpress;
+    return a.dpt_directions || a.deq_vertical || a.vpress || a.theta0;
 }
 
 // The velocity dispersion of a disk on the line of sight at the point
@@ -234,15 +279,15 @@ gmodel_disk_full_kinematics(const DiskArgs<T>& a)
 // it, seen at the inclination incl (radians): its dispersion traits (each
 // polar trait times its height trait), positive, with the dispersion of
 // its vertical equilibrium in quadrature. Isotropic, the absolute value of
-// the sum of the traits. In the kernels of the full kinematics (see
-// gmodel_disk_full_kinematics), the velocity ellipsoid (of an isotropic
+// the sum of the traits. In the kernels of the rare terms (see
+// gmodel_disk_rare_terms), the velocity ellipsoid (of an isotropic
 // dispersion, the same): the dispersion along each direction (radial,
 // tangential, vertical) is the absolute value of the sum of the isotropic
 // traits and those along it, with the equilibrium along every direction
 // or along z only (deq_vertical), and that on the line of sight is
 // sqrt(s_tan^2 cos^2(theta) sin^2(incl) + s_rad^2 sin^2(theta) sin^2(incl)
 // + s_ver^2 cos^2(incl)).
-template<bool FullKinematics, typename T> constexpr T
+template<bool RareTerms, typename T> constexpr T
 gmodel_disk_dispersion(
         const DiskArgs<T>& a, int rnidx, T x, T y, T r, T theta, T h, T incl)
 {
@@ -250,7 +295,7 @@ gmodel_disk_dispersion(
     // Ideally, we want the caller to never use parameter values that result in
     // a negative dispersion. Unfortunately, this is hard to achieve.
     // Forcing a positive dispersion is a reasonable solution.
-    if constexpr (!FullKinematics)
+    if constexpr (!RareTerms)
     {
         const T dvalue = std::abs(gmodel_traits_sum<dp_trait<T>, dh_trait<T>>(
                 a.dpt, a.dht, rnidx, a.rnodes, a.nrnodes,
@@ -284,6 +329,8 @@ gmodel_disk_dispersion(
         }
 
         // The velocity ellipsoid on the line of sight
+        if (a.theta0)
+            theta -= gmodel_disk_theta0(a, rnidx, r);
         return gmodel_ellipsoid_dispersion(srad, stan, sver, theta, incl);
     }
 }

@@ -19,19 +19,9 @@
 
 namespace gbkfit {
 
-// Call fn with flag as its template argument
-template<typename F> void
-with_flag(bool flag, F&& fn)
-{
-    if (flag)
-        fn.template operator()<true>();
-    else
-        fn.template operator()<false>();
-}
-
 // Call fn with the output of the kernel of a smooth disk on a grid, with
-// fields or not (see with_gmodel_output), whether it has the full
-// kinematics (see gmodel_disk_full_kinematics), whether it searches its
+// fields or not (see with_gmodel_output), whether it has the rare terms
+// (see gmodel_disk_rare_terms), whether it searches its
 // rings (see gmodel_disk_ring_search), and whether it is thick (has height
 // traits), as its template arguments: for the drivers, which launch the
 // kernel of those. Each kernel has the code of one kind of disk only, thin
@@ -42,10 +32,10 @@ with_disk_kernel(
         F&& fn)
 {
     with_gmodel_output(g, f, [&]<Output Out>() {
-    with_flag(gmodel_disk_full_kinematics(a), [&]<bool Full>() {
+    with_flag(gmodel_disk_rare_terms(a), [&]<bool Rare>() {
     with_flag(gmodel_disk_ring_search(a), [&]<bool Search>() {
     with_flag(a.rht.uids != nullptr, [&]<bool Thick>() {
-        fn.template operator()<Out, Full, Search, Thick>();
+        fn.template operator()<Out, Rare, Search, Thick>();
     });
     });
     });
@@ -76,12 +66,12 @@ with_disk_kernel(
 // them to add up in order (see LightAdd). Only this voxel writes to its
 // other outputs.
 //
-// Out is what it writes (see Output), FullKinematics whether it has the
-// rarer terms of the kinematics (see gmodel_disk_full_kinematics),
+// Out is what it writes (see Output), RareTerms whether it has the rare
+// terms of the disks (see gmodel_disk_rare_terms),
 // RingSearch whether it searches the rings of a loose or tilted disk (see
 // gmodel_disk_ring_search), and Thick whether the disk is thick (see
 // with_disk_kernel).
-template<Output Out, bool FullKinematics, bool RingSearch, bool Thick,
+template<Output Out, bool RareTerms, bool RingSearch, bool Thick,
          typename T>
 struct SmdiskVoxel
 {
@@ -148,13 +138,13 @@ struct SmdiskVoxel
                         a.nrnodes, a.rnodes, a.xpos, a.ypos,
                         a.posa_incl_sincos))
                     return false;
-                gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
+                gmodel_smdisk_evaluate_ring<Out, RareTerms, RingSearch>(
                         x, y, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
                 return true;
             }
             else
             {
-                gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
+                gmodel_smdisk_evaluate_ring<Out, RareTerms, RingSearch>(
                         x, y, xn, yn, zn, 1, T(0), a, g, f, fields, light);
                 return false;
             }
@@ -173,7 +163,7 @@ struct SmdiskVoxel
             }
             else
             {
-                centre = gmodel_smdisk_point<false>(
+                centre = gmodel_smdisk_point<RareTerms, false>(
                         a, false, xn, yn, zn, 1, T(0));
             }
             piece(k, t0, t1, centre, light);
@@ -208,7 +198,8 @@ struct SmdiskVoxel
             index = k;
             rn = a.rnodes[k - 1] + (a.rnodes[k] - a.rnodes[k - 1]) * share;
         }
-        return gmodel_smdisk_point<true>(a, false, xn, yn, zn + t, index, rn);
+        return gmodel_smdisk_point<RareTerms, true>(
+                a, false, xn, yn, zn + t, index, rn);
     }
 
     // The ends e0 and e1 (see PieceEnd) of the piece from the depth e0.t to
@@ -283,14 +274,14 @@ struct SmdiskVoxel
             return;
         const auto point = [&](T t) {
             return k ? ring_point(k, t)
-                     : gmodel_smdisk_point_deeper(a, centre, t);
+                     : gmodel_smdisk_point_deeper<RareTerms>(a, centre, t);
         };
         DiskPoint<T> lit;
         const T rvalue = gmodel_piece_light(e0, e1, rnidx, rn, point, a, lit);
         // (discard pieces with zero density)
         if (!rvalue)
             return;
-        gmodel_smdisk_emit<Out, FullKinematics>(
+        gmodel_smdisk_emit<Out, RareTerms>(
                 x, y, z, T(z), false, rvalue, lit, a, g, f, fields, light);
     }
 
@@ -418,14 +409,14 @@ struct SmdiskVoxel
 // Evaluate the voxel (x, y, z) of a thick smooth disk, or the spaxel (x, y)
 // of a thin one (z = 0): its rings in turn, their light by light (see
 // SmdiskVoxel)
-template<Output Out, bool FullKinematics, bool RingSearch, bool Thick,
+template<Output Out, bool RareTerms, bool RingSearch, bool Thick,
          typename T, typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_spaxel(
         int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
         const FieldsArgs<T>& f, const LightT& light)
 {
-    SmdiskVoxel<Out, FullKinematics, RingSearch, Thick, T> voxel(
+    SmdiskVoxel<Out, RareTerms, RingSearch, Thick, T> voxel(
             x, y, z, a, g, f);
     while (voxel.next(light)) {}
     voxel.finish();
