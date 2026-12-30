@@ -3711,7 +3711,7 @@
           "residual",
           "wresidual"
         ],
-        "description": "`mock`: the model with the noise of the observation; `residual`: the data minus the model; `wresidual`: that over the errors of the data."
+        "description": "`mock` is the model with the noise of the observation. `residual` is the data minus the model. `wresidual` is the residual divided by the errors of the data."
       },
       "AxisName": {
         "type": "string",
@@ -12560,7 +12560,7 @@
             "type": "null"
           }
         ],
-        "description": "Its names with their powers, e.g. `Jy km beam-1 s-1`; empty: a number without one; null: not known."
+        "description": "The names of the units with their powers, e.g. `Jy km beam-1 s-1`. Empty for a number without a unit. null if the unit is not known."
       },
       "UnreadablePiece": {
         "properties": {

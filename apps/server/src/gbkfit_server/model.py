@@ -57,8 +57,8 @@ type OptionPath = tuple[str | int, ...]
 type Time = AwareDatetime
 
 type Unit = Annotated[str | None, Field(description=(
-    "Its names with their powers, e.g. `Jy km beam-1 s-1`; empty: a number "
-    "without one; null: not known."))]
+    "The names of the units with their powers, e.g. `Jy km beam-1 s-1`. "
+    "Empty for a number without a unit. null if the unit is not known."))]
 
 # A list of numbers. A number that is missing or not finite is null.
 type Series = tuple[float | None, ...]

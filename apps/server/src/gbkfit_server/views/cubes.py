@@ -36,9 +36,9 @@ ARRAY_KINDS: tuple[str, ...] = get_args(_Kind)
 
 type ArrayKind = Annotated[
     _Kind, Field(description=(
-        "`mock`: the model with the noise of the observation; `residual`: "
-        "the data minus the model; `wresidual`: that over the errors of "
-        "the data."))]
+        "`mock` is the model with the noise of the observation. `residual` "
+        "is the data minus the model. `wresidual` is the residual divided "
+        "by the errors of the data."))]
 
 
 class Measures:
