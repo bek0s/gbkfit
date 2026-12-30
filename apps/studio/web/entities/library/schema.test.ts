@@ -60,7 +60,7 @@ test('an item given another type is of one of its forms', () => {
       ],
     },
   };
-  // (by what the library starts it with, or by what the item has)
+  // The form follows from the options that the item has, or else from the library's example
   expect(retyped(defs, 'psf', { type: 'gauss', sigma: 2, ratio: 0.9 }, 'moffat')).toEqual({
     type: 'moffat',
     fwhm: 1,

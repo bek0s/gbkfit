@@ -1,14 +1,12 @@
-// The devices of the machine of the server that evaluate models (its
-// processor and its graphics cards; see the server's /devices), each by
-// the driver of the library that uses it ({type: host}, {type: cuda,
-// device: 1}): their names, as the menus that choose one say them (of a
-// fit, see DeviceMenu; of the pictures of the Studio, see Settings), and
-// the one chosen last for a fit, which a new fit starts with.
+// The devices of the server's machine that can evaluate models: the processor and the graphics
+// cards (see the server's /devices). Each device has the driver of the library that uses it, e.g.
+// {type: host} or {type: cuda, device: 1}. The device that was chosen last for a fit is remembered,
+// and a new fit starts with it.
 import type { Device } from '@/shared/api/contract';
 import { usePreference } from '@/shared/api/preferences';
 import { isObject, type Options } from '@/shared/lib/options';
 
-// The driver of the last choice of a device for a fit (none yet: null)
+// The preference with the driver that was chosen last for a fit; not set before the first choice
 export const FIT_DRIVER = 'fit_driver';
 
 export function useLastFitDriver(): Options | null {
@@ -19,9 +17,9 @@ export function isDriver(value: unknown): value is Options {
   return isObject(value) && (value.type === 'host' || value.type === 'cuda');
 }
 
-// The device that a driver uses (undefined: this machine has it not)
+// The device that a driver uses; undefined if this machine does not have it
 export function deviceOf(devices: Device[], driver: Options): Device | undefined {
-  // (a card not numbered is the first)
+  // A driver without a number uses the first card
   const number = (options: Options) => options.device ?? 0;
   return devices.find(
     (device) =>
@@ -30,8 +28,8 @@ export function deviceOf(devices: Device[], driver: Options): Device | undefined
   );
 }
 
-// The name of a device in short (e.g. 'RTX 2000 Ada' of 'NVIDIA RTX 2000
-// Ada Generation Laptop GPU'), and its number, of one of several cards
+// The short name of a device, e.g. 'RTX 2000 Ada' for 'NVIDIA RTX 2000 Ada Generation Laptop GPU'.
+// If there are several cards, the number of the card is added.
 export function deviceName(device: Device, devices: Device[]): string {
   const name = device.name.replace(/^NVIDIA | Generation\b| Laptop GPU\b/g, '');
   const cards = devices.filter(({ driver }) => driver.type === 'cuda');
@@ -40,8 +38,8 @@ export function deviceName(device: Device, devices: Device[]): string {
     : name;
 }
 
-// The memory of a graphics card, and how much of it is free (e.g.
-// '7.0 of 8.0 GB free'; none of the processor)
+// The memory of a graphics card and how much of it is free, e.g. '7.0 of 8.0 GB free'; undefined
+// for the processor
 export function memoryText({ memory }: Device): string | undefined {
   const size = (bytes: number) => (bytes / 2 ** 30).toFixed(1);
   if (memory === null) return undefined;
@@ -49,7 +47,7 @@ export function memoryText({ memory }: Device): string | undefined {
   return free === null ? `${size(total)} GB` : `${size(free)} of ${size(total)} GB free`;
 }
 
-// Why a recipe cannot run on the machine: a card that it has not; null: it can
+// Why a recipe cannot run on this machine, because its graphics card is missing; null if it can run
 export function deviceRefusal(setup: Options, devices: Device[] | undefined): string | null {
   const { driver } = setup;
   if (devices === undefined || !isDriver(driver) || deviceOf(devices, driver)) return null;

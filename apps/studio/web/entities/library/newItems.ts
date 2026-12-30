@@ -1,4 +1,4 @@
-// New items of the families of the library, and items given another type.
+// New items for the options of the library, and items that get another type.
 import { freeName } from '@/shared/lib/freeName';
 import { isObject, type Options } from '@/shared/lib/options';
 import {
@@ -11,8 +11,8 @@ import {
   type Schema,
 } from './schema';
 
-// The options a new member of a family starts with but its type (its
-// example, see membersOf), if any
+// The options that a new item starts with, without its type. They come from the library's example
+// for the type (see membersOf).
 export function startOfMember(member: Schema | undefined): Options {
   const example = (member?.examples as unknown[] | undefined)?.[0];
   if (!isObject(example)) return {};
@@ -20,9 +20,8 @@ export function startOfMember(member: Schema | undefined): Options {
   return rest;
 }
 
-// A new item of a type of a family: what the library starts it with (see
-// startOfMember), and the options given; named apart from the names given
-// (those of its list), if it must be named
+// A new item of a type: the library's example, with the options in `extra` over it. If the item
+// needs a name, it gets one that is not among `names`.
 export function startOf(
   defs: Defs | undefined,
   family: string,
@@ -37,10 +36,9 @@ export function startOf(
   return start;
 }
 
-// An item given another type (one of the type already stays as it is): it
-// keeps the options of the old that the new type has too (e.g. the zmax
-// and name of a height trait), and starts those it requires that it does
-// not have as the library starts them (see startOf and retypedAs)
+// Give an item another type. The item keeps the options that the new type has too, e.g. the zmax
+// and the name of a height trait. Required options that it does not have are taken from the
+// library's example. An item that already has the type is returned as it is.
 export function retyped(
   defs: Defs | undefined,
   family: string,
@@ -56,11 +54,10 @@ export function retyped(
     : retypedAs(forms, isObject(item) ? item : {}, startOf(defs, family, type));
 }
 
-// The options of an item as it takes a type, of the forms of the type and
-// of what the library starts it with: of the form whose required options
-// the item all has (e.g. a Moffat PSF by its alpha), else of that which
-// the start is of (e.g. one by its FWHM); its own that the form has too,
-// and else, of those it requires, those of the start
+// The options of an item that gets a type with several forms, e.g. a Moffat PSF that is given by
+// its alpha or by its FWHM. The form is the first one whose required options the item has already.
+// If there is none, it is the form of the library's example. The item keeps its options that this
+// form knows. Missing required options are taken from the example.
 function retypedAs(forms: Schema[], old: Options, start: Options): Options {
   const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
   const form =
