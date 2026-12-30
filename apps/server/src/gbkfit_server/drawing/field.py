@@ -114,7 +114,7 @@ def galaxy_centre(
 ) -> tuple[float, float]:
     """
     Return the centre of a galaxy on the sky (x, y; arcsec). The galaxy
-    is turned about this point (see orientation.view_turn). It is the
+    is turned about this point (see Galaxy.turned). It is the
     origin if the galaxy has no centre (see placing_frame).
     """
     frame = placing_frame(galaxy)

@@ -40,7 +40,10 @@ class Placement(Model):
     centre: Point | None
     """The centre on the sky, in arcsec."""
     position_angle: float | None
-    """In degrees. The median if the rings have different angles."""
+    """
+    In degrees, as the galaxy is seen. The median if the rings have
+    different angles.
+    """
     position_angle_range: tuple[float, float] | None
     """
     The smallest and the largest position angle of the rings, in
@@ -83,9 +86,13 @@ def placement_of(
         for name in (frame.x, frame.y, frame.vsys))
     centre = None if x is None or y is None else (x, y)
     posa = posa_range = None
-    if frame is not None and frame.posa is not None:
+    if frame is not None and frame.posa is not None \
+            and frame.incl is not None:
+        turn = galaxy.turn()
+        angles = values[frame.posa] if turn is None \
+            else turn.rings(values[frame.posa], values[frame.incl]).posa
         # Angles of 359 and 1 degrees are only 2 degrees apart
-        angles = np.unwrap(np.ravel(values[frame.posa]), period=360)
+        angles = np.unwrap(np.ravel(angles), period=360)
         posa = float(np.median(angles))
         if np.ptp(angles) > 0:
             posa_range = float(angles.min()), float(angles.max())

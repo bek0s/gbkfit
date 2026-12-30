@@ -27,7 +27,7 @@ from .field import field_width, galaxy_centre, values_of
 from .laid_flat import FlatComponent, lay_flat
 from .light import GalaxyLightModel, LoadedLight, light_key, load_light
 from .light_box import Box, Extent, extents_of
-from .orientation import view_turn
+from .orientation import turn_for
 
 
 __all__ = [
@@ -224,10 +224,10 @@ def _draw_light(
             brightest = max(
                 (image.brightest for sheet in sheets
                  for image in sheet.images), default=0.0)
-        turn = view_turn(galaxy, values, 'face-on')
+        turn = turn_for(galaxy, values, 'face-on')
     return GalaxyLight(
         volumes=volumes, sheets=sheets, brightest=brightest,
-        face_on=_vectors(np.eye(3) if turn is None else turn),
+        face_on=_vectors(np.eye(3) if turn is None else turn.rotation),
         field_width=width), arrays
 
 

@@ -19,7 +19,7 @@ from .field import field_width, galaxy_centre, values_of
 from .laid_flat import FlatComponent, lay_flat
 from .light import GalaxyLightModel, LoadedLight, light_key, load_light
 from .light_box import Extent, extents_of
-from .orientation import view_turn
+from .orientation import turn_for
 
 
 __all__ = [
@@ -86,11 +86,11 @@ def _draw_slices(
     step = field_width(loaded.radius) / asked.size
     with input_errors():
         x, y = galaxy_centre(galaxy, values)
-        turn = view_turn(galaxy, values, 'face-on')
+        turn = turn_for(galaxy, values, 'face-on')
         components = lay_flat(loaded, emitters, values, np.array([x, y]))
         extents = extents_of(components)
         layers = _Layers(
-            asked.size, step, np.eye(3) if turn is None else turn,
+            asked.size, step, np.eye(3) if turn is None else turn.rotation,
             [extent for extent in extents if extent is not None])
         for component in components:
             if component.is_thin:

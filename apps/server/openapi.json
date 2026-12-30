@@ -9498,7 +9498,7 @@
               }
             ],
             "title": "Position Angle",
-            "description": "In degrees. The median if the rings have different angles."
+            "description": "In degrees, as the galaxy is seen. The median if the rings have\ndifferent angles."
           },
           "position_angle_range": {
             "anyOf": [

@@ -28,7 +28,7 @@ from gbkfit_server.drawing.field import (
 )
 from gbkfit_server.drawing.ideal import component_names, lines_cube_options
 from gbkfit_server.drawing.maps import MapOf, component_maps
-from gbkfit_server.drawing.orientation import oriented_values
+from gbkfit_server.drawing.orientation import seen_from
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.task import key_of
@@ -156,11 +156,11 @@ def evaluate_alone(
     Invalid
         If a value of a parameter is not valid.
     """
-    galaxy, moving, size = loaded.galaxy, loaded.moving, subject.size
+    moving, size = loaded.moving, subject.size
     step = field_width(loaded.radius) / size
-    values, value_files = values_of(context, subject, galaxy)
+    values, value_files = values_of(context, subject, loaded.galaxy)
     with input_errors():
-        values = oriented_values(galaxy, values, subject.view)
+        galaxy = seen_from(loaded.galaxy, values, subject.view)
         rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
 
         def through(channels: dict[str, Any] | None) -> ObservationGroup:

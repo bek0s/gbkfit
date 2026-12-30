@@ -26,7 +26,7 @@ from .field import (
     reference_pixel,
     values_of,
 )
-from .orientation import oriented_values
+from .orientation import seen_from
 
 
 __all__ = [
@@ -58,7 +58,7 @@ class EvaluatedGalaxy:
     galaxy : Galaxy
         The galaxy.
     values : dict
-        The values of its parameters, before the galaxy is turned.
+        The values of its parameters.
     extras : Extras
         The extra outputs of the evaluation.
     step : float
@@ -115,15 +115,14 @@ def evaluate_galaxy(
     with input_errors():
         centre = centre or galaxy_centre(galaxy, values)
         group = _stand_ins(
-            galaxy, size, step, reference_pixel(size, step, centre))
+            seen_from(galaxy, values, view), size, step,
+            reference_pixel(size, step, centre))
         if group is None:
             raise NoLight("the galaxy has no component that emits light")
         plan = group.plan(context.driver)
         extras = Extras()
         context.tell('evaluating')
-        plan.model_h(
-            group_values(group, oriented_values(galaxy, values, view)),
-            extras)
+        plan.model_h(group_values(group, values), extras)
     return EvaluatedGalaxy(galaxy, values, extras, step, centre)
 
 
