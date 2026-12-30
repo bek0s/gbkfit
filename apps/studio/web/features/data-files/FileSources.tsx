@@ -1,9 +1,6 @@
-// The two ways to give a file of data, each copying it into the project:
-// a file of the workspace of the server (import), or one of this computer
-// (upload). useFileSource gives the actions and what they show (the
-// progress, a failure, and the dialog that picks a file of the
-// workspace), for a caller that places them (e.g. in a popover, see
-// FileEditor).
+// The two ways to add a data file to a project: import a file of the workspace, or upload a file of
+// this computer. Both copy the file into the project. The caller places the actions, their status
+// and their hidden elements, e.g. in a menu (see FileEditor).
 import { useRef, useState, type ReactNode } from 'react';
 import { useCopyDataFile } from '@/entities/dataset/files';
 import { Failure, Note } from '@/shared/ui/state/Note';
@@ -12,25 +9,26 @@ import { FilePicker } from './FilePicker';
 export interface FileSource {
   fromWorkspace: () => void;
   fromComputer: () => void;
-  // The progress or the failure of a copy (none: nothing to say)
+  // The progress or the failure of a copy; null if there is none
   status: ReactNode;
-  // What the actions need in the page: the input of files, the dialog
+  // The file input and the dialog, which the actions need in the page
   hidden: ReactNode;
 }
 
-// (onFile: takes the copy of the last file chosen, once it is made; title:
-// that of the dialog, e.g. 'Choose data file')
+// onFile: Take the path of the copy, once it is made. If several files are chosen in turn, only the
+// last one counts.
+// title: The title of the dialog, e.g. 'Choose data file'.
 export function useFileSource(
   project: string,
   onFile: (path: string) => void,
   title = 'Choose file',
 ): FileSource {
   const [picking, setPicking] = useState(false);
-  // The fraction of a file of this computer that is sent
+  // The fraction of the file that is uploaded
   const [sent, setSent] = useState(0);
   const copying = useCopyDataFile(project, setSent);
-  // (what takes the copy, as it is once that is made: what it changes can
-  // have been edited while the file was copied)
+  // The copy takes time, and the user can edit the dataset meanwhile. So the newest `onFile` is
+  // called, not the one from the start of the copy.
   const latest = useRef(onFile);
   latest.current = onFile;
   const copy = (from: string | File) => {
@@ -49,9 +47,8 @@ export function useFileSource(
   ) : null;
   const hidden = (
     <>
-      {/* (the endings the dialog of files offers: a hint, by the last
-      ending of a name, e.g. .gz of .fits.gz; the server refuses the files
-      GBKFIT does not read, saying so) */}
+      {/* The file dialog of the browser offers these endings. It looks at the last ending only,
+          e.g. .gz of .fits.gz. The server refuses a file that GBKFIT cannot read. */}
       <input
         ref={input}
         type="file"

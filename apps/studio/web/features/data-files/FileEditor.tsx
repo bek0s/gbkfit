@@ -1,14 +1,9 @@
-// A file read by Studio (e.g. the data of a dataset, or the image of a
-// PSF), as lines of a row, a fact each: the file (or what else is read,
-// e.g. one value), its array (of a file of several), and how it is read
-// (e.g. 'σ'). Read only, the lines are text (FileSummary): each part is
-// cut in its middle, so any length fits, and marked by its problems; a
-// reading a row needs and has not is asked in its place (e.g. 'unit?').
-// Editing, each fact is set where it is said, as quiet text that opens
-// its menu (SourceButton: where it comes from, e.g. a file of the
-// workspace or of this computer; ArrayButton: the array of the file;
-// PlaneButton: the image, of an array of several), or a small control in
-// the line (e.g. what the errors are).
+// The files that a dataset or a PSF is read from, as rows of facts: the file, the array in the
+// file, and how the array is read, e.g. as 'σ'.
+//
+// A row that is only read shows the facts as text (FileSummary). A missing fact is shown as a
+// question, e.g. 'unit?'. In a row that is edited, each fact is a quiet text that opens a menu:
+// SourceButton for the file, ArrayButton for the array, PlaneButton for the image of a stack.
 import type { ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import type { DataArray } from '@/shared/api/contract';
@@ -20,9 +15,8 @@ import { MiddleCut } from '@/shared/ui/text/MiddleCut';
 import styles from './FileEditor.module.css';
 import type { FileSource } from './FileSources';
 
-// What is read: the name of a file, with all its path on hover, or one value,
-// its array, if it is one of several, and how it is read, if anything is said
-// (or what is to be said); each part marked by the worst of its problems
+// The name of a file or a value, its array, and how it is read. A long name is cut in its middle,
+// and the tooltip has the whole path. Each fact is marked by the worst of its problems.
 export function FileSummary({
   name,
   title,
@@ -55,11 +49,11 @@ export function FileSummary({
   );
 }
 
-// In the place of what is read, where nothing is
+// Shown if nothing is read
 export const NothingRead = () => <span className={styles.none}>–</span>;
 
-// The ways to give a file, each copying it into the project: of the
-// workspace, or of this computer (entries of a menu)
+// The entries of a menu that offers a file of the workspace or of this computer. Both copy the file
+// into the project.
 export function sourceEntries(
   source: Pick<FileSource, 'fromWorkspace' | 'fromComputer'>,
 ): MenuEntry[] {
@@ -77,10 +71,12 @@ export function sourceEntries(
   ];
 }
 
-// The arrays of a file as entries of a menu, each with its shape, the one
-// in use marked, one taken (e.g. the data, of the file of the data) not
-// to be chosen; any other can be (what reads it says if it cannot be read
-// there)
+// The entries of a menu with the arrays of a file, each with its shape.
+//
+// current: The array in use, which is marked.
+// taken: An array that is used for something else, e.g. for the data, and cannot be chosen.
+//
+// Any other array can be chosen. If it does not fit, the row that reads it says so.
 export function arrayEntries(
   arrays: DataArray[],
   current: DataArray | undefined,
@@ -99,18 +95,15 @@ export function arrayEntries(
   });
 }
 
-// The shape of an array, as a menu says it (and how many images it has, of
-// one of several)
+// The shape of an array, with the number of its images if it has several
 function shapeOf(array: DataArray): string {
   const shape = kept(array).join(' × ') || 'one value';
   const images = imagesOf(array).length;
   return images > 0 ? `${shape} · ${images} planes` : shape;
 }
 
-// Where what a row reads comes from, as quiet text (a name of a file, cut
-// in its middle, all its path on hover; or words, e.g. 'One value'; or,
-// while nothing is given, '+ Add'), marked by its problems; its menu
-// offers where else it can come from
+// The file that a row reads, or words such as 'One value' or '+ Add', marked by its problems. The
+// menu offers other sources.
 export function SourceButton({
   file,
   text,
@@ -118,10 +111,10 @@ export function SourceButton({
   entries,
   marked,
 }: {
-  // The file read, or what else is (none: nothing is given)
+  // The path of the file; undefined if the row reads no file
   file?: string;
   text?: string;
-  // What the menu is (e.g. 'Where the errors come from')
+  // The accessible name of the menu, e.g. 'Where the errors come from'
   label: string;
   entries: MenuEntry[];
   marked?: Severity | null;
@@ -151,9 +144,8 @@ export function SourceButton({
   );
 }
 
-// The array of a file of several, as quiet text, marked by its
-// problems; its menu has every array of the file (a field finds them, of
-// many)
+// The array that a row reads, for a file with several arrays. The menu has every array of the file,
+// with a search field if there are many.
 export function ArrayButton({
   arrays,
   current,
@@ -164,7 +156,7 @@ export function ArrayButton({
 }: {
   arrays: DataArray[];
   current: DataArray | undefined;
-  // What the menu is (e.g. 'The array of the errors')
+  // The accessible name of the menu, e.g. 'The array of the errors'
   label: string;
   taken?: { array: DataArray; by: string };
   marked?: Severity | null;
@@ -193,9 +185,8 @@ export function ArrayButton({
   );
 }
 
-// The image of an array of several (see imagesOf; of an array of one,
-// nothing), as the array of a file: its menu has every one by its name in
-// the header, with its number
+// The image that a row reads, for an array with several images (see imagesOf). The menu has every
+// image by its number and its name in the header. Nothing is shown for an array with one image.
 export function PlaneButton({
   array,
   plane,
@@ -204,9 +195,9 @@ export function PlaneButton({
   onChoose,
 }: {
   array: DataArray | undefined;
-  // The one in use (none: to be chosen)
+  // The number of the image in use; undefined if the user must choose one
   plane: number | undefined;
-  // What the menu is (e.g. 'The plane of the errors')
+  // The accessible name of the menu, e.g. 'The plane of the errors'
   label: string;
   marked?: Severity | null;
   onChoose: (plane: number) => void;
@@ -242,19 +233,20 @@ export function PlaneButton({
   );
 }
 
-// What a row reads, as it is edited: a line of each fact
+// The lines of a row that is edited
 export const FileLines = ({ children }: { children: ReactNode }) => (
   <span className={styles.lines}>{children}</span>
 );
 
-// A line of a row: its facts, side by side, wrapping between them
+// A line of facts, side by side, which wraps between them
 export function FileLine({ children }: { children: ReactNode }) {
   return <span className={styles.line}>{children}</span>;
 }
 
-// A label and the control it names, never apart (e.g. '≠ 0' and what it
-// marks; wide: it takes the rest of its line, e.g. a field of a unit),
-// marked by the problems of what it sets
+// A label and its control, which stay on the same line, e.g. '≠ 0' and the menu after it.
+//
+// marked: The severity of the problems of what the control sets.
+// wide: Whether the control takes the rest of the line, e.g. the field of a unit.
 export function FilePair({
   label,
   marked,
@@ -274,7 +266,7 @@ export function FilePair({
   );
 }
 
-// Words in a line, e.g. a unit, or what is wrong with it
+// Words in a line, e.g. a unit or a problem
 export const FileText = ({
   title,
   bad,

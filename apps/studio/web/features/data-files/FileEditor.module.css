@@ -1,7 +1,7 @@
 @layer screens {
-  /* What a row reads, as text: the name of the file, and under it, smaller,
-     its array and how it is read, each cut, and in the colour of the worst
-     of its problems */
+  /* The text of a row: the name of the file, and under it, smaller, its array and how it is
+     read. Each is cut if it is too long. The text has the colour of the worst problem of the
+     row. */
   .summary {
     display: grid;
     min-width: 0;
@@ -48,9 +48,9 @@
     color: var(--warn);
   }
 
-  /* What a row reads, as it is edited: lines of a fact each, of quiet text
-     that opens its menu, and of small controls, all of the height of a line.
-     A label and its control are never apart. */
+  /* The lines of a row that is being edited. Each line has one fact: quiet text that opens a
+     menu, or small controls. All are as tall as a line of text. A label and its control stay on
+     the same line. */
   .lines {
     display: grid;
     gap: 2px;

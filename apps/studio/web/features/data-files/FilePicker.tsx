@@ -1,7 +1,6 @@
-// A dialog to choose a file of data of the workspace, whose folders are
-// browsed but never above it, from the folder where one was chosen last;
-// only the files of data that GBKFIT reads are shown (as the server marks
-// them).
+// The dialog that chooses a data file in the workspace. It opens at the folder of the last choice
+// and does not leave the workspace. It shows only the files that GBKFIT can read, as the server
+// marks them.
 import { useFolder } from '@/entities/dataset/files';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { sizeText } from '@/shared/lib/format';

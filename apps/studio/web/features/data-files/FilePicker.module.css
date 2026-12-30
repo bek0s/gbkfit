@@ -1,5 +1,5 @@
 @layer screens {
-  /* The files of the workspace: the list is as tall whatever the folder has */
+  /* The list of the files of the workspace has the same height for every folder */
   .path {
     font: var(--text-label);
     color: var(--fg2);
