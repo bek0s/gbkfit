@@ -31,6 +31,7 @@ from gbkfit_server.model import Point
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.task import key_of
 from gbkfit_server.scene.cube_lines import lines_in_cube
+from gbkfit_server.scene.param_values import group_values
 from gbkfit_server.scene.placement import placement_of
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.scene.rotation import major_rotation
@@ -143,7 +144,7 @@ class LoadedThrough(EvaluatedModel):
             The context of the render. Its driver must be the same at
             each call.
         values : dict
-            The values of the parameters of the galaxy.
+            The values of the parameters of the group.
         with_mock : bool
             Whether to add a mock. It is left out if the observation has
             no noise.
@@ -190,6 +191,13 @@ class LoadedThrough(EvaluatedModel):
         Return None if there are no data, or if no fit could compare the
         model with the data. In the second case, the reason is added to
         the notes.
+
+        Parameters
+        ----------
+        values : dict
+            The values of the parameters of the group.
+        notes : list of str
+            The list that the warnings of the library are added to.
         """
         if self._dataset is None:
             return None
@@ -278,13 +286,14 @@ def evaluate_through(
     """
     seen, galaxy = loaded.observation, loaded.galaxy
     notes: list[str] = []
-    values, value_files = values_of(context, subject, loaded.group)
+    values, value_files = values_of(context, subject, galaxy)
     with input_errors():
         shift = _shift_into(seen, galaxy, values) \
             if subject.shift == 'into-field' else subject.shift
         values = _shifted(galaxy, values, shift)
-        items = loaded.evaluate(context, values, subject.with_mock, notes)
-        statistics = loaded.statistics(values, notes)
+        of_group = group_values(loaded.group, values)
+        items = loaded.evaluate(context, of_group, subject.with_mock, notes)
+        statistics = loaded.statistics(of_group, notes)
     # The library calls the observation by its position, because the
     # observation has no name in the group
     if isinstance(subject.observation, str):

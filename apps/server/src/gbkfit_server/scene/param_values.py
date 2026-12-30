@@ -1,4 +1,7 @@
-"""The values of the parameters of a model (see param_values)."""
+"""
+The values of the parameters of a model (see param_values and
+group_values).
+"""
 
 from collections.abc import Mapping
 from typing import Any
@@ -11,6 +14,7 @@ from gbkfit.params import ParamSpace
 
 
 __all__ = [
+    'group_values',
     'param_values'
 ]
 
@@ -52,6 +56,28 @@ def param_values(
         if name not in named}
     space = ParamSpace.from_properties(pdescs, filled)
     return dict(space.reference())
+
+
+def group_values(
+        group: ObservationGroup, values: Mapping[str, Any]
+) -> dict[str, Any]:
+    """
+    Return the values of the parameters of a group that has one galaxy.
+    The group puts the name of the galaxy before the names of the
+    parameters, if the galaxy has a name. The parameters of the
+    observations get their default values.
+
+    Parameters
+    ----------
+    group : ObservationGroup
+        The group.
+    values : dict
+        The values of the parameters of the galaxy, by their names in
+        the galaxy.
+    """
+    [names] = group.mappings()
+    return param_values(group, {}) | {
+        names[own]: value for own, value in values.items()}
 
 
 def _default(desc: Any) -> Any:

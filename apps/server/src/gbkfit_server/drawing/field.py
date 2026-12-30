@@ -2,7 +2,6 @@
 
 from gbkfit.config import paths_relative_to
 from gbkfit.model import Galaxy, galaxy_parser
-from gbkfit.observation import ObservationGroup
 from gbkfit.params import ParamValues
 from gbkfit_server.errors import input_errors
 from gbkfit_server.files.states import FileStates
@@ -57,12 +56,11 @@ def load_galaxy(
 
 
 def values_of(
-        context: RenderContext, draft: GalaxyDraft,
-        made: Galaxy | ObservationGroup
+        context: RenderContext, draft: GalaxyDraft, galaxy: Galaxy
 ) -> tuple[ParamValues, FileStates]:
     """
-    Return the values of the parameters of a galaxy, and the files that
-    the values were read from.
+    Return the values of the parameters of a galaxy, by their names in
+    the galaxy, and the files that the values were read from.
 
     Parameters
     ----------
@@ -70,9 +68,8 @@ def values_of(
         The context of the render.
     draft : GalaxyDraft
         The galaxy as it is edited, with the values that were changed.
-    made : Galaxy or ObservationGroup
-        The galaxy, or a group with only this galaxy, whose parameters
-        need the values.
+    galaxy : Galaxy
+        The same galaxy, loaded.
 
     Raises
     ------
@@ -82,7 +79,7 @@ def values_of(
     project = context.workspace.open_project(draft.project)
     given = given_values(project, draft.content, draft.values)
     with input_errors():
-        return param_values(made, given.properties), given.files
+        return param_values(galaxy, given.properties), given.files
 
 
 def field_width(radius: float) -> float:

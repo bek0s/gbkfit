@@ -254,6 +254,28 @@ def test_a_galaxy_through_an_observation_has_its_rotation(client):
     assert info['rotation'] is None
 
 
+@pytest.mark.parametrize('of', [
+    dict(kind='galaxy', project='study', content=RENDERED, size=32,
+         values=dict(gas_vpt_vt=200, gas_posa='stars_posa')),
+    through(
+        CUBE | dict(name='seen', flux_scale='one'), RENDERED,
+        values=dict(gas_vpt_vt=200, gas_xpos=90), shift='into-field')])
+def test_a_galaxy_with_a_name_is_evaluated_as_one_without(client, of):
+    # The name of a galaxy is put before its parameters in a group, but
+    # not in a request
+    of_name = of | dict(content=RENDERED | dict(name='north'))
+    (info, arrays), (plain, plain_arrays) = (
+        evaluated(client, subject, TOTAL, dict(
+            view='moments', kinds=['model'], maps=['moment1']))
+        for subject in (of_name, of))
+    values, _ = total(info)
+    assert max(values) > 0
+    assert info | dict(revision=None) == plain | dict(revision=None)
+    assert arrays.keys() == plain_arrays.keys() != set()
+    for name, array in plain_arrays.items():
+        np.testing.assert_array_equal(arrays[name], array)
+
+
 def test_a_slit_gives_the_positions_along_it(client):
     info, _ = evaluated(client, through(dict(
         type='slit_spectra', size=8, step=2, rpix=3, slit_pa=0,

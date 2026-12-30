@@ -315,6 +315,30 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
     assert response.status_code == 422
 
 
+def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
+    def arrays_of(name):
+        """The arrays of all the drawings of the galaxy."""
+        of = dict(size=32, values=dict(gas_vpt_vt=200))
+        galaxy = RENDERED | name
+        header, maps = drawn(client, galaxy, **of)
+        _, turned = drawn(client, galaxy, view='face-on', **of)
+        _, volume = read_arrays(rendered(
+            client, 'galaxy-volume', galaxy, **of))
+        # The extra outputs say the name of the galaxy in their ids
+        velocity = next(x for x in header['extras'] if x['name'] == 'vdata')
+        _, extra = read_arrays(rendered(
+            client, 'galaxy-extra', galaxy, name='vdata',
+            ids=velocity['ids'], **of))
+        return [
+            (name, array) for arrays in (maps, turned, volume, extra)
+            for name, array in arrays.items()]
+    plain = arrays_of({})
+    named = arrays_of(dict(name='north'))
+    assert [name for name, _ in named] == [name for name, _ in plain]
+    for (_, array), (_, other) in zip(named, plain, strict=True):
+        np.testing.assert_array_equal(array, other)
+
+
 def test_an_extra_output_with_depth_is_projected_as_the_maps_are(client):
     # Two disks of gas behind dust. Light is summed along the line of
     # sight. Velocities and dispersions are means.

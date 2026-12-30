@@ -34,10 +34,8 @@ from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.task import key_of
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.lines import moving_lines
-from gbkfit_server.scene.placement import (
-    galaxy_values,
-    placement_of,
-)
+from gbkfit_server.scene.param_values import group_values
+from gbkfit_server.scene.placement import placement_of
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.scene.rotation import major_rotation
 from gbkfit_server.workspace.named_pieces import resolve_pieces
@@ -174,7 +172,9 @@ def evaluate_alone(
                 seen=[component_names(galaxy, moving)])
         extras = Extras()
         context.tell('evaluating the maps')
-        through(None).plan(context.driver).model_h(values, extras)
+        group = through(None)
+        group.plan(context.driver).model_h(
+            group_values(group, values), extras)
         axis = _cube_axis(galaxy.redshift(), moving)
         low, high = map(float, axis.on_channels(
             _velocity_range(component_maps(galaxy, extras))))
@@ -185,8 +185,9 @@ def evaluate_alone(
         nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
         group = through(dict(size=nchannels, step=width, rpix=0, rval=low))
         context.tell('evaluating the cube')
-        data = group.plan(context.driver).model_h(values)[0]
-    seen, own = group.observations()[0], galaxy_values(group, 0, values)
+        data = group.plan(context.driver).model_h(
+            group_values(group, values))[0]
+    [seen] = group.observations()
     outputs = {
         item: Output(
             item, 'model', seen.output(np.array(found.data)),
@@ -194,9 +195,9 @@ def evaluate_alone(
         for item, found in data.items()}
     return Evaluated.of(
         seen, items_of(seen, outputs), loaded.files + value_files, [],
-        lines=lines_in_cube(seen, galaxy, own),
-        placement=placement_of(galaxy, own, seen),
-        rotation=major_rotation(galaxy, own, seen))
+        lines=lines_in_cube(seen, galaxy, values),
+        placement=placement_of(galaxy, values, seen),
+        rotation=major_rotation(galaxy, values, seen))
 
 
 def _velocity_range(

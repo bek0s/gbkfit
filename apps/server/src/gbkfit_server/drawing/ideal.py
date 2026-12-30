@@ -15,6 +15,7 @@ from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Point
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.scene.lines import emits_lines, moving_lines
+from gbkfit_server.scene.param_values import group_values
 from gbkfit_server.workspace.drafts import GalaxyDraft
 from gbkfit_server.workspace.subjects import GalaxyView
 
@@ -120,7 +121,9 @@ def evaluate_galaxy(
         plan = group.plan(context.driver)
         extras = Extras()
         context.tell('evaluating')
-        plan.model_h(oriented_values(galaxy, values, view), extras)
+        plan.model_h(
+            group_values(group, oriented_values(galaxy, values, view)),
+            extras)
     return EvaluatedGalaxy(galaxy, values, extras, step, centre)
 
 
