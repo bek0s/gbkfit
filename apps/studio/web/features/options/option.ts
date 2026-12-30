@@ -1,13 +1,8 @@
 // An option as its row shows it: what the library's schema says of it, and what
 // is said of it where it is shown.
 import type { ComponentType, ReactNode } from 'react';
-import {
-  optionAbout,
-  optionTitle,
-  type Options,
-  type Path,
-  type Schema,
-} from '@/entities/library/schema';
+import { optionAbout, optionTitle, type Schema } from '@/entities/library/schema';
+import type { Options, Path } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { isRequired, type Kind, type Reading } from './reading';
 

@@ -7,8 +7,8 @@
 // Then come the layers that the user wrote, kept as they are. The fit's own layer is the
 // last one in place: its properties are in the names of the fit, and the edits of the
 // screen go there.
-import { isObject, type Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
+import { isObject, type Options } from '@/shared/lib/options';
 import { itemsOf } from './items';
 
 function layersOf(setup: Options): unknown[] {

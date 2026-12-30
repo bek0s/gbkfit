@@ -2,8 +2,9 @@
 // midplane.
 import { ringRadii } from '@/entities/galaxy/components';
 import { ringUnit } from '@/entities/galaxy/parts';
-import { isObject, memberOf, requiredOf, type Options, type Path } from '@/entities/library/schema';
+import { memberOf, requiredOf } from '@/entities/library/schema';
 import { roundNear } from '@/shared/lib/numbers';
+import { isObject, type Options, type Path } from '@/shared/lib/options';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ListInput } from '@/shared/ui/field/ListInput';
 import { NumberInput } from '@/shared/ui/field/NumberInput';

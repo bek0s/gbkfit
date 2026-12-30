@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
+import { startOfMember } from '@/entities/library/newItems';
 import {
   formLabel,
   formsOf,
   optionTitle,
   propertiesOf,
   requiredOf,
-  startOfMember,
-  type Options,
-  type Path,
   type Schema,
 } from '@/entities/library/schema';
+import type { Options, Path } from '@/shared/lib/options';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';

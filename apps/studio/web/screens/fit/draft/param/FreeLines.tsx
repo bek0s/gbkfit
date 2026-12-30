@@ -1,18 +1,16 @@
 import {
-  isObject,
   memberOf,
   optionAbout,
   optionTitle,
   propertiesOf,
   titleOf,
   typesOf,
-  withKey,
   type Defs,
-  type Options,
 } from '@/entities/library/schema';
 import { freeOption, SEVERAL, withFreeOption } from '@/entities/parameter/elements';
 import { priorFits } from '@/entities/parameter/priors';
 import { significant } from '@/shared/lib/format';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';

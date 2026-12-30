@@ -7,10 +7,10 @@
 // words of the setups (of:, use:) stay in the file (see entities/fit/recipe).
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
-import type { Options } from '@/entities/library/schema';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import type { SetupDescription } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
 import { BootstrapBlock } from './BootstrapBlock';
 import { RecipeContext } from './context';

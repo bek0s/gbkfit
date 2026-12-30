@@ -1,7 +1,7 @@
 // The options of a galaxy as plain data (as its block holds them): its
 // components, and their names, lines and rings (read and changed by paths;
 // see Path).
-import { asList, getAt, isObject, type Options, type Path } from '@/entities/library/schema';
+import { asList, getAt, isObject, type Options, type Path } from '@/shared/lib/options';
 
 // The components of a galaxy
 export function componentsOf(options: Options): Options[] {

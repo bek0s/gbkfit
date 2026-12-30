@@ -1,8 +1,8 @@
 // The options of a dataset of the project, from its draft and back. Their files are relative
 // to the project, those of a draft to the workspace.
-import { isObject, type Options } from '@/entities/library/schema';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import type { DataArray } from '@/shared/api/contract';
+import { isObject, type Options } from '@/shared/lib/options';
 import { arrayRef } from './arrays';
 import type { Draft } from './draft';
 import {

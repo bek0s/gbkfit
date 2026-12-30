@@ -1,4 +1,4 @@
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 
 // What a value that the data have and the model has not counts as, in errors. Maps have
 // such values, as the velocity of a pixel without light, and need it.

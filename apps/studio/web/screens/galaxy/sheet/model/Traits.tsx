@@ -10,18 +10,10 @@ import {
   withTrait,
   type TraitPlace,
 } from '@/entities/galaxy/traits';
-import {
-  asList,
-  choicesOf,
-  getAt,
-  isObject,
-  memberOf,
-  propertiesOf,
-  startOf,
-  type Options,
-  type Path,
-} from '@/entities/library/schema';
+import { startOf } from '@/entities/library/newItems';
+import { choicesOf, memberOf, propertiesOf } from '@/entities/library/schema';
 import { inSentence } from '@/shared/lib/format';
+import { asList, getAt, isObject, type Options, type Path } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox } from '@/shared/ui/field/Select';

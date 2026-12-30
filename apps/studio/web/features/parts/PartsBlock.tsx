@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import { FoldAll } from '@/shared/ui/sheet/FoldAll';
 import { Pieces } from '@/shared/ui/sheet/Piece';
 import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';

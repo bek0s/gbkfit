@@ -12,11 +12,11 @@
 import { useMemo, useState } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { partsOfType } from '@/entities/galaxy/parts';
-import { getAt, type Options } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
 import { settingOf } from '@/entities/parameter/setting';
 import { MassScales } from '@/features/parameters/MassScales';
 import { Finder } from '@/features/parameters/Finder';
+import { getAt, type Options } from '@/shared/lib/options';
 import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';

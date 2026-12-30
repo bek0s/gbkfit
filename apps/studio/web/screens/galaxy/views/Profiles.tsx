@@ -11,8 +11,8 @@
 // axis.
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { circularSpeeds, curvesOf, drawnAs, motionsOf } from '@/entities/galaxy/curves';
-import type { Options } from '@/entities/library/schema';
 import type { GalaxyCurves, Curve as RadialCurve } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import type { Curve } from '@/shared/plot/curves';
 

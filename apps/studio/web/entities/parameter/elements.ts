@@ -1,6 +1,6 @@
 // The elements of a parameter, as its values of the rings of a disk: what its property says
 // of each, and the property that says so of all.
-import { isObject, type Options } from '@/entities/library/schema';
+import { isObject, type Options } from '@/shared/lib/options';
 import type { Param } from './param';
 import { resized } from './resample';
 

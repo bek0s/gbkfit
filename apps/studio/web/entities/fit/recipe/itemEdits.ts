@@ -1,11 +1,11 @@
 // The edits of the items of a fit, which keep all that names them right: the layers of
 // their values, the fit's own values and the ties between them, the depth order, and the
 // data and the sight of each observation.
-import type { Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
 import { blockNameOf } from '@/entities/project/names';
 import { freeName } from '@/shared/lib/freeName';
+import type { Options } from '@/shared/lib/options';
 import { withDataset, withDatasets } from './datasets';
 import { withDepthRenamed } from './depthOrder';
 import { itemsOf, itemValue, namesOfItems, type Item, type Section } from './items';

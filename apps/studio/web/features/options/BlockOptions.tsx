@@ -1,4 +1,6 @@
-import { retyped, typesOf, type Options } from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { typesOf } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

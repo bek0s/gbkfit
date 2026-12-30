@@ -2,6 +2,8 @@
 // a screen still needs: each with the path of the option that fixes it.
 // How they show at their fields: ui/state/ProblemsProvider.
 
+import { startsWith, type Path } from './options';
+
 export type Severity = 'error' | 'warning';
 
 // A problem of the options of a piece, as the server reports it (see
@@ -9,11 +11,9 @@ export type Severity = 'error' | 'warning';
 // it ([] if none), and its message
 export interface Problem {
   severity: Severity;
-  path: (string | number)[];
+  path: Path;
   message: string;
 }
-
-export type Path = Problem['path'];
 
 // Why the server failed to say something of a piece, which no option of it fixes
 export const failureOf = ({ message }: Error): Problem => ({
@@ -26,9 +26,6 @@ export const failureOf = ({ message }: Error): Problem => ({
 export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolean {
   return problems.some((problem) => problem.severity === 'error');
 }
-
-export const startsWith = (path: Path, prefix: Path) =>
-  prefix.length <= path.length && prefix.every((part, i) => part === path[i]);
 
 // The home of a problem among the fields: that whose path, or the prefix
 // it catches, starts the most of its path (the path, of the same length;

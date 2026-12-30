@@ -1,14 +1,8 @@
-import {
-  propertiesOf,
-  resolve,
-  withKey,
-  type Defs,
-  type Options,
-  type Schema,
-} from '@/entities/library/schema';
+import { propertiesOf, resolve, type Defs, type Schema } from '@/entities/library/schema';
 import { CHANNEL_KEYS, givenCount, objectAt } from '@/entities/observation/observationOptions';
 import { useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
+import { withKey, type Options } from '@/shared/lib/options';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 

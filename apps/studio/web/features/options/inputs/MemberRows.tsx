@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { isObject, retyped, typesOf } from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { typesOf } from '@/entities/library/schema';
+import { isObject } from '@/shared/lib/options';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { RowGroup } from '@/shared/ui/sheet/Row';
 import { useOptionsScope } from '../context';

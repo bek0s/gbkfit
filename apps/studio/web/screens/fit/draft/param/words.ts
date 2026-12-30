@@ -1,8 +1,8 @@
 // The parameters of a new run in a few words.
-import type { Options } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
 import type { Setting } from '@/entities/parameter/setting';
 import { readable } from '@/shared/lib/format';
+import type { Options } from '@/shared/lib/options';
 
 // Several values in a box: the first and the last, e.g. along the rings
 export function endsText(values: number[]): string {

@@ -1,4 +1,4 @@
-import { propertiesOf, withKey, type Options, type Schema } from '@/entities/library/schema';
+import { propertiesOf, type Schema } from '@/entities/library/schema';
 import {
   givenCount,
   MATCHING_KEYS,
@@ -6,6 +6,7 @@ import {
   withPath,
 } from '@/entities/observation/observationOptions';
 import { OptionRow } from '@/features/options/OptionRow';
+import { withKey, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

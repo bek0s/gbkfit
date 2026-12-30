@@ -6,7 +6,7 @@
 // the one chosen last for a fit, which a new fit starts with.
 import type { Device } from '@/shared/api/contract';
 import { usePreference } from '@/shared/api/preferences';
-import { isObject, type Options } from './schema';
+import { isObject, type Options } from '@/shared/lib/options';
 
 // The driver of the last choice of a device for a fit (none yet: null)
 export const FIT_DRIVER = 'fit_driver';

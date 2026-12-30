@@ -1,7 +1,7 @@
 // What the observations of a fit see: at the position of each, names of galaxies and of
 // components ('galaxy.component', or the component alone of the only galaxy), or null for
 // everything. Without the section, every observation sees everything.
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { itemsOf } from './items';
 import { ofEach, withPositions } from './positions';
 

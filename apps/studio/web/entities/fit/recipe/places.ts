@@ -1,4 +1,4 @@
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import type { Place } from '@/shared/lib/problems';
 import { datasetOf } from './datasets';
 import { IN_PLACE, itemLabel, itemsOf, type Section } from './items';

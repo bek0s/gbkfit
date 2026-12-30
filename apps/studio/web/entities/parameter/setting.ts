@@ -1,5 +1,5 @@
 // What a property sets a parameter to, as the screens edit it.
-import { isObject, type Options } from '@/entities/library/schema';
+import { isObject, type Options } from '@/shared/lib/options';
 import { propertyOf, withValue, type Element } from './elements';
 import { keyName, type Param, type Properties } from './param';
 import { resample, resized } from './resample';

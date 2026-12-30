@@ -3,20 +3,18 @@ import { lineList, lineName, ringRadii } from '@/entities/galaxy/components';
 import { familyOfOption, type PartInfo } from '@/entities/galaxy/parts';
 import { asHeights } from '@/entities/galaxy/traits';
 import {
-  asList,
   choicesOf,
   formsOf,
-  isObject,
   memberOf,
   optionTitle,
   propertiesOf,
   titled,
   type Defs,
-  type Options,
 } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
 import { knownText } from '@/entities/parameter/text';
 import { inSentence, significant, singularOf } from '@/shared/lib/format';
+import { asList, isObject, type Options } from '@/shared/lib/options';
 import { lengthText } from '@/shared/lib/sky';
 import type { GalaxySheetScope } from '../context';
 import { isOfKey } from './sections';

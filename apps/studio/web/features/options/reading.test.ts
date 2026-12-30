@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formLabel,
-  formsOf,
-  type Defs,
-  type Options,
-  type Schema,
-} from '@/entities/library/schema';
+import { formLabel, formsOf, type Defs, type Schema } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { readingOf } from './reading';
 
 const member = (type: string) => ({ type: 'object', properties: { type: { const: type } } });

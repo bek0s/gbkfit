@@ -1,6 +1,6 @@
 // The flux scales of a fit that are solved from the data: each has the solve that the
 // library offers for it, in the fit's own layer.
-import { isObject, type Options } from '@/entities/library/schema';
+import { isObject, type Options } from '@/shared/lib/options';
 import { leftoverKeys, ownProperties, withOwnProperty } from './layers';
 
 // Whether a parameter is a flux scale that nothing gives a value yet

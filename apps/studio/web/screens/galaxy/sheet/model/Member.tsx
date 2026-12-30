@@ -2,18 +2,12 @@
 // the gravity: its type, its options and its parameters, a row each.
 import type { ReactNode } from 'react';
 import { inPlace } from '@/entities/galaxy/moves';
-import {
-  getAt,
-  isObject,
-  memberOf,
-  retyped,
-  typesOf,
-  type Options,
-  type Path,
-} from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { memberOf, typesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
 import type { MemberProps } from '@/features/options/inputs/MemberForm';
 import { MemberOptions, OptionRows } from '@/features/options/OptionRow';
+import { getAt, isObject, type Options, type Path } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';

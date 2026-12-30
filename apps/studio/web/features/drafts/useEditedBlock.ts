@@ -1,8 +1,9 @@
 // A block of the project whose options are all that its screen edits.
 import { useDefs, useLibrary } from '@/entities/library/queries';
-import type { Defs, Options } from '@/entities/library/schema';
+import type { Defs } from '@/entities/library/schema';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { useBlockPath, useProject } from '@/entities/project/queries';
+import type { Options } from '@/shared/lib/options';
 import { useDraft, type DraftForm } from './useDraft';
 import { useSaving, type Saving } from './useSaving';
 

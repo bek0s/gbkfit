@@ -1,8 +1,8 @@
 // The parameters of the pieces of a lens, as the library describes them.
-import type { Options } from '@/entities/library/schema';
 import { settingOf } from '@/entities/parameter/setting';
 import { tiedValues } from '@/entities/parameter/ties';
 import type { LensParameter } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import { pieceName, piecesOf } from './pieces';
 
 // The parameters of a lens, and the options that they are of

@@ -1,5 +1,5 @@
 // Parameters for tests, with nothing said of them but what a test gives.
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import type { Param } from './param';
 
 // The range of a parameter that can have any value

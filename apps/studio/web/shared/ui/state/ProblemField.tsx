@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
-import type { Path } from '@/shared/lib/problems';
+import type { Path } from '@/shared/lib/options';
 import styles from './ProblemField.module.css';
 import { FieldProblems, useProblemHome } from './ProblemsProvider';
 import { ProblemTip } from './ProblemTip';

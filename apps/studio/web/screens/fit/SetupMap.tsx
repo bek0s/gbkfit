@@ -13,9 +13,10 @@ import { seenOf } from '@/entities/fit/recipe/seen';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
-import { isObject, titled, type Defs, type Options } from '@/entities/library/schema';
+import { titled, type Defs } from '@/entities/library/schema';
 import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
+import { isObject, type Options } from '@/shared/lib/options';
 import { Note } from '@/shared/ui/state/Note';
 import styles from './SetupMap.module.css';
 

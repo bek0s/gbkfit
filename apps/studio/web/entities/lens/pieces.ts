@@ -1,5 +1,5 @@
 // The options of a lens, as its screen and those of the fits read them.
-import { asList, type Options } from '@/entities/library/schema';
+import { asList, type Options } from '@/shared/lib/options';
 
 // The pieces of a lens, in their order
 export function piecesOf(lens: Options): Options[] {

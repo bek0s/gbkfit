@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
-import { asList, type Options } from '@/entities/library/schema';
 import { inSentence, singularOf } from '@/shared/lib/format';
+import { asList, type Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { RemoveSign } from '@/shared/ui/icons/signs';

@@ -1,7 +1,7 @@
 // The parameters of a galaxy and their properties, kept in step with its options as they
 // are edited: the names and the sizes of parameters follow the names of its components, the
 // place of a trait in its list, the number of its rings.
-import { getAt, type Options, type Path } from '@/entities/library/schema';
+import { getAt, type Options, type Path } from '@/shared/lib/options';
 import { ownerKey } from './owners';
 import { keyName, type Param, type Properties } from './param';
 import { resized } from './resample';

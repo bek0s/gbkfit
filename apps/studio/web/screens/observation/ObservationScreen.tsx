@@ -11,16 +11,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { datasetSamplingQuery, useDatasetSampling } from '@/entities/dataset/queries';
-import {
-  isObject,
-  memberOf,
-  propertiesOf,
-  resolve,
-  titleOf,
-  withKey,
-  type Defs,
-  type Options,
-} from '@/entities/library/schema';
+import { memberOf, propertiesOf, resolve, titleOf, type Defs } from '@/entities/library/schema';
 import {
   ellipseOf,
   hasOption,
@@ -40,6 +31,7 @@ import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import type { Piece } from '@/shared/api/contract';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { KMS } from '@/shared/lib/units';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';

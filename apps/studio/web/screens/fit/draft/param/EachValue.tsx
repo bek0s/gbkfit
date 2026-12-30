@@ -1,4 +1,3 @@
-import { isObject, type Options } from '@/entities/library/schema';
 import {
   elementsOf,
   propertyOf,
@@ -11,6 +10,7 @@ import type { Param } from '@/entities/parameter/param';
 import { limitsOf } from '@/entities/parameter/ranges';
 import { ValuesTable } from '@/features/parameters/ValuesTable';
 import { significant } from '@/shared/lib/format';
+import { isObject, type Options } from '@/shared/lib/options';
 import { isValid } from '@/shared/lib/values';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';

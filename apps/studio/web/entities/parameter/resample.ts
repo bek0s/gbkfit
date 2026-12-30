@@ -1,6 +1,6 @@
 // The values of a parameter for another number of elements, as where a disk is given more
 // rings.
-import { isObject } from '@/entities/library/schema';
+import { isObject } from '@/shared/lib/options';
 
 // Numbers at a number of places, linearly between those of a list, whose end values hold
 // beyond its ends. The places are given for both, as the radii of rings, or else even.

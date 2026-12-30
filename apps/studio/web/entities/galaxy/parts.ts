@@ -5,17 +5,16 @@
 // list of them, or options of their own, e.g. the rings), whether it can
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
+import { startOfMember } from '@/entities/library/newItems';
 import {
-  isObject,
   memberOf,
   propertiesOf,
   requiredOf,
-  startOfMember,
   type Defs,
-  type Options,
   type Schema,
 } from '@/entities/library/schema';
 import type { ComponentType } from '@/shared/api/contract';
+import { isObject, type Options } from '@/shared/lib/options';
 import { lineList, lineName } from './components';
 
 export type ComponentTypes = Record<string, ComponentType>;

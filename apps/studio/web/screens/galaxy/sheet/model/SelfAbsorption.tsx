@@ -1,6 +1,6 @@
 import { lineList, lineName } from '@/entities/galaxy/components';
 import type { PartInfo } from '@/entities/galaxy/parts';
-import { isObject, type Options, type Path } from '@/entities/library/schema';
+import { isObject, type Options, type Path } from '@/shared/lib/options';
 import { OnOffRow } from './Setting';
 import { Traits } from './Traits';
 

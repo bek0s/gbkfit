@@ -7,9 +7,9 @@
 // others; resampled to a new number of rings; those of parameters gone,
 // removed). A galaxy says itself what its properties are of, so that this
 // holds wherever undo and redo lead.
-import { getAt, type Options } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';
 import { transition, type OwnerMap } from '@/entities/parameter/transition';
+import { getAt, type Options } from '@/shared/lib/options';
 import { ringRadii, withOpacitiesInStep } from './components';
 import { inTurn } from './moves';
 

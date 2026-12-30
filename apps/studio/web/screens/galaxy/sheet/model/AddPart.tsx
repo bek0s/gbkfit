@@ -1,5 +1,7 @@
 import { startOfPart, withDirection, type PartInfo } from '@/entities/galaxy/parts';
-import { optionAbout, startOf, typesOf, type Path } from '@/entities/library/schema';
+import { startOf } from '@/entities/library/newItems';
+import { optionAbout, typesOf } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { useGalaxySheet } from '../context';

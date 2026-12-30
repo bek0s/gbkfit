@@ -1,15 +1,10 @@
 // Where the model shows what a component has: in its geometry, its traits, its light
 // or its physics.
 import { partsOfType, settingsOfType, type PartInfo } from '@/entities/galaxy/parts';
-import {
-  memberOf,
-  optionTitle,
-  propertiesOf,
-  type Options,
-  type Path,
-} from '@/entities/library/schema';
+import { memberOf, optionTitle, propertiesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
 import type { Param } from '@/entities/parameter/param';
+import type { Options, Path } from '@/shared/lib/options';
 import type { GalaxySheetScope } from '../context';
 
 // With the rings of a component, or its shells, or the nodes of the traits of a

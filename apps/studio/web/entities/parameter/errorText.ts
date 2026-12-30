@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api/client';
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import { keyName, type Param } from './param';
 
 type Named = Pick<Param, 'name' | 'title'>;

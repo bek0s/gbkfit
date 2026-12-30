@@ -6,13 +6,13 @@
 // the number, marked.
 import {
   choicesOf,
-  isObject,
   membersOf,
   resolve,
   typeOf,
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
+import { isObject } from '@/shared/lib/options';
 
 export interface Choice {
   value: unknown;

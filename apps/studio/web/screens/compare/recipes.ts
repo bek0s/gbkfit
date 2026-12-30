@@ -7,16 +7,15 @@ import { plainText } from '@/entities/fit/changes';
 import { useDefs } from '@/entities/library/queries';
 import {
   choicesOf,
-  isObject,
   memberOf,
   optionTitle,
   propertiesOf,
   titleOf,
   type Defs,
-  type Options,
   type Schema,
 } from '@/entities/library/schema';
 import type { RunDetail } from '@/shared/api/contract';
+import { isObject, type Options } from '@/shared/lib/options';
 import type { Known } from './results';
 
 interface Difference {

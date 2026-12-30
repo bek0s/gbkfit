@@ -2,10 +2,11 @@
 // which dust of an extinction law dims the light in it. Each image of the
 // project gives its own (in what its observation traces); a component
 // that emits in some bands only names them, from those of the images.
-import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
+import { propertiesOf, resolve, type Schema } from '@/entities/library/schema';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
+import { isObject } from '@/shared/lib/options';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

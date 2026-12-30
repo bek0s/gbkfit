@@ -4,21 +4,19 @@
 // its light and noise), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
+import { startOfMember } from '@/entities/library/newItems';
 import {
   firstSentence,
-  isObject,
   memberOf,
   membersOf,
   propertiesOf,
   resolve,
-  startOfMember,
   typeOf,
-  withKey,
   type Defs,
-  type Options,
   type Schema,
 } from '@/entities/library/schema';
 import type { PsfWidth } from '@/shared/api/contract';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 
 // The options of an observation by the section of the sheet that sets them
 // (which section shows an option; every rule of them is the library's):

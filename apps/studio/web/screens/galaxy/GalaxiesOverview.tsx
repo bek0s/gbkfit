@@ -14,7 +14,7 @@ import { distanceOf } from '@/entities/galaxy/distance';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { useGalaxyDescription } from '@/entities/galaxy/queries';
 import { useDefs, useLibrary } from '@/entities/library/queries';
-import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
+import { titled, type Defs } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';
 import { settingText } from '@/entities/parameter/text';
 import { usePiece } from '@/entities/piece/queries';
@@ -33,6 +33,7 @@ import {
   type TableRow,
 } from '@/features/blocks/BlockTable';
 import { pieceColour } from '@/shared/design/palette';
+import { asList, isObject, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';

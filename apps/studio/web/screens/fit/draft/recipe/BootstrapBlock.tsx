@@ -1,16 +1,14 @@
+import { retyped } from '@/entities/library/newItems';
 import {
-  isObject,
   optionAbout,
   optionTitle,
   propertiesOf,
-  retyped,
   typesOf,
-  withKey,
   type Defs,
-  type Options,
 } from '@/entities/library/schema';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { MemberOptions, OptionRow, OptionRows } from '@/features/options/OptionRow';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { ReadBox } from '@/shared/ui/field/Box';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';

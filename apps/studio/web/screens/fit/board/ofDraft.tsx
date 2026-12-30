@@ -1,8 +1,8 @@
 import type { Evaluated } from '@/entities/evaluation/queries';
 import type { SetupParam } from '@/entities/fit/groups';
-import type { Options } from '@/entities/library/schema';
 import type { SetupModel } from '@/shared/api/contract';
 import type { LiveQueryResult } from '@/shared/api/live';
+import type { Options } from '@/shared/lib/options';
 import { Failure } from '@/shared/ui/state/Note';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import type { PictureText } from '@/shared/ui/view/ViewTabs';

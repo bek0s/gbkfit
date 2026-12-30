@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { firstSentence, formsOf, memberOf, retyped, typesOf } from './schema';
+import { retyped } from './newItems';
+import { firstSentence, formsOf, memberOf, typesOf } from './schema';
 
 test('the first sentence ends at a period before a capital or a bracket', () => {
   expect(firstSentence('A disk of rings. It is evaluated at every pixel.')).toBe('A disk of rings');

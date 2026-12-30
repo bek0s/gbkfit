@@ -1,10 +1,10 @@
 // The edits of the pieces of a lens, with the properties of their parameters, which are
 // named after them. The library gives the parameters of a piece.
-import type { Options } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
 import type { LensParameter } from '@/shared/api/contract';
 import { freeName } from '@/shared/lib/freeName';
+import type { Options } from '@/shared/lib/options';
 import { paramName } from './params';
 import { pieceName, piecesOf } from './pieces';
 

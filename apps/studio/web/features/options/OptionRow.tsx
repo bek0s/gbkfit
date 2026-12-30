@@ -2,14 +2,8 @@
 // it is: one part of inputs/ for each kind. An option set to its default is left
 // out of the configuration.
 import type { ReactNode } from 'react';
-import {
-  isObject,
-  propertiesOf,
-  resolve,
-  withKey,
-  type Path,
-  type Schema,
-} from '@/entities/library/schema';
+import { propertiesOf, resolve, type Schema } from '@/entities/library/schema';
+import { isObject, withKey, type Path } from '@/shared/lib/options';
 import { useOptionsScope } from './context';
 import { AxesInput } from './inputs/AxesInput';
 import { BlockInput } from './inputs/BlockInput';

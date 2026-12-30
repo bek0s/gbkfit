@@ -3,16 +3,14 @@
 // reads it: its nodes (their references followed), the families and
 // their members (each of a type: its title, what it is, what a new one
 // starts with), the options of a member, the choices and bounds of an
-// option; and options as plain data (see Options). The forms made from it
-// are in features/options.
+// option. The forms made from it are in features/options.
 
 import type { ValidRange } from '@/shared/api/contract';
-import { freeName } from '@/shared/lib/freeName';
+import { isObject, type Options } from '@/shared/lib/options';
 import { isValid } from '@/shared/lib/values';
 
 export type Schema = { [key: string]: unknown };
 export type Defs = Record<string, Schema>;
-export type Options = Record<string, unknown>;
 
 // A type of a family, as a menu offers it
 export interface TypeChoice {
@@ -277,150 +275,4 @@ export function unitKinds(defs: Defs): Record<string, string[]> {
   };
   visit(defs);
   return Object.fromEntries(Object.entries(kinds).map(([kind, units]) => [kind, [...units]]));
-}
-
-// ---------------------------------------------------------------------
-// Options as plain data
-
-// A mapping of options: an object that is not null or an array.
-export function isObject(value: unknown): value is Options {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-// A value as a list of options: a list, one item, or none
-export function asList(value: unknown): Options[] {
-  if (Array.isArray(value)) return value.filter(isObject);
-  return isObject(value) ? [value] : [];
-}
-
-// Options with an option set, or removed (undefined)
-export function withKey(options: Options, key: string, value: unknown): Options {
-  if (value !== undefined) return { ...options, [key]: value };
-  const { [key]: _, ...rest } = options;
-  return rest;
-}
-
-// ---------------------------------------------------------------------
-// Options read and changed by paths of keys and indices (e.g.
-// ['components', 0, 'vptraits', 1]), each change a copy. Several options
-// of the library are one item or a list of them (e.g. components,
-// ptraits, the lines of a light): read as lists, and written back as one
-// item when one is left.
-
-export type Path = (string | number)[];
-
-// Items as an option that is one item or a list: none (undefined), the
-// one, or the list
-export function asOneOrList<T>(items: T[]): T | T[] | undefined {
-  return items.length === 0 ? undefined : items.length === 1 ? items[0] : items;
-}
-
-// The value at a path (undefined if there is none). An index into one item
-// (not a list) reads that item at 0, as the library reads it.
-export function getAt(options: unknown, path: Path): unknown {
-  let value = options;
-  for (const key of path) {
-    if (typeof key === 'number') {
-      if (Array.isArray(value)) value = value[key];
-      else value = key === 0 && isObject(value) ? value : undefined;
-    } else value = isObject(value) ? value[key] : undefined;
-    if (value === undefined) return undefined;
-  }
-  return value;
-}
-
-// Options with the value at a path replaced (undefined: removed); the rest
-// as it is. An item removed from a list leaves the others in their order
-// (and none: the option removed). An index into one item (not a list) is
-// into that item at 0, which stays one item until a second is added.
-export function setAt(options: Options, path: Path, value: unknown): Options {
-  return setIn(options, path, value) as Options;
-}
-
-function setIn(node: unknown, path: Path, value: unknown): unknown {
-  if (path.length === 0) return value;
-  const [key, ...rest] = path;
-  if (typeof key === 'number') {
-    const list = Array.isArray(node) ? [...node] : node === undefined ? [] : [node];
-    const next = setIn(list[key], rest, value);
-    if (next === undefined) list.splice(key, 1);
-    else list[key] = next;
-    return Array.isArray(node) ? (list.length ? list : undefined) : asOneOrList(list);
-  }
-  const copy: Options = isObject(node) ? { ...node } : {};
-  const next = setIn(copy[key], rest, value);
-  if (next === undefined) delete copy[key];
-  else copy[key] = next;
-  return copy;
-}
-
-// Whether a path starts with another
-export function startsWith(path: Path, start: Path): boolean {
-  return start.length <= path.length && start.every((key, i) => path[i] === key);
-}
-
-// ---------------------------------------------------------------------
-// New items and items of another type
-
-// The options a new member of a family starts with but its type (its
-// example, see membersOf), if any
-export function startOfMember(member: Schema | undefined): Options {
-  const example = (member?.examples as unknown[] | undefined)?.[0];
-  if (!isObject(example)) return {};
-  const { type: _, ...rest } = example;
-  return rest;
-}
-
-// A new item of a type of a family: what the library starts it with (see
-// startOfMember), and the options given; named apart from the names given
-// (those of its list), if it must be named
-export function startOf(
-  defs: Defs | undefined,
-  family: string,
-  type: string,
-  names: string[] = [],
-  extra: Options = {},
-): Options {
-  const member = memberOf(defs, family, type);
-  const start: Options = { type, ...startOfMember(member), ...extra };
-  if (requiredOf(member).includes('name') && start.name === undefined)
-    start.name = freeName(type, names);
-  return start;
-}
-
-// An item given another type (one of the type already stays as it is): it
-// keeps the options of the old that the new type has too (e.g. the zmax
-// and name of a height trait), and starts those it requires that it does
-// not have as the library starts them (see startOf and retypedAs)
-export function retyped(
-  defs: Defs | undefined,
-  family: string,
-  item: unknown,
-  type: string,
-): Options {
-  if (isObject(item) && item.type === type) return item;
-  const forms = defs?.[family]
-    ? membersOf(defs[family], defs).filter((m) => typeOf(m) === type)
-    : [];
-  return forms.length === 0
-    ? { type }
-    : retypedAs(forms, isObject(item) ? item : {}, startOf(defs, family, type));
-}
-
-// The options of an item as it takes a type, of the forms of the type and
-// of what the library starts it with: of the form whose required options
-// the item all has (e.g. a Moffat PSF by its alpha), else of that which
-// the start is of (e.g. one by its FWHM); its own that the form has too,
-// and else, of those it requires, those of the start
-function retypedAs(forms: Schema[], old: Options, start: Options): Options {
-  const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
-  const form =
-    forms.find((m) => needs(m).length > 0 && needs(m).every((key) => key in old)) ??
-    forms.find((m) => needs(m).every((key) => key in start)) ??
-    forms[0];
-  const begun = Object.entries(start).filter(
-    ([key]) => key === 'type' || needs(form).includes(key),
-  );
-  const kept = Object.entries(old).filter(([key]) => key !== 'type' && key in propertiesOf(form));
-  return { ...Object.fromEntries(begun), ...Object.fromEntries(kept) };
 }

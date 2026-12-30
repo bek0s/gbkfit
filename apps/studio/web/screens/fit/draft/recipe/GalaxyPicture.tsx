@@ -1,8 +1,8 @@
 import type { Item } from '@/entities/fit/recipe/items';
 import { mapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
-import { isObject, type Options } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { Thumbnail } from '@/features/viewers/Thumbnail';
+import { isObject, type Options } from '@/shared/lib/options';
 
 // A galaxy of the fit drawn small: the light of its model, at the values of its piece,
 // if it has them, as its own screen shows it

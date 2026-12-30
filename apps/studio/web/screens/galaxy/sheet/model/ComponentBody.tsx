@@ -3,18 +3,12 @@
 import { Children, type ReactNode } from 'react';
 import { inPlace } from '@/entities/galaxy/moves';
 import type { PartInfo } from '@/entities/galaxy/parts';
-import {
-  memberOf,
-  optionAbout,
-  optionTitle,
-  propertiesOf,
-  type Options,
-  type Path,
-} from '@/entities/library/schema';
+import { memberOf, optionAbout, optionTitle, propertiesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
 import { paramText } from '@/entities/parameter/text';
 import { OptionRow } from '@/features/options/OptionRow';
 import { significant } from '@/shared/lib/format';
+import type { Options, Path } from '@/shared/lib/options';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';

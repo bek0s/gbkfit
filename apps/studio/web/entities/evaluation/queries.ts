@@ -49,11 +49,12 @@ const KEPT_MS = 10_000;
 
 /** A word for what a model is of, whatever its options and values are now. */
 const nameOf = (of: Source) => {
-  const named = Object.entries(of).filter(([key, value]) => key !== 'title' && !isObject(value));
+  const named = Object.entries(of).filter(([key, value]) => key !== 'title' && isName(value));
   return hashKey([Object.fromEntries(named)]);
 };
 
-const isObject = (value: unknown) => typeof value === 'object' && value !== null;
+/** Whether a part of what a model is of names it, and is not its options or values. */
+const isName = (value: unknown) => typeof value !== 'object' || value === null;
 
 /** Whether two are of the same model, e.g. of a setup before an edit of it and after. */
 export const isSameSubject = (a: Subject, b: Subject) => nameOf(a) === nameOf(b);

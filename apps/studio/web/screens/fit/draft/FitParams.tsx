@@ -25,13 +25,14 @@ import {
 } from '@/entities/fit/recipe/layers';
 import { wayBackOf } from '@/entities/fit/recipe/wayBack';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
-import { isObject, titled, type Defs, type Options, type Path } from '@/entities/library/schema';
+import { titled, type Defs } from '@/entities/library/schema';
 import { settingOf } from '@/entities/parameter/setting';
 import { tieChoices } from '@/entities/parameter/ties';
 import { usePieces } from '@/entities/piece/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/Finder';
+import { isObject, type Options, type Path } from '@/shared/lib/options';
 import { searchOf } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button/Button';
 import { useRowList } from '@/shared/ui/hooks/useRowList';

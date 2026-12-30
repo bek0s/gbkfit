@@ -1,5 +1,5 @@
-import { withKey, type Options } from '@/entities/library/schema';
 import { objectAt } from '@/entities/observation/observationOptions';
+import { withKey, type Options } from '@/shared/lib/options';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';

@@ -1,5 +1,5 @@
 import { useLibrary } from '@/entities/library/queries';
-import { isObject, typesOf, withKey, type Defs, type Options } from '@/entities/library/schema';
+import { typesOf, type Defs } from '@/entities/library/schema';
 import { usePieces } from '@/entities/piece/queries';
 import { openBlock } from '@/entities/project/place';
 import {
@@ -8,6 +8,7 @@ import {
   fitterTypeEntries,
   useFitterOptions,
 } from '@/features/options/fitterOptions';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';

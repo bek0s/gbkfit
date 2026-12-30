@@ -2,19 +2,13 @@
 // of its instrument, and its noise. A part is none, or its own, of a type and of a
 // form of it, with a row for each of its options, or a shared one, whose options are
 // shown as they are there: it is opened, or made its own, to change them.
-import {
-  formsOf,
-  isObject,
-  optionTitle,
-  propertiesOf,
-  retyped,
-  typesOf,
-  type Options,
-} from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { formsOf, optionTitle, propertiesOf, typesOf } from '@/entities/library/schema';
 import { openBlock } from '@/entities/project/place';
 import { useOptionsScope } from '@/features/options/context';
 import { MemberOptions } from '@/features/options/OptionRow';
 import { axesText, readable } from '@/shared/lib/format';
+import { isObject, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { ChoiceButton, ReadBox } from '@/shared/ui/field/Box';

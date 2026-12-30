@@ -1,4 +1,4 @@
-import { isObject } from '@/entities/library/schema';
+import { isObject } from '@/shared/lib/options';
 import { ListInput } from '@/shared/ui/field/ListInput';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import type { InputProps } from '../option';

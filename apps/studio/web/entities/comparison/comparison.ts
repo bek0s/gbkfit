@@ -3,11 +3,11 @@
 // options: runs, the runs whose best fits it compares, by their folders
 // relative to the project (e.g. 'runs/disk/2'). The data that each fitted
 // are those of its run (see EndedRun).
-import { isObject, type Options } from '@/entities/library/schema';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { inProject } from '@/entities/project/paths';
 import { useProject } from '@/entities/project/queries';
 import type { AnyRun } from '@/shared/api/contract';
+import { isObject, type Options } from '@/shared/lib/options';
 
 // The runs of the options of a comparison (none yet: nothing)
 export function comparedRuns(options: unknown): string[] {

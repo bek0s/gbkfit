@@ -12,9 +12,9 @@ import {
   memoryText,
 } from '@/entities/library/devices';
 import { useDevices } from '@/entities/library/queries';
-import type { Options } from '@/entities/library/schema';
 import type { Device } from '@/shared/api/contract';
 import { setPreference } from '@/shared/api/preferences';
+import type { Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';

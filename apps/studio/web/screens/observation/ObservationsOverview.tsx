@@ -12,7 +12,7 @@
 // click on the head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
 import { useDefs } from '@/entities/library/queries';
-import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { titleOf, type Defs } from '@/entities/library/schema';
 import { noiseOf, objectAt, pairOf } from '@/entities/observation/observationOptions';
 import { useNoiseDescription, useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
@@ -36,6 +36,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import { FROM_DATA } from '@/features/options/option';
 import type { LsfDescription, PsfDescription } from '@/shared/api/contract';
+import { isObject, type Options } from '@/shared/lib/options';
 import type { Problem } from '@/shared/lib/problems';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';

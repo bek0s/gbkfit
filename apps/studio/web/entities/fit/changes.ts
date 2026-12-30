@@ -4,7 +4,6 @@
 // names, the options and the types by their titles in the schema.
 import {
   choicesOf,
-  isObject,
   membersOf,
   optionTitle,
   propertiesOf,
@@ -15,6 +14,7 @@ import {
 } from '@/entities/library/schema';
 import type { RecipeChange } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
+import { isObject } from '@/shared/lib/options';
 
 // A change as it is told: an option that is absent is as one that is null
 interface Change extends Pick<RecipeChange, 'path' | 'owners'> {

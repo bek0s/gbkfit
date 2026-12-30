@@ -1,8 +1,8 @@
 import { partsOf } from '@/entities/galaxy/colours';
 import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
 import { useLibrary } from '@/entities/library/queries';
-import { setAt, type Path } from '@/entities/library/schema';
 import type { OwnerMap } from '@/entities/parameter/transition';
+import { setAt, type Path } from '@/shared/lib/options';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { Tabs } from '@/shared/ui/view/Tabs';

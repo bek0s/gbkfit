@@ -24,15 +24,8 @@ import {
   type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  homeOf,
-  placeText,
-  startsWith,
-  type Path,
-  type Place,
-  type Problem,
-  type Severity,
-} from '@/shared/lib/problems';
+import { startsWith, type Path } from '@/shared/lib/options';
+import { homeOf, placeText, type Place, type Problem, type Severity } from '@/shared/lib/problems';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
 // A field that fixes problems: its place, its element (to bring into view)

@@ -7,9 +7,7 @@ import {
   requiredOf,
   titleOf,
   typeOf,
-  withKey,
   type Defs,
-  type Options,
 } from '@/entities/library/schema';
 import { propertyText } from '@/entities/parameter/text';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
@@ -17,6 +15,7 @@ import { OptionRows } from '@/features/options/OptionRow';
 import { SettingRow } from '@/features/parameters/SettingRow';
 import type { LensParameter } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
+import { withKey, type Options } from '@/shared/lib/options';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';

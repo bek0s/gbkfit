@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Options } from '@/entities/library/schema';
 import { startKnobs, testGalaxy, type TestKnobs } from '@/entities/observation/testGalaxy';
 import { usePiece } from '@/entities/piece/queries';
+import type { Options } from '@/shared/lib/options';
 import type { Sampled } from './useSampled';
 
 export type Offset = [x: number, y: number];

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { asList, getAt, setAt } from '@/entities/library/schema';
+import { asList, getAt, setAt } from '@/shared/lib/options';
 import { ringRadii, withOpacitiesInStep } from './components';
 
 test('an option of one item or a list reads as a list', () => {

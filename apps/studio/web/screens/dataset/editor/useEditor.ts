@@ -10,7 +10,7 @@ import {
 import { isReading, type Resolved } from '@/entities/dataset/resolved';
 import { useDatasetProblems } from '@/entities/dataset/useDatasetProblems';
 import { useResolved } from '@/entities/dataset/useResolved';
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
 import { useDraftState, type DraftState } from './useDraftState';

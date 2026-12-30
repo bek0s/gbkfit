@@ -1,5 +1,5 @@
-import type { Options } from '@/entities/library/schema';
 import { usePieces } from '@/entities/piece/queries';
+import type { Options } from '@/shared/lib/options';
 import { itemsOf, type Section } from './recipe/items';
 
 // The options of each item of a section of a fit, in its order: those of its piece, or

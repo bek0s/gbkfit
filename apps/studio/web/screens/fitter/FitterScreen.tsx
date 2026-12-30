@@ -11,13 +11,8 @@
 // Ctrl+S).
 import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
-import {
-  retyped,
-  typesOf,
-  type Defs,
-  type Options,
-  type TypeChoice,
-} from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { typesOf, type Defs, type TypeChoice } from '@/entities/library/schema';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
@@ -26,6 +21,7 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
 import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
 import type { FitterKind } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';

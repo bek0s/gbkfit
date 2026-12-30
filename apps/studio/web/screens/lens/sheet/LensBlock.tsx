@@ -1,4 +1,4 @@
-import { withKey, type Options } from '@/entities/library/schema';
+import { withKey, type Options } from '@/shared/lib/options';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useScrub } from '@/shared/ui/field/useScrub';
 import { Row, Rows } from '@/shared/ui/sheet/Row';

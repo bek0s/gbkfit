@@ -2,7 +2,7 @@
 // project, and these are its items: a piece of the project by name, a piece under a name
 // of the fit ({name, use}: each of several galaxies needs a name, which prefixes its
 // parameters), or options in place.
-import { isObject, type Options } from '@/entities/library/schema';
+import { isObject, type Options } from '@/shared/lib/options';
 
 export type Section = 'galaxies' | 'lenses' | 'observations';
 

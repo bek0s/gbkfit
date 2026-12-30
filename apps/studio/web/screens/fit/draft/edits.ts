@@ -6,11 +6,11 @@ import { useMemo, useRef } from 'react';
 import { asParam, type SetupParam } from '@/entities/fit/groups';
 import { itemsOf } from '@/entities/fit/recipe/items';
 import { currentProperties, ownProperties, withOwnProperty } from '@/entities/fit/recipe/layers';
-import type { Options } from '@/entities/library/schema';
 import { withFreedom } from '@/entities/parameter/elements';
 import { settingOf, withValues, type Setting } from '@/entities/parameter/setting';
 import { tiedValues } from '@/entities/parameter/ties';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { Options } from '@/shared/lib/options';
 
 interface ParamEdits {
   // (of every parameter, by its name; the settings those of the properties)

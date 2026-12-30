@@ -1,18 +1,17 @@
 // Edits of the traits of a component (e.g. of its velocity), and of the
 // heights that go with them: one for each trait, in their order, or one that
 // they share.
+import { startOf } from '@/entities/library/newItems';
+import { typesOf, type Defs } from '@/entities/library/schema';
 import {
   asList,
   asOneOrList,
   getAt,
   isObject,
   setAt,
-  startOf,
-  typesOf,
-  type Defs,
   type Options,
   type Path,
-} from '@/entities/library/schema';
+} from '@/shared/lib/options';
 import type { GalaxyChange } from './edited';
 import { inTurn, removedFrom } from './moves';
 import type { PartInfo } from './parts';

@@ -1,13 +1,7 @@
-import {
-  isObject,
-  memberOf,
-  propertiesOf,
-  retyped,
-  typesOf,
-  withKey,
-  type Options,
-} from '@/entities/library/schema';
+import { retyped } from '@/entities/library/newItems';
+import { memberOf, propertiesOf, typesOf } from '@/entities/library/schema';
 import { MemberOptions } from '@/features/options/OptionRow';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Row } from '@/shared/ui/sheet/Row';

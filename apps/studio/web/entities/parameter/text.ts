@@ -1,6 +1,6 @@
 // The values of a parameter in a few characters.
-import type { Options } from '@/entities/library/schema';
 import { readable } from '@/shared/lib/format';
+import type { Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { shortName } from './owners';
 import type { Param, Properties } from './param';

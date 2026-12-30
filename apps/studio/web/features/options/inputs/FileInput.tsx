@@ -1,6 +1,5 @@
 import { arrayRef } from '@/entities/dataset/arrays';
 import { useDataFile } from '@/entities/dataset/files';
-import { isObject } from '@/entities/library/schema';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import { useProjectPath } from '@/entities/project/place';
 import {
@@ -11,6 +10,7 @@ import {
   sourceEntries,
 } from '@/features/data-files/FileEditor';
 import { useFileSource } from '@/features/data-files/FileSources';
+import { isObject } from '@/shared/lib/options';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import type { InputProps } from '../option';
 import styles from './FileInput.module.css';

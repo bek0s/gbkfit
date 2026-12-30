@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { propertiesOf, withKey, type Options, type Schema } from '@/entities/library/schema';
+import { propertiesOf, type Schema } from '@/entities/library/schema';
 import {
   givenCount,
   OWN_SECTIONS,
@@ -11,6 +11,7 @@ import { FROM_DATA } from '@/features/options/option';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import type { Sampling, SkyField } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
+import { withKey, type Options } from '@/shared/lib/options';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

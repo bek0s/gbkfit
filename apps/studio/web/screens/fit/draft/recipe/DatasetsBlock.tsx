@@ -6,9 +6,10 @@ import {
   withDatasetsSwapped,
 } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf, type Item } from '@/entities/fit/recipe/items';
-import { isObject, titled, type Options } from '@/entities/library/schema';
+import { titled } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
+import { isObject, type Options } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';

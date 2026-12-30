@@ -1,9 +1,11 @@
 // Edits of the pieces of a galaxy, its components and the parts of its mass:
 // added, copied, renamed and removed.
-import { asList, setAt, startOf, type Defs, type Options } from '@/entities/library/schema';
+import { startOf } from '@/entities/library/newItems';
+import type { Defs } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
 import type { Param } from '@/entities/parameter/param';
 import { freeName } from '@/shared/lib/freeName';
+import { asList, setAt, type Options } from '@/shared/lib/options';
 import { componentName, componentsOf } from './components';
 import type { EditedGalaxy, GalaxyChange } from './edited';
 import { inPlace, insertedAt, removedFrom } from './moves';

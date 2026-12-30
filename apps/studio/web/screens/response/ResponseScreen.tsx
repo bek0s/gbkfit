@@ -5,13 +5,13 @@
 // project, as a fraction of its peak, linear or logarithmic. Under its options
 // are its resolution and the blocks that name it.
 import { useState, type ReactNode } from 'react';
-import type { Options } from '@/entities/library/schema';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
 import { SPEED } from '@/features/options/sliders';
+import type { Options } from '@/shared/lib/options';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';

@@ -4,22 +4,19 @@
 // of a type, a row each, by the schema of its type (see OptionRows), those
 // seldom set shown as asked.
 import { useLibrary } from '@/entities/library/queries';
+import { retyped } from '@/entities/library/newItems';
 import {
-  isObject,
   memberOf,
   optionAbout,
   optionTitle,
   propertiesOf,
-  retyped,
-  withKey,
   type Defs,
-  type Options,
-  type Path,
   type Schema,
   type TypeChoice,
 } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import type { FitterKind } from '@/shared/api/contract';
+import { isObject, withKey, type Options, type Path } from '@/shared/lib/options';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { useOptionsScope } from './context';

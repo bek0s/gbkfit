@@ -1,8 +1,9 @@
 // What the parts of the recipe of a new run share, given once by its tab.
 import { createContext, useContext } from 'react';
 import type { SetupParam } from '@/entities/fit/groups';
-import type { Defs, Options } from '@/entities/library/schema';
+import type { Defs } from '@/entities/library/schema';
 import type { SetupDescription } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 
 export interface RecipeScope {
   project: string;

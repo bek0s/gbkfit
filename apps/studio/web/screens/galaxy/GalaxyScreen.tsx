@@ -15,7 +15,6 @@ import {
   useGalaxyValuesDescription,
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
-import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
@@ -23,6 +22,7 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useOpenParts } from '@/features/parts/useOpenParts';
 import { ofWorkspace } from '@/shared/api/workspace';
+import { asList, type Options } from '@/shared/lib/options';
 import { useRemembered } from '@/shared/lib/remember';
 import { useLastAnswer } from '@/shared/lib/useLast';
 import { useSettled } from '@/shared/ui/hooks/useSettled';

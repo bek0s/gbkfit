@@ -1,5 +1,4 @@
 // The spectral axis of a cube, as the user gives what its header leaves to say.
-import { isObject } from '@/entities/library/schema';
 import type {
   DataArray,
   DopplerConvention,
@@ -9,6 +8,7 @@ import type {
   SpectralReading,
 } from '@/shared/api/contract';
 import { grouped, significant } from '@/shared/lib/format';
+import { isObject } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { numberOf } from './typed';
 

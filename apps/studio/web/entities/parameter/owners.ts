@@ -1,5 +1,5 @@
 // What owns a parameter: the option of its piece that makes it, by its path.
-import { getAt, isObject, startsWith, type Options, type Path } from '@/entities/library/schema';
+import { getAt, isObject, startsWith, type Options, type Path } from '@/shared/lib/options';
 import type { Param } from './param';
 
 // The path of an option as a key, as of a Map

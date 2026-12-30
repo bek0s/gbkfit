@@ -1,7 +1,8 @@
 import { inPlace } from '@/entities/galaxy/moves';
 import { startOfPart, type PartInfo } from '@/entities/galaxy/parts';
-import { getAt, isObject, optionAbout, type Path } from '@/entities/library/schema';
+import { optionAbout } from '@/entities/library/schema';
 import { OptionRows } from '@/features/options/OptionRow';
+import { getAt, isObject, type Path } from '@/shared/lib/options';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

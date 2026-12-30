@@ -1,7 +1,7 @@
 // The items of a piece, e.g. the frame and the velocity of a component: each a line
 // that folds and unfolds its rows.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useFolds } from './folds';

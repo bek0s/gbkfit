@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import {
   isHeightShared,
   withHeight,

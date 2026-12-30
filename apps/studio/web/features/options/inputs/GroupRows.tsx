@@ -1,4 +1,4 @@
-import { isObject } from '@/entities/library/schema';
+import { isObject } from '@/shared/lib/options';
 import { RowGroup } from '@/shared/ui/sheet/Row';
 import type { HasRows, InputProps } from '../option';
 import { OptionGroup, OptionLine } from '../OptionLine';

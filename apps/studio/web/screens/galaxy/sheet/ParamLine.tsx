@@ -1,9 +1,9 @@
 import { ringsOf } from '@/entities/galaxy/components';
-import { withKey } from '@/entities/library/schema';
 import { shortName } from '@/entities/parameter/owners';
 import type { Param } from '@/entities/parameter/param';
 import { settingOf, withValues } from '@/entities/parameter/setting';
 import { SettingRow } from '@/features/parameters/SettingRow';
+import { withKey } from '@/shared/lib/options';
 import { useGalaxySheet } from './context';
 import { ValuesRow } from './ValuesRow';
 

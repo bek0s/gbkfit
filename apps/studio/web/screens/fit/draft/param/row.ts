@@ -1,10 +1,11 @@
 // What the parts of the row of a parameter of a new run take.
-import type { Defs, Options, Path } from '@/entities/library/schema';
+import type { Defs } from '@/entities/library/schema';
 import { freeOption } from '@/entities/parameter/elements';
 import type { Param } from '@/entities/parameter/param';
 import { limitsOf } from '@/entities/parameter/ranges';
 import type { Setting } from '@/entities/parameter/setting';
 import type { FreeOptions } from '@/features/options/fitterOptions';
+import type { Options, Path } from '@/shared/lib/options';
 
 export interface FitRowProps {
   // solve: how the data give it, if they can, as they do a flux scale

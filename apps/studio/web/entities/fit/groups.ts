@@ -3,11 +3,12 @@
 // observation), and how many of them it frees.
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
-import { asList, titled, type Defs, type Options } from '@/entities/library/schema';
+import { titled, type Defs } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
 import { settingOf, type Setting } from '@/entities/parameter/setting';
 import type { ResultValue, SetupParameter } from '@/shared/api/contract';
 import { inSentence } from '@/shared/lib/format';
+import { asList, type Options } from '@/shared/lib/options';
 import { itemsOf } from './recipe/items';
 
 // A parameter of the setup, as the server describes it: owner, the option

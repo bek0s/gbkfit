@@ -9,7 +9,7 @@ import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { deviceRefusal } from '@/entities/library/devices';
 import { useDefs, useDevices } from '@/entities/library/queries';
-import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { titleOf, type Defs } from '@/entities/library/schema';
 import { useCheck } from '@/entities/piece/checks';
 import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
@@ -29,6 +29,7 @@ import {
 } from '@/features/blocks/BlockTable';
 import type { AnyRun } from '@/shared/api/contract';
 import { grouped, significant } from '@/shared/lib/format';
+import { isObject } from '@/shared/lib/options';
 import { failureOf, hasError } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';

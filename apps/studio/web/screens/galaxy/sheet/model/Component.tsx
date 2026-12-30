@@ -1,7 +1,7 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { partsOfType } from '@/entities/galaxy/parts';
 import { withComponentCopied, withoutPiece, withPieceNamed } from '@/entities/galaxy/pieces';
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { Piece, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from '../context';

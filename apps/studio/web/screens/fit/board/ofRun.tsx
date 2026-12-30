@@ -1,8 +1,8 @@
 import type { FitRun } from '@/entities/fit/run';
-import type { Options } from '@/entities/library/schema';
 import type { NamedValue } from '@/entities/run/values';
 import type { OwnView } from '@/features/board/Board';
 import type { Cell } from '@/shared/lib/csv';
+import type { Options } from '@/shared/lib/options';
 import { saveCsv } from '@/shared/lib/save';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';

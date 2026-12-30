@@ -1,5 +1,5 @@
 // The ties of parameters: a property that is an expression of others.
-import type { Path } from '@/entities/library/schema';
+import type { Path } from '@/shared/lib/options';
 import { ownerKey } from './owners';
 import { keyName, type Param, type Properties } from './param';
 import { settingOf } from './setting';

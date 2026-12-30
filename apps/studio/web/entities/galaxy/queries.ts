@@ -1,6 +1,5 @@
 // What the library says of a galaxy, and what the server draws of one: its maps,
 // its curves, its light in 3d and the extra outputs of the library.
-import type { Options } from '@/entities/library/schema';
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame, type Header } from '@/shared/api/client';
 import type {
@@ -17,6 +16,7 @@ import type {
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 import { useLiveQuery } from '@/shared/api/live';
+import type { Options } from '@/shared/lib/options';
 
 export const useGalaxyDescription = (galaxy: Draft | null) =>
   useDescribed(draftQuery('/descriptions/galaxy', galaxy));

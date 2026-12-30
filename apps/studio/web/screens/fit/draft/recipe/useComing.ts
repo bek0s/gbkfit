@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { withMissingResidual } from '@/entities/fit/recipe/likelihood';
-import type { Options } from '@/entities/library/schema';
 import { observationDescriptionQuery } from '@/entities/observation/queries';
+import type { Options } from '@/shared/lib/options';
 import { useRecipe } from './context';
 
 // Edits the recipe as an observation, by name or by its options in the fit, or its

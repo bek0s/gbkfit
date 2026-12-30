@@ -6,8 +6,8 @@
 // their bands of 1 sigma, if they have any.
 import { coloursOf, partsOf } from '@/entities/galaxy/colours';
 import { curvesOf, drawnAs, massCurves, motionsOf } from '@/entities/galaxy/curves';
-import type { Options } from '@/entities/library/schema';
 import type { SetupCurves, Curve as RadialCurve } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import type { Curve } from '@/shared/plot/curves';
 import { changes, type CurvePlotted } from './views/CurvesView';
 

@@ -1,6 +1,5 @@
 // The preparation of the files of a dataset: what prep is asked for, the dataset of the files
 // that it wrote, and the draft that its record gives back.
-import type { Options } from '@/entities/library/schema';
 import { inProject } from '@/entities/project/paths';
 import type {
   DataArray,
@@ -8,6 +7,7 @@ import type {
   PreparationTask,
   PreparedFiles,
 } from '@/shared/api/contract';
+import type { Options } from '@/shared/lib/options';
 import { arrayRef, kept } from './arrays';
 import type { Draft } from './draft';
 import type { FileArray, Item } from './item';

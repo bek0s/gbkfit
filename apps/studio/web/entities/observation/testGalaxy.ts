@@ -7,7 +7,7 @@
 // observation (as the library places positions, from the reference pixel
 // of its grid: see the server's /observations/sampling), and its systemic
 // velocity at the centre of its channels.
-import { isObject, type Options } from '@/entities/library/schema';
+import { isObject, type Options } from '@/shared/lib/options';
 
 export interface TestKnobs {
   inclination: number;

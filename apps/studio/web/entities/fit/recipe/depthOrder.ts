@@ -1,6 +1,6 @@
 // The depth order of the galaxies of a fit, in front first: their names, and groups of
 // them, each as {name: [galaxies]}.
-import { isObject, withKey, type Options } from '@/entities/library/schema';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 
 // A group as its name and its galaxies, null of what is not one
 function groupOf(item: unknown): [string, unknown[]] | null {

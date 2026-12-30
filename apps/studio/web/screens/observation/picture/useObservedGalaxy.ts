@@ -1,5 +1,5 @@
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { TEST, type GalaxyShown } from './useGalaxyShown';
 

@@ -1,19 +1,17 @@
 import { useLines } from '@/entities/library/queries';
+import { retyped } from '@/entities/library/newItems';
 import {
   formsOf,
-  isObject,
   optionAbout,
   propertiesOf,
-  retyped,
   typesOf,
-  withKey,
-  type Options,
   type Schema,
 } from '@/entities/library/schema';
 import { familyTypesOf } from '@/entities/observation/observationOptions';
 import { BandRows } from '@/features/options/Bands';
 import { useOptionsScope } from '@/features/options/context';
 import { OptionRow } from '@/features/options/OptionRow';
+import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row, RowGroup } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';

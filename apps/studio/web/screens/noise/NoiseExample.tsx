@@ -6,9 +6,9 @@
 // has no channels: what correlates them is not in the example.
 import { useMemo } from 'react';
 import { useEvaluation, useView } from '@/entities/evaluation/queries';
-import { withKey, type Options } from '@/entities/library/schema';
 import { testGalaxy } from '@/entities/observation/testGalaxy';
 import { significant } from '@/shared/lib/format';
+import { withKey, type Options } from '@/shared/lib/options';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { useMapLook } from '@/shared/map/useMapLook';

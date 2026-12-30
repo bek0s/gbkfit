@@ -1,6 +1,7 @@
-import { memberOf, type Options, type Schema } from '@/entities/library/schema';
+import { memberOf, type Schema } from '@/entities/library/schema';
 import { kindsOf, retypedObservation } from '@/entities/observation/observationOptions';
 import { useOptionsScope } from '@/features/options/context';
+import type { Options } from '@/shared/lib/options';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';

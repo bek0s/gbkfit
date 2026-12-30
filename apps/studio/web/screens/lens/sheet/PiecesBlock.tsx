@@ -6,13 +6,14 @@ import {
   withPieceRenamed,
 } from '@/entities/lens/edits';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
-import { typesOf, withKey, type Options } from '@/entities/library/schema';
+import { typesOf } from '@/entities/library/schema';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
 import { PartsBlock } from '@/features/parts/PartsBlock';
 import type { LensParameter } from '@/shared/api/contract';
 import { pieceColour } from '@/shared/design/palette';
 import { freeName } from '@/shared/lib/freeName';
+import { withKey, type Options } from '@/shared/lib/options';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import type { LensDraft } from '../useLensDraft';
 import type { PiecesView } from '../usePiecesView';

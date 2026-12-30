@@ -1,6 +1,6 @@
 // The data of a fit: at the position of each observation a dataset of the project by
 // name, one in place, or null. Without the section, no observation has data.
-import type { Options } from '@/entities/library/schema';
+import type { Options } from '@/shared/lib/options';
 import { itemsOf } from './items';
 import { ofEach, withPositions } from './positions';
 
