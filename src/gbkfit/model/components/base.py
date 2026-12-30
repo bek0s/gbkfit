@@ -21,7 +21,6 @@ from .plan import ComponentPlan, SceneTarget
 from .lines import ratio_param
 from .roles import Light, Opacity
 from .stage import ComponentStage
-from .tracers import View
 
 if TYPE_CHECKING:
     from gbkfit.instrument import PSF
@@ -227,12 +226,17 @@ class Component(TypedSerializable, abc.ABC):
         return self._opacity
 
     @abc.abstractmethod
-    def needs_depth(self, view: View) -> bool:
+    def needs_depth(self, spectral: bool) -> bool:
         """
-        Check whether an observation of the given view (see View) needs
-        a line of sight with a depth axis to see it (e.g. a thick disk;
-        a spheroid in a spectral view, whose velocities change along the
-        line of sight).
+        Check whether its light needs a line of sight with a depth axis.
+        A thick disk always needs one. A spheroid needs one on a
+        spectral axis, because its velocities change along the line of
+        sight.
+
+        Parameters
+        ----------
+        spectral : bool
+            Whether the light is seen on a spectral axis.
         """
 
     def check_psf(self, psf: PSF | None) -> None:

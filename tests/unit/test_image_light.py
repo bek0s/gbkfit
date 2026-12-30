@@ -9,6 +9,7 @@ import logging
 import numpy as np
 import pytest
 
+from gbkfit.grid import make_grid
 from gbkfit.io import write_data
 from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
@@ -128,6 +129,22 @@ def test_the_mass_takes_the_light_of_the_image(tmp_path):
         assert np.all(vcirc - rotation[name] > 3)
     np.testing.assert_allclose(
         rotation['image'], rotation['exponential'], atol=0.5)
+
+
+def test_the_light_alone_takes_the_image(tmp_path):
+    # Of the origin of the sky that it is given, without an observation
+    write_truth(tmp_path / 'truth.fits')
+    config = disk(dict(
+        type='image', file=str(tmp_path / 'truth.fits'), size=[120, 120],
+        step=0.1))
+    params = GEOMETRY | dict(rpt_a=1)
+    _, model = image_of(config, params)
+    galaxy = galaxy_parser.load(config)
+    light = galaxy.plan_light(sky_origin=(150.0, 2.0)).evaluate(
+        params, make_grid((64, 64), 0.2))
+    np.testing.assert_array_equal(light, model)
+    with pytest.raises(ValueError, match="sky"):
+        galaxy.plan_light()
 
 
 # A profile of the circular velocity at 1 kpc

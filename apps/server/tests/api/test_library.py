@@ -6,7 +6,7 @@ fitters, the schema of the options, and the catalogue of lines.
 import pytest
 
 import gbkfit
-from gbkfit.model import LinesTracer, View, component_parser
+from gbkfit.model import component_parser
 
 from answers import described
 
@@ -48,14 +48,13 @@ def test_each_type_of_component_says_its_height_and_its_depth(client):
     # The library decides whether a component needs a depth axis in a
     # cube. Types of particles are left out, because their examples name
     # files that do not exist.
-    cube = View(spectral=True, tracer=LinesTracer())
     examples = [
         example for member in gbkfit.schema()['$defs']['component']['oneOf']
         for example in member.get('examples', ())
         if not example['type'].endswith('particles')]
     assert len(examples) == 16
     for example in examples:
-        assert component_parser.load(example).needs_depth(cube) \
+        assert component_parser.load(example).needs_depth(spectral=True) \
             == types[example['type']]['has_depth'], example['type']
 
 

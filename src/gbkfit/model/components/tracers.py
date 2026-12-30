@@ -657,6 +657,26 @@ class View:
         return (band.name() if light.spectrum().names() else None,)
 
 
+class EmittedView:
+    """
+    The view of the light that the components emit, for evaluations
+    without an observation (see GalaxyLight). It takes the place of the
+    View of an observation: what the plans of the components evaluate is
+    the light of their first line or band, in its own unit.
+    """
+
+    def setup(
+            self,
+            light: Light,
+            axis: Grid,
+            data_unit: DataUnit | None,
+            redshift: float,
+            opacity_lines: Sequence[int] = ()
+    ) -> LightSetup:
+        """See View.setup."""
+        return LightSetup(fluxes=Fluxes(1))
+
+
 tracer_parser = TypedParser(Tracer, [
     LinesTracer,
     ContinuumTracer,

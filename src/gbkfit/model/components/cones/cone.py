@@ -26,7 +26,6 @@ from ..lines import Band, Line
 from ..nodes import Nodes, RNodes, as_nodes
 from ..plan import ComponentPlan, SceneTarget
 from ..roles import ContinuumRole, DustRole, Light, Opacity, SelfAbsorbingRole
-from ..tracers import View
 from . import _build, _nodal
 
 
@@ -174,7 +173,7 @@ class Cone(NodalShape[_nodal.NodalCone], abc.ABC):
         """Return its sides."""
         return self._nodal.sides()
 
-    def needs_depth(self, view: View) -> bool:
+    def needs_depth(self, spectral: bool) -> bool:
         return True
 
     def nodal_cone(self) -> _nodal.NodalCone:

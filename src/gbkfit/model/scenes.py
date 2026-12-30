@@ -273,7 +273,7 @@ class Scene:
                 or (opacity and (len(drawn) > 1 or self._behind)):
             return SceneEvaluation.TRANSFER
         if opacity or any(
-                c.needs_depth(self._view)
+                c.needs_depth(self._view.spectral)
                 for components in drawn for c in components):
             return SceneEvaluation.DEPTH
         return SceneEvaluation.PLANE

@@ -26,7 +26,7 @@ from .lines import Band, Line
 from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
 from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
 from .stage import ComponentState
-from .tracers import LightSetup, View
+from .tracers import LightSetup
 
 
 __all__ = [
@@ -502,7 +502,7 @@ class Particles(Component, abc.ABC):
         """Return the file of its table, if made from a file."""
         return self._file
 
-    def needs_depth(self, view: View) -> bool:
+    def needs_depth(self, spectral: bool) -> bool:
         return False
 
     def moves(self) -> bool:

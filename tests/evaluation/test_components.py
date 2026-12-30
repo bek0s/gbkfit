@@ -10,8 +10,7 @@ import numpy as np
 import pytest
 from gbkfit.config import ConfigError, error_message, strict_mode
 from gbkfit.grid import Coords, Grid
-from gbkfit.model import (
-    ContinuumTracer, LinesTracer, View, component_parser, galaxy_parser)
+from gbkfit.model import LinesTracer, View, component_parser, galaxy_parser
 from gbkfit.model.components.plan import PIXEL_CENTRES, SceneTarget
 from gbkfit.model.components._nodal import HEIGHT_KINDS, TRAIT_OPTIONS
 from gbkfit.model._opacity import opacity_cubes
@@ -216,9 +215,7 @@ def test_a_disk_is_thin_or_thick_by_its_type(name):
     galaxy = galaxy_parser.load(dict(components=[component_info(name)]))
     thick = name in THICK_COMPONENTS
     for spectral in (False, True):
-        tracer = LinesTracer() if spectral else ContinuumTracer()
-        assert galaxy.components()[0].needs_depth(
-            View(spectral, tracer)) == thick
+        assert galaxy.components()[0].needs_depth(spectral) == thick
 
 
 @pytest.mark.parametrize('rhtraits, message', [

@@ -5,6 +5,8 @@ Galaxies: their components and their mass, at one distance.
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any
 
+import numpy as np
+import numpy.typing as npt
 from annotated_types import Gt
 
 from gbkfit.config import (
@@ -17,6 +19,7 @@ from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
 from ._functions import (
     GalaxyFunctions, component_function, function_names, function_radius_range)
+from ._galaxy_light import GalaxyLight
 from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
 from ._links import MassLinks, followed_densities, link
@@ -507,6 +510,46 @@ class Galaxy(Serializable):
             lacks.
         """
         return GalaxyFunctions(self, _or_host(driver), sky_origin, cosmology)
+
+    def plan_light(
+            self,
+            sky_origin: tuple[float, float] | None = None,
+            driver: Driver | None = None,
+            cosmology: Cosmology | None = None,
+            dtype: npt.DTypeLike = np.float32
+    ) -> GalaxyLight:
+        """
+        Plan the light of the galaxy alone, without an observation, on
+        any grid (see GalaxyLight): e.g. for a picture of the galaxy in
+        three dimensions. The light has its own stage and plans, apart
+        from those of its evaluations.
+
+        Parameters
+        ----------
+        sky_origin : tuple of float, optional
+            The RA and Dec (degrees) of the origin of the frame of its
+            parameters, which its image traits need (see plan_stage).
+        driver : Driver, optional
+            The driver that evaluates the light; the host by default.
+        cosmology : Cosmology, optional
+            The cosmology of its setup (see plan_stage).
+        dtype : dtype_like, optional
+            The floating type of the light.
+
+        Returns
+        -------
+        GalaxyLight
+            The plan.
+
+        Raises
+        ------
+        ValueError
+            If it has image traits, but there is no sky origin, or its
+            mass takes the cosmic baryon fraction, which the cosmology
+            lacks.
+        """
+        return GalaxyLight(
+            self, _or_host(driver), sky_origin, cosmology, dtype)
 
     def function_names(self) -> tuple[str, ...]:
         """

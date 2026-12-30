@@ -239,7 +239,7 @@ class ComponentPlans:
         self._depth = depth
         self.driver = driver
         self.dtype = target.dtype
-        self.native_grid = _native_grid(grid, spectral, depth)
+        self.native_grid = native_grid(grid, spectral, depth)
         self.emitters = tuple(emitters)
         self.absorbers = absorbers
         self.ratios = cubes.ratios
@@ -464,7 +464,7 @@ class ComponentPlans:
             spectral=spectral.spectral), 2, unit)
 
 
-def _native_grid(
+def native_grid(
         grid: Grid,
         spectral: Grid,
         depth: DepthAxis | None

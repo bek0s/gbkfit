@@ -24,8 +24,9 @@ from gbkfit.grid import Coords, SpectralAxis, make_grid
 from gbkfit.io import write_data
 from gbkfit.model import (
     Additive, ContinuumSpheroid, ContinuumTracer, DepthAxis, MassSpheroid,
-    ProfileNodewise, ProfileSersic, ShapeFlattened, View, _component_plans,
-    component_parser, galaxy_parser)
+    ProfileNodewise, ProfileSersic, ShapeFlattened, View, component_parser,
+    galaxy_parser)
+from gbkfit.model._component_plans import native_grid
 from gbkfit.model.components.plan import SceneTarget
 from gbkfit.model.mass.spherical import (
     NodewiseSigma, sersic_b, sersic_tables)
@@ -1394,7 +1395,7 @@ def test_an_image_takes_no_motion_of_a_spheroid(driver):
     # On voxels too, its plan evaluates the light without the Jeans
     # tables, which only a spectral cube needs. The Gaussian of stars
     # has the surface brightness 1 at its centre
-    grid = _component_plans._native_grid(
+    grid = native_grid(
         make_grid((32, 32)), IMAGE_SPECTRAL_AXIS, DepthAxis(40, 2, -39))
     plan = component_parser.load(JEANS_SPHEROID).plan(
         SceneTarget(

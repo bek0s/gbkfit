@@ -21,7 +21,7 @@ from .lines import Band, Line
 from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
 from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
 from .stage import ComponentState
-from .tracers import LightSetup, View
+from .tracers import LightSetup
 
 
 __all__ = [
@@ -364,7 +364,7 @@ class Point(Component, abc.ABC):
         """
         return self._depth
 
-    def needs_depth(self, view: View) -> bool:
+    def needs_depth(self, spectral: bool) -> bool:
         return False
 
     def kinematics(self) -> PointKinematics | None:

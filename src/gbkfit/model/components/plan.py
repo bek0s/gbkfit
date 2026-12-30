@@ -18,7 +18,7 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamValues
 from .stage import ComponentState
-from .tracers import View
+from .tracers import EmittedView, View
 
 if TYPE_CHECKING:
     from ._units import DataUnit
@@ -146,25 +146,42 @@ class FieldsLayout(NamedTuple):
 @dataclasses.dataclass(frozen=True)
 class SceneTarget:
     """
-    What one scene of an observation asks of each galaxy that it
-    evaluates, and of their components: the driver of the evaluation,
-    the grid of its x and y axes (spatial) and its spectral axis (one
-    axis), the floating type, what the observation sees of the light
-    (see View: its tracer, on a spectral axis or in an image), the unit
-    of the data of the observation, which the light takes (None without
-    data; see Component.plan), the dispersion (km/s) by which the
-    instrument smooths the spectra of the model (None for an image),
-    whether the grid is the source plane of a gravitational lens
-    (lensed), whose image the lens draws by sampling it at the rays of
-    the image: light drawn on it must be a surface brightness that the
-    grid resolves; and how finely each pixel is sampled (subpixels,
-    see pixel_points).
+    What the plans of components are made for: a scene of an
+    observation, or the light of the components alone (see GalaxyLight).
+
+    Attributes
+    ----------
+    driver : Driver
+        The driver of the evaluation.
+    spatial : Grid or None
+        The grid of the x and y axes. None for the light alone, whose
+        grid comes with each evaluation.
+    spectral : Grid
+        The spectral axis, of one channel for an image.
+    dtype : np.dtype
+        The floating type of the evaluation.
+    view : View or EmittedView
+        What the observation sees of the light, on a spectral axis or in
+        an image; or the light as the components emit it.
+    data_unit : DataUnit or None
+        The unit of the data of the observation, which the light takes
+        (see Component.plan). None without data.
+    smoothing : float or None
+        The dispersion (km/s) by which the instrument smooths the
+        spectra of the model. None for an image.
+    lensed : bool
+        Whether the grid is the source plane of a gravitational lens.
+        The lens draws its image by sampling the grid at the rays of the
+        image, so the light on the grid must be a surface brightness
+        that the grid resolves.
+    subpixels : int
+        How finely each pixel is sampled (see pixel_points).
     """
     driver: Driver
-    spatial: Grid
+    spatial: Grid | None
     spectral: Grid
     dtype: np.dtype
-    view: View
+    view: View | EmittedView
     data_unit: DataUnit | None
     smoothing: float | None
     lensed: bool = False

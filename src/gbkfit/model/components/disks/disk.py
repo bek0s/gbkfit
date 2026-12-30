@@ -33,7 +33,6 @@ from ..nodes import Nodes, RNodes, as_nodes
 from ..plan import ComponentPlan, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
-from ..tracers import View
 from . import _build, _nodal, _profiles, _stage
 from .clouds import Clouds, clouds_parser
 from .pressure import PressureSupport
@@ -290,7 +289,7 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
             if isinstance(trait, traits.RPTraitImage):
                 trait.check_psf(psf)
 
-    def needs_depth(self, view: View) -> bool:
+    def needs_depth(self, spectral: bool) -> bool:
         return self.has_height()
 
     def value_problems(self, params: ParamValues) -> list[ConfigProblem]:

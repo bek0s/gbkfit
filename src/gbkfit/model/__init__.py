@@ -15,6 +15,7 @@ from . import (
     mass, orbits, scenes)
 from ._capabilities import Capability, Need
 from ._functions import GalaxyFunctions
+from ._galaxy_light import GalaxyLight
 from ._galaxy_stage import GalaxyStage, GalaxyState
 from .components import *
 from .distance import *
@@ -30,6 +31,7 @@ from .scenes import *
 __all__ = [
     'Capability',
     'GalaxyFunctions',
+    'GalaxyLight',
     'GalaxyStage',
     'GalaxyState',
     'Need'

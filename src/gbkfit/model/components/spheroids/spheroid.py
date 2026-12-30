@@ -52,7 +52,6 @@ from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole,
     light_pdescs, role_options)
 from ..stage import ComponentState
-from ..tracers import View
 from ._anisotropy import (
     AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
 from ._jeans_cyl import CylindricalJeans
@@ -383,10 +382,10 @@ class Spheroid(Component, abc.ABC):
     def profiles(self, driver: Driver) -> SpheroidProfiles:
         return SpheroidProfiles(self)
 
-    def needs_depth(self, view: View) -> bool:
-        # An image is its projection; in a spectral view, its
-        # velocities change along the line of sight
-        return view.spectral
+    def needs_depth(self, spectral: bool) -> bool:
+        # An image is its projection. On a spectral axis, its velocities
+        # change along the line of sight
+        return spectral
 
     def moves(self) -> bool:
         return self._motion is not None
