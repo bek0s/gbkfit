@@ -1,9 +1,8 @@
 """
-The renders of the server in their worker processes (see RenderPool): a
-long render is announced and can be stopped, a waiting one is dropped
-when its client goes, the errors of a render are those of the render,
-and a worker that renders nothing is ended; and those on a graphics
-card.
+The pool renders in worker processes (see RenderPool). It announces a
+long render, which can then be stopped. It drops a waiting render whose
+client has gone. An error in a render does not harm the worker. A worker
+without work is ended. Some renders run on a graphics card.
 """
 
 import asyncio
@@ -35,7 +34,7 @@ from stand_ins import PROCESSOR, render_context
 from waiting import until
 
 
-# A thin gas disk, which renders at once
+# A thin gas disk, which renders very quickly
 DISK = dict(components=[dict(
     type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 11, 2)), rptraits=dict(type='exponential'),
@@ -47,9 +46,7 @@ DISK_VALUES = dict(
 
 
 class Worker:
-    """
-    A worker of a pool, which counts the renders that it is asked for.
-    """
+    """A worker of a pool that counts its renders."""
 
     def __init__(self, process):
         self._process = process
@@ -64,7 +61,9 @@ class Worker:
 
 
 class Workers:
-    """The workers of a workspace, as a pool starts them (see start)."""
+    """
+    Starts the workers of a workspace for a pool, and records them.
+    """
 
     def __init__(self, root):
         self._root = root
@@ -81,7 +80,7 @@ def workers(root):
 
 
 def maps_of(galaxy, values, title=None):
-    """The maps of a galaxy of the project 'study', to render."""
+    """Return the task that renders the maps of a galaxy."""
     return maps_task(GalaxyMapsRequest(
         project='study', content=galaxy, values=values, title=title))
 
@@ -101,8 +100,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(workers):
                 limits=ServerLimits(renders=1, quick_seconds=0.2)) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
-            # Announced, and running: not waiting for its worker to
-            # start
+            # The announced render is already running, and does not wait
+            # for its worker to start
             await until(lambda: any(
                 render.stage == 'evaluating' for render in pool.running()))
             render, = pool.running()
@@ -111,7 +110,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(workers):
             with pytest.raises(Cancelled):
                 await slow
             assert pool.running() == ()
-            # Its worker was stopped: another renders the next
+            # Stopping the render ended its worker, so another worker
+            # does the next render
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'surface_brightness' in result[1]
@@ -133,9 +133,9 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(workers):
             await asyncio.sleep(0.5)
 
             async def gone():
-                """The client goes away at once."""
-            # The one worker renders the slow one: this one waits, and
-            # its client has gone
+                """Return at once, like a client that has gone away."""
+            # The only worker is busy with the slow render, so this
+            # render waits
             with pytest.raises(Cancelled):
                 await pool.render(maps_of(DISK, DISK_VALUES, 'disk'), gone)
             assert not slow.done()
@@ -144,7 +144,8 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(workers):
 
 
 def test_a_render_that_goes_on_without_its_client_is_stopped(workers):
-    # Also one whose client goes before it has run for the moment
+    # A client can go away before its render has become a long one. A
+    # quick render then still ends by itself.
     async def main():
         async with RenderPool(
                 workers.start, Events(),
@@ -153,7 +154,10 @@ def test_a_render_that_goes_on_without_its_client_is_stopped(workers):
             worker, = workers.started
 
             async def render(task):
-                """Render, for a client that goes away as it runs."""
+                """
+                Render for a client that goes away once the worker has
+                the task.
+                """
                 before = worker.asked
 
                 async def gone():
@@ -176,7 +180,7 @@ def test_the_errors_of_a_render_are_its_own(workers):
         async with RenderPool(workers.start, Events()) as pool:
             with pytest.raises(Invalid, match="component"):
                 await pool.render(maps_of(dict(components=[]), {}))
-            # The worker goes on
+            # The worker still works after the error
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'surface_brightness' in result[1]
@@ -193,7 +197,8 @@ def test_a_mistake_of_the_code_in_a_render_is_logged(workers, caplog):
 
 
 def test_a_client_renders_and_stops_it(root, token):
-    # Over HTTP, in the workers of a server as it is started
+    # The requests go over HTTP to a server that renders in real worker
+    # processes
     def view(galaxy, values):
         return client.post('/api/v1/renders/galaxy-maps', json=dict(
             project='study', content=galaxy, values=values))
@@ -210,7 +215,7 @@ def test_a_client_renders_and_stops_it(root, token):
         assert client.post(
             f'/api/v1/renders/{render.id}/stop').status_code == 204
         assert slow.result().status_code == 409
-        # Again, as it has ended
+        # Stopping a render that has ended is not an error
         assert client.post(
             f'/api/v1/renders/{render.id}/stop').status_code == 204
         response = view(DISK, DISK_VALUES)
@@ -275,8 +280,8 @@ def test_a_worker_that_renders_nothing_is_ended(workers):
             assert not first.has_ended
             await pool.release(0)
             assert first.has_ended
-            # Another starts for the next render, which is not ended as
-            # it renders
+            # Another worker starts for the next render. A worker is not
+            # ended while it renders.
             rendering = asyncio.create_task(render())
             while not rendering.done():
                 await pool.release(0)

@@ -1,7 +1,7 @@
 """
-Which worker of the pool a render is given to, and when the workers
-close the models that they keep (see RenderPool); of stand-ins for the
-processes of the workers.
+The pool chooses the worker for a render by the model that the worker
+has loaded, and tells the workers when to close their models (see
+RenderPool). The processes of the workers are replaced.
 """
 
 import asyncio
@@ -21,9 +21,17 @@ from waiting import until
 @dataclasses.dataclass
 class Asked:
     """
-    A render of a model that is kept, if it has a key, which ends once
-    it may; the room that it needs: some, all of that of the models that
-    are kept, or more.
+    A render with a loaded model if it has a key.
+
+    Attributes
+    ----------
+    model_key
+        The key of the model.
+    may_end
+        The render ends when this event is set. None ends it at once.
+    room
+        The memory that the render needs: 'some', 'all' if every loaded
+        model must be closed first, or 'more' than there is.
     """
     model_key: str | None = None
     may_end: asyncio.Event | None = None
@@ -32,7 +40,10 @@ class Asked:
 
 
 class Process:
-    """The process of a worker, which answers with itself."""
+    """
+    The process of a worker. Its answer to a render is the process
+    itself.
+    """
 
     def __init__(self, processes):
         self._processes = processes
@@ -65,13 +76,15 @@ class Process:
 
 @pytest.fixture
 def processes():
-    """The processes of the workers, as they start."""
+    """
+    The processes of the workers, in the order in which they started.
+    """
     return []
 
 
 @pytest.fixture
 def start(processes):
-    """What starts the workers."""
+    """A function that starts a worker."""
     async def start():
         return Process(processes)
     return start
@@ -79,7 +92,7 @@ def start(processes):
 
 @pytest.fixture
 def pool(start):
-    """A pool of two workers, which keep their models for long."""
+    """A pool of two workers that keep their models for a long time."""
     return RenderPool(start, Events())
 
 
@@ -97,14 +110,15 @@ def test_a_render_goes_to_the_worker_that_keeps_its_model(pool, processes):
         async with pool:
             first = await pool.render(Asked('a'))
             await until(lambda: len(processes) == 2)
-            # Of another model, or of none: the one used longest ago
+            # A render with another model or without one goes to the
+            # worker that has waited longest
             second = await pool.render(Asked('b'))
             assert second is not first
             for key, worker in (
                     ('a', first), ('a', first), ('b', second), ('a', first),
                     (None, second), ('b', second), ('c', first)):
                 assert await pool.render(Asked(key)) is worker
-            # Not once it is busy
+            # A busy worker gets no second render
             may_end = asyncio.Event()
             busy = asyncio.create_task(pool.render(Asked('a', may_end)))
             await until(lambda: first.asked[-1].may_end is may_end)
@@ -123,12 +137,12 @@ def test_the_models_are_closed_on_demand(pool, processes):
             free = await pool.render(Asked('b'))
             pool.close_models()
             await until(lambda: free.keeps == ())
-            # One that renders closes them after it
+            # A busy worker closes its models after its render
             may_end.set()
             worker = await busy
             await until(lambda: worker.keeps == ())
             assert worker.asked[-1] is CLOSE_MODELS
-            # The next render finds it free, and keeps its model
+            # The next render loads its model again
             assert await pool.render(Asked('c')) in (worker, free)
             await asyncio.sleep(0.01)
             assert ('c',) in (worker.keeps, free.keeps)
@@ -145,7 +159,7 @@ def test_the_models_are_closed_once_nobody_asks_for_them(start):
                 await asyncio.sleep(0.03)
                 assert worker.keeps
             await until(lambda: worker.keeps == ())
-            # It still renders
+            # The worker can still render
             assert await pool.render(Asked('a')) is worker
             assert worker.keeps == ('a',)
     asyncio.run(main())
@@ -161,11 +175,12 @@ def test_a_render_without_memory_is_tried_without_the_models(
             worker = await pool.render(Asked('c', room='all'))
             assert [p.keeps for p in processes if p is not worker] == [()]
             assert worker.keeps == ('c',)
-            # Without them there can still be too little
+            # The memory can be too small even without the loaded models
             with pytest.raises(Unavailable):
                 await pool.render(Asked('d', room='more'))
             asked = [p.asked for p in processes]
-            # And without any, none is won by trying again
+            # If no model is loaded, a second attempt would not help, so
+            # there is none
             with pytest.raises(Unavailable):
                 await pool.render(Asked('d', room='more'))
             tries = [r for own in asked for r in own if r == Asked(

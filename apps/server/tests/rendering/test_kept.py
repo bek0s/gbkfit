@@ -1,4 +1,4 @@
-"""The models that a worker keeps (see KeptModels)."""
+"""The models that a worker keeps loaded (see KeptModels)."""
 
 import numpy as np
 import pytest
@@ -12,7 +12,7 @@ MB = 2 ** 20
 
 
 class Loader:
-    """What loads models, of a size, and counts them."""
+    """Loads models of a given size, and records which were loaded."""
 
     def __init__(self, models):
         self._models = models
@@ -57,7 +57,8 @@ def test_a_model_whose_file_changes_is_loaded_again(tmp_path):
 
 @pytest.mark.skipif(memory_used() == 0, reason="the memory is not known")
 def test_models_are_kept_while_there_is_room():
-    # Two are more than there is room for, and so is the last alone
+    # Two models of this size do not fit, and the last one does not fit
+    # even alone
     models = KeptModels(nbytes=300 * MB)
     get = Loader(models)
     get('a', 200 * MB)
