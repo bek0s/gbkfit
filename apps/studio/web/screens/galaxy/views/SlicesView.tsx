@@ -18,8 +18,8 @@ const PIXELS = 160;
 // The light in the plane of the galaxy and at two heights above it, with the same colours, to show
 // how the light falls off with height. The maps share their zoom and their selection.
 export function SlicesView() {
-  const { galaxy } = useGalaxyViews();
-  const answer = useLastAnswer(useGalaxySlices({ ...galaxy, size: PIXELS }));
+  const { galaxy, isolated } = useGalaxyViews();
+  const answer = useLastAnswer(useGalaxySlices({ ...galaxy, component: isolated, size: PIXELS }));
   return <KeptView answer={answer}>{(drawn) => <Slices drawn={drawn} />}</KeptView>;
 }
 

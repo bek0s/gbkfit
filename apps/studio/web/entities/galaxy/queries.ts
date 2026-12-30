@@ -68,7 +68,10 @@ export interface GalaxySlices extends Omit<SentSlices, keyof Header | 'heights'>
 }
 
 export const useGalaxySlices = (asked: GalaxySlicesRequest | null) =>
-  useLiveQuery({ ...draftQuery('/renders/galaxy-slices', asked), select: slicesOf });
+  useLiveQuery(
+    { ...draftQuery('/renders/galaxy-slices', asked), select: slicesOf },
+    asked?.component ?? undefined,
+  );
 
 const slicesOf = (drawn: Frame<SentSlices>): GalaxySlices => {
   const { heights, pixel_scale, centre } = drawn.header;

@@ -58,27 +58,33 @@ interface Begun {
 // The finer steps begin when nothing has changed for this long
 const SETTLE_MS = 200;
 
+/** The galaxy to draw, and the component that is drawn alone; null for all components. */
+type Asked = GalaxyToDraw & Pick<GalaxyLightRequest, 'component'>;
+
 /**
  * The light of a galaxy, the newest that has come: of the first step while its values change, and
  * then of finer ones. `partOf` gives the part that is looked at closely, or null for the whole
  * galaxy. When only the part changes, the last picture stays until a finer one of the part has
- * come.
+ * come. Nothing is asked while the galaxy is null.
  */
 export function useGalaxyLight(
-  galaxy: GalaxyToDraw,
+  galaxy: Asked | null,
   partOf: (light: GalaxyLight) => LightBox | null,
 ): LastAnswer<GalaxyLight> {
   // The first step is asked again only when the galaxy changes. Of another part it would be no
   // finer than what is shown.
   const of = hashKey([galaxy]);
   const [begun, setBegun] = useState<Begun>({ of, part: null, isRefined: false });
-  const first = useLiveQuery({
-    ...draftQuery(PATH, { ...galaxy, ...FIRST, part: begun.part }),
-    select: lightOf,
-  });
+  const first = useLiveQuery(
+    {
+      ...draftQuery(PATH, galaxy && { ...galaxy, ...FIRST, part: begun.part }),
+      select: lightOf,
+    },
+    galaxy?.component ?? undefined,
+  );
   const part = first.data ? partOf(first.data) : null;
   if (begun.of !== of) setBegun({ of, part, isRefined: false });
-  const asked = { ...galaxy, part };
+  const asked = galaxy && { ...galaxy, part };
   const hash = hashKey([asked]);
   const isSettled = useSettled(hash, SETTLE_MS) === hash;
   const isFirstShown = first.isSuccess && !first.isPlaceholderData && !first.isBehind;
@@ -98,19 +104,28 @@ export function useGalaxyLight(
  * The query for some steps, one after the other. Its answer is that of the last step that is done.
  * A query that nothing uses any more stops, and its answers are large, so they are not kept.
  */
-export const finerQuery = (asked: GalaxyToDraw & Pick<GalaxyLightRequest, 'part'>, steps: Step[]) =>
-  queryOptions({
-    queryKey: draftQuery(PATH, { ...asked, ...steps[steps.length - 1] }).queryKey,
-    queryFn: async ({ client, queryKey, signal }): Promise<Frame<SentLight>> => {
-      for (const step of steps.slice(0, -1)) {
-        const answer = await call('post', PATH, { body: { ...asked, ...step }, signal });
-        client.setQueryData<Frame<SentLight>>(queryKey, answer);
-      }
-      return call('post', PATH, { body: { ...asked, ...steps[steps.length - 1] }, signal });
-    },
+export function finerQuery(
+  asked: (Asked & Pick<GalaxyLightRequest, 'part'>) | null,
+  steps: Step[],
+) {
+  const bodies = asked ? steps.map((step) => ({ ...asked, ...step })) : [];
+  const last = bodies.pop() ?? null;
+  return queryOptions({
+    queryKey: draftQuery(PATH, last).queryKey,
+    queryFn:
+      last === null
+        ? skipToken
+        : async ({ client, queryKey, signal }): Promise<Frame<SentLight>> => {
+            for (const body of bodies) {
+              const answer = await call('post', PATH, { body, signal });
+              client.setQueryData<Frame<SentLight>>(queryKey, answer);
+            }
+            return call('post', PATH, { body: last, signal });
+          },
     gcTime: 0,
     retry: false,
   });
+}
 
 function lightOf(drawn: Frame<SentLight>): GalaxyLight {
   const { volumes, sheets, face_on, field_width, brightest } = drawn.header;

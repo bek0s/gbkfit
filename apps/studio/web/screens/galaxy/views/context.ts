@@ -1,7 +1,7 @@
 // What the views of a galaxy share. The picture gives it once.
 import { createContext, useContext } from 'react';
 import type { ColouredPart } from '@/entities/galaxy/colours';
-import type { GalaxyPicture, GalaxyToDraw } from '@/entities/galaxy/queries';
+import { galaxyMapOf, type GalaxyPicture, type GalaxyToDraw } from '@/entities/galaxy/queries';
 import type { Param } from '@/entities/parameter/param';
 import type { GalaxyCurves } from '@/shared/api/contract';
 import type { LastAnswer } from '@/shared/lib/useLast';
@@ -42,6 +42,11 @@ export interface ViewsScope {
   // The name of the preference that stores the arrangement
   layoutKey: string;
 }
+
+// Whether the views of the light have something to draw. A component that is shown alone can have no
+// light, e.g. dust.
+export const hasLight = ({ whole, isolated }: ViewsScope): boolean =>
+  !whole || isolated === null || galaxyMapOf(whole, 'surface_brightness', isolated) !== undefined;
 
 export const ViewsContext = createContext<ViewsScope | null>(null);
 

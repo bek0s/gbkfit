@@ -5,7 +5,7 @@ import { massCurves } from '@/entities/galaxy/curves';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { entryOf, shownOf, type Content } from './content';
-import { useGalaxyViews } from './context';
+import { hasLight, useGalaxyViews } from './context';
 import { ExtraView } from './ExtraView';
 import { KeptView } from './KeptView';
 import { LightView } from './light3d/LightView';
@@ -17,6 +17,7 @@ import { SlicesView } from './SlicesView';
 import styles from './ViewBody.module.css';
 import { FLAT } from './viewEntries';
 import { RenderMap } from './Viewer';
+import { ViewNote } from './ViewNote';
 
 export function ViewBody({ params, api }: IDockviewPanelProps<{ view: Content }>) {
   const { seenBy } = useGalaxyViews();
@@ -86,7 +87,7 @@ function Drawn({ content }: { content: Content }) {
         </KeptView>
       );
     case 'slices':
-      return <SlicesView />;
+      return hasLight(views) ? <SlicesView /> : <ViewNote>No light here</ViewNote>;
     case '3d':
       return <LightView />;
     case 'pv':
