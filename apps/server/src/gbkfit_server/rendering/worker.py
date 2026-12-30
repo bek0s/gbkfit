@@ -1,15 +1,16 @@
 """
-The worker of the renders (see pool): a process that does the renders of
-a workspace, one at a time (see gbkfit_server.processes.worker):
+The worker that renders: a process that does the renders of a workspace,
+one at a time (see pool, and gbkfit_server.processes.worker):
 
     python -m gbkfit_server.rendering.worker WORKSPACE [MODULE...]
 
-It imports the modules first, those of what it is to render: that takes
-long, and the first render does not wait for it.
+The worker first imports the given modules, which are the modules of the
+renders. These imports take long, and the first render should not have
+to wait for them.
 
-What it is asked is something to render (see RenderTask), and the
-driver that it is on (see RenderContext); what it answers has the models
-that it keeps for the next (see Rendered).
+A request is a RenderTask and the driver to use (see RenderContext). The
+answer is a Rendered, which also has the keys of the models that the
+worker keeps.
 """
 
 import functools
@@ -28,23 +29,26 @@ __all__ = [
 
 async def start_worker(workspace: str, *modules: str) -> WorkerProcess:
     """
-    Start a worker of a workspace (its folder), and return it once it
-    has imported some modules and takes renders.
+    Start a worker, and return it when it is ready for renders.
+
+    Parameters
+    ----------
+    workspace : str
+        The folder of the workspace.
+    modules : str
+        The names of the modules that the worker imports first.
 
     Raises
     ------
     WorkerEnded
-        If it ends before.
+        If the process ends before it is ready.
     """
     return await WorkerProcess.start(
         __name__, workspace, *modules, cwd=workspace)
 
 
 def main() -> None:
-    """
-    Do the renders asked for, in the workspace of the command line, once
-    the modules there are imported.
-    """
+    """Run a worker with the arguments of the command line."""
     channel = WorkerChannel()
     from gbkfit.tasks import log_handler
     from gbkfit_server.workspace.workspace import Workspace

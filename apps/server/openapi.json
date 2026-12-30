@@ -10578,17 +10578,17 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as it changes."
+            "description": "A number that grows each time the render changes."
           },
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "What it renders, e.g. 'galaxy ngc2403'."
+            "description": "The subject of the render, e.g. 'galaxy ngc2403'."
           },
           "stage": {
             "type": "string",
             "title": "Stage",
-            "description": "'waiting' for a worker, then those of the render."
+            "description": "'waiting' while the render waits for a worker, then the stage that\nthe render has reached."
           },
           "state": {
             "type": "string",
@@ -10602,7 +10602,7 @@
           },
           "started": {
             "$ref": "#/components/schemas/Time",
-            "description": "When it was asked for."
+            "description": "The time at which the render was asked for."
           }
         },
         "type": "object",
@@ -10615,7 +10615,7 @@
           "started"
         ],
         "title": "Render",
-        "description": "A computation that runs longer than a moment."
+        "description": "A render that takes longer than a quick one."
       },
       "RenderChanged": {
         "properties": {
@@ -10635,7 +10635,7 @@
           "render"
         ],
         "title": "RenderChanged",
-        "description": "A render began to run long, reached a stage, or ended."
+        "description": "A render is not quick, reached a stage, or ended."
       },
       "RestFrame": {
         "type": "string",

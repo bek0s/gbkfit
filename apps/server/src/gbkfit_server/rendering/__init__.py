@@ -1,12 +1,13 @@
 """
-What renders models, whatever they are, in processes of their own: the
-server stays free while they work, and one can be stopped.
+The rendering of models, in processes of their own. The server can then
+answer other requests during a render, and can stop a render.
 
-What is asked of a worker is a RenderTask (see task), which is given a
-RenderContext (see context). The RenderPool of the server (see pool)
-gives each to a worker (see worker), which keeps the models that it
-loaded last (see kept). What there is to render is in
-gbkfit_server.drawing and gbkfit_server.evaluation.
+A render is a RenderTask (see task). The RenderPool of the server (see
+pool) gives the task to a worker (see worker), which runs it with a
+RenderContext (see context). A worker keeps the models that it loaded
+last (see kept). The renders themselves are in gbkfit_server.drawing and
+gbkfit_server.evaluation.
 
-Nothing is imported here: a worker imports what it needs.
+This module imports nothing, so that a worker imports only the modules
+that it needs.
 """

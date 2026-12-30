@@ -1,4 +1,4 @@
-"""What the workers of the renders are asked for, and answer."""
+"""The tasks of the workers that render, and their results."""
 
 import dataclasses
 import hashlib
@@ -20,40 +20,41 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class RenderTask[Result]:
     """
-    Something for a worker to render.
+    A task for a worker, which renders something.
 
     Attributes
     ----------
     title : str
-        What it renders, for people.
+        The subject of the render, for people.
     render : Callable
-        What renders it, in a context: a function of a module, which the
-        worker finds by its name, or one with its arguments (see
-        functools.partial). It raises NotFound if what it is of does not
-        exist, and Invalid if it is a mistake.
+        The function that renders, with a RenderContext as its argument.
+        It must be a function of a module, or a functools.partial of
+        one, because it is pickled. It raises NotFound if the subject
+        does not exist, and Invalid if the subject has an error.
     model_key : str or None
-        What the model is of that the worker keeps loaded for the next
-        renders of it (see key_of and RenderContext.loaded), if any.
+        The key of the model that the task loads (see key_of and
+        RenderContext.loaded). The pool prefers a worker that keeps this
+        model. None if the task loads no model that is kept.
     """
     title: str
     render: Callable[[RenderContext], Result]
     model_key: str | None = None
 
 
-# A worker closes the models that it keeps, and then holds no more
-# memory than before the first
+# The task that closes the models that a worker keeps. The worker then
+# holds no more memory than before its first model.
 CLOSE_MODELS = RenderTask("closing the models", RenderContext.close_models)
 
 
 @dataclasses.dataclass(frozen=True)
 class Rendered[Result]:
     """
-    What a worker answers a render with.
+    The answer of a worker to a task.
 
     Attributes
     ----------
     result
-        The result of the render.
+        The result of the task.
     keeps : tuple of str
         The keys of the models that the worker keeps.
     """
@@ -70,7 +71,8 @@ def key_of(kind: str, **what: Any) -> str:
     kind : str
         The kind of the model.
     what
-        All that it is loaded with, but its files, as values of JSON.
+        All that the model depends on except its files, as values of
+        JSON.
     """
     return hashlib.blake2b(
         json.dumps([kind, what]).encode(), digest_size=16).hexdigest()

@@ -1,6 +1,6 @@
 """
-What a render is given (see RenderContext): the workspace, the driver
-that it is on, and the models that are kept loaded.
+The context that a render runs with (see RenderContext): the workspace,
+the driver, and the models that the worker keeps.
 """
 
 import functools
@@ -24,29 +24,32 @@ _log = logging.getLogger(__name__)
 
 class RenderContext:
     """
-    What a worker lends to a render, in its block. As it leaves it, the
-    memory that the render used is given back, that of its graphics card
-    too, but for that of the models kept (see KeptModels): as large as
-    the render, there would be less for fits.
+    The context that a render runs with. At the end of the block of this
+    context manager, the memory that the render used is given back to
+    the system, except that of the models that are kept (see
+    KeptModels). The memory could otherwise be missing for a fit.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace of the projects.
     driver : ProcessorDriver, CardDriver or None
-        The driver that it is on: by default that of the first graphics
-        card, on which renders of thick components, and cubes as deep as
-        they are wide, are many times faster. Without the card, it is on
-        the host.
+        The driver of the render. The default is the first graphics
+        card, which is many times faster for thick components, and for
+        cubes that are as deep as they are wide. If the card cannot be
+        used, the render is on the processor.
     tell : Callable
-        What hears the stages that it reaches (e.g. 'evaluating').
+        A function that is called with the name of each stage that the
+        render reaches, e.g. 'evaluating'.
     models : KeptModels
         The models that the worker keeps.
 
     Attributes
     ----------
     workspace : Workspace
+        The workspace of the projects.
     tell : Callable
+        See Parameters.
     """
 
     def __init__(
@@ -74,14 +77,15 @@ class RenderContext:
 
     def loaded[M: LoadedModel](self, key: str, load: Callable[[], M]) -> M:
         """
-        Return a loaded model, which the worker then keeps for others.
+        Return a loaded model. The worker keeps it for the next renders.
 
         Parameters
         ----------
         key : str
-            What it is of (see RenderTask).
+            The key of the model (see RenderTask).
         load : Callable
-            What loads it, if the worker does not keep it.
+            A function that loads the model. It is called only if the
+            worker does not have the model.
         """
         def loading() -> M:
             self.tell('setting up')
@@ -94,7 +98,7 @@ class RenderContext:
 
     @property
     def driver(self) -> Driver:
-        """The driver that it is on, made as it is first needed."""
+        """The driver of the render."""
         self._used = _driver(self._card)
         return self._used
 
@@ -102,14 +106,19 @@ class RenderContext:
 @functools.cache
 def _driver(card: int | None) -> Driver:
     """
-    Return the driver of a graphics card of this machine, as CUDA
-    numbers them, once made for this process; of the host for None, or
-    if CUDA cannot use the card.
+    Return the driver of a graphics card, or that of the processor if
+    the card cannot be used. Each driver is made once in a process.
+
+    Parameters
+    ----------
+    card : int or None
+        The number of the card, as CUDA counts them; None for the
+        processor.
     """
     if card is not None:
         try:
             return DriverCuda(card)
-        # No CuPy, no GPU, or no CUDA module
+        # E.g. no CuPy, no GPU, or no CUDA module of the library
         except Exception as e:  # noqa: BLE001
             _log.info(f"renders on the host: no GPU ({e})")
     return DriverHost()

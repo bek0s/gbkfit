@@ -1,27 +1,30 @@
 """
-The renders of the server (see RenderTask), each in a worker of a
-pool (see worker): the server stays free while they work, and a render
-can be stopped, its worker ended and another started in its place
-(native code cannot be interrupted in a thread). A render that is not
-quick (see ServerLimits) is announced to the clients (see
-RenderChanged), with the stage it reaches, so that they can show it and
-stop it; a quick one is not, so that quick renders in a row do not crowd
-them.
+The pool of workers that do the renders of the server (see RenderTask
+and worker).
 
-A render whose client goes away (e.g. it asked for a newer one) is
-cancelled: dropped if it waits; if it runs, its result is dropped, and
-it is stopped only if it is not quick from then on: a quick one ends by
-itself, and its worker keeps its models.
+A render is stopped by ending the process of its worker, because native
+code cannot be interrupted. Another worker then starts in its place.
 
-The first worker starts with the server, as it takes seconds, so that
-the first picture of a page does not wait for it.
+A render that takes longer than a quick one (see ServerLimits) is
+announced to the clients (see RenderChanged), with the stage that it
+reaches. The clients can show and stop it. Quick renders are not
+announced, because a client can ask for many of them in a row.
 
-A worker keeps the models that it loaded last for the next renders of
-them, which are given to it if it is free. It closes them once it has
-rendered nothing for a minute, and as a fit starts (see close_models),
-which needs the memory. One that renders nothing for longer is ended
-(see release): it holds some memory, also of the GPU, as long as it
-lives.
+A render is cancelled when its client goes away, e.g. because the client
+asked for a newer one. If the render waits, it is dropped. If it runs,
+its result is dropped. The worker is ended only if the render is not
+over after the time of a quick render, because a worker that is ended
+loses the models that it keeps.
+
+A worker takes seconds to start. The first one starts with the server,
+so that the first picture of a page does not wait for it.
+
+A worker keeps the models that it loaded last, and gets the next renders
+of these models if it is free. It closes the models when it has rendered
+nothing for a minute, and when a fit starts (see close_models), because
+the fit needs the memory. A worker that has rendered nothing for longer
+is ended (see release), because its process holds memory, also on the
+GPU.
 """
 
 import asyncio
@@ -60,29 +63,32 @@ _log = logging.getLogger(__name__)
 
 
 class Render(Model):
-    """A computation that runs longer than a moment."""
+    """A render that takes longer than a quick one."""
     id: str
     order: int
-    """Raised as it changes."""
+    """A number that grows each time the render changes."""
     title: str
-    """What it renders, e.g. 'galaxy ngc2403'."""
+    """The subject of the render, e.g. 'galaxy ngc2403'."""
     stage: str
-    """'waiting' for a worker, then those of the render."""
+    """
+    'waiting' while the render waits for a worker, then the stage that
+    the render has reached.
+    """
     state: Literal['running', 'complete', 'cancelled', 'failed']
     started: Time
-    """When it was asked for."""
+    """The time at which the render was asked for."""
 
 
 class RenderChanged(Model):
-    """A render began to run long, reached a stage, or ended."""
+    """A render is not quick, reached a stage, or ended."""
     type: Literal['render'] = 'render'
     render: Render
 
 
 class Renderer(Protocol):
     """
-    What renders for the server, in its block: the workers of a pool
-    (see RenderPool), which says what its methods do.
+    An object that does the renders of the server, while the block of
+    this context manager runs. See RenderPool for the methods.
     """
 
     async def __aenter__(self) -> Self: ...
@@ -94,32 +100,49 @@ class Renderer(Protocol):
             task: RenderTask[Result],
             gone: Gone | None = None
     ) -> Result:
-        """Render, and return the result."""
+        """Do a render, and return the result."""
         ...
 
     def running(self) -> tuple[Render, ...]:
-        """Return the renders that run long."""
+        """Return the renders that have been announced."""
         ...
 
     def stop(self, render_id: str) -> None:
-        """Stop a render, unless it has ended."""
+        """Stop a render."""
 
     def close_models(self) -> None:
-        """Give back the memory of the models that are kept."""
+        """Close the models that are kept, to free their memory."""
 
     async def release(self, unused: float) -> None:
-        """Release what was not used for a time (s)."""
+        """Release the memory that was not used for a time (s)."""
 
     def close(self) -> None:
-        """Cancel every render, and do no more."""
+        """Cancel all renders, and refuse new ones."""
 
 
 @dataclasses.dataclass(eq=False)
 class _Asked:
     """
-    A render that was asked for: its result to come, and as the clients
-    know it once it is not quick (None: they do not; see the module),
-    with the worker that does it.
+    A render that was asked for.
+
+    Attributes
+    ----------
+    id : str
+        The id of the render.
+    task : RenderTask
+        The task that renders.
+    result : Future
+        The result, once the render has ended.
+    stage : str
+        The stage that the render has reached (see Render).
+    started : Time
+        The time at which the render was asked for.
+    known : Render or None
+        The render as it was announced last. None if it was not
+        announced.
+    worker : _Worker or None
+        The worker that does the render. None if the render waits, or
+        has ended.
     """
     id: str
     task: RenderTask[Any]
@@ -130,12 +153,12 @@ class _Asked:
     worker: _Worker | None = None
 
     def fail(self, error: ServiceError) -> None:
-        """End it with an error, unless it has ended."""
+        """End the render with an error, unless it has ended."""
         if not self.result.done():
             self.result.set_exception(error)
 
     def state(self) -> Literal['running', 'complete', 'cancelled', 'failed']:
-        """Return its state (see Render)."""
+        """Return the state of the render (see Render)."""
         if not self.result.done():
             return 'running'
         if self.result.cancelled():
@@ -154,13 +177,15 @@ class _Worker:
     Attributes
     ----------
     process : WorkerProcess
-        Its process.
+        The process of the worker.
     keeps : tuple of str
-        The keys of the models that it kept as it answered last.
+        The keys of the models that the worker kept at its last answer.
     closes : TimerHandle or None
-        What closes these, while it is free.
+        The timer that closes these models. None if the worker is not
+        free.
     is_to_close : bool
-        Whether it closes them as its render ends.
+        Whether the models are closed when the render ends that the
+        worker does.
     """
     process: WorkerProcess
     keeps: tuple[str, ...] = ()
@@ -170,20 +195,21 @@ class _Worker:
 
 class RenderPool:
     """
-    The pool of the workers of the renders. As its block ends, every
-    render is cancelled, and the workers end.
+    The pool of workers that do the renders. At the end of the block of
+    this context manager, all renders are cancelled and all workers are
+    ended.
 
     Parameters
     ----------
     start_worker : Callable
-        What starts a worker, and returns it once it takes renders (see
-        worker.start_worker).
+        A function that starts a worker, and returns it when it is ready
+        for renders (see worker.start_worker).
     events : Publisher
-        The events of the server, where long renders are announced.
+        Where the renders are announced (see RenderChanged).
     driver : Callable, optional
-        A function that gives the driver of the renders, asked at each
-        render (e.g. a preference of the user); None for the default
-        (see RenderContext).
+        A function that returns the driver of the renders, e.g. from the
+        preferences of the user. It is called for each render. If it
+        returns None, the default driver is used (see RenderContext).
     limits : ServerLimits, optional
         How many workers there are, how long a quick render takes, and
         how long a free worker keeps its models.
@@ -200,18 +226,18 @@ class RenderPool:
         self._events = events
         self._driver = driver
         self._limits = limits
-        # The renders asked for, and those of them that wait for a
-        # worker, in the order they came
+        # All renders that have not ended, and the ones that wait for a
+        # worker, in the order in which they were asked for
         self._renders: dict[str, _Asked] = {}
         self._waiting: collections.deque[_Asked] = collections.deque()
-        # The workers, and the free ones of them, each since when, the
-        # one used longest ago first
+        # All workers, and the free ones, each with the time since when
+        # it is free. The worker that was used longest ago is the first.
         self._workers: set[_Worker] = set()
         self._free: dict[_Worker, float] = {}
-        # The workers being started, and the renders being done
+        # The tasks that start workers, and the tasks that use them
         self._starts: set[asyncio.Task[None]] = set()
         self._works: set[asyncio.Task[None]] = set()
-        # Until its block begins, and once it ends
+        # The pool is closed before its block begins and after it ends
         self._closed = True
 
     async def render[Result](
@@ -220,16 +246,23 @@ class RenderPool:
             gone: Gone | None = None
     ) -> Result:
         """
-        Render in a worker, and return the result; cancel the render if
-        its client goes away (what gone waits for; see the module).
+        Do a render in a worker, and return the result.
+
+        Parameters
+        ----------
+        task : RenderTask
+            The task that renders.
+        gone : Callable, optional
+            A function that waits until the client goes away. The render
+            is then cancelled (see the module).
 
         Raises
         ------
         ServiceError
-            The error of the render (e.g. Invalid, of its galaxy), or
-            Failed if its worker ended.
+            The error of the render, e.g. Invalid if the galaxy has an
+            error, or Failed if the worker ended.
         Cancelled
-            If the render was cancelled (see stop), or the pool is
+            If the render was cancelled (see stop), or if the pool is
             closed.
         """
         if self._closed:
@@ -249,7 +282,8 @@ class RenderPool:
             for watch in watches:
                 watch.cancel()
             if render.result.cancelled():
-                # What asked for it was, e.g. as the server stops
+                # The call of this method was cancelled, e.g. because
+                # the server stops
                 self._cancel(render, stop=False)
             del self._renders[render.id]
             if render.known is not None:
@@ -257,25 +291,22 @@ class RenderPool:
 
     def running(self) -> tuple[Render, ...]:
         """
-        Return the renders that have been announced, in the order they
-        started.
+        Return the renders that have been announced and have not ended,
+        in the order in which they were asked for.
         """
         return tuple(
             render.known for render in self._renders.values()
             if render.known is not None)
 
     def stop(self, render_id: str) -> None:
-        """
-        Stop a render, unless it has ended: it is then cancelled, and
-        one that waits is dropped.
-        """
+        """Cancel a render, and end its worker if the render runs."""
         if (render := self._renders.get(render_id)) is not None:
             self._cancel(render, stop=True)
 
     def close_models(self) -> None:
         """
-        Have the workers close the models that they keep, now or as
-        their render ends, and give back their memory.
+        Make the workers close the models that they keep, to free their
+        memory. A worker that renders does so when its render ends.
         """
         for worker in self._workers:
             if worker in self._free:
@@ -285,8 +316,8 @@ class RenderPool:
 
     async def release(self, unused: float) -> None:
         """
-        End the workers that have rendered nothing for a time (s);
-        others start as they are next needed.
+        End the workers that have rendered nothing for a time (s). New
+        workers start when they are needed.
         """
         before = time.monotonic() - unused
         old = [worker for worker, since in self._free.items()
@@ -297,12 +328,12 @@ class RenderPool:
 
     async def __aenter__(self) -> RenderPool:
         self._closed = False
-        # For the first render (see the module)
+        # The first render does not have to wait then (see the module)
         self._do(self._starts, self._start())
         return self
 
     def close(self) -> None:
-        """Cancel every render, and do no more."""
+        """Cancel all renders, and refuse new ones."""
         self._closed = True
         for render in list(self._renders.values()):
             self._cancel(render, stop=True)
@@ -320,9 +351,10 @@ class RenderPool:
 
     def _cancel(self, render: _Asked, stop: bool) -> None:
         """
-        Cancel a render (see the module): drop it if it waits; if it
-        runs, drop its result, and stop it: at once if stop, or if it is
-        known to be long, or else once a quick one would have ended.
+        Cancel a render (see the module). If the render runs, its worker
+        is ended: at once if stop is true or if the render was
+        announced, and otherwise only if the render still runs after the
+        time of a quick one.
         """
         render.fail(_cancelled(render.task))
         if render in self._waiting:
@@ -334,22 +366,24 @@ class RenderPool:
                 self._limits.quick_seconds, self._kill_worker, render)
 
     def _kill_worker(self, render: _Asked) -> None:
-        """End the worker of a render, unless this has ended."""
+        """End the worker of a render, unless the render has ended."""
         if render.worker is not None:
             render.worker.process.kill()
 
     async def _leave(
             self, render: _Asked, gone: Gone
     ) -> None:
-        """Cancel a render once its client goes away."""
+        """Wait until the client goes away, and cancel its render."""
         await gone()
         self._cancel(render, stop=False)
 
     def _dispatch(self) -> None:
         """
-        Give the renders that wait to the workers that are free. As one
-        is given, or if one still waits, another worker starts, if there
-        is room and none is free: so the next render finds one ready.
+        Give the renders that wait to the free workers.
+
+        If no worker is free after that, start another one, up to the
+        limit, so that the next render finds a free worker. No worker is
+        started if no render was given out and none waits.
         """
         for worker in [w for w in self._free if w.process.has_ended]:
             self._forget(worker)
@@ -361,7 +395,7 @@ class RenderPool:
             render.worker, render.stage = worker, 'starting'
             self._do(self._works, self._work(render, worker))
             given = True
-        # One that has started is among the workers
+        # A worker that has started is in self._workers already
         starting = sum(not start.done() for start in self._starts)
         room = len(self._workers) + starting < self._limits.renders
         if (given or self._waiting) and not self._free and room \
@@ -370,8 +404,8 @@ class RenderPool:
 
     def _worker_for(self, render: _Asked) -> _Worker:
         """
-        Return the free worker that keeps the model of a render, or else
-        the one used longest ago.
+        Return the free worker that keeps the model of a render. If
+        there is none, return the free worker that was used longest ago.
         """
         key = render.task.model_key
         return next(
@@ -380,24 +414,21 @@ class RenderPool:
             next(iter(self._free)))
 
     def _take(self, worker: _Worker) -> float:
-        """Take a free worker, and return since when it was free."""
+        """Take a free worker, and return the time since it was free."""
         self._cancel_closing(worker)
         return self._free.pop(worker)
 
     def _set_free(self, worker: _Worker, since: float) -> None:
         """
-        Let a worker be free, since a time: if that is not taken back
-        in a while, it closes its models.
+        Make a worker free, since the given time. If it stays free, its
+        models are closed later (see ServerLimits).
         """
         self._free[worker] = since
         worker.closes = asyncio.get_running_loop().call_later(
             self._limits.model_life_seconds, self._close_soon, worker)
 
     def _cancel_closing(self, worker: _Worker) -> None:
-        """
-        Do not close the models of a worker in a while: it is not free
-        now.
-        """
+        """Stop the timer that closes the models of a worker."""
         if worker.closes is not None:
             worker.closes.cancel()
             worker.closes = None
@@ -407,8 +438,9 @@ class RenderPool:
             work: Coroutine[Any, Any, None]
     ) -> None:
         """
-        Do some work in a task, kept in a set until it is done; then a
-        worker can be free, or there can be room for another.
+        Do some work in an asyncio task, which is in the set `tasks`
+        until it is done. The renders that wait are then given out
+        again, because a worker can be free now, or can be started.
         """
         def end(task: asyncio.Task[None]) -> None:
             tasks.discard(task)
@@ -419,7 +451,7 @@ class RenderPool:
         task.add_done_callback(end)
 
     async def _work(self, render: _Asked, worker: _Worker) -> None:
-        """Do a render in its worker, which is free again after it."""
+        """Do a render in a worker, and make the worker free again."""
         try:
             result = await self._rendered(render, worker)
         except WorkerEnded as e:
@@ -440,9 +472,9 @@ class RenderPool:
 
     async def _rendered(self, render: _Asked, worker: _Worker) -> Any:
         """
-        Return the result of a render in its worker. If the machine has
-        no memory left for it, it is tried again without the models that
-        the workers keep.
+        Do a render in a worker, and return the result. If the machine
+        has not enough memory, the free workers and this one close the
+        models that they keep, and the render is tried once more.
         """
         def reach(stage: str) -> None:
             self._reach(render, stage)
@@ -462,8 +494,9 @@ class RenderPool:
             tell: Callable[[str], None] | None = None
     ) -> Any:
         """
-        Return what a worker answers, telling the stages it reaches, and
-        note what it keeps.
+        Send a task to a worker, and return the result. The function
+        tell is called with each stage that the task reaches. The keys
+        of the models that the worker keeps are noted.
         """
         rendered: Rendered[Any] = await worker.process.ask(
             (task, self._driver()), tell or (lambda _: None))
@@ -471,13 +504,13 @@ class RenderPool:
         return rendered.result
 
     def _close_soon(self, worker: _Worker) -> None:
-        """Have a free worker close the models that it keeps."""
+        """Close the models of a free worker, in a task."""
         self._do(self._works, self._close(worker))
 
     async def _close(self, worker: _Worker) -> None:
         """
-        Close the models of a free worker, which is then as free as
-        before.
+        Close the models of a free worker. This does not count as use:
+        the time since when the worker is free stays the same.
         """
         if worker not in self._free:
             return
@@ -492,15 +525,16 @@ class RenderPool:
             self._free[worker] = since
 
     def _reach(self, render: _Asked, stage: str) -> None:
-        """Note the stage that a render reaches, and announce it."""
+        """Note the stage that a render has reached, and announce it."""
         render.stage = stage
         if render.known is not None:
             self._announce(render)
 
     async def _start(self) -> None:
         """
-        Start a worker, which is free once it is ready. If it cannot,
-        the render that waits longest fails; without one, it is logged.
+        Start a worker, and make it free. If the worker cannot start,
+        the render that waits longest fails with the error. If no render
+        waits, the error is logged.
         """
         try:
             process = await self._start_worker()
@@ -513,23 +547,24 @@ class RenderPool:
         else:
             worker = _Worker(process)
             self._workers.add(worker)
-            # Before those that keep the models of others
+            # The first one, so that it is taken before the workers that
+            # keep models
             self._free = {worker: time.monotonic(), **self._free}
 
     def _forget(self, worker: _Worker) -> None:
-        """Leave out a worker that has ended, or will."""
+        """Remove a worker that has ended, or is about to end."""
         self._cancel_closing(worker)
         self._workers.discard(worker)
         self._free.pop(worker, None)
 
     async def _announce_later(self, render: _Asked) -> None:
-        """Announce a render once it is not quick."""
+        """Announce a render if it is not over after a quick one."""
         await asyncio.sleep(self._limits.quick_seconds)
         if not render.result.done():
             self._announce(render)
 
     def _announce(self, render: _Asked) -> None:
-        """Tell the clients of a render, as it is now."""
+        """Publish an event with the present state of a render."""
         render.known = Render(
             id=render.id, order=self._events.count(),
             title=render.task.title, stage=render.stage,
@@ -538,5 +573,5 @@ class RenderPool:
 
 
 def _cancelled(task: RenderTask[Any]) -> Cancelled:
-    """Return the error of a render that is cancelled."""
+    """Return the error of a render that was cancelled."""
     return Cancelled(f"the render of {task.title} was cancelled")
