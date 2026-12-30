@@ -25,7 +25,7 @@ class _Kept:
     (time.monotonic).
     """
     cubes: Cubes
-    model: str
+    model_name: str
     used: float
 
 
@@ -57,7 +57,7 @@ class CubeStore:
 
     async def get(
             self, key: str, make: Callable[[Gone], Awaitable[Cubes]],
-            gone: Gone, model: str | None = None
+            gone: Gone, model_name: str | None = None
     ) -> Cubes:
         """
         Return cubes: those kept, or else made, once for all that ask
@@ -71,7 +71,7 @@ class CubeStore:
             What makes them, given what waits until no client is left.
         gone : Gone
             What waits until the client goes away.
-        model : str, optional
+        model_name : str, optional
             The model that they are of, at whatever values; None: they
             are of nothing that has values.
 
@@ -83,12 +83,13 @@ class CubeStore:
         kept = self._kept.pop(key, None)
         if kept is None or not kept.cubes.files.are_current():
             kept = _Kept(
-                await self._made.result(key, make, gone), model or key, 0)
+                await self._made.result(key, make, gone),
+                model_name or key, 0)
             # Another client that waited for them can have put them in
             self._kept.pop(key, None)
         kept.used = time.monotonic()
         self._kept[key] = kept
-        self._trim(kept.model)
+        self._trim(kept.model_name)
         return kept.cubes
 
     def release(self, unused: float) -> None:
@@ -98,13 +99,14 @@ class CubeStore:
             key: kept for key, kept in self._kept.items()
             if kept.used > before}
 
-    def _trim(self, model: str) -> None:
+    def _trim(self, model_name: str) -> None:
         """
         Drop what was used longest ago: of a model, until a few are
         left, and of all until the rest fits.
         """
         of_model = [
-            key for key, kept in self._kept.items() if kept.model == model]
+            key for key, kept in self._kept.items()
+            if kept.model_name == model_name]
         for key in of_model[:-_OF_A_MODEL]:
             del self._kept[key]
         while sum(

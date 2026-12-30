@@ -50,13 +50,13 @@ class RendersHere:
         self._models = KeptModels()
         self._one = asyncio.Lock()
 
-    async def render(self, request, gone=None):
+    async def render(self, task, gone=None):
         """Render, with what is said to and by a worker of the pool."""
         def work():
             with render_context(
                     self._workspace, PROCESSOR, self._models
             ) as context:
-                return said(said(request).render(context))
+                return said(said(task).render(context))
         async with self._one:
             return await asyncio.to_thread(work)
 

@@ -13,12 +13,13 @@ from gbkfit_server.workspace.subjects import GalaxyModel
 from .context import RenderContext
 from .ideal import evaluate_galaxy
 from .orientation import turned_cube, view_turn
+from .task import RenderTask
 
 
 __all__ = [
     'GalaxyVolume',
     'GalaxyVolumeRequest',
-    'draw_volume'
+    'volume_task'
 ]
 
 
@@ -41,7 +42,15 @@ class GalaxyVolume(Arrays):
     """That of the plane of the galaxy along z, in voxels."""
 
 
-def draw_volume(
+def volume_task(
+        asked: GalaxyVolumeRequest
+) -> RenderTask[tuple[GalaxyVolume, dict[str, np.ndarray]]]:
+    """Return the task of drawing the light of a galaxy in 3d."""
+    return RenderTask(
+        f"{asked.full_title} in 3d", functools.partial(_draw_volume, asked=asked))
+
+
+def _draw_volume(
         context: RenderContext, asked: GalaxyVolumeRequest
 ) -> tuple[GalaxyVolume, dict[str, np.ndarray]]:
     """

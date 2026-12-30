@@ -39,7 +39,7 @@ from .ideal import component_names, lines_cube_options
 from .kept import LoadedModel
 from .maps import MapOf, component_maps
 from .orientation import oriented_values
-from .request import key_of
+from .task import key_of
 
 
 __all__ = [
@@ -101,7 +101,7 @@ class LoadedAlone(LoadedModel):
 def alone_key(subject: GalaxyAlone) -> str:
     """
     Return the key of a galaxy that is evaluated alone (see
-    LoadedRenderRequest), whatever its values and its side are.
+    RenderTask), whatever its values and its side are.
     """
     return key_of(
         'alone', **subject.model_dump(

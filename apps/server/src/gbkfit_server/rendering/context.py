@@ -79,7 +79,7 @@ class RenderContext:
         Parameters
         ----------
         key : str
-            What it is of (see LoadedRenderRequest).
+            What it is of (see RenderTask).
         load : Callable
             What loads it, if the worker does not keep it.
         """

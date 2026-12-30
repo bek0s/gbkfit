@@ -13,28 +13,26 @@ from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.arrays import Arrays, encode_arrays
 from gbkfit_server.describe.observations import Regions
-from gbkfit_server.rendering.curves import GalaxyCurves, draw_curves
+from gbkfit_server.rendering.curves import GalaxyCurves, curves_task
 from gbkfit_server.rendering.extra import (
     GalaxyExtra,
     GalaxyExtraRequest,
-    draw_extra,
+    extra_task,
 )
-from gbkfit_server.rendering.loaded_setup import setup_key
 from gbkfit_server.rendering.maps import (
     GalaxyMaps,
     GalaxyMapsRequest,
-    draw_maps,
+    maps_task,
 )
-from gbkfit_server.rendering.request import RenderTask, galaxy_title
 from gbkfit_server.rendering.setup_curves import (
     SetupCurves,
     SetupCurvesRequest,
-    draw_setup_curves,
+    setup_curves_task,
 )
 from gbkfit_server.rendering.volume import (
     GalaxyVolume,
     GalaxyVolumeRequest,
-    draw_volume,
+    volume_task,
 )
 from gbkfit_server.views.datasets import (
     Thumbnail,
@@ -72,9 +70,7 @@ async def render_galaxy_maps(
     the velocities and the dispersion of each of its components and of
     all of them.
     """
-    title = f"{galaxy_title(body.title)}, {body.view}"
-    return await _arrays(
-        *await server.renders.render(RenderTask(title, draw_maps, body), gone))
+    return await _arrays(*await server.renders.render(maps_task(body), gone))
 
 
 @router.post('/renders/galaxy-curves')
@@ -85,9 +81,7 @@ async def render_galaxy_curves(
     its disks and the circular velocity of its mass), with the scales of
     its mass.
     """
-    title = f"the curves of {galaxy_title(body.title)}"
-    return await server.renders.render(
-        RenderTask(title, draw_curves, body), gone)
+    return await server.renders.render(curves_task(body), gone)
 
 
 @router.post(
@@ -97,9 +91,7 @@ async def render_galaxy_volume(
         server: ServerDep, body: GalaxyVolumeRequest, gone: GoneDep
 ) -> ArraysResponse:
     """Draw the light of a galaxy in 3d, face-on."""
-    title = f"{galaxy_title(body.title)} in 3d"
-    return await _arrays(*await server.renders.render(
-        RenderTask(title, draw_volume, body), gone))
+    return await _arrays(*await server.renders.render(volume_task(body), gone))
 
 
 @router.post(
@@ -112,9 +104,7 @@ async def render_galaxy_extra(
     Draw an extra output of a galaxy, one of those that its maps come
     with.
     """
-    title = f"{galaxy_title(body.title)}, {body.name} {body.view}"
-    return await _arrays(
-        *await server.renders.render(RenderTask(title, draw_extra, body), gone))
+    return await _arrays(*await server.renders.render(extra_task(body), gone))
 
 
 @router.post('/renders/setup-curves')
@@ -125,10 +115,7 @@ async def render_setup_curves(
     Draw the curves of a galaxy of a setup, as it is saved or as it is
     edited, at the starts of its parameters.
     """
-    title = f"the curves of {body.setup}"
-    key = setup_key(body.project, body.setup, body.content)
-    return await server.renders.render(
-        RenderTask(title, draw_setup_curves, body, key), gone)
+    return await server.renders.render(setup_curves_task(body), gone)
 
 
 @router.post(

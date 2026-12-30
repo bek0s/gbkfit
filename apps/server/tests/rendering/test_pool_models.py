@@ -13,7 +13,7 @@ import gbkfit_server.rendering.pool
 from gbkfit_server.errors import Unavailable
 from gbkfit_server.events import Events
 from gbkfit_server.rendering.pool import RenderPool
-from gbkfit_server.rendering.request import CloseModels, Rendered
+from gbkfit_server.rendering.task import CLOSE_MODELS, Rendered
 from gbkfit_server.workspace.workspace import Workspace
 
 from waiting import until
@@ -43,18 +43,18 @@ class Process:
         processes.append(self)
 
     async def ask(self, message, tell):
-        request, _ = message
-        self.asked.append(request)
-        if isinstance(request, CloseModels):
+        task, _ = message
+        self.asked.append(task)
+        if task is CLOSE_MODELS:
             self.keeps = ()
             return Rendered(None, ())
-        if request.room == 'more' or request.room == 'all' and any(
+        if task.room == 'more' or task.room == 'all' and any(
                 process.keeps for process in self._processes):
             raise Unavailable("no memory left")
-        if request.may_end is not None:
-            await request.may_end.wait()
-        if request.model_key is not None:
-            self.keeps = (*self.keeps, request.model_key)
+        if task.may_end is not None:
+            await task.may_end.wait()
+        if task.model_key is not None:
+            self.keeps = (*self.keeps, task.model_key)
         return Rendered(self, self.keeps)
 
     def kill(self):
@@ -128,7 +128,7 @@ def test_the_models_are_closed_on_demand(pool, processes):
             may_end.set()
             worker = await busy
             await until(lambda: worker.keeps == ())
-            assert isinstance(worker.asked[-1], CloseModels)
+            assert worker.asked[-1] is CLOSE_MODELS
             # The next render finds it free, and keeps its model
             assert await pool.render(Asked('c')) in (worker, free)
             await asyncio.sleep(0.01)

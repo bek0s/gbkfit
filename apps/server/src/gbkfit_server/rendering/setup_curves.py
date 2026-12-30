@@ -6,6 +6,7 @@ samples of its parameters.
 
 import dataclasses
 from collections.abc import Iterable, Iterator, Mapping
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -40,14 +41,16 @@ from .loaded_setup import (
     load_run,
     load_setup,
     run_key,
+    setup_key,
 )
+from .task import RenderTask
 
 
 __all__ = [
-    'RunCurvesRequest',
     'SetupCurves',
     'SetupCurvesRequest',
-    'draw_setup_curves'
+    'run_curves_task',
+    'setup_curves_task'
 ]
 
 
@@ -75,54 +78,53 @@ class SetupCurvesRequest(SetupDraft):
     galaxy_index: int = Field(0, ge=0)
 
 
-@dataclasses.dataclass(frozen=True)
-class RunCurvesRequest:
+def run_curves_task(
+        run_id: str, galaxy_index: int, samples: int
+) -> RenderTask[SetupCurves]:
     """
-    The curves of a galaxy of a run at its best fit.
-
-    Attributes
-    ----------
-    run_id : str
-        The run.
-    galaxy_index : int
-        The index of the galaxy.
-    samples : int
-        The most samples of its parameters that the bands are of.
+    Return the task of drawing the curves of a galaxy of a run at its
+    best fit, with their bands of at most so many samples of its
+    parameters.
     """
-    run_id: str
-    galaxy_index: int
-    samples: int
-
-    @property
-    def title(self) -> str:
-        return f"the curves of {run_name_of(self.run_id)}"
-
-    @property
-    def model_key(self) -> str:
-        return run_key(self.run_id)
-
-    def render(self, context: RenderContext) -> SetupCurves:
-        """
-        Draw the curves, with their bands and the errors of the scales
-        of the mass, if the run has samples of its parameters.
-
-        Raises
-        ------
-        NotFound
-            If there is no such run.
-        Invalid
-            If it has no best fit yet, or no such galaxy.
-        """
-        loaded, params = load_run(context, self.run_id)
-        with input_errors():
-            fitted = _FittedGalaxy.of(loaded, params, self.galaxy_index)
-            context.tell('evaluating')
-            return fitted.curves(_Samples.of(
-                context.workspace.open_run(self.run_id), fitted.space),
-                self.samples)
+    return RenderTask(
+        f"the curves of {run_name_of(run_id)}", partial(
+            _draw_run_curves, run_id=run_id, galaxy_index=galaxy_index,
+            samples=samples), run_key(run_id))
 
 
-def draw_setup_curves(
+def setup_curves_task(asked: SetupCurvesRequest) -> RenderTask[SetupCurves]:
+    """Return the task of drawing the curves of a galaxy of a setup."""
+    return RenderTask(
+        f"the curves of {asked.setup}",
+        partial(_draw_setup_curves, asked=asked),
+        setup_key(asked.project, asked.setup, asked.content))
+
+
+def _draw_run_curves(
+        context: RenderContext, run_id: str, galaxy_index: int, samples: int
+) -> SetupCurves:
+    """
+    Draw the curves of a galaxy of a run (see run_curves_task), with
+    their bands and the errors of the scales of the mass, if the run has
+    samples of its parameters.
+
+    Raises
+    ------
+    NotFound
+        If there is no such run.
+    Invalid
+        If it has no best fit yet, or no such galaxy.
+    """
+    loaded, params = load_run(context, run_id)
+    with input_errors():
+        fitted = _FittedGalaxy.of(loaded, params, galaxy_index)
+        context.tell('evaluating')
+        return fitted.curves(
+            _Samples.of(context.workspace.open_run(run_id), fitted.space),
+            samples)
+
+
+def _draw_setup_curves(
         context: RenderContext, asked: SetupCurvesRequest) -> SetupCurves:
     """Draw the curves of a galaxy of a setup, at its starts."""
     loaded, params = load_setup(

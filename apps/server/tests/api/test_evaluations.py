@@ -13,7 +13,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.outputs
-import gbkfit_server.rendering.subject_requests
+import gbkfit_server.rendering.subjects
 from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.rendering.evaluations import EvaluationRequest
 
@@ -753,11 +753,11 @@ def test_an_evaluation_that_is_shared_is_of_the_files_as_they_are(
 def test_a_model_is_evaluated_once_for_all_its_views(
         client, server, disk, monkeypatch):
     rendered, render = [], server.renders.render
-    subjects = gbkfit_server.rendering.subject_requests
+    subjects = gbkfit_server.rendering.subjects
 
-    async def counted(request, gone=None):
-        rendered.append(request.title)
-        return await render(request, gone)
+    async def counted(task, gone=None):
+        rendered.append(task.title)
+        return await render(task, gone)
 
     def count(name):
         evaluate = getattr(subjects, name)

@@ -5,6 +5,7 @@ mass.
 """
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import NamedTuple
 
 import numpy as np
@@ -24,10 +25,11 @@ from gbkfit_server.model import (
     series,
 )
 from gbkfit_server.scene.radius import FIELD
-from gbkfit_server.workspace.drafts import GalaxyDraft
+from gbkfit_server.workspace.subjects import GalaxyModel
 
 from .context import RenderContext
 from .field import load_galaxy, values_of
+from .task import RenderTask
 
 
 __all__ = [
@@ -38,7 +40,7 @@ __all__ = [
     'GalaxyCurves',
     'MassScale',
     'curves_of',
-    'draw_curves',
+    'curves_task',
     'mass_scales_of'
 ]
 
@@ -148,7 +150,14 @@ class DrawnCurves(NamedTuple):
             for of, values in self.values.items())
 
 
-def draw_curves(context: RenderContext, asked: GalaxyDraft) -> GalaxyCurves:
+def curves_task(asked: GalaxyModel) -> RenderTask[GalaxyCurves]:
+    """Return the task of drawing the curves of a galaxy."""
+    return RenderTask(
+        f"the curves of {asked.full_title}",
+        partial(_draw_curves, asked=asked))
+
+
+def _draw_curves(context: RenderContext, asked: GalaxyModel) -> GalaxyCurves:
     """
     Draw the curves of a galaxy to its largest radius, or, of one of
     mass alone, about as far as the rotation curve of a galaxy.

@@ -38,7 +38,13 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from .evaluated import EvaluatedCubes, EvaluatedViews, Evaluation
 from .pool import Renderer
-from .subject_requests import SubjectRequest, SubjectViewsRequest
+from .subjects import (
+    cubes_key,
+    evaluation_task,
+    model_name,
+    title_of,
+    views_task,
+)
 
 
 __all__ = [
@@ -117,12 +123,12 @@ class Evaluations:
         Raises
         ------
         ServiceError
-            If it cannot be evaluated (see SubjectRequest.render).
+            If it cannot be evaluated (see subjects.evaluate).
         Cancelled
             If it was cancelled.
         """
-        subject = SubjectRequest(request.of)
-        if self._store.has(subject.cubes_key) or any(
+        key = cubes_key(request.of)
+        if self._store.has(key) or any(
                 _mask_of(view) is not None for view in request.views):
             cubes = await self._evaluated(request.of, gone)
             seen = cubes.with_views(
@@ -130,10 +136,10 @@ class Evaluations:
         else:
             async def evaluate(gone: Gone) -> EvaluatedViews:
                 return await self._renders.render(
-                    SubjectViewsRequest(subject, request.views), gone)
+                    views_task(request.of, request.views), gone)
 
             seen = await self._answers.result(
-                (subject.cubes_key, request.views), evaluate, gone)
+                (key, request.views), evaluate, gone)
         return seen.evaluation, seen.arrays
 
     async def views(
@@ -187,7 +193,7 @@ class Evaluations:
             raise Invalid(
                 f"no {request.kind} of '{request.item}' in pixels here")
         return await asyncio.to_thread(
-            _fits_of, cube, request.kind, SubjectRequest(request.of).title)
+            _fits_of, cube, request.kind, title_of(request.of))
 
     def release(self, unused: float) -> None:
         """Release what was not looked at for a time (s)."""
@@ -219,13 +225,11 @@ class Evaluations:
 
     async def _evaluated(self, subject: Subject, gone: Gone) -> EvaluatedCubes:
         """Return the cubes of a subject, evaluated unless kept."""
-        request = SubjectRequest(subject)
-
         async def evaluate(gone: Gone) -> Cubes:
-            return await self._renders.render(request, gone)
+            return await self._renders.render(evaluation_task(subject), gone)
 
         cubes = await self._store.get(
-            request.cubes_key, evaluate, gone, request.name)
+            cubes_key(subject), evaluate, gone, model_name(subject))
         assert isinstance(cubes, EvaluatedCubes)
         return cubes
 

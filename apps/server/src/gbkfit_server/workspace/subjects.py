@@ -32,6 +32,11 @@ class GalaxyModel(GalaxyDraft):
     title: str | None = None
     """What it is called while it is evaluated, if that takes long."""
 
+    @property
+    def full_title(self) -> str:
+        """What people call it, e.g. 'galaxy ngc2403'."""
+        return f"galaxy {self.title}" if self.title else "a galaxy"
+
 
 class GalaxyAlone(GalaxyModel):
     """The ideal cube of the lines of a galaxy, about it."""

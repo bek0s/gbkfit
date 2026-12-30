@@ -37,8 +37,8 @@ from .context import RenderContext
 from .evaluated import Items, items_of
 from .kept import LoadedModel
 from .library_warnings import Made, NotedWarnings
-from .request import key_of
 from .setup_source import OF_THE_FIT, SetupSource
+from .task import key_of
 
 
 __all__ = [
@@ -321,7 +321,7 @@ class LoadedSetup(LoadedModel):
 
 def setup_key(project: str, name: str, content: Options | None) -> str:
     """
-    Return the key of a setup (see LoadedRenderRequest): of one that is
+    Return the key of a setup (see RenderTask): of one that is
     edited, whatever its parameters are, and what is of its fit alone.
     """
     return key_of(
@@ -332,7 +332,7 @@ def setup_key(project: str, name: str, content: Options | None) -> str:
 
 
 def run_key(run_id: str) -> str:
-    """Return the key of a run (see LoadedRenderRequest)."""
+    """Return the key of a run (see RenderTask)."""
     return key_of('run', run_id=run_id)
 
 

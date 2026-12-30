@@ -4,6 +4,7 @@ observation (see gbkfit.model.Extras).
 """
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Any, Literal
 
 import numpy as np
@@ -20,6 +21,7 @@ from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 from .context import RenderContext
 from .ideal import evaluate_galaxy
 from .projection import project
+from .task import RenderTask
 
 
 __all__ = [
@@ -27,7 +29,7 @@ __all__ = [
     'ExtraOutput',
     'GalaxyExtra',
     'GalaxyExtraRequest',
-    'draw_extra',
+    'extra_task',
     'extra_unit',
     'outputs_of'
 ]
@@ -87,7 +89,16 @@ class GalaxyExtra(Arrays):
     """That of its maps, arcsec."""
 
 
-def draw_extra(
+def extra_task(
+        asked: GalaxyExtraRequest
+) -> RenderTask[tuple[GalaxyExtra, dict[str, np.ndarray]]]:
+    """Return the task of drawing an extra output of a galaxy."""
+    return RenderTask(
+        f"{asked.full_title}, {asked.name} {asked.view}",
+        partial(_draw_extra, asked=asked))
+
+
+def _draw_extra(
         context: RenderContext, asked: GalaxyExtraRequest
 ) -> tuple[GalaxyExtra, dict[str, np.ndarray]]:
     """Draw an extra output of a galaxy."""

@@ -5,6 +5,7 @@ dispersion, of each component and of all, through an ideal observation
 """
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Literal, NamedTuple
 
 import numpy as np
@@ -23,6 +24,7 @@ from .extra import LIGHT, ExtraOutput, extra_unit, outputs_of
 from .field import field_width, galaxy_centre, load_galaxy, values_of
 from .ideal import NoLight, evaluate_galaxy
 from .projection import project
+from .task import RenderTask
 
 
 __all__ = [
@@ -31,7 +33,7 @@ __all__ = [
     'GalaxyMapsRequest',
     'MapOf',
     'component_maps',
-    'draw_maps'
+    'maps_task'
 ]
 
 
@@ -99,7 +101,15 @@ class MapOf(NamedTuple):
             else f'{self.component}/{self.quantity}'
 
 
-def draw_maps(
+def maps_task(
+        asked: GalaxyMapsRequest
+) -> RenderTask[tuple[GalaxyMaps, dict[str, np.ndarray]]]:
+    """Return the task of drawing the maps of a galaxy."""
+    return RenderTask(
+        f"{asked.full_title}, {asked.view}", partial(_draw_maps, asked=asked))
+
+
+def _draw_maps(
         context: RenderContext, asked: GalaxyMapsRequest
 ) -> tuple[GalaxyMaps, dict[str, np.ndarray]]:
     """Draw the maps of a galaxy."""

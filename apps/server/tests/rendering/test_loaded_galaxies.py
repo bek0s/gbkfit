@@ -12,7 +12,7 @@ import pytest
 from gbkfit_server.errors import Invalid
 from gbkfit_server.rendering.alone import load_alone
 from gbkfit_server.rendering.kept import KeptModels
-from gbkfit_server.rendering.subject_requests import SubjectRequest
+from gbkfit_server.rendering.subjects import evaluate
 from gbkfit_server.rendering.through import load_through, through_key
 from gbkfit_server.workspace.subjects import GalaxyAlone, GalaxyThrough
 from gbkfit_server.workspace.workspace import Workspace
@@ -58,7 +58,7 @@ def through(observation, content='disk', **options):
 
 def evaluation_of(context, subject):
     """A galaxy, evaluated."""
-    return SubjectRequest(subject).render(context)
+    return evaluate(context, subject)
 
 
 @pytest.mark.parametrize('what, changes', [

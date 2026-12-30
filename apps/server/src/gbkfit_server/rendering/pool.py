@@ -1,5 +1,5 @@
 """
-The renders of the server (see RenderRequest), each in a worker of a
+The renders of the server (see RenderTask), each in a worker of a
 pool (see worker): the server stays free while they work, and a render
 can be stopped, its worker ended and another started in its place
 (native code cannot be interrupted in a thread). A render that runs
@@ -44,12 +44,7 @@ from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
 from gbkfit_server.workspace.workspace import Workspace
 
-from .request import (
-    CloseModels,
-    LoadedRenderRequest,
-    Rendered,
-    RenderRequest,
-)
+from .task import CLOSE_MODELS, Rendered, RenderTask
 
 
 __all__ = [
@@ -95,7 +90,7 @@ class Renderer(Protocol):
 
     async def render[Result](
             self,
-            request: RenderRequest[Result],
+            task: RenderTask[Result],
             gone: Gone | None = None
     ) -> Result:
         """Render, and return the result."""
@@ -126,18 +121,12 @@ class _Asked:
     see the module), with the worker that does it.
     """
     id: str
-    request: RenderRequest[Any]
+    task: RenderTask[Any]
     result: asyncio.Future[Any]
     stage: str = 'waiting'
     started: Time = dataclasses.field(default_factory=now)
     known: Render | None = None
     worker: _Worker | None = None
-
-    @property
-    def model_key(self) -> str | None:
-        """The model that it is of, if that is kept."""
-        return self.request.model_key \
-            if isinstance(self.request, LoadedRenderRequest) else None
 
     def fail(self, error: ServiceError) -> None:
         """End it with an error, unless it has ended."""
@@ -235,7 +224,7 @@ class RenderPool:
 
     async def render[Result](
             self,
-            request: RenderRequest[Result],
+            task: RenderTask[Result],
             gone: Gone | None = None
     ) -> Result:
         """
@@ -252,9 +241,9 @@ class RenderPool:
             closed.
         """
         if self._closed:
-            raise _cancelled(request)
+            raise _cancelled(task)
         render = _Asked(
-            uuid.uuid4().hex[:12], request,
+            uuid.uuid4().hex[:12], task,
             asyncio.get_running_loop().create_future())
         self._renders[render.id] = render
         self._waiting.append(render)
@@ -343,7 +332,7 @@ class RenderPool:
         runs, drop its result, and stop it: at once if stop, or if it
         has run longer than the moment, or else once the moment is over.
         """
-        render.fail(_cancelled(render.request))
+        render.fail(_cancelled(render.task))
         if render in self._waiting:
             self._waiting.remove(render)
         elif stop or render.known is not None:
@@ -392,7 +381,7 @@ class RenderPool:
         Return the free worker that keeps the model of a render, or else
         the one used longest ago.
         """
-        key = render.model_key
+        key = render.task.model_key
         return next(
             (worker for worker in self._free
              if key is not None and key in worker.keeps),
@@ -441,7 +430,7 @@ class RenderPool:
         except WorkerEnded as e:
             self._forget(worker)
             render.fail(Failed(
-                f"the worker of the render of {render.request.title} "
+                f"the worker of the render of {render.task.title} "
                 f"ended:\n{e}"))
         except ServiceError as e:
             render.fail(e)
@@ -463,18 +452,18 @@ class RenderPool:
         def reach(stage: str) -> None:
             self._reach(render, stage)
         try:
-            return await self._ask(worker, render.request, reach)
+            return await self._ask(worker, render.task, reach)
         except Unavailable:
             others = [other for other in self._free if other.keeps]
             if not worker.keeps and not others:
                 raise
         await asyncio.gather(
-            self._ask(worker, CloseModels()),
+            self._ask(worker, CLOSE_MODELS),
             *(self._close(other) for other in others))
-        return await self._ask(worker, render.request, reach)
+        return await self._ask(worker, render.task, reach)
 
     async def _ask(
-            self, worker: _Worker, request: RenderRequest[Any],
+            self, worker: _Worker, task: RenderTask[Any],
             tell: Callable[[str], None] | None = None
     ) -> Any:
         """
@@ -482,7 +471,7 @@ class RenderPool:
         note what it keeps.
         """
         rendered: Rendered[Any] = await worker.process.ask(
-            (request, self._driver()), tell or (lambda _: None))
+            (task, self._driver()), tell or (lambda _: None))
         worker.keeps = rendered.keeps
         return rendered.result
 
@@ -500,7 +489,7 @@ class RenderPool:
         since = self._take(worker)
         worker.is_to_close = False
         try:
-            await self._ask(worker, CloseModels())
+            await self._ask(worker, CLOSE_MODELS)
         except (WorkerEnded, ServiceError):
             self._forget(worker)
             worker.process.kill()
@@ -550,11 +539,11 @@ class RenderPool:
         """Tell the clients of a render, as it is now."""
         render.known = Render(
             id=render.id, order=self._events.count(),
-            title=render.request.title, stage=render.stage,
+            title=render.task.title, stage=render.stage,
             state=render.state(), started=render.started)
         self._events.publish(RenderChanged(render=render.known))
 
 
-def _cancelled(request: RenderRequest[Any]) -> Cancelled:
+def _cancelled(task: RenderTask[Any]) -> Cancelled:
     """Return the error of a render that is cancelled."""
-    return Cancelled(f"the render of {request.title} was cancelled")
+    return Cancelled(f"the render of {task.title} was cancelled")

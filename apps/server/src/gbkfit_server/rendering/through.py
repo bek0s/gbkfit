@@ -46,7 +46,7 @@ from .evaluated import (
 from .field import field_width, galaxy_centre, values_of
 from .kept import LoadedModel
 from .library_warnings import Made
-from .request import key_of
+from .task import key_of
 
 
 __all__ = [
@@ -227,7 +227,7 @@ class LoadedThrough(LoadedModel):
 def through_key(subject: GalaxyThrough) -> str:
     """
     Return the key of what a galaxy is seen through (see
-    LoadedRenderRequest), whatever its values and its shift are.
+    RenderTask), whatever its values and its shift are.
     """
     return key_of('through', **subject.model_dump(
         mode='json',

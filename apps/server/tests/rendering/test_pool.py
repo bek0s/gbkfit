@@ -18,10 +18,10 @@ from gbkfit_server.api import create_app
 from gbkfit_server.describe.devices import find_devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
-from gbkfit_server.rendering.maps import GalaxyMapsRequest, draw_maps
+from gbkfit_server.rendering.maps import GalaxyMapsRequest, maps_task
 from gbkfit_server.rendering.pool import RenderPool
-from gbkfit_server.rendering.request import RenderTask
-from gbkfit_server.rendering.subject_requests import SubjectRequest
+from gbkfit_server.rendering.subjects import evaluation_task
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.server import Server
 from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.subjects import GalaxyAlone
@@ -44,10 +44,10 @@ DISK_VALUES = dict(
     vpt_vt=150, dpt_a=20)
 
 
-def maps_of(galaxy, values, title=''):
+def maps_of(galaxy, values, title=None):
     """The maps of a galaxy of the project 'study', to render."""
-    return RenderTask(title, draw_maps, GalaxyMapsRequest(
-        project='study', content=galaxy, values=values))
+    return maps_task(GalaxyMapsRequest(
+        project='study', content=galaxy, values=values, title=title))
 
 
 def test_a_long_render_is_announced_and_can_be_stopped(root):
@@ -63,7 +63,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         async with RenderPool(
                 Workspace(root), events, size=1, moment=0.2) as pool:
             slow = asyncio.create_task(pool.render(
-                maps_of(SLOW, SLOW_VALUES, 'galaxy slow, sky')))
+                maps_of(SLOW, SLOW_VALUES, 'slow')))
             # Announced, and running: not waiting for its worker to
             # start
             await until(lambda: any(
@@ -91,7 +91,7 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
         async with RenderPool(
                 Workspace(root), Events(), size=1, moment=60) as pool:
             slow = asyncio.create_task(pool.render(
-                maps_of(SLOW, SLOW_VALUES, 'galaxy slow, sky')))
+                maps_of(SLOW, SLOW_VALUES, 'slow')))
             await asyncio.sleep(0.5)
 
             async def gone():
@@ -143,11 +143,10 @@ def test_the_errors_of_a_render_are_its_own(root):
 def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
     async def main():
         async with RenderPool(Workspace(root), Events()) as pool:
-            with pytest.raises(Failed, match='NoneType'):
-                await pool.render(RenderTask(
-                    'broken', draw_maps, None))
+            with pytest.raises(Failed, match='RenderContext'):
+                await pool.render(RenderTask('broken', len))
     asyncio.run(main())
-    assert 'Traceback' in caplog.text and 'NoneType' in caplog.text
+    assert 'Traceback' in caplog.text and 'RenderContext' in caplog.text
 
 
 def test_a_client_renders_and_stops_it(root, token):
@@ -207,15 +206,15 @@ def test_the_maps_of_a_card_are_those_of_the_processor(
 
 @pytest.mark.cuda
 def test_a_worker_evaluates_a_cube_on_a_card(root, card, on_processor):
-    request = SubjectRequest(GalaxyAlone(
+    task = evaluation_task(GalaxyAlone(
         project='study', content=DISK, values=DISK_VALUES))
 
     async def main():
         async with RenderPool(Workspace(root), Events(), lambda: card) as pool:
-            return await pool.render(request)
+            return await pool.render(task)
     cube, expected = (
         evaluated.items['spectra']['model'].array
-        for evaluated in (asyncio.run(main()), request.render(on_processor)))
+        for evaluated in (asyncio.run(main()), task.render(on_processor)))
     np.testing.assert_allclose(cube, expected, atol=1e-3 * expected.max())
 
 
