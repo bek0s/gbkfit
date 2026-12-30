@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fieldsOf, magnificationOf, raysOf } from './deflection';
 import type { LensDrawing } from './queries';
 
-// A sheet of a convergence, which deflects a point by it times where the point is
+// A lens of constant convergence. It deflects a point by the convergence times the position of the
+// point.
 function sheet(kappa: number, size = 21): LensDrawing {
   const half = 2;
   const at = (k: number) => kappa * (-half + (2 * half * k) / (size - 1));

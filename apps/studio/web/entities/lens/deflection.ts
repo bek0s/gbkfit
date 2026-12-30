@@ -1,9 +1,8 @@
-// What a lens does to the light of a source behind it, from its deflection on a grid
-// over a field, as the server gives it: each point of the image plane is shot back to the
-// source plane (beta = theta - alpha).
+// The images of a source behind a lens. The server gives the deflection of the lens on a grid over
+// a field. Each point of the image plane is traced back to the source plane: beta = theta - alpha.
 import type { LensDrawing } from './queries';
 
-// A round test source: its centre and its dispersion, arcsec
+// A round Gaussian test source: its centre and its dispersion (arcsec)
 export interface Source {
   x: number;
   y: number;
@@ -12,11 +11,12 @@ export interface Source {
 
 type AtPoint<T> = (x: number, y: number) => T;
 
-// The light of a source at a point of its plane; at its centre: 1
+// The light of a source at a point of the source plane; 1 at its centre
 export const lightOf = (source: Source, x: number, y: number): number =>
   Math.exp(-((x - source.x) ** 2 + (y - source.y) ** 2) / (2 * source.size ** 2));
 
-// Where the light seen at a point of the image plane comes from, on the source plane
+// The function that gives, for a point of the image plane, the point of the source plane that its
+// light comes from
 export function raysOf(view: LensDrawing): AtPoint<[x: number, y: number]> {
   const at = gridOf(view);
   return (x, y) => {
@@ -28,9 +28,9 @@ export function raysOf(view: LensDrawing): AtPoint<[x: number, y: number]> {
   };
 }
 
-// The convergence of the lens at a point, half the divergence of its deflection, and its
-// magnification, one over the determinant of the Jacobian of the mapping, with its sign:
-// both by finite differences on the grid
+// The convergence and the magnification of the lens at a point, from finite differences on the
+// grid. The convergence is half the divergence of the deflection. The magnification is one over the
+// determinant of the Jacobian of the mapping, and keeps its sign.
 export function fieldsOf(view: LensDrawing): { kappa: AtPoint<number>; mu: AtPoint<number> } {
   const { size, half_width: half, alphaX: ax, alphaY: ay } = view;
   const step = (2 * half) / (size - 1);
@@ -57,11 +57,11 @@ export function fieldsOf(view: LensDrawing): { kappa: AtPoint<number>; mu: AtPoi
   };
 }
 
-// The points across the field that a source is seen on, at least and at most
+// The least and the most points across the field that are used to sum the light of a source
 const POINTS = [300, 900];
 
-// How many times the lens magnifies a source: the light of its images in the field over
-// its own, on points close enough for its size
+// How many times the lens magnifies a source: the light of all its images in the field over the
+// light of the source. The points are close enough together for the size of the source.
 export function magnificationOf(view: LensDrawing, source: Source): number {
   const { half_width: half, centre } = view;
   const n = Math.min(POINTS[1], Math.max(POINTS[0], Math.ceil((6 * half) / source.size)));
@@ -74,7 +74,7 @@ export function magnificationOf(view: LensDrawing, source: Source): number {
   return (sum * step ** 2) / (2 * Math.PI * source.size ** 2);
 }
 
-// The place of a point on the grid of a view, in its steps
+// The function that turns a point (arcsec) into a place on the grid, in steps of the grid
 function gridOf({
   half_width: half,
   centre: [cx, cy],
@@ -84,7 +84,8 @@ function gridOf({
   return (x, y) => [(x - cx + half) * perArcsec, (y - cy + half) * perArcsec];
 }
 
-// A map, n rows of n, the first at the lowest y, between its points
+// A value between the points of a grid, by bilinear interpolation. The grid has n rows of n values,
+// the first row at the lowest y.
 function bilinear(values: ArrayLike<number>, n: number, [x, y]: [number, number]): number {
   const x0 = Math.max(0, Math.min(n - 2, Math.floor(x)));
   const y0 = Math.max(0, Math.min(n - 2, Math.floor(y)));

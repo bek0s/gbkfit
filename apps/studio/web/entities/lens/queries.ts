@@ -1,4 +1,4 @@
-// What the library says of a lens, and what a lens makes of a source behind it.
+// The library's description of a lens, and the drawings that the server makes of it.
 import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, call, type Frame, type Header } from '@/shared/api/client';
@@ -9,8 +9,10 @@ import { useLiveQuery } from '@/shared/api/live';
 export const useLensDescription = (lens: Draft | null) =>
   useDescribed(draftQuery('/descriptions/lens', lens));
 
-/** A lens over a field: its deflection on a grid of size by size points, the first at
-    the lowest x and y, and its lines. */
+/**
+ * A lens over a field: its deflection on a grid of size by size points, and its critical curves and
+ * caustics. The first point of the grid has the lowest x and y.
+ */
 export interface LensDrawing extends Omit<LensView, keyof Header> {
   alphaX: ArrayLike<number>;
   alphaY: ArrayLike<number>;
@@ -18,8 +20,8 @@ export interface LensDrawing extends Omit<LensView, keyof Header> {
 }
 
 /**
- * A lens at the values of its parameters. Without a field, it is over one that the
- * server fits to it. While the next is drawn there is none.
+ * The drawing of a lens at the values of its parameters. If no field is asked for, the server
+ * chooses one that fits the lens. While the next drawing is on its way, there is none.
  */
 export function useLensDrawing(asked: LensRequest | null) {
   const client = useQueryClient();
@@ -31,7 +33,8 @@ export function useLensDrawing(asked: LensRequest | null) {
       queryFn: asked
         ? async ({ signal }) => {
             const drawn = await call('post', '/renders/lens', { body: asked, signal });
-            // What the field that was fitted gives, which is asked for next
+            // The server has chosen the field. The page asks for this field next, so the answer is
+            // stored under that question too.
             const { half_width, centre } = drawn.header;
             const { queryKey } = draftQuery('/renders/lens', { ...asked, half_width, centre });
             client.setQueryData(queryKey, drawn);

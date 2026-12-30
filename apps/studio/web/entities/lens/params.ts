@@ -5,19 +5,18 @@ import { tiedValues } from '@/entities/parameter/ties';
 import type { Options } from '@/shared/lib/options';
 import { pieceName, piecesOf } from './pieces';
 
-// The parameters of a lens, and the options that they are of
+// The parameters of a lens, and the options that they were described for
 export interface DescribedLens {
   of: Options;
   parameters: Param[];
 }
 
-// The name of a parameter of a piece in its lens, as the library names it, e.g.
-// main_theta_e
+// The name that the library gives to a parameter of a piece, e.g. main_theta_e
 export const paramName = (piece: string, key: string): string => `${piece}_${key}`;
 
-// The parameters of each piece, by its name, of a description of the lens, which can be of
-// its options before an edit, while that of the next comes: they are matched to the pieces
-// by name, or by place for a piece renamed since, and named for the piece as it is
+// The parameters of each piece, by the name of the piece. While the user edits, the description can
+// still belong to the options before the edit. Its parameters are then matched to the pieces by
+// name. A piece that was just renamed is matched by its place, and its parameters get the new name.
 export function paramsByPiece(
   pieces: Options[],
   described: DescribedLens | undefined,
@@ -37,8 +36,8 @@ export function paramsByPiece(
   );
 }
 
-// The value of a parameter among those of its lens, that of the other if it is tied to
-// one; undefined: not known here, e.g. that of an expression
+// The value of a parameter. If the parameter is tied to another one, the value of the other is
+// used. Returns undefined if the value is not known here, e.g. for an expression.
 export function valueOf(param: Param, params: Param[], properties: Options): number | undefined {
   const setting = settingOf(properties, param);
   if ('values' in setting) return setting.values[0] ?? param.default ?? undefined;

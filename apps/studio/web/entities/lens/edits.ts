@@ -1,5 +1,5 @@
-// The edits of the pieces of a lens, with the properties of their parameters, which are
-// named after them. The library gives the parameters of a piece.
+// Edits of the pieces of a lens. The names of the parameters start with the name of their piece, so
+// the properties of the parameters are edited along with the pieces.
 import { keyName, type Param } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
 import { freeName } from '@/shared/lib/freeName';
@@ -14,11 +14,11 @@ interface ValuedLens {
 
 const withPieces = (options: Options, pieces: Options[]): Options => ({ ...options, pieces });
 
-// A lens with a piece of a type more, under a name that no other has
+// Add a piece of a type to a lens, under a name that is still free
 export function withPieceAdded(options: Options, type: string): { options: Options; name: string } {
   const pieces = piecesOf(options);
   const name = freeName(type, pieces.map(pieceName));
-  // A piece has the name of its type by default
+  // The library names a piece after its type if it has no name
   const piece = name === type ? { type } : { type, name };
   return { options: withPieces(options, [...pieces, piece]), name };
 }
@@ -29,8 +29,7 @@ export const withPiece = (options: Options, name: string, piece: Options): Optio
     piecesOf(options).map((each) => (pieceName(each) === name ? piece : each)),
   );
 
-// A lens with a piece renamed, and its parameters with it, also in the expressions that
-// name them
+// Rename a piece of a lens. Its parameters are renamed too, also in expressions.
 export function withPieceRenamed(
   { options, properties }: ValuedLens,
   from: string,
@@ -53,7 +52,7 @@ export function withPieceRenamed(
   };
 }
 
-// A lens with a copy of a piece after it
+// Copy a piece of a lens. The copy comes right after the original.
 export function withPieceCopied(
   { options, properties }: ValuedLens,
   name: string,
