@@ -27,15 +27,30 @@ const OF_OBSERVATION: Folders = ['observations', 'psfs', 'lsfs', 'noise', 'datas
 // The lines that the setups declare
 const OF_GALAXY: Folders = ['setups'];
 
-const BY_DRAFT: Partial<Record<DraftPath, Folders>> = {
-  '/descriptions/setup': OF_SETUP,
-  '/renders/setup-curves': OF_SETUP,
-  '/descriptions/observation': [...OF_OBSERVATION, 'setups'],
-  '/renders/regions': [...OF_OBSERVATION, 'setups'],
+const BY_DRAFT: Record<DraftPath, Folders> = {
+  '/descriptions/data-file': NONE,
+  '/descriptions/dataset': NONE,
+  '/descriptions/dataset-values': NONE,
+  '/descriptions/dataset-sampling': ['datasets'],
+  '/descriptions/fitter': NONE,
   '/descriptions/galaxy': OF_GALAXY,
   '/descriptions/galaxy-values': OF_GALAXY,
-  '/descriptions/dataset-sampling': ['datasets'],
+  '/descriptions/lens': NONE,
+  '/descriptions/lsf': NONE,
+  '/descriptions/noise': NONE,
+  '/descriptions/observation': [...OF_OBSERVATION, 'setups'],
+  '/descriptions/psf': NONE,
+  '/descriptions/setup': OF_SETUP,
   '/renders/dataset-thumbnail': ['datasets'],
+  '/renders/galaxy-curves': NONE,
+  '/renders/galaxy-extra': NONE,
+  '/renders/galaxy-maps': NONE,
+  '/renders/galaxy-volume': NONE,
+  '/renders/lens': NONE,
+  '/renders/lsf': NONE,
+  '/renders/psf': NONE,
+  '/renders/regions': [...OF_OBSERVATION, 'setups'],
+  '/renders/setup-curves': OF_SETUP,
 };
 
 // A run has all that it is of
@@ -62,7 +77,7 @@ export function isMadeOf(
 function readsOf(queryKey: readonly unknown[], project: string): Folders | null {
   if (isOfDraft(queryKey)) {
     const [, path, body] = queryKey;
-    return body?.project === project ? (BY_DRAFT[path] ?? NONE) : null;
+    return body?.project === project ? BY_DRAFT[path] : null;
   }
   const model = evaluatedBy(queryKey);
   return model === null || model.kind === 'run' || model.project !== project
