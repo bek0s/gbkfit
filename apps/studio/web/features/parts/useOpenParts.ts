@@ -4,9 +4,9 @@ import { useRemembered } from '@/shared/lib/remember';
 
 export type OpenParts = ReturnType<typeof useOpenParts>;
 
-// The parts of a model that its sheet has unfolded, e.g. the components of a galaxy, by
-// their keys and in the order they were unfolded; none yet: the first. They are kept as
-// parts are added, removed or renamed, and in this browser, for the model.
+// The parts of a model that are unfolded in its sheet, by their keys, in the order they were
+// unfolded. Until the user folds or unfolds one, only the first part is unfolded. The browser
+// remembers them for each model, and they stay unfolded as parts are added, removed or renamed.
 export function useOpenParts(model: 'galaxy' | 'lens', name: string, first: string | undefined) {
   const [unfolded, setUnfolded] = useRemembered<string[] | null>(
     ofWorkspace(`${model}-parts:${useProjectPath()}/${name}`),

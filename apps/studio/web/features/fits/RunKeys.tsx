@@ -7,9 +7,9 @@ import { PauseIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
 import { useResume, useStop } from './runActions';
 import styles from './RunKeys.module.css';
 
-// What runs a fit; while it runs, what pauses it, if it can go on, and what stops it;
-// while it is paused, what resumes it and what ends it. Stop is in the second place,
-// never where Run was pressed.
+// The buttons that run a fit. A running fit has Pause, if its fitter can resume, and Stop. A paused
+// fit has Resume and End. Stop is always in the second place, so that a double click on Run does
+// not stop the fit.
 export function RunKeys({
   project,
   name,
@@ -20,9 +20,9 @@ export function RunKeys({
   project: string;
   name: string;
   latest: AnyRun | null;
-  // Why it cannot run, within a sentence; null: it can
+  // Why the fit cannot run, as part of a sentence; null if it can
   refusal: string | null;
-  // Whether that is known
+  // Whether `refusal` is known yet
   isChecked: boolean;
 }) {
   const start = useStartRun(project);

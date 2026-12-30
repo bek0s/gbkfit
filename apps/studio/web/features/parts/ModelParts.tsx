@@ -7,8 +7,9 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import type { OpenParts } from './useOpenParts';
 
-// The parts of a model of one kind, e.g. the components of a galaxy or the pieces of a
-// lens, under a head with their number, what folds or unfolds them all, and what adds one
+// The list of the parts of a model that are of one kind, e.g. the components of a galaxy or the
+// pieces of a lens. Its head has the number of parts, the button that folds or unfolds them all,
+// and the button that adds a part.
 export function ModelParts({
   title,
   path,
@@ -22,15 +23,15 @@ export function ModelParts({
 }: {
   title: string;
   path: Path;
-  // What each is, e.g. 'component'
+  // The word for one part, e.g. 'component'
   what: string;
-  // Theirs in what is unfolded
+  // The keys of the parts, as `open` knows them
   keys: string[];
   open: Pick<OpenParts, 'isOpen' | 'setAll'>;
   add: ReactNode;
-  // What it says while it has none
+  // The text shown if there are no parts
   none: string;
-  // Rows of it all, over them
+  // Rows about the whole list, shown above the parts
   over?: ReactNode;
   children: ReactNode;
 }) {

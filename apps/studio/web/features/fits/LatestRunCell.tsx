@@ -9,9 +9,9 @@ import styles from './LatestRunCell.module.css';
 import { ProgressBar } from './ProgressBar';
 import { RunSign } from './RunSign';
 
-// The latest run of a fit: when it started; its state as a sign, in words on hover, with
-// how long it took, or while it runs, how far it is; and a pen, if its recipe changed
-// since, which says how on hover
+// The latest run of a fit: the time it started, and the sign of its state. The tooltip of the sign
+// says the state in words, with the duration of the run, or the progress of a running one. A pen
+// marks a run whose recipe has changed since, and its tooltip lists the changes.
 export function LatestRunCell({
   project,
   name,
@@ -21,7 +21,7 @@ export function LatestRunCell({
   project: string;
   name: string;
   latest: AnyRun | null;
-  // Whether the runs of the fit are known
+  // Whether the runs of the fit are read
   isRead: boolean;
 }) {
   const changes = useChangeTexts(project, name, latest && 'updated' in latest ? latest.id : null);

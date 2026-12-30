@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import type { Signed } from '@/entities/run/states';
 import styles from './RunSign.module.css';
 
-// The sign of the state of a run, in its colour, beside what says it in words
+// The sign of the state of a run, for a place that also says the state in words
 export function StateSign({ sign, state }: Pick<Signed, 'sign' | 'state'>) {
   return (
     <i className={styles.sign} data-state={state} aria-hidden="true">
@@ -11,8 +11,8 @@ export function StateSign({ sign, state }: Pick<Signed, 'sign' | 'state'>) {
   );
 }
 
-// The same alone, with what it says on hover: its word, or what is wrong with the run, and
-// what is said of it
+// The sign of the state of a run, for a place without words. The tooltip has the state or the
+// warning of the run, and then the note.
 export function RunSign({ word, sign, state, warning, note }: Signed & { note?: string | null }) {
   return (
     <span

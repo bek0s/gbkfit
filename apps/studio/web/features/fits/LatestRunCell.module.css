@@ -1,5 +1,5 @@
 @layer screens {
-  /* as narrow as it is, with what runs the fit right beside it */
+  /* The cell is as narrow as its content, with the keys of the run right beside it */
   .latest,
   .latest + td {
     width: 1px;
@@ -14,7 +14,7 @@
     min-width: 184px;
     vertical-align: top;
   }
-  /* the longest of this year: the signs after them stand in a column */
+  /* As wide as the longest date of this year, so that the signs after the dates form a column */
   .when {
     min-width: 112px;
   }

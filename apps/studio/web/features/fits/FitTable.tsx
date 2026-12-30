@@ -1,6 +1,6 @@
-// The fits of a project: what each fits, its galaxies and the data of its observations,
-// and with what; how many runs it has, and the lowest χ²ᵣ and BIC of them; its latest
-// run, and what runs the fit.
+// The table of the fits of a project. A row has the galaxies and the datasets of the fit, its
+// fitter, the number of its runs with their lowest χ²ᵣ and BIC, its latest run, and the buttons
+// that run the fit.
 import { useInViewport } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useSharedChanges } from '@/entities/fit/changedSince';
@@ -69,7 +69,7 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
 
 const NO_RUNS: AnyRun[] = [];
 
-// The longest list of the galaxies or the data of a fit shown whole, in characters
+// A longer list of galaxies or datasets is cut (characters)
 const LIST_CAP = 26;
 
 function FitRow({
@@ -84,13 +84,14 @@ function FitRow({
   project: string;
   piece: ListedPiece;
   defs: Defs | undefined;
-  // The names of those of the project
+  // The names of the fitters of the project
   fitters: string[];
 } & TableRow) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
   const { check, error } = useCheck(SETUP_CHECKS, project, name, inViewport);
   const found = check?.problems ?? [];
-  // (the check of a fit that cannot be read says why as well)
+  // The check of a fit that cannot be read has the same error as `unread`: only one of the two is
+  // shown.
   const problems = [
     ...(hasError(found) ? found : [...unread, ...found]),
     ...(error ? [failureOf(error)] : []),
@@ -100,7 +101,7 @@ function FitRow({
   const latest = runs.at(-1) ?? null;
   const merits = meritsOf(runs);
   const { reduced_chi2: chi2, bic } = merits.lowest;
-  // The runs of a fit share their data and their model
+  // The runs of a fit are compared, so they must have the same data and the same model.
   const shared = useSharedChanges(project, name, runs);
   const devices = useDevices().data;
 
@@ -133,7 +134,7 @@ function FitRow({
     [name, galaxies, data, fitterSort, runs.length, created, chi2?.value, bic?.value],
   );
   useReportRow(name, row, onValues);
-  // Why it cannot run
+  // Why the fit cannot run; null if it can
   const refusal = hasError(problems)
     ? 'its errors first'
     : shared !== null && shared.changed.length > 0
@@ -185,7 +186,8 @@ function FitRow({
   );
 }
 
-// The lowest of a merit; on hover, of which run it is, and that of the latest
+// The lowest χ²ᵣ or BIC of the runs of a fit. The tooltip names the run that has it, and gives the
+// value of the latest run.
 function LowestMerit({
   of,
   last,

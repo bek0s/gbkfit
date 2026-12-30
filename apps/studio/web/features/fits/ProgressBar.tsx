@@ -2,9 +2,9 @@ import type { FitProgress } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
 import styles from './ProgressBar.module.css';
 
-// How far a running fit is: a bar filled to its fraction, of a fitter of a fixed length,
-// else a moving one, of a fitter that stops at a tolerance, and of the uncertainty after
-// it; in numbers on hover, with its time so far
+// The progress of a running fit. The bar is filled to a fraction if the fitter has a known number
+// of steps. It moves without a fraction if the fitter stops at a tolerance, or while the errors are
+// estimated. The tooltip has the numbers and the time so far.
 export function ProgressBar({ progress }: { progress: FitProgress | null }) {
   const { total = null, done = null } = progress ?? {};
   const percent =

@@ -4,8 +4,7 @@ import { useCreateProject } from '@/entities/project/queries';
 import { TextField } from '@/shared/ui/field/TextField';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 
-// A new project: its folder in the workspace, made with the folders of its
-// pieces; it opens once made
+// Asks for the folder of a new project, makes the project there, and opens it
 export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateProject();
   const [path, setPath] = useState('');
