@@ -1,10 +1,11 @@
-// A map drawn small, as a picture of what it is (e.g. a dataset, or the
-// light of a galaxy, in the recipe of a fit): its values in the colours of
-// the user's map (sequential), or diverging about zero (e.g. velocities
-// centred on their median), over their robust range (see robustRange),
-// its first row at the bottom, as the sky is shown; where it has no value,
-// the colour of the page. In a square, it keeps its shape on the sky (its
-// pixels of a ratio of their height to their width), its pixels sharp.
+// A map as a small picture, e.g. of a dataset in a list, or of a galaxy in the recipe of a fit.
+//
+// The colours are the colour map of the user, over the robust range of the values (see
+// robustRange). They diverge about 0 for velocities relative to their median. A pixel without a
+// value has the colour of the page.
+//
+// The first row is at the bottom, as on the sky. The pixels are sharp, and `ratio` is their height
+// divided by their width.
 import { useEffect, useRef } from 'react';
 import { useRamp } from '@/shared/design/ramp';
 import { paintRaster } from '@/shared/map/paint';

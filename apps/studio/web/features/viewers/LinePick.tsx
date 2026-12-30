@@ -1,5 +1,5 @@
-// The line that moment maps are about, chosen among those of their cube, if
-// there are several: the moments of several at once would mix them.
+// The menu that chooses the spectral line of the moment maps, for a cube with several lines.
+// Moments over several lines would mix them.
 import { lineShown } from '@/entities/dataset/moments';
 import { Select } from '@/shared/ui/field/Select';
 import styles from './LinePick.module.css';

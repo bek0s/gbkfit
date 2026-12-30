@@ -1,27 +1,27 @@
-// The channels of a spectrum that are shown, and how they change.
+// The channels that the plot of a spectrum shows, and the actions that change them.
 import { useState } from 'react';
 import type { Band } from '@/shared/plot/channels';
 
-// The fewest channels shown
+// The smallest number of channels in the plot
 const LEAST = 8;
 
 export interface SpectrumWindow {
-  // Null: all of them
+  // Null for all channels
   shown: Band | null;
   first: number;
   last: number;
   whole: () => void;
   zoomTo: (band: Band) => void;
-  // About a channel, which stays where it is, by a factor: above 1 in, below 1
-  // out
+  // Zoom about a channel, which stays at its place in the plot. A factor above 1 zooms in, and a
+  // factor below 1 zooms out.
   zoomAt: (channel: number, factor: number) => void;
-  // Moved to have a channel in its middle, as wide
+  // Move the window, without a change of its width, so that a channel is in its middle
   reveal: (channel: number) => void;
 }
 
 export function useSpectrumWindow(nchannels: number): SpectrumWindow {
   const [zoomed, setZoomed] = useState<Band | null>(null);
-  // Of a file that is written anew a cube can have fewer channels
+  // If the file is written again with fewer channels, the zoom is dropped.
   const shown = zoomed !== null && zoomed[1] < nchannels ? zoomed : null;
   const [first, last] = shown ?? [0, nchannels - 1];
   const width = last - first + 1;

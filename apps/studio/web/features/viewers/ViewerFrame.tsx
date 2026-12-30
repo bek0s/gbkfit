@@ -6,8 +6,8 @@ import { ToolBar } from '@/shared/ui/view/ToolBar';
 import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import type { Layer } from './layers';
 
-// The tabs of a viewer over its picture: its views, then its texts, one of which shows in
-// place of the picture
+// The tabs of a viewer, and the picture under them. The tabs of the views come first, then the tabs
+// of the texts. A chosen text takes the place of the picture.
 export function ViewerFrame<T extends string>({
   label,
   items,
@@ -25,7 +25,7 @@ export function ViewerFrame<T extends string>({
   texts?: PictureText[];
   children: ReactNode;
 }) {
-  // By its key; null: a view
+  // The key of the chosen text; null if a view is chosen
   const [chosen, setChosen] = useState<string | null>(null);
   const text = texts?.find(({ key }) => key === chosen);
   return (
@@ -48,8 +48,8 @@ export function ViewerFrame<T extends string>({
   );
 }
 
-// The tools of a viewer of maps: those that it is given first, the choice of the layer, if
-// there are several, its own, and those of every map
+// The tools of a viewer of maps, in this order: the tools in `first`, the menu of the layers if
+// there are several, the tools of the viewer, and the tools that every map has
 export function ViewerTools({
   look,
   first,

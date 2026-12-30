@@ -1,13 +1,11 @@
-// A cube, to look at: its data, their errors or their mask, one map at a time:
-// a channel, or a moment of the data, a tab each, the seldom seen under More,
-// and its texts, e.g. the header of its file, after them; and under the map the
-// spectrum of the pixel under the pointer, or of the one picked, or else the
-// total of the selection or of the cube, with the channel marked.
+// The viewer of one cube: its data, its errors or its mask, as one map at a time. A tab shows a
+// channel or a moment of the data, with the rarer moments under More, and other tabs show texts,
+// e.g. the header of the file. Below the map is the spectrum of the pixel under the pointer, of the
+// picked pixel, or the sum over the selection or the whole cube.
 //
-// Its moments are a look, measured from the cube, not part of the dataset. Its
-// selection (a box of the map, a band of the channels) is made to look at and
-// is never kept; a crop, an edit of the dataset, is outlined, by the numbers of
-// the pixels where it can be set.
+// The moments are measured here for a look. They are not part of the dataset, and the selected box
+// and channels are not saved. A crop is an edit of the dataset: it has an outline, and where the
+// user can change it, the numbers of its edge pixels.
 import { useThrottledState } from '@mantine/hooks';
 import { useMemo, useState, type ReactNode } from 'react';
 import { beamAt, type ArrayBeam } from '@/entities/dataset/arrays';
@@ -47,7 +45,7 @@ import { ViewerFrame, ViewerTools } from './ViewerFrame';
 
 type View = 'channel' | MomentName;
 
-// How often the spectrum of the pixel under the pointer is updated (ms)
+// The least time between two spectra while the pointer moves (ms)
 const HOVER_MS = 40;
 
 export function CubeViewer({
@@ -72,50 +70,51 @@ export function CubeViewer({
   vsys = null,
 }: {
   layers: Layer[];
-  // In the order of the model: x, y, then the channels
+  // The numbers of pixels and channels, in the order x, y, channel
   shape: number[];
-  // The pixels and the channels selected (null: none)
+  // The selected pixels and the selected channels; null if none are selected
   selection: Region | null;
   onSelection: (selection: Region | null) => void;
   band: Band | null;
   onBand: (band: Band | null) => void;
-  // The crops of the dataset (null: none), how a drag of the corners of that of
-  // the map changes it (none: the cube is not cropped), and the range of the
-  // values it keeps, out of which the channels of the data are blank
+  // The edits of the dataset.
+  //
+  // crop, cropChannels: The pixels and the channels that the dataset keeps; null for all.
+  // onCrop: Take the crop that the user drags. Without this function the crop cannot be dragged.
+  // kept: The range of values that the dataset keeps. Other values are blank on the data.
   crop?: Region | null;
   onCrop?: (crop: Region) => void;
   cropChannels?: Band | null;
   kept?: [number | null, number | null] | null;
-  // Its texts, and what the tools begin with (e.g. a toggle)
+  // Tabs with texts, and the first tools of the bar, e.g. a toggle
   texts?: PictureText[];
   tools?: ReactNode;
-  // The pixels of the map on the sky (null: not known)
+  // The position of the pixels on the sky; null if it is not known
   frame?: SkyFrame | null;
-  // The beam of its data, drawn on its maps
+  // The beam of the data, drawn on the maps
   beam?: ArrayBeam | null;
-  // Whether it is a model without noise (e.g. a render of a galaxy): its
-  // moments are of all its voxels at first, and are not of a dataset
+  // Whether the cube is a model without noise, e.g. a render of a galaxy. Its moments then use all
+  // voxels by default, and are not those of a dataset.
   noiseless?: boolean;
-  // Which of its moments can be shown: all, those above the dispersion alone
-  // (where the others are shown another way), or none
+  // The moments that have a tab: all, only those above the dispersion because another view shows
+  // the first ones, or none
   moments?: 'all' | 'higher' | 'none';
-  // The dataset it is of, whose moments are of its values as a fit has them
+  // The dataset that the cube belongs to. The moments then use the same values as a fit.
   dataset?: DatasetSource | null;
-  // The lines in it, if they are known
+  // The spectral lines in the cube, if they are known
   lines?: string[];
-  // The systemic velocity of its galaxy, if known (km/s): the middle of the
-  // colours of its velocities
+  // The systemic velocity of the galaxy (km/s), which is the middle of the colours of a velocity
+  // map; null if it is not known
   vsys?: number | null;
 }) {
-  // What is shown: a layer, and of the data, a moment
+  // The layer that is shown, and for the data also the view: a channel or a moment
   const [layer, setLayer] = useLayer(layers);
   const isData = layer.key === 'data';
   const [view, setView] = useState<View>('channel');
   const tabs = useMomentTabs(which, isData);
   const moment = which !== 'none' && isData ? MOMENTS.find(({ key }) => key === view) : undefined;
 
-  // The pixel picked, and that under the pointer, whose spectrum shows while it
-  // hovers
+  // The picked pixel, and the pixel under the pointer, whose spectrum is shown first
   const [picked, pick] = useState<Pixel | null>(null);
   const [hover, setHover] = useThrottledState<Pixel | null>(null, HOVER_MS);
   const pixel = hover ?? picked;
@@ -123,14 +122,14 @@ export function CubeViewer({
 
   const window = useSpectrumWindow(nchannels);
   const range = useSpectrumRange(spectrum?.values, window.shown);
-  // A model without noise starts at its brightest channel, as the middle one may hold none
-  // of its light, e.g. between two lines
+  // A model without noise starts at its brightest channel. The middle channel can be empty, e.g.
+  // between two lines.
   const isWhole = pixel === null && selection === null;
   const brightest = useFirst(
     noiseless && isWhole && spectrum ? brightestOf(spectrum.values) : undefined,
   );
   const [chosen, setChannel] = useState<number | null>(null);
-  // Of a file that is written anew it can have fewer channels
+  // The channel stays valid if the file is written again with fewer channels.
   const within = (now: number | null) =>
     Math.min(now ?? brightest ?? Math.floor(nchannels / 2), nchannels - 1);
   const channel = within(chosen);
@@ -139,8 +138,8 @@ export function CubeViewer({
   useStepKeys(moment ? null : step);
   const says = channelTexts(spectrum);
 
-  // The map: a channel, or a moment of the channels selected, or else of those
-  // that the crop keeps
+  // The map is one channel, or a moment of the selected channels. If none are selected, the moment
+  // uses the channels that the crop keeps.
   const [snr, setSnr] = useState(noiseless ? 0 : MOMENTS_SNR);
   const [line, setLine] = useState<string | null>(null);
   const channels = band ?? cropChannels;
@@ -163,7 +162,7 @@ export function CubeViewer({
   const look = useMapLook([ny, nx], frame, {
     selection,
     onSelection: (region) => {
-      // The spectrum is then of the selection
+      // The spectrum now shows the selection, not a pixel.
       pick(null);
       onSelection(region);
     },
@@ -292,8 +291,9 @@ function brightestOf(values: (number | null)[]): number {
   );
 }
 
-// The tabs of a cube: a channel and the first moments, with the others under
-// More (isData: the moments are of the data alone)
+// The tabs of the views: the channel, the first moments, and the other moments under More.
+//
+// isData: Whether the data are shown. Errors and masks have no moments.
 function useMomentTabs(which: 'all' | 'higher' | 'none', isData: boolean) {
   return useMemo<{ items: ViewItem<View>[]; more: ViewItem<View>[] }>(() => {
     const itemOf = ({ key, title }: Moment) => ({ value: key, label: title, disabled: !isData });
@@ -318,14 +318,14 @@ const WAITS: Record<Moment['method'], string> = {
   gauss_hermite: 'Fitting a Gauss-Hermite series to each spectrum…',
 };
 
-// What the maps of the moments are, in full
+// The tooltip of the note 'quick look' over a map of a moment
 function measuredText(isSignalAlone: boolean, noiseless: boolean): string {
   if (isSignalAlone)
     return 'Measured here from the cube. The dataset keeps its signal alone (e.g. by the mask of its light, or without noise): it is of all its voxels';
   return `Measured here from the cube${noiseless ? '' : '; the dataset stays a cube'}`;
 }
 
-// The noise above which the moments are of the voxels
+// The field of the signal-to-noise ratio that a voxel needs to count in the moments
 function SignalFrom({ snr, onChange }: { snr: number; onChange: (snr: number) => void }) {
   return (
     <ToolValue title="The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)">
@@ -343,7 +343,7 @@ function SignalFrom({ snr, onChange }: { snr: number; onChange: (snr: number) =>
   );
 }
 
-// What the spectrum is of
+// The title of the spectrum: the pixel, the selection or the whole cube
 function SpectrumTitle({
   layer,
   hover,

@@ -1,5 +1,4 @@
-// How the spectrum of a cube is shown: the range of its values, its own
-// (autoscale), or the ends typed.
+// The vertical range of the spectrum of a cube: autoscale, or two limits that the user types.
 import { useState } from 'react';
 import { significant } from '@/shared/lib/format';
 import { valueRange } from '@/shared/plot/SpectrumPlot';
@@ -16,14 +15,15 @@ type Texts = [low: string, high: string];
 export interface SpectrumRange {
   isAuto: boolean;
   setAuto: (isAuto: boolean) => void;
-  // Its ends, as the fields show them, and how one is typed
+  // The texts in the fields of the two limits, and the function that sets them
   ends: Texts;
   type: (ends: Texts) => void;
-  // The one typed (null: autoscale, or not a range yet)
+  // The typed limits; null with autoscale, or while the two texts are not a valid range
   limits: [number, number] | null;
 }
 
-// values: those of the spectrum, once read, whose channels of a band are shown
+// values: The values of the spectrum; undefined until they are read.
+// shown: The channels that are shown, whose values set the autoscale; null for all.
 export function useSpectrumRange(
   values: (number | null)[] | undefined,
   shown: Band | null,
@@ -40,7 +40,7 @@ export function useSpectrumRange(
   return {
     isAuto,
     setAuto: (on) => {
-      // The ends typed start from those shown
+      // The fields start from the range that is shown.
       if (!on) setTyped(own);
       setAuto(on);
     },

@@ -1,4 +1,4 @@
-// What the viewers ask the server for. What they draw takes the values.
+// The requests of the viewers to the server. The components that draw take the values as props.
 import { useMemo } from 'react';
 import { MOMENTS, type Moment } from '@/entities/dataset/moments';
 import { ofData, useView } from '@/entities/evaluation/queries';
@@ -6,7 +6,7 @@ import type { DatasetSource } from '@/shared/api/contract';
 import { type Pixel, type Region } from '@/shared/map/pixels';
 import type { Layer } from './layers';
 
-// A map as far as it is read: the one before stays while the next comes
+// A map from the server. The values of the last request stay until the next ones arrive.
 interface MapRead {
   values?: Float32Array;
   isPending: boolean;
@@ -15,7 +15,7 @@ interface MapRead {
 
 const partOf = ({ item, kind }: Layer) => ({ item, kinds: [kind] });
 
-// The values of a channel of a cube, or of a map, which is of one channel
+// The values of one channel of a cube. A map is a cube of one channel.
 export function usePlane(layer: Layer, channel: number): MapRead & { range?: [number, number] } {
   const { data, isPending, error } = useView(layer.viewed, {
     view: 'planes',
@@ -26,15 +26,16 @@ export function usePlane(layer: Layer, channel: number): MapRead & { range?: [nu
   return { values: plane?.values, range: plane?.display_range ?? undefined, isPending, error };
 }
 
-// The map of a moment of the data (undefined: none is asked for), of the values
-// of their dataset as a fit has them, or without one, of the cube as it is
+// The map of a moment. With a dataset, the moment is that of the values that a fit uses. Without
+// one, it is that of the cube in the file. Without a moment, nothing is requested.
 export function useCubeMoment(
   layer: Layer,
   dataset: DatasetSource | null,
   moment: Moment | undefined,
   { snr, line, channels }: { snr: number; line: string | null; channels: [number, number] | null },
 ): MapRead & {
-  // Whether the dataset is its signal alone, which snr then says nothing of
+  // Whether the dataset contains only signal, e.g. because it has a mask. The signal-to-noise ratio
+  // `snr` is then not used.
   isSignalAlone: boolean;
 } {
   const kind = dataset ? 'data' : layer.kind;
@@ -45,11 +46,12 @@ export function useCubeMoment(
       view: 'moments',
       item: dataset ? null : layer.item,
       kinds: [kind],
-      // Those measured together, so that going from one to the other is at once
+      // Moments of the same method are requested together, so that the user can change between them
+      // without a wait.
       maps: MOMENTS.filter((each) => each.method === method).map(({ key }) => key),
       seed_snr: snr,
       line,
-      // A line has its own
+      // The server finds the channels of a line itself.
       channels: line === null ? channels : null,
     },
   );
@@ -63,13 +65,13 @@ export function useCubeMoment(
 
 export interface SpectrumOfCube {
   values: (number | null)[];
-  // The coordinates of the channels, and their unit (null: not known)
+  // The coordinates of the channels, and their unit; null if they are not known
   spectral: number[] | null;
   unit: string | null;
 }
 
-// The spectrum of a pixel, or without one, the sum of those of a selection, or
-// of all of them; of errors, the error of that sum
+// The spectrum of a pixel. Without a pixel, it is the sum over the selection, or over the whole
+// cube. For the errors, it is the error of this sum.
 export function useCubeSpectrum(
   layer: Layer,
   pixel: Pixel | null,
@@ -96,9 +98,11 @@ function regionOf(pixel: Pixel | null, selection: Region | null) {
   return { kind: 'box' as const, x0, x1, y0, y1 };
 }
 
-// A map of a dataset, as a fit has it, or without a dataset, as it is in its
-// file, as the errors and the mask always are. The map of the file stands in for
-// that of the dataset until this is read, but not if it cannot be.
+// A map of a dataset, with the values that a fit uses. Without a dataset, and for the errors and
+// the mask, it has the values in the file.
+//
+// While the map of the dataset is on its way, the map of the file is shown in its place. If the map
+// of the dataset cannot be read, the error is returned.
 export function useMapLayer(
   item: string,
   layer: Layer,

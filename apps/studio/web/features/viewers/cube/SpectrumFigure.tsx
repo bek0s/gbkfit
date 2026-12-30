@@ -1,7 +1,7 @@
-// The spectrum of a cube under its map: of the pixel hovered or picked, or else
-// the sum of the pixels of the selection or of the cube. A click on it, or a
-// drag of its grip, shows a channel, a drag selects a band, and the wheel zooms
-// about the pointer.
+// The spectrum under the map of a cube: that of the pixel under the pointer, of the picked pixel,
+// or the sum over the selection or the whole cube. A click, or a drag of the grip, chooses the
+// channel of the map. A drag on the plot selects a band of channels. The wheel zooms about the
+// pointer.
 import type { ReactNode } from 'react';
 import { unitText } from '@/shared/lib/units';
 import { BandEdges, ChannelGrip, ChannelLine } from '@/shared/plot/ChannelMarks';
@@ -34,17 +34,17 @@ export function SpectrumFigure({
 }: {
   title: ReactNode;
   about: string;
-  // Undefined: no pixel is picked, or another is hovered
+  // Undefined if no pixel is picked, or while the pointer is on another one
   onClearPixel?: () => void;
   spectrum: SpectrumOfCube | undefined;
   error: Error | null;
   texts: ChannelTexts;
   channel: number;
   onChannel: (channel: number) => void;
-  // The channels selected (null: none)
+  // The selected channels; null if none are selected
   band: Band | null;
   onBand: (band: Band | null) => void;
-  // Those that a crop of the dataset keeps, marked (null: all)
+  // The channels that the crop of the dataset keeps, which are marked; null for all
   crop: Band | null;
   window: SpectrumWindow;
   range: SpectrumRange;

@@ -1,11 +1,11 @@
-// A dataset of a project drawn small: of a cube, its light; of maps, its
-// velocities, if it has them; nothing of a type that has no picture.
+// A small picture of a dataset: the total light of a cube, or the velocity map of moment maps, if
+// there is one. A dataset of another type has no picture.
 import { useDatasetPicture } from '@/entities/dataset/queries';
 import { useLibrary } from '@/entities/library/queries';
 import { useProject } from '@/entities/project/queries';
 import { Thumbnail } from './Thumbnail';
 
-// The most pixels across it
+// The largest size of the picture (pixels)
 const PIXELS = 48;
 
 export function DatasetThumbnail({
