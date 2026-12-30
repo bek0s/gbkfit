@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { settled, snap } from './values';
+import { settled, snap, spanIn } from './values';
 
 test('a value is wrapped into its period without the noise of the arithmetic', () => {
   const angle = { period: 180 };
@@ -17,6 +17,17 @@ test('a value is kept in its valid range, off an end that it leaves out', () => 
   };
   expect(settled(7, ratio)).toBe(1);
   expect(settled(-1, ratio)).toBeNull();
+});
+
+test('a span is cut to a valid range, a step from an end that it leaves out', () => {
+  const above = {
+    valid_range: { min: 0, max: 90, is_min_exclusive: true, is_max_exclusive: true },
+  };
+  expect(spanIn([-10, 100], above, 0.5)).toEqual([0.5, 89.5]);
+  expect(spanIn([10, 20], above, 0.5)).toEqual([10, 20]);
+  const closed = { valid_range: { ...above.valid_range, is_min_exclusive: false } };
+  expect(spanIn([-10, 20], closed, 0.5)).toEqual([0, 20]);
+  expect(spanIn([-10, 20], {}, 0.5)).toEqual([-10, 20]);
 });
 
 test('a value dragged is rounded to a thousandth of its span', () => {
