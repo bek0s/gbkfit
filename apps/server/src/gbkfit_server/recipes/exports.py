@@ -28,8 +28,8 @@ __all__ = [
     'Export',
     'ExportFile',
     'ExportedRecipe',
-    'Exports',
-    'RecipeFile'
+    'RecipeFile',
+    'export_recipe'
 ]
 
 
@@ -118,50 +118,37 @@ class ExportedRecipe:
                     archive.write(path, f'{self.name}/{name}')
 
 
-class Exports:
+def export_recipe(
+        workspace: Workspace, project: str, setup: str) -> ExportedRecipe:
     """
-    What exports the recipes of the setups of a workspace.
+    Return the recipe of a setup of a project, as it is saved.
 
-    Parameters
-    ----------
-    workspace : Workspace
-        The workspace.
+    Raises
+    ------
+    NotFound
+        If there is no such project or setup.
+    OtherFormat
+        If the project is of an older version.
+    Invalid
+        If the setup cannot be read (e.g. a piece it names has an
+        error), or names a file that does not exist.
     """
-
-    def __init__(self, workspace: Workspace):
-        self._workspace = workspace
-
-    def recipe(self, project: str, setup: str) -> ExportedRecipe:
-        """
-        Return the recipe of a setup of a project, as it is saved.
-
-        Raises
-        ------
-        NotFound
-            If there is no such project or setup.
-        OtherFormat
-            If the project is of an older version.
-        Invalid
-            If the setup cannot be read (e.g. a piece it names has an
-            error), or names a file that does not exist.
-        """
-        filename = setup_file(
-            self._workspace.open_current_project(project), setup)
-        with input_errors(str):
-            read = gbkfit.setup.read_config(filename)
-        name = setup.replace('/', '-')
-        files: dict[str, RecipeFile] = {}
-        for named in list(named_files(read.config, read.root)):
-            if named.path not in files:
-                files[named.path] = _recipe_file(
-                    named, {file.name for file in files.values()})
-            rename_file(read.config, named, files[named.path].name)
-        sections = {k: v for k, v in read.config.items() if k != 'driver'}
-        command = f"gbkfit-cli fit {shlex.quote(f'{name}.yaml')}"
-        text = (
-            f'# Runs in this folder with: {command}\n'
-            + config_text(dict(version=FORMAT_VERSION, root='.') | sections))
-        return ExportedRecipe(name, command, text, list(files.values()))
+    filename = setup_file(workspace.open_current_project(project), setup)
+    with input_errors(str):
+        read = gbkfit.setup.read_config(filename)
+    name = setup.replace('/', '-')
+    files: dict[str, RecipeFile] = {}
+    for named in list(named_files(read.config, read.root)):
+        if named.path not in files:
+            files[named.path] = _recipe_file(
+                named, {file.name for file in files.values()})
+        rename_file(read.config, named, files[named.path].name)
+    sections = {k: v for k, v in read.config.items() if k != 'driver'}
+    command = f"gbkfit-cli fit {shlex.quote(f'{name}.yaml')}"
+    text = (
+        f'# Runs in this folder with: {command}\n'
+        + config_text(dict(version=FORMAT_VERSION, root='.') | sections))
+    return ExportedRecipe(name, command, text, list(files.values()))
 
 
 def _recipe_file(named: NamedFile, taken: set[str]) -> RecipeFile:

@@ -11,7 +11,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.setup
-from gbkfit_server.recipes.exports import Exports
+from gbkfit_server.recipes.exports import export_recipe
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -57,7 +57,7 @@ def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
     # Its name with a space is one word there
     path = pathlib.Path(root, fitted)
     named = path.rename(path.with_name('rings as barolo.yaml'))
-    recipe = Exports(Workspace(root)).recipe('study', named.stem)
+    recipe = export_recipe(Workspace(root), 'study', named.stem)
     assert shlex.split(recipe.command) == [
         'gbkfit-cli', 'fit', 'rings as barolo.yaml']
     assert recipe.text.startswith(
@@ -65,7 +65,7 @@ def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
 
 
 def test_a_recipe_has_the_files_it_names(root, fitted):
-    recipe = Exports(Workspace(root)).recipe('study', 'disk')
+    recipe = export_recipe(Workspace(root), 'study', 'disk')
     assert recipe.name == 'disk'
     # Two files of one name, one of them named twice
     assert [(file.name, file.path) for file in recipe.files] == [

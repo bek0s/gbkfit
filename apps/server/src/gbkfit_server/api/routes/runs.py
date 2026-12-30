@@ -10,7 +10,14 @@ from gbkfit_server.api.paths import RUN
 from gbkfit_server.arrays import encode_arrays
 from gbkfit_server.evaluation.run_light import run_light_task
 from gbkfit_server.evaluation.setup_curves import SetupCurves, run_curves_task
-from gbkfit_server.runs.details import RunDetail
+from gbkfit_server.runs.details import (
+    RunDetail,
+    run_detail,
+    run_log,
+    run_posterior,
+    run_progress,
+    run_recipe,
+)
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.posteriors import Posterior
@@ -52,7 +59,7 @@ async def read_run(server: ServerDep, run_id: str) -> RunDetail:
     Return a run with its recipe and its result: each value of its best
     solution, with the one error that it is quoted by.
     """
-    return await server.details.of(run_id)
+    return await run_detail(server.workspace, server.runs, run_id)
 
 
 @router.delete(
@@ -95,7 +102,7 @@ def read_run_progress(server: ServerDep, run_id: str) -> ProgressHistory:
     Return the reports of a fit since it started; the events tell those
     that come after.
     """
-    return server.details.progress(run_id)
+    return run_progress(server.workspace, run_id)
 
 
 @router.get(f'/runs/{RUN}/log')
@@ -106,7 +113,7 @@ def read_run_log(
     Return the log of a run, or what is new of it after its end as it
     was read before.
     """
-    return server.details.log(run_id, after)
+    return run_log(server.workspace, run_id, after)
 
 
 @router.get(f'/runs/{RUN}/recipe')
@@ -115,7 +122,7 @@ def read_run_recipe(server: ServerDep, run_id: str) -> PieceText:
     Return the text of the recipe of a run, as it ran or, if it waits,
     is to run.
     """
-    return server.details.recipe(run_id)
+    return run_recipe(server.workspace, server.runs, run_id)
 
 
 @router.get(
@@ -126,7 +133,7 @@ def read_run_posterior(server: ServerDep, run_id: str) -> ArraysResponse:
     Return the samples of the posterior of a run, of its free elements:
     the array 'samples', (elements, samples).
     """
-    header, samples = server.details.posterior(run_id)
+    header, samples = run_posterior(server.workspace, run_id)
     return ArraysResponse(encode_arrays(header, dict(samples=samples)))
 
 

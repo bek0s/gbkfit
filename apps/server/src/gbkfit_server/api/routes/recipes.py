@@ -10,8 +10,9 @@ from fastapi.responses import StreamingResponse
 
 from gbkfit_server.api.contract import BINARY
 from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.recipes import changes
 from gbkfit_server.recipes.changes import RecipeChanges, RecipeChangesRequest
-from gbkfit_server.recipes.exports import Export
+from gbkfit_server.recipes.exports import Export, export_recipe
 
 
 __all__ = [
@@ -30,7 +31,7 @@ def compare_recipes(
     with the pieces that it names in place, or that of a run. Whatever
     does not change what is fitted is left out (e.g. its driver).
     """
-    return server.recipes.changes(request)
+    return changes.compare_recipes(server.workspace, server.runs, request)
 
 
 @router.get('/exports/{setup:path}')
@@ -39,7 +40,7 @@ def describe_export(server: ServerDep, setup: str, project: str) -> Export:
     Return what the recipe of a setup, as it is saved, is exported with
     (see /export-files).
     """
-    return server.exports.recipe(project, setup).info()
+    return export_recipe(server.workspace, project, setup).info()
 
 
 @router.get(
@@ -53,7 +54,7 @@ def export_setup(
     another computer: its configuration and, if so asked, the files that
     it names. It is made on the disk: the files can be large.
     """
-    recipe = server.exports.recipe(project, setup)
+    recipe = export_recipe(server.workspace, project, setup)
     # Closed once it is sent
     stream = tempfile.TemporaryFile()  # noqa: SIM115
     recipe.write_zip(stream, with_data)

@@ -10,7 +10,14 @@ from typing import Annotated, Any, Literal, TypeGuard
 
 from pydantic import Field
 
+import gbkfit.setup
+from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, OptionPath
+from gbkfit_server.runs.details import asked_recipe
+from gbkfit_server.runs.files import recipe_of
+from gbkfit_server.runs.known import KnownRuns
+from gbkfit_server.workspace.piece_files import setup_file
+from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
@@ -21,6 +28,7 @@ __all__ = [
     'RecipeChangesRequest',
     'RunRecipe',
     'SetupRecipe',
+    'compare_recipes',
     'recipe_changes'
 ]
 
@@ -80,6 +88,42 @@ class RecipeChange(Model):
 class RecipeChanges(Model):
     """What changed from a recipe to another, by its sections."""
     changes: tuple[RecipeChange, ...]
+
+
+def compare_recipes(
+        workspace: Workspace, runs: KnownRuns, request: RecipeChangesRequest
+) -> RecipeChanges:
+    """
+    Return what changed from a recipe to another (see recipe_changes).
+
+    Raises
+    ------
+    NotFound
+        If there is no such project, setup or run.
+    Invalid
+        If one cannot be read (e.g. the setup has an error, or the run
+        kept no configuration).
+    """
+    return RecipeChanges(changes=recipe_changes(
+        _configuration(workspace, runs, request.since),
+        _configuration(workspace, runs, request.of)))
+
+
+def _configuration(
+        workspace: Workspace, runs: KnownRuns, recipe: Recipe
+) -> Mapping[str, Any]:
+    """
+    Return the configuration of a recipe, with the pieces that it names
+    in place.
+    """
+    if isinstance(recipe, SetupRecipe):
+        project = workspace.open_current_project(recipe.project)
+        with input_errors():
+            return gbkfit.setup.read_config(
+                setup_file(project, recipe.setup)).config
+    if (launch := runs.launch_of(recipe.run_id)) is not None:
+        return asked_recipe(launch).options
+    return recipe_of(workspace.open_run(recipe.run_id))
 
 
 def recipe_changes(

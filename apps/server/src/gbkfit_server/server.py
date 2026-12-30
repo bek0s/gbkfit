@@ -31,8 +31,6 @@ from gbkfit_server.preferences import (
     PreferencesFile,
 )
 from gbkfit_server.processes.memory import return_memory
-from gbkfit_server.recipes.exports import Exports
-from gbkfit_server.recipes.recipes import Recipes
 from gbkfit_server.rendering.pool import (
     Render,
     RenderChanged,
@@ -41,7 +39,6 @@ from gbkfit_server.rendering.pool import (
 )
 from gbkfit_server.rendering.worker import start_worker
 from gbkfit_server.runs.control import RunControl
-from gbkfit_server.runs.details import Details
 from gbkfit_server.runs.known import KnownRuns
 from gbkfit_server.runs.models import (
     ProgressChanged,
@@ -141,13 +138,10 @@ class Server:
     preparations : Preparations
     runs : KnownRuns
     control : RunControl
-    details : Details
     descriptions : Descriptions
     setup_checks : Checker
     dataset_checks : Checker
     thumbnails : Thumbnails
-    recipes : Recipes
-    exports : Exports
     renders : Renderer
     evaluations : Evaluations
     preferences : PreferencesFile
@@ -181,15 +175,12 @@ class Server:
         self.control = RunControl(
             self.workspace, executor, self.runs, self.jobs,
             self.setup_checks, self.renders.close_models)
-        self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
         self.dataset_checks = Checker[DatasetCheck](
             self.workspace, 'datasets',
             functools.partial(check_dataset, self.workspace),
             limits.check_seconds)
         self.thumbnails = Thumbnails(self.workspace)
-        self.recipes = Recipes(self.workspace, self.runs)
-        self.exports = Exports(self.workspace)
         self.evaluations = Evaluations(
             self.workspace, self.renders, limits.cube_bytes)
 
