@@ -1,17 +1,19 @@
-// A parameter of a new run as a row of its list: its title and unit, its value, the start
-// of a free one, its limits, over a line that shows where the value is between them, and
-// whether the fit frees it, in the columns of the list. Nothing of it moves as it is freed
-// or opened. An expression typed in the box of its value is what it then follows, shown
-// in the place of them all.
+// The row of a parameter of a new run. In the columns of the list it has the title and the unit,
+// the value, which is the start value of a free parameter, the limits, and whether the fit frees
+// it. A line under the limits shows where the value is between them. Nothing in the row moves when
+// the parameter is freed or opened.
 //
-// Opened, under them: its name in the files, a slider whose walls are its limits, its
-// prior, the numbers that the fitter takes, what it is tied to, and what gives it its
-// properties. What the library finds wrong with an option marks the box of that option,
-// which stays as typed.
+// If the user types an expression in the box of the value, the parameter follows it. The expression
+// then takes the place of all boxes. If the library finds an option wrong, its box is marked and
+// keeps what was typed.
 //
-// A parameter of several values, e.g. one for each ring, has the same row, whose boxes set
-// all of them at once; opened, a table sets each, in the place of the slider. One solved
-// from the data says so.
+// An open row has more lines: the name of the parameter in the files, a slider with walls at the
+// limits, the prior, the numbers that the fitter uses, what the parameter is tied to, and what
+// gives it its properties.
+//
+// A parameter with several values, e.g. one for each ring, has the same row. Its boxes set all
+// values at once, and its open row has a table of the values in place of the slider. A parameter
+// that is solved from the data says so.
 import { PASTE_NOTE } from '@/entities/parameter/pasted';
 import { withValues } from '@/entities/parameter/setting';
 import { LimitLine } from '@/features/parameters/LimitLine';
@@ -37,7 +39,7 @@ import { SOLVED_NOTE, SolvedLines } from './SolvedLines';
 import { TiedTo } from './TiedTo';
 import { endsText, fitSettingText, unsetText } from './words';
 
-// The characters that the box of its value shows, at most
+// The most characters that the box of the value shows
 const CHARS = 7;
 
 export function FitRow(props: FitRowProps) {
@@ -82,8 +84,8 @@ export function FitRow(props: FitRowProps) {
   );
 }
 
-// Its value and its limits in the columns of the list, and whether it is free; or what it
-// follows, or what else gives its value, across them
+// The boxes of the value and the limits, and whether the parameter is free. If the parameter
+// follows an expression, or if something else gives its value, that takes the place of the boxes.
 function Boxes(props: FitRowProps) {
   const { param, setting, property, path, onFree, onSet, onTie, isTying, onTying } = props;
   const isFree = setting.kind === 'free';
@@ -92,7 +94,7 @@ function Boxes(props: FitRowProps) {
   if (setting.kind === 'tied' || isTying)
     return (
       <ExpressionBox
-        // Another as it starts to be typed, for its box to take the focus
+        // A new box when the user starts to type an expression, as only a new box takes the focus
         key={String(isTying)}
         expression={setting.kind === 'tied' ? setting.expression : ''}
         label={`${name}: what it follows`}

@@ -17,8 +17,8 @@ import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import { OpenedLine, OpenedLines, NumberLine } from './OpenedLines';
 import { limitsInFit, paramTitle, type FitRowProps } from './row';
 
-// The other options of a free parameter, a line each, faint of a fixed one: its prior,
-// and the numbers that the fitter takes
+// The lines of the other options of a free parameter: its prior and the numbers that the fitter
+// uses. They are faint if the parameter is fixed.
 export function FreeLines(props: FitRowProps) {
   const { param, setting, property, path, takes, onSet } = props;
   const isFree = setting.kind === 'free';
@@ -47,8 +47,8 @@ export function FreeLines(props: FitRowProps) {
   );
 }
 
-// The prior of a free parameter, one of those that say something of it, and under it its
-// numbers
+// The prior of a free parameter, and under it the numbers of the prior. The menu has only the
+// priors that say something about the parameter.
 function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitRowProps) {
   const isFree = setting.kind === 'free';
   const name = paramTitle(param);
@@ -57,7 +57,7 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
   const type = own && String(own.type);
   const isBad = useProblemsAt([...path, 'prior'], true) === 'error';
   const set = (next: Options | undefined) => onSet(withFreeOption(property, 'prior', next));
-  // A new one starts about the value, or between the limits
+  // The numbers of a new prior start from the value and the limits of the parameter
   const [min, max] = limitsInFit(param, property);
   const mean = 'values' in setting ? setting.values[0] : undefined;
   const known: Record<string, number | null | undefined> = { mean, min, max };
@@ -122,14 +122,14 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
   );
 }
 
-// The options of a type of prior, if each is a number; none of another, which is set in
-// the file, e.g. a distribution of SciPy
+// The names of the options of a type of prior if all of them are numbers. Otherwise there are none,
+// as such a prior is set in the file, e.g. a distribution of SciPy.
 function numbersOf(defs: Defs | undefined, type: string): string[] {
   const { type: _, ...options } = propertiesOf(memberOf(defs, 'prior', type));
   return Object.values(options).every((node) => node.type === 'number') ? Object.keys(options) : [];
 }
 
-// A step of the differences, a fraction, in the unit of its parameter
+// A relative step of the finite differences, in the unit of the parameter
 function stepText(step: unknown, { step_scale: scale, unit }: FitRowProps['param']): string | null {
   if (typeof step !== 'number' || scale === null) return null;
   return ['=', significant(step * scale, 3), unitText(unit)].filter(Boolean).join(' ');

@@ -19,12 +19,14 @@ import { LimitInput } from './LimitInput';
 import { paramTitle, numberOrNull, type ValueColumn, type FitRowProps } from './row';
 import { unsetText } from './words';
 
-// The characters that the box of a value shows, at most
+// The most characters that the box of a value shows
 const CHARS = 7;
 
-// Each value of a parameter of several, its limits, and whether the fit frees it. A
-// problem of the library is of an option of all of them: the boxes marked are those that
-// it can be about.
+// A table of the values of a parameter that has several. Each value has its limits and a box that
+// says whether the fit frees it.
+//
+// The library gives a problem of an option for all values together. The boxes that are marked are
+// those of the values that the problem can be about.
 export function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
   const elements = elementsOf(property, param);
   const isBadFixed = useProblemsAt(path, true) === 'error';
@@ -80,8 +82,8 @@ export function EachValue({ param, property, path, radii, onSet }: FitRowProps) 
   return <ValuesTable size={param.size} radii={radii} cells={cells} />;
 }
 
-// Whether a problem of an option of the free values can be about that of one of them: a
-// value out of its limits, or none; a limit needed, or on the wrong side of the other
+// Whether a problem of an option of the free values can be about this value. A value can be missing
+// or out of its limits. A limit can be missing or on the wrong side of the other.
 function isRefused(param: Param, element: Options, key: ValueColumn): boolean {
   const [min, max] = limitsOf(param, [numberOrNull(element.min), numberOrNull(element.max)]);
   if (key !== 'value')

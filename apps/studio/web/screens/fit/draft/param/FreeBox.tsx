@@ -1,6 +1,7 @@
 import styles from './FreeBox.module.css';
 
-// Whether the fit frees a parameter, or a value of it; of some of its values: mixed
+// The box that says whether the fit frees a parameter, or one of its values. It is 'mixed' if only
+// some of the values are free.
 export const FreeBox = ({
   name,
   free,

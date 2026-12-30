@@ -1,6 +1,5 @@
 @layer screens {
-  /* A line for each of what else is set of a parameter, in the columns of its value
-     and its limits */
+  /* The lines of the other options of a parameter, in the columns of its value and its limits */
   .lines {
     grid-column: 1 / -1;
     display: grid;

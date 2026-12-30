@@ -1,5 +1,5 @@
 @layer screens {
-  /* The slider has walls at the limits, and the reach between them */
+  /* A slider with walls at the limits and a coloured zone between them */
   .track {
     grid-column: 2 / 5;
   }

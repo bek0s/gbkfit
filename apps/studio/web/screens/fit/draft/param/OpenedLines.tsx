@@ -7,8 +7,8 @@ import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './OpenedLines.module.css';
 import { numberOrNull } from './row';
 
-// What opens from the row of a parameter, a line each, in the columns of the row; faint
-// while it does not apply
+// The lines of an open row of a parameter, in the columns of the row. They are faint while they do
+// not apply.
 export const OpenedLines = ({
   isOff,
   className,
@@ -23,8 +23,8 @@ export const OpenedLines = ({
   </div>
 );
 
-// One of them: what it is, and what it holds, in the columns of the value and its
-// limits. One of the option over it is set in.
+// A line of an open row: its title, and its content in the columns of the value and the limits.
+// `isInner` is for an option of the line above. Such a line is indented.
 export const OpenedLine = ({
   title,
   about,
@@ -44,10 +44,10 @@ export const OpenedLine = ({
   </>
 );
 
-// The characters that its box shows, at most
+// The most characters that the box of a number shows
 const CHARS = 8;
 
-// A line of a number of a free parameter, of its prior or one that the fitter takes
+// A line with a number of a free parameter: one of its prior, or one that the fitter uses
 export function NumberLine({
   path,
   title,
@@ -63,14 +63,14 @@ export function NumberLine({
   path: Path;
   title: string;
   about?: string;
-  // What it reads as while it is not given
+  // The text of the box while no number is given
   unset: string;
   label: string;
   value: unknown;
   isDisabled: boolean;
   isInner?: boolean;
   onChange: (value: number | undefined) => void;
-  // What it comes to
+  // What the number amounts to
   children?: ReactNode;
 }) {
   const isBad = useProblemsAt(path) === 'error';

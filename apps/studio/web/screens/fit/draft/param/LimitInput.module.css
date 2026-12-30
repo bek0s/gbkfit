@@ -1,5 +1,5 @@
 @layer screens {
-  /* As quiet as the text of the row until it is pointed at */
+  /* A limit looks like text until the pointer is on it */
   .limit {
     height: 22px;
     padding: 0;

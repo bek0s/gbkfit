@@ -11,9 +11,10 @@ import { limitsInFit, paramTitle, type End, type FitRowProps } from './row';
 
 type Limits = [min: number | null, max: number | null];
 
-// The slider of a parameter. Of a free one, it is over a span about its limits, which are
-// walls on it, dragged too, with the reach between them coloured: the value stays between
-// them, and they stay on their side of it. Of a fixed one, it is over its natural span.
+// The slider of a parameter. For a fixed parameter, it covers the natural span of the parameter.
+// For a free one, it covers a span about the limits. The limits are walls that can be dragged too,
+// and the zone between them is coloured. The value stays between the walls, and a wall stays on its
+// side of the value.
 export function LimitTrack({
   param,
   setting,
@@ -27,7 +28,7 @@ export function LimitTrack({
   const [min, max]: Limits = isFree ? limitsInFit(param, property) : [null, null];
   const [least, most] = limitsOf(param, [null, null]);
   const isBad = useProblemsAt([...path, 'value']) === 'error';
-  // The span is found again as a limit is typed, but not as its wall is dragged
+  // The span changes when a limit is typed, but not while its wall is dragged
   const keyOf = (limits: Limits) => [field, ...(isFree ? limits : [])].join();
   const { span, keepFor } = useSpan(
     value,

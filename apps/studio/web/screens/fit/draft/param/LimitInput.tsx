@@ -7,11 +7,11 @@ import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './LimitInput.module.css';
 import { paramTitle, numberOrNull, type End, type FitRowProps } from './row';
 
-// The characters that its box shows, at most
+// The most characters that the box of a limit shows
 const CHARS = 7;
 
-// The limit at an end of a free parameter, of several values that of all the free ones;
-// the room of it, of a fixed one
+// A limit of a free parameter. If the parameter has several values, it is the limit of all free
+// ones. A fixed parameter has an empty place instead.
 export function LimitBox({
   param,
   setting,
@@ -34,8 +34,8 @@ export function LimitBox({
   );
 }
 
-// A limit, typed or cleared: it is then that of the description of the parameter, shown
-// faint, if it has one
+// The box of a limit. If it is empty, the limit is that of the description of the parameter, if
+// there is one, which is shown faint.
 export function LimitInput({
   param,
   own,
@@ -45,7 +45,7 @@ export function LimitInput({
   onChange,
 }: {
   param: Param;
-  // As the fit gives it
+  // The limit that the fit gives
   own: unknown;
   name: string;
   end: End;

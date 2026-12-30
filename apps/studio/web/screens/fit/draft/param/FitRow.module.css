@@ -34,7 +34,7 @@
     grid-column: 5;
   }
 
-  /* In narrow boxes, room for the 7 characters of a value */
+  /* Narrow boxes still have room for the 7 characters of a value */
   @media (max-width: 1179px) {
     .row {
       --box-room: 3px;
@@ -70,7 +70,8 @@
     height: 10px;
   }
 
-  /* What it follows, or what gives its value, in the place of its boxes */
+  /* The expression that the parameter follows, or what else gives its value, in place of its
+     boxes */
   .row > :is([data-box='text'], .set) {
     grid-column: 2 / -1;
   }

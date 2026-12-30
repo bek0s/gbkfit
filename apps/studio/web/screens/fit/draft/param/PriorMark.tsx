@@ -6,7 +6,8 @@ import styles from './PriorMark.module.css';
 import type { FitRowProps } from './row';
 import { priorText } from './words';
 
-// The mark of a prior, after the title of its parameter: a small curve, which says it
+// The mark of a prior, a small curve after the title of the parameter. Its tooltip says which prior
+// it is.
 export function PriorMark({ property, path, defs }: FitRowProps) {
   const isBad = useProblemsAt([...path, 'prior']) === 'error';
   const prior = freeOption(property, 'prior');

@@ -4,8 +4,8 @@ import { paramTitle, type FitRowProps } from './row';
 
 const NONE = 'None: its own value';
 
-// What a parameter is tied to: another, chosen by the titles of the list, or an
-// expression, typed in the box of its value
+// What a parameter is tied to. The menu has the other parameters by their titles in the list. An
+// expression is typed in the box of the value.
 export function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
   const tie = setting.kind === 'tied' ? setting.expression.trim() : null;
   const choices = ties.flatMap(({ title, params }) =>

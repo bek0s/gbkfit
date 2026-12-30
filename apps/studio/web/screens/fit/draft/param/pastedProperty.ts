@@ -3,8 +3,11 @@ import type { Param } from '@/entities/parameter/param';
 import { isObject } from '@/shared/lib/options';
 import type { ValueColumn } from './row';
 
-// The property of a parameter of several values with a column pasted, of its values or of
-// a limit of the free ones, with a number for each or none; or why it cannot take them
+// The property of a parameter with several values after a column of numbers was pasted. The column
+// is that of the values or of a limit of the free values. Where the column has no number, the value
+// or limit stays. If the values cannot take the column, the answer says why.
+//
+// Null if the values are not set one by one.
 export function withPasted(
   param: Param,
   property: unknown,
