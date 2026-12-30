@@ -2,6 +2,7 @@
 import type { DataErrors, Sampling } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { channelsText } from '@/shared/lib/widthText';
 
 // The pixels and their size, or the number of regions, and the channels, e.g.
 // '44 × 44 px of 8″, 40 × 12 km/s'
@@ -13,10 +14,7 @@ export function gridText({
   const regions = nregions !== null && `${nregions} region${nregions === 1 ? '' : 's'}`;
   const pixels =
     field && `${field.nx} × ${field.ny} px of ${significant(field.pixel_scale[0], 3)}″`;
-  return [
-    regions || pixels,
-    channels && `${channels.nchannels} × ${significant(Math.abs(channels.width), 3)} km/s`,
-  ]
+  return [regions || pixels, channels && channelsText(channels.nchannels, channels.width)]
     .filter(Boolean)
     .join(', ');
 }

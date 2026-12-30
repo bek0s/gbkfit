@@ -40,6 +40,7 @@ import { isObject, objectAt, pairOf, type Options } from '@/shared/lib/options';
 import type { Problem } from '@/shared/lib/problems';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { widthsText } from '@/shared/lib/widthText';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -432,12 +433,7 @@ const NO_SIZE: Size = { text: null, value: null, error: null };
 function psfSize(psf: PsfDescription | null | undefined): Size {
   if (!psf?.width) return { ...NO_SIZE, error: psf?.width_problem ?? null };
   const { fwhm_major: major, fwhm_minor: minor } = psf.width;
-  const isRound = Math.abs(major - minor) <= 0.01 * major;
-  return {
-    text: `${significant(major, 3)}″${isRound ? '' : ` × ${significant(minor, 3)}″`}`,
-    value: Math.sqrt(major * minor),
-    error: null,
-  };
+  return { text: widthsText(major, minor), value: Math.sqrt(major * minor), error: null };
 }
 
 function lsfSize(lsf: LsfDescription | null | undefined): Size {

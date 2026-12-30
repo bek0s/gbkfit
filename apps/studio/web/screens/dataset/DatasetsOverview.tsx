@@ -37,9 +37,9 @@ import {
 } from '@/features/blocks/BlockTable';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { DataArray } from '@/shared/api/contract';
-import { significant } from '@/shared/lib/format';
 import { failureOf, hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
+import { channelsText, widthsText } from '@/shared/lib/widthText';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -215,25 +215,18 @@ function beamSide({ beam }: DataArray): number | null {
   return beam && Math.sqrt(beam.bmaj * beam.bmin);
 }
 
-// The size of the pixels on the sky (arcsec): one number if they are
-// square
-function pixelSizeText(scale: number[]): string {
-  const [x, y] = scale.map((value) => significant(Math.abs(value), 3));
-  return x === y ? `${x}″` : `${x}″ × ${y}″`;
-}
+const pixelSizeText = ([x, y]: number[]): string => widthsText(Math.abs(x), Math.abs(y));
 
 // The channels of a cube, and their width, if their velocities are known
 // (null: it has none)
 function channels(array: DataArray): string | null {
-  const width = array.velocities?.width;
   const count = kept(array).at(2);
-  if (count === undefined) return null;
-  return width === undefined ? `${count}` : `${count} × ${significant(Math.abs(width), 3)} km/s`;
+  return count === undefined ? null : channelsText(count, array.velocities?.width);
 }
 
 // The beam of the data (FWHM, arcsec): its axes, or that it changes from
 // channel to channel (null: its header gives none)
 function beam({ beam, channel_beams: beams }: DataArray): string | null {
   if (beams.length > 0) return 'per channel';
-  return beam && `${significant(beam.bmaj, 3)}″ × ${significant(beam.bmin, 3)}″`;
+  return beam && widthsText(beam.bmaj, beam.bmin);
 }

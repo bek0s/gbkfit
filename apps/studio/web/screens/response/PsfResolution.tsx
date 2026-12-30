@@ -1,5 +1,6 @@
 import type { PsfView } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
+import { isRound, widthsText } from '@/shared/lib/widthText';
 import { Fact } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 
@@ -7,7 +8,8 @@ import { Section } from '@/shared/ui/sheet/Section';
 // (undefined: it is not known yet)
 export function PsfResolution({ psf }: { psf: PsfView | undefined }) {
   const width = psf?.width ?? null;
-  const angle = width?.position_angle ?? null;
+  const isBeamRound = width !== null && isRound(width.fwhm_major, width.fwhm_minor);
+  const angle = isBeamRound ? null : (width?.position_angle ?? null);
   return (
     <Section id="psf-resolution" title="Resolution">
       <Fact label="FWHM" about="The full width at half maximum, along the major and the minor axes">
@@ -15,9 +17,7 @@ export function PsfResolution({ psf }: { psf: PsfView | undefined }) {
           ? '—'
           : width === null
             ? 'none (a point)'
-            : angle === null
-              ? `${significant(width.fwhm_major, 3)}″, round`
-              : `${significant(width.fwhm_major, 3)}″ × ${significant(width.fwhm_minor, 3)}″`}
+            : `${widthsText(width.fwhm_major, width.fwhm_minor)}${isBeamRound ? ', round' : ''}`}
       </Fact>
       {angle !== null && (
         <Fact

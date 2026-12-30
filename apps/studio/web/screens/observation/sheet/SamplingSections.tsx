@@ -7,6 +7,7 @@ import { OptionRow, OptionRows } from '@/features/options/OptionRow';
 import type { Sampling, SkyField } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
 import { givenCount, withKey, type Options } from '@/shared/lib/options';
+import { velocityWidthText } from '@/shared/lib/widthText';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -134,8 +135,7 @@ function samplingText(sampling: Sampling | undefined, isFromData: boolean): stri
   const parts = isFromData
     ? [
         FROM_DATA.toLowerCase(),
-        channels &&
-          `${channels.nchannels} channels of ${readable(Math.abs(channels.width), 3)} km/s`,
+        channels && `${channels.nchannels} channels of ${velocityWidthText(channels.width)}`,
       ]
     : [
         field && sizeText(field),

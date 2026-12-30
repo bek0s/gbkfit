@@ -3,6 +3,7 @@
 import { readable, significant } from '@/shared/lib/format';
 import { roundBelow } from '@/shared/lib/numbers';
 import { directionOf, lengthText, type Beam, type SkyFrame } from '@/shared/lib/sky';
+import { beamText } from '@/shared/lib/widthText';
 import { sizeOf, useMapPixels } from './pixels';
 import styles from './SkyMarks.module.css';
 
@@ -45,7 +46,7 @@ export function MapSky({ sky, kpcPerArcsec }: { sky: Sky; kpcPerArcsec?: number 
 // In a box as wide as it is long, so that it keeps clear of the edges
 // whatever its angle
 function BeamMark({
-  beam: { major, minor, angle, name = 'Beam' },
+  beam,
   width,
   turn: [dx, dy],
 }: {
@@ -53,6 +54,7 @@ function BeamMark({
   width: number;
   turn: [number, number];
 }) {
+  const { major, minor, name = 'Beam' } = beam;
   const side = `${(major / width) * 100}%`;
   const shape = {
     cx: 50,
@@ -63,7 +65,7 @@ function BeamMark({
   };
   return (
     <svg className={styles.beam} viewBox="0 0 100 100" style={{ width: side, height: side }}>
-      <title>{`${name}: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${readable(angle, 3)}°`}</title>
+      <title>{`${name}: ${beamText(beam)}`}</title>
       <ellipse className={styles.halo} {...shape} />
       <ellipse {...shape} />
     </svg>

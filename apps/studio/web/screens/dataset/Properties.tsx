@@ -9,8 +9,9 @@ import { slotName } from '@/entities/dataset/kinds';
 import { isReading, NO_ARRAYS, type Resolved } from '@/entities/dataset/resolved';
 import { restOf, spectrumOf } from '@/entities/dataset/spectralAxis';
 import type { DataArray } from '@/shared/api/contract';
-import { grouped, readable, significant } from '@/shared/lib/format';
+import { grouped, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { beamText, velocityWidthText, widthsText } from '@/shared/lib/widthText';
 import { Note } from '@/shared/ui/state/Note';
 import styles from './Properties.module.css';
 import { restText, useAxisChoices } from './Spectral';
@@ -45,7 +46,7 @@ export function DataProperties({
     keptAxes(array).at(2)?.ctype || 'no type',
     said?.title.toLowerCase(),
     rest && `velocities of ${restText(rest)}`,
-    velocities && `${significant(Math.abs(velocities.width), 3)} km/s`,
+    velocities && velocityWidthText(velocities.width),
   ];
   return (
     <>
@@ -61,11 +62,7 @@ export function DataProperties({
           {nz === undefined ? `${kept(array).join(' × ')} px` : `${nx} × ${ny} px, ${nz} channels`}
         </dd>
         <dt>Pixel</dt>
-        <dd>
-          {scale
-            ? `${significant(Math.abs(scale[0]), 3)}″ × ${significant(Math.abs(scale[1]), 3)}″`
-            : '–'}
-        </dd>
+        <dd>{scale ? widthsText(Math.abs(scale[0]), Math.abs(scale[1])) : '–'}</dd>
         {nz !== undefined && (
           <>
             <dt>Channels</dt>
@@ -84,7 +81,7 @@ export function DataProperties({
           </>
         )}
         <dt>Beam</dt>
-        <dd>{beamText(array)}</dd>
+        <dd>{beamOf(array)}</dd>
         {items.map(({ title, array: of }) => (
           <Fragment key={title}>
             <dt>{kind === 'moments' ? title : 'Unit'}</dt>
@@ -109,9 +106,8 @@ function rangeText({ first, last }: NonNullable<DataArray['velocities']>): strin
   return `${grouped(Math.min(first, last))} to ${grouped(Math.max(first, last))} km/s`;
 }
 
-function beamText({ beam, channel_beams: beams }: DataArray): string {
-  if (beam)
-    return `${significant(beam.bmaj, 3)}″ × ${significant(beam.bmin, 3)}″ at ${readable(beam.bpa, 3)}°`;
+function beamOf({ beam, channel_beams: beams }: DataArray): string {
+  if (beam) return beamText({ major: beam.bmaj, minor: beam.bmin, angle: beam.bpa });
   if (beams.length === 0) return '–';
   const sizes = beams.map(({ bmaj }) => bmaj);
   return `one per channel, ${significant(Math.min(...sizes), 3)}″ to ${significant(Math.max(...sizes), 3)}″`;
