@@ -1,11 +1,11 @@
-// What the server works out of a piece or a setup as it is edited, or saved:
-// what the library says of it (its /descriptions), and its pictures and curves
-// (its /renders). Each is asked for by what it is of, and kept by it.
+// What the server computes from a piece or a setup, saved or still being edited: the descriptions
+// from the library (/descriptions), and the pictures and curves (/renders). The cache keeps each
+// answer under the path and the body of the question.
 import { keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query';
 import { call } from './client';
 import type { paths } from './contract';
 
-/** Those that are asked for by a value, not by a file that is sent. */
+/** The paths of these questions. A path that takes a file is not one of them. */
 export type DraftPath = Extract<keyof paths, `/descriptions/${string}` | `/renders/${string}`> &
   keyof {
     [P in keyof paths as paths[P] extends Asked<unknown> ? P : never]: true;
@@ -19,14 +19,14 @@ export type DraftBody<P extends DraftPath> = paths[P] extends Asked<infer Body> 
 
 const KIND = 'draft';
 
-/** Whether a key of the cache is that of what is worked out of a draft. */
+/** Whether an entry of the cache is one of these answers. */
 export const isOfDraft = (
   queryKey: readonly unknown[],
 ): queryKey is readonly [string, DraftPath, { project?: string } | null] => queryKey[0] === KIND;
 
 /**
- * What the server works out by a path, of a body (null: of nothing). As the
- * draft changes, what is known of the one before stays until the next comes.
+ * The query for one of these answers. Nothing is asked while the body is null. While the user
+ * edits, the previous answer stays until the next one comes.
  */
 export const draftQuery = <P extends DraftPath>(path: P, body: DraftBody<P> | null) =>
   queryOptions({

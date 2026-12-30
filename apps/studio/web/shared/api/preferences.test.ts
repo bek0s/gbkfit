@@ -13,7 +13,8 @@ const answer = (values: Record<string, unknown>, order = changes) => ({
   file: 'preferences.json',
 });
 
-// A server that keeps preferences; each change waits for what lets it go on, or fails
+// Stub a server that keeps preferences. Each change waits until its function in the returned list
+// is called, and fails if that function is given an error.
 function serving(kept: Record<string, unknown>) {
   const waiting: ((error?: Error) => void)[] = [];
   vi.mocked(call).mockImplementation(((method: string, _: string, given: { body: object }) => {

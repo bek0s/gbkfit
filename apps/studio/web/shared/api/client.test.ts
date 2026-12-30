@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { ANY, ApiError, call } from './client';
 
-// The next answer of the server, and what it is asked
+// Stub `fetch`, so that it gives this answer and records what it was called with
 function answering(response: Response | Error) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => {
     if (response instanceof Error) throw response;
@@ -42,7 +42,7 @@ test('an answer without content is undefined', async () => {
   expect(await call('delete', '/runs/{run_id}', { path: { run_id: 'a' } })).toBeUndefined();
 });
 
-// An answer of arrays, as the server lays it out (see its arrays.py)
+// An answer with arrays, laid out as the server's arrays.py does it
 function answerOf(header: object, values: Float32Array | Float64Array): Response {
   const text = JSON.stringify(header);
   const said = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));

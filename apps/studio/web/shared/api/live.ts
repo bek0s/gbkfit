@@ -1,5 +1,5 @@
-// The answer to what changes faster than it is answered, e.g. the picture of a galaxy
-// while a number of it moves.
+// Questions that change faster than the server can answer, e.g. for the picture of a galaxy while
+// the user drags one of its values.
 import {
   hashKey,
   skipToken,
@@ -11,25 +11,26 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-/** How long an answer that is out of date is waited for (ms). */
+/** How long to wait for an answer that is already out of date (ms). */
 const PATIENCE_MS = 3000;
 
-/** What shows is seen to be behind once an answer takes this long (ms) ... */
+/** The shown answer is called late when the next one takes longer than this (ms). */
 const NOTICED_MS = 1000;
 
-/** ... until one comes within this (ms). */
+/** It is no longer called late once an answer takes less than this (ms). */
 const QUICK_MS = 500;
 
 export type LiveQueryResult<Data> = UseQueryResult<Data> & {
-  /** Whether what shows is behind for so long that it is noticed. */
+  /** Whether the shown answer has been out of date for so long that the user notices. */
   isLate: boolean;
 };
 
 /**
- * A query one call at a time: the latest is asked for as soon as the one before is
- * answered, those in between never. An answer that is out of date is given up after a
- * while, and at once if it is of something else (of: what it is of, whatever its values).
- * Those of the same that were passed by are forgotten.
+ * A query that makes one call at a time. When an answer comes, the newest question is asked next,
+ * and the questions in between are skipped. An answer that is out of date is awaited for a while
+ * and then given up. `of` names the subject of the question, whatever its values are. When the
+ * subject changes, the running call is given up at once. The cache drops the outdated answers about
+ * the same subject.
  */
 export function useLiveQuery<Answer, Data, Key extends QueryKey>(
   options: UseQueryOptions<Answer, Error, Data, Key>,
@@ -60,7 +61,8 @@ export function useLiveQuery<Answer, Data, Key extends QueryKey>(
       client.removeQueries({ queryKey: passed.options.queryKey, exact: true, type: 'inactive' });
   }, [asked, client]);
 
-  // (it lasts until an answer is quick again, or none is awaited, so as not to flash)
+  // The state lasts until an answer is quick again or nothing is awaited, so that the mark on the
+  // picture does not flash
   const [isLate, setIsLate] = useState(false);
   useEffect(() => {
     if (!isFetching) {

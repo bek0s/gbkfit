@@ -1,8 +1,7 @@
-// The one way of the page to the API of the server, whose contract
-// (../server/openapi.json) says what each call takes and answers: its types
-// are made from it (npm run api). And the token of the server: its link
-// has it (?token=...), the page takes it out of the address, keeps it for
-// the tab, and sends it with every call.
+// Calls to the API of the server. The types of the calls and the answers are generated from the
+// contract ../server/openapi.json (npm run api). Every call sends the token of the server. The page
+// gets the token from the link that the server prints (?token=...), removes it from the address,
+// and keeps it for the tab.
 import type { ArrayEntry, ErrorInfo, paths } from './contract';
 
 const ROOT = '/api/v1';
@@ -19,15 +18,14 @@ type OperationOf<P extends keyof paths, M extends Method> = M extends keyof path
   ? paths[P][M]
   : never;
 
-// What a change is based on that is for whatever is there now
+// The `basedOn` of a change that is made whatever the revision on the server is
 export const ANY = '*';
 
-// The body of a call: a file as it is, or a value
+// The body of a call: a file, or a value that is sent as JSON
 type BodyOf<C> = C extends { [BYTES_TYPE]: unknown } ? Blob : C[keyof C];
 
-// What a call takes, as the contract has it: the names in its path, its
-// query and its body; and of a change, the revision of what it is based on,
-// as it was read (or ANY)
+// What a call must be given, from the contract: the names in its path, its query and its body. A
+// change is also given the revision that it is based on, or ANY.
 type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unknown) &
   (O extends { parameters: { query: infer V } }
     ? { query: V }
@@ -41,7 +39,7 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
       : unknown) &
   (O extends { parameters: { header: { 'if-match': string } } } ? { basedOn: string } : unknown);
 
-// The same, of whatever call
+// The same without the types of a particular call
 interface Parts {
   path?: Record<string, unknown>;
   query?: Record<string, unknown>;
@@ -49,16 +47,16 @@ interface Parts {
   basedOn?: string;
 }
 
-// What gives a call up
+// Stops the call when the signal is aborted
 interface GivenUp {
   signal?: AbortSignal;
 }
 
-// What is given to a call: nothing, if it takes nothing
+// The arguments of a call. They can be left out if the call needs nothing.
 type Args<O> = object extends Given<O> ? [given?: Given<O> & GivenUp] : [given: Given<O> & GivenUp];
 
-// An answer of arrays: what it says of them, and these by their names (views
-// of the bytes of the answer, not copies)
+// An answer with arrays: the header that describes the arrays, and the arrays by their names. The
+// arrays are views of the bytes of the answer, not copies.
 export interface Header {
   dtype: '<f4' | '<f8';
   arrays: ArrayEntry[];
@@ -68,7 +66,7 @@ export interface Frame<H extends Header> {
   arrays: ReadonlyMap<string, H['dtype'] extends '<f8' ? Float64Array : Float32Array>;
 }
 
-// An array of an answer that has it, with its shape, as numpy has it
+// An array of an answer by its name, and its shape as in numpy. The answer must have the array.
 export const arrayIn = <H extends Header>({ header, arrays }: Frame<H>, name: string) => ({
   values: arrays.get(name)!,
   shape: header.arrays.find((entry) => entry.name === name)!.shape,
@@ -91,8 +89,8 @@ type Answer<O> = [Content<O>] extends [never]
       ? V
       : Blob;
 
-// Why the server did not do what a call asked: its type (e.g. 'not-found')
-// and its problems, for the page; its message, for people
+// The server's refusal of a call. The message is for the user. `info` also has a type, e.g.
+// 'not-found', and a list of problems, for the page to use.
 export class ApiError extends Error {
   readonly info: ErrorInfo;
 
@@ -112,7 +110,7 @@ export function takeToken(): void {
     if (given !== null) sessionStorage.setItem(TOKEN_KEY, given);
     token = sessionStorage.getItem(TOKEN_KEY) ?? '';
   } catch {
-    // (no storage: the token lasts as long as the page)
+    // The browser refuses the storage, so the token lasts only as long as the page
     token = given ?? token;
   }
   if (given !== null) {
@@ -121,8 +119,8 @@ export function takeToken(): void {
   }
 }
 
-// The address of what an operation answers, with the token, for what cannot
-// send headers (the events, a link)
+// The URL of an operation with the token in it, for the uses that cannot send headers: the stream
+// of events, and links
 export function tokenUrl<P extends PathOf<'get'>>(
   path: P,
   ...[given]: Args<OperationOf<P, 'get'>>
@@ -133,8 +131,7 @@ export function tokenUrl<P extends PathOf<'get'>>(
   return url.toString();
 }
 
-// Ask the server, with what the operation takes; resolves to its answer
-// (undefined: it has none)
+// Call an operation of the server. The result is undefined if the operation has no answer.
 export async function call<M extends Method, P extends PathOf<M>>(
   method: M,
   path: P,
@@ -147,7 +144,7 @@ export async function call<M extends Method, P extends PathOf<M>>(
     ...sent,
     signal: parts.signal ?? null,
   }).catch((error: unknown) => {
-    // (no answer is a TypeError in the words of the browser)
+    // fetch throws a TypeError, with a message of the browser, when there is no answer
     throw error instanceof TypeError ? new Error('Not connected to the server') : error;
   });
   const type = response.headers.get('Content-Type') ?? '';
@@ -155,9 +152,8 @@ export async function call<M extends Method, P extends PathOf<M>>(
   return (await contentOf(type, response)) as Answer<OperationOf<P, M>>;
 }
 
-// Ask the server as `call` does, by a POST that sends a file, telling the
-// fraction sent. (A request of XMLHttpRequest, as fetch does not say what it
-// has sent.)
+// Send a file by a POST and report the sent fraction. This uses XMLHttpRequest because fetch does
+// not report its progress.
 export function upload<P extends PathOf<'post'>>(
   path: P,
   given: Given<OperationOf<P, 'post'>>,
@@ -180,7 +176,7 @@ export function upload<P extends PathOf<'post'>>(
   });
 }
 
-// What a call sends, and where: a file as it is, any other body as JSON
+// The URL, the headers and the body of a call
 function sentOf(path: string, { path: names = {}, query = {}, body, basedOn }: Parts) {
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   if (body !== undefined)
@@ -193,15 +189,15 @@ function sentOf(path: string, { path: names = {}, query = {}, body, basedOn }: P
   };
 }
 
-// What a response has, by its type: a value, arrays, or a file.
+// The content of a response, read by its type: a value, arrays, or a file
 function contentOf(type: string, response: Response): Promise<unknown> | undefined {
   if (response.status === 204) return undefined;
   if (type.startsWith(JSON_TYPE)) return response.json();
   return type === ARRAYS_TYPE ? response.arrayBuffer().then(readFrame) : response.blob();
 }
 
-// An answer of arrays (see the server's arrays.py): the length of its header
-// (4 bytes), the header, and the values of the arrays
+// Read an answer with arrays, as the server's arrays.py lays it out: the length of the header in 4
+// bytes, the header, and the values of the arrays
 function readFrame(buffer: ArrayBuffer): Frame<Header> {
   const start = 4 + new DataView(buffer).getUint32(0, true);
   const text = new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4));
@@ -230,8 +226,8 @@ function urlOf(
   return asked.size > 0 ? `${ROOT}${named}?${asked}` : `${ROOT}${named}`;
 }
 
-// The error of a response: that of the server, or the status of what
-// stands before it (e.g. a proxy)
+// The error of a failed response. A proxy before the server can also refuse a call; then only the
+// status is known.
 function errorOf(
   type: string,
   text: string,

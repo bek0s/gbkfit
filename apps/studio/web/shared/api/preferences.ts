@@ -1,13 +1,10 @@
-// The preferences of the user (e.g. the theme, the colour scheme, the
-// colour map), which the server keeps in their folder (~/.gbkfit; see its
-// /preferences): the same whatever the folder it serves, or its port,
-// unlike what the page remembers in the browser (see remember.ts), which
-// is that of an address. The page reads them before it starts (see
-// main.tsx), so that it starts in them. One set is sent to the server,
-// which tells every page open (its event 'preferences', see
-// app/stream.ts), so that they all follow it. Each is checked as it is
-// read (e.g. a theme no longer known, or a file edited by hand): one not
-// valid is taken as not set.
+// The preferences of the user, e.g. the theme and the colour map. The server keeps them in the
+// user's folder ~/.gbkfit, so they are the same for every project folder and port. What the page
+// remembers in the browser (see lib/remember.ts) belongs to one address instead.
+//
+// The page loads the preferences before it starts (see main.tsx). When a preference changes, the
+// server tells all open pages (see app/stream.ts). A value that is not valid, e.g. a theme that no
+// longer exists, counts as not set.
 import { useSyncExternalStore } from 'react';
 import { call } from './client';
 import type { Preferences } from './contract';
@@ -15,14 +12,14 @@ import type { Preferences } from './contract';
 type Values = Preferences['values'];
 
 let values: Values = {};
-// (where they are kept, as the server said, or why they could not be read
-// or kept)
+// The file of the preferences, and why they could not be read or saved
 let status: { file: string | null; problem: string | null } = { file: null, problem: null };
-// (the changes sent and not yet answered: until they are, what the server
-// tells is older than what the page has; and why one of them failed)
+// How many changes are on their way to the server, and why one of them failed. While a change is on
+// its way, what the server says is older than what the page has.
 let sending = 0;
 let failure: string | null = null;
-// (that of the newest told: an answer and an event can cross)
+// The number of the newest state that the server has sent. An answer and an event can arrive in the
+// wrong order.
 let order = 0;
 const followers = new Set<() => void>();
 
@@ -39,8 +36,7 @@ function fail(problem: string): void {
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// Read the preferences from the server (if it cannot give them, those the
-// page has stay: none as it starts)
+// Load the preferences from the server. If that fails, the page keeps the preferences that it has.
 export async function loadPreferences(): Promise<void> {
   try {
     preferencesChanged(await call('get', '/preferences'));
@@ -49,16 +45,16 @@ export async function loadPreferences(): Promise<void> {
   }
 }
 
-// The preferences as the server tells they changed (see app/stream.ts)
+// Take the preferences that the server has sent, unless the page has newer ones
 export function preferencesChanged(next: Preferences): void {
   if (sending > 0 || next.order < order) return;
   order = next.order;
   take(next.values, next.file);
 }
 
-// Set a preference (null: not set), and send it to the server. As the last of
-// those on their way is answered, they are read again: the answers can come
-// in another order, and one that was not kept is as it was before.
+// Set a preference, or remove it with null. The page changes at once and tells the server. When the
+// last change on its way is answered, the preferences are loaded again, because the answers can
+// arrive in the wrong order and a change can fail.
 export function setPreference(name: string, value: unknown): void {
   const next = { ...values };
   if (value === null) delete next[name];
@@ -82,19 +78,19 @@ async function send(changes: Record<string, unknown>): Promise<void> {
   if (why !== null) fail(why);
 }
 
-// A preference, or a fallback if it is not set or not valid
+// The value of a preference, or the fallback if the preference is not set or not valid
 export function preference<T>(name: string, valid: (value: unknown) => value is T, fallback: T): T {
   const value = values[name];
   return valid(value) ? value : fallback;
 }
 
-// Follow the preferences as they change (returns what stops following)
+// Call a function whenever the preferences change. The returned function stops this.
 export function followPreferences(onChange: () => void): () => void {
   followers.add(onChange);
   return () => followers.delete(onChange);
 }
 
-// A preference, followed as it changes
+// The value of a preference, for a component that is drawn again when it changes
 export function usePreference<T>(
   name: string,
   valid: (value: unknown) => value is T,
@@ -105,8 +101,7 @@ export function usePreference<T>(
   return valid(value) ? value : fallback;
 }
 
-// The file the preferences are kept in (null if the server did not say),
-// and why they could not be read or kept, if they could not
+// Where the preferences are saved, and why they could not be read or saved
 export function usePreferencesStatus() {
   return useSyncExternalStore(followPreferences, () => status);
 }
