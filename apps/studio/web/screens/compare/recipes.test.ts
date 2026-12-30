@@ -24,7 +24,7 @@ test('only what differs is told, and recipes not read yet tell nothing', () => {
     { title: 'Fitter', values: ['x', 'y', 'x'] },
     { title: 'Parameters', values: ['its own', 'its own', 'as a'] },
   ]);
-  // (other models have other parameters)
+  // The parameters are not compared, as other models have other parameters
   expect(differencesOf([a, recipe('d', null, { type: 'x' }, { p: 2 })], undefined)).toEqual([
     { title: 'Galaxies', values: ['disk', 'in the fit'] },
   ]);
@@ -56,7 +56,7 @@ test('an option of a fitter is told as set, or by its default, or by what none d
     { title: 'Most evaluations', values: ['no limit', '8'] },
     { title: 'Method', values: ['Reflective', 'Levenberg'] },
   ]);
-  // (a fitter without them says nothing of them)
+  // A fitter that lacks an option is left out of its comparison
   expect(differencesOf([of('a', {}), recipe('c', 'disk', { type: 'y' }, {})], defs)).toEqual([
     { title: 'Fitter', values: ['Fitter', 'y'] },
   ]);

@@ -1,7 +1,7 @@
-// What differs between the recipes of the results of a comparison, as the
-// rows of a table: the pieces of their models, their fitters and the
-// options of these; and of one model, whether its parameters are set the
-// same (their starts, limits, priors, and which are free).
+// The differences between the recipes of the results of a comparison, as rows of a table. They are
+// the pieces of the models, the fitters and their options. If all results have the same model, they
+// are also the settings of the parameters: their start values, limits and priors, and which are
+// free.
 import { useMemo } from 'react';
 import { plainText } from '@/entities/fit/changes';
 import { useDefs } from '@/entities/library/queries';
@@ -20,11 +20,12 @@ import type { Known } from './results';
 
 interface Difference {
   title: string;
-  // (null: a recipe has no such thing)
+  // A value is null if the recipe has no such thing
   values: (string | null)[];
 }
 
-// The recipe of a run as it ran, null: not read; and what its pieces were
+// The recipe of a run as it ran, and the names of the pieces that it used. `config` is null while
+// it is read.
 export interface RecipeOf {
   title: string;
   config: Options | null;
@@ -50,8 +51,8 @@ export function useDifferences(known: Known[]): Difference[] {
   return useMemo(() => differencesOf(JSON.parse(key) as RecipeOf[], defs), [key, defs]);
 }
 
-// The rows in which the recipes differ (none until all are read): of the
-// options of a fitter, those that have it
+// The rows in which the recipes differ. There are none until all recipes are read. A row of an
+// option of a fitter compares only the fitters that have the option.
 export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Difference[] {
   const configs = recipes.flatMap(({ config }) => (config ? [config] : []));
   if (configs.length < Math.max(2, recipes.length)) return [];
@@ -64,7 +65,7 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
     title,
     values: recipes.map(({ sources }) => namesOf(sources[section])),
   })).filter(({ values }) => isMixed(values));
-  // (of one model: others have other parameters)
+  // Settings are compared only within one model, as other models have other parameters
   const settings =
     pieces.length === 0 ? configs.map(({ params }) => JSON.stringify(params ?? null)) : [];
   return [
@@ -85,7 +86,7 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
         ),
       }))
       .filter(({ values }) => isMixed(values.filter((value) => value !== null))),
-    // (as the first of those set so)
+    // A result with the same settings as an earlier one names the first of these
     ...(isMixed(settings)
       ? [
           {
@@ -103,13 +104,13 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
 
 const isMixed = (values: unknown[]) => new Set(values).size > 1;
 
-// What the items of a section of a recipe were (null: it has none)
+// The names of the items in a section of a recipe. Null if there are none.
 function namesOf(pieces: (string | null)[]): string | null {
   return pieces.map((name) => name ?? 'in the fit').join(', ') || null;
 }
 
-// The value of an option of a fitter as text: its default, if it is not
-// given, and of none, what that does
+// The value of an option of a fitter as text. If it is not given, it is the default, or, if there
+// is none, what the fitter then does.
 function optionText(value: unknown, node: Schema): string {
   const given = value ?? node.default ?? null;
   if (given === null && typeof node.unset === 'string') return node.unset;

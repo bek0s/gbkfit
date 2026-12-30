@@ -1,9 +1,14 @@
-// The tables of a comparison. The merits of its results, a row each result,
-// so that those of a kind are under each other however many results there
-// are; under them, a column each result, what differs between their recipes.
-// And their best values with their errors, a column each result, marked
-// where one differs from the best of them by more than their errors, and
-// where one ended at a limit of its range. Export saves each as a file.
+// The tables of a comparison.
+//
+// The table of the merits has a row for each result, so that the same merits are under each other
+// however many results there are. Under it is a table of the differences between the recipes, with
+// a column for each result.
+//
+// The table of the values has the best values with their errors and a column for each result. It
+// marks a value that differs from that of the best result by more than their errors, and one that
+// ended at a limit of its range.
+//
+// Export saves each table as a file.
 import clsx from 'clsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { valueGroups } from '@/entities/fit/groups';
@@ -29,12 +34,11 @@ import { Warned } from './Warned';
 interface TableProps {
   known: Known[];
   datasets: string[];
-  // (what the files are named after)
+  // The start of the names of the files
   name: string;
 }
 
-// A result, as a table names it: with the datasets it fitted, if the results
-// fitted several
+// The name of a result in a table. It has the datasets of the result if the results fitted several.
 function ResultName({ result, several }: { result: CompareResult; several: boolean }) {
   return (
     <>
@@ -45,8 +49,8 @@ function ResultName({ result, several }: { result: CompareResult; several: boole
   );
 }
 
-// A row: what it is of (with its unit; more in its tooltip), and a cell of
-// each result; those of a group are together, under its name
+// A row of a table, with a cell for each result. `title` can have a unit, and `about` is its
+// tooltip. The rows of a group are together under its name.
 interface Row {
   key: string;
   group?: string;
@@ -137,9 +141,10 @@ function Tables({
 // ---------------------------------------------------------------------------
 // The merits
 
-// A merit of each result: its number, for a file, and as it is written. One
-// that no result has is left out, unless it is known only a while after the
-// others: its place is kept, so that nothing moves as it comes.
+// A merit of all results. `numbers` are for the file, `text` writes a number on the page.
+//
+// A merit that no result has is left out. One that is known later than the others (`isLate`) keeps
+// its place, so that nothing moves when it comes.
 interface Merit {
   title: string;
   isLate?: boolean;
@@ -225,7 +230,7 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
   const of = (value: (k: Known) => number | null | undefined): CsvCell[] =>
     known.map((k) => value(k) ?? null);
   const best = (value: 'chi2' | 'aic' | 'bic' | 'npoints') => of((k) => k.fit?.statistics[value]);
-  // (of a joint fit, of all of its data)
+  // In a joint fit, these merits are of all of its data
   const ofAll = known.some((k) => k.result.datasets.length > 1)
     ? 'Of all the data that a result fitted'
     : undefined;
@@ -272,14 +277,15 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
 export function ComparedValuesTable({ known, datasets, name }: TableProps) {
   const values = comparedValues(known.map((k) => k.fit?.values ?? []));
   const several = datasets.length > 1;
-  // (what the others are compared with: the best, if they can be compared,
-  // else the first that has values)
+  // The result that the others are compared with. It is the best one if the results can be
+  // compared, else the first that has values.
   const best = rankedByBic(known.map((k) => k.result.run)).at(0)?.run;
   const reference = known.find((k) => k.fit && (!best || k.result.run === best)) ?? null;
   const groups = known.flatMap((k) =>
     valueGroups(k.fit?.values ?? [], k.detail?.recipe, undefined),
   );
-  // (what makes a quantity, in any of the results; as the sheet of a run)
+  // The part of the model that a value belongs to, from any of the results. The sheet of a run has
+  // the same groups.
   const groupOf = ({ values: ofResults }: ComparedValue) =>
     groups.find(({ params }) => params.some((value) => ofResults.includes(value)))?.title ??
     (ofResults.some((value) => value?.state === 'derived') ? 'Derived' : 'Parameters');

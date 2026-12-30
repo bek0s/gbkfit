@@ -1,6 +1,5 @@
-// What is wrong with a result of a comparison, wherever its merits are: the
-// worst of it in a few words, all of it on hover (nothing of a result
-// without warnings)
+// The warnings of a result of a comparison, beside its merits. The text has the worst in a few
+// words, and its tooltip has all. Without warnings there is no text.
 import { warnedText } from '@/entities/run/states';
 import type { FitWarning } from '@/shared/api/contract';
 import styles from './Warned.module.css';

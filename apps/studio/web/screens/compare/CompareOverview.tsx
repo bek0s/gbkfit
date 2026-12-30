@@ -1,11 +1,13 @@
-// The comparisons of the project at a glance (the home of Compare), in the
-// pattern of the other homes: a comparison, the results of fits side by
-// side (see CompareScreen): the datasets they fitted, how many results it
-// compares, the best of them by the BIC, with what is wrong with it, if
-// anything, and how far behind the next one is (of those that fitted one
-// dataset alone, if it is the same: others' BICs do not compare), and when
-// its file last changed. A click on the head of a column sorts by it, as
-// the page remembers; each opens from its row.
+// The comparisons of the project, i.e. the home of Compare. A comparison has the results of several
+// fits side by side (see CompareScreen).
+//
+// A row has the datasets that the results fitted, the number of results, the best result by its BIC
+// with its warnings, how far the next one is behind it, and when the file was last changed. The
+// best is only given if all results fitted one and the same dataset, as BICs of other data do not
+// compare.
+//
+// A click on the head of a column sorts by it, and the page remembers this. A click on a row opens
+// the comparison.
 import { useMemo } from 'react';
 import { runsOfComparison } from '@/entities/comparison/comparison';
 import { datasetNames } from '@/entities/run/datasets';
@@ -66,7 +68,7 @@ export function CompareOverview() {
   );
 }
 
-// (modified: when its file last changed, ISO 8601; null: not known)
+// `modified` is when the file was last changed, in ISO 8601. Null if it is not known.
 function ComparisonRow({
   project,
   name,
@@ -81,7 +83,7 @@ function ComparisonRow({
     (run) => known?.find((one) => one.id === inWorkspace(run, project)) ?? [],
   );
   const datasets = datasetNames(found).join(', ');
-  // (the best, if its results can be compared)
+  // The best result, if the results can be compared
   const [first, second] = rankedByBic(found);
   const best = first ? runTitle(first.run) : null;
   const next = second ? second.bic - first.bic : null;

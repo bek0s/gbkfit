@@ -1,6 +1,5 @@
-// The results that a comparison shows, and what is known of each: its
-// result as its run keeps it, its best fit, and that evaluated against a
-// dataset that it fitted.
+// The results of a comparison and what is known of each: the result that its run keeps, its best
+// fit, and the evaluation of its best fit against a dataset that it fitted
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { onlyDataset } from '@/entities/run/datasets';
 import { evaluationQuery, type Evaluated } from '@/entities/evaluation/queries';
@@ -8,9 +7,9 @@ import { useRunDetails } from '@/entities/run/queries';
 import type { AnyRun, FitResult, RunDetail } from '@/shared/api/contract';
 
 export interface CompareResult {
-  // The run, its title, that short (beside the others) and its name in
-  // files, its colour (of CSS), the datasets that it fitted, each at its
-  // observation, and whether it is left out of the pictures and the curves
+  // A result of a comparison. `short` is its title in short, as it stands beside others, and `name`
+  // its name in files. `colour` is a colour of CSS. `datasets` are those that the run fitted, each
+  // with the index of its observation. A hidden result is left out of the pictures and the curves.
   run: AnyRun;
   title: string;
   short: string;
@@ -22,17 +21,17 @@ export interface CompareResult {
 
 export interface Known {
   result: CompareResult;
-  // undefined: not read yet, or it cannot be
+  // Undefined while it is read, or if it cannot be read
   detail: RunDetail | undefined;
   isRead: boolean;
-  // (null: none, or not read yet)
+  // Null if there is none, or while it is read
   fit: FitResult | null;
-  // Its evaluation at its best fit, through its observation of the dataset asked for
+  // The evaluation of the best fit with the observation of the chosen dataset
   evaluation: UseQueryResult<Evaluated>;
 }
 
-// What is known of results, each evaluated against a dataset, if it fitted
-// it (of the others, against the first of their own, if asked for)
+// What is known of the results, each evaluated against `dataset`. A result that did not fit that
+// dataset is evaluated against the first of its own, if `withOthers` is set.
 export function useKnown(results: CompareResult[], dataset: string, withOthers: boolean): Known[] {
   const details = useRunDetails(results.map((result) => result.run));
   const evaluations = useQueries({
@@ -62,21 +61,21 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
   }));
 }
 
-// Queries side by side: each that is not asked has a key of its own, by which there is
-// nothing, not what was known when it was
+// Gives each query that is not enabled a key of its own. There is nothing under such a key. Under
+// its real key, the query would give the answer that it had when it was enabled.
 function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolean }>(queries: Q[]): Q[] {
   return queries.map((query, i) =>
     query.enabled === false ? { ...query, queryKey: ['none', i] } : query,
   );
 }
 
-// The observation of a dataset by a result (undefined: it did not fit it)
+// The index of the observation of a dataset in a result. Undefined if the result did not fit the
+// dataset.
 export function observationOf(result: CompareResult, dataset: string): number | undefined {
   return result.datasets.find(({ name }) => name === dataset)?.observationIndex;
 }
 
-// The type of the observation of a dataset by any of the results (null: not
-// known yet)
+// The type of the observation of a dataset, from any of the results. Null if it is not known yet.
 export function typeOfDataset(known: Known[], dataset: string): string | null {
   return known.reduce<string | null>(
     (type, { result, detail }) =>
@@ -85,9 +84,9 @@ export function typeOfDataset(known: Known[], dataset: string): string | null {
   );
 }
 
-// The χ² reduced of a result on a dataset that it fitted (null: not known):
-// of one that it fitted alone, that of the fit, which counts its free values
-// (those of a fit of several are of no one dataset)
+// The reduced χ² of a result on a dataset that it fitted. Null if it is not known. If the result
+// fitted only this dataset, it is that of the fit, which takes the number of free values into
+// account. In a joint fit, the free values belong to no single dataset, so it is the χ² per point.
 export function chi2On({ result, fit, evaluation }: Known, dataset: string): number | null {
   if (onlyDataset(result.run) === dataset) return fit?.statistics.reduced_chi2 ?? null;
   const { observations = [] } = evaluation.data?.statistics ?? {};

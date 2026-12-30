@@ -1,6 +1,5 @@
 @layer screens {
-  /* A result in the sheet: its colour, what it is, and what can be done with
-     it */
+  /* A result in the sheet: its colour, its text and its buttons */
   .result {
     display: grid;
     grid-template-columns: 9px minmax(0, 1fr) auto auto;

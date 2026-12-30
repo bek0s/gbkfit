@@ -1,15 +1,18 @@
-// The screen of a comparison (comparisons/<name>, see comparison.ts): the
-// results of fits side by side. Its sheet: the datasets that its results
-// fitted (a picture of each, and what it is; it opens), and the results,
-// each the best fit of a run, in a colour of its own (that of its pictures
-// and of its curves): its fit and number, its χ² reduced and how far its
-// BIC is behind the best of those that fitted the same data (BICs of other
-// data, e.g. of a joint fit, do not compare), its fitter, when it
-// ran and how it ended, what hides it from the pictures, and its menu (its
-// run, or out of the comparison); what adds one, from the runs of the
-// project, by fit (those still running, or that failed, not yet). Its
-// pictures: the results against their data (see CompareBoard). Its edits
-// are written to its file when saved (also Ctrl+S).
+// The screen of a comparison, i.e. of the results of several fits side by side (comparisons/<name>,
+// see comparison.ts).
+//
+// The sheet has the datasets that the results fitted, each with a picture, and the results. A
+// result is the best fit of a run. It has a colour of its own, which its pictures and curves have
+// too. Its text gives its fit and number, its reduced χ², how far its BIC is behind the best of
+// those that fitted the same data, its fitter, when it ran and how it ended. A BIC of other data,
+// e.g. of a joint fit, does not compare. A button hides the result from the pictures. Its menu
+// opens its run or takes it out of the comparison.
+//
+// Another menu adds a result from the runs of the project, by fit. Runs without a result, e.g.
+// those that still run or that failed, cannot be added yet.
+//
+// The pictures show the results against their data (see CompareBoard). Save, also Ctrl+S, writes
+// the edits to the file.
 import { useMemo, useState } from 'react';
 import { runsOfComparison, comparisonOf, resultColour } from '@/entities/comparison/comparison';
 import { datasetNames, datasetsOf } from '@/entities/run/datasets';
@@ -47,9 +50,8 @@ import styles from './CompareScreen.module.css';
 import type { CompareResult } from './results';
 import { Warned } from './Warned';
 
-// A result of the comparison: its run, relative to the project, in its
-// colour (fitted null: the project has no such run), and its result in a
-// few numbers (null: none; undefined: not read yet)
+// A result of the comparison. `run` is the folder of its run, relative to the project. `fitted` is
+// the run, null if the project has no such run.
 interface Result {
   run: string;
   colour: string;
@@ -63,7 +65,7 @@ export function CompareScreen({ name }: { name: string }) {
   const defs = useDefs();
   const runs = runsOfComparison(edited.options);
   const known = useRuns(project);
-  // (the results hidden from the pictures, by run: of the screen, not saved)
+  // The runs whose results are hidden from the pictures. The file does not have them.
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const results = runs.map((run, i): Result => ({
     run,
@@ -82,7 +84,7 @@ export function CompareScreen({ name }: { name: string }) {
     datasets: datasetsOf(f),
     isHidden: hidden.has(run),
   }));
-  // (at its line: that a run is gone, and what is wrong with a result)
+  // A problem is shown at the line of its result, e.g. that the run is gone
   const isRead = known !== undefined;
   const resultsKey = JSON.stringify(results);
   const problems = useMemo(
@@ -98,7 +100,7 @@ export function CompareScreen({ name }: { name: string }) {
               message,
             })),
       ),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the results change, not their list
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the list of results is always new
     [resultsKey, isRead],
   );
   return (
@@ -150,8 +152,8 @@ export function CompareScreen({ name }: { name: string }) {
   );
 }
 
-// The datasets that the results fitted: a picture of each, what it is, and
-// how many fitted it, if not all; each that is a piece of the project opens
+// The datasets that the results fitted. Each has a picture, its kind, and how many results fitted
+// it, if not all did. A dataset that is a piece of the project can be opened.
 function ComparedDatasets({
   project,
   datasets,
@@ -230,8 +232,8 @@ function Dataset({
   );
 }
 
-// The results of the comparison, each in its colour (see the head of the
-// module), and what adds one
+// The results of the comparison, each in its colour (see the top of this file), and the menu that
+// adds one
 function ComparedResults({
   project,
   results,
@@ -244,7 +246,7 @@ function ComparedResults({
 }: {
   project: string;
   results: Result[];
-  // Whether they are of several datasets
+  // Whether the results fitted several datasets
   several: boolean;
   // The runs of the project, which can be added
   known: AnyRun[];
@@ -255,7 +257,7 @@ function ComparedResults({
 }) {
   const runs = results.map((r) => r.run);
   const fitted = results.flatMap((r) => r.fitted ?? []);
-  // (the runs that can be added, by fit: those with a result, the others greyed)
+  // The runs that can be added, by fit. Runs without a result are in the menu too, but grey.
   const left = known
     .filter((run) => !runs.includes(inProject(run.id, project)))
     .sort((a, b) => createdOf(b).localeCompare(createdOf(a)));
@@ -312,10 +314,10 @@ function ComparedResults({
   );
 }
 
-// When a run was made ('': it does not say)
+// When a run was made. Empty if the run does not say.
 const createdOf = (run: AnyRun) => ('created' in run ? run.created : '');
 
-// (of a run that is gone, its folder)
+// The title of a result. If its run is gone, it is the folder of the run.
 function titleOfResult({ run, fitted }: Result): string {
   return fitted ? runTitle(fitted) : run;
 }
@@ -331,7 +333,8 @@ function ResultLine({
 }: {
   result: Result;
   several: boolean;
-  // How far its BIC is behind the best that it can be compared with (null: none can)
+  // How far the BIC is behind the best of those that it compares with. Null if it compares with
+  // none.
   behind: number | null;
   isHidden: boolean;
   defs: Defs | undefined;

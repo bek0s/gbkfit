@@ -1,9 +1,9 @@
-// The pictures of a comparison (see Board): the best fits of its results,
-// each in its colour, against a dataset that they fitted, evaluated as the
-// fits evaluate them; of results of several datasets, one at a time, chosen
-// in the bar of the tools. Its other views: the curves of the first galaxy
-// of each result along its radius, and the tables of their merits and of
-// their values (see tables).
+// The pictures of a comparison (see Board). They show the best fits of its results, each in its
+// colour, against a dataset that they fitted, evaluated in the same way as in the fits. If the
+// results fitted several datasets, one is shown at a time, and the bar has the choice.
+//
+// The other views are the curves of the first galaxy of each result along its radius, a table of
+// the merits, and a table of the values (see tables.tsx).
 import { useState } from 'react';
 import { curvesOf, drawnAs } from '@/entities/galaxy/curves';
 import { useRunCurves } from '@/entities/run/queries';
@@ -24,7 +24,7 @@ import {
 } from './results';
 import { MeritsTable, ComparedValuesTable } from './tables';
 
-// (name: of the comparison, which its files are named after)
+// `name` is the name of the comparison. The names of the exported files start with it.
 export function CompareBoard({
   name,
   datasets,
@@ -35,7 +35,7 @@ export function CompareBoard({
   results: CompareResult[];
 }) {
   const [board, onBoard] = useBoardState();
-  // (the dataset shown: the first, until one is chosen)
+  // The dataset that is shown. It is the first until the user chooses one.
   const [chosen, setChosen] = useState<string | null>(null);
   const dataset = chosen !== null && datasets.includes(chosen) ? chosen : (datasets[0] ?? '');
   const known = useKnown(results, dataset, board.view === 'merits');
@@ -44,7 +44,8 @@ export function CompareBoard({
   const ready = shown.filter(
     ({ evaluation: { data, isPlaceholderData } }) => data && !isPlaceholderData,
   );
-  // (all on the grid of the first: the same dataset)
+  // Only results on the same grid as the first are drawn. They are of the same dataset, but a
+  // result can have it on another grid.
   const gridOf = (k: Known) => k.evaluation.data!.items[0]?.shape.join();
   const drawn = ready.filter((k) => gridOf(k) === gridOf(ready[0]));
   const models = drawn.map((k): BoardModel => ({
@@ -100,7 +101,8 @@ export function CompareBoard({
           />
         )
       }
-      // (once it is known what the pictures are of, so that they come first)
+      // These views appear once the kind of the observation is known, as the views of its pictures
+      // come before them
       own={kind === null && known.some((k) => !k.isRead) ? [] : own}
       alerts={[
         ...shown.flatMap((k) =>
@@ -132,8 +134,7 @@ export function CompareBoard({
 // ---------------------------------------------------------------------------
 // The curves
 
-// The families of curves of the components, each with its title, its unit
-// and whether it is on a logarithmic axis
+// The families of curves of the components. `log` says whether the axis of a family is logarithmic.
 const FAMILIES = [
   { family: 'rotation', title: 'Rotation', unit: 'km/s', log: false },
   { family: 'dispersion', title: 'Dispersion', unit: 'km/s', log: false },
@@ -146,7 +147,7 @@ function CompareCurves({ known, name }: { known: Known[]; name: string }) {
   const infos = fitted.flatMap((k, i) =>
     curves[i].data ? [{ result: k.result, info: curves[i].data }] : [],
   );
-  // (the radii of the plot: of the curves reaching farthest)
+  // The radii of the plot are those of the curves that reach farthest
   const farthest = (radii: number[]) => radii.at(-1) ?? 0;
   const radius = infos.reduce<number[]>(
     (most, { info: { radii } }) => (farthest(radii) > farthest(most) ? radii : most),
@@ -175,9 +176,9 @@ function CompareCurves({ known, name }: { known: Known[]; name: string }) {
   );
 }
 
-// The curves of a family of the components of a result (but those along a
-// direction), in its colour, each named after the result, as files name it
-// (e.g. 'fit-run1 rotation_disk')
+// The curves of a family for the components of a result, in the colour of the result. Curves along
+// a direction are left out. Each curve has the name of its result as files have it, e.g. 'fit-run1
+// rotation_disk'.
 function curvesOfResult(
   { curves, radii }: SetupCurves,
   family: string,

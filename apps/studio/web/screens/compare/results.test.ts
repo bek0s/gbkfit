@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { chi2On, observationOf, typeOfDataset, type Known } from './results';
 
-// A result of a run that fitted datasets, the χ²ᵣ of its fit, and the χ² for a point of each
+// A result of a run that fitted datasets, with the reduced χ² of its fit and the χ² per point of
+// each dataset
 const known = (datasets: string[], chi2 = 1.5, perPoint: number[] = []) =>
   ({
     result: {

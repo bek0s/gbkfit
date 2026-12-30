@@ -4,18 +4,18 @@
     width: fit-content;
     max-width: 100%;
     overflow-x: auto;
-    /* what stays covers a ring within its edge */
+    /* The cells that stay in sight would cover a focus ring inside the edge */
     outline-offset: 0;
   }
 
-  /* Its title, and what each row is of, stay as the rest scrolls sideways */
+  /* The title and the first column stay in sight when the table scrolls sideways */
   .table > figcaption {
     position: sticky;
     left: 0;
     width: fit-content;
   }
 
-  /* Each column is as wide in every table, so that those of a result line up */
+  /* Columns are as wide in every table, so that those of the same result line up */
   .table table {
     --what: clamp(110px, 13vw, 200px);
     --result: clamp(150px, 12vw, 200px);
