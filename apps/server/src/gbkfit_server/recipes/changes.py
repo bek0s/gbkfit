@@ -1,7 +1,7 @@
 """
-What changed between two recipes of a fit (configurations of setups, the
-pieces they name in place): the options that differ, each with the piece
-that has it, for people to read (e.g. of a run, since the one before).
+The changes between two recipes of a fit, for people to read: e.g. what
+changed in a run since the run before it. A recipe is a configuration
+with the options of the pieces in place of their names.
 """
 
 import json
@@ -33,20 +33,22 @@ __all__ = [
 ]
 
 
-# The sections of a configuration that do not say what is fitted, but
-# its file, or where its models are evaluated
+# The sections that do not change what is fitted. They are about the
+# file itself, or about where the models are evaluated.
 _NOT_THE_RECIPE = ('version', 'root', 'driver', 'drivers', 'workers')
 
 
 class SetupRecipe(Model):
-    """The recipe of a setup, as it and its pieces are saved."""
+    """The recipe of a setup, as it is saved with its pieces."""
     kind: Literal['setup'] = 'setup'
     project: str
     setup: str
 
 
 class RunRecipe(Model):
-    """The recipe of a run, as it ran or, if it waits, is to run."""
+    """
+    The recipe that a run fitted or, if the run waits, is to fit.
+    """
     kind: Literal['run'] = 'run'
     run_id: str
 
@@ -56,37 +58,47 @@ type Recipe = Annotated[
 
 
 class RecipeChangesRequest(Model):
-    """A recipe, and the one before it that it is compared with."""
+    """Two recipes to compare."""
     of: Recipe
+    """The later recipe."""
     since: Recipe
+    """The earlier recipe."""
 
 
 class OptionValue(Model):
-    """The value of an option that is there, which can be null."""
+    """
+    The value of an option. The value can be null, which is different
+    from an option that is absent.
+    """
     value: Any
 
 
 class RecipeChange(Model):
     """
-    An option that differs between two recipes. A piece of another type
-    is one change, that of its type; one added or taken out is one too,
-    with its options as its value.
+    An option that differs between two recipes. A part whose type
+    changed is one change, of its option `type`. A part that was added
+    or removed is one change, with all the options of the part as the
+    value.
     """
     path: OptionPath
-    """The pieces of a list are by their names, if they have them."""
+    """
+    The path of the option in the recipe. An item of a list is given by
+    its name, or by its index if it has no name.
+    """
     owners: tuple[str | None, ...]
     """
-    The type of the piece that each key of the path is an option of, in
-    the later recipe; null: a place in a list, or a piece of no type.
+    For each key of the path, the type of the part that has the key as
+    an option, in the later recipe. null if the key is an item of a
+    list, or if the part has no type.
     """
     before: OptionValue | None
-    """null: absent."""
+    """The value in the earlier recipe; null if the option is absent."""
     after: OptionValue | None
-    """null: absent."""
+    """The value in the later recipe; null if the option is absent."""
 
 
 class RecipeChanges(Model):
-    """What changed from a recipe to another, by its sections."""
+    """The changes between two recipes, in the order of the sections."""
     changes: tuple[RecipeChange, ...]
 
 
@@ -94,15 +106,15 @@ def compare_recipes(
         workspace: Workspace, runs: KnownRuns, request: RecipeChangesRequest
 ) -> RecipeChanges:
     """
-    Return what changed from a recipe to another (see recipe_changes).
+    Return the changes between two recipes (see recipe_changes).
 
     Raises
     ------
     NotFound
         If there is no such project, setup or run.
     Invalid
-        If one cannot be read (e.g. the setup has an error, or the run
-        kept no configuration).
+        If a recipe cannot be read, e.g. because the setup has an error,
+        or because the run wrote no configuration.
     """
     return RecipeChanges(changes=recipe_changes(
         _configuration(workspace, runs, request.since),
@@ -113,8 +125,8 @@ def _configuration(
         workspace: Workspace, runs: KnownRuns, recipe: Recipe
 ) -> Mapping[str, Any]:
     """
-    Return the configuration of a recipe, with the pieces that it names
-    in place.
+    Return the configuration of a recipe, with the options of the pieces
+    in place of their names.
     """
     if isinstance(recipe, SetupRecipe):
         project = workspace.open_current_project(recipe.project)
@@ -130,10 +142,9 @@ def recipe_changes(
         before: Mapping[str, Any], after: Mapping[str, Any]
 ) -> tuple[RecipeChange, ...]:
     """
-    Return what changed from one configuration to another, in the order
-    of their sections, whatever does not change what is fitted left out
-    (its version, its root, its drivers and its workers). An option that
-    is null is as one that is absent.
+    Return the changes from one configuration to another, in the order
+    of the sections. The sections that do not change what is fitted are
+    left out (see _NOT_THE_RECIPE).
     """
     return tuple(_changes((), (), *(
         OptionValue(value={
@@ -146,7 +157,10 @@ def _changes(
         path: OptionPath, owners: tuple[str | None, ...],
         before: OptionValue | None, after: OptionValue | None
 ) -> Iterator[RecipeChange]:
-    """Yield what changed of an option at a path (None: absent)."""
+    """
+    Yield the changes of the option at a path. The value before or after
+    is None if the option is absent.
+    """
     was, now = (
         None if option is None else option.value
         for option in (before, after))
@@ -174,7 +188,7 @@ def _changes(
 
 def _option(
         options: Mapping[Any, Any], key: str | int) -> OptionValue | None:
-    """Return an option of a piece; None if it is absent."""
+    """Return the option of a key; None if the option is absent."""
     return OptionValue(value=options[key]) if key in options else None
 
 
@@ -182,8 +196,8 @@ def _are_pieces(
         value: Any
 ) -> TypeGuard[dict[str, Any] | list[dict[str, Any] | None]]:
     """
-    Return whether a value is a piece or a list of them (or of none,
-    null).
+    Return whether a value is a part (a dict), or a list of parts, some
+    of which can be null.
     """
     return isinstance(value, dict) or isinstance(value, list) and all(
         item is None or isinstance(item, dict) for item in value)
@@ -193,8 +207,8 @@ def _by_name(
         pieces: dict[str, Any] | list[dict[str, Any] | None]
 ) -> dict[str | int, Any]:
     """
-    Return the pieces of a list (or one alone, as a list of one) by
-    their names; those without one, by their places.
+    Return the parts of a list by their names, or by their indices if
+    they have no name. One part alone counts as a list with one part.
     """
     if isinstance(pieces, dict):
         pieces = [pieces]
@@ -205,7 +219,8 @@ def _by_name(
 
 def _plain(config: Any) -> Any:
     """
-    Return a configuration as plain JSON values (e.g. the numbers of
-    YAML and of JSON alike), for comparing two.
+    Return a configuration as plain values of JSON, so that two
+    configurations compare equal whether they were read from YAML or
+    from JSON.
     """
     return json.loads(json.dumps(config, default=str))

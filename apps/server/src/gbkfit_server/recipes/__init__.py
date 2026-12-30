@@ -1,5 +1,6 @@
 """
-The recipes of fits, of setups as they are saved and of runs as they
-ran: what changed between two (see changes), and files that run on
+The recipes of fits. A recipe is the configuration of a setup or of a
+run, with the options of the pieces in place of their names. Two recipes
+can be compared (see changes), and a recipe can be exported to run on
 another computer (see exports).
 """

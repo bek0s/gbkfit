@@ -5377,12 +5377,13 @@
         "properties": {
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "The name of the folder and of the recipe in the zip file."
           },
           "command": {
             "type": "string",
             "title": "Command",
-            "description": "What runs it in its folder, in a shell."
+            "description": "The command that runs the fit, in a shell in the folder."
           },
           "files": {
             "items": {
@@ -5390,7 +5391,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "Those that it names, once each."
+            "description": "The files that the recipe names, each once."
           }
         },
         "type": "object",
@@ -5400,19 +5401,19 @@
           "files"
         ],
         "title": "Export",
-        "description": "The recipe of a setup, to run on another computer."
+        "description": "The recipe of a setup, exported to run on another computer."
       },
       "ExportFile": {
         "properties": {
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Relative to the recipe (e.g. 'data/cube.fits')."
+            "description": "The path relative to the recipe, e.g. 'data/cube.fits'."
           },
           "size": {
             "type": "integer",
             "title": "Size",
-            "description": "In bytes."
+            "description": "The size of the file, in bytes."
           }
         },
         "type": "object",
@@ -5421,7 +5422,7 @@
           "size"
         ],
         "title": "ExportFile",
-        "description": "A file that a recipe names."
+        "description": "A file that an exported recipe names."
       },
       "ExtraOutput": {
         "properties": {
@@ -8328,7 +8329,7 @@
           "value"
         ],
         "title": "OptionValue",
-        "description": "The value of an option that is there, which can be null."
+        "description": "The value of an option. The value can be null, which is different\nfrom an option that is absent."
       },
       "Options": {
         "additionalProperties": true,
@@ -10350,7 +10351,7 @@
         "properties": {
           "path": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "The pieces of a list are by their names, if they have them."
+            "description": "The path of the option in the recipe. An item of a list is given by\nits name, or by its index if it has no name."
           },
           "owners": {
             "items": {
@@ -10365,7 +10366,7 @@
             },
             "type": "array",
             "title": "Owners",
-            "description": "The type of the piece that each key of the path is an option of, in\nthe later recipe; null: a place in a list, or a piece of no type."
+            "description": "For each key of the path, the type of the part that has the key as\nan option, in the later recipe. null if the key is an item of a\nlist, or if the part has no type."
           },
           "before": {
             "anyOf": [
@@ -10376,7 +10377,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: absent."
+            "description": "The value in the earlier recipe; null if the option is absent."
           },
           "after": {
             "anyOf": [
@@ -10387,7 +10388,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: absent."
+            "description": "The value in the later recipe; null if the option is absent."
           }
         },
         "type": "object",
@@ -10398,7 +10399,7 @@
           "after"
         ],
         "title": "RecipeChange",
-        "description": "An option that differs between two recipes. A piece of another type\nis one change, that of its type; one added or taken out is one too,\nwith its options as its value."
+        "description": "An option that differs between two recipes. A part whose type\nchanged is one change, of its option `type`. A part that was added\nor removed is one change, with all the options of the part as the\nvalue."
       },
       "RecipeChanges": {
         "properties": {
@@ -10415,15 +10416,17 @@
           "changes"
         ],
         "title": "RecipeChanges",
-        "description": "What changed from a recipe to another, by its sections."
+        "description": "The changes between two recipes, in the order of the sections."
       },
       "RecipeChangesRequest": {
         "properties": {
           "of": {
-            "$ref": "#/components/schemas/Recipe"
+            "$ref": "#/components/schemas/Recipe",
+            "description": "The later recipe."
           },
           "since": {
-            "$ref": "#/components/schemas/Recipe"
+            "$ref": "#/components/schemas/Recipe",
+            "description": "The earlier recipe."
           }
         },
         "additionalProperties": false,
@@ -10433,7 +10436,7 @@
           "since"
         ],
         "title": "RecipeChangesRequest",
-        "description": "A recipe, and the one before it that it is compared with."
+        "description": "Two recipes to compare."
       },
       "RecipeSources": {
         "properties": {
@@ -11119,7 +11122,7 @@
           "run_id"
         ],
         "title": "RunRecipe",
-        "description": "The recipe of a run, as it ran or, if it waits, is to run."
+        "description": "The recipe that a run fitted or, if the run waits, is to fit."
       },
       "RunStatistics": {
         "properties": {
@@ -11894,7 +11897,7 @@
           "setup"
         ],
         "title": "SetupRecipe",
-        "description": "The recipe of a setup, as it and its pieces are saved."
+        "description": "The recipe of a setup, as it is saved with its pieces."
       },
       "SkyField": {
         "properties": {
