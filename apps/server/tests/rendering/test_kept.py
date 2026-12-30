@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.processes.memory import memory_used
 from gbkfit_server.rendering.kept import KeptModels, LoadedModel
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 
 
 MB = 2 ** 20

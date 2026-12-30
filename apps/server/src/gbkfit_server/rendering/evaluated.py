@@ -19,6 +19,7 @@ from gbkfit.observation import (
 )
 from gbkfit.outputs import Output
 from gbkfit.units import format_unit
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Model, Point, Problem, Unit, finite
 from gbkfit_server.scene.axes import (
     ChannelVelocities,
@@ -38,7 +39,6 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cubes import ARRAY_KINDS, ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutViews
-from gbkfit_server.workspace.file_states import FileStates
 
 
 __all__ = [

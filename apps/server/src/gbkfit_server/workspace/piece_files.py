@@ -11,11 +11,11 @@ from typing import Any
 import gbkfit.project
 from gbkfit.config import config_text
 from gbkfit_server.errors import NotFound, input_errors
+from gbkfit_server.files.names import check_name
+from gbkfit_server.files.text import write_text
 from gbkfit_server.model import Model
 
 from .folders import STUDIO_PIECES, PieceFolder
-from .names import check_name
-from .text_files import write_text
 
 
 __all__ = [

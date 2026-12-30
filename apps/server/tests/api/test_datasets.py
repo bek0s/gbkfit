@@ -23,7 +23,7 @@ from gbkfit.dataset import (
 )
 from gbkfit.grid import SpectralAxis
 from gbkfit.tasks.prep import Preparation, write_preparation
-from gbkfit_server.workspace.file_states import NO_FILES
+from gbkfit_server.files.states import NO_FILES
 from gbkfit_server.workspace.named_pieces import ReadDataset, read_dataset
 
 import pieces

@@ -5,11 +5,11 @@ from gbkfit.model import Galaxy, galaxy_parser
 from gbkfit.observation import ObservationGroup
 from gbkfit.params import ParamValues
 from gbkfit_server.errors import input_errors
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.scene.param_values import param_values
 from gbkfit_server.scene.placement import middle_value, placing_frame
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.workspace.drafts import GalaxyDraft, PieceOrOptions
-from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_pieces import given_values, piece_options
 
 from .context import RenderContext

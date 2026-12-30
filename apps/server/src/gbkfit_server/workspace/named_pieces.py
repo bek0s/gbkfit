@@ -14,10 +14,10 @@ from gbkfit.config import paths_relative_to
 from gbkfit.dataset import Dataset, dataset_parser
 from gbkfit.params import merge_layers
 from gbkfit_server.errors import NotFound, input_errors
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import Options
 
 from .drafts import PieceOrOptions
-from .file_states import NO_FILES, FileStates
 from .named_files import named_files
 from .piece_files import piece_file
 

@@ -17,9 +17,9 @@ from pathlib import Path
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import WrongState
+from gbkfit_server.files.text import write_text
 
 from .names import run_name
-from .text_files import write_text
 
 
 __all__ = [

@@ -7,8 +7,8 @@ import gc
 from collections.abc import Callable
 from typing import cast
 
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.processes.memory import memory_used, return_memory
-from gbkfit_server.workspace.file_states import FileStates
 
 from .evaluated import EvaluatedCubes
 

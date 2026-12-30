@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 
 from gbkfit_server.errors import Cancelled
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.views.cube_store import CubeStore
 from gbkfit_server.views.cubes import Cube, Cubes
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 
 from waiting import until
 

@@ -8,8 +8,8 @@ import json
 import shutil
 from pathlib import Path
 
+from gbkfit_server.files.text import write_text
 from gbkfit_server.processes.identity import ProcessIdentity
-from gbkfit_server.workspace.text_files import write_text
 
 
 __all__ = [

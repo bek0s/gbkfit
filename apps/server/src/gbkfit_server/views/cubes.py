@@ -15,10 +15,10 @@ from pydantic import Field
 
 from gbkfit.io import ErrorKind
 from gbkfit_server.errors import Invalid
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import Unit
 from gbkfit_server.scene.axes import SpectralAxis
 from gbkfit_server.scene.lines import CubeLine
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 
 
 __all__ = [

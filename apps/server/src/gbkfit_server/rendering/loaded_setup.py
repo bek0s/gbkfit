@@ -29,8 +29,8 @@ from gbkfit.params import (
 )
 from gbkfit.setup import SetupEvaluation
 from gbkfit_server.errors import MISTAKES, input_errors
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Options
-from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_files import named_files
 
 from .context import RenderContext

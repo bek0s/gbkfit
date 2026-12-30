@@ -24,8 +24,8 @@ from gbkfit_server.errors import (
     input_errors,
     plain_message,
 )
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import Options
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.run_folders import best_fit_kind

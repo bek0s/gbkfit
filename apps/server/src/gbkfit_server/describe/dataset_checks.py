@@ -14,6 +14,7 @@ from gbkfit.config import config_leaves
 from gbkfit.dataset import Dataset, dataset_parser
 from gbkfit.tasks.prep import preparation_path
 from gbkfit_server.errors import Invalid, ServiceError, input_errors
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import (
     Model,
     OptionPath,
@@ -22,7 +23,6 @@ from gbkfit_server.model import (
     Problems,
 )
 from gbkfit_server.workspace.drafts import Draft
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 from gbkfit_server.workspace.named_files import named_path
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.reading import Reading, SpectralReading

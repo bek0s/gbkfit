@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Sequence
 
 import gbkfit.project
-from gbkfit_server.workspace.file_states import FileStates
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.workspace.revisions import project_revision
 from gbkfit_server.workspace.workspace import Workspace
 

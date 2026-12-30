@@ -23,9 +23,9 @@ from gbkfit.tasks.prep import (
     write_preparation,
 )
 from gbkfit_server.errors import InUse, Invalid, NotFound
+from gbkfit_server.files.names import temporary_beside
 from gbkfit_server.model import Model
 
-from .names import temporary_beside
 from .workspace import Workspace
 
 

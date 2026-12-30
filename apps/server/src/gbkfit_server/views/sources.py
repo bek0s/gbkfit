@@ -24,11 +24,11 @@ from gbkfit.io import (
 )
 from gbkfit.units import AnyUnit, format_unit
 from gbkfit_server.errors import Invalid, refusal
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Model, Unit
 from gbkfit_server.scene.axes import KMS, SpectralAxis, velocity_axis
 from gbkfit_server.workspace.data import data_file
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_pieces import read_dataset
 from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace

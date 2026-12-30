@@ -1,23 +1,18 @@
 """
-The names of files and folders: which clients can give, those for copies
-and for files being written; and what people call a run.
+The names that a project can have, the folders that are searched for
+projects, and what people call a run.
 """
 
-import itertools
 import re
-import uuid
-from collections.abc import Iterator
-from pathlib import Path
+
+from gbkfit_server.files.names import check_name
 
 
 __all__ = [
-    'alternatives',
-    'check_name',
     'check_project_name',
     'is_searched',
     'run_name',
-    'run_name_of',
-    'temporary_beside'
+    'run_name_of'
 ]
 
 
@@ -31,21 +26,6 @@ def is_searched(folder: str) -> bool:
     not if it is hidden, or one of a program.
     """
     return not folder.startswith('.') and folder not in _PROGRAMS
-
-
-def check_name(name: str) -> None:
-    """
-    Check a name for a piece or a project: a path in its folder, each of
-    whose parts is a name.
-
-    Raises
-    ------
-    ValueError
-        If a part is empty, '.' or '..'.
-    """
-    if any(part in ('', '.', '..') for part in name.split('/')):
-        raise ValueError(
-            f"'{name}' is no name: a part of it is empty, '.' or '..'")
 
 
 def check_project_name(name: str) -> None:
@@ -64,24 +44,6 @@ def check_project_name(name: str) -> None:
             raise ValueError(
                 f"'{name}' is no name of a project: those in '{part}' are "
                 f"not looked for")
-
-
-def alternatives(name: str) -> Iterator[str]:
-    """
-    Yield a name, then numbered (e.g. disk_copy, disk_copy_2, ...).
-    """
-    yield name
-    for number in itertools.count(2):
-        yield f'{name}_{number}'
-
-
-def temporary_beside(path: Path) -> Path:
-    """
-    Return a temporary file beside a file, which is written first and
-    then replaces it, so that readers see the old file or the whole new
-    one.
-    """
-    return path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
 
 
 def run_name(setup: str, number: int) -> str:

@@ -18,11 +18,12 @@ from gbkfit_server.errors import (
     input_errors,
     refusal,
 )
+from gbkfit_server.files.names import alternatives, temporary_beside
+from gbkfit_server.files.text import write_text
 from gbkfit_server.model import Model
 
-from .names import alternatives, check_project_name, temporary_beside
+from .names import check_project_name
 from .revisions import NOTES, check_revision, revision_of
-from .text_files import write_text
 from .workspace import Workspace
 
 

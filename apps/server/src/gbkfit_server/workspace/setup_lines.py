@@ -10,9 +10,8 @@ from typing import NamedTuple
 
 import gbkfit.project
 from gbkfit.model import LineCatalogue
-
-from .file_states import FileState, file_state
-from .text_files import read_yaml_quietly
+from gbkfit_server.files.states import FileState, file_state
+from gbkfit_server.files.text import read_yaml_quietly
 
 
 __all__ = [

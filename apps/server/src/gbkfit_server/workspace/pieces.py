@@ -18,12 +18,13 @@ from pydantic import Field
 import gbkfit.project
 from gbkfit.config import config_text
 from gbkfit_server.errors import Invalid, NotFound, refusal
+from gbkfit_server.files.names import alternatives
+from gbkfit_server.files.text import all_or_none, copy_text, options_of
 from gbkfit_server.model import Model, Options, Problem, Time
 
 from .changes import RenamedPiece
 from .comparisons import replace_runs
 from .folders import VALUED, PieceFolder
-from .names import alternatives
 from .piece_files import (
     PieceRef,
     create_file,
@@ -36,7 +37,6 @@ from .piece_files import (
 from .project_runs import delete_project_runs
 from .revisions import ANY, check_revision, revision_of
 from .run_folders import move_runs
-from .text_files import all_or_none, copy_text, options_of
 from .workspace import Workspace
 
 

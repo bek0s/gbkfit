@@ -11,10 +11,10 @@ from typing import Any
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import config_text
+from gbkfit_server.files.text import read_yaml_quietly, write_text
 
 from .piece_files import studio_pieces_of
 from .run_folders import run_datasets, run_sources
-from .text_files import read_yaml_quietly, write_text
 
 
 __all__ = [

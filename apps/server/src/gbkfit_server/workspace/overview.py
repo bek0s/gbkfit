@@ -12,15 +12,15 @@ from typing import Any, NamedTuple
 
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.files.states import file_state
+from gbkfit_server.files.text import read_yaml_quietly
 from gbkfit_server.model import Model, Time
 
 from .comparisons import comparison_links
-from .file_states import file_state
 from .folders import PIECE_FOLDERS
 from .piece_files import PieceRef, piece_file, piece_names
 from .projects import ProjectSummary, project_name
 from .revisions import NOTES, data_revision, project_revision
-from .text_files import read_yaml_quietly
 from .workspace import Workspace
 
 

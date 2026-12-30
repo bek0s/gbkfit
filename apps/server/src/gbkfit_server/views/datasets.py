@@ -15,10 +15,10 @@ from pydantic import Field
 from gbkfit.dataset import Dataset, DatasetGrid
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import Invalid
+from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Model
 from gbkfit_server.scene.pictures import has_picture
 from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_pieces import read_dataset
 from gbkfit_server.workspace.workspace import Workspace
 

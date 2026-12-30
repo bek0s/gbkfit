@@ -16,8 +16,8 @@ from pydantic import ConfigDict, ValidationError
 from gbkfit_server.describe.devices import check_device
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Publisher
+from gbkfit_server.files.text import write_text
 from gbkfit_server.model import DeviceDriver, Model
-from gbkfit_server.workspace.text_files import write_text
 
 
 __all__ = [

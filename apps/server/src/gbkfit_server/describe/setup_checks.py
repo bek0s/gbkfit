@@ -6,8 +6,8 @@ import time
 import gbkfit.project
 import gbkfit.setup
 from gbkfit_server.errors import message_of
+from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import Model, Problem, Problems
-from gbkfit_server.workspace.file_states import NO_FILES, FileStates
 from gbkfit_server.workspace.named_files import named_files
 
 from .checks import Found
