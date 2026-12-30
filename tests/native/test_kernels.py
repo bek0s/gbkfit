@@ -124,6 +124,31 @@ def test_cube_downscale(driver, ndarrays_regression):
         dict(result=memory.to_host(cube_lo)))
 
 
+def test_cube_means(driver):
+    # Pixels of a cube take the means of the points of a finer one over
+    # them, added to what they have before, as much as their share
+    memory = Memory(driver)
+    cubes = driver.native_class('Cubes', DTYPE)()
+    rng = np.random.default_rng(1)
+    src, before = rng.random((3, 7, 9)), rng.random((3, 4, 2))
+    dst, share = rng.random((3, 8, 6)), rng.random((4, 2))
+    x_weights, y_weights = rng.random((2, 9)), rng.random((4, 7))
+    y_weights[1, :5] = 0
+    expected = dst.copy()
+    pixels = expected[:, 3:7, 4:6]
+    pixels[...] = (1 - share) * pixels + share * (
+        before + y_weights @ src @ x_weights.T)
+    out = memory.to_device(dst.astype(DTYPE))
+    cubes.means(
+        (4, 3), *(memory.to_device(array.astype(DTYPE)) for array in (
+            x_weights, y_weights, share, src, before)), out)
+    np.testing.assert_allclose(memory.to_host(out), expected, rtol=1e-5)
+    with pytest.raises(ValueError, match="do not fit"):
+        cubes.means(
+            (5, 3), *(memory.to_device(array.astype(DTYPE)) for array in (
+                x_weights, y_weights, share, src, before)), out)
+
+
 def test_arrays_are_checked(driver):
     # The native modules check the dtype, layout, device and shapes of
     # their arrays, instead of reading them as raw memory or converting

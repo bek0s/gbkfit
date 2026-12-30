@@ -28,7 +28,7 @@ struct Components
     using Disk = DiskArrays<T, Device>;
     using Cone = ConeArrays<T, Device>;
     using Spheroid = SpheroidArrays<T, Device>;
-    using Grid = bindings::Grid<T>;
+    using Grid = bindings::Grid<T, Device>;
     using Outputs = bindings::Outputs<T, Device>;
     using ConstData = Array<Device, const T>;
     using Values = Array<Device, const T, nb::ndim<1>>;

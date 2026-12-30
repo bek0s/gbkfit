@@ -31,7 +31,7 @@ def config(driver, observable, weights, component=None):
     """
     gas = component or dict(
         type='line_thin_disk', name='gas', rnodes=list(range(0, 12)),
-        rptraits=dict(type='exponential'),
+        rptraits=dict(type='gauss'),
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'))
     return dict(

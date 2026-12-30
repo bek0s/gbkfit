@@ -207,13 +207,14 @@ def image_and_optical_depth(driver, evaluate_cases, opacity, depth_step):
     optical depth of each line of sight (the sum of the opacity cube
     along the depth axis).
     """
+    density = dict(rptraits=dict(type='gauss'))
     case = dict(
         driver=dict(type=driver.type()),
         observation=dict(type='pixel_brightness', size=[32, 32]),
         depth=dict(extent=24.0, step=depth_step),
         galaxy=dict(components=[
-            dict(CONTINUUM_THICK_DISK, name='stars'),
-            dict(DUST_THICK_DISK, name='dust')]))
+            dict(CONTINUUM_THICK_DISK, name='stars', **density),
+            dict(DUST_THICK_DISK, name='dust', **density)]))
     properties = dict(
         stars_xpos=0, stars_ypos=0, stars_posa=30, stars_incl=60,
         stars_rpt_a=1, stars_rpt_s=4, stars_rht_s=1,

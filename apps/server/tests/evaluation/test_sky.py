@@ -82,21 +82,21 @@ def test_a_disk_recedes_towards_its_position_angle(pictures):
         positions, values = pictures.pv(cube, position_angle)
         light = values[:, list(positions).index(position)]
         return np.sum(channels * light) / np.sum(light)
-    # The arctan rotation curve at 3 arcsec, projected on the line of
-    # sight
-    receding = 100 * 2 / np.pi * np.arctan(3 / 0.5) * np.sin(np.radians(60))
-    assert velocity(90, 3) == pytest.approx(receding, rel=0.01)
-    assert velocity(90, -3) == pytest.approx(-receding, rel=0.01)
-    assert velocity(270, 3) == pytest.approx(-receding, rel=0.01)
-    assert velocity(0, 3) == pytest.approx(0, abs=0.1)
+    # The arctan rotation curve at 6 arcsec, projected on the line of
+    # sight: the pixels nearer to the peak of the light hold their mean
+    receding = 100 * 2 / np.pi * np.arctan(6 / 0.5) * np.sin(np.radians(60))
+    assert velocity(90, 6) == pytest.approx(receding, rel=0.01)
+    assert velocity(90, -6) == pytest.approx(-receding, rel=0.01)
+    assert velocity(270, 6) == pytest.approx(-receding, rel=0.01)
+    assert velocity(0, 6) == pytest.approx(0, abs=0.1)
     # In the image x is smaller to the east
     y, x = 7, 12
-    east = seen.arrays['model', 'spectra'][:, y, x - 3]
+    east = seen.arrays['model', 'spectra'][:, y, x - 6]
     assert np.sum(channels * east) > 0
     positions, velocities = seen.rotation
-    assert np.interp(3, positions, velocities) == pytest.approx(
+    assert np.interp(6, positions, velocities) == pytest.approx(
         receding, rel=0.01)
-    assert np.interp(-3, positions, velocities) == pytest.approx(
+    assert np.interp(-6, positions, velocities) == pytest.approx(
         -receding, rel=0.01)
 
 

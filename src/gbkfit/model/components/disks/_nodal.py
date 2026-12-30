@@ -17,12 +17,14 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ParamDesc, ParamValues
 from ..._capabilities import Capability, Need
-from ...geometries import GEOMETRY_PARAMS, Turn, geometry_pdesc
+from ...geometries import (
+    GEOMETRY_PARAMS, Turn, disk_to_sky, geometry_pdesc)
 from .._native import BufferedPlan
 from .._nodal import (
     Nodal, TraitParams, evaluate_native_traits, fill_param_values,
     native_traits)
-from ..plan import NativeGrid
+from ..peaks import Peak, widest_peak
+from ..plan import PIXEL_CENTRE, NativeGrid, PixelPoint
 from ..stage import ComponentState
 from ..traits import (
     Amplitude, DispersionEquilibrium, RHTraitEquilibrium, Trait)
@@ -525,9 +527,12 @@ class DiskPlan(BufferedPlan):
             lines: np.ndarray | None = None,
             rdata_scale: float = 1.0,
             image_scale: float = 1.0,
-            state: ComponentState | None = None
+            state: ComponentState | None = None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         state = typing.cast(DiskState | None, state)
+        # (before the parameters are written: they evaluate its traits)
+        peaks = self.peaks(params, grid)
         if self._disk.equilibrium() is not None:
             self._buffer.host('deq')[:] = state.equilibrium
         if self._disk.pressure_corrects_traits():
@@ -536,9 +541,40 @@ class DiskPlan(BufferedPlan):
             dict(params) | self._disk.trait_inputs(state), lines)
         self._evaluate_native(
             lambda *native: self._impl_evaluate(params, *native),
-            grid, outputs, out_extra, density_key, rdata_scale, image_scale,
-            velocity=bool(self._disk.traits('vpt')),
+            grid, point, peaks, outputs, out_extra, density_key, rdata_scale,
+            image_scale, velocity=bool(self._disk.traits('vpt')),
             dispersion=bool(self._disk.traits('dpt')))
+
+    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
+        disk = self._disk
+        cores = disk.cores(disk.trait_inputs(None) | dict(params))
+        if cores is None:
+            return ()
+        r, width = cores.r, cores.width
+        posa, incl = (
+            disk.geometry_at(params, r, name) for name in ('posa', 'incl'))
+        if not disk.traits('rht'):
+            # A thin disk is seen narrower along its minor axis
+            tilt = np.cos(np.radians(incl))
+            if self._turn is not None:
+                tilt = self._turn.vectors(
+                    *disk_to_sky(0, 0, 1, 0, 0, posa, incl))[2]
+            width = width * np.abs(tilt)
+        if not (width < widest_peak(grid)).any():
+            return ()
+        # Where they are from the centres of their rings
+        theta = np.radians(cores.theta)
+        height = 0.0
+        if disk.traits('zpt'):
+            height = self.evaluate_polar_traits(
+                params, 'zpt', r, cores.theta).sum(axis=0)
+        x, y, z = disk_to_sky(
+            r * np.cos(theta), r * np.sin(theta), height, 0, 0, posa, incl)
+        if self._turn is not None:
+            x, y, z = self._turn.vectors(x, y, z)
+        xpos, ypos = (
+            disk.geometry_at(params, r, name) for name in ('xpos', 'ypos'))
+        return [Peak(*peak) for peak in zip(xpos + x, ypos + y, z, width)]
 
     def evaluate_polar_traits(
             self,

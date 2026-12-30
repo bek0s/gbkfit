@@ -82,7 +82,7 @@ struct SmconeVoxel
         cos_wall = std::cos(a.wall[0] * DEG_TO_RAD<T>);
         start = -half_depth();
 
-        gmodel_voxel_to_sky(T(x), T(y), T(z), g, xn, yn, zn);
+        gmodel_voxel_to_sky(x, y, z, g, xn, yn, zn);
         transform_cpos_posa_incl(
                 xn, yn, zn, a.xpos[0], a.ypos[0], posa, incl);
     }
@@ -91,7 +91,7 @@ struct SmconeVoxel
     constexpr T
     half_depth() const
     {
-        return std::abs(g.spat_step[2]) / 2;
+        return std::abs(gmodel_plane_length(z, g)) / 2;
     }
 
     // Evaluate the next piece of the voxel with light, which takes its

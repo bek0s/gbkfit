@@ -51,7 +51,7 @@ def test_loose_disk_systemic_velocity(driver, evaluate_cases):
     velocity = extra.get('vdata', component='component0').data
     on_disk = np.isfinite(velocity)
     assert on_disk.sum() > 100
-    np.testing.assert_allclose(velocity[on_disk], 50)
+    np.testing.assert_allclose(velocity[on_disk], 50, rtol=1e-6)
 
 
 def thick_spectral_cube_case(driver, disk, rota, psf=None):

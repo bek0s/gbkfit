@@ -20,21 +20,9 @@
 
 namespace gbkfit {
 
-// The voxels of a spheroid whose centres are within
-// SPHEROID_CENTRE_VOXELS voxel diagonals of its centre hold the mean of its
-// density over the voxel, at the centres of SPHEROID_SUBGRID^3 equal
-// parts of it, and the other voxels the density at their centre: the
-// density can be infinite at the centre (e.g. a deprojected Sersic profile
-// of n > 1), but not its mean over a voxel, which also keeps the light of
-// a profile that peaks within a voxel. (Where the two meet, the light of a
-// profile that is curved there differs, by the curvature times the square
-// of the voxel: far enough from the centre that it is small.) The pixels
-// of its projection do the same, over SPHEROID_SUBGRID^2 parts within as
-// many pixel diagonals. Below the first point of its table, the table of
-// a spheroid follows its slope down to SPHEROID_TABLE_DEPTH below it in
-// ln u, and stays there (at the centre, u = 0).
-constexpr int SPHEROID_SUBGRID = 8;
-template<typename T> constexpr T SPHEROID_CENTRE_VOXELS = 3;
+// Below the first point of its table, the table of a spheroid follows its
+// slope down to SPHEROID_TABLE_DEPTH below it in ln u, and stays there (at
+// the centre, u = 0).
 template<typename T> constexpr T SPHEROID_TABLE_DEPTH = 14;
 
 // The table T of a spheroid at ln u (see SpheroidArgs::table):
@@ -176,12 +164,11 @@ gmodel_spheroid_surface_density(T x, T y, const SpheroidArgs<T>& a)
     return density;
 }
 
-// The point of the frame of a spheroid at (x, y, z) of the grid g (in
-// voxels; see transform_cpos_posa_incl), at the given posa and incl
-// (radians)
+// The point of the frame of a spheroid at the voxel (x, y, z) of the grid
+// g (see transform_cpos_posa_incl), at the given posa and incl (radians)
 template<typename T> constexpr void
 gmodel_spheroid_point(
-        T x, T y, T z, T posa, T incl,
+        int x, int y, int z, T posa, T incl,
         const SpheroidArgs<T>& a, const GridArgs<T>& g,
         T& xn, T& yn, T& zn)
 {
@@ -189,12 +176,12 @@ gmodel_spheroid_point(
     transform_cpos_posa_incl(xn, yn, zn, a.xpos[0], a.ypos[0], posa, incl);
 }
 
-// The point of the projection of a spheroid at (x, y) of the grid g (in
-// pixels), along its major and minor axes, at the given posa (radians):
+// The point of the projection of a spheroid at the pixel (x, y) of the
+// grid g, along its major and minor axes, at the given posa (radians):
 // that of its frame (see gmodel_spheroid_point) before its inclination
 template<typename T> constexpr void
 gmodel_spheroid_sky_point(
-        T x, T y, T posa,
+        int x, int y, T posa,
         const SpheroidArgs<T>& a, const GridArgs<T>& g, T& xn, T& yn)
 {
     gmodel_pixel_to_sky(x, y, g, xn, yn);
@@ -394,19 +381,17 @@ gmodel_spheroid_light_write(
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
 }
 
-// Evaluate the voxel (x, y, z) of a smooth spheroid: its density (see
-// SPHEROID_SUBGRID) times the depth of the voxel is its light, with its
-// kinematics, if any (see gmodel_spheroid_moves; in the voxels near the
-// centre, the mean velocity and the dispersion of the velocities of the
-// points of their mean density). light takes the light of the voxel for
-// the pixel and the spectrum of its spaxel (see LightAdd), which the
-// other voxels of the spaxel add to too: one thread adds them in turn, or
-// a warp keeps them to add up in order. Only this voxel writes to its
-// other outputs. Out is what it writes (see Output; its line opacity, if
-// a.opt has traits, of the spherical radius and the azimuth, on spheres,
-// as its dispersion traits; at the centre of the voxel), and Turned
-// whether it has theta0 (see SpheroidArgs), whose code only the kernels of
-// turned spheroids have.
+// Evaluate the voxel (x, y, z) of a smooth spheroid: its density at the
+// point of the voxel times the depth of the voxel is its light, with its
+// kinematics there, if any (see gmodel_spheroid_moves). light takes the
+// light of the voxel for the pixel and the spectrum of its spaxel (see
+// LightAdd), which the other voxels of the spaxel add to too: one thread
+// adds them in turn, or a warp keeps them to add up in order. Only this
+// voxel writes to its other outputs. Out is what it writes (see Output;
+// its line opacity, if a.opt has traits, of the spherical radius and the
+// azimuth, on spheres, as its dispersion traits), and Turned whether it
+// has theta0 (see SpheroidArgs), whose code only the kernels of turned
+// spheroids have.
 template<Output Out, bool Turned, typename T, typename LightT>
 constexpr void
 gmodel_smspheroid_evaluate_voxel(
@@ -418,80 +403,21 @@ gmodel_smspheroid_evaluate_voxel(
     T xn, yn, zn;
     gmodel_spheroid_point<T>(x, y, z, posa, incl, a, g, xn, yn, zn);
 
-    // The density: the mean over the voxel near the centre, or that at
-    // the centre of the voxel
-    const T diagonal = std::sqrt(
-            g.spat_step[0] * g.spat_step[0]
-            + g.spat_step[1] * g.spat_step[1]
-            + g.spat_step[2] * g.spat_step[2]);
-    const T rn = std::sqrt(xn * xn + yn * yn + zn * zn);
-    const bool moves = gmodel_spheroid_moves(a);
-    T rvalue = 0;
     T vvalue = 0;
     T dvalue = 0;
     // (the velocity as a vector, if wanted)
     T vvec[3] = {0, 0, 0};
     T* const vector = g.vvec_cmp ? vvec : nullptr;
-    if (rn < SPHEROID_CENTRE_VOXELS<T> * diagonal)
-    {
-        // (and the first two moments of the velocities of the sub-points,
-        // weighted by their density, about vsys: in float32, about 0 the
-        // square of a vsys of thousands of km/s cancels the dispersion)
-        const T vref = a.vsys[0];
-        T sum_v = 0;
-        T sum_v2 = 0;
-        T sum_vec[3] = {0, 0, 0};
-        constexpr int n = SPHEROID_SUBGRID;
-        for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j)
-        for (int k = 0; k < n; ++k)
-        {
-            T xs, ys, zs;
-            gmodel_spheroid_point<T>(
-                    x + (i + T{0.5}) / n - T{0.5},
-                    y + (j + T{0.5}) / n - T{0.5},
-                    z + (k + T{0.5}) / n - T{0.5},
-                    posa, incl, a, g, xs, ys, zs);
-            const T density = gmodel_spheroid_density(
-                    xs, ys, zs, a);
-            rvalue += density;
-            if (moves && density)
-            {
-                T v, s, vs[3];
-                gmodel_spheroid_kinematics<Turned>(
-                        xs, ys, zs, incl, a, v, s, vector ? vs : nullptr);
-                const T dv = v - vref;
-                sum_v += density * dv;
-                sum_v2 += density * (dv * dv + s * s);
-                if (vector)
-                    for (int c = 0; c < 3; ++c)
-                        sum_vec[c] += density * vs[c];
-            }
-        }
-        if (moves && rvalue)
-        {
-            const T mean = sum_v / rvalue;
-            vvalue = vref + mean;
-            dvalue = std::sqrt(std::max(sum_v2 / rvalue - mean * mean,
-                                        T{0}));
-            if (vector)
-                for (int c = 0; c < 3; ++c)
-                    vvec[c] = sum_vec[c] / rvalue;
-        }
-        rvalue /= n * n * n;
-    }
-    else
-    {
-        rvalue = gmodel_spheroid_density(xn, yn, zn, a);
-        if (moves && rvalue)
-            gmodel_spheroid_kinematics<Turned>(
-                    xn, yn, zn, incl, a, vvalue, dvalue, vector);
-    }
+    const bool moves = gmodel_spheroid_moves(a);
+    T rvalue = gmodel_spheroid_density(xn, yn, zn, a);
+    if (moves && rvalue)
+        gmodel_spheroid_kinematics<Turned>(
+                xn, yn, zn, incl, a, vvalue, dvalue, vector);
     if (!rvalue)
         return;
     if (vector && moves)
         gmodel_vector_to_grid(vvec, posa, incl, g);
-    rvalue *= g.spat_step[2];
+    rvalue *= gmodel_plane_length(z, g);
 
     // The opacity in front of the light, and the light that it lets
     // through (that of the image)
@@ -509,6 +435,7 @@ gmodel_smspheroid_evaluate_voxel(
     if (Out == Output::Fields && a.opt.uids) {
         if constexpr (Turned)
             transform_theta0(xn, yn, a.theta0[0] * DEG_TO_RAD<T>);
+        const T rn = std::sqrt(xn * xn + yn * yn + zn * zn);
         const T theta = std::atan2(yn, xn);
         gmodel_line_opacity_fields_write(
                 index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]),
@@ -519,8 +446,8 @@ gmodel_smspheroid_evaluate_voxel(
 }
 
 // Evaluate the pixel (x, y) of the projection of a smooth spheroid, on a
-// grid without a depth axis: its surface density (see SPHEROID_SUBGRID) is
-// its light, of its pieces or its function (see
+// grid without a depth axis: its surface density at the point of the pixel
+// is its light, of its pieces or its function (see
 // gmodel_spheroid_surface_density), given to light (see LightAdd). Only
 // this pixel writes to its outputs.
 template<typename T, typename LightT>
@@ -533,31 +460,7 @@ gmodel_smspheroid_evaluate_pixel(
     T xn, yn;
     gmodel_spheroid_sky_point<T>(x, y, posa, a, g, xn, yn);
 
-    // The surface density: the mean over the pixel near the centre, or
-    // that at the centre of the pixel
-    const T diagonal = std::sqrt(
-            g.spat_step[0] * g.spat_step[0]
-            + g.spat_step[1] * g.spat_step[1]);
-    T rvalue = 0;
-    if (std::sqrt(xn * xn + yn * yn) < SPHEROID_CENTRE_VOXELS<T> * diagonal)
-    {
-        constexpr int n = SPHEROID_SUBGRID;
-        for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j)
-        {
-            T xs, ys;
-            gmodel_spheroid_sky_point<T>(
-                    x + (i + T{0.5}) / n - T{0.5},
-                    y + (j + T{0.5}) / n - T{0.5},
-                    posa, a, g, xs, ys);
-            rvalue += gmodel_spheroid_surface_density(xs, ys, a);
-        }
-        rvalue /= n * n;
-    }
-    else
-    {
-        rvalue = gmodel_spheroid_surface_density(xn, yn, a);
-    }
+    const T rvalue = gmodel_spheroid_surface_density(xn, yn, a);
     if (!rvalue)
         return;
     // (a spheroid without kinematics, seen without depth: no velocity)

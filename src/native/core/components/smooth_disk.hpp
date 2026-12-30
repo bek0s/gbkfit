@@ -97,7 +97,7 @@ struct SmdiskVoxel
             const FieldsArgs<T>& f)
         : a(a), g(g), f(f), x(x), y(y), z(z)
     {
-        gmodel_voxel_to_sky(T(x), T(y), T(z), g, xn, yn, zn);
+        gmodel_voxel_to_sky(x, y, z, g, xn, yn, zn);
         if (RingSearch || walks())
         {
             search = ring_crossings_start(
@@ -119,7 +119,7 @@ struct SmdiskVoxel
     constexpr T
     half_depth() const
     {
-        return std::abs(g.spat_step[2]) / 2;
+        return std::abs(gmodel_plane_length(z, g)) / 2;
     }
 
     // Evaluate the next light of the voxel, if any, with light, which

@@ -47,7 +47,8 @@ from ..component_traits import kinematic_traits
 from ..extinction import ExtinctionLaw
 from ..lines import Band, Line
 from ..nodes import Nodes, RNodes, as_nodes
-from ..plan import NativeGrid, SceneTarget
+from ..peaks import Peak
+from ..plan import PIXEL_CENTRE, NativeGrid, PixelPoint, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole,
     light_pdescs, role_options)
@@ -1115,7 +1116,8 @@ class SpheroidPlan(BufferedPlan):
             lines: np.ndarray | None = None,
             rdata_scale: float = 1.0,
             image_scale: float = 1.0,
-            state: ComponentState | None = None
+            state: ComponentState | None = None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         # Without a depth axis, the z axis of the grid has size 1 and
         # step 0, see NativeGrid
@@ -1125,8 +1127,20 @@ class SpheroidPlan(BufferedPlan):
         self._evaluate_native(
             lambda *native: self._backend.spheroid_evaluate(
                 self._native_spheroid, *native, projected=projected),
-            grid, outputs, out_extra, density_key, rdata_scale, image_scale,
+            grid, point, self.peaks(params, grid), outputs, out_extra,
+            density_key, rdata_scale, image_scale,
             velocity=moves, dispersion=moves)
+
+    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
+        # Its centre
+        spheroid = self._spheroid
+        if self._turn is not None:
+            params = self._turn.axis(params)
+        width = spheroid.profile().core(
+            params, spheroid.axis_ratio(params),
+            None if grid['spat_step'][2] else params.get('incl', 0.0))
+        return [Peak(
+            params['xpos'], params['ypos'], 0.0, width, compact=True)]
 
     def _write_params(
             self,

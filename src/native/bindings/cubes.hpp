@@ -102,6 +102,46 @@ struct Cubes
         kernels::cube_regions_sum(a);
     }
 
+    // Give pixels of dst, those from corner, the means of the points of src
+    // over them, added to before (see gbkfit::MeansArgs)
+    static void
+    means(
+            std::array<int, 2> corner, ConstImage x_weights,
+            ConstImage y_weights, ConstImage share, ConstCube src,
+            ConstCube before, Cube dst)
+    {
+        const kernels::DeviceScope scope(dst.device_id());
+        const auto size = size_xyz(before);
+        const auto src_size = size_xyz(src);
+        const auto dst_size = size_xyz(dst);
+        require(src_size[2] == size[2] && dst_size[2] == size[2],
+                "src, before and dst must have the same channels");
+        require(int(share.shape(0)) == size[1]
+                && int(share.shape(1)) == size[0],
+                "share must have a value for each pixel of before");
+        const ConstImage* weights[2] = {&x_weights, &y_weights};
+        MeansArgs<T> a;
+        a.size[2] = size[2];
+        for (int i = 0; i < 2; ++i) {
+            require(int(weights[i]->shape(0)) == size[i]
+                    && int(weights[i]->shape(1)) == src_size[i],
+                    "the weights must have shape (pixels, points of src)");
+            require(corner[i] >= 0 && corner[i] + size[i] <= dst_size[i],
+                    "the pixels do not fit in dst");
+            a.size[i] = size[i];
+            a.corner[i] = corner[i];
+            a.src_size[i] = src_size[i];
+            a.dst_size[i] = dst_size[i];
+        }
+        a.x_weights = x_weights.data();
+        a.y_weights = y_weights.data();
+        a.share = share.data();
+        a.src = src.data();
+        a.before = before.data();
+        a.dst = dst.data();
+        kernels::cube_means(a);
+    }
+
     static void
     bind(nb::module_& m, const std::string& suffix)
     {
@@ -123,7 +163,16 @@ struct Cubes
                         nb::arg("indices").noconvert(),
                         nb::arg("weights").noconvert(),
                         nb::arg("cube").noconvert(),
-                        nb::arg("out").noconvert());
+                        nb::arg("out").noconvert())
+                .def_static("means", &means,
+                        ReleaseGil(),
+                        nb::arg("corner"),
+                        nb::arg("x_weights").noconvert(),
+                        nb::arg("y_weights").noconvert(),
+                        nb::arg("share").noconvert(),
+                        nb::arg("src").noconvert(),
+                        nb::arg("before").noconvert(),
+                        nb::arg("dst").noconvert());
     }
 };
 

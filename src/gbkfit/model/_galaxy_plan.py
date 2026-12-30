@@ -120,8 +120,7 @@ class GalaxyPlan:
         def emit(i: int, point: PixelPoint) -> None:
             extra = {} if extras is not None else None
             plans.plans[i].evaluate_emission(
-                values[i], plans.grid_at(i, grid, point), outputs, extra,
-                states.get(i), point.weight)
+                values[i], grid, outputs, extra, states.get(i), point)
             if extras is not None:
                 extras.setdefault(i, {}).update(extra)
 

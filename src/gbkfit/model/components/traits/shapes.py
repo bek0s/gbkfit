@@ -16,14 +16,18 @@ References
 Moffat A. F. J., 1969, A&A 3, 455
 """
 
+import abc
 from collections.abc import Sequence
 
 import numpy as np
+import numpy.typing as npt
 
 from gbkfit.config import check_options
 from gbkfit.params import ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
-from .base import Amplitude, params_nw_distortion, splits_nw_distortion
+from ..peaks import PEAK_CHANGE
+from .base import (
+    Amplitude, Cores, params_nw_distortion, splits_nw_distortion)
 from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Nodewise, Sampling, SamplingChoice)
 
@@ -88,7 +92,23 @@ PT_UID_NW_HARMONIC = 102
 PT_UID_NW_DISTORTION = 103
 
 
-class _Shape:
+def _gauss_core(s: np.ndarray) -> np.ndarray:
+    """Return the width of the core of exp(-(r / s)^2 / 2)."""
+    return s * np.sqrt(2 * PEAK_CHANGE)
+
+
+def _ggauss_core(s: np.ndarray, b: npt.ArrayLike) -> np.ndarray:
+    """Return the width of the core of exp(-(r / s)^b)."""
+    return s * PEAK_CHANGE ** (1 / np.asarray(b))
+
+
+def _moffat_core(s: np.ndarray, b: npt.ArrayLike) -> np.ndarray:
+    """Return the width of the core of (1 + (r / s)^2)^-b."""
+    with np.errstate(divide='ignore', over='ignore'):
+        return s * np.sqrt(np.expm1(PEAK_CHANGE / np.asarray(b)))
+
+
+class _Shape(abc.ABC):
     """
     A shape that traits of several families share: its amplitude is that
     of the family of the trait (its class attribute AMPLITUDE).
@@ -97,6 +117,18 @@ class _Shape:
 
     def axisymmetric(self) -> bool:
         return True
+
+
+class _CentralShape(_Shape):
+    """A shape that peaks at the centre."""
+
+    def cores(self, params: dict[str, np.ndarray]) -> Cores:
+        return Cores(
+            np.zeros(1), np.zeros(1), np.atleast_1d(self._core(params)))
+
+    @abc.abstractmethod
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        """Return the width of its core (see PTrait.cores)."""
 
 
 class UniformShape(_Shape):
@@ -118,7 +150,7 @@ class UniformShape(_Shape):
         return dict(a=self.AMPLITUDE.level())
 
 
-class ExponentialShape(_Shape):
+class ExponentialShape(_CentralShape):
     """The exponential shape: a exp(-r / s)."""
 
     @staticmethod
@@ -140,7 +172,11 @@ class ExponentialShape(_Shape):
                  f"a factor e",
             min=0, min_exclusive=True, unit='arcsec', default=1))
 
-class GaussShape(_Shape):
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return _ggauss_core(params['s'], 1)
+
+
+class GaussShape(_CentralShape):
     """The Gaussian shape: a exp(-r^2 / (2 s^2))."""
 
     @staticmethod
@@ -161,8 +197,11 @@ class GaussShape(_Shape):
             desc="the standard deviation of the Gaussian",
             min=0, min_exclusive=True, unit='arcsec', default=1))
 
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return _gauss_core(params['s'])
 
-class GGaussShape(_Shape):
+
+class GGaussShape(_CentralShape):
     """The generalised Gaussian shape: a exp(-(r / s)^b)."""
 
     @staticmethod
@@ -190,8 +229,11 @@ class GGaussShape(_Shape):
                 desc="the shape: 1 is the exponential, 2 a Gaussian",
                 min=0, min_exclusive=True, unit='', default=1))
 
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return _ggauss_core(params['s'], params['b'])
 
-class LorentzShape(_Shape):
+
+class LorentzShape(_CentralShape):
     """The Lorentzian shape: a / (1 + (r / s)^2)."""
 
     @staticmethod
@@ -212,8 +254,11 @@ class LorentzShape(_Shape):
             desc=f"the radius where the {self.AMPLITUDE.quantity} falls to "
                  f"half", min=0, min_exclusive=True, unit='arcsec', default=1))
 
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return _moffat_core(params['s'], 1)
 
-class MoffatShape(_Shape):
+
+class MoffatShape(_CentralShape):
     """The Moffat shape: a (1 + (r / s)^2)^-b."""
 
     @staticmethod
@@ -239,8 +284,11 @@ class MoffatShape(_Shape):
                 desc="the power of the fall, as r^(-2b) far out",
                 min=0, unit='', default=2))
 
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return _moffat_core(params['s'], params['b'])
 
-class Sech2Shape(_Shape):
+
+class Sech2Shape(_CentralShape):
     """The sech^2 shape: a sech^2(r / s)."""
 
     @staticmethod
@@ -259,6 +307,9 @@ class Sech2Shape(_Shape):
         return dict(a=self.AMPLITUDE.central(), s=ParamScalarDesc(
             title='Scale length', desc="the scale length of the sech^2",
             min=0, min_exclusive=True, unit='arcsec', default=1))
+
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return params['s'] * np.arccosh(np.exp(PEAK_CHANGE / 2))
 
 
 class _Blobs(_Shape):
@@ -281,6 +332,20 @@ class _Blobs(_Shape):
         return self._option(Blobs).params(
             shape=self._SHAPE, unit=self.AMPLITUDE.unit)
 
+    def cores(self, params: dict[str, np.ndarray]) -> Cores:
+        # Those of its blobs with light, along their minor axes
+        lit = params['a'] != 0
+        r, t, s, q = (params[name][lit] for name in ('r', 't', 's', 'q'))
+        shape = params['b'][lit] if 'b' in params else None
+        return Cores(r, t, self._core(s, shape) * np.minimum(q, 1))
+
+    @abc.abstractmethod
+    def _core(self, s: np.ndarray, b: np.ndarray | None) -> np.ndarray:
+        """
+        Return the width of the core of each blob (see PTrait.cores)
+        along its major axis, of the scale s and the shape b.
+        """
+
 
 class MixtureExponentialShape(_Blobs):
     """Blobs, each an exponential of the elliptical distance."""
@@ -297,6 +362,9 @@ class MixtureExponentialShape(_Blobs):
     def uid() -> int:
         return PT_UID_MIXTURE_EXP
 
+    def _core(self, s: np.ndarray, b: np.ndarray | None) -> np.ndarray:
+        return _ggauss_core(s, 1)
+
 
 class MixtureGaussShape(_Blobs):
     """Blobs, each a Gaussian of the elliptical distance."""
@@ -312,6 +380,9 @@ class MixtureGaussShape(_Blobs):
     @staticmethod
     def uid() -> int:
         return PT_UID_MIXTURE_GAUSS
+
+    def _core(self, s: np.ndarray, b: np.ndarray | None) -> np.ndarray:
+        return _gauss_core(s)
 
 
 class MixtureGGaussShape(_Blobs):
@@ -330,6 +401,9 @@ class MixtureGGaussShape(_Blobs):
     def uid() -> int:
         return PT_UID_MIXTURE_GGAUSS
 
+    def _core(self, s: np.ndarray, b: np.ndarray | None) -> np.ndarray:
+        return _ggauss_core(s, b)
+
 
 class MixtureMoffatShape(_Blobs):
     """Blobs, each a Moffat profile of the elliptical distance."""
@@ -346,6 +420,9 @@ class MixtureMoffatShape(_Blobs):
     @staticmethod
     def uid() -> int:
         return PT_UID_MIXTURE_MOFFAT
+
+    def _core(self, s: np.ndarray, b: np.ndarray | None) -> np.ndarray:
+        return _moffat_core(s, b)
 
 
 class NWUniformShape(_Shape):

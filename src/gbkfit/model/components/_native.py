@@ -17,7 +17,10 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamValues
 from ..geometries import systemic_velocity
 from ._maps import ExtraMaps
-from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
+from .peaks import Peak, draw_peaks
+from .plan import (
+    PIXEL_CENTRE, ComponentPlan, FieldsLayout, NativeGrid, PixelPoint,
+    SceneTarget)
 from .roles import Light
 from .stage import ComponentState
 from .tracers import LightSetup
@@ -74,11 +77,14 @@ class NativePlan(abc.ABC):
             lines: np.ndarray | None = None,
             rdata_scale: float = 1.0,
             image_scale: float = 1.0,
-            state: ComponentState | None = None
+            state: ComponentState | None = None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         """
         Add the component to the outputs. grid has the grid of the
-        native evaluation functions (see NativeGrid), and outputs the
+        native evaluation functions (see NativeGrid), with the point of
+        each pixel where the component samples its light, if it does at
+        points (see samples_points; without its weight), and outputs the
         arrays they add to (all optional): the cubes of opacity they
         read ('opacity') with their ratios ('opacity_ratios'), the
         'image' (whose light is times image_scale) or 'scube', the 3d
@@ -144,6 +150,15 @@ class BufferedPlan(NativePlan):
         # The smooth components do; clouds override this
         return True
 
+    @abc.abstractmethod
+    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
+        """
+        Return the peaks of its density on a grid, at the values of its
+        parameters: those that the centres of the pixels do not sample
+        well (see peaks.draw_peaks), and any wider ones (see
+        peaks.widest_peak).
+        """
+
     def fields_layout(self) -> FieldsLayout:
         # A volume fills the voxels with j, v, s and its line opacity: a
         # field of each line it evaluates
@@ -169,6 +184,8 @@ class BufferedPlan(NativePlan):
             self,
             evaluate: Callable[[Any, Any], None],
             grid: NativeGrid,
+            point: PixelPoint,
+            peaks: Sequence[Peak],
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
             density_key: str,
@@ -179,12 +196,13 @@ class BufferedPlan(NativePlan):
             dispersion: bool
     ) -> None:
         """
-        Evaluate the component (see evaluate): call evaluate with the
-        native grid and outputs (the outputs, the device memory of its
-        lines and the scales; see the native Grid and Outputs), with the
-        maps of its extra outputs if they are wanted (see ExtraMaps),
-        which then go to out_extra: its density, and
-        its velocity and dispersion if it has them (velocity and
+        Evaluate the component (see evaluate), and the pixels around its
+        peaks, if it samples its light at points (see peaks): call
+        evaluate with the native grid and outputs (the outputs, the
+        device memory of its lines and the scales; see the native Grid
+        and Outputs), with the maps of its extra outputs if they are
+        wanted (see ExtraMaps), which then go to out_extra: its density,
+        and its velocity and dispersion if it has them (velocity and
         dispersion) and the evaluation sees them: on a spectral axis, of
         its lines (an image, without lines, sees none, see LightSetup).
         """
@@ -196,12 +214,25 @@ class BufferedPlan(NativePlan):
                 velocity=velocity and kinematics,
                 dispersion=dispersion and kinematics,
                 opacity=outputs.get('opacity') is not None)
-        evaluate(
-            self._grid_class(**grid),
-            self._outputs_class(
-                **outputs, **(maps.native() if maps is not None else {}),
-                lines=self._lines_d, rdata_scale=rdata_scale,
-                image_scale=image_scale))
+            outputs = outputs | maps.native()
+
+        def draw(
+                grid: NativeGrid, outputs: dict[str, DeviceArray | None]
+        ) -> None:
+            evaluate(
+                self._grid_class(**grid),
+                self._outputs_class(
+                    **outputs, lines=self._lines_d, rdata_scale=rdata_scale,
+                    image_scale=image_scale))
+
+        if self.samples_points():
+            # The light at the centre of a pixel is far from its mean
+            # where it has a sharp peak: those pixels are drawn again
+            draw_peaks(
+                self._driver, self._dtype, grid, point, peaks,
+                not self.fields_layout().layer, outputs, draw)
+        else:
+            draw(grid, outputs)
         if maps is not None:
             maps.collect(out_extra, density_key)
 
@@ -268,12 +299,12 @@ class NativeComponentPlan(ComponentPlan):
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
             state: ComponentState | None,
-            weight: float = 1.0
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         # The flux of each line, or of the image, times the weight
         lines = None
         if self._light.lines is not None:
-            lines = self.line_values(params) * (1, 1, weight)
+            lines = self.line_values(params) * (1, 1, point.weight)
         odata = outputs.get('odata')
         if odata is not None:
             self._driver.mem_copy_h2d(
@@ -288,7 +319,8 @@ class NativeComponentPlan(ComponentPlan):
             ordata=outputs.get('obdata'))
         self._plan.evaluate(
             params, grid, plan_outputs, out_extra, 'bdata', lines,
-            image_scale=self._image_scale(params) * weight, state=state)
+            image_scale=self._image_scale(params) * point.weight, state=state,
+            point=point)
 
     def fields_layout(self) -> FieldsLayout:
         return self._plan.fields_layout()
@@ -299,12 +331,13 @@ class NativeComponentPlan(ComponentPlan):
             grid: NativeGrid,
             fields: DeviceArray,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         self._driver.mem_fill(fields, 0)
         self._plan.evaluate(
             params, grid, dict(fields=fields), out_extra, 'bdata',
-            state=state)
+            state=state, point=point)
         if self._light.opacity_scales is not None:
             # The fields of line opacity follow those of the light, its
             # velocity and its dispersion: one for each line
@@ -320,7 +353,8 @@ class NativeComponentPlan(ComponentPlan):
             odata: DeviceArray,
             scale: float,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         """
         Add its optical depth times scale to a cube of opacity
@@ -329,7 +363,7 @@ class NativeComponentPlan(ComponentPlan):
         """
         self._plan.evaluate(
             params, grid, dict(rdata=odata), out_extra, 'odata',
-            rdata_scale=scale, state=state)
+            rdata_scale=scale, state=state, point=point)
 
     def _image_scale(self, params: ParamValues) -> float:
         """

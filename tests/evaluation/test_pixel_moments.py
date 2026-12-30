@@ -61,7 +61,7 @@ def evaluate_mmaps(driver, observation, **properties):
     galaxy = galaxy_parser.load(dict(components=[dict(
         type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(range(0, 12)),
-        rptraits=dict(type='exponential'),
+        rptraits=dict(type='gauss'),
         vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform'))]))
     group = ObservationGroup([galaxy], [observation])

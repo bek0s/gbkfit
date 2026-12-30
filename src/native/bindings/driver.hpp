@@ -27,7 +27,7 @@ bind_driver(nb::module_& m, const std::string& suffix)
     DiskArrays<T, Device>::bind(m, suffix);
     ConeArrays<T, Device>::bind(m, suffix);
     SpheroidArrays<T, Device>::bind(m, suffix);
-    Grid<T>::bind(m, suffix);
+    Grid<T, Device>::bind(m, suffix);
     Outputs<T, Device>::bind(m, suffix);
     Components<T, Device>::bind(m, suffix);
     TransferEmitterArrays<T, Device>::bind(m, suffix);

@@ -31,7 +31,7 @@ def disk(unit=None, lines=('hi21',), thick=False):
     emission = dict(lines=list(lines))
     if unit is not None:
         emission.update(unit=unit)
-    density = dict(rptraits=dict(type='exponential'))
+    density = dict(rptraits=dict(type='gauss'))
     if thick:
         density.update(rhtraits=dict(type='sech2', zmax=30))
     return dict(

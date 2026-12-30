@@ -37,11 +37,23 @@ cube_regions_sum(const RegionsArgs<T>& a)
             gbkfit::cube_regions_sum(r, z, a);
 }
 
+template<typename T> void
+cube_means(const MeansArgs<T>& a)
+{
+    #pragma omp parallel for collapse(3)
+    for (int z = 0; z < a.size[2]; ++z)
+        for (int y = 0; y < a.size[1]; ++y)
+            for (int x = 0; x < a.size[0]; ++x)
+                gbkfit::cube_means(x, y, z, a);
+}
+
 template void cube_downscale(const DownscaleArgs<float>&);
 template void cube_downscale(const DownscaleArgs<double>&);
 template void cube_convolve_z(const ConvolveArgs<float>&, float*);
 template void cube_convolve_z(const ConvolveArgs<double>&, double*);
 template void cube_regions_sum(const RegionsArgs<float>&);
 template void cube_regions_sum(const RegionsArgs<double>&);
+template void cube_means(const MeansArgs<float>&);
+template void cube_means(const MeansArgs<double>&);
 
 } // namespace gbkfit::kernels

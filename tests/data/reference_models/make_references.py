@@ -52,6 +52,11 @@ step, its error is the same as before (the root mean square 5.4e-5 of
 the peak, 5.3e-5 before, at most 9.4e-4 with the PSF, 9.7e-4 before),
 and its total flux is closer (4.8e-6, 1.0e-5 before).
 
+The thin ones were made again (2026-12-31) when the pixels around the
+narrow peaks of smooth components took their means (see peaks.py of
+gbkfit.model.components): here those around the centre of the disk, by
+at most 1.8e-2 of the peak of the cube and 8.5e-3 of that of moment 0.
+
 Usage:
 
     python make_references.py PYTHON

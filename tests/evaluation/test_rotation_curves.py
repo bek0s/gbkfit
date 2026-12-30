@@ -53,12 +53,12 @@ CURVES = dict(
 
 def thin_disk(trait, rnodes, **options):
     """
-    A thin exponential disk that emits lines, whose velocity polar trait
+    A thin Gaussian disk that emits lines, whose velocity polar trait
     is the given one.
     """
     return dict(
         type='line_thin_disk', rnodes=rnodes, **options,
-        rptraits=dict(type='exponential'),
+        rptraits=dict(type='gauss'),
         vptraits=trait, dptraits=dict(type='uniform'))
 
 

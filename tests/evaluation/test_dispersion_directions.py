@@ -15,7 +15,7 @@ from gbkfit.model import galaxy_parser
 
 # A disk of a uniform rotation (tangential), thin or thick
 def disk(dptraits, thick=False):
-    density = dict(rptraits=dict(type='exponential'))
+    density = dict(rptraits=dict(type='gauss'))
     if thick:
         density['rhtraits'] = dict(type='sech2', zmax=8)
     return dict(
@@ -27,7 +27,7 @@ def disk(dptraits, thick=False):
 
 # Off the centre of a pixel, where the azimuth is undefined
 PROPERTIES = dict(
-    xpos=0.25, ypos=-0.25, posa=30, vsys=0, rpt_a=1, rpt_s=5, vpt_vt=150)
+    xpos=0.25, ypos=-0.25, posa=30, vsys=0, rpt_a=1, rpt_s=8, vpt_vt=150)
 
 
 def properties(thick, **values):

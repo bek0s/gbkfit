@@ -342,7 +342,7 @@ gmodel_mcdisk_evaluate_cloud(
                     (yn - g.spat_zero[1]) / g.spat_step[1], g.spat_size[1],
                     ys)
             && gmodel_mcdisk_cells(
-                    (zn - g.spat_zero[2]) / g.spat_step[2] - g.slab_zero,
+                    gmodel_depth_to_plane(zn, g) - g.slab_zero,
                     g.spat_size[2], zs);
     if (!inside) {
         return;

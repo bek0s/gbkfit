@@ -9,7 +9,7 @@ of radiative transfer (FieldsLayout), the cubes of opacity of the dust
 import abc
 import dataclasses
 from typing import (
-    TYPE_CHECKING, Any, NamedTuple, Protocol, TypedDict,
+    TYPE_CHECKING, Any, NamedTuple, NotRequired, Protocol, TypedDict,
     runtime_checkable)
 
 import numpy as np
@@ -71,6 +71,11 @@ class NativeGrid(TypedDict):
     an image. The grid can be a slab of planes of the depth axis: its
     planes from the plane slab_zero (0 for the whole axis) of an axis
     whose first plane is at spat_zero[2].
+
+    A grid whose columns, rows or planes are not as far apart everywhere
+    (see peaks.PeakArea) has their positions, on the device, and the
+    lengths of the planes along the line of sight (see the native
+    GridArgs::spat_points).
     """
     spat_size: tuple[int, int, int]
     spat_step: tuple[float, float, float]
@@ -80,6 +85,10 @@ class NativeGrid(TypedDict):
     spec_size: int
     spec_step: float
     spec_zero: float
+    points_x: NotRequired[DeviceArray]
+    points_y: NotRequired[DeviceArray]
+    points_z: NotRequired[DeviceArray]
+    depths: NotRequired[DeviceArray]
 
 
 class PixelPoint(NamedTuple):
@@ -99,8 +108,9 @@ class PixelPoint(NamedTuple):
             spat_zero=(x0 + self.x * dx, y0 + self.y * dy, z0))
 
 
-# The centres of the pixels alone
-PIXEL_CENTRES = (PixelPoint(0.0, 0.0, 1.0),)
+# The centre of the pixels, and that alone
+PIXEL_CENTRE = PixelPoint(0.0, 0.0, 1.0)
+PIXEL_CENTRES = (PIXEL_CENTRE,)
 
 
 def pixel_points(subpixels: int) -> tuple[PixelPoint, ...]:
@@ -216,7 +226,7 @@ class ComponentPlan(abc.ABC):
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
             state: ComponentState | None,
-            weight: float = 1.0
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         """
         Add the light of the component to the outputs.
@@ -239,9 +249,11 @@ class ComponentPlan(abc.ABC):
             Where its extra outputs (on the host) go, if wanted.
         state : ComponentState, optional
             Its state in the evaluation (see ComponentStage.state).
-        weight : float, optional
-            What multiplies the light it adds to the image or the cube
-            (see PixelPoint); not its other outputs.
+        point : PixelPoint, optional
+            Where it samples its light in each pixel, if it does at
+            points (see samples_points). Its weight multiplies the light
+            that the component adds to the image or the cube, not its
+            other outputs.
         """
 
     @abc.abstractmethod
@@ -255,7 +267,8 @@ class ComponentPlan(abc.ABC):
             grid: NativeGrid,
             fields: DeviceArray,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         """
         Write the fields of its light that the march of radiative
@@ -277,6 +290,9 @@ class ComponentPlan(abc.ABC):
             Where its extra outputs (on the host) go, if wanted.
         state : ComponentState, optional
             Its state in the evaluation (see ComponentStage.state).
+        point : PixelPoint, optional
+            Where it samples its light in each pixel, if it does at
+            points (see samples_points); without its weight.
         """
 
     @abc.abstractmethod
@@ -327,11 +343,13 @@ class Absorbing(Protocol):
             odata: DeviceArray,
             scale: float,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         """
         Add the optical depth of the component times scale to that of
         each voxel of a cube of opacity (odata), with what its galaxy
-        gives it, its state, if any (see ComponentStage.state); its
+        gives it, its state, if any (see ComponentStage.state), at a
+        point of each pixel (see ComponentPlan.evaluate_fields); its
         extra output 'odata' has its optical depth (at V).
         """

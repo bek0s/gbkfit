@@ -16,7 +16,8 @@ from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
 from ...geometries import GEOMETRY_UNITS, Turn, geometry_pdesc
 from .._native import BufferedPlan
 from .._nodal import Nodal, evaluate_native_traits, native_traits
-from ..plan import NativeGrid
+from ..peaks import Peak
+from ..plan import PIXEL_CENTRE, NativeGrid, PixelPoint
 from ..stage import ComponentState
 from ..traits import Amplitude, Trait
 
@@ -174,15 +175,25 @@ class SmoothConePlan(BufferedPlan):
             lines: np.ndarray | None = None,
             rdata_scale: float = 1.0,
             image_scale: float = 1.0,
-            state: ComponentState | None = None
+            state: ComponentState | None = None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         self._write_params(params, lines)
         self._evaluate_native(
             lambda *native: self._backend.cone_evaluate(
                 self._native_cone, *native),
-            grid, outputs, out_extra, density_key, rdata_scale, image_scale,
+            grid, point, self.peaks(params, grid), outputs, out_extra,
+            density_key, rdata_scale, image_scale,
             velocity=bool(self._cone.traits('vpt')),
             dispersion=bool(self._cone.traits('dpt')))
+
+    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
+        # The traits of a cone peak at its apex
+        cores = self._cone.cores(params)
+        if cores is None:
+            return ()
+        return [Peak(
+            params['xpos'], params['ypos'], 0.0, float(cores.width.min()))]
 
     def evaluate_polar_traits(
             self,

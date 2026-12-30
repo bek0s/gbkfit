@@ -86,6 +86,9 @@ template<typename T> void
 cube_regions_sum(const RegionsArgs<T>& a);
 
 template<typename T> void
+cube_means(const MeansArgs<T>& a);
+
+template<typename T> void
 moments_evaluate(const MomentsArgs<T>& a);
 
 // Of a Gaussian fitted to each spectrum, or with hermite, of a

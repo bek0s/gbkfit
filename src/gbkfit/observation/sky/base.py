@@ -231,14 +231,16 @@ class ObservationSky(Observation, abc.ABC):
     subpixels : int, optional
         How finely each pixel of the model is sampled on the sky (an
         accuracy setting): its light is the mean of n x n points in it,
-        placed so that no two share a row or a column
-        (see pixel_points); 1, its centre, by default. The grid of the
-        model stays the same, and so does its memory; its light takes
-        n^2 times the time. The centre of a pixel differs from its mean
-        where the light or the velocity changes within it: at the centre
-        of a disk a few pixels across, at edges inside the data, where
-        the rings of a warp crowd, and in cubes, whose lines then miss
-        the broadening by the velocity gradient within the pixel. Such
+        placed so that no two share a row or a column (see
+        pixel_points); 1, its centre, by default. The grid of the model
+        stays the same, and so does its memory; its light takes n^2
+        times the time. The centre of a pixel differs from its mean
+        where the light or the velocity changes within it: at edges
+        inside the data, where the rings of a warp crowd, and in cubes,
+        whose lines then miss the broadening by the velocity gradient
+        within the pixel. (The pixels around a peak that is narrower
+        than a pixel, e.g. the centre of a bulge or of a disk a few
+        pixels across, have their mean whatever the subpixels.) Such
         errors jump as the parameters move the light across the centres,
         which can also stop a fit early. On a mock disk of scale length
         2.5 pixels at peak S/N 20, the centre biased the dispersion by

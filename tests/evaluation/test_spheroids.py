@@ -39,6 +39,10 @@ GEOMETRY = dict(xpos=1.5, ypos=-1, posa=30, incl=60)
 # The pixels of the images (see image), in arcsec
 STEP = 0.5
 
+# The distance from the centre beyond which a pixel holds the light at
+# its centre (arcsec): before it, it can hold its mean (see test_peaks)
+AWAY = 5 * np.hypot(STEP, STEP)
+
 
 def image(driver, spheroid, dtype='float32', size=64):
     """
@@ -106,7 +110,7 @@ def test_a_flattened_sersic_spheroid_projects_exactly(
     b = sersic_b(1)
     expected = 2 * np.exp(-b * (m / 3 - 1)) / qp
     model = data[0]['brightness'].data
-    within = (m > 3) & (m < 9)
+    within = (np.hypot(major, minor) > AWAY) & (m < 9)
     np.testing.assert_allclose(model[within], expected[within], rtol=2e-3)
     flux = model.sum() * STEP ** 2
     assert flux == pytest.approx(sersic_light(1, 2, 3), rel=2e-3)
@@ -116,11 +120,9 @@ def test_an_mge_spheroid_projects_exactly(
         driver, evaluate_cases, force_evaluation):
     # Gaussian k of axis ratio q_k projects to i0_k / q'_k exp(-(x'^2 +
     # y'^2 / q'_k^2) / (2 sigma_k^2)), of the light 2 pi i0_k sigma_k^2.
-    # The voxels within 3 voxel diagonals (2.25 arcsec) of the centre
-    # hold their mean density, and the lines of sight beyond it their
-    # density at their centres: the light differs where the two meet, by
-    # the curvature of the profile times the square of the voxel (0.2%
-    # here).
+    # The pixels near the centre hold their mean light, and those beyond
+    # them the light at their centres: these differ by the curvature of
+    # the profile times the square of the pixel (0.2% here).
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='mge', ngauss=2),
         rmax=14)
@@ -134,7 +136,7 @@ def test_an_mge_spheroid_projects_exactly(
             -(major ** 2 + (minor / projected(qk)) ** 2) / (2 * s ** 2))
         for a, s, qk in zip(i0, sigma, q))
     model = data[0]['brightness'].data
-    away = np.hypot(major, minor) > 2.25
+    away = np.hypot(major, minor) > AWAY
     np.testing.assert_allclose(model[away], expected[away], atol=1e-5)
     flux = model.sum() * STEP ** 2
     total = sum(2 * np.pi * a * s ** 2 for a, s in zip(i0, sigma))
@@ -149,9 +151,8 @@ def test_an_mge_spheroid_projects_exactly(
 def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
         driver, evaluate_cases, caplog, profile, properties):
     # Sigma_sph(m') / q' of each term (see the tests above), to any
-    # radius: rmax cuts nothing, and warns of nothing. The pixels within
-    # 3 pixel diagonals of the centre hold their mean (where n = 4
-    # peaks).
+    # radius: rmax cuts nothing, and warns of nothing. The pixels near
+    # the centre hold their mean (where n = 4 peaks).
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
     spheroid = dict(
@@ -171,7 +172,7 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
                 -(major ** 2 + (minor / projected(qk)) ** 2) / (2 * s ** 2))
             for a, s, qk in zip(
                 properties['i0'], properties['sigma'], properties['q']))
-    away = np.hypot(major, minor) > 3 * np.hypot(STEP, STEP)
+    away = np.hypot(major, minor) > AWAY
     np.testing.assert_allclose(
         data[0]['brightness'].data[away], expected[away], rtol=1e-9)
     assert 'its rmax cuts' not in caplog.text
@@ -240,8 +241,7 @@ def test_without_a_depth_axis_a_nodewise_spheroid_is_its_brightness(
         driver, evaluate_cases, interp):
     # Seen at the inclination i, S(m') / q' of its face-on brightness S
     # (see the Sersic test above), exactly: m' along the major axis on
-    # the sky. The pixels within 3 pixel diagonals of the centre hold
-    # their mean.
+    # the sky. The pixels near the centre hold their mean.
     data, _ = evaluate_cases(
         [image(driver, nodewise_spheroid(interp), 'float64')],
         GEOMETRY | dict(i=BRIGHTNESS, q=0.6))
@@ -249,7 +249,7 @@ def test_without_a_depth_axis_a_nodewise_spheroid_is_its_brightness(
     qp = projected(0.6)
     m = np.sqrt(major ** 2 + (minor / qp) ** 2)
     expected = nodewise_brightness(interp, m) / qp
-    away = np.hypot(major, minor) > 3 * np.hypot(STEP, STEP)
+    away = np.hypot(major, minor) > AWAY
     np.testing.assert_allclose(
         data[0]['brightness'].data[away], expected[away], rtol=1e-9,
         atol=1e-12)
@@ -1271,9 +1271,8 @@ def test_the_profiles_of_a_spherical_jeans_spheroid_are_at_its_midplane():
 
 def test_float32_stars_keep_their_dispersion_at_a_large_vsys(
         driver, evaluate_cases):
-    # The voxels about the centre take the moments of the velocities of
-    # their sub-points: about vsys, else in float32 its square (of a
-    # vsys = cz of 15000 km/s) cancels the dispersion (km/s off)
+    # In float32, the square of a vsys = cz of 15000 km/s would cancel
+    # the dispersion, if any moment of the velocities was about 0
     properties = JEANS_PROPERTIES | dict(stars_vsys=15000)
     spheroid = dict(JEANS_SPHEROID)
     cubes = []
@@ -1459,8 +1458,7 @@ def test_the_stars_move_as_their_traits(driver, evaluate_cases):
     # dispersion of the velocity ellipsoid aligned with spheres on it:
     # the line of sight (0, sin(incl), cos(incl)) along the spherical
     # radius, the azimuth and the polar angle p; but in the voxels near
-    # the centre, which hold the moments of their parts (within 3 voxel
-    # diagonals)
+    # the centre, which hold their means
     case = stars_cube(driver, TRAITS_SPHEROID)
     case['galaxy'] = dict(components=[case['galaxy']['components'][0]])
     _, extra = evaluate_cases([case], TRAITS_PROPERTIES)

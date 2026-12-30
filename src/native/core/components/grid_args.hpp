@@ -46,6 +46,14 @@ struct GridArgs
     T spat_zero[3] = {0, 0, 0};
     T spat_rota = 0;
     int slab_zero = 0;
+    // Where its columns, its rows and its planes are along their axes
+    // (optional, for any of the three), if they are not as far apart
+    // everywhere: their positions, in the place of those of spat_zero and
+    // spat_step. The depths of such planes are spat_depths, each around
+    // its position, one after the other in the direction of spat_step; the
+    // grid is then the whole depth axis, not a slab of it.
+    const T* spat_points[3] = {nullptr, nullptr, nullptr};
+    const T* spat_depths = nullptr;
     int spec_size = 0;
     T spec_step = 0;
     T spec_zero = 0;

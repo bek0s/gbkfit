@@ -85,22 +85,62 @@ transform_cpos_posa_incl_inverse(
     transform_cpos(x, y, -xposi, -yposi);
 }
 
-// The point (xn, yn) of the sky at (x, y) of the grid g, in pixels
-template<typename T> constexpr void
-gmodel_pixel_to_sky(T x, T y, const GridArgs<T>& g, T& xn, T& yn)
+// The position of the column, row or plane i of the grid g along its axis
+// (0, 1 or 2: x, y or z; see GridArgs::spat_points)
+template<typename T> constexpr T
+gmodel_axis_position(int axis, int i, const GridArgs<T>& g)
 {
-    xn = g.spat_zero[0] + x * g.spat_step[0];
-    yn = g.spat_zero[1] + y * g.spat_step[1];
+    return g.spat_points[axis] ? g.spat_points[axis][i]
+            : g.spat_zero[axis] + i * g.spat_step[axis];
+}
+
+// The point (xn, yn) of the sky at the pixel (x, y) of the grid g
+template<typename T> constexpr void
+gmodel_pixel_to_sky(int x, int y, const GridArgs<T>& g, T& xn, T& yn)
+{
+    xn = gmodel_axis_position(0, x, g);
+    yn = gmodel_axis_position(1, y, g);
     transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
 }
 
-// The same of a point (x, y, z) of the grid, in voxels, and its depth zn
+// The same of the voxel (x, y, z) of the grid, and its depth zn
 template<typename T> constexpr void
 gmodel_voxel_to_sky(
-        T x, T y, T z, const GridArgs<T>& g, T& xn, T& yn, T& zn)
+        int x, int y, int z, const GridArgs<T>& g, T& xn, T& yn, T& zn)
 {
     gmodel_pixel_to_sky(x, y, g, xn, yn);
-    zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
+    zn = gmodel_axis_position(2, z + g.slab_zero, g);
+}
+
+// The length of the plane z of the grid g along the line of sight, of the
+// sign of its spat_step
+template<typename T> constexpr T
+gmodel_plane_length(int z, const GridArgs<T>& g)
+{
+    return g.spat_depths ? g.spat_depths[z] : g.spat_step[2];
+}
+
+// Where the depth zn is along the depth axis of the grid g, in planes from
+// the first of the whole axis: a whole number at the position of a plane
+// (which can be off the grid)
+template<typename T> constexpr T
+gmodel_depth_to_plane(T zn, const GridArgs<T>& g)
+{
+    if (!g.spat_depths)
+        return (zn - g.spat_zero[2]) / g.spat_step[2];
+    // The plane that holds it, or the one next to it off the grid: the
+    // last one that starts before it (a search in halves)
+    int first = 0;
+    int last = g.spat_size[2] - 1;
+    while (first < last) {
+        const int i = (first + last + 1) / 2;
+        const T start = (zn - g.spat_points[2][i]) / g.spat_depths[i];
+        if (start >= T(-0.5))
+            first = i;
+        else
+            last = i - 1;
+    }
+    return first + (zn - g.spat_points[2][first]) / g.spat_depths[first];
 }
 
 // A vector of the frame of a component at the position angle posa and the

@@ -16,10 +16,14 @@ namespace gbkfit::bindings {
 
 // The grid that a component is evaluated on: the 3d spatial grid, in
 // (x, y, z) order, which can be a slab of planes of a depth axis, and the
-// spectral axis (see gbkfit::GridArgs)
-template<typename T>
+// spectral axis; with the positions of its columns, rows and planes and
+// the depths of its planes, on the device, for those that are not as far
+// apart everywhere (see gbkfit::GridArgs)
+template<typename T, typename Device>
 struct Grid
 {
+    using Values = Array<Device, const T, nb::ndim<1>>;
+
     std::array<int, 3> spat_size;
     std::array<T, 3> spat_step;
     std::array<T, 3> spat_zero;
@@ -28,19 +32,29 @@ struct Grid
     int spec_size;
     T spec_step;
     T spec_zero;
+    Values points_x;
+    Values points_y;
+    Values points_z;
+    Values depths;
 
     static void
     bind(nb::module_& m, const std::string& suffix)
     {
+        const auto optional = [](const char* name) {
+            return nb::arg(name).noconvert().none() = nb::none();
+        };
         nb::class_<Grid>(m, ("Grid" + suffix).c_str())
                 .def(nb::init<
                                 std::array<int, 3>, std::array<T, 3>,
-                                std::array<T, 3>, T, int, int, T, T>(),
+                                std::array<T, 3>, T, int, int, T, T,
+                                Values, Values, Values, Values>(),
                         nb::arg("spat_size"), nb::arg("spat_step"),
                         nb::arg("spat_zero"), nb::arg("spat_rota"),
                         nb::arg("slab_zero") = 0,
                         nb::arg("spec_size"), nb::arg("spec_step"),
-                        nb::arg("spec_zero"));
+                        nb::arg("spec_zero"), optional("points_x"),
+                        optional("points_y"), optional("points_z"),
+                        optional("depths"));
     }
 };
 
@@ -150,7 +164,9 @@ opacity_args(GridArgs<T>& g, const Outputs<T, Device>& outputs, size_t nspat)
 // The arguments of a component on a grid: of a volume (thick) or of a
 // plane (a thin disk)
 template<typename T, typename Device> GridArgs<T>
-grid_args(bool thick, const Grid<T>& grid, const Outputs<T, Device>& outputs)
+grid_args(
+        bool thick, const Grid<T, Device>& grid,
+        const Outputs<T, Device>& outputs)
 {
     GridArgs<T> g;
     for (int i = 0; i < 3; ++i) {
@@ -163,6 +179,21 @@ grid_args(bool thick, const Grid<T>& grid, const Outputs<T, Device>& outputs)
     require(g.slab_zero >= 0 && (thick || g.slab_zero == 0),
             "slab_zero must be at least 0, and 0 for a thin disk, which is "
             "evaluated on the whole depth axis");
+    const typename Grid<T, Device>::Values* points[3] = {
+            &grid.points_x, &grid.points_y, &grid.points_z};
+    for (int i = 0; i < 3; ++i) {
+        require(!points[i]->is_valid()
+                || points[i]->shape(0) == size_t(g.spat_size[i]),
+                "an axis needs a position for each of its points");
+        g.spat_points[i] = data(*points[i]);
+    }
+    require(grid.points_z.is_valid() == grid.depths.is_valid()
+            && (!grid.depths.is_valid()
+                || (grid.depths.shape(0) == size_t(g.spat_size[2])
+                    && g.slab_zero == 0)),
+            "planes with positions need their depths, and are the whole "
+            "depth axis");
+    g.spat_depths = data(grid.depths);
     g.spec_size = grid.spec_size;
     g.spec_step = grid.spec_step;
     g.spec_zero = grid.spec_zero;

@@ -23,7 +23,9 @@ from ._host import (
 from ._maps import depth_planes, host_maps
 from .base import Component, FrameParams, dump_name
 from .lines import Band, Line
-from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
+from .plan import (
+    PIXEL_CENTRE, ComponentPlan, FieldsLayout, NativeGrid, PixelPoint,
+    SceneTarget)
 from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
 from .stage import ComponentState
 from .tracers import LightSetup
@@ -287,7 +289,7 @@ class ParticlesPlan(ComponentPlan):
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
             state: ComponentState | None,
-            weight: float = 1.0
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         driver = self._driver
         image = outputs.get('image')
@@ -298,7 +300,7 @@ class ParticlesPlan(ComponentPlan):
         size_x, size_y = grid['spat_size'][:2]
         area = grid['spat_step'][0] * grid['spat_step'][1]
         # The flux of each line, or of the image, times the weight
-        rows = self.line_values(params) * (1, 1, weight)
+        rows = self.line_values(params) * (1, 1, point.weight)
         npixels = size_x * size_y
         h_image = np.zeros(npixels) if image is not None else None
         h_scube = np.zeros(grid['spec_size'] * npixels) \
@@ -382,7 +384,8 @@ class ParticlesPlan(ComponentPlan):
             grid: NativeGrid,
             fields: DeviceArray,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         # The particles of each voxel as one line, of their moments:
         # their light j, its mean velocity v and its dispersion s (that

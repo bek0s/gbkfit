@@ -19,7 +19,7 @@ from modelutils import group_plan
 DISK = dict(
     type='line_thick_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
-    rptraits=dict(type='exponential'),
+    rptraits=dict(type='gauss'),
     rhtraits=dict(type='sech2', zmax=8),
     vptraits=dict(type='arctan', direction='tan'),
     dptraits=dict(type='uniform'))

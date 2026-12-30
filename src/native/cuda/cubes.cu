@@ -31,6 +31,15 @@ cube_regions_sum_kernel(RegionsArgs<T> a)
         cube_regions_sum(r, z, a);
 }
 
+template<typename T> __global__ void
+cube_means_kernel(MeansArgs<T> a)
+{
+    // Parallelization: per pixel and channel
+    int x, y, z;
+    if (thread_voxel(a.size[0], a.size[1], a.size[2], x, y, z))
+        cube_means(x, y, z, a);
+}
+
 } // namespace gbkfit::cuda
 
 namespace gbkfit::kernels {
@@ -60,11 +69,20 @@ cube_regions_sum(const RegionsArgs<T>& a)
             cuda::cube_regions_sum_kernel<T>, a);
 }
 
+template<typename T> void
+cube_means(const MeansArgs<T>& a)
+{
+    cuda::launch("cube_means", 1LL * a.size[0] * a.size[1] * a.size[2],
+            cuda::cube_means_kernel<T>, a);
+}
+
 template void cube_downscale(const DownscaleArgs<float>&);
 template void cube_downscale(const DownscaleArgs<double>&);
 template void cube_convolve_z(const ConvolveArgs<float>&, float*);
 template void cube_convolve_z(const ConvolveArgs<double>&, double*);
 template void cube_regions_sum(const RegionsArgs<float>&);
 template void cube_regions_sum(const RegionsArgs<double>&);
+template void cube_means(const MeansArgs<float>&);
+template void cube_means(const MeansArgs<double>&);
 
 } // namespace gbkfit::kernels

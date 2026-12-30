@@ -71,6 +71,32 @@ cube_convolve_z_row(int y, int z, const ConvolveArgs<T>& a)
     }
 }
 
+// The pixel (x, y) of those of dst in the channel z (see MeansArgs)
+template<typename T> constexpr void
+cube_means(int x, int y, int z, const MeansArgs<T>& a)
+{
+    const int pixel = index_2d_to_1d(x, y, a.size[0]);
+    const T* x_weights = a.x_weights + x * a.src_size[0];
+    const T* y_weights = a.y_weights + y * a.src_size[1];
+    T sum = a.before[index_3d_to_1d(x, y, z, a.size[0], a.size[1])];
+    for (int j = 0; j < a.src_size[1]; ++j)
+    {
+        // (most rows are of other pixels)
+        if (y_weights[j] == 0)
+            continue;
+        const T* row = a.src
+                + index_3d_to_1d(0, j, z, a.src_size[0], a.src_size[1]);
+        T row_sum = 0;
+        for (int i = 0; i < a.src_size[0]; ++i)
+            row_sum += x_weights[i] * row[i];
+        sum += y_weights[j] * row_sum;
+    }
+    T& value = a.dst[index_3d_to_1d(
+            a.corner[0] + x, a.corner[1] + y, z, a.dst_size[0],
+            a.dst_size[1])];
+    value = (1 - a.share[pixel]) * value + a.share[pixel] * sum;
+}
+
 // The sum of the region r in the channel z (see RegionsArgs)
 template<typename T> constexpr void
 cube_regions_sum(int r, int z, const RegionsArgs<T>& a)

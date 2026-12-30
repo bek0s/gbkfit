@@ -573,18 +573,16 @@ class TransferPlan:
         """
         Write the fields of the emitter of the given key (the index of
         its galaxy and its own) on the grid (the whole grid of a layer,
-        or a slab of a volume), at a point of its pixels
-        (see ComponentPlans.grid_at), whose weight multiplies the light,
-        with its values and state (if any) in those of its galaxy; with
-        extras, its extra outputs go to the item of its galaxy, by its
-        index.
+        or a slab of a volume), at a point of its pixels, whose weight
+        multiplies the light, with its values and state (if any) in
+        those of its galaxy; with extras, its extra outputs go to the
+        item of its galaxy, by its index.
         """
         m, i = key
         extra = {} if extras is not None else None
         fields = _view(self._fields[key], self._layouts[key].shape(grid))
         self._plan(key).evaluate_fields(
-            values[m][i], self._plans[m].grid_at(i, grid, point), fields,
-            extra, states[m].get(i))
+            values[m][i], grid, fields, extra, states[m].get(i), point)
         if point.weight != 1:
             # Not through the flux of the lines, which their opacity has
             # too

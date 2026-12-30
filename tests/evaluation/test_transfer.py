@@ -33,7 +33,7 @@ def disk(kind='smooth', thick=True):
     The configuration of a disk of gas, thick or thin, smooth or of
     clouds.
     """
-    density = dict(rptraits=dict(type='exponential'))
+    density = dict(rptraits=dict(type='gauss'))
     if thick:
         density.update(rhtraits=dict(type='sech2', zmax=8))
     clouds = dict(clouds=CLOUDS) if kind == 'clouds' else {}
@@ -158,8 +158,8 @@ def test_a_point_is_a_layer_at_its_depth(driver):
 KINEMATICS = dict(
     vptraits=dict(type='arctan', direction='tan'), dptraits=dict(type='uniform'))
 THICK = dict(
-    rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=8))
-THIN = dict(rptraits=dict(type='exponential'))
+    rptraits=dict(type='gauss'), rhtraits=dict(type='sech2', zmax=8))
+THIN = dict(rptraits=dict(type='gauss'))
 GAS = dict(
     type='line_thick_disk', name='gas', loose=False, tilted=False,
     rnodes=dict(max=10, sep=1), **THICK, **KINEMATICS)

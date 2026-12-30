@@ -56,6 +56,17 @@ takes the mean of each pixel without any change of the kernels: each
 point is the same evaluation of a shifted grid. It is not adaptive: every
 pixel takes all its points.
 
+**And** (31 December 2026): the light of sharp peaks. The centre of a
+pixel misses a peak that is narrower than the pixel, or counts it for far
+too much: a mock Sersic bulge had a false chi-square of up to 2000, and a
+small blob of a disk could be 99 times too bright. The pixels around such
+peaks are now drawn again, by the same kernels, on a small grid whose
+points crowd together at the peak (`model/components/peaks.py`). Each
+component says where its peaks are and how narrow, so nothing has to
+estimate errors, and the kernels know nothing of it. Edges inside the
+data and velocities that change within a pixel elsewhere are still those
+of the centres: `subpixels` is the remedy there.
+
 **If it comes back** (the likely regime: data at z ~ 1.5, galaxies a few
 pixels across, edges inside the data, high S/N): first show the problem
 in a real fit, by running the same fit to the end with centre, `scale` 2

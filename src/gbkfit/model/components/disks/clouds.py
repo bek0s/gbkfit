@@ -17,6 +17,8 @@ from gbkfit.params import ModelEvaluationError, ParamValues
 from ...geometries import Turn
 from .. import traits
 from .._nodal import tail_edge
+from ..peaks import Peak
+from ..plan import NativeGrid
 from . import _nodal
 from .pressure import PressureSupport
 
@@ -447,6 +449,9 @@ class CloudDiskPlan(_nodal.DiskPlan):
     def samples_points(self) -> bool:
         # Its clouds add their light to the pixels that they are in
         return False
+
+    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
+        return ()
 
     def _pool_flux(self, params: ParamValues) -> np.ndarray:
         """

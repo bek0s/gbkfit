@@ -183,7 +183,7 @@ def test_a_radial_flow_points_away_from_the_centre(driver, evaluate_cases):
     # along the offset on the sky, outwards (audit 2026-10-31 #86)
     component = dict(
         type='line_thin_disk', loose=False, tilted=False,
-        rnodes=list(range(0, 9)), rptraits=dict(type='exponential'),
+        rnodes=list(range(0, 9)), rptraits=dict(type='gauss'),
         vptraits=dict(type='uniform', direction='rad'),
         dptraits=UNIFORM)
     _, extra = evaluate_cases([dict(

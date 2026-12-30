@@ -6,7 +6,7 @@ the density polar traits), and what several kinds share.
 import abc
 import dataclasses
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -21,6 +21,7 @@ from .options import (
 
 __all__ = [
     'Amplitude',
+    'Cores',
     'DHTrait',
     'DPTrait',
     'GalaxyInput',
@@ -262,6 +263,24 @@ class Trait(TypedSerializable, abc.ABC):
         return None
 
 
+class Cores(NamedTuple):
+    """
+    The peaks of a polar trait (see PTrait.cores).
+
+    Attributes
+    ----------
+    r, theta : numpy.ndarray
+        The radius (arcsec) and the azimuth (degrees) of each.
+    width : numpy.ndarray
+        The distance from each over which the trait changes by a factor
+        exp(PEAK_CHANGE) (arcsec, see peaks.Peak; the smaller one of an
+        ellipse).
+    """
+    r: np.ndarray
+    theta: np.ndarray
+    width: np.ndarray
+
+
 class PTrait(Trait, abc.ABC):
     """
     A polar trait: a function of the radius and the azimuth on the
@@ -288,6 +307,16 @@ class PTrait(Trait, abc.ABC):
         """
         blobs = self._option(Blobs)
         return None if blobs is None else blobs.azimuthal_edges(r, params)
+
+    def cores(self, params: dict[str, np.ndarray]) -> Cores | None:
+        """
+        Return where the trait peaks, at the values of its parameters
+        (the node-wise ones at the subnodes): of a component whose
+        density it is, the pixels there can be too large to sample it at
+        their centres (see NativePlan.peaks). None if it has no peak of
+        its own, as here (e.g. it is node-wise).
+        """
+        return None
 
 
 class HTrait(Trait, abc.ABC):

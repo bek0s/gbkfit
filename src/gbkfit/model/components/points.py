@@ -18,7 +18,9 @@ from ._host import grid_pixels, line_spectra, line_window, optical_depths
 from ._maps import host_maps
 from .base import Component, ComponentPart, FrameParams, dump_name
 from .lines import Band, Line
-from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
+from .plan import (
+    PIXEL_CENTRE, ComponentPlan, FieldsLayout, NativeGrid, PixelPoint,
+    SceneTarget)
 from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
 from .stage import ComponentState
 from .tracers import LightSetup
@@ -223,7 +225,8 @@ class PointPlan(ComponentPlan):
             grid: NativeGrid,
             fields: DeviceArray,
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         # A layer at its depth: at the pixels around it, its share of
         # its light, its velocity and dispersion (none in a band), and
@@ -254,7 +257,7 @@ class PointPlan(ComponentPlan):
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
             state: ComponentState | None,
-            weight: float = 1.0
+            point: PixelPoint = PIXEL_CENTRE
     ) -> None:
         driver = self._driver
         image = outputs.get('image')
@@ -292,14 +295,14 @@ class PointPlan(ComponentPlan):
                     flux *= transmission[0]
                 pixel = image.reshape(-1, *image.shape[-2:])[0, y, x:x + 1]
                 driver.math_add(pixel, self._dtype.type(
-                    weight * brightness * share * flux), out=pixel)
+                    point.weight * brightness * share * flux), out=pixel)
             if scube is not None:
                 if transmission is not None:
                     values = brightness * self._spectrum(
                         params, grid, transmission)
                 spectrum = scube[:, y, x]
                 driver.math_add(spectrum, driver.mem_copy_h2d(
-                    (weight * share * values).astype(self._dtype)),
+                    (point.weight * share * values).astype(self._dtype)),
                     out=spectrum)
         if maps is not None:
             maps.collect(driver, self._dtype, outputs, out_extra)

@@ -25,6 +25,7 @@ from ...mass.spherical import (
 from ...mass.profiles import (
     ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
 from ...mass.shapes import ShapeFlattened, SpheroidShape
+from ..peaks import PEAK_CHANGE
 from ._light import NodewiseLight, SpheroidLight, TermsLight
 
 
@@ -136,6 +137,18 @@ class LightProfile(TypedSerializable, abc.ABC):
         in the unit of the light), the scale and the projected axis
         ratio q' of each, q'^2 = cos^2(incl) + q^2 sin^2(incl), of the
         function exp(-c u^p) (without the table).
+        """
+
+    @abc.abstractmethod
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        """
+        Return the distance from its centre, along its short axis, over
+        which its light changes by a factor exp(PEAK_CHANGE) (arcsec;
+        see peaks.Peak): that of its projection at the inclination incl
+        (degrees; see projected_terms), or of its density (None; see
+        terms), 0 if that can be infinite at the centre.
         """
 
     @abc.abstractmethod
@@ -326,6 +339,15 @@ class LightSersic(LightProfile):
             return _checked_terms(np.array([[
                 params['ie'] * np.exp(b) / qp, params['re'], qp]]))
 
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        if incl is None:
+            return 0.0
+        n = float(params['n'])
+        return float(params['re'] * (PEAK_CHANGE / sersic_b(n)) ** n
+                     * min(projected_ratio(q, incl), 1))
+
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         tables = sersic_tables(float(params['n']))
         scale = max(1.0, q) * np.float64(params['re'])
@@ -471,6 +493,18 @@ class LightMGE(LightProfile):
             return _checked_terms(
                 np.stack((i0 / qp, sigma, qp), axis=-1))
 
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        # That of its narrowest Gaussian with light
+        ratio = np.asarray(params['q'], dtype=float)
+        if incl is not None:
+            ratio = projected_ratio(ratio, incl)
+        widths = np.asarray(params['sigma']) * np.sqrt(2 * PEAK_CHANGE) \
+            * np.minimum(ratio, 1)
+        return float(np.min(
+            widths, where=np.asarray(params['i0']) != 0, initial=np.inf))
+
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         # The share of the light of a 3d Gaussian beyond x dispersions,
         # 1 - erf(x / sqrt(2)) + sqrt(2 / pi) x exp(-x^2 / 2), of each
@@ -593,6 +627,20 @@ class LightNodewise(LightProfile):
         qp = projected_ratio(q, incl)
         with np.errstate(divide='ignore', invalid='ignore'):
             return _checked_terms(np.array([[1 / qp, 1.0, qp]]))
+
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        if incl is None:
+            return 0.0
+        # By the change of its brightness to its second node
+        first, second = np.abs(np.append(params['i'], 0.0)[:2])
+        with np.errstate(divide='ignore', invalid='ignore'):
+            change = np.abs(np.log(first / second))
+        if not change > 0:
+            return np.inf
+        return float(self._placed_radii()[1] * PEAK_CHANGE / change
+                     * min(projected_ratio(q, incl), 1))
 
     def pieces(self, params: ParamValues) -> np.ndarray:
         sigma = self._sigma(params)

@@ -85,8 +85,9 @@ class GalaxyLight:
         Each voxel holds the light that it adds to its line of sight. A
         cube that holds the whole galaxy adds up to the image along its
         depth. The light of a smooth component is that on the line of
-        sight through the centre of the pixel. Neither dust nor
-        self-absorption dims the light.
+        sight through the centre of the pixel, or the mean of the pixel
+        around a peak that is narrower than that (e.g. the centre of a
+        bulge). Neither dust nor self-absorption dims the light.
 
         The light of a thin disk is in the voxel where the plane of the
         disk crosses the line of sight. A thin disk seen edge-on has no

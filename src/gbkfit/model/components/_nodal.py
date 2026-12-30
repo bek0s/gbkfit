@@ -26,7 +26,7 @@ from ._native import ParamBuffer
 from .base import FrameParams
 from . import traits
 from .traits import (
-    DPT_DIRECTION_DEFAULT, Amplitude, DPTrait, GalaxyInput, HTrait,
+    DPT_DIRECTION_DEFAULT, Amplitude, Cores, DPTrait, GalaxyInput, HTrait,
     HeightInput, ImageInput, RPTrait, RotationFactorsInput, RotationInput,
     SAMPLING_TAIL, Trait, VPTrait, WaveInput, trait_desc)
 
@@ -823,6 +823,17 @@ class Nodal(abc.ABC):
         the node-wise ones at the subnodes, as it is evaluated.
         """
         return self._traits.values(kind, params)
+
+    def cores(self, params: ParamValues) -> Cores | None:
+        """
+        Return where its density traits peak, at the values of its
+        parameters (see PTrait.cores); None if none does.
+        """
+        cores = [
+            trait.cores(values) for trait, values in zip(
+                self.traits('rpt'), self.trait_values('rpt', params))]
+        cores = [core for core in cores if core is not None]
+        return Cores(*map(np.concatenate, zip(*cores))) if cores else None
 
     def shared(self, kind: str) -> bool:
         """

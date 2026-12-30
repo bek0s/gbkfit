@@ -15,8 +15,8 @@
   }
  ],
  "objective": {
-  "chi2": 8024.3176977538715,
-  "log_likelihood": -4012.1588488769357,
+  "chi2": 8024.317697753875,
+  "log_likelihood": -4012.1588488769376,
   "noise_chi2": 0.0,
   "nresiduals": 1024,
   "nindependent": 1024.0,

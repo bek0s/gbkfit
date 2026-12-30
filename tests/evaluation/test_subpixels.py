@@ -14,14 +14,15 @@ from gbkfit.observation import ObservationGroup, observation_parser
 from modelutils import observation_group
 
 
-# Smooth components, dust and components whose light is all in the
+# Smooth components without a narrow peak (whose pixels take their
+# means, see test_peaks), dust and components whose light is all in the
 # pixels that hold it, and their parameters
 KINEMATICS = dict(
     vptraits=dict(type='arctan', direction='tan'),
     dptraits=dict(type='uniform'))
 RINGS = dict(loose=False, tilted=False, rnodes=dict(max=10, sep=1))
 THIN = dict(
-    type='line_thin_disk', name='gas', rptraits=dict(type='exponential'),
+    type='line_thin_disk', name='gas', rptraits=dict(type='gauss'),
     **RINGS, **KINEMATICS)
 THICK = THIN | dict(
     type='line_thick_disk', rhtraits=dict(type='sech2', zmax=5))
@@ -31,13 +32,13 @@ CONE = dict(
     vptraits=dict(type='uniform', direction='out'),
     dptraits=dict(type='uniform'))
 SPHEROID = dict(
-    type='line_spheroid', name='gas', rmax=8, profile=dict(type='sersic'),
-    shape=dict(type='flattened'),
+    type='line_spheroid', name='gas', rmax=8,
+    profile=dict(type='mge', ngauss=1),
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
 CLOUDS = THICK | dict(clouds=dict(type='fixed_count', nclouds=20_000))
 DUST = dict(
-    type='dust_thick_disk', name='dust', rptraits=dict(type='exponential'),
+    type='dust_thick_disk', name='dust', rptraits=dict(type='gauss'),
     rhtraits=dict(type='sech2', zmax=5), **RINGS)
 POINT = dict(
     type='line_point', name='nucleus', kinematics=dict(type='gauss'))
@@ -48,8 +49,8 @@ GEOMETRY = dict(xpos=0.3, ypos=-0.6, posa=30, incl=60)
 PROPERTIES = {f'gas_{k}': v for k, v in GEOMETRY.items()} | {
     f'dust_{k}': v for k, v in GEOMETRY.items()} | dict(
     gas_vsys=0, gas_rpt_a=1, gas_rpt_s=2.5, gas_rht_s=0.4, gas_vpt_rt=2,
-    gas_vpt_vt=150, gas_vpt_vo=150, gas_dpt_a=20, gas_wall=30, gas_ie=1,
-    gas_re=3, gas_n=1.5, gas_q=0.6, gas_op_a=0.02, dust_rpt_a=0.5,
+    gas_vpt_vt=150, gas_vpt_vo=150, gas_dpt_a=20, gas_wall=30, gas_i0=[1],
+    gas_sigma=[3], gas_q=[0.6], gas_op_a=0.02, dust_rpt_a=0.5,
     dust_rpt_s=3, dust_rht_s=0.3, nucleus_xpos=0.3, nucleus_ypos=-0.6,
     nucleus_flux=5, nucleus_vsys=30, nucleus_disp=25)
 

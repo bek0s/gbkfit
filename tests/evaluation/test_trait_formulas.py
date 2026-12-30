@@ -109,10 +109,13 @@ ROTATION = {
 }
 
 # Each radial density: its trait, its parameters (rpt_*) and its formula
+# (so wide that its pixels have the light at their centres, see
+# test_peaks)
 DENSITY = {
-    'exponential': (dict(a=2, s=5), lambda r: 2 * np.exp(-r / 5)),
+    'exponential': (dict(a=2, s=15), lambda r: 2 * np.exp(-r / 15)),
     'gauss': (dict(a=2, s=6), lambda r: 2 * np.exp(-r ** 2 / (2 * 6 ** 2))),
-    'ggauss': (dict(a=2, s=5, b=0.7), lambda r: 2 * np.exp(-(r / 5) ** 0.7)),
+    'ggauss': (dict(a=2, s=60, b=0.7),
+               lambda r: 2 * np.exp(-(r / 60) ** 0.7)),
     'lorentz': (dict(a=2, s=5), lambda r: 2 * 5 ** 2 / (r ** 2 + 5 ** 2)),
     'moffat': (dict(a=2, s=5, b=2.5),
                lambda r: 2 * (1 + (r / 5) ** 2) ** -2.5),
@@ -124,7 +127,7 @@ DENSITY = {
 def test_rotation_curves_are_their_formulas(driver, evaluate_cases, trait):
     params, formula = ROTATION[trait]
     _, velocity, radius, cos_theta = maps(
-        driver, evaluate_cases, dict(type='exponential'),
+        driver, evaluate_cases, dict(type='gauss'),
         dict(type=trait, direction='tan'),
         dict(rpt_a=1, rpt_s=8, dpt_a=10)
         | {f'vpt_{name}': value for name, value in params.items()})

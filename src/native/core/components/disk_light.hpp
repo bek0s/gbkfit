@@ -175,9 +175,8 @@ gmodel_smdisk_evaluate_ring(
     const DiskPoint<T> p = gmodel_smdisk_point<RareTerms, RingSearch>(
             a, true, xn, yn, zn, rnidx, rn);
     T pz = 0;
-    if (g.spat_step[2] != 0) {
-        pz = (p.y * std::sin(p.incl) - g.spat_zero[2]) / g.spat_step[2];
-    }
+    if (g.spat_step[2] != 0)
+        pz = gmodel_depth_to_plane(T(p.y * std::sin(p.incl)), g);
     if (!gmodel_selected(
             a.spt, p.rnidx, a.rnodes, a.nrnodes, p.xt, p.yt, p.rn, p.theta))
         return;
