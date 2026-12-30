@@ -74,7 +74,7 @@ def test_the_device_of_the_pictures_is_one_of_the_machine(
     host = dict(pictures=dict(type='host'))
     assert update(**host) == host | dict(theme='clay')
     monkeypatch.setattr(devices, 'find_cards', lambda: [devices.Device(
-        name='A card', memory=None,
+        name='A card', memory=None, is_default=True,
         driver=CardDriver(type='cuda', device=0))])
     card = dict(pictures=dict(type='cuda', device=0))
     assert update(**card) == card | dict(theme='clay')

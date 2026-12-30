@@ -8,7 +8,7 @@ import logging
 from collections.abc import Callable
 
 from gbkfit.driver import Driver, DriverCuda, DriverHost
-from gbkfit_server.model import CardDriver, DeviceDriver
+from gbkfit_server.model import DEFAULT_CARD, CardDriver, DeviceDriver
 from gbkfit_server.workspace.workspace import Workspace
 
 from .kept import KeptModels, LoadedModel
@@ -62,7 +62,7 @@ class RenderContext:
         self.workspace = workspace
         self.tell = tell
         self._models = models
-        used = driver or CardDriver(type='cuda', device=0)
+        used = driver or DEFAULT_CARD
         self._card = used.device if isinstance(used, CardDriver) else None
         models.be_on(self._card)
         self._used: Driver | None = None

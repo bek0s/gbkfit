@@ -15,6 +15,7 @@ from pydantic_core import CoreSchema, core_schema
 
 
 __all__ = [
+    'DEFAULT_CARD',
     'CardDriver',
     'DeviceDriver',
     'Model',
@@ -113,6 +114,11 @@ class CardDriver(Model):
     type: Literal['cuda']
     device: int
     """The number of the card, as CUDA counts them."""
+
+
+# The card that draws the previews, unless the user prefers another
+# device. Without this card, the processor draws them.
+DEFAULT_CARD = CardDriver(type='cuda', device=0)
 
 
 # The driver of a device of the machine, with the same options as in the

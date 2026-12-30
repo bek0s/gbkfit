@@ -43,9 +43,10 @@ def test_the_server_says_which_it_is_and_which_folder_it_serves(
 
 
 def test_the_devices_of_the_machine_are_listed(client):
-    first = client.get('/api/v1/devices').json()[0]
+    first, *cards = client.get('/api/v1/devices').json()
     assert first == dict(
-        name='Processor', driver=dict(type='host'), memory=None)
+        name='Processor', driver=dict(type='host'), memory=None,
+        is_default=not cards)
 
 
 def test_an_answer_without_content_is_of_no_type(client):

@@ -13,6 +13,7 @@ from gbkfit.config import missing_modules
 from gbkfit.driver import DriverCuda
 from gbkfit_server.errors import Invalid
 from gbkfit_server.model import (
+    DEFAULT_CARD,
     CardDriver,
     DeviceDriver,
     Model,
@@ -45,6 +46,11 @@ class Device(Model):
     """The section 'driver' of a setup that runs on it."""
     memory: Memory | None
     """null: it is the processor."""
+    is_default: bool
+    """
+    Whether this device draws the previews of a user who has not chosen
+    a device (see the preference `pictures`).
+    """
 
 
 def find_devices() -> tuple[Device, ...]:
@@ -53,9 +59,11 @@ def find_devices() -> tuple[Device, ...]:
     cards, as CUDA numbers them, if the library is built for them and
     CuPy is installed.
     """
+    cards = find_cards()
     processor = Device(
-        name='Processor', driver=ProcessorDriver(type='host'), memory=None)
-    return processor, *find_cards()
+        name='Processor', driver=ProcessorDriver(type='host'), memory=None,
+        is_default=not any(card.is_default for card in cards))
+    return processor, *cards
 
 
 def check_device(driver: DeviceDriver, path: OptionPath) -> None:
@@ -99,9 +107,10 @@ def find_cards() -> list[Device]:
     cards = []
     for number in range(count):
         about = runtime.getDeviceProperties(number)
+        driver = CardDriver(type='cuda', device=number)
         cards.append(Device(
-            name=about['name'].decode(),
-            driver=CardDriver(type='cuda', device=number),
+            name=about['name'].decode(), driver=driver,
+            is_default=driver == DEFAULT_CARD,
             memory=Memory(
                 total=about['totalGlobalMem'], free=free.get(_bus(about)))))
     return cards

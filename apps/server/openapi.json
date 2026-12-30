@@ -4804,13 +4804,19 @@
               }
             ],
             "description": "null: it is the processor."
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Whether this device draws the previews of a user who has not chosen\na device (see the preference `pictures`)."
           }
         },
         "type": "object",
         "required": [
           "name",
           "driver",
-          "memory"
+          "memory",
+          "is_default"
         ],
         "title": "Device",
         "description": "A device of the machine of the server that evaluates models."
