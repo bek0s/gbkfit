@@ -22,6 +22,7 @@ import {
   TimeCell,
   timeOf,
   useReportRow,
+  useRowDescribed,
   type Column,
   type RowValues,
   type TableRow,
@@ -34,7 +35,13 @@ const COLUMNS: Column[] = [
   { key: 'pieces', title: 'Pieces', by: 'pieces' },
   { key: 'redshift', title: 'Redshift', by: 'redshift', numeric: true },
   { key: 'source', title: 'Source redshift', by: 'the redshift of the source', numeric: true },
-  { key: 'parameters', title: 'Parameters', by: 'the number of parameters', numeric: true },
+  {
+    key: 'parameters',
+    title: 'Parameters',
+    by: 'the number of parameters',
+    numeric: true,
+    isDescribed: true,
+  },
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
@@ -70,11 +77,15 @@ function LensRow({
   defs,
   modified,
   focus,
+  isSortedByDescribed,
   onValues,
 }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
   const piece = usePiece(project, 'lenses', name);
   const options = piece.data?.content;
-  const described = useLensDescription(options ? { project, content: options } : null);
+  const { ref, isDescribed } = useRowDescribed({ isSortedByDescribed });
+  const described = useLensDescription(
+    options && isDescribed ? { project, content: options } : null,
+  );
   const params = described.isCurrent ? described.data?.parameters : undefined;
   const problems = problemsOf(piece, described);
   const none = <NoValue reading={piece.isPending} />;
@@ -99,7 +110,14 @@ function LensRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow project={project} folder="lenses" name={name} focus={focus} problems={problems}>
+    <BlockRow
+      ref={ref}
+      project={project}
+      folder="lenses"
+      name={name}
+      focus={focus}
+      problems={problems}
+    >
       <td title={pieces.map((p) => pieceName(p)).join('\n') || undefined}>{kindsText ?? none}</td>
       <NumberCell>{redshift ?? none}</NumberCell>
       <NumberCell>{source ?? none}</NumberCell>

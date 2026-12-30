@@ -28,6 +28,7 @@ import {
   TimeCell,
   timeOf,
   useReportRow,
+  useRowDescribed,
   type Column,
   type RowValues,
   type TableRow,
@@ -46,9 +47,15 @@ const COLUMNS: Column[] = [
   { key: 'components', title: 'Components', by: 'components' },
   { key: 'light', title: 'Light', by: 'light' },
   { key: 'mass', title: 'Mass', by: 'the number of parts of the mass' },
-  { key: 'distance', title: 'Distance', by: 'distance', numeric: true },
+  { key: 'distance', title: 'Distance', by: 'distance', numeric: true, isDescribed: true },
   { key: 'redshift', title: 'Redshift', by: 'redshift', numeric: true },
-  { key: 'parameters', title: 'Parameters', by: 'the number of parameters', numeric: true },
+  {
+    key: 'parameters',
+    title: 'Parameters',
+    by: 'the number of parameters',
+    numeric: true,
+    isDescribed: true,
+  },
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
@@ -89,6 +96,7 @@ function GalaxyRow({
   defs,
   modified,
   focus,
+  isSortedByDescribed,
   onValues,
 }: {
   project: string;
@@ -100,7 +108,10 @@ function GalaxyRow({
   const types = useLibrary().data?.component_types;
   const options = piece.data?.content;
   const properties = piece.data?.values ?? {};
-  const described = useGalaxyDescription(options ? { project, content: options } : null);
+  const { ref, isDescribed } = useRowDescribed({ isSortedByDescribed });
+  const described = useGalaxyDescription(
+    options && isDescribed ? { project, content: options } : null,
+  );
   const params = described.isCurrent ? described.data?.parameters : undefined;
   const problems = problemsOf(piece, described);
   const none = <NoValue reading={piece.isPending} />;
@@ -139,7 +150,14 @@ function GalaxyRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow project={project} folder="galaxies" name={name} focus={focus} problems={problems}>
+    <BlockRow
+      ref={ref}
+      project={project}
+      folder="galaxies"
+      name={name}
+      focus={focus}
+      problems={problems}
+    >
       <td>
         {components.length > 0 ? (
           <span className={styles.parts}>

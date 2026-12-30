@@ -10,7 +10,7 @@
 // noise). A sign after a name says the worst of its problems, as the
 // library finds them (of an observation, alone), all of them on hover. A
 // click on the head of a column sorts by it, as the page remembers.
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode, type Ref } from 'react';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { noiseOf } from '@/entities/observation/noiseText';
@@ -30,6 +30,7 @@ import {
   TimeCell,
   timeOf,
   useReportRow,
+  useRowDescribed,
   type Column,
   type RowValues,
   type TableRow,
@@ -63,8 +64,8 @@ const OBSERVATION_COLUMNS: Column[] = [
   { key: 'kind', title: 'Kind', by: 'kind' },
   { key: 'pixels', title: 'Pixels', by: 'the number of pixels', numeric: true },
   { key: 'channels', title: 'Channels', by: 'the number of channels', numeric: true },
-  { key: 'psf', title: 'PSF', by: 'the FWHM of the PSF' },
-  { key: 'lsf', title: 'LSF', by: 'the FWHM of the LSF' },
+  { key: 'psf', title: 'PSF', by: 'the FWHM of the PSF', isDescribed: true },
+  { key: 'lsf', title: 'LSF', by: 'the FWHM of the LSF', isDescribed: true },
   { key: 'noise', title: 'Noise', by: 'the noise added to mock data' },
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
@@ -72,16 +73,16 @@ const OBSERVATION_COLUMNS: Column[] = [
 // The columns of the shared parts of each kind: their size is the FWHM of
 // a PSF or an LSF, the level of a noise
 const PART_COLUMNS: Record<Exclude<Folder, 'observations'>, Column[]> = {
-  psfs: partColumns('PSF', 'Size', 'the FWHM of the PSF'),
-  lsfs: partColumns('LSF', 'Width', 'the FWHM of the LSF'),
-  noise: partColumns('Noise', 'Level', 'the level of the noise'),
+  psfs: partColumns('PSF', { title: 'Size', by: 'the FWHM of the PSF', isDescribed: true }),
+  lsfs: partColumns('LSF', { title: 'Width', by: 'the FWHM of the LSF', isDescribed: true }),
+  noise: partColumns('Noise', { title: 'Level', by: 'the level of the noise' }),
 };
 
-function partColumns(title: string, size: string, by: string): Column[] {
+function partColumns(title: string, size: Omit<Column, 'key'>): Column[] {
   return [
     { key: 'name', title, by: 'name' },
     { key: 'kind', title: 'Kind', by: 'kind' },
-    { key: 'size', title: size, by, numeric: true },
+    { key: 'size', numeric: true, ...size },
     { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
   ];
 }
@@ -158,6 +159,7 @@ function ObservationRow({
   defs,
   modified,
   focus,
+  isSortedByDescribed,
   onValues,
 }: {
   project: string;
@@ -183,7 +185,10 @@ function ObservationRow({
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   const noiseOptions = isObject(options?.noise) ? options.noise : noisePiece;
-  const described = useObservationDescription(options ? { project, content: options } : null);
+  const { ref, isDescribed } = useRowDescribed({ isSortedByDescribed });
+  const described = useObservationDescription(
+    options && isDescribed ? { project, content: options } : null,
+  );
   const psf = psfSize(described.data?.psf);
   const lsf = lsfSize(described.data?.lsf);
 
@@ -231,7 +236,14 @@ function ObservationRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow project={project} folder="observations" name={name} focus={focus} problems={problems}>
+    <BlockRow
+      ref={ref}
+      project={project}
+      folder="observations"
+      name={name}
+      focus={focus}
+      problems={problems}
+    >
       <td>{kindTitle ?? none}</td>
       <NumberCell>{pixels?.join(' × ') ?? unsized('size')}</NumberCell>
       <NumberCell>{channels ?? unsized('spectral')}</NumberCell>
@@ -315,12 +327,14 @@ interface PartRowProps extends TableRow {
 function PsfRow(props: PartRowProps) {
   const piece = usePiece(props.project, 'psfs', props.name);
   const options = piece.data?.content;
+  const { ref, isDescribed } = useRowDescribed(props);
   const described = usePsfDescription(
-    options ? { project: props.project, content: options } : null,
+    options && isDescribed ? { project: props.project, content: options } : null,
   );
   return (
     <PartRow
       {...props}
+      ref={ref}
       folder="psfs"
       family="psf"
       piece={piece}
@@ -335,12 +349,14 @@ function PsfRow(props: PartRowProps) {
 function LsfRow(props: PartRowProps) {
   const piece = usePiece(props.project, 'lsfs', props.name);
   const options = piece.data?.content;
+  const { ref, isDescribed } = useRowDescribed(props);
   const described = useLsfDescription(
-    options ? { project: props.project, content: options } : null,
+    options && isDescribed ? { project: props.project, content: options } : null,
   );
   return (
     <PartRow
       {...props}
+      ref={ref}
       folder="lsfs"
       family="lsf"
       piece={piece}
@@ -353,12 +369,14 @@ function LsfRow(props: PartRowProps) {
 function NoiseRow(props: PartRowProps) {
   const piece = usePiece(props.project, 'noise', props.name);
   const options = piece.data?.content;
+  const { ref, isDescribed } = useRowDescribed(props);
   const described = useNoiseDescription(
-    options ? { project: props.project, content: options } : null,
+    options && isDescribed ? { project: props.project, content: options } : null,
   );
   return (
     <PartRow
       {...props}
+      ref={ref}
       folder="noise"
       family="noise"
       piece={piece}
@@ -379,10 +397,12 @@ function PartRow({
   modified,
   focus,
   onValues,
+  ref,
   piece,
   described,
   size,
 }: {
+  ref: Ref<HTMLTableRowElement>;
   folder: Exclude<Folder, 'observations'>;
   family: 'psf' | 'lsf' | 'noise';
   piece: ReturnType<typeof usePiece>;
@@ -401,6 +421,7 @@ function PartRow({
   useReportRow(name, row, onValues);
   return (
     <BlockRow
+      ref={ref}
       project={project}
       folder={folder}
       name={name}

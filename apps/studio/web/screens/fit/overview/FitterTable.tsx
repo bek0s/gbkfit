@@ -15,6 +15,7 @@ import {
   TimeCell,
   timeOf,
   useReportRow,
+  useRowDescribed,
   type Column,
   type RowValues,
   type TableRow,
@@ -61,6 +62,7 @@ function FitterRow({
   kindOf,
   modified,
   focus,
+  isSortedByDescribed,
   onValues,
 }: {
   project: string;
@@ -71,7 +73,10 @@ function FitterRow({
 } & TableRow) {
   const piece = usePiece(project, 'fitters', name);
   const options = piece.data?.content;
-  const described = useFitterDescription(options ? { project, content: options } : null);
+  const { ref, isDescribed } = useRowDescribed({ isSortedByDescribed });
+  const described = useFitterDescription(
+    options && isDescribed ? { project, content: options } : null,
+  );
   const problems = problemsOf(piece, described);
   const uses =
     useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
@@ -87,7 +92,14 @@ function FitterRow({
   useReportRow(name, row, onValues);
   const none = <NoValue reading={piece.isPending} />;
   return (
-    <BlockRow project={project} folder="fitters" name={name} focus={focus} problems={problems}>
+    <BlockRow
+      ref={ref}
+      project={project}
+      folder="fitters"
+      name={name}
+      focus={focus}
+      problems={problems}
+    >
       <td>{typeTitle ?? none}</td>
       <td>{kind ?? none}</td>
       <td>{given ? <Cut max={OPTIONS_CAP} title={given} /> : none}</td>

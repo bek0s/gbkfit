@@ -4,7 +4,7 @@
 // BlockRow); and the values each row reports, by column, that the table
 // sorts by (see useReportRow): a row reads its block itself, so the table
 // knows them only as each row tells it.
-import { useMergedRef } from '@mantine/hooks';
+import { useInViewport, useMergedRef } from '@mantine/hooks';
 import {
   Fragment,
   useCallback,
@@ -20,6 +20,7 @@ import { go } from '@/entities/location/place';
 import { inSentence, when } from '@/shared/lib/format';
 import { failureOf, placeText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
+import { useFirst } from '@/shared/lib/useFirst';
 import { LinkIcon } from '@/shared/ui/icons/icons';
 import { useItemMenu } from '@/shared/ui/overlay/itemMenu';
 import { Empty } from '@/shared/ui/state/Empty';
@@ -36,14 +37,16 @@ import styles from './BlockTable.module.css';
 
 // A column: the key of the value of a row that sorts by it, its title,
 // what it sorts by (e.g. 'the area of the beam'), whether its values are
-// numbers (set to the right), and whether it sorts down first (e.g. the
-// latest first)
+// numbers (set to the right), whether it sorts down first (e.g. the
+// latest first), and whether they are what the library says of the block
+// (see useRowDescribed)
 export interface Column {
   key: string;
   title: string;
   by: string;
   numeric?: boolean;
   downFirst?: boolean;
+  isDescribed?: boolean;
 }
 
 // The values of a row, by the key of each column
@@ -53,11 +56,13 @@ export type RowValues = Record<string, SortValue>;
 const NAME_CAP = 28;
 
 // What a table gives each of its rows: the name of its block, how the
-// keyboard reaches it (see useRowFocus), and what it tells its values to
-// (see useReportRow)
+// keyboard reaches it (see useRowFocus), whether the table is sorted by what
+// the library says of each (see useRowDescribed), and what it tells its
+// values to (see useReportRow)
 export interface TableRow {
   name: string;
   focus: RowFocus;
+  isSortedByDescribed: boolean;
   onValues: (name: string, row: RowValues | null) => void;
 }
 
@@ -80,6 +85,9 @@ export function BlockTable({
   const [values, onValues] = useRowValues();
   const sorted = sortedKeys(names, values, sort);
   const focusOf = useRowFocus(sorted);
+  const isSortedByDescribed = columns.some(
+    ({ key, isDescribed }) => isDescribed && key === sort.column,
+  );
   if (names.length === 0) return <Empty>{none}</Empty>;
   return (
     <ScrolledTable>
@@ -103,11 +111,22 @@ export function BlockTable({
       </thead>
       <tbody>
         {sorted.map((name) => (
-          <Fragment key={name}>{children({ name, focus: focusOf(name), onValues })}</Fragment>
+          <Fragment key={name}>
+            {children({ name, focus: focusOf(name), isSortedByDescribed, onValues })}
+          </Fragment>
         ))}
       </tbody>
     </ScrolledTable>
   );
+}
+
+// Whether a row asks the library what it says of its block, and the ref that
+// tells it: once it has been in view, or as the table is sorted by it, which
+// needs that of every row
+export function useRowDescribed({ isSortedByDescribed }: Pick<TableRow, 'isSortedByDescribed'>) {
+  const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
+  const isSeen = useFirst(inViewport || undefined) ?? false;
+  return { ref, isDescribed: isSeen || isSortedByDescribed };
 }
 
 // The values of the rows of a table, by the name of each, and how a row
