@@ -1,8 +1,8 @@
 // The parts of a fitter that its own screen (see FitterScreen) and the
-// recipe of a fit (see RecipeTab) share: the menu of the fitters of the
-// library, by family (each with what it is), and the options of a fitter
-// of a type, a row each, by the schema of its type (see OptionRows), those
-// seldom set shown as asked.
+// recipe of a fit (see RecipeTab) share: its row, with the menu of the
+// fitters of the library, by family (each with what it is), and the options
+// of a fitter of a type, a row each, by the schema of its type (see
+// OptionRows), those seldom set shown as asked.
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
 import {
@@ -10,6 +10,7 @@ import {
   optionAbout,
   optionTitle,
   propertiesOf,
+  typesOf,
   type Defs,
   type Schema,
   type TypeChoice,
@@ -17,8 +18,10 @@ import {
 import { usePiece } from '@/entities/piece/queries';
 import type { FitterKind } from '@/shared/api/contract';
 import { isObject, withKey, type Options, type Path } from '@/shared/lib/options';
+import { ChoiceBox } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
+import { Row } from '@/shared/ui/sheet/Row';
 import { useOptionsScope } from './context';
 import { OptionRows } from './OptionRow';
 import { readingOf } from './reading';
@@ -89,7 +92,7 @@ export function useFreeOptions(
 // title of each family (in the order of the kinds), each by its title,
 // with what it is; the current one marked. Another type keeps the options
 // of the options given that it has too (see retyped).
-export function fitterTypeEntries(
+function fitterTypeEntries(
   kinds: FitterKind[],
   types: TypeChoice[],
   defs: Defs,
@@ -112,6 +115,47 @@ export function fitterTypeEntries(
     });
   }
   return entries;
+}
+
+// The row of a fitter: which it is, by its name if it is one of the project, or by its type,
+// with the menu of what it can be: the others given, e.g. those of the project, then the
+// types of the library
+export function FitterRow({
+  options,
+  name = null,
+  others = [],
+  onChange,
+}: {
+  // null: there is no fitter
+  options: Options | null;
+  name?: string | null;
+  others?: MenuEntry[];
+  onChange: (options: Options) => void;
+}) {
+  const { defs } = useOptionsScope();
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
+  const types = typesOf(defs, 'fitter');
+  const type = types.find(({ value }) => value === options?.type);
+  // One of the project is not changed here: another type starts anew
+  const own = name === null ? options : null;
+  const isNone = name === null && options === null;
+  return (
+    <Row
+      heading
+      label="Fitter"
+      control={
+        <ChoiceBox
+          label="The fitter"
+          text={name ?? type?.label ?? (isNone ? 'None' : String(options?.type ?? 'Choose'))}
+          title={type?.description}
+          faint={isNone}
+          width={368}
+          searchable
+          entries={[...others, ...fitterTypeEntries(kinds, types, defs, own, onChange)]}
+        />
+      }
+    />
+  );
 }
 
 // The options of the fitters seldom set (which are shown as asked; what

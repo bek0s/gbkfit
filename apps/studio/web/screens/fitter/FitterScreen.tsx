@@ -12,20 +12,17 @@
 import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
-import { typesOf, type Defs, type TypeChoice } from '@/entities/library/schema';
+import { typesOf, type TypeChoice } from '@/entities/library/schema';
 import { useProjectPath } from '@/entities/location/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext } from '@/features/options/context';
-import { FitterOptionRows, fitterTypeEntries } from '@/features/options/fitterOptions';
+import { FitterOptionRows, FitterRow } from '@/features/options/fitterOptions';
 import type { FitterKind } from '@/shared/api/contract';
-import type { Options } from '@/shared/lib/options';
-import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
-import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -59,13 +56,11 @@ export function FitterScreen({ name }: { name: string }) {
             sheet={
               <OptionsContext value={{ defs, blocks: edited.blocks }}>
                 <Sheet label="The fitter">
-                  <TypeRow
-                    options={options}
-                    types={types}
-                    kinds={kinds}
-                    defs={defs}
-                    onChange={edited.set}
-                  />
+                  <SheetBlock id="ft-type">
+                    <ProblemField path={[]} label="The fitter">
+                      <FitterRow options={options} onChange={edited.set} />
+                    </ProblemField>
+                  </SheetBlock>
                   <Section id="ft-options" title="Options">
                     <FitterOptionRows options={options} path={[]} onChange={edited.set} />
                   </Section>
@@ -87,44 +82,6 @@ export function FitterScreen({ name }: { name: string }) {
         )}
       </ScreenFrame>
     </ProblemsProvider>
-  );
-}
-
-// Its type: a menu of the fitters of the library, by family, each with
-// what it is; another keeps the options that it has too
-function TypeRow({
-  options,
-  types,
-  kinds,
-  defs,
-  onChange,
-}: {
-  options: Options;
-  types: TypeChoice[];
-  kinds: FitterKind[];
-  defs: Defs;
-  onChange: (options: Options) => void;
-}) {
-  const current = types.find((t) => t.value === options.type);
-  return (
-    <SheetBlock id="ft-type">
-      <ProblemField path={[]} label="The fitter">
-        <Row
-          heading
-          label="Fitter"
-          control={
-            <ChoiceBox
-              label="Its type"
-              text={current?.label ?? String(options.type ?? 'Choose')}
-              title={current?.description}
-              width={368}
-              searchable
-              entries={fitterTypeEntries(kinds, types, defs, options, onChange)}
-            />
-          }
-        />
-      </ProblemField>
-    </SheetBlock>
   );
 }
 

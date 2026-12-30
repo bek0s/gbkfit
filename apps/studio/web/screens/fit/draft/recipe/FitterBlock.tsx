@@ -1,18 +1,16 @@
-import { useLibrary } from '@/entities/library/queries';
 import { typesOf, type Defs } from '@/entities/library/schema';
 import { openBlock } from '@/entities/location/place';
 import { usePieces } from '@/entities/piece/queries';
 import {
   FitterOptionRows,
+  FitterRow,
   fitterOptionsText,
-  fitterTypeEntries,
   useFitterOptions,
 } from '@/features/options/fitterOptions';
 import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
-import { ChoiceBox } from '@/shared/ui/field/Select';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { Fact, Row, RowActions } from '@/shared/ui/sheet/Row';
+import { Fact, RowActions } from '@/shared/ui/sheet/Row';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useRecipe } from './context';
@@ -28,9 +26,7 @@ export function FitterBlock({ defs }: { defs: Defs }) {
   const shared = blocks.fitters ?? [];
   const sharedPieces = usePieces(project, 'fitters', shared);
   const shown = useFitterOptions(project, fitter);
-  const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
-  const type = types.find(({ value }) => value === shown?.type);
   const set = (next: unknown) => edit((now) => withKey(now, 'fitter', next));
   const textOf = (options: Options) =>
     [
@@ -39,7 +35,7 @@ export function FitterBlock({ defs }: { defs: Defs }) {
     ]
       .filter(Boolean)
       .join(', ');
-  const entries: MenuEntry[] = [
+  const ofProject: MenuEntry[] = [
     ...(shared.length > 0 ? [{ section: 'Of the project' }] : []),
     ...shared.map((name, i) => {
       const options = sharedPieces[i]?.content;
@@ -50,26 +46,11 @@ export function FitterBlock({ defs }: { defs: Defs }) {
         onClick: () => set(name),
       };
     }),
-    ...fitterTypeEntries(kinds, types, defs, own, set),
   ];
   return (
     <SheetBlock>
       <ProblemField path={['fitter']} label="The fitter">
-        <Row
-          heading
-          label="Fitter"
-          control={
-            <ChoiceBox
-              label="The fitter"
-              text={named ?? type?.label ?? (fitter == null ? 'None' : String(own?.type ?? ''))}
-              title={type?.description}
-              faint={fitter == null}
-              width={368}
-              searchable
-              entries={entries}
-            />
-          }
-        />
+        <FitterRow options={shown ?? null} name={named} others={ofProject} onChange={set} />
         {own && <FitterOptionRows options={own} path={['fitter']} onChange={set} />}
       </ProblemField>
       {named && (
