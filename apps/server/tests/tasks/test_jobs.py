@@ -1,4 +1,7 @@
-"""What is at work in the projects, and what it keeps as it is."""
+"""
+A project, a setup or a run cannot be changed while a run or a
+preparation uses it.
+"""
 
 import asyncio
 import pathlib
@@ -30,14 +33,14 @@ A_RUN = StartRun(request_id='run', project='study', setup='disk')
 
 
 def preparation(**options):
-    """The request of a preparation of the project."""
+    """Return the request for a preparation in the project."""
     return PreparationRequest(
         request_id='preparation', project='study',
         task='prep_pixel_brightness', options=options)
 
 
 def said_of(server, path):
-    """What is said to who would change what something is at work in."""
+    """Return the error for a change of something that is in use."""
     with pytest.raises(InUse) as refused, server.jobs.idle(path):
         raise AssertionError("it is idle")
     return str(refused.value)
@@ -48,7 +51,7 @@ def test_what_a_run_is_of_is_kept_while_it_waits(root):
         server = Server(root, HeldExecutor())
         write_fit(pathlib.Path(root, FIRST)).close('interrupted')
         async with server.running():
-            # A new one, and one that is to go on
+            # The first run is new, and the second is resumed
             await server.control.start(A_RUN)
             for path in ('study', SETUP, SECOND):
                 assert said_of(server, path) == (
@@ -132,7 +135,7 @@ def test_nothing_starts_in_a_project_that_moves(root, what):
             with pytest.raises(NotFound):
                 await starting
     asyncio.run(main())
-    # Nor is there anything of it in the old place
+    # Nothing is left at the old path
     assert not pathlib.Path(root, 'study').exists()
     assert gbkfit.outputs.MANIFEST not in [
         path.name for path in pathlib.Path(root, 'moved').rglob('*')]

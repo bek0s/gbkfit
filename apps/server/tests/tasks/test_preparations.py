@@ -1,4 +1,4 @@
-"""When the preparations start, and how they end."""
+"""The start, the order and the end of preparations."""
 
 import asyncio
 import json
@@ -22,14 +22,14 @@ from waiting import until
 
 
 def asked(name):
-    """The request of a preparation, by its name."""
+    """Return the request for a preparation."""
     return PreparationRequest(
         request_id=name, project='study', task='prep_pixel_brightness',
         options={})
 
 
 def states(server):
-    """The states of the preparations, the oldest first."""
+    """Return the states of the preparations, the oldest first."""
     return [one.state for one in server.preparations.all()]
 
 
@@ -47,8 +47,8 @@ def test_they_run_one_at_a_time_beside_a_fit(root):
             [fit] = server.snapshot(()).runs
             assert fit.state == 'starting'
             assert states(server) == ['running', 'queued', 'queued']
-            # One that waits is cancelled at once, and the next starts
-            # as the first ends
+            # A waiting preparation is cancelled at once. The next
+            # starts when the first has ended.
             await server.preparations.stop(two.id)
             assert states(server) == ['running', 'cancelled', 'queued']
             await server.preparations.stop(one.id)
@@ -75,7 +75,8 @@ def test_one_asked_for_twice_runs_once(root):
 
 @pytest.mark.parametrize('closes', [False, True])
 def test_one_that_starts_is_stopped(root, closes):
-    # By the user, or as the server closes, before it has a process
+    # The user or the end of the server stops a preparation that has no
+    # process yet
     async def main():
         server = Server(root, StartingExecutor())
         async with asyncio.timeout(5), server.running():
@@ -110,8 +111,8 @@ def test_one_whose_process_is_killed_says_so(root):
 
 
 def test_a_server_leaves_the_files_of_another_that_runs(root):
-    # Two on one folder of projects: a preparation of the first goes on
-    # as the second starts, and as this ends
+    # Two servers use the same folder of projects. The preparation of
+    # the first goes on while the second starts and ends.
     async def main():
         first = Server(root, HeldExecutor())
         data = pathlib.Path(root, 'study/data')
@@ -123,8 +124,9 @@ def test_a_server_leaves_the_files_of_another_that_runs(root):
                 assert folder.exists()
             assert folder.exists()
         assert not folder.exists()
-        # What one that was killed has left goes; of one on another
-        # machine it is not known
+        # The next server deletes the files that a killed server left.
+        # It leaves the files of a server on another machine, because it
+        # cannot know whether that server still runs.
         for name, change in (
                 ('killed', dict(number=ended_process())),
                 ('elsewhere', dict(machine='elsewhere'))):
