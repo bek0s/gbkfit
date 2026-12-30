@@ -70,9 +70,12 @@ export function GalaxyScreen({ name }: { name: string }) {
   );
   const curves = useLastAnswer(useGalaxyCurves(pictured ?? null));
   const masses = (curves.error ? undefined : curves.data?.mass_scales) ?? [];
-  // The length of an arcsec at the galaxy. The curves have it at the values of the
-  // parameters. Until they are drawn, the options alone give it.
-  const kpcPerArcsec = curves.data?.kpc_per_arcsec ?? draft.kpcPerArcsec;
+  // The length of an arcsec at the galaxy. The curves have it at the values of the parameters.
+  // Until they are drawn, the options alone give it. The curves can be those of an earlier galaxy,
+  // which had a distance that was removed since.
+  const kpcPerArcsec = options?.distance
+    ? (curves.data?.kpc_per_arcsec ?? draft.kpcPerArcsec)
+    : null;
   const names = components.map((c, i) => componentName(c, i));
   const open = useOpenParts('galaxy', name, names[0]);
 
