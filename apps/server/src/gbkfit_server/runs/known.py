@@ -323,9 +323,10 @@ class KnownRuns:
         for one in self._repeated:
             await one.__aexit__(*error)
 
-    async def of(self, project: str) -> Runs:
+    async def follow(self, project: str) -> Runs:
         """
-        Return the runs of a project, which are followed from then on.
+        Return the runs of a project, and follow them from then on,
+        until the server ends.
 
         Raises
         ------
@@ -339,7 +340,7 @@ class KnownRuns:
             await self._look(project)
         # Nothing is awaited since: they are as the events told them
         return Runs(order=self._events.order, runs=tuple(
-            known.told for known in self._of(project)
+            known.told for known in self._runs_of(project)
             if known.told is not None))
 
     def going_and_ended(self) -> tuple[Run, ...]:
@@ -426,7 +427,7 @@ class KnownRuns:
             and launch.texts is not None
         return launch if is_new else None
 
-    def _of(self, project: str) -> list[KnownRun]:
+    def _runs_of(self, project: str) -> list[KnownRun]:
         """Return the runs of a project, by setup and number."""
         return sorted(
             (known for known in self._runs.values()
@@ -480,12 +481,12 @@ class KnownRuns:
             read = await asyncio.to_thread(self._read_project, project)
         except NotFound:
             self._projects.discard(project)
-            for known in self._of(project):
+            for known in self._runs_of(project):
                 self.forget(known)
             raise
         self._projects.add(project)
         there = {one.place.run_id for one in read}
-        for known in self._of(project):
+        for known in self._runs_of(project):
             if known.place.run_id not in there:
                 self.forget(known)
         for one in read:

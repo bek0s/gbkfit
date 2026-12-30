@@ -44,7 +44,7 @@ def scenario(root, act, fits=None):
     async def main():
         server = Server(root, fits or FitsHere(), limits=OFTEN)
         async with asyncio.timeout(60), server.running():
-            await server.runs.of('study')
+            await server.runs.follow('study')
             events, listening = follow(server)
             await asyncio.sleep(0)
             result = await act(server, events)
@@ -176,7 +176,7 @@ def test_a_run_that_was_going_is_told_as_its_project_is_asked_for(root):
             await asyncio.sleep(0)
             with write_fit(pathlib.Path(root, RUN)):
                 assert server.snapshot(()).runs == ()
-                [run] = (await server.runs.of('study')).runs
+                [run] = (await server.runs.follow('study')).runs
                 await until(lambda: events)
                 assert server.snapshot(()).runs == (run,)
             listening.cancel()
@@ -194,7 +194,7 @@ def test_a_run_that_can_no_longer_be_read_is_told(root):
         other.mkdir(parents=True)
         await asyncio.sleep(0.2)
         assert events == []
-        assert len((await server.runs.of('study')).runs) == 1
+        assert len((await server.runs.follow('study')).runs) == 1
         other.rmdir()
         gone = await told(events, 1)
         assert gone.type == 'run-deleted'
@@ -206,7 +206,7 @@ def test_a_run_that_can_no_longer_be_read_is_told(root):
             await until(lambda: events[-1].run.state == 'unreadable')
             broken = events[-1]
             assert broken.run.order > order
-            assert (await server.runs.of('study')).runs == (broken.run,)
+            assert (await server.runs.follow('study')).runs == (broken.run,)
             assert server.snapshot(()).runs == ()
             (folder / 'gbkfit.json').write_text(written, encoding='utf-8')
             await until(lambda: events[-1].run.state == 'running')
@@ -223,7 +223,7 @@ def test_a_run_removed_by_hand_is_gone(root):
         gone = await told(events, 1)
         assert gone == RunDeleted(
             project='study', run_id=RUN, order=gone.order)
-        assert (await server.runs.of('study')).runs == ()
+        assert (await server.runs.follow('study')).runs == ()
     scenario(root, act)
 
 
@@ -236,8 +236,8 @@ def test_the_runs_of_a_project_that_moves_are_gone_from_it(root):
         await until(lambda: any(
             isinstance(event, RunDeleted) for event in events))
         with pytest.raises(NotFound):
-            await server.runs.of('study')
-        [run] = (await server.runs.of('new')).runs
+            await server.runs.follow('study')
+        [run] = (await server.runs.follow('new')).runs
         assert (run.id, run.project) == ('new/runs/disk/1', 'new')
     scenario(root, act)
 
@@ -246,7 +246,7 @@ def test_a_run_killed_before_the_server_began_is_said_to_have_failed(root):
     folder = pathlib.Path(root, RUN)
     write_fit(folder)
     change_process(folder, id=ended_process())
-    [run] = asyncio.run(Server(root, FitsHere(), limits=OFTEN).runs.of('study')).runs
+    [run] = asyncio.run(Server(root, FitsHere(), limits=OFTEN).runs.follow('study')).runs
     assert (run.state, run.problem) == (
         'failed', 'its process ended before the fit did')
 
@@ -256,7 +256,7 @@ def test_the_runs_of_other_tasks_are_left_out(root):
     async def act(server, events):
         folder = pathlib.Path(root, 'study/runs/disk')
         gbkfit.outputs.create(str(folder / '1'), 'eval').close()
-        assert (await server.runs.of('study')).runs == ()
+        assert (await server.runs.follow('study')).runs == ()
         with pytest.raises(NotFound, match='disk, run 1 does not exist'):
             await server.control.delete(RUN)
         # Its number is taken
@@ -293,10 +293,10 @@ def test_the_list_is_as_its_events_told_it(root):
     write_fit(pathlib.Path(root, RUN)).close('interrupted')
 
     async def act(server, events):
-        before = await server.runs.of('study')
+        before = await server.runs.follow('study')
         await server.control.stop(RUN, is_pause=True)
         await server.control.resume(RUN)
-        after = await server.runs.of('study')
+        after = await server.runs.follow('study')
         assert after.order >= events[-1].run.order > before.order
         assert after.runs == (events[-1].run,)
     scenario(root, act)

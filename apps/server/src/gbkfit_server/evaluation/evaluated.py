@@ -5,7 +5,7 @@ with those of the data, and what is known of it.
 
 import dataclasses
 from collections.abc import Mapping
-from typing import Any, Literal, cast
+from typing import Any, Literal, Self, cast
 
 import numpy as np
 
@@ -54,7 +54,7 @@ __all__ = [
     'EvaluationStatistics',
     'Items',
     'ObservationStatistics',
-    'evaluated_through',
+    'central_channel',
     'items_of',
     'statistics_of'
 ]
@@ -153,6 +153,61 @@ class Evaluated:
     lines: tuple[CubeLine, ...]
     files: FileStates
 
+    @classmethod
+    def of(
+            cls,
+            observation: Any,
+            items: Items,
+            files: FileStates,
+            notes: list[str],
+            *,
+            lines: tuple[CubeLine, ...] = (),
+            shift: Point = (0, 0),
+            placement: Placement | None = None,
+            rotation: Rotation | None = None,
+            statistics: EvaluationStatistics | None = None,
+            parts: tuple[str, ...] = ()
+    ) -> Self:
+        """
+        Return a model evaluated through an observation, with what is
+        known of the observation.
+
+        Parameters
+        ----------
+        observation : Observation
+            The observation.
+        items : dict
+            The arrays (see items_of).
+        files : FileStates
+            The files that they were made of.
+        notes : list of str
+            The warnings of the library.
+        lines, shift, placement, rotation, statistics, parts : optional
+            See Evaluated and EvaluationFacts.
+        """
+        cube = next((
+            kinds for kinds in items.values()
+            if 'data' in kinds and kinds['data'].array.ndim == 3), None)
+        facts = EvaluationFacts(
+            observation_type=observation.type(),
+            items=tuple(
+                _described(observation, name, kinds)
+                for name, kinds in items.items()),
+            sky=_sky_of(observation),
+            slit_positions=_slit_positions_of(observation),
+            spectral_axis=_velocities_of(observation),
+            central_channel=None if cube is None else cube['data'].measures.get(
+                'central_channel', lambda: central_channel(
+                    cube['data'].array,
+                    cube['error'].array if 'error' in cube else None)),
+            psf=_psf_of(observation), lines=tuple(line.name for line in lines),
+            shift=shift, placement=placement, rotation=rotation,
+            statistics=statistics, parts=parts,
+            problems=tuple(
+                Problem(severity='warning', path=(), message=note)
+                for note in notes))
+        return cls(facts, items, lines, files)
+
 
 class EvaluatedCubes(Cubes):
     """
@@ -218,60 +273,6 @@ class EvaluatedViews:
     evaluation: Evaluation
     arrays: dict[str, np.ndarray]
     files: FileStates
-
-
-def evaluated_through(
-        observation: Any,
-        items: Items,
-        files: FileStates,
-        notes: list[str],
-        *,
-        lines: tuple[CubeLine, ...] = (),
-        shift: Point = (0, 0),
-        placement: Placement | None = None,
-        rotation: Rotation | None = None,
-        statistics: EvaluationStatistics | None = None,
-        parts: tuple[str, ...] = ()
-) -> Evaluated:
-    """
-    Return a model evaluated through an observation, with what is known
-    of the observation.
-
-    Parameters
-    ----------
-    observation : Observation
-        The observation.
-    items : dict
-        The arrays (see items_of).
-    files : FileStates
-        The files that they were made of.
-    notes : list of str
-        The warnings of the library.
-    lines, shift, placement, rotation, statistics, parts : optional
-        See Evaluated and EvaluationFacts.
-    """
-    cube = next((
-        kinds for kinds in items.values()
-        if 'data' in kinds and kinds['data'].array.ndim == 3), None)
-    facts = EvaluationFacts(
-        observation_type=observation.type(),
-        items=tuple(
-            _described(observation, name, kinds)
-            for name, kinds in items.items()),
-        sky=_sky_of(observation),
-        slit_positions=_slit_positions_of(observation),
-        spectral_axis=_velocities_of(observation),
-        central_channel=None if cube is None else cube['data'].measures.get(
-            'central_channel', lambda: _central_channel(
-                cube['data'].array,
-                cube['error'].array if 'error' in cube else None)),
-        psf=_psf_of(observation), lines=tuple(line.name for line in lines),
-        shift=shift, placement=placement, rotation=rotation,
-        statistics=statistics, parts=parts,
-        problems=tuple(
-            Problem(severity='warning', path=(), message=note)
-            for note in notes))
-    return Evaluated(facts, items, lines, files)
 
 
 def items_of(
@@ -427,7 +428,7 @@ def _psf_of(observation: Any) -> PSFWidth | None:
     return None if psf is None or psf.varies() else psf_width(psf)
 
 
-def _central_channel(
+def central_channel(
         data: np.ndarray, errors: np.ndarray | None) -> int | None:
     """
     Return the channel with half of the light of a cube of data on each

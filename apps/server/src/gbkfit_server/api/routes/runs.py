@@ -33,7 +33,7 @@ async def list_runs(server: ServerDep, project: str) -> Runs:
     Return the runs of a project, whoever started them. From then on the
     events tell what changes of them.
     """
-    return await server.runs.of(project)
+    return await server.runs.follow(project)
 
 
 @router.post('/runs', status_code=status.HTTP_201_CREATED)

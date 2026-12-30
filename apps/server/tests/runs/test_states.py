@@ -177,7 +177,7 @@ def name_of(folder):
 
 async def state_now(server, folder):
     """The state of a run in the list of its project; 'gone' if none."""
-    runs = (await server.runs.of('study')).runs
+    runs = (await server.runs.follow('study')).runs
     return next(
         (run.state for run in runs if run.id == name_of(folder)), 'gone')
 

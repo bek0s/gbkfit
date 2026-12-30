@@ -42,7 +42,6 @@ from .evaluated import (
     EvaluatedModel,
     EvaluationStatistics,
     Items,
-    evaluated_through,
     items_of,
     statistics_of,
 )
@@ -280,7 +279,7 @@ def evaluate_through(
         notes = [note.replace(
             f"'{loaded.group.observation_label(0)}'",
             f"'{subject.observation}'") for note in notes]
-    return evaluated_through(
+    return Evaluated.of(
         seen, items, loaded.files + value_files, notes,
         lines=lines_in_cube(seen, galaxy, values), shift=shift,
         placement=placement_of(galaxy, values, seen), statistics=statistics)

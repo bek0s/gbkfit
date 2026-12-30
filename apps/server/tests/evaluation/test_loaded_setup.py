@@ -173,11 +173,9 @@ def test_parameters_with_an_error_say_it_as_a_setup_loaded_with_them(
             disk | dict(params=['none']), disk | dict(params=None),
             {k: v for k, v in disk.items() if k != 'params'}):
         said = []
-        for models in (KeptModels(), context._models):
-            fresh = render_context(
-                context.workspace, PROCESSOR, models)
+        for used in (render_context(context.workspace, PROCESSOR), context):
             with pytest.raises(Invalid) as refusal:
-                evaluation_of(fresh, wrong)
+                evaluation_of(used, wrong)
             said.append(str(refusal.value))
         assert said[0] == said[1]
     again, after = evaluation_of(context, disk)

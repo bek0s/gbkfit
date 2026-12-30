@@ -46,7 +46,6 @@ from gbkfit_server.workspace.subjects import GalaxyAlone
 from .evaluated import (
     Evaluated,
     EvaluatedModel,
-    evaluated_through,
     items_of,
 )
 
@@ -185,7 +184,7 @@ def evaluate_alone(
             item, 'model', seen.output(np.array(found.data)),
             dict(item=item))
         for item, found in data.items()}
-    return evaluated_through(
+    return Evaluated.of(
         seen, items_of(seen, outputs), loaded.files + value_files, [],
         lines=lines_in_cube(seen, galaxy, own),
         placement=placement_of(galaxy, own, seen),

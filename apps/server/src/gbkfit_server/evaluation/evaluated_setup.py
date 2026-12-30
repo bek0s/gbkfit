@@ -17,7 +17,7 @@ from gbkfit_server.scene.placement import (
 )
 from gbkfit_server.scene.rotation import major_rotation
 
-from .evaluated import Evaluated, evaluated_through, items_of, statistics_of
+from .evaluated import Evaluated, items_of, statistics_of
 from .loaded_setup import LoadedSetup, SetupParams
 
 
@@ -101,7 +101,7 @@ def evaluate_setup(
         if component_index in (None, placing_component(galaxy)) \
                 and not _is_lensed(group, galaxy_index):
             rotation = major_rotation(galaxy, values, seen)
-    return evaluated_through(
+    return Evaluated.of(
         seen, items, params.files, notes, lines=lines, placement=placement,
         rotation=rotation, statistics=statistics, parts=tuple(parts))
 

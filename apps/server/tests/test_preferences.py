@@ -61,7 +61,7 @@ def test_the_device_of_the_pictures_is_one_of_the_machine(
     user_home.mkdir()
     (user_home / 'preferences.json').write_text(
         '{"pictures": {"type": "cuda", "device": 1}}')
-    monkeypatch.setattr(devices, '_cards', list)
+    monkeypatch.setattr(devices, 'find_cards', list)
     kept = dict(pictures=dict(type='cuda', device=1))
     assert update(theme='clay') == kept | dict(theme='clay')
     with pytest.raises(Invalid) as refused:
@@ -70,7 +70,7 @@ def test_the_device_of_the_pictures_is_one_of_the_machine(
     assert problem.path == ('pictures', 'device')
     host = dict(pictures=dict(type='host'))
     assert update(**host) == host | dict(theme='clay')
-    monkeypatch.setattr(devices, '_cards', lambda: [devices.Device(
+    monkeypatch.setattr(devices, 'find_cards', lambda: [devices.Device(
         name='A card', memory=None,
         driver=CardDriver(type='cuda', device=0))])
     card = dict(pictures=dict(type='cuda', device=0))

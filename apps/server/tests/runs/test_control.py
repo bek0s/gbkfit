@@ -44,7 +44,7 @@ def asked(name, setup='disk'):
 async def states(server):
     """The states of the runs of the project, by their folders."""
     return {
-        run.id: run.state for run in (await server.runs.of('study')).runs}
+        run.id: run.state for run in (await server.runs.follow('study')).runs}
 
 
 async def reach(server, expected):
@@ -66,7 +66,7 @@ def test_a_setup_is_run_into_its_runs(root):
             assert run.state in ('queued', 'starting')
             assert pathlib.Path(root, FIRST).is_dir()
             await until(lambda: is_idle(server))
-            [run] = (await server.runs.of('study')).runs
+            [run] = (await server.runs.follow('study')).runs
         return run
 
     run = asyncio.run(main())
@@ -247,7 +247,7 @@ def test_a_fit_says_why_it_failed(root, fits):
                 end(fits.processes[-1])
                 await until(lambda: is_idle(server))
             return [
-                run.problem for run in (await server.runs.of('study')).runs]
+                run.problem for run in (await server.runs.follow('study')).runs]
 
     assert asyncio.run(main()) == [
         "killed by the system (SIGKILL): most often, out of memory",
@@ -266,7 +266,7 @@ def test_a_mistake_of_the_code_in_a_run_is_logged(root, caplog):
         async with server.running():
             await server.control.start(asked('one'))
             await reach(server, {FIRST: 'failed'})
-            [run] = (await server.runs.of('study')).runs
+            [run] = (await server.runs.follow('study')).runs
         return run.problem
 
     assert 'nothing' in asyncio.run(main())

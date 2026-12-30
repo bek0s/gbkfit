@@ -313,7 +313,7 @@ class RenderPool:
             start.cancel()
         await asyncio.gather(*self._starts, return_exceptions=True)
         for worker in self._workers:
-            self._keep_models(worker)
+            self._cancel_closing(worker)
         await asyncio.gather(*(
             worker.process.end() for worker in self._workers))
         await asyncio.gather(*self._works)
@@ -381,10 +381,10 @@ class RenderPool:
 
     def _take(self, worker: _Worker) -> float:
         """Take a free worker, and return since when it was free."""
-        self._keep_models(worker)
+        self._cancel_closing(worker)
         return self._free.pop(worker)
 
-    def _let(self, worker: _Worker, since: float) -> None:
+    def _set_free(self, worker: _Worker, since: float) -> None:
         """
         Let a worker be free, since a time: if that is not taken back
         in a while, it closes its models.
@@ -393,8 +393,11 @@ class RenderPool:
         worker.closes = asyncio.get_running_loop().call_later(
             self._limits.model_life_seconds, self._close_soon, worker)
 
-    def _keep_models(self, worker: _Worker) -> None:
-        """Do not close the models of a worker that is not free now."""
+    def _cancel_closing(self, worker: _Worker) -> None:
+        """
+        Do not close the models of a worker in a while: it is not free
+        now.
+        """
         if worker.closes is not None:
             worker.closes.cancel()
             worker.closes = None
@@ -431,7 +434,7 @@ class RenderPool:
                 render.result.set_result(result)
         render.worker = None
         if worker in self._workers:
-            self._let(worker, time.monotonic())
+            self._set_free(worker, time.monotonic())
             if worker.is_to_close:
                 self._close_soon(worker)
 
@@ -515,7 +518,7 @@ class RenderPool:
 
     def _forget(self, worker: _Worker) -> None:
         """Leave out a worker that has ended, or will."""
-        self._keep_models(worker)
+        self._cancel_closing(worker)
         self._workers.discard(worker)
         self._free.pop(worker, None)
 

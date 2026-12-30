@@ -26,6 +26,7 @@ __all__ = [
     'Device',
     'Memory',
     'check_device',
+    'find_cards',
     'find_devices'
 ]
 
@@ -54,7 +55,7 @@ def find_devices() -> tuple[Device, ...]:
     """
     processor = Device(
         name='Processor', driver=ProcessorDriver(type='host'), memory=None)
-    return processor, *_cards()
+    return processor, *find_cards()
 
 
 def check_device(driver: DeviceDriver, path: OptionPath) -> None:
@@ -74,13 +75,13 @@ def check_device(driver: DeviceDriver, path: OptionPath) -> None:
         If it has not.
     """
     if isinstance(driver, CardDriver) \
-            and driver not in (card.driver for card in _cards()):
+            and driver not in (card.driver for card in find_cards()):
         message = f"no graphics card {driver.device} that can be used"
         raise Invalid(message, (Problem(
             severity='error', path=(*path, 'device'), message=message),))
 
 
-def _cards() -> list[Device]:
+def find_cards() -> list[Device]:
     """
     Return the graphics cards that CUDA can use. No context of CUDA is
     made on them, which would take memory of theirs: their free memory
