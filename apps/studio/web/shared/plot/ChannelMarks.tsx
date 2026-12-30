@@ -1,5 +1,5 @@
-// What is marked on the plot of a spectrum: bands of its channels, a width at a
-// level, and the channel shown elsewhere.
+// Marks on the plot of a spectrum: bands of channels, the width of a line, and the channel that the
+// map shows.
 import { useState } from 'react';
 import type { Width } from '@/shared/lib/contour';
 import { handleProps } from '@/shared/ui/hooks/drag';
@@ -7,7 +7,7 @@ import { AxisText } from './Axes';
 import styles from './ChannelMarks.module.css';
 import { useChannelPlaces, type Band } from './channels';
 
-// The channels out of a band, dimmed
+// Dims the channels outside a band
 export function BandMark({ band }: { band: Band }) {
   const { width, height, edgesOf } = useChannelPlaces();
   const [left, right] = edgesOf(band);
@@ -19,7 +19,7 @@ export function BandMark({ band }: { band: Band }) {
   );
 }
 
-// The edges of a band, e.g. of a crop
+// The two edges of a band, e.g. of a crop
 export function BandEdges({ band }: { band: Band }) {
   const { height, edgesOf } = useChannelPlaces();
   return edgesOf(band).map((x, i) => (
@@ -27,7 +27,7 @@ export function BandEdges({ band }: { band: Band }) {
   ));
 }
 
-// A width at a level, e.g. at half the peak, and what is said of it at its end
+// The width of a profile at a level, e.g. at half its peak, with a label at its right end
 export function LevelWidth({ level, from, to, label }: Width & { label: string }) {
   const { xOf, yOf } = useChannelPlaces();
   return (
@@ -40,15 +40,15 @@ export function LevelWidth({ level, from, to, label }: Width & { label: string }
   );
 }
 
-// The line of the channel shown elsewhere, if it is among those shown here
+// The line at the channel that the map shows, if the plot shows this channel
 export function ChannelLine({ channel }: { channel: number }) {
   const { shown, height, xOf } = useChannelPlaces();
   if (channel < shown[0] || channel > shown[1]) return null;
   return <NowLine x={xOf(channel)} height={height} />;
 }
 
-// What moves that line, over the plot: a grip at its top, or, if it is out of the
-// channels shown, an arrow at the edge that it is beyond, which shows it
+// The grip that drags the line of the channel. If the plot does not show the channel, there is an
+// arrow at the edge on that side instead. A click on the arrow brings the channel into the plot.
 export function ChannelGrip({
   channel,
   text,
@@ -56,7 +56,7 @@ export function ChannelGrip({
   onReveal,
 }: {
   channel: number;
-  // What names the channel as it is dragged
+  // The name of the channel, shown during a drag
   text: string;
   onScrub: (channel: number) => void;
   onReveal: (channel: number) => void;
@@ -90,8 +90,8 @@ export function ChannelGrip({
   );
 }
 
-// A grip at the top of a line of a plot, which a drag moves to where the pointer
-// is on the screen; what it is at shows as it is dragged
+// A grip at the top of a line of a plot. A drag gives the place of the pointer on the screen, and
+// `text` is shown during the drag.
 export function Grip({
   left,
   height,
@@ -122,7 +122,7 @@ export function Grip({
   );
 }
 
-// The line down a plot at the channel shown elsewhere
+// The line at the channel that the map shows
 export function NowLine({ x, height }: { x: number; height: number }) {
   return <line className={styles.now} x1={x} x2={x} y2={height} />;
 }

@@ -1,6 +1,6 @@
-// Curves along a radius on one plot that fills its place, with the unit of their
-// values over their axis, the rings of a component marked on that of the radii, a
-// key under the plot, and what every curve is at the radius under the pointer.
+// Several curves against the radius on one plot, which fills its place. The unit of the values
+// stands over their axis, and a key under the plot. The rings of a component can be marked on the
+// axis of the radii. A readout gives the values of all curves at the radius under the pointer.
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import { readable } from '@/shared/lib/format';
@@ -15,12 +15,12 @@ import { bandPath, linePath } from './path';
 import { PlotKey, type KeyEntry } from './PlotKey';
 import { ticks } from './ticks';
 
-// A unit of fewer characters ends where the numbers under it do
+// A unit with fewer characters than this ends at the right, where the numbers under it end
 const SHORT = 7;
 
 const RADIUS = { name: 'radius', unit: '″' };
 
-// The least room of a number across (px), and the width of the readout
+// The least space between two numbers on the axis of the radii, and the width of the readout (px)
 const ACROSS = 70;
 const READOUT = 190;
 
@@ -34,15 +34,15 @@ export function CurvePlot({
   across = RADIUS,
 }: {
   curves: Curve[];
-  // The radii of the curves (arcsec), and those of the rings to mark
+  // The radii of the curves and of the marked rings (arcsec)
   radius: (number | null)[];
   rings?: number[] | null;
   unit: string;
-  // What shows without curves
+  // The text that is shown if there are no curves
   empty: string;
   // Whether the values are on a logarithmic axis
   isLog?: boolean;
-  // What the radii are, if they are not radii
+  // The name and the unit of the horizontal axis, if it does not show radii
   across?: { name: string; unit: string };
 }) {
   const { ref, width: boxWidth, height: boxHeight } = useElementSize();
@@ -55,7 +55,7 @@ export function CurvePlot({
   const height = Math.max(10, boxHeight - INSET.top - INSET.bottom);
   const X = (r: number) => (r / farthest) * width;
   const Y = (value: number) => (1 - (scale?.at(value) ?? 0)) * height;
-  // The values of a curve that have a place on the plot
+  // The values of a curve, with null for those that have no place on the plot
   const placed = (curve: Curve, values: Curve['values']) =>
     values.map((value, i) =>
       isKnown(radiusOf(curve)[i]) && scale?.at(value) != null ? value : null,
@@ -63,7 +63,7 @@ export function CurvePlot({
   const pointOf =
     (curve: Curve) =>
     (value: number, i: number): [number, number] => [X(radiusOf(curve)[i]!), Y(value)];
-  // Each curve at the nearest of its points
+  // The value of each curve at its point nearest to the pointer
   const read = curves.flatMap((curve) => {
     const i = at === null ? null : nearestIndex(radiusOf(curve), at);
     const value = i === null ? null : placed(curve, curve.values)[i];
@@ -195,8 +195,8 @@ export function CurvePlot({
   );
 }
 
-// The key of curves: of those of components, the colour of each component, and
-// apart, what their dashes mean; of the others, each
+// The entries of the key. Curves of components share one entry for each colour, i.e. for each
+// component, and one for each kind of dash. Every other curve has its own entry.
 function entriesOf(curves: Curve[]): KeyEntry[] {
   const grouped = curves.filter(({ group }) => group !== undefined);
   const groups = new Map(grouped.map(({ group, colour }) => [group!, colour]));

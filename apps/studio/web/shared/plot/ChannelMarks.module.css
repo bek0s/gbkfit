@@ -14,7 +14,7 @@
     stroke-width: 1.4;
   }
 
-  /* A thin tab at the top of the line, the rest of which a drag takes too */
+  /* The tab at the top of the line. The whole line can be dragged. */
   .grip {
     position: absolute;
     top: 0;

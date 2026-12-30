@@ -1,22 +1,22 @@
-// Where the channels of a spectrum are on its plot, for what is drawn over it
-// (see SpectrumPlot).
+// The places of the channels on the plot of a spectrum, for the marks over the plot (see
+// SpectrumPlot).
 import { createContext, useContext } from 'react';
 
-// The first and the last of some channels
+// The first and the last channel of a band
 export type Band = [first: number, last: number];
 
 export interface ChannelPlaces {
-  // Those shown
+  // The channels that the plot shows
   shown: Band;
-  // Of the plot (px)
+  // The size of the plot (px)
   width: number;
   height: number;
-  // The middle of a channel, or a place between two
+  // The x of the middle of a channel, or of a place between two channels
   xOf: (channel: number) => number;
-  // The edges of a band, on the plot
+  // The x of the outer edges of a band, within the plot
   edgesOf: (band: Band) => [left: number, right: number];
   yOf: (value: number) => number;
-  // The channel shown nearest to a place on the screen
+  // The shown channel nearest to a place on the screen
   channelAt: (clientX: number) => number;
 }
 

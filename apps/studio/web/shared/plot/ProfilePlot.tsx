@@ -1,10 +1,7 @@
-// A profile of the data with those of the models of it: the data as steps, each
-// channel a bin, with a band of ± their error, or as dots with bars of it, each
-// a point, e.g. a pixel along a cut; each model as a line in its colour; and
-// under them a strip of the data minus each model. It is drawn as a spectrum is
-// (see SpectrumPlot), as tall as its place. A line can mark the channel shown
-// elsewhere, which a grip moves; a click picks a point, and the one under the
-// pointer is given as it moves.
+// A profile of the data with the profiles of its models. The data are drawn as steps with a band
+// for the errors, or as dots with error bars, e.g. for the pixels along a cut. Each model is a line
+// in its own colour. A strip under them shows the data minus each model. A line can mark the
+// channel that the map shows, and a grip moves this line. A click picks a point.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
 import { short } from '@/shared/lib/format';
@@ -17,17 +14,17 @@ import { bandPath, linePath, stepPath } from './path';
 import styles from './ProfilePlot.module.css';
 import { ticks, tickText } from './ticks';
 
-// The share of the height of the strip of the residuals, the most of it, and the
-// gap over it (px)
+// The height of the strip of the residuals, as a fraction of the plot, its largest height (px), and
+// the gap over it (px)
 const STRIP = 0.22;
 const STRIP_MOST = 62;
 const STRIP_GAP = 14;
 
-// The least width of a plot that has room for the names of its lines, whose
-// colours the pictures beside it have too (px)
+// A narrower plot has no names of its lines. The pictures beside the plot use the same colours
+// (px).
 const NAMED = 320;
 
-// The least room of a number, across and up, and the width of its digits (px)
+// The least space between two numbers, across and up, and the width of a digit (px)
 const ACROSS = 90;
 const UP = 44;
 const DIGIT = 7;
@@ -39,7 +36,8 @@ export interface ProfileLine {
   name: string;
   colour: string;
   values: Values;
-  // Whether it is of a part of a model alone, which leaves no residuals
+  // Whether the line is of one part of a model. The data minus one part have no meaning, so such a
+  // line has no residuals.
   part?: boolean;
 }
 
@@ -56,18 +54,18 @@ export function ProfilePlot({
   onHover,
   label,
 }: {
-  // Where its points are (e.g. their velocities), and the unit of that
+  // The place of each point, e.g. its velocity, and the unit of the places
   x: number[];
   unit: string;
-  // Null: of an observation without data
+  // null if the observation has no data
   data: Values | null;
   error?: Values | null;
   dots?: boolean;
   lines: ProfileLine[];
-  // Whether 0 is among the values shown, as of a spectrum, not of values along a
-  // cut, e.g. velocities
+  // Whether the range of the values includes 0. It should for a spectrum, but not for e.g. the
+  // velocities along a cut.
   isFromZero?: boolean;
-  // The point marked (by its index), and what picks another
+  // The index of the marked point, and the function that is called when another point is picked
   channel?: number | null;
   onPick?: (index: number) => void;
   onHover: (index: number | null) => void;
@@ -84,7 +82,7 @@ export function ProfilePlot({
   const strip = residuals.length ? Math.min(STRIP_MOST, height * STRIP) : 0;
   const main = strip ? height - strip - STRIP_GAP : height;
 
-  // The axis from the outer edges of its first and last points
+  // The axis goes from the outer edge of the first point to the outer edge of the last one
   const step = x.length > 1 ? (x[x.length - 1] - x[0]) / (x.length - 1) : 1;
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...x) - half, Math.max(...x) + half];
@@ -94,7 +92,7 @@ export function ProfilePlot({
     return nearestIndex(x, x0 + ((clientX - box.left) / box.width) * (x1 - x0)) ?? 0;
   };
 
-  // The data less and plus their error, where both are known
+  // The data minus and plus their error, where both are known
   const bound = (sign: 1 | -1) => (data ?? []).map((d, i) => sum(d, error?.[i], sign));
   const [lower, upper] = [bound(-1), bound(1)];
   const all = [isFromZero ? [0] : [], data ?? [], lower, upper, ...lines.map((l) => l.values)];
@@ -111,7 +109,7 @@ export function ProfilePlot({
 
   const across = ticks(x0, x1, Math.max(2, Math.floor(width / ACROSS)));
   const up = ticks(low, high, Math.max(2, Math.floor(main / UP)));
-  // Long numbers need more room than there is beside it
+  // The plot starts further to the right if its numbers are long
   const longest = Math.max(...up.map((value) => tickText(value, up).length)) * DIGIT + 6;
   const marked = channel === null || x[channel] === undefined ? null : X(x[channel]);
   return (
@@ -134,7 +132,7 @@ export function ProfilePlot({
         onPointerLeave={() => onHover(null)}
         onClick={onPick && ((event) => onPick(pointAt(event.clientX)))}
       >
-        {/* (all of its box is under the pointer) */}
+        {/* An invisible background, so that the pointer is noticed everywhere in the plot */}
         <rect className={styles.ground} width={width} height={height} />
         <ValueAxis ticks={up} yOf={Y} width={width} />
         {data && !dots && (
@@ -210,7 +208,7 @@ export function ProfilePlot({
   );
 }
 
-// The strip of the data minus each model, about 0
+// The strip with the data minus each model, around 0
 function Residuals({
   lines,
   pathOf,
@@ -252,14 +250,14 @@ function Residuals({
   );
 }
 
-// What the lines are, one under the other from the top, at the right
+// The names of the lines at the top right, one under the other
 function Names({
   lines,
   data,
   right,
 }: {
   lines: ProfileLine[];
-  // Of the data (null: there are none)
+  // The name of the data; null if there are none
   data: string | null;
   right: number;
 }) {
@@ -278,11 +276,10 @@ function Names({
   ));
 }
 
-// The sum of two values, or their difference, where both are known
+// a + b or a - b; null if one of the two is not known
 const sum = (a: Value, b: Value, sign: 1 | -1) => (isKnown(a) && isKnown(b) ? a + sign * b : null);
 
-// A little room over a range and under it, so that no peak touches the edge of
-// the plot
+// A range with some space over and under it, so that no peak touches the edge of the plot
 function padded([low, high]: [number, number]): [number, number] {
   const room = (high - low) * 0.08 || 1;
   return [low - (low < 0 ? room : room / 2), high + room];

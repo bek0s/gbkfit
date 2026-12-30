@@ -1,9 +1,8 @@
-// A spectrum: its values against the coordinates of its channels along its
-// spectral axis, or their numbers, as steps, each channel a bin. It is as wide
-// and as tall as its place, the plot itself from edge to edge, so that it lines
-// up with the map over it, and its numbers hang about it. It shows some of its
-// channels, takes the gestures that it is given (see useSpectrumGestures), and
-// has marks, which know where its channels are (see ChannelMarks).
+// A spectrum, drawn as steps with one step for each channel. The horizontal axis has the
+// coordinates of the channels, or their numbers if the coordinates are not known. The plot fills
+// its place from edge to edge, so that it lines up with a map over it, and its numbers lie outside.
+// It can show a part of the channels. It handles the gestures for which it is given a function (see
+// useSpectrumGestures), and marks can be drawn over it (see ChannelMarks).
 import { useElementSize } from '@mantine/hooks';
 import { useId, useRef, type ReactNode } from 'react';
 import { readable } from '@/shared/lib/format';
@@ -18,12 +17,12 @@ import styles from './SpectrumPlot.module.css';
 import { ticks } from './ticks';
 import { useSpectrumGestures, type SpectrumGestures } from './useSpectrumGestures';
 
-// The room left over the top of the range and under its bottom, a fraction of
-// the plot, so that a peak does not touch its edge, as on the cuts of a map
+// The space over the highest and under the lowest value, as fractions of the plot, so that a peak
+// does not touch the edge
 const HEADROOM = 0.1;
 const FOOTROOM = 0.04;
 
-// The least room of a number, across and up (px), and the most of them up
+// The least space between two numbers, across and up (px), and the most numbers up
 const ACROSS = 60;
 const UP = 36;
 const MOST_UP = 6;
@@ -42,20 +41,20 @@ export function SpectrumPlot({
   ...gestures
 }: SpectrumGestures & {
   values: (number | null)[];
-  // The coordinates of the channels, and their unit (null: not known)
+  // The coordinates of the channels and their unit; null if they are not known
   spectral: number[] | null;
   unit: string | null;
-  // The channels shown (null: all of them)
+  // The channels that are shown; null for all
   shown?: Band | null;
-  // The range of the values (null: that of those shown, see valueRange)
+  // The range of the values; null to take it from the shown values (see valueRange)
   limits?: [low: number, high: number] | null;
-  // Whether 0 is nothing, not e.g. the peak on a logarithmic scale
+  // Whether 0 means nothing. On a logarithmic scale 0 can mean the peak.
   hasZero?: boolean;
-  // Another over it, in coordinates of the axis, e.g. the LSF of its instrument
+  // A curve over the spectrum, in the coordinates of the axis, e.g. the LSF of the instrument
   curve?: [x: number, y: number][];
-  // The band selected
+  // The selected channels
   band?: Band | null;
-  // What is drawn over its line, and over the plot, in its box
+  // Marks in the svg of the plot, and elements over the plot
   marks?: ReactNode;
   children?: ReactNode;
 }) {
@@ -66,7 +65,7 @@ export function SpectrumPlot({
   const xs = spectral ?? values.map((_, i) => i);
   const [first, last] = shown ?? [0, values.length - 1];
   const shownXs = xs.slice(first, last + 1);
-  // The axis runs from the outer edges of the channels shown
+  // The axis goes from the outer edge of the first shown channel to the outer edge of the last one
   const step = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / (xs.length - 1) : 1;
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...shownXs) - half, Math.max(...shownXs) + half];
@@ -150,11 +149,11 @@ export function SpectrumPlot({
   );
 }
 
-// The room of a plot that has no spectrum yet
+// An empty space of the size of the plot, for the time before there is a spectrum
 export const SpectrumPlace = () => <div className={styles.place} />;
 
-// The range of the values of some channels of a spectrum (null: all of them),
-// with 0 in it ((0, 1) if none has a value)
+// The range of the values of some channels, extended to include 0. Without `shown` all channels
+// count. The range is [0, 1] if no channel has a value.
 export function valueRange(
   values: (number | null)[],
   shown: Band | null = null,

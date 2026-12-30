@@ -1,22 +1,21 @@
-// What the pointer does on a spectrum. A click picks the nearest channel, a drag
-// selects a band of them, the wheel zooms about one, and the right button opens a
-// menu of what can be done there.
+// What the pointer does on a spectrum. A click picks the nearest channel. A drag selects a band of
+// channels. The wheel zooms about a channel. The right button opens a menu.
 import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import type { Band } from './channels';
 
-// Each is left out if it is not given
+// The function for each gesture. A gesture without a function does nothing.
 export interface SpectrumGestures {
   onPick?: (channel: number) => void;
   onSelect?: (band: Band) => void;
-  // By a factor: above 1 in, below 1 out
+  // A factor above 1 zooms in, and a factor below 1 zooms out
   onZoom?: (channel: number, factor: number) => void;
   menu?: (channel: number) => MenuEntry[];
 }
 
-// How far the pointer moves (px) before a click is a drag, and how much a step
-// of the wheel zooms
+// The distance in px that the pointer must move for a press to be a drag, and the zoom of one step
+// of the wheel
 const DRAG = 4;
 const STEP = 1.25;
 
@@ -28,9 +27,9 @@ export function useSpectrumGestures(
   { onPick, onSelect, onZoom, menu }: SpectrumGestures,
 ) {
   const press = useRef<{ channel: number; at: number } | null>(null);
-  // The band drawn so far
+  // The band that is being drawn
   const [drawn, setDrawn] = useState<Band | null>(null);
-  // Where the menu is open, in the box of the plot
+  // The place of the open menu in the box of the plot, and its entries
   const [opened, setOpened] = useState<{ at: [number, number]; entries: MenuEntry[] } | null>(null);
   const end = () => {
     press.current = null;
@@ -55,7 +54,8 @@ export function useSpectrumGestures(
     onPointerUp: (event: PointerEvent) => {
       const from = press.current;
       if (from === null) return;
-      // Where the pointer is let go: the band drawn may lag behind it
+      // The band ends where the pointer is let go. The drawn band may not have reached that place
+      // yet.
       const now = channelAt(event.clientX);
       if (drawn !== null) onSelect?.(bandOf(from.channel, now));
       else onPick?.(now);

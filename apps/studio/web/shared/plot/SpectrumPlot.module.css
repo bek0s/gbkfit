@@ -1,5 +1,5 @@
 @layer parts {
-  /* The numbers of the plot hang out of it */
+  /* The numbers of the plot lie outside this box */
   .place {
     position: relative;
     height: var(--plot-height, 164px);

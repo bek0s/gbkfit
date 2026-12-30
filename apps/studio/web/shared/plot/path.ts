@@ -1,5 +1,4 @@
-// The paths of the curves of a plot, for the d of an SVG path, to a tenth of
-// a pixel.
+// The paths of the curves of a plot, for the d attribute of an SVG path, to a tenth of a pixel.
 import { isKnown, type Value } from '@/shared/lib/series';
 
 type Point = readonly [x: number, y: number];
@@ -11,7 +10,7 @@ export function pathThrough(points: Point[]): string {
   return points.length ? `M${points.map(written).join('L')}` : '';
 }
 
-// Pieces of a line, one of each value, broken where a value is not known
+// One path from a piece for each value, with gaps where a value is not known
 function broken(values: readonly Value[], pieceOf: (value: number, i: number) => Point[]): string {
   return values
     .map((value, i) => {
@@ -22,12 +21,12 @@ function broken(values: readonly Value[], pieceOf: (value: number, i: number) =>
     .join('');
 }
 
-// The values as a line from one to the next
+// A line from each value to the next
 export function linePath(values: readonly Value[], pointOf: (value: number, i: number) => Point) {
   return broken(values, (value, i) => [pointOf(value, i)]);
 }
 
-// The values as steps, each from one end of its bin to the other
+// The values as steps, each from the start to the end of its bin
 export function stepPath(
   values: readonly Value[],
   endsOf: (value: number, i: number) => [Point, Point],
@@ -35,13 +34,13 @@ export function stepPath(
   return broken(values, endsOf);
 }
 
-// The area between two lines, broken where either is not known
+// The area between two lines, with gaps where one of the two is not known
 export function bandPath(
   low: readonly Value[],
   high: readonly Value[],
   pointOf: (value: number, i: number) => Point,
 ): string {
-  // Those in a row where both are known
+  // The indices where both lines are known, in runs without a gap
   const runs: number[][] = [];
   low.forEach((value, i) => {
     if (!isKnown(value) || !isKnown(high[i])) return;

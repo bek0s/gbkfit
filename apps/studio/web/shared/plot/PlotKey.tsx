@@ -1,10 +1,10 @@
-// What the lines of a plot are, under it.
+// The key under a plot: the name and the look of each line.
 import styles from './PlotKey.module.css';
 import { cssOf } from './curves';
 
 export interface KeyEntry {
   label: string;
-  // A token (e.g. 'cat1'), or a colour of CSS
+  // The name of a token, e.g. 'cat1', or a CSS colour
   colour: string;
   dash?: string;
   width?: number;
@@ -23,7 +23,7 @@ export function PlotKey({ entries }: { entries: KeyEntry[] }) {
   );
 }
 
-// A line as it is in the plot
+// A short piece of a line, drawn as in the plot
 export function KeyLine({ colour, dash, width = 1.8 }: Omit<KeyEntry, 'label'>) {
   return (
     <svg className={styles.line} viewBox="0 0 22 8" aria-hidden="true">

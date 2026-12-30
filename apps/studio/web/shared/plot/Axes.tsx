@@ -1,24 +1,21 @@
-// The numbers of a plot, hung about it: the round values of its two axes, and
-// lines across it at those of the values. They are drawn in the svg of the
-// plot, from its top left.
+// The numbers along the two axes of a plot, and the lines across the plot at the values. They are
+// drawn in the svg of the plot, whose origin is the top left of the plot.
 import type { ComponentProps } from 'react';
 import styles from './Axes.module.css';
 import { tickText } from './ticks';
 
-// The gap between a number and the plot, and from a number up to the middle of
-// its line (px)
+// The gap between a number and the plot, and the shift that centres a number on its line (px)
 const BESIDE = 6;
 const TO_MIDDLE = 4;
 
-// How far under the plot the numbers of its axis are, and what they are of (px)
+// How far under the plot the numbers and the title of the axis are (px)
 const NUMBERS = 15;
 const TITLE = 30;
 
-// The room at an end in which a number starts there, or ends there, not to
-// reach beyond it (px)
+// A number closer to an end of the axis than this does not reach beyond the end (px)
 const END = 12;
 
-// A text of the kind of the numbers
+// A text in the style of the numbers
 export const AxisText = (props: ComponentProps<'text'>) => (
   <text className={styles.number} {...props} />
 );
@@ -32,9 +29,9 @@ export function ValueAxis({
 }: {
   ticks: number[];
   yOf: (value: number) => number;
-  // That of the plot
+  // The width of the plot
   width: number;
-  // The value whose line is stronger, that of nothing (null: none)
+  // The value with a stronger line, normally 0; null if no value has one
   strong?: number | null;
   hasLines?: boolean;
 }) {
@@ -66,11 +63,11 @@ export function BottomAxis({
 }: {
   ticks: number[];
   xOf: (value: number) => number;
-  // That of the plot
+  // The size of the plot
   size: [width: number, height: number];
   textOf: (value: number) => string;
   title: string;
-  // The ends beyond which no number reaches
+  // The ends of the axis that no number reaches beyond
   keepsIn?: 'both' | 'end' | 'none';
 }) {
   const anchorOf = (x: number) => {

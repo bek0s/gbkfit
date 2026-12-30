@@ -18,7 +18,7 @@
     touch-action: none;
   }
 
-  /* From where the plot begins */
+  /* The key starts where the plot starts */
   .key {
     padding: 0 4px 0 44px;
   }

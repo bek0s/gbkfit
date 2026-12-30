@@ -1,11 +1,12 @@
-// The round numbers of an axis.
+// The round numbers along an axis.
 import { readable } from '@/shared/lib/format';
 import { stepAbove } from '@/shared/lib/numbers';
 
-// From a low to a high, about count of them, and two at least, as one tells
-// no scale
+// At least two ticks are returned, because one tick shows no scale. So `ticks` tries again with a
+// higher count, up to this one.
 const MOST_TRIES = 8;
 
+// Round values from `low` to `high`, about `count` of them
 export function ticks(low: number, high: number, count: number): number[] {
   const span = high - low || 1;
   const step = stepAbove(span / count);
@@ -15,8 +16,8 @@ export function ticks(low: number, high: number, count: number): number[] {
   return result.length < 2 && count < MOST_TRIES ? ticks(low, high, count + 1) : result;
 }
 
-// One of the ticks of an axis as text: to as many digits as tell them apart,
-// 3 at least, e.g. 1425 of 1400, 1425, 1450
+// The text of a tick, with enough digits to tell it from the other ticks and with at least 3, e.g.
+// 1425 among 1400, 1425 and 1450
 export function tickText(value: number, all: number[]): string {
   const size = (v: number) => Math.floor(Math.log10(Math.abs(v)));
   const largest = Math.max(...all.map(Math.abs));

@@ -1,20 +1,18 @@
-// A cut through a map (e.g. a PSF): the values of a row or a column of its pixels,
-// as steps, each pixel as wide as on the map, so that a cut beside the map (over
-// it, or at its side, vertical) lines up with it. It shows the pixels that the map
-// does, over a range of values, round ones of which hang about it. A vertical cut
-// runs up, as the rows of a map do.
+// A cut through a map, e.g. of a PSF: the values of one row or one column of pixels, drawn as
+// steps. The steps are as wide as the pixels of the map, so a cut over the map or at its side lines
+// up with it. A vertical cut runs upwards, as the rows of a map do.
 import type { Width } from '@/shared/lib/contour';
 import { readable } from '@/shared/lib/format';
 import { AxisText } from './Axes';
 import styles from './CutPlot.module.css';
 import { stepPath } from './path';
 
-// The room left above the top of its range, a fraction of the plot, so that a
-// peak does not touch its edge
+// The space over the highest value, as a fraction of the plot, so that a peak does not touch the
+// edge
 const HEADROOM = 0.08;
 
-// What a cut is through: the peak of the map, a pixel clicked, or the one under
-// the pointer; the stronger the more it stays
+// Where a cut goes through the map: the peak, a clicked pixel, or the pixel under the pointer. A
+// cut that stays longer is drawn stronger.
 export type CutKind = 'peak' | 'pinned' | 'hover';
 
 type Point = [x: number, y: number];
@@ -30,18 +28,18 @@ export function CutPlot({
   isVertical = false,
   label,
 }: {
-  // Drawn in their order, the last on top
+  // The last line is drawn on top
   lines: { values: (number | null)[]; kind: CutKind }[];
-  // The first and the last of its pixels
+  // The first and the last pixel that the plot shows
   shown: [first: number, last: number];
   limits: [low: number, high: number];
-  // In px
+  // The size of the plot (px)
   size: [width: number, height: number];
-  // The values with a number
+  // The values that are written beside the plot
   numbers: number[];
-  // The pixels marked, e.g. where the other cut of a pixel crosses this one
+  // The marked pixels, e.g. where another cut crosses this one
   marks?: { at: number; kind: CutKind }[];
-  // Its width at a level, e.g. at half its peak
+  // The width of the profile at a level, e.g. at half its peak
   level?: Width | null;
   isVertical?: boolean;
   label: string;

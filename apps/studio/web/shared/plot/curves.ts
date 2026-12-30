@@ -1,4 +1,4 @@
-// Curves on one plot, and the scales that hold them.
+// The curves of a plot, and the scale for their values.
 import type { Cell } from '@/shared/lib/csv';
 import { extentOf, isKnown, type Value } from '@/shared/lib/series';
 import { ticks } from './ticks';
@@ -8,40 +8,41 @@ type Values = (number | null)[];
 export interface Curve {
   name: string;
   label: string;
-  // Of a curve of a component: the component (its colour in the key), and what the
-  // curve is of it (its dash in the key, e.g. 'radial')
+  // For a curve of a component: the name of the component, which has one colour in the key, and the
+  // kind of the curve, e.g. 'radial', which has one dash in the key
   group?: string;
   meaning?: string;
-  // A token (e.g. 'cat1'), or a colour of CSS
+  // The name of a token, e.g. 'cat1', or a CSS colour
   colour: string;
   values: Values;
   dash?: string;
   width?: number;
-  // Its own radii (arcsec), if not those of the plot (e.g. of rings)
+  // The radii of the curve (arcsec), if they differ from those of the plot, e.g. for a curve
+  // through rings
   radius?: Values;
-  // A band about it at its radii, e.g. of 1 sigma of a posterior
+  // A band around the curve, e.g. 1 sigma of a posterior
   band?: { low: Values; high: Values };
 }
 
-// The colour of CSS of a curve: of its token, or as given
+// The CSS colour of a curve from the name of a token or a CSS colour
 export const cssOf = (colour: string): string =>
   /^(#|rgb|hsl|(var|color-mix)\()/.test(colour) ? colour : `var(--${colour})`;
 
-// The most decades of a logarithmic axis, below its highest value
+// A logarithmic axis shows at most this many decades below its highest value
 const LOG_DECADES = 5;
 
-// The room over the highest value of a linear one, of its range from 0
+// A linear axis ends this factor above the highest value
 const HEADROOM = 1.06;
 
 export interface CurveScale {
   ticks: number[];
-  // Where a value is from the bottom of the plot to its top, 0 to 1 (null: it has
-  // no place, as one of 0 on a logarithmic axis)
+  // The place of a value, from 0 at the bottom of the plot to 1 at the top; null if the value has
+  // no place, e.g. 0 on a logarithmic axis
   at: (value: Value) => number | null;
 }
 
-// The scale of the values of curves, with 0 in it, or, of a logarithmic one, of
-// the decades of those above 0 (null: they have none to show)
+// The scale for the values of some curves; null if there is nothing to show. A linear scale
+// includes 0. A logarithmic scale covers whole decades and ignores values that are not above 0.
 export function scaleOf(curves: Curve[], isLog: boolean): CurveScale | null {
   if (isLog) return logScale(curves.flatMap(({ values }) => values));
   const all = curves.flatMap(({ values, band }) => [
@@ -74,9 +75,9 @@ function logScale(values: Values): CurveScale | null {
   };
 }
 
-// Curves, those of a unit ('': none) together, a column each after that of
-// the radii, and after each the ends of its band, if it has one; a curve at
-// radii of its own has these before it
+// The curves as a table with a column for the radii and a column for each curve. A curve with a
+// band has two more columns for the ends of the band. A curve with other radii has its own column
+// of radii before it.
 export function curvesTable(
   groups: { curves: Curve[]; unit: string }[],
   radius: (number | null)[],
