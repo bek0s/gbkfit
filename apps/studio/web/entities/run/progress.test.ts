@@ -36,13 +36,13 @@ describe('the reports of a run', () => {
 describe('the time left of a fit', () => {
   it('is at the pace of its latest reports', () => {
     expect(timeLeft([report('fit', 0, 0, 100), report('fit', 10, 20, 100)])).toBe(40);
-    // (its bootstrap has a pace of its own)
+    // The bootstrap has a pace of its own
     const fit = report('fit', 60, null, null);
     expect(timeLeft([fit, report('bootstrap', 62, 1, 20)])).toBeNull();
     expect(timeLeft([fit, report('bootstrap', 62, 1, 20), report('bootstrap', 64, 2, 20)])).toBe(
       36,
     );
-    // (resumed: what was done before took no time)
+    // The run was resumed, and its earlier refits took no time in this run
     expect(timeLeft([report('bootstrap', 0.1, 4, 20), report('bootstrap', 0.2, 5, 20)])).toBeNull();
     expect(timeLeft([])).toBeNull();
   });

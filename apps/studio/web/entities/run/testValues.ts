@@ -1,10 +1,10 @@
-// A value of a result, for the tests.
+// A value of a result for tests.
 import type { ResultValue } from '@/shared/api/contract';
 import type { Ends } from './result';
 
 type Own = Partial<Omit<ResultValue, 'error'>> & { error?: Ends | null };
 
-/** A free value of nothing in particular, but for what is said of it. */
+/** A free value. Everything that a test does not give has a default. */
 export function resultValue(name: string, value: number, { error = null, ...own }: Own = {}) {
   return {
     name,

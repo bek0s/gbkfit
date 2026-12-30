@@ -1,10 +1,9 @@
-// The results of runs as the tables of files (see csvText): the values of one,
-// or of several side by side. The first row has the titles of the columns, with
-// their units.
+// The results of runs as tables for files (see csvText): the values of one result, or of several
+// side by side. The first row has the titles of the columns with their units.
 import type { CsvCell } from '@/shared/lib/csv';
 import type { ComparedValue, TabledValue } from './values';
 
-/** The values of a result, a row each. */
+/** The values of a result, one in a row. */
 export function valuesTable(values: TabledValue[]): CsvCell[][] {
   return [
     [
@@ -35,8 +34,8 @@ export function valuesTable(values: TabledValue[]): CsvCell[][] {
 }
 
 /**
- * The values of several results side by side, a row each; names: of the results,
- * in the titles of their columns.
+ * The values of several results side by side. `names` are the names of the results for the titles
+ * of the columns.
  */
 export function comparedTable(rows: ComparedValue[], names: string[]): CsvCell[][] {
   return [

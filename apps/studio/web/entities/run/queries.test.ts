@@ -48,8 +48,8 @@ const progress = (done: number): FitProgress => ({
   best: null,
 });
 
-// A project for each test (what was heard of one is kept), whose server
-// answers these lists in turn, once each is asked for
+// Each test has a project of its own, because the module remembers the events of a project. The
+// server answers with these lists in turn, and waits before each answer until `answer` is called.
 let project = '';
 let tests = 0;
 function answers(...lists: Runs[]): { asked: () => number; answer: () => void } {
@@ -116,7 +116,7 @@ describe('the list of the runs of a project', () => {
     runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });
     expect(shown()?.runs.map(({ number }) => number)).toEqual([1]);
     runChanged(client, running(project, 2, 5));
-    // (the deletion, told again by a list that was slow, is of before)
+    // An older deletion comes late and changes nothing
     runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });
     expect(shown()).toEqual({
       order: 5,

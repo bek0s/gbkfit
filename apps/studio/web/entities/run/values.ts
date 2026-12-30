@@ -1,12 +1,12 @@
-// The values of the results of runs as rows: of a run so far, and of several
-// runs side by side, each row the same quantity in all of them.
+// The values of runs as rows: those of a running fit so far, and those of several results side by
+// side. A row has the same quantity for all results.
 import type { FittedElement, MassScale, ResultValue } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import type { Ends } from './result';
 
 /**
- * The values of a run so far: of what it fits, those of its best point, without
- * errors or where they started yet.
+ * The values of the best point of a running fit so far. They have no errors and no start values
+ * yet.
  */
 export function valuesSoFar(
   elements: FittedElement[],
@@ -28,12 +28,12 @@ export function valuesSoFar(
 }
 
 /**
- * A free value of a result as a plot names it: by its title, with the ring it is
- * of, if any, and what makes it, if others have the same title.
+ * A free value with the name for a plot. The name is the title of the parameter, with the radius of
+ * a ring. If other values have the same name, the title of the group is added.
  */
 export type NamedValue = ResultValue & { label: string };
 
-/** The free values of a result, of its groups (see groupsOf). */
+/** The free values of a result. `groups` are its groups (see groupsOf). */
 export function freeValues(
   values: ResultValue[],
   groups: { title: string; params: ResultValue[] }[],
@@ -47,14 +47,14 @@ export function freeValues(
   });
 }
 
-/** What a value is called: its title, with the ring it is of, if any. */
+/** The title of a value, with the radius if it belongs to a ring. */
 export function valueTitle({ name, title, radius }: ResultValue): string {
   return `${title ?? name}${radius === null ? '' : ` at ${significant(radius, 4)}″`}`;
 }
 
 /**
- * Whether two values are known to differ by more than their errors, those
- * towards each other; of angles, the short way round.
+ * Whether two values differ by more than their errors. The errors on the sides towards each other
+ * count. Angles are compared the short way round.
  */
 export function apart(a: ResultValue, b: ResultValue): boolean {
   if (a.value === null || b.value === null || !a.error || !b.error) return false;
@@ -65,7 +65,7 @@ export function apart(a: ResultValue, b: ResultValue): boolean {
   return Math.abs(away) > Math.hypot(towardsA, towardsB);
 }
 
-/** A value as the table of a file has it. */
+/** A value for the table of a file. */
 export type TabledValue = Pick<
   ResultValue,
   'name' | 'title' | 'radius' | 'unit' | 'value' | 'limits' | 'state'
@@ -100,21 +100,24 @@ export function massValuesOf({ prefix, scales }: MassValues): TabledValue[] {
 }
 
 /**
- * A quantity of several results: a parameter, or one element of it, in one unit;
- * of rings, that at a radius, whichever ring of each result that is.
+ * A quantity of several results: a parameter or one of its elements, in one unit. The values of
+ * rings are matched by the radius and not by the number of the ring.
  */
 export interface ComparedValue {
   key: string;
-  /** Its name; of rings, that of the parameter. */
+  /** The name of the value, or, for rings, the name of the parameter. */
   name: string;
   title: string | null;
   radius: number | null;
   unit: string | null;
-  /** null: a result has no such value. */
+  /** The value of each result; null if a result does not have it. */
   values: (ResultValue | null)[];
 }
 
-/** The values of several results side by side, those of rings together, by their radii. */
+/**
+ * The values of several results side by side. The rows of the rings of a parameter come together,
+ * in the order of the radii.
+ */
 export function comparedValues(results: ResultValue[][]): ComparedValue[] {
   const rows = new Map<string, ComparedValue>();
   results.forEach((values, i) => {

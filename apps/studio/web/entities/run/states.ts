@@ -1,4 +1,5 @@
-// What a run is, as people read it: its state as a word and a sign, its result in a few numbers, and what is wrong with it.
+// The state of a run for the user: a word and a sign, the result in a few numbers, and the
+// warnings.
 import { upperFirst } from '@mantine/hooks';
 import type {
   AnyRun,
@@ -8,19 +9,19 @@ import type {
   RunStatistics,
 } from '@/shared/api/contract';
 
-/** A run that has a result, which one that was stopped can have too. */
+/** A run with a result. A stopped run can also have a result. */
 export type FittedRun = EndedRun & { fitter: string; statistics: RunStatistics };
 
 export function hasResult(run: AnyRun): run is FittedRun {
   return 'statistics' in run && run.statistics !== null;
 }
 
-/** Whether a run waits, starts or runs. */
+/** Whether a run is waiting, starting, running or stopping. */
 export function isGoing({ state }: AnyRun): boolean {
   return ['queued', 'starting', 'running', 'stopping'].includes(state);
 }
 
-/** Runs with the last report of one of them, if it still runs. */
+/** The runs with a new report of the progress of one of them, if it is still running. */
 export function withProgress<R extends AnyRun>(
   runs: R[],
   { run_id: runId, progress }: ProgressChanged,
@@ -29,14 +30,14 @@ export function withProgress<R extends AnyRun>(
 }
 
 /**
- * What is wrong with a fit, of the warnings of its result: not that its errors
- * are too small, which its statistics say.
+ * The warnings of a result that concern the fit. The warning about errors that are too small is
+ * left out, because the statistics show it.
  */
 export function warningsOfFit({ warnings }: { warnings: FitWarning[] }): FitWarning[] {
   return warnings.filter(({ kind }) => kind !== 'small_errors');
 }
 
-/** Whether the fit of a run converged, by its result. */
+/** Whether the fit of a run has converged. */
 export function hasConverged({ warnings }: FittedRun): boolean {
   return !warnings.some(({ kind }) => kind === 'not_converged');
 }
@@ -45,13 +46,15 @@ export function hasConverged({ warnings }: FittedRun): boolean {
 interface StateSigned {
   word: string;
   sign: string;
-  /** How it looks (see RunSign.module.css): 'warned' of one that is done with something wrong. */
+  /**
+   * The look of the sign (see RunSign.module.css). 'warned' is for a complete run with warnings.
+   */
   state: 'queued' | 'running' | 'complete' | 'paused' | 'stopped' | 'failed' | 'warned';
 }
 
 const RUNNING: StateSigned = { word: 'Running', sign: '●', state: 'running' };
 
-/** Those of each state of a run, whatever its result (see signOf). */
+/** The sign of each state, whatever the result is (see signOf). */
 export const SIGNS: Record<AnyRun['state'], StateSigned> = {
   queued: { word: 'Waiting', sign: '◌', state: 'queued' },
   starting: RUNNING,
@@ -65,11 +68,11 @@ export const SIGNS: Record<AnyRun['state'], StateSigned> = {
 };
 
 export interface Signed extends StateSigned {
-  /** Why it failed, or all that is wrong with it, in lines (null: nothing). */
+  /** Why the run failed, or all its warnings, one in a line; null if there is nothing. */
   warning: string | null;
 }
 
-/** The state of a run, as a word and a sign (never colour alone). */
+/** The state of a run as a word and a sign, so that it never depends on the colour alone. */
 export function signOf(run: AnyRun): Signed {
   const plain = SIGNS[run.state];
   if ('problem' in run && run.problem !== null) return { ...plain, warning: run.problem };
@@ -85,10 +88,7 @@ export function signOf(run: AnyRun): Signed {
       };
 }
 
-/**
- * The worst of what is wrong with a result, in a few words, and how much
- * more is (null: nothing).
- */
+/** The worst warning in a few words, with the number of the others; null if there is none. */
 export function warnedText(warnings: Pick<FitWarning, 'kind' | 'message'>[]): string | null {
   if (warnings.length === 0) return null;
   const [{ kind, message }] = warnings;

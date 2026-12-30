@@ -1,5 +1,5 @@
-// A run of a fit as its page shows it: what is read of it, which can still be on
-// its way, or why it cannot be read.
+// The content of the page of a run: what is known of the run, what is still being read, and why
+// something cannot be read.
 import type {
   AnyRun,
   FitResult,
@@ -17,20 +17,27 @@ export interface FitRun {
   entry: AnyRun;
   state: Signed;
   isRunning: boolean;
-  /** Whether what one that has ended has is not known yet. */
+  /** Whether the run has ended, but its content is not known yet. */
   isReading: boolean;
-  /** Its recipe, and that which starts at its best fit (null: none, or not read yet). */
+  /**
+   * The recipe of the run, and the recipe that starts at the best fit; null if there is none or it
+   * is not read yet.
+   */
   recipe: Options | null;
   bestFit: Options | null;
   observations: FittedObservation[];
-  /** What it fits, until it has a result. */
+  /** The parameters that are fitted, for a run without a result. */
   elements: FittedElement[];
   result: FitResult | null;
-  /** Why it, or its result, cannot be read. */
+  /** Why the run or its result cannot be read. */
   failed: string | null;
-  /** The last lines that it wrote as it failed (null: it did not, or they are not known). */
+  /**
+   * The last lines of the output of a failed run; null for other runs, or if they are not known.
+   */
   lastLines: string | null;
-  /** Its progress, of one that runs or stopped, and where it stopped. */
+  /**
+   * The progress of a run that is running or was stopped, and the point at which it was stopped.
+   */
   progress: ProgressHistory;
   stopped: string | null;
 }
@@ -53,7 +60,7 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
     bestFit: detail?.best_fit_recipe ?? null,
     observations: detail?.observations ?? [],
     elements: detail?.elements ?? [],
-    // One that goes on is still read as it was, for a moment
+    // A run that was resumed has its old result until it is read again, so the result is left out
     result: isRunning ? null : (detail?.result ?? null),
     failed: problemOf(entry, detail) ?? error?.message ?? null,
     lastLines: detail?.log_end ?? null,
@@ -62,9 +69,9 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
   };
 }
 
-/** Why a run, or its result, cannot be read (null: it can, as far as is known). */
+/** Why a run or its result cannot be read; null if no reason is known. */
 function problemOf(entry: AnyRun, detail: RunDetail | undefined): string | null {
-  // One that failed before it wrote a recipe has nothing else to show
+  // A run that failed before it wrote a recipe has nothing else to show
   const isBare = entry.state === 'unreadable' || detail?.recipe === null;
   const problem = isBare && 'problem' in entry ? entry.problem : null;
   return problem ?? detail?.result_problem ?? null;

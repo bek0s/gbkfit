@@ -1,20 +1,23 @@
-// The result of a run in words: a value to the digits of its error, what its
-// errors are, and its evidence.
+// The result of a run as text: the values rounded to their errors, the kind of the errors, and the
+// evidence.
 import type { Evidence, FitError, FitResult } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 
-/** How far the error of a value reaches below and above it. */
+/** The error of a value below and above it. */
 export type Ends = Pick<FitError, 'below' | 'above'>;
 
-/** A value (null: it is not finite), and its error (null: it has none). */
+/**
+ * A value with its error. The value is null if it is not finite, and the error is null if there is
+ * none.
+ */
 interface Estimated {
   value: number | null;
   error: Ends | null;
 }
 
 /**
- * A value as text: to the digits of its error, of which two are shown (see
- * errorsText), and at least four of its own.
+ * A value as text. It is rounded like its error, which has two digits (see errorsText), but it has
+ * at least four digits.
  */
 export function valueText({ value, error }: Estimated): string {
   if (value === null) return '–';
@@ -25,9 +28,9 @@ export function valueText({ value, error }: Estimated): string {
 }
 
 /**
- * The error of a value as text: ± one error, or, of the samples of a sampler,
- * one below and one above; with an exponent, if the value has one for being
- * large (see significant).
+ * The error of a value as text. It is ± one number, or one number below and one above if they
+ * differ, as for a sampler. A large value has an exponent (see significant), and then its error has
+ * one too.
  */
 export function errorsText({ value, error }: Estimated): string {
   if (value === null || error === null) return '';
@@ -39,21 +42,21 @@ export function errorsText({ value, error }: Estimated): string {
   return below === above ? ` ± ${text(below)}` : ` −${text(below)} +${text(above)}`;
 }
 
-/** What the errors of a result are of (null: it has none). */
+/** The kind of the errors of a result; null if it has no errors. */
 export function errorsOf({ values, bootstrap }: FitResult): FitError['kind'] | null {
   if (bootstrap) return 'bootstrap';
-  // A covariance that constrains nothing gives no error
+  // A covariance has no errors if the data constrain none of the values
   return (
     values.find(({ error }) => error !== null)?.error?.kind ??
     (values.some(({ is_constrained }) => !is_constrained) ? 'covariance' : null)
   );
 }
 
-/** What the evidence of a result depends on. */
+/** A caution about the evidence. */
 export const EVIDENCE_NOTE =
   'The evidence: it depends on the priors too, so it compares only fits with the same ranges and priors of the parameters they share';
 
-/** The evidence of a result as text (e.g. '−11406.2 ± 0.37'). */
+/** The evidence of a result as text, e.g. '−11406.2 ± 0.37'. */
 export function evidenceText({ log_z, log_z_error }: Evidence): string {
   return `${significant(log_z, 6)}${log_z_error === null ? '' : ` ± ${significant(log_z_error, 2)}`}`;
 }

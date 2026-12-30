@@ -18,7 +18,7 @@ test('what is read of a log after its end goes on with it', () => {
   });
   expect(joined(before, { lines: [line('done')], end: 60 }).lines).toHaveLength(3);
   expect(joined(before, { lines: [], end: 40 })).toEqual(before);
-  // A text that is no log
+  // A text that has no format of a log
   const text = { lines: [line('Traceback', null)], end: 9 };
   expect(joined({ lines: [], end: 0 }, text)).toEqual(text);
 });

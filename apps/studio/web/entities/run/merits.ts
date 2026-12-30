@@ -1,11 +1,11 @@
-// Which results of runs can be compared by their merits, which is the best of them, and the
-// lowest merits of the runs of a fit.
+// Which results can be compared by their merits, which of them is the best, and the lowest merits
+// of the runs of a fit.
 import type { AnyRun } from '@/shared/api/contract';
 import { hasConverged, hasResult, type FittedRun } from './states';
 
 /**
- * Whether two runs fitted the same data the same way, over as many of their values: then
- * their χ² and their BICs can be compared.
+ * Whether two runs have fitted the same data with the same likelihoods and the same number of
+ * points. Only then can their χ² and BIC be compared.
  */
 function areComparable(a: FittedRun, b: FittedRun): boolean {
   return (
@@ -21,7 +21,9 @@ export interface Ranked {
   bic: number;
 }
 
-/** The runs that have a BIC, that of the least first; none if they cannot all be compared. */
+/**
+ * The runs that have a BIC, the lowest BIC first. The list is empty if they cannot all be compared.
+ */
 export function rankedByBic(runs: AnyRun[]): Ranked[] {
   const ranked = runs
     .filter(hasResult)
@@ -32,8 +34,8 @@ export function rankedByBic(runs: AnyRun[]): Ranked[] {
 }
 
 /**
- * How far the BIC of a run is behind the best of the runs that can be compared with it
- * (null: it has none, or there is no other).
+ * The difference between the BIC of a run and the lowest BIC of the runs that can be compared with
+ * it; null if the run has no BIC or there is no other run.
  */
 export function bicBehind(run: AnyRun, runs: AnyRun[]): number | null {
   if (!hasResult(run) || run.statistics.bic === null) return null;
@@ -49,15 +51,17 @@ interface Lowest {
 }
 
 export interface Merits {
-  /** The latest run with a result (null: none has one). */
+  /** The latest run with a result; null if no run has one. */
   last: FittedRun | null;
-  /** The runs that can be compared with it, and of them those that converged, if any did. */
+  /**
+   * The runs that can be compared with the last one. If some of them have converged, only those.
+   */
   compared: FittedRun[];
-  /** Of these. */
+  /** The lowest merits of the compared runs. */
   lowest: Record<Merit, Lowest | null>;
 }
 
-/** The merits of the runs of a fit, the oldest first. */
+/** The merits of the runs of a fit. The runs are given in order, the oldest first. */
 export function meritsOf(runs: AnyRun[]): Merits {
   const fitted = runs.filter(hasResult);
   const last = fitted.at(-1) ?? null;

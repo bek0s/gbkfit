@@ -1,21 +1,21 @@
-// What a run is called, for people, alone and beside others, and in the names of files.
+// The names of a run on its own, beside other runs, and in the names of files.
 import type { AnyRun } from '@/shared/api/contract';
 
 type Named = Pick<AnyRun, 'setup' | 'number'>;
 
-/** A run among those of its fit (e.g. 'Run 2'). */
+/** The name of a run within its fit, e.g. 'Run 2'. */
 export const runLabel = ({ number }: Pick<AnyRun, 'number'>): string => `Run ${number}`;
 
-/** The same within a sentence (e.g. 'run 2'). */
+/** The name within a sentence, e.g. 'run 2'. */
 export const nameInSentence = (run: Pick<AnyRun, 'number'>) => runLabel(run).toLowerCase();
 
-/** A run among those of all fits (e.g. 'disk, run 2'). */
+/** The name of a run with its fit, e.g. 'disk, run 2'. */
 export const runTitle = (run: Named): string => `${run.setup}, ${nameInSentence(run)}`;
 
 /**
- * The same of runs beside each other, short: of one fit, their numbers (e.g. 'run 2'); of
- * several, without the words that all their names begin with (e.g. of lvhis014_kin and
- * lvhis014_light, 'kin, run 2').
+ * Short names of several runs. Runs of one fit only have their number, e.g. 'run 2'. For several
+ * fits the words are left out with which all names begin, e.g. 'kin, run 2' for a run of
+ * lvhis014_kin beside one of lvhis014_light.
  */
 export function shortTitles(runs: Named[]): string[] {
   const names = [...new Set(runs.map(({ setup }) => setup))];
@@ -32,9 +32,9 @@ export function shortTitles(runs: Named[]): string[] {
   );
 }
 
-/** The words of a name, each with what ends it (e.g. 'ngc_', 'kin'). */
+/** The words of a name with their separators, e.g. 'ngc_' and 'kin'. */
 const wordsOf = (name: string) => name.split(/(?<=[_/-])/);
 
-/** A run in the names of files (e.g. 'disk-run2'). */
+/** The name of a run in the name of a file, e.g. 'disk-run2'. */
 export const runFileName = ({ setup, number }: Named): string =>
   `${setup.replace(/\//g, '-')}-run${number}`;

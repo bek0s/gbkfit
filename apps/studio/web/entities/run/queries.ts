@@ -1,7 +1,7 @@
-// The runs of the fits of a project, as the events of the server keep them
-// (see app/stream.ts), and what is done with them. An answer and an event
-// can cross: so each list has an order, of the count of the server, and an
-// event that is not newer than the list changes nothing.
+// The runs of the fits of a project, and their changes. The events of the server keep the lists up
+// to date (see app/stream.ts). An answer and an event can arrive in the wrong order. Therefore each
+// list has an order, a number that the server counts up, and an event that is not newer than the
+// list changes nothing.
 import {
   queryOptions,
   skipToken,
@@ -24,10 +24,10 @@ import { joined } from './log';
 import { grown } from './progress';
 import { isGoing, withProgress } from './states';
 
-/** The highest order that an event has told, by project. */
+/** The highest order that an event has had, by project. */
 const heard = new Map<string, number>();
 
-/** How often a list older than what the events told is asked for again. */
+/** How many times a list is read again if it is older than the last event. */
 const TRIES = 5;
 
 export const runsQuery = (project: string) =>
@@ -41,22 +41,23 @@ export const runsQuery = (project: string) =>
     },
   });
 
-// What follows is given to each that shows it as that changes, not as any run does
+// The hooks below select a part of the list, so that a component is drawn again only when its part
+// changes
 
-/** The runs of a project, by fit and number (undefined: not known yet). */
+/** The runs of a project, by fit and number; undefined until they are read. */
 export const useRuns = (project: string): AnyRun[] | undefined =>
   useQuery({ ...runsQuery(project), select: runsIn }).data;
 
 const runsIn = ({ runs }: Runs) => runs;
 
-/** The runs of a fit of a project, the oldest first (undefined: not known yet). */
+/** The runs of a fit, the oldest first; undefined until they are read. */
 export const useRunsOf = (project: string, setup: string): AnyRun[] | undefined =>
   useQuery({
     ...runsQuery(project),
     select: ({ runs }) => runs.filter((run) => run.setup === setup),
   }).data;
 
-/** The state of the latest run of each fit of a project, of those that do not wait. */
+/** The state of the latest run of each fit. Waiting runs do not count. */
 export const useLatestStates = (project: string): Partial<Record<string, AnyRun['state']>> =>
   useQuery({ ...runsQuery(project), select: latestStatesIn }).data ?? NO_STATES;
 
@@ -66,10 +67,7 @@ const latestStatesIn = ({ runs }: Runs) =>
     runs.filter(({ state }) => state !== 'queued').map(({ setup, state }) => [setup, state]),
   );
 
-/**
- * A run that changed, or is new: it is so in the list of its project, by whose
- * order it is read again.
- */
+/** Put a new or changed run into the list of its project. */
 export function runChanged(client: QueryClient, run: AnyRun): void {
   change(client, run.project, run.order, (runs) =>
     runs.some((one) => one.id === run.id)
@@ -79,9 +77,9 @@ export function runChanged(client: QueryClient, run: AnyRun): void {
 }
 
 /**
- * A run that is gone: what was read of it goes too (the next run of its fit
- * can have its number). The comparisons that it left were written in: the
- * project is told of too.
+ * Remove a deleted run from the list, with everything that was read of it, because the next run of
+ * the fit can get its number. The server also changes the comparisons that name the run, and sends
+ * an event for the project.
  */
 export function runDeleted(
   client: QueryClient,
@@ -92,8 +90,8 @@ export function runDeleted(
 }
 
 /**
- * A fit has another name, and its runs with it, or is deleted with them
- * (to: null): so they are at once, and are asked for again.
+ * The runs of a fit after the fit was renamed, or deleted with its runs if `to` is null. The list
+ * is changed at once and then read again.
  */
 export function fitMoved(
   client: QueryClient,
@@ -113,8 +111,9 @@ export function fitMoved(
 }
 
 /**
- * A report of a run that runs: it is no change of the list, and goes to those
- * before it; the first of one that goes on makes them old.
+ * Add a report to the progress of a run. The order of the list of runs stays. When the first report
+ * of a started run comes, all reports are read again, because the known ones can be from before a
+ * resume.
  */
 export function runProgressed(client: QueryClient, event: ProgressChanged): void {
   const { queryKey } = runsQuery(event.project);
@@ -146,8 +145,9 @@ function change(
 }
 
 /**
- * What is read of a run, whose order says that its files changed, stays until it
- * is read again (null: no run, or none that can be read, asks nothing).
+ * A query for a part of a run. The order of the run is in the key, so the part is read again when
+ * the files of the run have changed, and the old answer stays until then. Nothing is read if the
+ * run is null or cannot be read.
  */
 const ofRun = (run: AnyRun | null, what: string) => ({
   queryKey: ['run', run?.id ?? '', what, run && orderOf(run)] as const,
@@ -156,7 +156,7 @@ const ofRun = (run: AnyRun | null, what: string) => ({
     query?.queryKey[1] === run?.id ? before : undefined,
 });
 
-/** The order of a run (null: it cannot be read). */
+/** The order of a run; null if the run cannot be read. */
 const orderOf = (run: AnyRun) => (run.state === 'unreadable' ? null : run.order);
 
 const detailQuery = (run: AnyRun | null) =>
@@ -170,12 +170,12 @@ export function useRunDetail(run: AnyRun | null) {
   return useQuery(detailQuery(run));
 }
 
-/** The same of several runs, in their order. */
+/** Several runs with their recipes and results, in the order of the runs. */
 export function useRunDetails(runs: AnyRun[]) {
   return useQueries({ queries: runs.map(detailQuery) });
 }
 
-/** The reports of a run since it started, which the events add to. */
+/** The progress of a run since it started. The events add new reports to it. */
 export function useRunProgress(run: AnyRun | null) {
   return useQuery({
     ...ofRun(run, 'progress'),
@@ -184,7 +184,7 @@ export function useRunProgress(run: AnyRun | null) {
   });
 }
 
-/** The text of the recipe of a run, as it ran or is to run (null: of one without). */
+/** The text of the recipe of a run; null if the run has none. */
 export function useRunRecipe(run: AnyRun | null) {
   return useQuery({
     ...ofRun(run, 'recipe'),
@@ -194,8 +194,8 @@ export function useRunRecipe(run: AnyRun | null) {
 }
 
 /**
- * The light of a run at its best fit, through each of so many of its
- * observations, in their order; none until ready.
+ * The light of the best fit of a run in each of its observations, in their order. Nothing is read
+ * until `isReady`.
  */
 export function useRunLight(run: AnyRun, observations: number, isReady: boolean) {
   const { queryKey, enabled, placeholderData } = ofRun(run, 'light');
@@ -216,8 +216,8 @@ export function useRunLight(run: AnyRun, observations: number, isReady: boolean)
 }
 
 /**
- * The curves of a galaxy of a run (by its index) at its best fit, with their bands,
- * and the scales of its mass (null: of no run).
+ * The curves of a galaxy of a run at the best fit, with their bands and the scales of the mass.
+ * Nothing is read if the run is null.
  */
 const curvesQuery = (run: AnyRun | null, galaxyIndex: number) => {
   const { queryKey, enabled } = ofRun(run, 'curves');
@@ -234,20 +234,20 @@ const curvesQuery = (run: AnyRun | null, galaxyIndex: number) => {
   });
 };
 
-/** Those of a galaxy of each of several runs, in their order. */
+/** The curves of the galaxy with this index, for each of several runs. */
 export const useRunCurves = (runs: AnyRun[], galaxyIndex = 0) =>
   useQueries({ queries: runs.map((run) => curvesQuery(run, galaxyIndex)) });
 
-/** Those of each of so many galaxies of a run. */
+/** The curves of each galaxy of a run. */
 export const useCurvesOfGalaxies = (run: AnyRun | null, count: number) =>
   useQueries({
     queries: Array.from({ length: count }, (_, galaxyIndex) => curvesQuery(run, galaxyIndex)),
   });
 
-/** How often the log of a run that goes is read (ms). */
+/** The log of a running fit is read again after this time (ms). */
 const LOG_EVERY = 3000;
 
-/** The log of a run, of which only what is new is read as it grows. */
+/** The log of a run. When it grows, only the new part is read. */
 export function useRunLog(run: AnyRun) {
   return useQuery({
     ...ofRun(run, 'log'),
@@ -265,8 +265,8 @@ export function useRunLog(run: AnyRun) {
 }
 
 /**
- * The samples of the posterior of a run that has one, by the names of its
- * free values, all of equal weight.
+ * The samples of the posterior of a run by the names of the free values. All samples have the same
+ * weight.
  */
 export function useRunPosterior(run: AnyRun) {
   return useQuery({
@@ -292,16 +292,16 @@ const byNumber = (a: AnyRun, b: AnyRun) =>
 const changesKey = (project: string, setup: string, since: string | null, version: string) =>
   ['recipe-changes', project, setup, since, version] as const;
 
-/** Whether a key is that of what changed since a run. */
+/** Whether a key belongs to the changes since a run. */
 export function isComparedWith(queryKey: readonly unknown[], runId: string): boolean {
   const [kind, , , since] = queryKey as ReturnType<typeof changesKey>;
   return kind === 'recipe-changes' && since === runId;
 }
 
 /**
- * What changed in the recipe of a fit, as it is saved, since a run (null: of
- * none), as it ran or is to run; asked for again with another version of
- * the pieces that the fit names.
+ * The changes of the saved recipe of a fit since a run. `version` stands for the versions of all
+ * pieces that the fit names, so the changes are read again when a piece changes. Nothing is read if
+ * `since` is null.
  */
 export function useRecipeChanges(
   project: string,
@@ -311,7 +311,7 @@ export function useRecipeChanges(
 ) {
   return useQuery({
     queryKey: changesKey(project, setup, since, version),
-    // (one that cannot be read cannot be compared)
+    // If the recipe cannot be read, another attempt does not help
     retry: false,
     queryFn:
       since === null
@@ -326,7 +326,9 @@ export function useRecipeChanges(
   });
 }
 
-/** Run a fit as it is saved now; resolves to its run, which waits for its turn. */
+/**
+ * Start a run of a fit as it is saved now. The call resolves to the run, which waits for its turn.
+ */
 export function useStartRun(project: string) {
   return useMutation({
     mutationFn: (setup: string) =>
@@ -334,7 +336,7 @@ export function useStartRun(project: string) {
   });
 }
 
-/** Stop a run that waits or runs, or pause it; or end the pause of one. */
+/** Stop or pause a run. A paused run is stopped for good. */
 export function useStopRun() {
   return useMutation({
     mutationFn: async ({ runId, isPause = false }: { runId: string; isPause?: boolean }) => {
@@ -346,7 +348,7 @@ export function useStopRun() {
   });
 }
 
-/** Go on with a run that ended before its fit did. */
+/** Resume a run that ended before its fit was complete. */
 export function useResumeRun() {
   return useMutation({
     mutationFn: (runId: string) =>

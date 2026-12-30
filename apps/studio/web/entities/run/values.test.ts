@@ -1,10 +1,9 @@
-// The values of results of runs as rows: those so far, and those of several
-// results side by side.
+// The values of a run so far, and the values of several results side by side.
 import { expect, test } from 'vitest';
 import { resultValue } from './testValues';
 import { apart, comparedValues, freeValues, valuesSoFar } from './values';
 
-// The rotation speed of each ring at these radii, and an angle that is fixed
+// The rotation speed of each ring, with the radii, and a fixed angle
 const resultOf = (speeds: number[], radii: number[] | null, unit = 'km s-1') => [
   ...speeds.map((speed, i) =>
     resultValue(`vt[${i}]`, speed, { title: 'Speed', radius: radii?.[i] ?? null, unit }),

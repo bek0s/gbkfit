@@ -1,8 +1,8 @@
-// How far a run is, by the reports that it writes as it goes.
+// The progress of a run, from the reports that the run writes.
 import type { FitProgress, ProgressHistory, ProgressPoint } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
 
-/** The reports of a run with one that an event told, which can be among them. */
+/** Add the report of an event to the reports of a run. The report can already be among them. */
 export function grown(history: ProgressHistory, { best, ...point }: FitProgress): ProgressHistory {
   const isKnown = history.points.some(
     ({ stage, nevals, elapsed }) =>
@@ -12,18 +12,16 @@ export function grown(history: ProgressHistory, { best, ...point }: FitProgress)
 }
 
 /**
- * How many of the latest reports the pace of a run is taken from, as it can
- * change (e.g. on a machine that does something else too), and the least time
- * that they span (s): the first ones of a run that goes on are of what it had
- * done.
+ * The pace is measured from this number of latest reports, because it can change, e.g. when the
+ * machine is busy. The reports must span at least SPAN seconds, because the first reports of a
+ * resumed run count work that was done before.
  */
 const RECENT = 10;
 const SPAN = 1;
 
 /**
- * The time left of what a run is doing (its fit, or its bootstrap), at the pace
- * of its latest reports (s); null of a length not known, or until two reports
- * tell the pace.
+ * The time left of the present stage, the fit or the bootstrap, at the pace of the latest reports
+ * (s). null if the length of the stage is not known, or if there are not two reports yet.
  */
 export function timeLeft(
   points: Pick<ProgressPoint, 'stage' | 'elapsed' | 'done' | 'total'>[],
@@ -38,7 +36,7 @@ export function timeLeft(
   return ((total - done) * (last.elapsed - before.elapsed)) / (done - before.done!);
 }
 
-/** Where a run was stopped: how far its fit or its bootstrap was, of a known length. */
+/** How far the fit or the bootstrap was when the run was stopped, if the length is known. */
 export function stoppedText(
   points: Pick<ProgressPoint, 'stage' | 'done' | 'total' | 'unit'>[],
 ): string {
@@ -50,8 +48,8 @@ export function stoppedText(
 }
 
 /**
- * What a run is doing, and how far it is, in a few words each: its stage, the
- * models evaluated and the time so far, and the time left, of a length known.
+ * What a run is doing and how far it is, in a few words: the stage, the number of evaluated models,
+ * the elapsed time, and the time left if the length is known.
  */
 export function progressText(
   points: ProgressPoint[],
@@ -76,7 +74,7 @@ const DOING: Partial<Record<string, string>> = {
   bootstrap: 'the bootstrap',
 };
 
-/** What a run makes as small as it can, as its reports call it. */
+/** The name of the quantity that the fit minimises, from the reports. */
 export function meritOf(points: ProgressPoint[]): string {
   return points.at(-1)?.merit === 'chi2' ? 'χ²' : 'cost';
 }

@@ -1,7 +1,7 @@
-// The log of a run, read as it grows.
+// The log of a run, which is read in pieces as it grows.
 import type { Log, LogLine } from '@/shared/api/contract';
 
-/** A log, and what was read after it: whose first line can go on with its last message. */
+/** Append the next piece of a log. Its first line can continue the last message. */
 export function joined(before: Log, next: Log): Log {
   const last = before.lines.at(-1);
   const [first, ...rest] = next.lines;
@@ -11,7 +11,7 @@ export function joined(before: Log, next: Log): Log {
   return { lines: [...before.lines.slice(0, -1), { ...last, message }, ...rest], end: next.end };
 }
 
-/** When a line was written, in full and by the hour ('' of one that does not say). */
+/** The time of a line, in full and without the day. Both are empty if the line has no time. */
 export function timesOf({ time }: LogLine): { full: string; hour: string } {
   return { full: time ?? '', hour: time?.split(' ')[1] ?? '' };
 }

@@ -7,13 +7,13 @@ test('a value has the digits of its error', () => {
   expect(text(476.0184, 0.012)).toBe('476.018');
   expect(text(149.7312, 0.13)).toBe('149.73');
   expect(text(476.0184, 0.12, 0.0123)).toBe('476.018');
-  // Of at least four digits
+  // A value has at least four digits
   expect(text(476.0184, 25)).toBe('476');
   expect(text(0.123456, 0.2)).toBe('0.1235');
   expect(text(476.0184, null)).toBe('476');
   expect(text(0, 0.012)).toBe('0');
   expect(text(1.234567e7, 1200)).toBe('1.23457e7');
-  // One that is not finite
+  // The value is not finite
   expect(text(null, null)).toBe('–');
 });
 

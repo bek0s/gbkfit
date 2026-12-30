@@ -1,4 +1,4 @@
-// The tables that the results of runs are saved as.
+// The tables in which the results of runs are saved.
 import { expect, test } from 'vitest';
 import { comparedTable, valuesTable } from './tables';
 import { resultValue } from './testValues';

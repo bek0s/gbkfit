@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { AnyRun } from '@/shared/api/contract';
 import { bicBehind, meritsOf, rankedByBic } from './merits';
 
-// A run with a result, of its number, its BIC, and what else is of it
+// A run with a result, with its number and its BIC
 const run = (number: number, bic: number | null, other: object = {}) =>
   ({
     number,
@@ -33,7 +33,7 @@ test('a result is behind the best of those that compare with it', () => {
   expect(runs.map((one) => bicBehind(one, runs))).toEqual([20, 0, null]);
 });
 
-// A run of a fit with a result, of its number, its χ²ᵣ and what else is of it
+// A run of a fit with a result, with its number and its χ²ᵣ
 const fitted = (number: number, chi2: number, other: object = {}) =>
   ({
     number,
