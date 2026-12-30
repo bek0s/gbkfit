@@ -234,8 +234,10 @@ class DiskStage(ComponentStage):
             and height.gravity() == 'galaxy'
         self._fluid = disk.galaxy_fluid(links.followers)
         self._unit_mass = unit_mass
-        self._images = None if not disk.image_params() \
-            else ImageMaps(disk, label, sky_origin)
+        self._images = None
+        if disk.image_params():
+            self._images = ImageMaps(disk, sky_origin)
+            self._images.check_coverage(label)
         sampled = followed or disk.balance_gravity() is not None \
             or disk.wave_params() or disk.pressure_support() is not None
         self._plan = disk.plan(driver, 0, np.float64) if sampled else None
@@ -366,7 +368,7 @@ class DiskStage(ComponentStage):
         """
         disk = self._disk
         if out_extra is not None and self._images is not None:
-            self._images.warn_inclination(values)
+            self._images.warn_inclination(values, self._label)
         # The thickness before the rotation, whose pressure takes it:
         # drawn at the subnodes, or of a thin disk, at the radii of the
         # pressure

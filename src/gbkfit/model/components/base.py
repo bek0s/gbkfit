@@ -240,6 +240,13 @@ class Component(TypedSerializable, abc.ABC):
             Whether the light is seen on a spectral axis.
         """
 
+    def is_thin(self) -> bool:
+        """
+        Check whether it is a surface without a thickness (a thin disk);
+        not here.
+        """
+        return False
+
     def light_takes_state(self) -> bool:
         """
         Check whether its light alone takes its state, what its galaxy
@@ -298,6 +305,19 @@ class Component(TypedSerializable, abc.ABC):
         its density), each at the path of its option; none here.
         """
         return []
+
+    def images_as_maps(
+            self, params: ParamValues, sky_origin: tuple[float, float]
+    ) -> ParamValues:
+        """
+        Return the face-on light of its images (see traits.RPTraitImage)
+        at the values of its parameters, as the values of free maps of
+        the same cells in the place of the images (see
+        traits.RPTraitMap), by the names of the maps' parameters; none
+        here. sky_origin is the RA and Dec (degrees) of the origin of
+        the frame of the parameters.
+        """
+        return {}
 
     def constants(self) -> dict[str, Any]:
         """

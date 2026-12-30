@@ -42,15 +42,12 @@ class ImageMaps:
     at the radius of each cell, as it is evaluated
     (see NodalDisk.geometry_at). The stage of the galaxy makes them at
     each evaluation, for all that reads the values of the disk
-    (see DiskStage). A warning says if the image of a trait covers none
-    of the disk (see RPTraitImage.check_coverage).
+    (see DiskStage).
 
     Parameters
     ----------
     disk : NodalDisk
         The disk, with image traits.
-    label : str
-        The name of its component, or its position, for the messages.
     sky_origin : tuple of float, optional
         The RA and Dec (degrees) of the origin of the frame; required.
 
@@ -63,11 +60,9 @@ class ImageMaps:
     def __init__(
             self,
             disk: NodalDisk,
-            label: str,
             sky_origin: tuple[float, float] | None
     ):
         self._disk = disk
-        self._label = label
         self._sky_origin = sky_origin
         self._traits: list[_ImageTrait] = []
         for kind in TRAIT_KINDS:
@@ -82,15 +77,27 @@ class ImageMaps:
                 "the light of an image trait is placed on the sky by the "
                 "world coordinates of its image, which need the origin of "
                 "the frame of the model: an observation on the sky")
-        for image in self._traits:
-            image.trait.check_coverage(
-                image.x, image.y, sky_origin, f"the disk of {label!r}")
 
     def values(self, params: ParamValues) -> ParamValues:
         """
         Return the face-on light of its image traits, from the values of
         the parameters of the disk (by its own names), by the names of
         their parameters in it (see traits.ImageInput).
+        """
+        return self._light(params, 'm')
+
+    def as_maps(self, params: ParamValues) -> ParamValues:
+        """
+        Return the same light as that of free maps of the same cells in
+        the place of its image traits (see traits.RPTraitMap): by the
+        names of their amplitudes.
+        """
+        return self._light(params, 'a')
+
+    def _light(self, params: ParamValues, param: str) -> ParamValues:
+        """
+        Return the face-on light of its image traits (see values), by
+        the names in the disk of the given parameter of each.
         """
         frame = self._disk.frame_params()
         values = {}
@@ -101,16 +108,28 @@ class ImageMaps:
             x, y, _ = disk_to_sky(image.x, image.y, 0, xpos, ypos, posa, incl)
             own = {name: params[full] for name, full in image.names.items()
                    if name not in image.trait.from_galaxy().params}
-            values[image.names['m']] = image.trait.face_on(
+            values[image.names[param]] = image.trait.face_on(
                 own, x, y, incl, self._sky_origin)
         return values
 
-    def warn_inclination(self, params: ParamValues) -> None:
+    def check_coverage(self, label: str) -> None:
+        """
+        Warn if the image of a trait covers none of the disk
+        (see RPTraitImage.check_coverage). label is the name of its
+        component, or its position, for the message.
+        """
+        for image in self._traits:
+            image.trait.check_coverage(
+                image.x, image.y, self._sky_origin,
+                f"the disk of {label!r}")
+
+    def warn_inclination(self, params: ParamValues, label: str) -> None:
         """
         Warn (see warn) if the inclination of the disk (by the values of
         its parameters) is above _EDGE_ON_WARNING: near edge-on, the
         image says little of the face-on light, which the deprojection
-        stretches by 1 / cos(incl) along the minor axis.
+        stretches by 1 / cos(incl) along the minor axis. label is as in
+        check_coverage.
         """
         # The nearest to edge-on, from either side
         incls = np.atleast_1d(params[self._disk.frame_params().incl])
@@ -118,7 +137,7 @@ class ImageMaps:
         if np.min(cosines) < np.cos(np.radians(_EDGE_ON_WARNING)):
             incl, cosine = incls[np.argmin(cosines)], np.min(cosines)
             warn(
-                f"the disk of {self._label!r} is at the inclination "
+                f"the disk of {label!r} is at the inclination "
                 f"{incl:.3g} degrees: its image traits stretch their "
                 f"images by 1 / |cos(incl)| = {1 / cosine:.3g} along its "
                 f"minor axis, which say little of its face-on light")

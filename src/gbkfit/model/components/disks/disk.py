@@ -35,6 +35,7 @@ from ..plan import ComponentPlan, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from . import _build, _nodal, _profiles, _stage
+from ._images import ImageMaps
 from .clouds import Clouds, clouds_parser
 from .pressure import PressureSupport
 
@@ -290,6 +291,9 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
             if isinstance(trait, traits.RPTraitImage):
                 trait.check_psf(psf)
 
+    def is_thin(self) -> bool:
+        return not self.has_height()
+
     def needs_depth(self, spectral: bool) -> bool:
         return self.has_height()
 
@@ -300,6 +304,13 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
         return [
             ConfigProblem('warning', ['rhtraits', cut.trait, 'zmax'], str(cut))
             for cut in _build.height_cuts(self._nodal, params)]
+
+    def images_as_maps(
+            self, params: ParamValues, sky_origin: tuple[float, float]
+    ) -> ParamValues:
+        if not self._nodal.image_params():
+            return {}
+        return ImageMaps(self._nodal, sky_origin).as_maps(params)
 
     def rings_gap(self) -> str | None:
         """

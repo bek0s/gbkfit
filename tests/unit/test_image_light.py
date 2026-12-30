@@ -147,6 +147,31 @@ def test_the_light_alone_takes_the_image(tmp_path):
         galaxy.plan_light()
 
 
+@pytest.mark.parametrize('incl', [60, (60, 50, 40)])
+def test_images_as_free_maps(tmp_path, incl):
+    # The light of an image at the geometry of its disk, a warped one
+    # too, is that of a free map of the same cells
+    write_truth(tmp_path / 'truth.fits')
+    cells = dict(size=[60, 60], step=0.2)
+    options = dict(tilted=np.ndim(incl) > 0, rnodes=[0, 3, 6])
+    image = disk(dict(
+        type='image', file=str(tmp_path / 'truth.fits'), **cells), **options)
+    params = GEOMETRY | dict(rpt_a=2, incl=incl)
+    if options['tilted']:
+        params |= dict(posa=(30, 40, 50))
+    [component] = galaxy_parser.load(image).components()
+    maps = component.images_as_maps(params, (150.0, 2.0))
+    assert list(maps) == ['rpt_a']
+    _, model = image_of(image, params)
+    _, model_of_map = image_of(
+        disk(dict(type='map', **cells), **options), params | maps)
+    np.testing.assert_array_equal(model_of_map, model)
+    # A disk without images has none
+    [component] = galaxy_parser.load(disk(EXPONENTIAL)).components()
+    assert component.images_as_maps(
+        GEOMETRY | EXPONENTIAL_PARAMS, (150.0, 2.0)) == {}
+
+
 # A profile of the circular velocity at 1 kpc
 PROFILE = dict(
     type='profile', functions=['vcirc'], radii=dict(value=[1.0], unit='kpc'))

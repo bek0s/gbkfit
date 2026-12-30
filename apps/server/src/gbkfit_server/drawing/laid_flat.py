@@ -13,11 +13,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from gbkfit.model import Bounded, ThickDisk, ThinDisk, plane_frame
-from gbkfit.model.components.traits.images import (
-    RPTraitImage,
-    map_cell_centres,
-)
+from gbkfit.model import Bounded, plane_frame
 from gbkfit.params import ParamValues
 
 from .light import SKY_ORIGIN, LoadedLight
@@ -82,12 +78,12 @@ class FlatComponent:
         own = galaxy.component_values(index, values)
         nodes = component.constants().get('rnodes')
         self.index = index
+        self.is_thin = component.is_thin()
         self.radius = loaded.radius
         if nodes is not None:
             self.radius = float(nodes[-1])
         elif isinstance(component, Bounded):
             self.radius = component.bounding_radius()
-        self.is_thin = isinstance(component, ThinDisk)
         self.is_bent = any(
             np.ndim(own[name]) > 0
             for name in (frame.x, frame.y, frame.posa, frame.incl)
@@ -159,38 +155,6 @@ class FlatComponent:
         return centres[nearest] + np.einsum(
             'nij,nj->ni', turns[nearest], points)
 
-    def cells(self) -> ParamValues:
-        """
-        Return the values of the maps that stand for the images of the
-        component (see LoadedLight.flat_galaxy), by the names of their
-        parameters in the galaxy.
-        """
-        galaxy = self._loaded.galaxy
-        component = galaxy.components()[self.index]
-        if not isinstance(component, ThinDisk | ThickDisk):
-            return {}
-        disk = component.density_disk()
-        full_names = galaxy.component_param_names(self.index)
-        values = {}
-        for trait, names in zip(
-                disk.traits('rpt'), disk.trait_params('rpt').pnames,
-                strict=True):
-            if not isinstance(trait, RPTraitImage):
-                continue
-            x, y = (axis.ravel() for axis in map_cell_centres(
-                trait.size(), trait.step()))
-            # The cells are in the plane, and points that are laid flat
-            # are on the sky. The inverse of a frame is its transpose.
-            on_sky = self.lifted(
-                np.stack([x, y, np.zeros(x.size)], axis=-1) @ _FLAT)
-            values[full_names[names['a']]] = trait.face_on(
-                {name: self._own[names[name]] for name in ('a', 'dx', 'dy')
-                 if name in names},
-                on_sky[:, 0] + self._origin[0],
-                on_sky[:, 1] + self._origin[1],
-                self._angle(self._frame.incl, np.hypot(x, y)), SKY_ORIGIN)
-        return values
-
     def _angle(self, name: str, radii: np.ndarray) -> np.ndarray:
         """Return the posa or the incl of the rings, in degrees."""
         value = self._own[name]
@@ -230,12 +194,15 @@ def lay_flat(
         for name in (frame.x, frame.y):
             value = np.asarray(values[name], dtype=float)
             flat[name] = np.full_like(value, _first(value))
-    laid = [
+        # The maps that stand for its images (see
+        # LoadedLight.flat_galaxy)
+        names = galaxy.component_param_names(index)
+        maps = galaxy.components()[index].images_as_maps(
+            galaxy.component_values(index, values), SKY_ORIGIN)
+        flat |= {names[name]: light for name, light in maps.items()}
+    return [
         FlatComponent(loaded, index, values, flat, origin)
-        for index in range(len(galaxy.components()))]
-    for component in laid:
-        flat.update(component.cells())
-    return [laid[index] for index in components]
+        for index in components]
 
 
 def _first(value: Any) -> float:
