@@ -12,7 +12,7 @@ def test_the_bytes_of_arrays_are_beside_the_pickle():
     cube = np.arange(24, dtype=np.float32).reshape(2, 3, 4)
     message = dict(cube=cube, turned=cube.T, thinned=cube[:, ::2], none=None)
     head, pickled, *arrays = messages.encode(message)
-    # Of an array that is not in one piece, a copy of it
+    # An array whose memory is not contiguous is sent as a copy
     assert [len(array) for array in arrays[:2]] == [cube.nbytes] * 2
     assert len(pickled) < 1000
     stream = io.BytesIO(b''.join([head, pickled, *arrays]) * 2)

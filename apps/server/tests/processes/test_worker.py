@@ -1,4 +1,4 @@
-"""Workers: what is asked of them, and what they answer."""
+"""The requests to a worker and its answers."""
 
 import asyncio
 
@@ -8,7 +8,7 @@ from gbkfit_server.errors import Failed, Invalid, WrongState
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 
 
-# A worker that prints, as a library may, and does what it is asked
+# This worker prints text, as a library can do, and handles its requests
 WORKER = '''
 import os, sys
 from gbkfit_server.processes.worker import WorkerChannel

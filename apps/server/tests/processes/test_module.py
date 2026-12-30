@@ -1,4 +1,4 @@
-"""Modules that run in processes of their own."""
+"""Python modules that run in their own process."""
 
 import asyncio
 import os
@@ -12,8 +12,8 @@ import pytest
 from gbkfit_server.processes.module import ModuleProcess
 
 
-# A module that writes to its log until it is interrupted, and then what
-# it has so far
+# This module writes to its log until it is interrupted. Then it writes
+# the best result so far.
 FIT = '''
 import pathlib, sys, time
 
@@ -28,7 +28,7 @@ except KeyboardInterrupt:
     pathlib.Path('best').write_text(str(step))
 '''
 
-# A server that starts it, says its id, and waits
+# This server starts the module, prints the id of the process, and waits
 SERVER = '''
 import asyncio
 from gbkfit_server.processes.module import ModuleProcess
@@ -50,7 +50,7 @@ def folder(tmp_path):
 
 
 def wait_for(file):
-    """Wait until a file is there."""
+    """Wait until a file exists."""
     for _ in range(600):
         if file.exists():
             return
@@ -71,7 +71,8 @@ def test_a_process_has_the_end_of_its_log(folder):
     assert going.startswith('step 0\n')
     lines = ended.splitlines()
     assert lines[-1] == 'stopped' and len(lines) <= 200
-    # Read as it went, nothing of it is lost or written over
+    # The log is read while the process writes to it. No line may be
+    # lost or overwritten.
     steps = [int(line.removeprefix('step ')) for line in lines[:-1]]
     assert steps == list(range(steps[0], steps[-1] + 1))
 
@@ -84,7 +85,7 @@ def test_a_process_goes_on_without_the_server_that_started_it(folder):
         process = int(server.stdout.readline())
         wait_for(folder / 'started')
         server.kill()
-    # It writes to its log meanwhile
+    # The process still writes to its log
     time.sleep(0.2)
     os.kill(process, signal.SIGINT)
     wait_for(folder / 'best')
