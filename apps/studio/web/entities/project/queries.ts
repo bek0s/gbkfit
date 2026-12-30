@@ -1,5 +1,4 @@
-// What the page reads of projects and changes of them (see also
-// renewal/renew.ts: what a change makes old).
+// Reads and changes of projects. renewal/renew.ts says what is read again after a change.
 import {
   queryOptions,
   useMutation,
@@ -17,18 +16,20 @@ export const projectsKey = ['projects'] as const;
 export const projectKey = (project: string) => ['project', project] as const;
 export const notesKey = (project: string) => ['notes', project] as const;
 
-/** Whether a key is that of the index of a project. */
+/** Whether a key belongs to the index of a project. */
 export const isIndex = (queryKey: readonly unknown[]): queryKey is ReturnType<typeof projectKey> =>
   queryKey[0] === projectKey('')[0];
 
-/** The index of a project, which tells what changed in it: the rest is renewed by it. */
+/**
+ * The index of a project. When it changes, the outdated answers about the project are read again.
+ */
 export const projectQuery = (project: string) =>
   queryOptions({
     queryKey: projectKey(project),
     queryFn: ({ signal }) => call('get', '/projects/{project}', { path: { project }, signal }),
   });
 
-/** After a change in a project: its index is read again. */
+/** Read the index of a project again after a change. */
 export const projectChanged = (client: QueryClient, project: string): Promise<void> =>
   client.invalidateQueries({ queryKey: projectKey(project) });
 
@@ -43,13 +44,12 @@ export function useProjects() {
   });
 }
 
-// The index of a project (none: of no path)
+// The index of a project. Nothing is read if the path is null.
 export function useProject(path: string | null) {
   return useQuery({ ...projectQuery(path ?? ''), enabled: path !== null, select: indexOf });
 }
 
-// The pieces of a project that name one of its pieces (undefined: not known
-// yet)
+// The pieces of a project that name a piece; undefined until the index is read
 export function useReferences(
   project: string,
   folder: PieceFolder,
@@ -59,14 +59,13 @@ export function useReferences(
   return index && referencesTo(index.links, { folder, name });
 }
 
-// The file of a piece of a project by its folder and name: the one the
-// project lists (YAML or JSON), or the YAML file of a new one
+// The path of the file of a piece. A piece that the project does not have yet gets a YAML file.
 export function usePiecePath(project: string, folder: string, name: string): string {
   const listed = useProject(project).data?.pieceOf(folder, name)?.file;
   return listed ?? inWorkspace(`${folder}/${name}.yaml`, project);
 }
 
-// Make a project in a folder of the workspace
+// Create a project in a folder of the workspace
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
@@ -76,8 +75,8 @@ export function useCreateProject() {
   });
 }
 
-// Update a project made with an older GBKFIT, beside a copy of it as it
-// was; all that was read is read again
+// Update a project from an older version of GBKFIT. The server keeps a copy of the old project
+// beside it. Afterwards everything is read again.
 export function useMigrateProject() {
   const client = useQueryClient();
   return useMutation({
@@ -99,7 +98,7 @@ export function useDeleteProject() {
   });
 }
 
-// The notes of a project ('' if it has none)
+// The notes of a project. The text is empty if it has none.
 export function useNotes(project: string) {
   return useQuery({
     queryKey: notesKey(project),
@@ -107,8 +106,8 @@ export function useNotes(project: string) {
   });
 }
 
-// Write the notes of a project: the change of those of a revision, or of
-// whatever they are now (ANY); resolves to them as written
+// Save the notes of a project. `basedOn` is the revision that the user has edited, or ANY to
+// replace whatever is there. The call resolves to the saved notes.
 export function useWriteNotes(project: string) {
   const client = useQueryClient();
   return useMutation({

@@ -25,7 +25,7 @@ const project: Project = {
 
 test('the pieces of a project are found by their folder and name', () => {
   const index = indexOf(project);
-  // (in the order of the server, also of names that are numbers)
+  // The names are in the order of the server, even if they look like numbers
   expect(index.names.galaxies).toEqual(['10', '9']);
   expect(index.names.setups).toEqual([]);
   expect(index.pieceOf('params', '9')?.file).toBe('study/params/9.yaml');

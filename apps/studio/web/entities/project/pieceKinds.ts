@@ -1,8 +1,5 @@
-// The kinds of the pieces of a project that have a screen, by the folder
-// they are in, in the order they are listed: what one is called, and all of
-// them. A piece folds into its owner when
-// it has no screen of its own: the parameters of a galaxy are part of the
-// galaxy's screen.
+// The kinds of pieces that have a screen, by their folder and in the order of the lists, with their
+// names. Params have no screen of their own: they are part of the screen of their galaxy or lens.
 import { inSentence } from '@/shared/lib/format';
 
 interface PieceKind {
@@ -35,16 +32,15 @@ export const SCREEN_FOLDERS = Object.keys(PIECE_KINDS) as ScreenFolder[];
 export const hasScreen = (folder: string): folder is ScreenFolder =>
   Object.hasOwn(PIECE_KINDS, folder);
 
-// Whether the pieces of a folder have values, of their parameters: with those
-// of a piece goes the piece of params of its name
+// Whether the pieces of a folder have parameters with values. The values are in the params piece
+// with the same name.
 export const hasValues = (folder: string): boolean => folder === 'galaxies' || folder === 'lenses';
 
-// What the pieces of a folder are called, as the server names it (one with no
-// screens: by its own name)
+// The names for the pieces of a folder. A folder without screens has only its own name.
 export const kindOfFolder = (folder: string): Pick<PieceKind, 'one' | 'many'> =>
   hasScreen(folder) ? PIECE_KINDS[folder] : { one: folder, many: folder };
 
-// How many some pieces are, of each kind (e.g. '1 observation and 4 fits')
+// The number of pieces of each kind, e.g. '1 observation and 4 fits'
 export function pieceCountsText(pieces: { folder: string }[]): string {
   return [...new Set(pieces.map((piece) => piece.folder))]
     .map((folder) => {

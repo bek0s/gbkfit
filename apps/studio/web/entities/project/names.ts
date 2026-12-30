@@ -1,5 +1,6 @@
-// What is given, e.g. the path of a file, as a name of a piece that names of parameters can
-// begin with: its last part, of letters, digits and _
+// Make a name for a piece from another text, e.g. the path of a file. Only the last part of the
+// path is used, with letters, digits and _, because the names of parameters can begin with the name
+// of a piece.
 export function pieceNameOf(like: string): string {
   const name = (like.split('/').pop() ?? like)
     .replace(/[^A-Za-z0-9_]/g, '_')
