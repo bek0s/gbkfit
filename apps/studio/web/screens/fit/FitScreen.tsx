@@ -9,7 +9,7 @@
 // edited as a draft, described by the library as it settles, and saved as a
 // whole (with undo and redo, see SaveControls); Run saves it, and queues a
 // run of it on the server.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { inPlace } from '@/entities/fit/groups';
 import { withFitterOf, withValuesOf } from '@/entities/fit/recipe/ofRun';
@@ -94,6 +94,8 @@ export function FitScreen({ name }: { name: string }) {
   const make = useMake();
 
   const result = useRunResult(run);
+  const { values, groups } = result;
+  const free = useMemo(() => freeValues(values, groups), [values, groups]);
   const texts = setup.settled
     ? [
         {
@@ -106,7 +108,7 @@ export function FitScreen({ name }: { name: string }) {
   const ran: RunShown | null = run && {
     run,
     galaxies: run.recipe ? inPlace(run.recipe, 'galaxies') : [],
-    free: freeValues(result.values, result.groups),
+    free,
     name: runFileName(run.entry),
     texts: [
       { key: 'recipe', title: 'Recipe', content: <RecipeText run={run} /> },

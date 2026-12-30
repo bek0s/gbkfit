@@ -4,7 +4,7 @@
 // while it runs, resumes one that stopped, or takes its settings to a new
 // run (at its best values, if it has any). Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useEvaluation } from '@/entities/evaluation/queries';
 import { inPlace, valueGroups, type Group } from '@/entities/fit/groups';
 import type { FitRun } from '@/entities/run/fitRun';
@@ -51,11 +51,8 @@ export function useRunResult(run: FitRun | null): RunResult {
     }));
   });
   const values = run?.result?.values ?? valuesSoFar(run?.elements ?? [], run?.progress.best ?? {});
-  return {
-    values,
-    groups: valueGroups(values, recipe, defs),
-    masses,
-  };
+  const groups = useMemo(() => valueGroups(values, recipe, defs), [values, recipe, defs]);
+  return { values, groups, masses };
 }
 
 // The values of a run, as the rows of a table: those of the parameters,
