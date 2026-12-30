@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useProject } from '@/entities/project/queries';
 import { significant } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/button/IconButton';
@@ -7,7 +7,7 @@ import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
-import { GRID_WORDS, type GridSource, type Step } from './drawnOn';
+import { GRID_WORDS, type DrawnOn, type GridSource, type Step } from './drawnOn';
 import styles from './DrawnOnTool.module.css';
 import { useObservationsWith } from './useObservationsWith';
 import type { EditedResponse } from './useResponse';
@@ -37,15 +37,19 @@ export function DrawnOnTool({
       : used === null
         ? ['', '']
         : [significant(used[0], 3), significant(used[1] ?? used[0], 3)];
-  const type = (nextX: string, nextY: string) => setOn({ source: 'typed', x: nextX, y: nextY });
 
-  // The two are one until those of what is chosen differ
-  const [isLinked, setLinked] = useState(true);
-  const usedKey = used?.join();
-  useEffect(() => {
-    if (on.source !== 'typed' && used?.length === 2 && used[0] !== used[1]) setLinked(false);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the size changes, not what gives it
-  }, [usedKey]);
+  // The two are one unless those of what is chosen differ, or as the user links them or sets
+  // them apart, until something else is chosen
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const isLinked = linked ?? !(used?.length === 2 && used[0] !== used[1]);
+  const type = (nextX: string, nextY: string) => {
+    setLinked(isLinked);
+    setOn({ source: 'typed', x: nextX, y: nextY });
+  };
+  const choose = (next: DrawnOn) => {
+    setLinked(null);
+    setOn(next);
+  };
 
   const entriesOf = (source: GridSource['source'], names: string[]): MenuEntry[] =>
     names.length === 0
@@ -54,7 +58,7 @@ export function DrawnOnTool({
           label: each,
           description: source === 'observation' && users.includes(each) ? 'Uses it' : undefined,
           current: on.source === source && on.name === each,
-          onClick: () => setOn({ source, name: each }),
+          onClick: () => choose({ source, name: each }),
         }));
   return (
     <>
@@ -101,7 +105,7 @@ export function DrawnOnTool({
             label: 'Fine',
             description: 'To see its shape',
             current: on.source === 'own',
-            onClick: () => setOn({ source: 'own' }),
+            onClick: () => choose({ source: 'own' }),
           },
           {
             label: 'From an observation',

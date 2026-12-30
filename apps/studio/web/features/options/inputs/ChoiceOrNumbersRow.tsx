@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Caret } from '@/shared/ui/icons/signs';
@@ -20,16 +20,15 @@ export function ChoiceOrNumbersRow({
 }: InputProps<'choiceOrNumbers'>) {
   const { title, about, fallback, isRequired } = option;
   const isNumbers = typeof value === 'number' || Array.isArray(value);
-  // Whether numbers are asked for, before one is typed
-  const [isAsked, setAsked] = useState(false);
-  useEffect(() => {
-    if (!isNumbers && value !== undefined && value !== null) setAsked(false);
-  }, [isNumbers, value]);
-  const isOwn = isNumbers || isAsked;
   const isGiven = value !== undefined && value !== null;
+  // The choice that numbers were asked for in place of, before one is typed (null: they
+  // were not), until another is made
+  const [asked, setAsked] = useState<{ of: unknown } | null>(null);
+  const isAnother = isGiven && !isNumbers && value !== asked?.of;
+  const isOwn = isNumbers || (asked !== null && !isAnother);
   const current = choices.find((choice) => choice.value === (value ?? fallback));
   const pick = (next: unknown) => {
-    setAsked(false);
+    setAsked(null);
     onChange(next);
   };
   const hasDefault = choices.some((choice) => choice.value === fallback);
@@ -42,7 +41,7 @@ export function ChoiceOrNumbersRow({
       current: !isOwn && choice === current,
       onClick: () => pick(choice.value === fallback ? undefined : choice.value),
     })),
-    { label: 'A value of its own', current: isOwn, onClick: () => setAsked(true) },
+    { label: 'A value of its own', current: isOwn, onClick: () => setAsked({ of: value }) },
   ];
   if (!isOwn)
     return (

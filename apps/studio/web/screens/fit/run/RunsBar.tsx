@@ -5,13 +5,13 @@
 // end, what compares them.
 import { useViewportSize } from '@mantine/hooks';
 import clsx from 'clsx';
-import { useEffect, useState } from 'react';
 import { meritsOf } from '@/entities/run/merits';
 import { nameOf } from '@/entities/run/names';
 import { hasResult, isGoing, signOf } from '@/entities/run/states';
 import { StateSign } from '@/features/fits/RunSign';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
+import { useLast } from '@/shared/lib/useLast';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -51,12 +51,9 @@ export function RunsBar({
     };
   });
   // (the last shown of those that the row leaves out)
-  const [older, setOlder] = useState<string | null>(null);
   const isOlder =
     current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.id);
-  useEffect(() => {
-    if (isOlder) setOlder(current.id);
-  }, [isOlder, current]);
+  const older = useLast(isOlder ? current.id : undefined) ?? null;
   const { shown, lowest, isLowestSaid } = shownRuns(
     runs,
     roomOf(width),

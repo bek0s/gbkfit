@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { withinBounds } from '@/entities/library/schema';
 import { significant } from '@/shared/lib/format';
 import { Boxes, LinkButton, Pair } from '@/shared/ui/field/Boxes';
@@ -32,9 +32,7 @@ export function AxesInput({
     Array.from({ length: count }, (_, k) => each(k));
   const isEqual = at(0) === at(1);
   const [isLinked, setLinked] = useState(isEqual);
-  useEffect(() => {
-    if (!isEqual) setLinked(false);
-  }, [isEqual]);
+  if (isLinked && !isEqual) setLinked(false);
   const canLink = hasOneForAll && count === 2 && LINKED.includes(name);
   const isTied = canLink && isLinked;
   const set = (k: number, next: number) =>
@@ -47,7 +45,7 @@ export function AxesInput({
   };
   const link = () => {
     setLinked(!isLinked);
-    const x = at(0);
+    const x = at(0) ?? byDefault(0) ?? at(1);
     if (!isLinked && x !== undefined && !isEqual) onChange([x, x]);
   };
   const box = (k: number) => {

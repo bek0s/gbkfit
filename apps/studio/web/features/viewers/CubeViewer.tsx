@@ -9,7 +9,7 @@
 // is never kept; a crop, an edit of the dataset, is outlined, by the numbers of
 // the pixels where it can be set.
 import { useThrottledState } from '@mantine/hooks';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { beamAt, type ArrayBeam } from '@/entities/dataset/arrays';
 import {
   FIRST_MOMENTS,
@@ -23,6 +23,7 @@ import {
 import type { DatasetSource, MomentName } from '@/shared/api/contract';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
+import { useFirst } from '@/shared/lib/useFirst';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { Marks, PixelMark } from '@/shared/map/Marks';
 import { type Pixel, type Region } from '@/shared/map/pixels';
@@ -122,22 +123,20 @@ export function CubeViewer({
 
   const window = useSpectrumWindow(nchannels);
   const range = useSpectrumRange(spectrum?.values, window.shown);
+  // A model without noise starts at its brightest channel, as the middle one may hold none
+  // of its light, e.g. between two lines
+  const isWhole = pixel === null && selection === null;
+  const brightest = useFirst(
+    noiseless && isWhole && spectrum ? brightestOf(spectrum.values) : undefined,
+  );
+  const [chosen, setChannel] = useState<number | null>(null);
   // Of a file that is written anew it can have fewer channels
-  const [chosen, setChannel] = useState(Math.floor(nchannels / 2));
-  const channel = Math.min(chosen, nchannels - 1);
+  const within = (now: number | null) =>
+    Math.min(now ?? brightest ?? Math.floor(nchannels / 2), nchannels - 1);
+  const channel = within(chosen);
   const step = (by: number) =>
-    setChannel((now) =>
-      Math.min(window.last, Math.max(window.first, Math.min(now, nchannels - 1) + by)),
-    );
+    setChannel((now) => Math.min(window.last, Math.max(window.first, within(now) + by)));
   useStepKeys(moment ? null : step);
-  // A model without noise starts at its brightest channel, once, as the middle
-  // one may hold none of its light, e.g. between two lines
-  const isStarted = useRef(!noiseless);
-  useEffect(() => {
-    if (isStarted.current || !spectrum || pixel !== null || selection !== null) return;
-    isStarted.current = true;
-    setChannel(brightestOf(spectrum.values));
-  }, [spectrum, pixel, selection]);
   const says = channelTexts(spectrum);
 
   // The map: a channel, or a moment of the channels selected, or else of those

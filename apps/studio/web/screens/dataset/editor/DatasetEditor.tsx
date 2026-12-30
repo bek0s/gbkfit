@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import { dataKey } from '@/entities/dataset/draft';
 import { KINDS } from '@/entities/dataset/kinds';
@@ -7,6 +7,7 @@ import { hasEdits, NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
 import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { hasError } from '@/shared/lib/problems';
+import { useStateOf } from '@/shared/lib/useStateOf';
 import type { Region } from '@/shared/map/pixels';
 import { Button } from '@/shared/ui/button/Button';
 import { Segments } from '@/shared/ui/field/Segments';
@@ -47,12 +48,8 @@ export function DatasetEditor({
 
   // A preview shows as it is ready
   const { resolved: prepared } = preview;
-  const [chosen, setChosen] = useState<Shown>('original');
-  const previewId = preview.preparation?.id;
-  const hasPreview = prepared !== null;
-  useEffect(() => {
-    if (hasPreview) setChosen('prepared');
-  }, [previewId, hasPreview]);
+  const previewId = prepared && preview.preparation?.id;
+  const [chosen, setChosen] = useStateOf<Shown>(previewId, 'prepared');
   const isPrepared = chosen === 'prepared' && prepared !== null;
   const shown: Shown = isPrepared ? 'prepared' : 'original';
   const data = isPrepared ? prepared : resolved;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { newDraft } from '@/entities/dataset/draft';
 import { datasetNameOf } from '@/entities/dataset/names';
 import { go, useProjectPath } from '@/entities/location/place';
@@ -30,17 +30,18 @@ export function NewDatasetScreen() {
   const create = useCreateBlock(project);
   const copying = useCopyConfig(editor.options);
 
-  // Its name follows the file of the data until the user types one
-  const [typed, setTyped] = useState('');
-  const [isNamed, setNamed] = useState(false);
+  // It is named after the file of the data until the user types a name
+  const [typed, setTyped] = useState<string | null>(null);
   const firstFile = editor.resolved.slots
     .map((slot) => editor.state.draft.items[slot.key].files.data?.file)
     .find((file) => file !== undefined);
-  useEffect(() => {
-    if (!isNamed) setTyped(firstFile ? freeName(datasetNameOf(firstFile), taken) : '');
+  const nameOfFile = useMemo(
+    () => (firstFile === undefined ? '' : freeName(datasetNameOf(firstFile), taken)),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names taken change as this one is added
-  }, [firstFile, isNamed]);
-  const name = typed.trim();
+    [firstFile],
+  );
+  const shownName = typed ?? nameOfFile;
+  const name = shownName.trim();
 
   const block = { folder: 'datasets', name } as const;
   const commit = useCommit(project, editor, {
@@ -55,7 +56,7 @@ export function NewDatasetScreen() {
     },
   });
   const own = [...editor.problems, ...nameProblems(name, taken)];
-  useUnsaved(firstFile !== undefined || isNamed);
+  useUnsaved(firstFile !== undefined || typed !== null);
   const leave = () => go({ kind: 'section', key: 'data' });
   if (isOlder) return <UpdateDialog project={project} onClose={leave} />;
   return (
@@ -66,13 +67,10 @@ export function NewDatasetScreen() {
           <ProblemField path={['name']} label="Name" className={styles.field}>
             <input
               className={styles.name}
-              value={typed}
+              value={shownName}
               placeholder="Name"
               aria-label="Name of the dataset"
-              onChange={(event) => {
-                setTyped(event.target.value);
-                setNamed(true);
-              }}
+              onChange={(event) => setTyped(event.target.value)}
             />
           </ProblemField>
         }

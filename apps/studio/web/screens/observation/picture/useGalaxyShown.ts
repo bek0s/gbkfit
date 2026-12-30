@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { startKnobs, testGalaxy, type TestKnobs } from '@/entities/observation/testGalaxy';
 import { usePiece } from '@/entities/piece/queries';
 import type { Options } from '@/shared/lib/options';
+import { useFirst } from '@/shared/lib/useFirst';
 import type { Sampled } from './useSampled';
 
 export type Offset = [x: number, y: number];
@@ -41,13 +42,12 @@ export function useGalaxyShown(
   isInLines: boolean,
 ): GalaxyShown {
   const [picked, setPicked] = useState<string | null>(null);
-  const [knobs, setKnobs] = useState<TestKnobs | null>(null);
+  const [turned, setTurned] = useState<Partial<TestKnobs>>({});
   const [shift, setShift] = useState<Offset | null>(null);
   const [dx, dy] = shift ?? [0, 0];
   const width = widthOf(field);
-  useEffect(() => {
-    if (knobs === null && width !== null) setKnobs(startKnobs(width, slit?.position_angle));
-  }, [knobs, width, slit]);
+  const start = useFirst(width === null ? undefined : startKnobs(width, slit?.position_angle));
+  const knobs = useMemo(() => start && { ...start, ...turned }, [start, turned]) ?? null;
 
   const piece = usePiece(project, 'galaxies', picked).data;
   const galaxy = useMemo(() => {
@@ -68,7 +68,7 @@ export function useGalaxyShown(
       setShift(null);
     },
     knobs,
-    setKnob: (key, value) => setKnobs((now) => now && { ...now, [key]: value }),
+    setKnob: (key, value) => setTurned((now) => ({ ...now, [key]: value })),
     shift,
     setShift,
     galaxy,
