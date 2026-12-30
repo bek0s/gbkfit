@@ -16,13 +16,13 @@ import type { DraftShown } from './board/ofDraft';
 
 const NO_PARAMS: SetupParam[] = [];
 
-// A new run of a fit, as its screen edits it: its recipe, which is saved as a whole, what
-// the library says of it as it settles, and its model at the start values
+// A new run of a fit, as its screen edits it. It has the recipe, which is saved as a whole, what
+// the library says of the recipe, and the model at the start values.
 export function useSetupDraft(
   project: string,
   name: string,
-  // What is looked at of it, and whether it shows, in place of a run: only then is its model
-  // evaluated
+  // `look` says what the user looks at. `isShown` says whether the new run is shown in place of a
+  // run. The model is evaluated only if it is.
   { look, isShown }: { look: FitLook; isShown: boolean },
 ) {
   const draft = useEditedPiece(project, 'setups', name);
@@ -35,8 +35,8 @@ export function useSetupDraft(
   const isDescribed =
     description.isSuccess && !description.isPlaceholderData && settled === options;
 
-  // Its flux scales that nothing gives a value are solved from the data, as the recipe then
-  // says; its checks wait for it to
+  // A flux scale without a value is solved from the data. The recipe is changed to say so, and its
+  // problems are not shown before that is done.
   const isUnsolved =
     parameters !== undefined &&
     options !== undefined &&
@@ -50,12 +50,12 @@ export function useSetupDraft(
     () => (isPending ? [] : (description.data?.problems ?? [])),
     [description.data, isPending],
   );
-  // Of a recipe that the library cannot set up, as they were before
+  // A recipe that the library cannot set up keeps the parameters that it had before
   const params =
     useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
 
-  // Also a recipe with an error is evaluated: the model may not need what is wrong, e.g. a
-  // limit for the fitter; else it keeps its last picture
+  // A recipe with an error is evaluated too, as the model may not need what is wrong, e.g. a limit
+  // for the fitter. If the evaluation fails, the last picture stays.
   const observed = itemsOf(options ?? {}, 'observations');
   const seen = observationShown(look, observed.length);
   const of: SetupModel | null =
@@ -72,8 +72,9 @@ export function useSetupDraft(
   const evaluated = useEvaluation(isShown && !isToSolve ? of : null);
   const { data: last, error, isStale } = useLastAnswer(evaluated);
 
-  // Those of the recipe, and what is wrong as the observation shown is evaluated, warnings.
-  // A fit without galaxies has no parameters: that it needs them says nothing more.
+  // The problems of the recipe, and those of the evaluation of the observation that is shown, which
+  // are warnings. A fit without galaxies has no parameters. The problem that says so is left out,
+  // as it adds nothing.
   const isBare = settled !== undefined && itemsOf(settled, 'galaxies').length === 0;
   const notes = error ? undefined : last?.problems;
   const shownProblems = useMemo<Problem[]>(
@@ -93,7 +94,7 @@ export function useSetupDraft(
       const type = observations[i]?.type;
       return { name: item.name ?? item.piece, type: typeof type === 'string' ? type : null };
     }),
-    // Each under its name in the fit, as the recipe of a run has it
+    // Each galaxy has its name in the fit, as in the recipe of a run
     galaxies: itemsOf(options ?? {}, 'galaxies').map(({ name: own }, i) => ({
       ...galaxies[i],
       ...(own !== null && { name: own }),
@@ -104,18 +105,20 @@ export function useSetupDraft(
   };
   return {
     draft,
-    // The recipe that is described, unless it has no galaxies to say anything of
+    // The recipe that is described. Undefined if it has no galaxies, as there is nothing to say of
+    // it.
     settled: isBare ? undefined : settled,
     params,
-    // As the library said last, and why it could not
+    // The last description of the library, and why there is none if it failed
     description: description.data,
     failed: description.error?.message ?? null,
-    // Whether that is of the recipe as it is, and whether its checks are not known yet
+    // Whether the description is of the recipe as it is now, and whether its problems are not known
+    // yet
     isDescribed: isDescribed && !description.isFetching,
     isPending,
     problems: shownProblems,
     places: useMemo(() => placesOf(settled ?? {}), [settled]),
-    // The χ²ᵣ of its model at the start values, if it is known
+    // The reduced χ² of the model at the start values, if it is known
     startChi2: of === null || isStale ? null : (last?.statistics?.reduced_chi2 ?? null),
     shown,
   };

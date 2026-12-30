@@ -1,11 +1,12 @@
-// The picture of a fit as a whole: the pieces its recipe puts together and
-// how they connect, in columns, in the order the light goes: its galaxies
-// (each with its components), its lenses (which bend the light of the
-// galaxies behind them, for every observation), its observations (each
-// with its kind), and the data each is fitted to (or none: a model alone).
-// A line joins each observation to what it sees (a galaxy whole, or some
-// of its components, named on the line), each lens to every observation,
-// and each observation to its data. A click on a piece opens it.
+// A diagram of a whole fit. Its columns are in the order in which the light goes: the galaxies,
+// each with its components, the lenses, the observations, each with its kind, and the data that
+// each observation is fitted to.
+//
+// A line joins an observation to the galaxies that it sees. If it sees only some components of a
+// galaxy, the line names them. The lenses bend the light for every observation, so a line joins
+// each lens to each observation.
+//
+// A click on a box opens its piece.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
@@ -20,8 +21,7 @@ import { isObject, type Options } from '@/shared/lib/options';
 import { Note } from '@/shared/ui/state/Note';
 import styles from './SetupMap.module.css';
 
-// A line of the picture: from a piece to another (by the keys of their
-// boxes), with what it says (e.g. the components seen), dashed or not
+// A line between two boxes, given by their keys. The label says e.g. which components are seen.
 interface Link {
   from: string;
   to: string;
@@ -46,7 +46,7 @@ export function SetupMap({
   const observations = useItemOptions(project, setup, 'observations');
   const titleOf = (family: string, type: unknown) =>
     typeof type === 'string' ? inSentence(titled(defs, family, type).label) : '';
-  // (the name of each galaxy in the fit, for what the observations see)
+  // The name of each galaxy in the fit. The observations name the galaxies that they see.
   const galaxyNames = galaxyItems.map(
     (item, g) =>
       item.name ?? (typeof galaxies[g]?.name === 'string' ? (galaxies[g]!.name as string) : null),
@@ -57,7 +57,7 @@ export function SetupMap({
     const seen = seenOf(setup, o);
     if (seen === null) galaxyItems.forEach((__, g) => links.push({ from: `g${g}`, to: `o${o}` }));
     else {
-      // (what it sees of each galaxy: the galaxy whole, or components)
+      // The components that the observation sees of each galaxy. Null if it sees the whole galaxy.
       const of = new Map<number, string[] | null>();
       for (const name of seen) {
         const [first, rest] = name.includes('.')
@@ -67,7 +67,7 @@ export function SetupMap({
         if (whole >= 0 && rest === null) of.set(whole, null);
         else if (whole >= 0 && rest !== null)
           of.set(whole, of.get(whole) === null ? null : [...(of.get(whole) ?? []), rest]);
-        // (a component alone, of one galaxy)
+        // In a fit with one galaxy, a component can be named without its galaxy
         else if (galaxyItems.length === 1)
           of.set(0, of.get(0) === null ? null : [...(of.get(0) ?? []), name]);
       }
@@ -187,7 +187,7 @@ export function SetupMap({
   );
 }
 
-// A piece of the picture: its name and what it is; a click opens it
+// A box of the diagram, with the name of a piece and what it is. A click opens the piece.
 function Box({
   id,
   title,
@@ -217,9 +217,8 @@ function Box({
   );
 }
 
-// The columns of the picture, with the lines between their boxes drawn
-// over them, from the side of one box to the facing side of the other, as
-// the boxes are laid out (and again as they move)
+// The columns of the diagram, and the lines between their boxes. A line goes from the side of a box
+// to the facing side of another. The lines are drawn again when a box moves.
 function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   const [paths, setPaths] = useState<
@@ -237,7 +236,7 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
         links.flatMap((link) => {
           const [a, b] = [boxOf(link.from), boxOf(link.to)];
           if (!a || !b) return [];
-          // (from the side of one that faces the other)
+          // Each line starts at the side that faces the other box
           const leftToRight = a.left < b.left;
           const x1 = (leftToRight ? a.right : a.left) - origin.left;
           const x2 = (leftToRight ? b.left : b.right) - origin.left;
@@ -260,7 +259,7 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the links change, not their list
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the list of links is always new
   }, [key]);
   return (
     <div ref={area} className={styles.map}>

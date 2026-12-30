@@ -1,6 +1,5 @@
-// The fitters that the fits of a project can share: the type of each and what kind of
-// fitter that is, the options that it gives, how many fits use it, and when its file last
-// changed.
+// The fitters that the fits of a project can share. A row has the type of the fitter and its
+// family, the options that are set, how many fits use it, and when its file was last changed.
 import { useMemo } from 'react';
 import { useFitterDescription } from '@/entities/fit/queries';
 import { useDefs, useLibrary } from '@/entities/library/queries';
@@ -52,7 +51,7 @@ export function FitterTable({ project, names }: { project: string; names: string
   );
 }
 
-// The longest list of the options of a fitter
+// The most characters of the list of the options of a fitter
 const OPTIONS_CAP = 48;
 
 function FitterRow({

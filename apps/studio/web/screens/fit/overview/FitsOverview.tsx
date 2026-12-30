@@ -1,5 +1,5 @@
-// The fits of the project, and the fitters that they can share: a tab of each, which the
-// page remembers, with how many there are.
+// The fits of a project, and the fitters that they can share. Each has a tab with its number. The
+// page remembers which tab is open.
 import { overviewOf } from '@/entities/location/navigation';
 import { go, usePageLocation, useProjectPath } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
@@ -9,7 +9,7 @@ import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
 import { FitterTable } from './FitterTable';
 
-// The folders of the section, a tab each
+// The two folders of the section, a tab each
 type Folder = 'setups' | 'fitters';
 
 const TABS: { key: Folder; title: string }[] = [

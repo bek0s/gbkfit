@@ -1,14 +1,16 @@
-// The screen of a fit: a setup of the project (setups/<name>), with its
-// fitter. Over it, its runs, and the button of a new one (see RunsBar);
-// the address says the run shown. Of a new run, its sheet is what it fits
-// (see DraftSheet): the parameters, and the recipe of its data, its model
-// and its fitter; and its pictures, the model at the start values against
-// the data. Of a run, its sheet is what it gave (see RunSheet), and its
-// pictures, the best fit; the same pictures of either (see FitBoard), so
-// that they are compared by going from one to the other. The recipe is
-// edited as a draft, described by the library as it settles, and saved as a
-// whole (with undo and redo, see SaveControls); Run saves it, and queues a
-// run of it on the server.
+// The screen of a fit, i.e. of a setup of the project with its fitter.
+//
+// The bar at the top has the runs of the fit and the button of a new run (see RunsBar). The address
+// of the page says which run is shown.
+//
+// The sheet of a new run has its recipe: the parameters, the data, the model and the fitter (see
+// DraftSheet). Its pictures show the model at the start values. The sheet of a run has its result
+// (see RunSheet), and its pictures show the best fit. Both use the same board (see FitBoard), so
+// that the user can go from one to the other to compare them.
+//
+// The recipe is edited as a draft. The library describes it when the user stops typing. It is saved
+// as a whole, with undo and redo (see SaveControls). Run saves it and queues a run of it on the
+// server.
 import { useMemo, useState } from 'react';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { modelsInPlace } from '@/entities/fit/groups';
@@ -66,15 +68,15 @@ export function FitScreen({ name }: { name: string }) {
       : [],
   });
 
-  // (the machine: null if it has the device that the recipe names)
+  // Why this machine cannot run the recipe. Null if it has the device that the recipe names.
   const noDevice = deviceRefusal(options ?? {}, useDevices().data);
   const submit = useStartRun(project);
-  // (fails as the errors of the draft and of the run say)
+  // A failure needs nothing here: the page shows the errors of the draft and of the new run
   const start = async () => {
     await draft.save();
     show(await submit.mutateAsync(name));
   };
-  // (with the parameters and the fitter that a recipe of a run has)
+  // Goes to a new run that starts from the values and the fitter of the recipe of a run
   const sharedFitter = useFitterOptions(project, options?.fitter);
   const startFrom = (recipe: Options) => {
     draft.edit((s) =>
@@ -166,7 +168,7 @@ export function FitScreen({ name }: { name: string }) {
             onClose={() => setDeleting(null)}
             onDeleted={() => {
               setDeleting(null);
-              // (the address does not say a run that is gone)
+              // The address must not name a run that is gone
               if (deleting.number === number) showRun(null, true);
             }}
           />
