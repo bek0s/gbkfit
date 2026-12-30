@@ -33,7 +33,7 @@ describe('pixels that are not square', () => {
   });
 
   it('turn a position angle', () => {
-    // (at 45 degrees on the sky, twice as many pixels up as across)
+    // At 45 degrees on the sky, the direction goes twice as many pixels up as across
     const [dx, dy] = directionOf(45, frame);
     expect(dy / dx).toBeCloseTo(-2);
     expect(Math.hypot(dx, dy)).toBeCloseTo(1);
@@ -49,7 +49,7 @@ describe('pixels that are not square', () => {
 });
 
 describe('pixels turned on the sky', () => {
-  // (their y axis at a position angle of 30 degrees)
+  // The y axis of the pixels has a position angle of 30 degrees
   const frame = frameOf([0.5, 0.5], [10, 20], 30)!;
 
   it('have the direction of their y axis at their rotation', () => {
@@ -59,7 +59,7 @@ describe('pixels turned on the sky', () => {
   });
 
   it('are where the library has them (sky_to_pixel)', () => {
-    // 2 arcsec along that position angle: 4 pixels up
+    // The position is 2 arcsec along the y axis, which is 4 pixels up
     const angle = Math.PI / 6;
     const [x, y] = pixelOf([-2 * Math.sin(angle), 2 * Math.cos(angle)], frame);
     expect(x).toBeCloseTo(10);

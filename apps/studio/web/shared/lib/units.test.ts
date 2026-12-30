@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { unitText } from './units';
 
-// One quantity, however the library, astropy or a header spells it
+// One unit in the spellings of the library, of astropy and of the headers of files
 test.each([
   ['Jy beam-1', 'Jy/beam'],
   ['Jy / beam', 'Jy/beam'],

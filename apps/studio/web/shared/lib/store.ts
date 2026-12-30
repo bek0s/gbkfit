@@ -1,11 +1,12 @@
-// A value that parts of the page share, kept out of React: read and set from
-// anywhere, and followed by the components that show it (see useStore).
+// A value that several parts of the page share, kept outside of React. Any code can read and set
+// the value. A component that shows the value calls useStore, and is drawn again when the value
+// changes.
 import { useSyncExternalStore } from 'react';
 
 export interface Store<T> {
   get: () => T;
   set: (next: T) => void;
-  // Follow it as it is set (returns what stops following)
+  // Call the listener whenever the value changes. The returned function stops this.
   subscribe: (listener: () => void) => () => void;
 }
 

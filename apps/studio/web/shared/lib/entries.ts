@@ -1,12 +1,12 @@
-// The entries of the browser's history that are of the page, each with a
-// number, as its state: so the page knows how far another is from the one
-// shown, and whether there is one before and after it. The tab keeps the
-// last number, so that this outlives a reload.
+// The entries of the browser's history that belong to the page. The state of each entry is its
+// number, so the page knows how far one entry is from another, and whether there are entries before
+// and after the shown one. The tab stores the number of the last entry, so that the number is still
+// known after a reload.
 import { createStore, useStore } from './store';
 
 const LAST = 'gbkfit-studio:last-entry';
 
-// The numbers of the entry shown and of the last one
+// The number of the shown entry, and the number of the last entry
 const entries = createStore({ at: 0, last: 0 });
 
 const numberNow = () => (window.history.state as { entry?: number } | null)?.entry;
@@ -16,8 +16,8 @@ function makeLast(at: number): void {
   entries.set({ at, last: at });
 }
 
-// As the page starts: at an entry it had before it was loaded again, or at
-// one of its own
+// Called once as the page starts. After a reload the shown entry already has a number. Otherwise
+// the shown entry becomes number 0.
 export function startEntries(): void {
   const at = numberNow();
   if (at !== undefined) {
@@ -28,18 +28,20 @@ export function startEntries(): void {
   makeLast(0);
 }
 
-// Go to an address: at an entry after the one shown, or at that one
+// Show an address as a new entry after the shown entry
 export function pushEntry(address: string): void {
   const at = entries.get().at + 1;
   window.history.pushState({ entry: at }, '', address);
   makeLast(at);
 }
+// Change the address of the shown entry
 export function replaceEntry(address: string): void {
   window.history.replaceState(window.history.state, '', address);
 }
 
-// As the browser went to another entry: how many after the one shown before
-// it is (negative: before it). That of an address typed has no number yet
+// Called when the browser has moved to another entry. Returns how many entries it moved forward;
+// the number is negative if it moved back. An address that the user typed gives an entry without a
+// number, which is then numbered as the next one.
 export function arrivedAt(): number {
   const { at, last } = entries.get();
   const next = numberNow();

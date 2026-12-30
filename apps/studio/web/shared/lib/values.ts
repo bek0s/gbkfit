@@ -1,18 +1,15 @@
-// The values of parameters as the sheets set them (the lens's, the
-// galaxy's): their valid ranges, a value settled as it is set (wrapped
-// into its period, kept in its valid range), and a value dragged,
-// rounded.
+// The values of parameters as the user sets them in a sheet: whether a value is valid, how a new
+// value is brought into its valid range and its period, and how a dragged value is rounded.
 import type { ValidRange } from '@/shared/api/contract';
 
-// What a value is settled by: the valid range of its parameter, and its
-// period, if it has one (e.g. a position angle)
+// What limits the value of a parameter. Only some parameters have a period, e.g. a position angle.
 interface Bounds {
   valid_range?: ValidRange | null;
   period?: number | null;
 }
 
-// The ends of a valid range (infinite where it has none), and whether each
-// is out of it (exclusive)
+// The ends of a valid range, infinite where the range has no end. An exclusive end is not itself a
+// valid value.
 interface Ends {
   min: number;
   max: number;
@@ -20,7 +17,7 @@ interface Ends {
   maxExclusive: boolean;
 }
 
-// (none given: the whole line)
+// Without a valid range, every number is valid
 function endsOf(range: ValidRange | null | undefined): Ends {
   return {
     min: range?.min ?? -Infinity,
@@ -30,13 +27,13 @@ function endsOf(range: ValidRange | null | undefined): Ends {
   };
 }
 
-// The ends of a valid range (see endsOf)
+// The two ends of a valid range, infinite where the range has no end
 export function rangeOf(range: ValidRange | null | undefined): [number, number] {
   const { min, max } = endsOf(range);
   return [min, max];
 }
 
-// The values of a valid range in words (e.g. '0 or more', 'above 0, to 90')
+// A valid range in words, e.g. '0 or more' or 'above 0, to 90'
 export function rangeText(range: ValidRange | null | undefined): string {
   const { min, max, minExclusive, maxExclusive } = endsOf(range);
   const [from, to] = [Number.isFinite(min), Number.isFinite(max)];
@@ -49,8 +46,8 @@ export function rangeText(range: ValidRange | null | undefined): string {
   return 'any number';
 }
 
-// Whether a value is one a parameter can take (in its valid range, off
-// an end the range leaves out: e.g. not 0 of '(0, inf)')
+// Whether a parameter can take a value. An exclusive end of the valid range cannot be taken, e.g.
+// the 0 of '(0, inf)'.
 export function isValid(value: number, bounds: Bounds): boolean {
   const { min, max, minExclusive, maxExclusive } = endsOf(bounds.valid_range);
   const above = minExclusive ? value > min : value >= min;
@@ -58,26 +55,25 @@ export function isValid(value: number, bounds: Bounds): boolean {
   return Number.isFinite(value) && above && below;
 }
 
-// A value as it is set, by a row or by a handle: wrapped into its period,
-// kept in its valid range; none where it would fall on an end the range
-// leaves out (e.g. a drag to 0 of '(0, inf)': the value stays as it was)
+// The value that a row or a handle sets: the given value, wrapped into the period and moved into
+// the valid range. Returns null if the value would land on an exclusive end, e.g. a drag to 0 in
+// '(0, inf)'. The parameter then keeps the value that it had.
 export function settled(value: number, bounds: Bounds): number | null {
   const [lo, hi] = rangeOf(bounds.valid_range);
   const kept = Math.min(Math.max(wrapped(value, bounds.period), lo), hi);
   return isValid(kept, bounds) ? kept : null;
 }
 
-// A value in its period, from 0 to it. The noise of the arithmetic is rounded off, so
-// that 294.1 degrees of 180 are 114.1, not 114.10000000000002.
+// The value within a period, from 0 up to the period. The result is rounded to remove rounding
+// errors, so that 294.1 degrees with a period of 180 become 114.1 and not 114.10000000000002.
 function wrapped(value: number, period: number | null | undefined): number {
   if (!period || (value >= 0 && value < period)) return value;
   return Number((((value % period) + period) % period).toPrecision(12)) % period;
 }
 
-// A span of values (e.g. of a slider) cut to a valid range, an end the
-// range leaves out moved in by a step (e.g. [0.1, 10] of [0, 10] in
-// '(0, inf)', by a step of 0.1): every value in it is one the parameter
-// can take, and a fit can try (as its range)
+// The part of a span, e.g. of a slider, that lies in the valid range. At an exclusive end the span
+// stops one step earlier, e.g. [0, 10] becomes [0.1, 10] for '(0, inf)' and a step of 0.1. The
+// parameter can then take every value in the span.
 export function spanIn(span: [number, number], bounds: Bounds, step: number): [number, number] {
   const { min, max, minExclusive, maxExclusive } = endsOf(bounds.valid_range);
   const lo = Math.max(span[0], min);
@@ -85,14 +81,14 @@ export function spanIn(span: [number, number], bounds: Bounds, step: number): [n
   return [lo === min && minExclusive ? lo + step : lo, hi === max && maxExclusive ? hi - step : hi];
 }
 
-// The step of a drag over a span: a thousandth of the span, a power of
-// ten (e.g. 0.001 of a redshift over 0 to 4)
+// The step of a drag over a span: the power of ten at or below a thousandth of the span, e.g. 0.001
+// for a redshift from 0 to 4
 function snapStep(span: [number, number]): number {
   return 10 ** Math.floor(Math.log10(Math.abs(span[1] - span[0]) / 1000 || 1e-3));
 }
 
-// A value dragged over a span, rounded to its step (see snapStep): a drag
-// says no more (a value typed is kept as typed)
+// A value that is dragged over a span, rounded to the step of the drag. The pointer is not more
+// precise than that. A typed value is not rounded.
 export function snap(value: number, span: [number, number]): number {
   const step = snapStep(span);
   return Number(

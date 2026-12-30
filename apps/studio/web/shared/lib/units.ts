@@ -1,9 +1,9 @@
-// The units of values as the Studio writes them (see unitText)
+// The texts of units, written the same way everywhere in the Studio.
 
 /** The unit of velocities, as the server writes it. */
 export const KMS = 'km s-1';
 
-// (the names of units that have a symbol)
+// The units that have a symbol, by the names that astropy gives them
 const SYMBOLS: Record<string, string> = {
   deg: '°',
   arcsec: '″',
@@ -15,11 +15,11 @@ const SYMBOLS: Record<string, string> = {
   solLum: 'L☉',
 };
 
-// The units as the Studio writes them, everywhere, however they are given
-// (e.g. 'Jy km beam-1 s-1' or 'Jy km / (beam s)' as 'Jy/beam km/s'): by
-// their symbols, powers raised, products by a dot, divisions by a slash, a
-// velocity last, and a scale as a power of ten (e.g. '1e-10 m / s2' as
-// '×10⁻¹⁰ m/s²'); a text that is no unit, as it is
+// The text of a unit, whatever way the unit is spelled: 'Jy km beam-1 s-1' and 'Jy km / (beam s)'
+// are both 'Jy/beam km/s'. Units with a symbol are written as the symbol, powers as superscripts,
+// products with a dot and divisions with a slash. A velocity comes last, and a scale becomes a
+// power of ten, e.g. '1e-10 m / s2' is '×10⁻¹⁰ m/s²'. A text that is not a unit is returned as it
+// is.
 export function unitText(unit: string | null | undefined): string {
   if (!unit) return '';
   const ofFunction = /^(dex|mag|dB)\((.*)\)$/.exec(unit);
@@ -36,7 +36,7 @@ export function unitText(unit: string | null | undefined): string {
   const under = [...powers]
     .filter(([, power]) => power < 0)
     .map(([name, power]) => `/${raised(name, -power)}`);
-  // (a velocity over something, e.g. 'km/s/Mpc', is one with it)
+  // If the rest of the unit only divides, it is written together with the velocity, e.g. 'km/s/Mpc'
   const parts =
     isVelocity && over.length === 0
       ? [`km/s${under.join('')}`]
@@ -49,9 +49,9 @@ export function unitText(unit: string | null | undefined): string {
     .join(' ');
 }
 
-// The powers of the names in a unit, in their order: of products by spaces
-// or dots, and of divisions, of a name or of a bracket ('Jy / beam',
-// 'km / (Mpc s)'); null if it is not one of these
+// The power of each name in a unit, in the order of the names. The names can be multiplied by
+// spaces or dots, and divided by one name or by a bracket, as in 'Jy / beam' and 'km / (Mpc s)'.
+// Returns null for any other spelling.
 function powersOf(unit: string): Map<string, number> | null {
   const powers = new Map<string, number>();
   const [over, under, ...more] = unit.split('/').map((part) => part.trim());

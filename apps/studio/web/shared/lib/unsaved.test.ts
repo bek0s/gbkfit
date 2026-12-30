@@ -8,7 +8,7 @@ beforeEach(() => {
   forgetLosses();
 });
 
-// Whether the browser asks, as the page is closed
+// Whether the browser would ask the user before it closes the page
 const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 test('leaving loses what is not saved, until each part has saved it', () => {

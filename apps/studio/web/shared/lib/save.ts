@@ -1,13 +1,15 @@
-// Files the browser saves: one that the page made, or one of a URL.
+// Files that the browser saves on the user's computer.
 import { csvText, type Cell } from './csv';
 
+// Save a file that the page has made
 export function save(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   download(url, name);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-// It goes to the disk as it comes, as it can be large.
+// Save a file from a URL. The browser writes the file to the disk while the file arrives, so a
+// large file does not fill the memory.
 export function download(url: string, name: string): void {
   const link = document.createElement('a');
   link.href = url;
@@ -17,7 +19,8 @@ export function download(url: string, name: string): void {
   link.remove();
 }
 
-// Names joined into the name of a file, without what a file cannot have
+// The name of a file, made of several names, with a _ in place of the characters that a file name
+// cannot have
 export function fileNameOf(...names: (string | null | undefined | false)[]): string {
   return names
     .filter(Boolean)

@@ -1,6 +1,6 @@
-// A name of a base that is not one of those taken: the base, or with the first number after
-// it that is free, from 2, after a _ if it ends with a digit, as lvhis014_2 is no
-// lvhis0142
+// A name that is not taken yet. If the base itself is taken, a number is added to it, the first
+// free one from 2. A base that ends with a digit gets a _ before the number, so that the next name
+// after lvhis014 is lvhis014_2 and not lvhis0142.
 export function freeName(base: string, taken: Iterable<unknown>): string {
   const names = new Set(taken);
   const numbered = /\d$/.test(base) ? `${base}_` : base;

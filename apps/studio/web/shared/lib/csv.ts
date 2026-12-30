@@ -1,10 +1,10 @@
 // Tables as the text of CSV files.
 
-// A cell: a text or a number (null, or not finite: blank)
+// A cell of a table. A cell of null, or of a number that is not finite, is left blank.
 export type Cell = string | number | null;
 
-// The CSV of rows of cells, the first the titles of the columns: numbers in
-// full precision, a text that has a comma, a quote or a line break quoted
+// The CSV text of a table whose first row holds the titles of the columns. Numbers are written in
+// full precision. A text with a comma, a quote or a line break is put in quotes.
 export function csvText(rows: Cell[][]): string {
   return rows.map((row) => `${row.map(cellText).join(',')}\n`).join('');
 }

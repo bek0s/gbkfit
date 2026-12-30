@@ -1,9 +1,9 @@
-// The gesture that the user makes, by its number: another as the pointer is
-// pressed, as something is clicked (also by a key), and as a field takes the
-// focus. So the edits of one (a slider dragged, a number typed) are told from
-// those of the next.
+// The number of the user's current gesture. The number goes up when the pointer is pressed, when
+// something is clicked (also by a key), and when a field takes the focus. By this number the edits
+// of one gesture, e.g. of a slider that is being dragged, are told from the edits of the next
+// gesture.
 let gesture = 0;
-// (the focus that a press takes is part of it)
+// While the pointer is pressed, a field that takes the focus does not start a new gesture
 let isPressed = false;
 
 const listen = (type: string, listener: () => void) =>

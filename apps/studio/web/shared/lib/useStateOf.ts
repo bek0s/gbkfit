@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-// A state that is of something, e.g. of the options shown: it is back at its start as that
-// becomes another
+// A state that belongs to another value, e.g. to the options that are shown. When that value
+// changes, the state goes back to its start.
 export function useStateOf<T>(of: unknown, start: T): [T, (value: T) => void] {
   const [held, setHeld] = useState({ of, value: start });
   const isOfThis = Object.is(held.of, of);

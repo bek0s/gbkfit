@@ -7,7 +7,7 @@ test('a value is wrapped into its period without the noise of the arithmetic', (
   expect(settled(-65.9, angle)).toBe(114.1);
   expect(settled(180, angle)).toBe(0);
   expect(settled(-1e-14, angle)).toBe(0);
-  // One in its period is kept as typed
+  // A value within the period stays as it was typed
   expect(settled(114.10000000000002, angle)).toBe(114.10000000000002);
 });
 

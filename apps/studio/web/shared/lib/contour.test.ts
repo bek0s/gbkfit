@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contourPath, widthAt } from './contour';
 
-// The ends of the segments of a path, each with its first end first in the order of x, then y
+// The two ends of each segment of a path, sorted by x and then by y
 const segmentsOf = (path: string) =>
   path
     .split('M')
@@ -20,7 +20,8 @@ describe('the contour of a map', () => {
       [0, 4, 0],
       [0, 0, 0],
     ];
-    // The peak is at 1.5, 1.5; a level of a quarter of it, three quarters of a pixel from there
+    // The peak is at (1.5, 1.5). The contour at a quarter of the peak is three quarters of a pixel
+    // from it.
     expect(segmentsOf(contourPath(peak, 1))).toEqual([
       [
         [0.75, 1.5],
@@ -75,7 +76,8 @@ describe('the contour of a map', () => {
   });
 
   it('goes about the two low corners of a saddle whose middle is above the level', () => {
-    // Its middle is at 2; the low corners are the last of the first row and the first of the last
+    // The mean of the corners is 2. The first row, which is at the bottom, has its low corner at
+    // the right; the last row has it at the left.
     const saddle = [
       [4, 0],
       [0, 4],
@@ -90,7 +92,7 @@ describe('the contour of a map', () => {
         [0.75, 0.5],
       ],
     ]);
-    // and about the two high ones, if its middle is below it
+    // At a level above the mean, the contour cuts off the two high corners
     expect(segmentsOf(contourPath(saddle, 3))).toEqual([
       [
         [0.5, 1.25],
@@ -108,7 +110,7 @@ describe('the width of a profile at a level', () => {
   it('is between where it falls below it on either side of its peak', () => {
     expect(widthAt([0, 2, 4, 2, 0], 2)).toEqual([1, 3]);
     expect(widthAt([0, 4, 0], 1)).toEqual([0.25, 1.75]);
-    // A second peak is not of the first
+    // The width of the first peak does not reach the second peak
     expect(widthAt([0, 4, 0, 3, 0], 2)).toEqual([0.5, 1.5]);
   });
 
