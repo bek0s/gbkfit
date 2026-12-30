@@ -18,6 +18,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import { histogramOf, REACH } from './histogram';
 import styles from './NoiseExample.module.css';
 
 // The pixels of the example along each side, the light in each (in the
@@ -34,10 +35,6 @@ const { options: EVEN, properties } = testGalaxy(
   false,
 );
 const LIT = { ...properties, disk_rpt_a: LIGHT };
-
-// The distribution: its bins, about, and how far it reaches (dispersions)
-const BINS = 33;
-const REACH = 4;
 
 // (canDraw: whether its options have no errors; null: not known yet)
 export function NoiseExample({
@@ -132,8 +129,7 @@ export function NoiseExample({
 }
 
 // How many of the pixels have each value, in bins, and as a Gaussian of
-// their dispersion would have them; of values a step apart (one count, in
-// the unit of the data; null: of any), as many of them in every bin
+// their dispersion would have them
 function Distribution({
   values,
   sigma,
@@ -141,21 +137,10 @@ function Distribution({
 }: {
   values: Float32Array;
   sigma: number;
+  // What the values are apart: one count, in the unit of the data (null: any)
   step: number | null;
 }) {
-  const about = (2 * REACH * sigma) / BINS;
-  const inBin = step ? Math.max(1, Math.round(about / step)) : 1;
-  const width = step ? inBin * step : about;
-  // (the middle of a bin: 0, or, of values a step apart, that of the bin
-  // that starts at one of them)
-  const middle = step ? values[0] + ((inBin - 1) / 2) * step : 0;
-  const first = middle - Math.floor((middle + REACH * sigma) / width) * width;
-  const counts = Array<number>(Math.floor((REACH * sigma - first) / width) + 1).fill(0);
-  for (const value of values) {
-    const bin = Math.round((value - first) / width);
-    if (bin >= 0 && bin < counts.length) counts[bin] += 1;
-  }
-  const middles = counts.map((_, bin) => first + bin * width);
+  const { middles, counts, width } = histogramOf(values, sigma, step);
   const gaussian = (value: number) =>
     ((values.length * width) / (sigma * Math.sqrt(2 * Math.PI))) *
     Math.exp(-0.5 * (value / sigma) ** 2);
