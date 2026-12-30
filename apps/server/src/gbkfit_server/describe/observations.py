@@ -13,7 +13,6 @@ import numpy as np
 import gbkfit.project
 import gbkfit.setup
 from gbkfit.config import ConfigProblem, collect_problems, start_config
-from gbkfit.model import LineCatalogue
 from gbkfit.observation import Observation, ObservationSky, observation_parser
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import MISTAKES, Invalid
@@ -26,12 +25,17 @@ from gbkfit_server.scene.sampling import (
     region_map,
     sampling_of,
 )
+from gbkfit_server.workspace.drafts import ObservationDraft, PieceOrOptions
+from gbkfit_server.workspace.named_pieces import draft_options
+from gbkfit_server.workspace.setup_lines import setup_lines
+from gbkfit_server.workspace.workspace import Workspace
 
+from .dataset_sampling import dataset_sampling
 from .instruments import (
     LSFDescription,
     PSFDescription,
-    describe_lsf,
-    describe_psf,
+    lsf_description,
+    psf_description,
 )
 from .problems import problem_of
 
@@ -101,20 +105,18 @@ class _Made(NamedTuple):
 
 
 def describe_observation(
-        project: gbkfit.project.Project, options: Options,
-        lines: LineCatalogue, given: Options | None = None
+        workspace: Workspace, draft: ObservationDraft
 ) -> ObservationDescription:
     """
-    Describe an observation of a project alone, by its options, with the
-    lines that it may name.
+    Describe an observation alone.
 
-    Parameters
-    ----------
-    given : dict, optional
-        The sampling of a dataset (see DatasetSampling), for one that
-        takes its own from data.
+    Raises
+    ------
+    Invalid
+        If the dataset that is to sample it cannot be read.
     """
-    made = _made(project, options, lines, given)
+    project, options = draft_options(workspace, draft, 'observations')
+    made = _made(project, options, draft.dataset)
     sampling = NO_SAMPLING if made.observation is None \
         else sampling_of(made.observation)
     psf = _part(project, options, 'psf', 'psfs')
@@ -131,25 +133,25 @@ def describe_observation(
             for problem in made.problems),
         from_data=made.from_data, can_miss_values=made.can_miss_values,
         sampling=sampling,
-        psf=None if psf is None else describe_psf(psf, project.path),
+        psf=None if psf is None else psf_description(psf, project.path),
         lsf=None if lsf is None
-        else describe_lsf(lsf, project.path, channels))
+        else lsf_description(lsf, project.path, channels))
 
 
 def draw_regions(
-        project: gbkfit.project.Project, options: Options,
-        lines: LineCatalogue, given: Options | None = None
+        workspace: Workspace, draft: ObservationDraft
 ) -> tuple[Regions, dict[str, np.ndarray]]:
     """
-    Draw the regions of an observation of a project alone (see
-    describe_observation).
+    Draw the regions of an observation alone.
 
     Raises
     ------
     Invalid
-        If it cannot be made, or it is not of data in regions.
+        If it cannot be made or is not of data in regions, or the
+        dataset that is to sample it cannot be read.
     """
-    made = _made(project, options, lines, given)
+    made = _made(
+        *draft_options(workspace, draft, 'observations'), draft.dataset)
     if (nregions := nregions_of(made.observation)) is None:
         problems = tuple(
             problem_of(problem, ('observations', 0))
@@ -164,9 +166,15 @@ def draw_regions(
 
 def _made(
         project: gbkfit.project.Project, options: Options,
-        lines: LineCatalogue, given: Options | None = None
+        dataset: PieceOrOptions | None
 ) -> _Made:
-    """Make an observation alone (see describe_observation)."""
+    """
+    Make an observation of a project alone, by its options; one that
+    takes its sampling from data, on that of a dataset, if any is given.
+    """
+    lines = setup_lines(project)
+    given = None if dataset is None \
+        else dataset_sampling(project, dataset).sampling
     problems, whole = _resolved(project, options)
     if whole is None:
         return _Made(problems, (), None, None)

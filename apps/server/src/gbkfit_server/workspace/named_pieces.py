@@ -17,15 +17,17 @@ from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.files.states import NO_FILES, FileStates
 from gbkfit_server.model import Options
 
-from .drafts import PieceOrOptions
+from .drafts import Draft, PieceOrOptions
 from .named_files import named_files
 from .piece_files import piece_file
+from .workspace import Workspace
 
 
 __all__ = [
     'GivenValues',
     'ReadDataset',
     'ResolvedPieces',
+    'draft_options',
     'given_values',
     'load_dataset',
     'piece_options',
@@ -68,6 +70,24 @@ def piece_options(
     with input_errors():
         return project.piece(folder, content) \
             if isinstance(content, str) else content
+
+
+def draft_options(
+        workspace: Workspace, draft: Draft, folder: str
+) -> tuple[gbkfit.project.Project, Options]:
+    """
+    Return the project of a draft of a piece of a folder, and the
+    options of the piece (see piece_options).
+
+    Raises
+    ------
+    NotFound
+        If there is no such project, or no such piece in it.
+    Invalid
+        If the piece cannot be read.
+    """
+    project = workspace.open_project(draft.project)
+    return project, piece_options(project, folder, draft.content)
 
 
 def _check_there(

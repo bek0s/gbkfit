@@ -16,7 +16,7 @@ from gbkfit_server.errors import ServiceError
 from gbkfit_server.model import Model, OptionPath, Options, Problems
 from gbkfit_server.workspace.drafts import Draft
 from gbkfit_server.workspace.named_files import named_path
-from gbkfit_server.workspace.named_pieces import piece_options
+from gbkfit_server.workspace.named_pieces import draft_options
 from gbkfit_server.workspace.reading import Reading, SpectralReading
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -69,8 +69,7 @@ def describe_dataset(workspace: Workspace, draft: Draft) -> DatasetDescription:
     Describe a dataset, from the headers of its files alone (see
     gbkfit.dataset.check_files).
     """
-    project = workspace.open_project(draft.project)
-    options = piece_options(project, 'datasets', draft.content)
+    project, options = draft_options(workspace, draft, 'datasets')
     with paths_relative_to(project.path):
         problems = gbkfit.dataset.check_files(options)
     return DatasetDescription(
@@ -85,8 +84,7 @@ def dataset_value_problems(workspace: Workspace, draft: Draft) -> Problems:
     Return the problems of the values of a dataset whose files have none
     (see gbkfit.dataset.check_values).
     """
-    project = workspace.open_project(draft.project)
-    options = piece_options(project, 'datasets', draft.content)
+    project, options = draft_options(workspace, draft, 'datasets')
     with paths_relative_to(project.path):
         problems = gbkfit.dataset.check_values(options)
     return Problems(problems=tuple(map(problem_of, problems)))

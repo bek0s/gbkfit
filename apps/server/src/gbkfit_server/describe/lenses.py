@@ -4,7 +4,10 @@ lens, and its problems.
 """
 
 import gbkfit.setup
-from gbkfit_server.model import Options, Problems
+from gbkfit_server.model import Problems
+from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import draft_options
+from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
@@ -29,11 +32,12 @@ class LensDescription(Problems):
     """In the order of the library; none, if it has an error."""
 
 
-def describe_lens(options: Options) -> LensDescription:
+def describe_lens(workspace: Workspace, draft: Draft) -> LensDescription:
     """
-    Describe a lens of options. Its problems are none of the values of
-    its parameters, which are not given.
+    Describe a lens. Its problems are none of the values of its
+    parameters, which are not given.
     """
+    _, options = draft_options(workspace, draft, 'lenses')
     description = gbkfit.setup.describe_lens(options)
     problems = tuple(map(problem_of, description.problems))
     lens = description.lens

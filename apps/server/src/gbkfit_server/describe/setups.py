@@ -23,9 +23,13 @@ from gbkfit.params import (
     solve_parser,
 )
 from gbkfit.units import format_unit
+from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Options, Problem, Problems, Unit
 from gbkfit_server.scene.placement import off_observations
 from gbkfit_server.scene.sampling import Sampling, sampling_of
+from gbkfit_server.workspace.drafts import SetupDraft
+from gbkfit_server.workspace.piece_files import piece_file, setup_file
+from gbkfit_server.workspace.workspace import Workspace
 
 from .owners import parameter_owners
 from .parameters import Parameter, parameter_of
@@ -109,21 +113,24 @@ class SetupDescription(Problems):
 
 
 def describe_setup(
-        file: str, options: Options | None = None) -> SetupDescription:
+        workspace: Workspace, draft: SetupDraft) -> SetupDescription:
     """
     Describe a setup, with a warning for each galaxy that starts off an
     observation.
 
-    Parameters
-    ----------
-    file : str
-        Its file.
-    options : dict, optional
-        Its options in place of those of the file (e.g. as it is
-        edited).
+    Raises
+    ------
+    NotFound
+        If there is no such project, or no such setup saved.
     """
-    description = gbkfit.setup.describe(
-        file, None if options is None else {file: config_text(options)})
+    project = workspace.open_project(draft.project)
+    if draft.content is None:
+        file, texts = setup_file(project, draft.setup), None
+    else:
+        with input_errors():
+            file = str(piece_file(project, 'setups', draft.setup))
+        texts = {file: config_text(draft.content)}
+    description = gbkfit.setup.describe(file, texts)
     group = description.group
     params = (description.config or {}).get('params')
     return SetupDescription(

@@ -1,7 +1,10 @@
-"""The problems that the library finds in options."""
+"""
+The problems that the library finds in options: those of a noise or a
+fitter are all that it says of these.
+"""
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 from gbkfit.config import (
     ConfigProblem,
@@ -10,12 +13,18 @@ from gbkfit.config import (
     paths_relative_to,
     strict_mode,
 )
+from gbkfit.fitting import fitter_parser
+from gbkfit.observation import noise_parser
 from gbkfit_server.errors import plain_message
-from gbkfit_server.model import OptionPath, Problem
+from gbkfit_server.model import OptionPath, Problem, Problems
+from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import draft_options
+from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
     'loaded',
+    'piece_problems',
     'problem_of'
 ]
 
@@ -32,6 +41,17 @@ def problem_of(problem: ConfigProblem, inside: OptionPath = ()) -> Problem:
     return Problem(
         severity=problem.severity, path=path,
         message=plain_message(problem.message))
+
+
+def piece_problems(
+        workspace: Workspace, draft: Draft,
+        folder: Literal['noise', 'fitters']
+) -> Problems:
+    """Return the problems of a noise or a fitter."""
+    parser = noise_parser if folder == 'noise' else fitter_parser
+    project, options = draft_options(workspace, draft, folder)
+    problems, _ = loaded(parser, options, project.path)
+    return Problems(problems=problems)
 
 
 def loaded(

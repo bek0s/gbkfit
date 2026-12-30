@@ -1,6 +1,6 @@
 """
-What the library says of the parts that observations share by name: of a
-PSF, an LSF and a noise.
+What the library says of the PSFs and the LSFs of a project, and of
+those of its observations.
 """
 
 import gbkfit.units
@@ -9,6 +9,9 @@ from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model, Options, Problems, Quantity
 from gbkfit_server.scene.axes import KMS, PSFWidth
 from gbkfit_server.scene.responses import LSFChannels, draw_lsf, psf_width
+from gbkfit_server.workspace.drafts import Draft
+from gbkfit_server.workspace.named_pieces import draft_options
+from gbkfit_server.workspace.workspace import Workspace
 
 from .problems import loaded
 
@@ -18,7 +21,9 @@ __all__ = [
     'PSFDescription',
     'WidthUnit',
     'describe_lsf',
-    'describe_psf'
+    'describe_psf',
+    'lsf_description',
+    'psf_description'
 ]
 
 
@@ -52,7 +57,19 @@ class LSFDescription(Problems):
     """
 
 
-def describe_psf(options: Options, folder: str) -> PSFDescription:
+def describe_psf(workspace: Workspace, draft: Draft) -> PSFDescription:
+    """Describe a PSF."""
+    project, options = draft_options(workspace, draft, 'psfs')
+    return psf_description(options, project.path)
+
+
+def describe_lsf(workspace: Workspace, draft: Draft) -> LSFDescription:
+    """Describe an LSF, on channels of no line and no data."""
+    project, options = draft_options(workspace, draft, 'lsfs')
+    return lsf_description(options, project.path, LSFChannels())
+
+
+def psf_description(options: Options, folder: str) -> PSFDescription:
     """Describe a PSF of options, its files relative to a folder."""
     problems, psf = loaded(psf_parser, options, folder)
     width, why = None, None
@@ -64,7 +81,7 @@ def describe_psf(options: Options, folder: str) -> PSFDescription:
     return PSFDescription(problems=problems, width=width, width_problem=why)
 
 
-def describe_lsf(
+def lsf_description(
         options: Options, folder: str, channels: LSFChannels
 ) -> LSFDescription:
     """

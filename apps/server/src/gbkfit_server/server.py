@@ -17,7 +17,6 @@ from pydantic import Field
 from gbkfit_server.background import Repeated
 from gbkfit_server.describe.checks import Checker
 from gbkfit_server.describe.dataset_checks import DatasetCheck, check_dataset
-from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.setup_checks import SetupCheck, check_setup
 from gbkfit_server.errors import Invalid
 from gbkfit_server.evaluation import subjects
@@ -138,7 +137,6 @@ class Server:
     preparations : Preparations
     runs : KnownRuns
     control : RunControl
-    descriptions : Descriptions
     setup_checks : Checker
     dataset_checks : Checker
     thumbnails : Thumbnails
@@ -175,7 +173,6 @@ class Server:
         self.control = RunControl(
             self.workspace, executor, self.runs, self.jobs,
             self.setup_checks, self.renders.close_models)
-        self.descriptions = Descriptions(self.workspace)
         self.dataset_checks = Checker[DatasetCheck](
             self.workspace, 'datasets',
             functools.partial(check_dataset, self.workspace),

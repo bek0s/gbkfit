@@ -12,7 +12,7 @@ from fastapi import APIRouter, Response, status
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.arrays import Arrays, encode_arrays
-from gbkfit_server.describe.observations import Regions
+from gbkfit_server.describe.observations import Regions, draw_regions
 from gbkfit_server.drawing.curves import GalaxyCurves, curves_task
 from gbkfit_server.drawing.extra import (
     GalaxyExtra,
@@ -151,7 +151,7 @@ def render_lsf(server: ServerDep, body: LSFRequest) -> LSFView:
 def render_regions(
         server: ServerDep, body: ObservationDraft) -> ArraysResponse:
     """Draw the regions of an observation of data in regions."""
-    return ArraysResponse(encode_arrays(*server.descriptions.regions(body)))
+    return ArraysResponse(encode_arrays(*draw_regions(server.workspace, body)))
 
 
 @router.post(

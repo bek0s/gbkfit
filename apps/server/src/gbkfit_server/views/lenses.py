@@ -29,7 +29,7 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Options, Point
 from gbkfit_server.scene.param_values import param_values
 from gbkfit_server.workspace.drafts import Draft
-from gbkfit_server.workspace.named_pieces import given_values, piece_options
+from gbkfit_server.workspace.named_pieces import draft_options, given_values
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -116,8 +116,7 @@ def view_lens(
     Invalid
         If the lens or its values are not valid.
     """
-    project = workspace.open_project(request.project)
-    options = piece_options(project, 'lenses', request.content)
+    project, options = draft_options(workspace, request, 'lenses')
     given = given_values(project, request.content, request.values)
     hidden = request.hidden
     with input_errors():

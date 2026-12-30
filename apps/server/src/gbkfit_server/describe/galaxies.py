@@ -15,8 +15,12 @@ from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.errors import MISTAKES
-from gbkfit_server.model import Options, Problems
+from gbkfit_server.model import Problems
 from gbkfit_server.scene.param_values import param_values
+from gbkfit_server.workspace.drafts import Draft, GalaxyDraft
+from gbkfit_server.workspace.named_pieces import draft_options, given_values
+from gbkfit_server.workspace.setup_lines import setup_lines
+from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
@@ -50,21 +54,20 @@ class GalaxyDescription(Problems):
     """
 
 
-def describe_galaxy(
-        options: Options, folder: str, lines: LineCatalogue
-) -> GalaxyDescription:
+def describe_galaxy(workspace: Workspace, draft: Draft) -> GalaxyDescription:
     """
-    Describe a galaxy of options, its files relative to a folder, and
-    the lines that it may name. Its problems are none of the values of
-    its parameters, which are not given.
+    Describe a galaxy. Its problems are none of the values of its
+    parameters, which are not given.
     """
-    description = gbkfit.setup.describe_galaxy(options, folder, lines)
+    project, options = draft_options(workspace, draft, 'galaxies')
+    lines = setup_lines(project)
+    description = gbkfit.setup.describe_galaxy(options, project.path, lines)
     made = description.galaxy
     if made is not None:
         parameters, with_distance = _parameters(made), made
     else:
         parameters, with_distance = _parameters_by_part(
-            folder, lines, options, description.problems)
+            project.path, lines, options, description.problems)
     return GalaxyDescription(
         problems=tuple(map(problem_of, description.problems)),
         parameters=tuple(parameters), is_whole=made is not None,
@@ -73,20 +76,21 @@ def describe_galaxy(
 
 
 def galaxy_value_problems(
-        options: Options, folder: str, lines: LineCatalogue,
-        values: Mapping[str, Any]
-) -> Problems:
+        workspace: Workspace, draft: GalaxyDraft) -> Problems:
     """
     Return the problems of the options of a galaxy at the values of its
     parameters (e.g. a largest height that cuts the density of a disk;
     see Galaxy.value_problems); none of a galaxy or values that are not
     valid, whose errors its description and its renders say.
     """
-    made = gbkfit.setup.describe_galaxy(options, folder, lines).galaxy
+    project, options = draft_options(workspace, draft, 'galaxies')
+    given = given_values(project, draft.content, draft.values)
+    made = gbkfit.setup.describe_galaxy(
+        options, project.path, setup_lines(project)).galaxy
     if made is None:
         return Problems(problems=())
     try:
-        problems = made.value_problems(param_values(made, values))
+        problems = made.value_problems(param_values(made, given.properties))
     except MISTAKES:
         problems = ()
     return Problems(problems=tuple(map(problem_of, problems)))

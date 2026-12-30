@@ -12,12 +12,14 @@ from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Options
 from gbkfit_server.workspace.drafts import PieceOrOptions
 from gbkfit_server.workspace.named_pieces import load_dataset
+from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
     'DatasetSampling',
     'DatasetSamplingRequest',
-    'dataset_sampling'
+    'dataset_sampling',
+    'describe_dataset_sampling'
 ]
 
 
@@ -42,6 +44,15 @@ class DatasetSampling(Model):
     """That of the beam of the data; null: see psf_problem."""
     psf_problem: str | None
     """Why the data give no PSF; null: they do."""
+
+
+def describe_dataset_sampling(
+        workspace: Workspace, request: DatasetSamplingRequest
+) -> DatasetSampling:
+    """Return what a dataset gives an observation (see below)."""
+    return dataset_sampling(
+        workspace.open_project(request.project), request.dataset,
+        request.type)
 
 
 def dataset_sampling(

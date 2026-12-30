@@ -8,7 +8,17 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from gbkfit_server.api.dependencies import ServerDep
-from gbkfit_server.describe import data_files
+from gbkfit_server.describe import (
+    data_files,
+    dataset_sampling,
+    datasets,
+    galaxies,
+    instruments,
+    lenses,
+    observations,
+    problems,
+    setups,
+)
 from gbkfit_server.describe.data_files import DataFile, DataFileRequest
 from gbkfit_server.describe.dataset_checks import DatasetChecks
 from gbkfit_server.describe.dataset_sampling import (
@@ -49,7 +59,7 @@ def describe_galaxy(server: ServerDep, body: Draft) -> GalaxyDescription:
     Describe a galaxy: its parameters, and its problems. Of one with an
     error, the parameters of its parts that have none.
     """
-    return server.descriptions.galaxy(body)
+    return galaxies.describe_galaxy(server.workspace, body)
 
 
 @router.post('/descriptions/galaxy-values')
@@ -60,13 +70,13 @@ def describe_galaxy_values(server: ServerDep, body: GalaxyDraft) -> Problems:
     none of a galaxy or of values that are not valid, whose errors its
     description and its renders say.
     """
-    return server.descriptions.galaxy_values(body)
+    return galaxies.galaxy_value_problems(server.workspace, body)
 
 
 @router.post('/descriptions/lens')
 def describe_lens(server: ServerDep, body: Draft) -> LensDescription:
     """Describe a lens: its parameters, and its problems."""
-    return server.descriptions.lens(body)
+    return lenses.describe_lens(server.workspace, body)
 
 
 @router.post('/descriptions/observation')
@@ -78,13 +88,13 @@ def describe_observation(
     and its problems (those with its data are of the setups that pair
     them).
     """
-    return server.descriptions.observation(body)
+    return observations.describe_observation(server.workspace, body)
 
 
 @router.post('/descriptions/psf')
 def describe_psf(server: ServerDep, body: Draft) -> PSFDescription:
     """Describe a PSF: its width, and its problems."""
-    return server.descriptions.psf(body)
+    return instruments.describe_psf(server.workspace, body)
 
 
 @router.post('/descriptions/lsf')
@@ -94,19 +104,19 @@ def describe_lsf(server: ServerDep, body: Draft) -> LSFDescription:
     be drawn (e.g. those of wavelength the rest of a line), its width on
     an axis of velocities, and its problems.
     """
-    return server.descriptions.lsf(body)
+    return instruments.describe_lsf(server.workspace, body)
 
 
 @router.post('/descriptions/noise')
 def describe_noise(server: ServerDep, body: Draft) -> Problems:
     """Return the problems of a noise."""
-    return server.descriptions.noise(body)
+    return problems.piece_problems(server.workspace, body, 'noise')
 
 
 @router.post('/descriptions/fitter')
 def describe_fitter(server: ServerDep, body: Draft) -> Problems:
     """Return the problems of a fitter."""
-    return server.descriptions.fitter(body)
+    return problems.piece_problems(server.workspace, body, 'fitters')
 
 
 @router.post('/descriptions/setup')
@@ -116,7 +126,7 @@ def describe_setup(server: ServerDep, body: SetupDraft) -> SetupDescription:
     each with what gives it its properties, what its observations sample
     as a fit makes them, the errors of its data, and its problems.
     """
-    return server.descriptions.setup(body)
+    return setups.describe_setup(server.workspace, body)
 
 
 @router.post('/descriptions/dataset')
@@ -126,7 +136,7 @@ def describe_dataset(server: ServerDep, body: Draft) -> DatasetDescription:
     the dataset reads it, and what is wrong with them together (e.g.
     errors of another shape than their data).
     """
-    return server.descriptions.dataset(body)
+    return datasets.describe_dataset(server.workspace, body)
 
 
 @router.post('/descriptions/dataset-values')
@@ -135,7 +145,7 @@ def describe_dataset_values(server: ServerDep, body: Draft) -> Problems:
     Return the problems of the values of a dataset, which are read, of
     one whose files have none (e.g. a cube with a continuum).
     """
-    return server.descriptions.dataset_values(body)
+    return datasets.dataset_value_problems(server.workspace, body)
 
 
 @router.post('/descriptions/dataset-sampling')
@@ -145,7 +155,8 @@ def describe_dataset_sampling(
     Return the options of an observation that samples as a dataset does,
     with the PSF of the beam of its data.
     """
-    return server.descriptions.dataset_sampling(body)
+    return dataset_sampling.describe_dataset_sampling(
+        server.workspace, body)
 
 
 @router.post('/descriptions/data-file')

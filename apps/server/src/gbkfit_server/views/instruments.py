@@ -22,7 +22,7 @@ from gbkfit_server.scene.responses import (
     psf_width,
 )
 from gbkfit_server.workspace.drafts import Draft
-from gbkfit_server.workspace.named_pieces import piece_options
+from gbkfit_server.workspace.named_pieces import draft_options
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -151,7 +151,6 @@ def _read(
     Invalid
         If its options are not valid.
     """
-    project = workspace.open_project(draft.project)
-    options = piece_options(project, folder, draft.content)
+    project, options = draft_options(workspace, draft, folder)
     with input_errors(str), paths_relative_to(project.path):
         return parser.load(dict(options))
