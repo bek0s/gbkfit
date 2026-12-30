@@ -71,22 +71,24 @@ export type TabledValue = Pick<
   'name' | 'title' | 'radius' | 'unit' | 'value' | 'limits' | 'state'
 > & { error: Ends | null };
 
-/**
- * The scales of a component of the mass of a galaxy as values, named as the
- * derived values of a fit call them, after their galaxy (e.g. 'west.dark'), if
- * the component is given by one.
- */
-export function massValuesOf({
-  label,
-  scales,
-}: {
-  label: string;
+/** The scales of a component of the mass of a galaxy. */
+export interface MassValues {
+  /** The name of the component. */
+  component: string;
+  /**
+   * What the derived values of a fit have before their own names: the name of the galaxy
+   * and a dot, or nothing if the fit has one galaxy.
+   */
+  prefix: string;
   scales: MassScale[];
-}): TabledValue[] {
+}
+
+/** The scales of a component as values, by the names that derived values of a fit use. */
+export function massValuesOf({ prefix, scales }: MassValues): TabledValue[] {
   return scales
     .filter(({ value }) => value !== null)
     .map((scale) => ({
-      name: `${label.slice(0, -scale.component.length)}${scale.name}`,
+      name: `${prefix}${scale.name}`,
       title: null,
       radius: scale.radius,
       unit: scale.unit,

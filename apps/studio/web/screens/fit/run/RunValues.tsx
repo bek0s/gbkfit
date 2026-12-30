@@ -19,12 +19,6 @@ import { Faint } from '@/shared/ui/text/Faint';
 import type { RunResult } from './RunSheet';
 import styles from './RunValues.module.css';
 
-// The scales of a component of the mass, and its name
-export interface MassValues {
-  label: string;
-  scales: MassScale[];
-}
-
 export function RunValues({
   run,
   result: { groups, values, masses },
@@ -59,12 +53,12 @@ export function RunValues({
     }))
     .filter(({ rows }) => rows.length > 0);
   const scales = masses
-    .map(({ label, scales: all }) => ({
-      label,
-      scales: all.filter(
-        (scale) => scale.value !== null && isFound(`${symbolOf(scale)} ${scale.name} ${label}`),
-      ),
-    }))
+    .map(({ prefix, component, scales: all }) => {
+      const label = `${prefix}${component}`;
+      const isShown = (scale: MassScale) =>
+        scale.value !== null && isFound(`${symbolOf(scale)} ${scale.name} ${label}`);
+      return { label, scales: all.filter(isShown) };
+    })
     .filter((mass) => mass.scales.length > 0);
   const isSampled = values.some(({ estimate }) => estimate === 'median');
   // How far its velocity is, on the axis of the data, from that of the model

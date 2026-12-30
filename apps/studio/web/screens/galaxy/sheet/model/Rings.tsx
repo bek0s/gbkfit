@@ -1,8 +1,8 @@
 // The rings of a component, or its shells, or the nodes of a spheroid, radii on its
 // midplane.
 import { ringRadii } from '@/entities/galaxy/components';
-import { ringUnit } from '@/entities/galaxy/parts';
 import { memberOf, requiredOf } from '@/entities/library/schema';
+import { inSentence } from '@/shared/lib/format';
 import { roundNear } from '@/shared/lib/numbers';
 import { isObject, type Options, type Path } from '@/shared/lib/options';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
@@ -39,7 +39,7 @@ export function Rings({
   const show = useShowItem();
   const nodes = [...path, option];
   const value = component[option] ?? undefined;
-  const unit = ringUnit(component);
+  const unit = inSentence(title);
   const isRequired = requiredOf(memberOf(defs, 'component', component.type)).includes(option);
   const add = () => {
     set(nodes, { max: typeof component.rmax === 'number' ? component.rmax : 10, len: 5 });

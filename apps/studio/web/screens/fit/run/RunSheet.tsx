@@ -11,7 +11,12 @@ import type { FitRun } from '@/entities/run/fitRun';
 import { useDefs } from '@/entities/library/queries';
 import { progressText } from '@/entities/run/progress';
 import { useCurvesOfGalaxies } from '@/entities/run/queries';
-import { massValuesOf, valuesSoFar, type TabledValue } from '@/entities/run/values';
+import {
+  massValuesOf,
+  valuesSoFar,
+  type MassValues,
+  type TabledValue,
+} from '@/entities/run/values';
 import { useResume, useStop } from '@/features/fits/runActions';
 import type { ResultValue } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
@@ -22,7 +27,7 @@ import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { FitFoot } from '../FitFoot';
 import { RunStatistics } from './RunStatistics';
-import { RunValues, type MassValues } from './RunValues';
+import { RunValues } from './RunValues';
 
 // What a run gave of its parameters: their values, also by what makes them,
 // and the scales of the mass of its galaxies
@@ -44,9 +49,10 @@ export function useRunResult(run: FitRun | null): RunResult {
   );
   const masses = curves.flatMap(({ data }, i) => {
     const scales = data?.mass_scales ?? [];
-    const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
+    const prefix = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
     return [...new Set(scales.map((scale) => scale.component))].map((component) => ({
-      label: `${galaxy}${component}`,
+      component,
+      prefix,
       scales: scales.filter((scale) => scale.component === component),
     }));
   });

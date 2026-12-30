@@ -184,14 +184,6 @@ export function nameBase(type: string): string {
   return type.split('_').pop() ?? type;
 }
 
-// What the radii of the nodes of a component are called: the shells of a
-// cone, the nodes of a spheroid (radii on its midplane), the rings of a disk
-export function ringUnit(component: Options): string {
-  const type = String(component.type);
-  if (type.endsWith('cone')) return 'shells';
-  return type.endsWith('spheroid') ? 'nodes' : 'rings';
-}
-
 // The light of a component in a few words (e.g. 'lines halpha nii6583',
 // 'continuum sdss_r', 'dust'): the title of its role, and its lines or
 // bands
