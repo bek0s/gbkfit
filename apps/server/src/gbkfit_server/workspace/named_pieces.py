@@ -1,6 +1,6 @@
 """
-What the options of the pieces of a project name, as the library reads
-it: other pieces, and their datasets.
+The pieces that configurations of a project name, read by the library:
+their options, their parameter values and their datasets.
 """
 
 import dataclasses
@@ -39,14 +39,16 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class ResolvedPieces:
     """
-    Pieces of a project, put where a configuration names them.
+    A configuration with the options of the pieces in place of their
+    names.
 
     Attributes
     ----------
     config : dict
         The configuration.
     files : FileStates
-        The files of the pieces and those that they name (e.g. of data).
+        The files of the pieces, and the files that the pieces name,
+        e.g. data files.
     """
     config: dict[str, Any]
     files: FileStates
@@ -56,15 +58,15 @@ def piece_options(
         project: gbkfit.project.Project, folder: str, content: PieceOrOptions
 ) -> Options:
     """
-    Return the options of a piece of a folder of a project, by its name,
-    or as they are given.
+    Return the options of a piece of a project. If the options are given
+    instead of a name, they are returned unchanged.
 
     Raises
     ------
     NotFound
-        If the project has no such piece.
+        If the project has no piece of this name.
     Invalid
-        If it cannot be read.
+        If the piece cannot be read.
     """
     _check_there(project, folder, content)
     with input_errors():
@@ -76,13 +78,13 @@ def draft_options(
         workspace: Workspace, draft: Draft, folder: str
 ) -> tuple[gbkfit.project.Project, Options]:
     """
-    Return the project of a draft of a piece of a folder, and the
-    options of the piece (see piece_options).
+    Return the project of a draft, and the options of the draft (see
+    piece_options).
 
     Raises
     ------
     NotFound
-        If there is no such project, or no such piece in it.
+        If the project does not exist, or has no piece of this name.
     Invalid
         If the piece cannot be read.
     """
@@ -93,7 +95,9 @@ def draft_options(
 def _check_there(
         project: gbkfit.project.Project, folder: str, content: PieceOrOptions
 ) -> None:
-    """Check that a project has a piece that is given by its name."""
+    """
+    Check that a project has a piece, if the piece is given by name.
+    """
     if isinstance(content, str) and content not in project.names(folder):
         raise NotFound(f"no piece '{content}' of {folder}")
 
@@ -103,22 +107,31 @@ def resolve_pieces(
         config: Mapping[str, Sequence[PieceOrOptions]]
 ) -> ResolvedPieces:
     """
-    Put the pieces of a project where a configuration names them, by its
-    sections, each of the folder of its name (see
-    gbkfit.project.resolve).
+    Put the options of pieces in place of their names in a configuration
+    (see gbkfit.project.resolve).
+
+    Parameters
+    ----------
+    project : Project
+        The project of the pieces.
+    config : Mapping
+        The pieces for each section of the configuration. The names of
+        the sections are those of the folders of the pieces.
 
     Raises
     ------
     NotFound
-        If the project has no such piece.
+        If the project has no piece of a given name.
     ConfigError
-        If one cannot be read, or names another that is not there.
+        If a piece cannot be read, or names another piece that does not
+        exist.
     """
     for folder, contents in config.items():
         for content in contents:
             _check_there(project, folder, content)
     since = time.time_ns()
-    # A file that is not there, the source of what is in place
+    # The library needs the file of the configuration, for its folder
+    # and its messages. This file need not exist.
     resolved = gbkfit.project.resolve(
         config, os.path.join(project.path, 'observe.yaml'), project)
     return ResolvedPieces(resolved.config, FileStates.of([
@@ -131,14 +144,14 @@ def resolve_pieces(
 @dataclasses.dataclass(frozen=True)
 class GivenValues:
     """
-    The values that the parameters of a galaxy or a lens are given.
+    The values given to the parameters of a galaxy or a lens.
 
     Attributes
     ----------
     properties : dict
-        The values, by the parameters or their elements.
+        The values by the names of the parameters or of their elements.
     files : FileStates
-        The files that have them.
+        The files that the values were read from.
     """
     properties: Options
     files: FileStates
@@ -149,14 +162,14 @@ def given_values(
         values: Options
 ) -> GivenValues:
     """
-    Return the values that the parameters of a galaxy or a lens of a
-    project are given: of a piece by its name, with those that it is
-    saved with, of the parameters that are given none.
+    Return the values given to the parameters of a galaxy or a lens. If
+    the piece is given by name, parameters without a value in `values`
+    have their saved values.
 
     Raises
     ------
     Invalid
-        If the saved ones cannot be read.
+        If the saved values cannot be read.
     """
     if not isinstance(content, str):
         return GivenValues(values, NO_FILES)
@@ -172,9 +185,7 @@ def given_values(
 
 @dataclasses.dataclass(frozen=True)
 class ReadDataset:
-    """
-    A dataset, and the files that it was read from.
-    """
+    """A dataset, and the files that it was read from."""
     dataset: Dataset
     files: FileStates
 
@@ -183,13 +194,13 @@ def read_dataset(
         project: gbkfit.project.Project, dataset: PieceOrOptions
 ) -> ReadDataset:
     """
-    Read a dataset of a project: a piece of it by name, or the options
-    of one (its files relative to the project).
+    Read a dataset of a project, given by its name or by its options.
+    File names in the options are relative to the project.
 
     Raises
     ------
     NotFound
-        If the project has no such dataset.
+        If the project has no dataset of this name.
     Invalid
         If the dataset cannot be read.
     """

@@ -1,6 +1,7 @@
 """
-The files of data of a workspace, and those of a project (of its folder
-data): imported, sent, prepared and deleted.
+The data files of the workspace and its projects: listed, read,
+imported, uploaded and deleted. The data files of a project are in its
+folder data.
 """
 
 import asyncio
@@ -46,67 +47,79 @@ __all__ = [
 ]
 
 
-# The endings of the names of the files of data that the server reads:
-# those of FITS files
+# The endings of the data files that the server reads, which are FITS
+# files
 _ENDINGS = next(
     format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
 
 
 class FolderEntry(Model):
-    """A folder in a folder."""
+    """A folder inside another folder."""
     name: str
     path: str
-    """In the workspace."""
+    """The path in the workspace."""
 
 
 class FileEntry(Model):
     """A file in a folder."""
     name: str
     file: str
-    """In the workspace."""
+    """The path in the workspace."""
     size: int
-    """bytes"""
+    """The size in bytes."""
     is_data: bool
-    """Whether it is one of data that GBKFIT reads, by its name."""
+    """Whether GBKFIT can read the file, judged by the file's name."""
 
 
 class Folder(Model):
-    """A folder of the workspace, but what is hidden in it, by name."""
+    """
+    A folder of the workspace, without its hidden files and folders.
+    """
     path: str
     parent: str | None
-    """null: it is the workspace."""
+    """null if the folder is the workspace itself."""
     folders: tuple[FolderEntry, ...]
     files: tuple[FileEntry, ...]
 
 
 class Header(Model):
-    """The header of an array of a file of data, as it is there."""
+    """The header of an array of a data file, unchanged."""
     cards: tuple[str, ...]
-    """Each a line, without the spaces at its end; END too."""
+    """
+    The lines of the header, including END, without the spaces at their
+    ends.
+    """
 
 
 class ImportRequest(Model):
-    """A file of data to copy into a project."""
+    """A data file to copy into a project."""
     project: str
     file: str
 
 
 class DataFileName(Model):
-    """A file of data of a project."""
+    """A data file of a project."""
     file: str
-    """What names it: its path in the workspace."""
+    """The path of the file in the workspace."""
 
 
 def read_folder(workspace: Workspace, relative: str) -> Folder:
     """
-    Return a folder ('.': the workspace).
+    Return the content of a folder of the workspace, sorted by name.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    relative : str
+        The path of the folder, or '.' for the workspace itself.
 
     Raises
     ------
     NotFound
-        If it does not exist.
+        If the folder does not exist.
     Invalid
-        If it is out of the workspace.
+        If the folder is outside the workspace.
     """
     folder = Path(workspace.path(relative))
     if not folder.is_dir():
@@ -131,15 +144,15 @@ def read_folder(workspace: Workspace, relative: str) -> Folder:
 
 def data_file(workspace: Workspace, given: str) -> str:
     """
-    Return the absolute path of a file of data to read, wherever it is
-    (see Workspace.path_to_read).
+    Return the absolute path of a data file to read. The file can be
+    outside the workspace (see Workspace.path_to_read).
 
     Raises
     ------
     NotFound
         If the file does not exist.
     Invalid
-        If it is not one that GBKFIT reads, by its name.
+        If GBKFIT cannot read files with such a name.
     """
     path = workspace.path_to_read(given)
     if not path.lower().endswith(_ENDINGS):
@@ -155,25 +168,26 @@ def read_header(
         workspace: Workspace, relative: str, array: int | str | None = None
 ) -> Header:
     """
-    Return the header of an array of a file of data (of an HDU: the data
-    and the errors of one file have each their own).
+    Return the header of an array of a data file. The data and the
+    errors in one file have separate headers.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace.
     relative : str
-        The file.
+        The path of the file.
     array : int or str, optional
-        The index of its HDU, also as text, or its name (EXTNAME). The
-        default is the first with an array, or else the first.
+        The index of the HDU, also as text, or its name (EXTNAME). The
+        default is the first HDU with an array, or the first HDU if none
+        has one.
 
     Raises
     ------
     NotFound
-        If the file, or its HDU, does not exist.
+        If the file or the HDU does not exist.
     Invalid
-        If it is not a file of data that GBKFIT reads.
+        If GBKFIT cannot read the file.
     """
     path = data_file(workspace, relative)
     if isinstance(array, str) and array.isdigit():
@@ -201,18 +215,19 @@ def read_header(
 
 def delete_data(workspace: Workspace, relative: str) -> None:
     """
-    Delete a file of data of a project (one of its folder data), if
-    no piece, setup or run of the project names it (by its name, as
-    a careful check), and the record of how it was prepared.
+    Delete a data file of a project, and the record of its preparation.
+    The project must not use the file.
 
     Raises
     ------
     NotFound
         If the file does not exist.
     Invalid
-        If it is not a file of data of the folder data of a project.
+        If the file is not a data file in the folder data of a project.
     InUse
-        If the project names it.
+        If the name of the file appears in a piece, a setup or a run of
+        the project. The folder of the file is not compared, to be on
+        the safe side.
     """
     with workspace.writing(relative):
         path = Path(workspace.file(relative))
@@ -227,11 +242,13 @@ def delete_data(workspace: Workspace, relative: str) -> None:
         except ValueError as e:
             raise Invalid(
                 f"'{relative}' is not a file of data of a project") from e
-        # Its whole name, not the end of another, e.g. of prep_cube.fits
+        # The whole name of the file must match, so prep_cube.fits does
+        # not count as cube.fits
         named = re.compile(rf'(?<![\w.-]){re.escape(path.name)}(?!\.?\w)')
         texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
         for text in texts:
-            # But the records of preparations, which name their files
+            # The records of preparations also name the files, but they
+            # do not use them
             parts = text.relative_to(project).parts
             if parts[0] == 'data' or any(p.startswith('.') for p in parts):
                 continue
@@ -247,16 +264,16 @@ def delete_data(workspace: Workspace, relative: str) -> None:
 
 def import_data(workspace: Workspace, project: str, given: str) -> str:
     """
-    Copy a file of data, wherever it is, into a project (its folder
-    data), and return the path of the copy (see _keep); a file of
-    that folder is not copied.
+    Copy a data file into the folder data of a project, and return the
+    path of the copy (see _keep). A file that is already in this folder
+    is not copied. The file can be outside the workspace.
 
     Raises
     ------
     NotFound
         If the project or the file does not exist.
     Invalid
-        If it is not a file of data that GBKFIT reads.
+        If GBKFIT cannot read files with such a name.
     """
     workspace.check_current(project)
     folder = _data_folder(workspace, project)
@@ -277,16 +294,16 @@ async def receive_data(
         chunks: AsyncIterator[bytes]
 ) -> str:
     """
-    Write a file of data received in chunks (e.g. from the computer
-    of a page) into a project (its folder data), by its name, and
-    return the path of the file (see _keep).
+    Write a data file that arrives in chunks, e.g. an upload from a
+    browser, into the folder data of a project. Return the path of the
+    file (see _keep).
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If the name is not that of a file of data that GBKFIT reads.
+        If GBKFIT cannot read files with such a name.
     """
     workspace.check_current(project)
     temporary = _temporary_data(_data_folder(workspace, project), name)
@@ -297,7 +314,7 @@ async def receive_data(
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
-    # It can be compared with a large one of its name
+    # In a thread, because a large file may be compared with another
     return await asyncio.to_thread(_keep, workspace, temporary, name)
 
 
@@ -305,11 +322,22 @@ def keep_prepared(
         workspace: Workspace, files: PreparedFiles, folder: str
 ) -> PreparedFiles:
     """
-    Keep the files that a task of prep wrote (files, as it returned
-    them) in a folder, each as _keep_data keeps it, with the record of
-    how they were prepared (see gbkfit.tasks.prep.Preparation) following
-    them, and return their paths there. They are left where they were:
-    if one cannot be kept, all can be again.
+    Put the files that a preparation has written into a folder, and
+    return their paths there.
+
+    Each file is kept as _keep_data does it. The record of the
+    preparation (see gbkfit.tasks.prep.Preparation) then has the new
+    paths. The original files stay in place, so if one file cannot be
+    kept, the whole step can be repeated.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    files : PreparedFiles
+        The files, as the task of the preparation has returned them.
+    folder : str
+        The absolute path of the folder.
     """
     data = files['file_d']
     preparation = read_preparation(
@@ -331,20 +359,20 @@ def keep_prepared(
 
 def _keep_data(workspace: Workspace, filename: str, folder: str) -> str:
     """
-    Keep a new file of data (one that prep wrote) in a folder of its
-    disk, by its name, as imported files are kept (see _keep), and
-    return its path.
+    Put a data file that a preparation has written into a folder on the
+    same disk, and return its new path (see _keep).
 
     Raises
     ------
     Invalid
-        If it is not a file of data that GBKFIT reads.
+        If GBKFIT cannot read files with such a name.
     """
     name = Path(filename).name
     temporary = _temporary_data(Path(folder), name)
     try:
         try:
-            # A second name of the file: a cube takes long to copy
+            # A second name for the same file is instant, while a copy
+            # of a large cube takes long
             os.link(filename, temporary)
         except OSError:
             shutil.copyfile(filename, temporary)
@@ -368,13 +396,13 @@ def _data_folder(workspace: Workspace, project: str) -> Path:
 
 def _temporary_data(folder: Path, name: str) -> Path:
     """
-    Return a temporary file of a file of data of a folder (made if
-    needed) by its name.
+    Return a temporary file for a new data file in a folder. The folder
+    is created if needed.
 
     Raises
     ------
     Invalid
-        If the name is not that of a file of data that GBKFIT reads.
+        If GBKFIT cannot read files with such a name.
     """
     if name != Path(name).name or not name.lower().endswith(_ENDINGS):
         raise Invalid(
@@ -386,18 +414,22 @@ def _temporary_data(folder: Path, name: str) -> Path:
 
 def _keep(workspace: Workspace, temporary: Path, name: str) -> str:
     """
-    Keep a new file of data (a temporary file of its folder) by its
-    name, and return its path: that of the file of the name already
-    there if it is the same, or else of the name, or of the first
-    free one numbered after it (e.g. cube-2.fits).
+    Give a temporary file its final name in the same folder, and return
+    its path.
+
+    If a file of this name exists with the same content, the path of the
+    existing file is returned. If its content differs, the new file gets
+    the first free number, e.g. cube-2.fits.
 
     Raises
     ------
     NotFound
-        If its folder is gone since it was written there.
+        If the folder has been moved or deleted since the temporary file
+        was written.
     """
     try:
-        # Two files of one name, at once: each finds a name of its own
+        # The lock stops two files from getting the same name at the
+        # same time
         with workspace.locked(str(temporary)):
             if not temporary.exists():
                 raise NotFound(
@@ -415,8 +447,8 @@ def _keep(workspace: Workspace, temporary: Path, name: str) -> str:
 
 def _numbered(folder: Path, name: str) -> Iterator[Path]:
     """
-    Yield the files of a name of a file of data in a folder: itself,
-    then numbered (e.g. cube.fits, cube-2.fits, cube-3.fits).
+    Yield the possible names of a data file in a folder, e.g. cube.fits,
+    cube-2.fits, cube-3.fits.
     """
     ending = next(e for e in _ENDINGS if name.lower().endswith(e))
     stem, ending = name[:-len(ending)], name[-len(ending):]

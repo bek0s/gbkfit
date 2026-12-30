@@ -1,6 +1,7 @@
 """
-What a model is evaluated of (see Subject): a galaxy, alone or through
-an observation, a setup, or a run at its best fit.
+The things that a model can be evaluated for (see Subject): a galaxy
+alone, a galaxy through an observation, a setup, or the best fit of a
+run.
 """
 
 from typing import Annotated, Literal
@@ -23,62 +24,78 @@ __all__ = [
 ]
 
 
-# The side that a galaxy is seen from
+# The side from which a galaxy is seen
 type GalaxyView = Literal['sky', 'face-on', 'edge-on']
 
 
 class GalaxyModel(GalaxyDraft):
     """A galaxy to evaluate."""
     title: str | None = None
-    """What it is called while it is evaluated, if that takes long."""
+    """
+    The name of the galaxy, shown while a long evaluation is going.
+    """
 
     @property
     def full_title(self) -> str:
-        """What people call it, e.g. 'galaxy ngc2403'."""
+        """The title in a message, e.g. 'galaxy ngc2403'."""
         return f"galaxy {self.title}" if self.title else "a galaxy"
 
 
 class GalaxyAlone(GalaxyModel):
-    """The ideal cube of the lines of a galaxy, about it."""
+    """
+    The ideal cube of the lines of a galaxy, centred on the galaxy.
+    """
     kind: Literal['galaxy'] = 'galaxy'
     view: GalaxyView = 'sky'
     size: int = Field(160, ge=16, le=512)
-    """The pixels across."""
+    """The number of pixels across."""
 
 
 class GalaxyThrough(GalaxyModel):
-    """A galaxy as an observation of the project would see it."""
+    """A galaxy as an observation of the project would record it."""
     kind: Literal['galaxy-through'] = 'galaxy-through'
     observation: PieceOrOptions
     dataset: PieceOrOptions | None = None
-    """What it is paired with, whose sampling wins; null: no data."""
+    """
+    The dataset paired with the observation. Its sampling is used in
+    place of the observation's own; null if there is no dataset.
+    """
     shift: Point | Literal['into-field'] = (0, 0)
     """
-    What it is moved by on the sky, arcsec; into-field: to the middle of
-    the field, if it is all out of it.
+    The shift of the galaxy on the sky, in arcsec. With 'into-field', a
+    galaxy that is completely outside the field is moved to its middle.
     """
     with_mock: bool = False
-    """Whether the model comes with the noise of the observation too."""
+    """
+    Whether the evaluation also gives a mock: the model with the noise
+    of the observation.
+    """
 
 
 class SetupModel(SetupDraft):
     """
-    A setup through one of its observations, at the starts of its
+    A setup through one of its observations, at the start values of its
     parameters.
     """
     kind: Literal['setup'] = 'setup'
     observation_index: int = Field(0, ge=0)
     part: str | None = None
-    """The part whose light is seen alone; null: all of it."""
+    """
+    The name of the part whose light is evaluated alone; null for all
+    parts.
+    """
 
 
 class RunModel(Model):
-    """A run through one of its observations, at its best fit."""
+    """The best fit of a run, through one of its observations."""
     kind: Literal['run'] = 'run'
     run_id: str
     observation_index: int = Field(0, ge=0)
     part: str | None = None
-    """The part whose light is seen alone; null: all of it."""
+    """
+    The name of the part whose light is evaluated alone; null for all
+    parts.
+    """
 
 
 type Subject = Annotated[

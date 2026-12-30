@@ -1,8 +1,8 @@
 """
-The pieces and the setups of projects: read, created, copied, written,
-renamed and deleted, with what goes with them. A galaxy or a lens is one
-with the values of its parameters (see folders.VALUED), and a setup with
-its runs.
+The pieces of projects: read, created, copied, written, renamed and
+deleted. A galaxy or a lens includes the values of its parameters (see
+folders.VALUED). The runs of a setup are renamed with it, and can be
+deleted with it.
 """
 
 import datetime
@@ -62,52 +62,55 @@ __all__ = [
 
 
 class PieceName(Model):
-    """A name for a piece: its path in its folder, without .yaml."""
+    """A name for a piece: its path in the folder, without .yaml."""
     name: str
 
 
 class PieceContent(Model):
-    """What a piece (or a setup) has."""
+    """The content of a piece."""
     content: Options
     values: Options | None = None
     """
-    Those of the parameters of a galaxy or a lens ({}: none is given);
-    null of any other piece.
+    The values of the parameters of a galaxy or a lens, {} if no value
+    is given; null for any other piece.
     """
 
 
 class Piece(PieceRef, PieceContent):
-    """A piece (or a setup) of a project."""
+    """A piece of a project."""
     project: str
     file: str
-    """Its file, in the workspace."""
+    """The path of the file in the workspace."""
     modified: Time
     revision: str
-    """It changes with its content and its values."""
+    """
+    The revision changes with the options and the values of the piece.
+    """
 
 
 class UnreadablePiece(PieceRef):
-    """A piece (or a setup) of a project whose file cannot be read."""
+    """A piece of a project whose file cannot be read."""
     file: str
     problems: tuple[Problem, ...]
 
 
 class NewFromTemplate(PieceRef):
-    """A new piece, of the template of its folder."""
+    """A new piece from the template of its folder."""
     kind: Literal['template'] = 'template'
     project: str
 
 
 class NewFromContent(PieceRef, PieceContent):
-    """A new piece, of its content."""
+    """A new piece with the given content."""
     kind: Literal['content'] = 'content'
     project: str
 
 
 class NewFromCopy(Model):
     """
-    A new piece, a copy of another of its folder: with the values of a
-    galaxy or a lens, without the runs of a setup.
+    A new piece as a copy of another one in the same folder. The copy of
+    a galaxy or a lens has the same values. The copy of a setup has no
+    runs.
     """
     kind: Literal['copy'] = 'copy'
     project: str
@@ -115,7 +118,10 @@ class NewFromCopy(Model):
     source: str
     """The name of the piece to copy."""
     name: str | None = None
-    """By default the first free one after it (e.g. disk_copy_2)."""
+    """
+    The name of the copy. By default it is the first free name after
+    that of the source, e.g. disk_copy_2.
+    """
 
 
 type NewPiece = Annotated[
@@ -125,28 +131,29 @@ type NewPiece = Annotated[
 
 class PieceText(Model):
     """
-    The text of a piece, as a project writes it: YAML in block style,
-    with small leaves inline.
+    The text of a piece as projects store it: YAML in block style, with
+    small values inline.
     """
     text: str
 
 
 def piece_text(content: Mapping[str, Any]) -> PieceText:
-    """Return the text of a piece of its options."""
+    """Return the options of a piece as text."""
     return PieceText(text=config_text(content))
 
 
 def piece_path(
         workspace: Workspace, project: str, folder: str, name: str) -> str:
     """
-    Return the file of a piece in the workspace.
+    Return the path of the file of a piece in the workspace.
 
     Raises
     ------
     NotFound
         If the project does not exist, or has no such piece.
     Invalid
-        If the name is not a path in the folder, or it has two files.
+        If the name is not a path in the folder, or if the piece has two
+        files.
     """
     files = _existing(workspace.open_project(project), folder, name)
     return workspace.relative(str(files[folder]))
@@ -162,7 +169,7 @@ def read_piece(
     NotFound
         If the project does not exist, or has no such piece.
     Invalid
-        If its file, or that of its values, cannot be read.
+        If the file of the piece or of its values cannot be read.
     """
     return _read(workspace, workspace.open_project(project), folder, name)
 
@@ -171,8 +178,8 @@ def read_pieces(
         workspace: Workspace, project: str, folder: str
 ) -> tuple[Piece | UnreadablePiece, ...]:
     """
-    Return the pieces of a folder of a project, by their names, those
-    that cannot be read too.
+    Return the pieces in a folder of a project, sorted by name. Pieces
+    that cannot be read are included, with their problems.
 
     Raises
     ------
@@ -198,19 +205,19 @@ def read_pieces(
 
 def create_piece(workspace: Workspace, new: NewPiece) -> Piece:
     """
-    Create a piece of a project; a galaxy or a lens with its values, or
-    neither.
+    Create a piece of a project. If the values of a galaxy or a lens
+    cannot be written, the piece is not created either.
 
     Raises
     ------
     NotFound
         If the project does not exist, or has no piece to copy.
     Invalid
-        If the name is invalid, or the values of a galaxy or a lens are
-        missing.
+        If the name is not valid, or if the values of a galaxy or a lens
+        are missing.
     Exists
-        If the name is taken: by a piece, or, of a galaxy or a lens, by
-        values that it would find.
+        If a piece of this name exists, or if a galaxy or a lens would
+        get values that already exist under this name.
     """
     with workspace.writing(new.project):
         target = workspace.open_project(new.project)
@@ -243,9 +250,12 @@ def write_piece(
         new: PieceContent, based_on: str
 ) -> Piece:
     """
-    Write what a piece has, and return it as it is then: the options
-    that change (its comments stay), and the values of a galaxy or a
-    lens, all or none. What it has already is not written.
+    Write the content of a piece, and return the piece.
+
+    Only the options that change are written, so the comments in the
+    file stay. The options and the values of a galaxy or a lens are
+    written together, or not at all. If nothing changes, nothing is
+    written.
 
     Parameters
     ----------
@@ -255,19 +265,20 @@ def write_piece(
         The path of the project, and the folder and the name of the
         piece.
     new : PieceContent
-        What it is to have.
+        The new content.
     based_on : str
-        The revision of the piece that this is a change of, or ANY.
+        The revision of the piece that the client has edited, or ANY.
 
     Raises
     ------
     NotFound
         If the project does not exist, or has no such piece.
     Changed
-        If the piece is of another revision, and other than this.
+        If the piece has another revision, and its content is not
+        already the new one.
     Invalid
-        If it cannot be read, or the values of a galaxy or a lens are
-        missing.
+        If the piece cannot be read, or if the values of a galaxy or a
+        lens are missing.
     """
     with workspace.writing(project):
         target = workspace.open_project(project)
@@ -290,9 +301,9 @@ def rename_piece(
         based_on: str
 ) -> Piece:
     """
-    Rename a piece, and what names it with it: a galaxy or a lens with
-    its values, and a setup with its runs, which the comparisons then
-    name anew.
+    Rename a piece, also in the pieces that name it. The values of a
+    galaxy or a lens and the runs of a setup are renamed too, and the
+    comparisons then have the new names of the runs.
 
     Parameters
     ----------
@@ -302,21 +313,21 @@ def rename_piece(
         The path of the project, and the folder and the name of the
         piece.
     new : str
-        Its new name.
+        The new name.
     based_on : str
-        The revision of the piece that the client read, or ANY.
+        The revision of the piece that the client has read, or ANY.
 
     Raises
     ------
     NotFound
         If the project does not exist, or has no such piece.
     Changed
-        If the piece is of another revision.
+        If the piece has another revision.
     Invalid
-        If the name is invalid, or the piece cannot be read.
+        If the new name is not valid, or if the piece cannot be read.
     Exists
-        If a piece of the name does; or, of a galaxy or a lens, values
-        of it; or, of a setup, runs of it (of a setup deleted).
+        If the new name is taken by a piece, by values that a galaxy or
+        a lens would get, or by runs that a deleted setup has left.
     """
     with workspace.writing(project):
         target = workspace.open_project(project)
@@ -354,9 +365,11 @@ def delete_piece(
         based_on: str, with_runs: bool = False
 ) -> None:
     """
-    Delete a piece; what names it still does, and its files of data
-    stay. A galaxy or a lens goes with its values: a new one of its name
-    starts from its defaults.
+    Delete a piece. Pieces that name it are not changed, and its data
+    files stay.
+
+    The values of a galaxy or a lens are deleted too. Otherwise a new
+    piece of the same name would get them.
 
     Parameters
     ----------
@@ -366,24 +379,24 @@ def delete_piece(
         The path of the project, and the folder and the name of the
         piece.
     based_on : str
-        The revision of the piece that the client read, or ANY.
+        The revision of the piece that the client has read, or ANY.
     with_runs : bool, optional
-        Whether the runs of a setup go with it; else they stay.
+        Whether to delete the runs of a setup too. By default they stay.
 
     Raises
     ------
     NotFound
         If the project does not exist, or has no such piece.
     Changed
-        If the piece is of another revision.
+        If the piece has another revision.
     WrongState
-        If a run that is to go cannot (see delete_runs); nothing is
-        then deleted.
+        If a run cannot be deleted (see delete_runs). Nothing is deleted
+        in this case.
     """
     with workspace.writing(project):
         target = workspace.open_project(project)
         files = _existing(target, folder, name)
-        # One that cannot be read can be deleted, whatever it has
+        # With ANY, a piece can be deleted even if it cannot be read
         if based_on != ANY:
             check_revision(
                 f"the piece '{name}' of {folder}",
@@ -398,16 +411,17 @@ def delete_piece(
 
 def _read_options(workspace: Workspace, relative: str) -> dict[str, Any]:
     """
-    Return the options of a file of a workspace: of a piece, or of the
-    configuration of a run; to read only (see options_of).
+    Return the options in a file of the workspace, which is a piece or
+    the configuration of a run. The caller must not change them (see
+    options_of).
 
     Raises
     ------
     NotFound
         If the file does not exist.
     Invalid
-        If it is not YAML (or JSON, by its extension), or not a
-        dictionary.
+        If the file is not valid YAML, or JSON if its name ends in
+        .json, or if it does not contain a dictionary.
     """
     try:
         text = workspace.read_text(relative)
@@ -424,7 +438,7 @@ def _read(
         workspace: Workspace, project: gbkfit.project.Project, folder: str,
         name: str
 ) -> Piece:
-    """Return a piece of a project (see read_piece)."""
+    """Return a piece of an open project (see read_piece)."""
     files = _existing(project, folder, name)
     relative = workspace.relative(str(files[folder]))
     has = PieceContent(
@@ -440,14 +454,14 @@ def _read(
 
 
 def _revision(piece: PieceContent) -> str:
-    """Return the revision of what a piece has."""
+    """Return the revision of the content of a piece."""
     return revision_of([piece.content, piece.values])
 
 
 def _read_values(workspace: Workspace, file: Path) -> Options:
     """
-    Return the values of the parameters of a galaxy or a lens: the
-    properties of its piece of params, if it has one, of its file.
+    Return the parameter values of a galaxy or a lens, from its file in
+    the folder params. Without this file there are no values.
     """
     if not file.is_file():
         return {}
@@ -460,9 +474,9 @@ def _write_values(
         project: gbkfit.project.Project, name: str, values: Options | None
 ) -> None:
     """
-    Write the values of the parameters of a galaxy or a lens in its
-    piece of params, whose other options stay (e.g. its priors), or in a
-    new one.
+    Write the parameter values of a galaxy or a lens in its file in the
+    folder params. The file is created if needed. Other options in it,
+    e.g. priors, stay.
     """
     if piece_file(project, 'params', name).is_file():
         params = project.piece('params', name)
@@ -473,12 +487,13 @@ def _write_values(
 
 def _check_values(folder: str, piece: PieceContent) -> None:
     """
-    Check that a galaxy or a lens has values, and any other piece none.
+    Check that a galaxy or a lens has values, and that any other piece
+    has none.
 
     Raises
     ------
     Invalid
-        If not.
+        If this is not so.
     """
     if (folder in VALUED) == (piece.values is None):
         message = "needed: those of its parameters, {} for none" \
@@ -492,13 +507,14 @@ def _files_of(
         project: gbkfit.project.Project, folder: str, name: str
 ) -> dict[str, Path]:
     """
-    Return the file of a piece, and of a galaxy or a lens that of its
-    values, by their folders; either may not be there.
+    Return the file of a piece, and for a galaxy or a lens also the file
+    of its values, by their folders. The files need not exist.
 
     Raises
     ------
     ValueError
-        If the name is not a path in the folder, or it has two files.
+        If the name is not a path in the folder, or if the piece has two
+        files.
     """
     folders = (folder, 'params') if folder in VALUED else (folder,)
     return {each: piece_file(project, each, name) for each in folders}
@@ -508,14 +524,15 @@ def _existing(
         project: gbkfit.project.Project, folder: str, name: str
 ) -> dict[str, Path]:
     """
-    Return the files of a piece that a project has (see _files_of).
+    Return the files of an existing piece (see _files_of).
 
     Raises
     ------
     NotFound
-        If it does not have it.
+        If the piece does not exist.
     Invalid
-        If the name is not a path in the folder, or it has two files.
+        If the name is not a path in the folder, or if the piece has two
+        files.
     """
     try:
         files = _files_of(project, folder, name)
@@ -527,7 +544,7 @@ def _existing(
 
 
 def _files_that_name(project: gbkfit.project.Project) -> list[Path]:
-    """Return the files of the pieces and setups that name others."""
+    """Return the files of the pieces that can name other pieces."""
     return [
         file for folder in ('observations', 'setups')
         for file in Path(project.path, folder).rglob('*') if file.is_file()]
@@ -536,13 +553,13 @@ def _files_that_name(project: gbkfit.project.Project) -> list[Path]:
 def _check_free(
         project: gbkfit.project.Project, folder: str, name: str) -> None:
     """
-    Check that a name is free for a new piece: also, for a galaxy or a
-    lens, of values that it would find.
+    Check that a name is free for a new piece. For a galaxy or a lens,
+    there must be no values of this name either.
 
     Raises
     ------
     FileExistsError
-        If it is taken.
+        If the name is taken.
     """
     for each, file in _files_of(project, folder, name).items():
         if file.exists():
@@ -553,15 +570,15 @@ def _check_free(
 def _free_copy_name(
         project: gbkfit.project.Project, folder: str, source: str) -> str:
     """
-    Return the first free name for a copy of a piece after its own (e.g.
-    disk_copy, disk_copy_2): one that no piece of the folder has, nor
-    any values or runs that it would find.
+    Return the first free name for a copy of a piece, e.g. disk_copy or
+    disk_copy_2. No piece has this name, and neither do any values or
+    runs that the copy would get.
     """
     taken = {
         *piece_names(project, folder),
         *(project.names('params') if folder in VALUED else ()),
         *(run.setup for run in project.runs() if folder == 'setups')}
-    # A copy of a copy is another of the first
+    # A copy of disk_copy is called disk_copy_2, not disk_copy_copy
     first = re.sub(r'_copy(_\d+)?$', '', source)
     return next(
         name for name in alternatives(f'{first}_copy') if name not in taken)
@@ -572,8 +589,16 @@ def _copy_files(
         targets: Mapping[str, Path]
 ) -> None:
     """
-    Copy the files of a piece as they are, comments and format too, to
-    others, by their folders.
+    Copy the files of a piece unchanged, with their comments.
+
+    Parameters
+    ----------
+    project : Project
+        The project.
+    folder, source : str
+        The folder and the name of the piece.
+    targets : Mapping
+        The new files, by their folders.
 
     Raises
     ------

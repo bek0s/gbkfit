@@ -1,6 +1,6 @@
 """
-The comparisons of the projects of a workspace (pieces of the Studio,
-see STUDIO_PIECES): the results of fits side by side.
+The comparisons of a project. A comparison is a piece of the Studio (see
+STUDIO_PIECES) that shows the results of fits side by side.
 """
 
 import os
@@ -26,10 +26,11 @@ __all__ = [
 def comparison_links(
         project: gbkfit.project.Project) -> list[gbkfit.project.Link]:
     """
-    Return the links of the comparisons of a project
-    (see gbkfit.project.Project.links): each with the datasets of the
-    project that its runs fitted, once each. A file that cannot be read
-    has none.
+    Return the links from the comparisons of a project to datasets.
+
+    A comparison is linked to each dataset of the project that one of
+    its runs has fitted (see gbkfit.project.Project.links). A comparison
+    whose file cannot be read has no links.
     """
     datasets = set(project.names('datasets'))
     found: dict[gbkfit.project.Link, None] = {}
@@ -45,8 +46,8 @@ def comparison_links(
 
 def _compared_runs(comparison: Any) -> list[str]:
     """
-    Return the runs that a comparison of the given options compares, by
-    their folders relative to the project (see STUDIO_PIECES).
+    Return the runs that a comparison names, as folders relative to the
+    project (see STUDIO_PIECES).
     """
     runs = comparison.get('runs') if isinstance(comparison, dict) else None
     if not isinstance(runs, list):
@@ -58,8 +59,15 @@ def _fitted_datasets(
         project: gbkfit.project.Project, relative: str
 ) -> list[str | None]:
     """
-    Return the datasets that a run of a project fitted, by its folder
-    relative to it (see run_datasets); none of one that cannot be read.
+    Return the names of the datasets that a run has fitted (see
+    run_datasets). The list is empty if the run cannot be read.
+
+    Parameters
+    ----------
+    project : Project
+        The project of the run.
+    relative : str
+        The folder of the run, relative to the project.
     """
     try:
         run = gbkfit.outputs.open(os.path.join(project.path, relative))
@@ -75,9 +83,15 @@ def replace_runs(
             gbkfit.project.RunRef, gbkfit.project.RunRef | None]
 ) -> None:
     """
-    Replace runs of a project in the comparisons that name them (see
-    STUDIO_PIECES): each with that it moved to, or with none if it is
-    deleted.
+    Replace runs in the comparisons that name them.
+
+    Parameters
+    ----------
+    project : Project
+        The project of the runs.
+    replaced : Mapping
+        The new run for each old one, or None for a deleted run, which
+        is removed from the comparisons.
     """
     def named(run: gbkfit.project.RunRef) -> str:
         return Path(os.path.relpath(run.path, project.path)).as_posix()

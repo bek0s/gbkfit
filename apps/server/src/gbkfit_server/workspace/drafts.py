@@ -1,6 +1,6 @@
 """
-Pieces of a project as a client has them: saved, by name, or as they are
-edited, by their options.
+Pieces of a project as clients give them to the server: by the name of a
+saved piece, or as the options of a piece that is being edited.
 """
 
 from gbkfit_server.model import Model, Options
@@ -15,7 +15,7 @@ __all__ = [
 ]
 
 
-# A piece of a project, by its name or by its options
+# The name of a saved piece of a project, or the options of a piece
 type PieceOrOptions = str | Options
 
 
@@ -29,8 +29,8 @@ class GalaxyDraft(Draft):
     """A galaxy of a project."""
     values: Options = {}
     """
-    Those of its parameters. The others have those that it is saved
-    with, if it is asked for by its name, or else their defaults.
+    The values of the parameters. For a saved galaxy, parameters without
+    a value here have their saved value, or else their default.
     """
 
 
@@ -38,7 +38,8 @@ class ObservationDraft(Draft):
     """An observation of a project."""
     dataset: PieceOrOptions | None = None
     """
-    What gives it the sampling that it takes from data; null: nothing.
+    The dataset that gives the observation its sampling; null if no
+    dataset does.
     """
 
 
@@ -46,6 +47,6 @@ class SetupDraft(Model):
     """A setup of a project."""
     project: str
     setup: str
-    """Its name, whether it is saved or not."""
+    """The name of the setup, which need not be saved yet."""
     content: Options | None = None
-    """null: as it is saved."""
+    """The options of the setup; null for those that are saved."""

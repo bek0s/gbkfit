@@ -1,7 +1,7 @@
 """
-The workspace: the folder that the server serves, with the projects
-under it (see gbkfit.project). The paths of the requests are relative to
-it, and stay in it.
+The workspace: the folder that the server serves, with its projects (see
+gbkfit.project). The paths in requests are relative to this folder, and
+cannot lead out of it.
 """
 
 import contextlib
@@ -38,11 +38,11 @@ class Workspace:
     Parameters
     ----------
     root : str
-        The folder: of projects, or of one. One in a project (e.g. its
-        folder of data) stands for the project.
+        The folder, which contains projects or is one. A folder inside a
+        project, e.g. its folder data, stands for this project.
     changed : Callable, optional
-        What is told of each project written in here, in the thread that
-        did.
+        A function that is called after each write in a project, in the
+        thread that has written.
 
     Raises
     ------
@@ -57,38 +57,42 @@ class Workspace:
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
         self._changed = changed
-        # One for each project written in, by its folder (see locked)
+        # The lock of each project, by its folder (see locked)
         self._locks: dict[str, threading.RLock] = {}
-        # The revisions last told of those being written in, changed by
-        # who has their lock
+        # The last revision that clients know, for each project with a
+        # write in progress. Only the thread that has the lock may
+        # change it.
         self._writing: dict[str, str | None] = {}
-        # A project that cannot be read says why once it is opened
+        # An error in the project is reported later, when the project is
+        # opened
         with contextlib.suppress(ValueError):
             if (project := gbkfit.project.find(self._root)) is not None:
                 self._root = project.path
 
     @property
     def root(self) -> str:
-        """The folder (absolute)."""
+        """The absolute path of the folder."""
         return self._root
 
     @property
     def is_project(self) -> bool:
         """
-        Whether the folder is itself a project ('.'), its only one.
+        Whether the folder is itself a project. It is then the only one.
         """
         return os.path.isfile(os.path.join(self._root, gbkfit.project.MARKER))
 
     def path(self, relative: str) -> str:
         """
-        Return the absolute path of a path relative to the workspace,
-        to list, write or delete what is there. It is in the workspace
-        by its name: a link there is followed, wherever it leads.
+        Return the absolute path for a path relative to the workspace,
+        to list, write or delete a file or a folder.
+
+        The path must stay in the workspace, but a link in the workspace
+        may lead out of it.
 
         Raises
         ------
         Invalid
-            If the path is out of the workspace.
+            If the path is outside the workspace.
         """
         path = os.path.normpath(os.path.join(self._root, relative))
         if not Path(path).is_relative_to(self._root):
@@ -97,17 +101,18 @@ class Workspace:
 
     def path_to_read(self, given: str) -> str:
         """
-        Return the absolute path of a file of data to read, wherever it
-        is, as the options of the pieces name theirs: relative to the
-        workspace, absolute, or in the home folder (~).
+        Return the absolute path of a data file to read. The given path
+        is relative to the workspace, absolute, or in the home folder
+        (~), as in the options of a piece. The file can be anywhere.
         """
         return os.path.normpath(
             os.path.join(self._root, os.path.expanduser(given)))
 
     def relative(self, path: str) -> str:
         """
-        Return what clients call a path (absolute): relative to the
-        workspace, with '/'; as it is, out of it.
+        Return a path as clients know it: relative to the workspace,
+        with '/'. An absolute path outside the workspace stays
+        unchanged.
         """
         if not Path(path).is_relative_to(self._root):
             return path
@@ -116,7 +121,8 @@ class Workspace:
     def projects(self) -> list[str]:
         """
         Return the paths of the projects in the workspace. A link to a
-        project elsewhere is one too; no other link is followed.
+        project outside the workspace counts as a project. Other links
+        are not followed.
         """
         found = []
         for folder, folders, files in os.walk(self._root):
@@ -130,7 +136,10 @@ class Workspace:
         return sorted(found)
 
     def _is_linked(self, folder: str) -> bool:
-        """Check whether a folder is a link to a project elsewhere."""
+        """
+        Check whether a folder is a link to a project outside the
+        workspace.
+        """
         return os.path.islink(folder) \
             and os.path.isfile(os.path.join(folder, gbkfit.project.MARKER)) \
             and not Path(os.path.realpath(folder)).is_relative_to(self._root)
@@ -142,30 +151,35 @@ class Workspace:
         Raises
         ------
         NotFound
-            If the folder is not a project (e.g. it was renamed).
+            If the folder is not a project, e.g. because the project was
+            renamed.
         OtherFormat
-            If this gbkfit does not read its format (e.g. a newer one).
+            If this GBKFIT cannot read the format of the project, e.g.
+            because a newer one has made it.
         """
         path = self.path(relative)
         try:
             return gbkfit.project.open(path)
         except ValueError as e:
-            # Looked for only now: it can move as it is opened
+            # Checked after the failure, because the project can move
+            # while it is opened
             if not os.path.isfile(os.path.join(path, gbkfit.project.MARKER)):
                 raise NotFound(f"no project '{relative}'") from e
             raise OtherFormat(str(e)) from e
 
     def open_current_project(self, relative: str) -> gbkfit.project.Project:
         """
-        Open a project, to use its setups or to add to it.
+        Open a project whose format is the current one, e.g. to write in
+        it.
 
         Raises
         ------
         NotFound
-            If the folder is not a project (e.g. it was renamed).
+            If the folder is not a project, e.g. because the project was
+            renamed.
         OtherFormat
-            If it is of an older version of the format, or of one newer
-            than this gbkfit reads.
+            If the format of the project is older or newer than the
+            current one.
         """
         project = self.open_project(relative)
         self._check_current(project)
@@ -178,18 +192,20 @@ class Workspace:
         Raises
         ------
         NotFound
-            If the folder is not a run (e.g. it was deleted).
+            If the folder is not a run, e.g. because the run was
+            deleted.
         InUse
-            If it has written nothing yet: it waits or starts, unless it
-            failed before it did.
+            If the run has not written anything yet. It waits, is
+            starting, or has failed before it wrote anything.
         WrongState
-            If its manifest cannot be read.
+            If the manifest of the run cannot be read.
         """
         path = self.path(relative)
         try:
             return gbkfit.outputs.open(path)
         except ValueError as e:
-            # Looked for only now: it can go as it is opened
+            # Checked after the failure, because the run can be deleted
+            # while it is opened
             if os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
                 raise WrongState(str(e)) from e
             name = run_name_of(relative)
@@ -202,26 +218,27 @@ class Workspace:
             self, relative: str, older: bool = False
     ) -> Generator[None]:
         """
-        In the block, write in the project of a file or a folder (see
-        locked).
+        Write in the project of a file or a folder, inside a `with`
+        block (see locked).
 
         Parameters
         ----------
         relative : str
-            The file or the folder.
+            The path of the file or the folder.
         older : bool, optional
-            Whether the project can be of an older version of the format
-            (e.g. to move it as a whole, or to migrate it).
+            Whether the project may have an older format, e.g. to move
+            or to migrate it.
 
         Raises
         ------
         NotFound
-            If it is in no project (e.g. it was renamed).
+            If the path is not in a project, e.g. because the project
+            was renamed.
         OtherFormat
-            If the project is of an older version, or of one newer than
-            this gbkfit reads.
+            If the format of the project is newer than the current one,
+            or older and `older` is False.
         Invalid
-            If it is out of the workspace.
+            If the path is outside the workspace.
         """
         with self.locked(self.path(relative)) as project:
             if project is None:
@@ -234,24 +251,28 @@ class Workspace:
     def locked(
             self, path: str) -> Generator[gbkfit.project.Project | None]:
         """
-        In the block, be the only one that writes in the project of a
-        path (absolute), or in its folder, if it is in none: a request
-        that changes several files (e.g. a piece renamed, and those that
-        name it), or chooses the name of one, is not mixed with another.
-        Lend the project, as it is once those before have ended; and if
-        it is another after the block, whatever ended this, tell so.
+        Lock the project of an absolute path for a `with` block, so that
+        no other request writes in it. If the path is in no project, its
+        folder is locked. The block gets the project, or None.
+
+        A lock is needed when a request changes several files, e.g. to
+        rename a piece, or when it looks for a free name. If the
+        revision of the project is different after the block, clients
+        are told, even if the block has failed.
 
         Raises
         ------
         OtherFormat
-            If the project is of a version newer than this gbkfit reads.
+            If the format of the project is newer than this GBKFIT can
+            read.
         """
         project = self.project_of(path)
         folder = os.path.dirname(path) if project is None else project.path
         with self._locks.setdefault(folder, threading.RLock()):
             project = self.project_of(path)
             if folder in self._writing:
-                # In another block of its thread, which tells
+                # This block is inside another one of the same thread,
+                # which will tell the clients
                 yield project
                 return
             self._writing[folder] = project_revision(folder)
@@ -267,9 +288,17 @@ class Workspace:
             renamed: RenamedPiece | None = None
     ) -> None:
         """
-        Tell that the project of a folder (absolute) changed, came there
-        from another folder, had a piece renamed, or is gone (see
-        ProjectChange).
+        Tell the clients that a project has changed, was moved, or is
+        gone, or that one of its pieces was renamed (see ProjectChange).
+
+        Parameters
+        ----------
+        folder : str
+            The absolute path of the project.
+        moved_from : str, optional
+            The absolute path of the project before a move.
+        renamed : RenamedPiece, optional
+            The renamed piece.
         """
         revision = project_revision(folder)
         if folder in self._writing:
@@ -283,16 +312,15 @@ class Workspace:
 
     def check_current(self, relative: str) -> None:
         """
-        Check that a file or a folder is not in a project of an older
-        version of the format (see migrate_project), or of one newer
-        than this gbkfit reads.
+        Check that a path is not in a project with an older or a newer
+        format (see migrate_project).
 
         Raises
         ------
         OtherFormat
-            If it is.
+            If it is in such a project.
         Invalid
-            If it is out of the workspace.
+            If the path is outside the workspace.
         """
         project = self.project_of(self.path(relative))
         if project is not None:
@@ -300,13 +328,15 @@ class Workspace:
 
     def _check_current(self, project: gbkfit.project.Project) -> None:
         """
-        Check the version of a project that was opened (see
+        Check that the format of an open project is the current one (see
         check_current).
 
         Raises
         ------
         NotFound
-            If it has moved since.
+            If the project has moved since it was opened.
+        OtherFormat
+            If the format of the project is older than the current one.
         """
         name = self.relative(project.path)
         try:
@@ -320,16 +350,17 @@ class Workspace:
 
     def project_of(self, path: str) -> gbkfit.project.Project | None:
         """
-        Return the project of a path (absolute), if it is in one.
+        Return the project that contains an absolute path, or None.
 
         Raises
         ------
         OtherFormat
-            If the project cannot be read (e.g. of a newer version).
+            If the project cannot be read, e.g. because a newer GBKFIT
+            has made it.
         """
         with contextlib.suppress(ValueError):
             return gbkfit.project.find(path)
-        # Once more: it can have moved as it was opened
+        # Tried twice, because the project can move while it is opened
         try:
             return gbkfit.project.find(path)
         except ValueError as e:

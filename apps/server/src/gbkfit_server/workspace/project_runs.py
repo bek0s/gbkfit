@@ -1,4 +1,4 @@
-"""How runs of a project are deleted, with what names them."""
+"""The deletion of runs, and of their names in the comparisons."""
 
 from collections.abc import Sequence
 
@@ -22,13 +22,13 @@ def delete_project_runs(
         runs: Sequence[gbkfit.project.RunRef]
 ) -> None:
     """
-    Delete runs of a project, with all their files, all or none; the
-    comparisons that name them lose them.
+    Delete runs of a project with all their files, and remove them from
+    the comparisons. If one run cannot be deleted, none is.
 
     Raises
     ------
-    InUse, Invalid
-        If one cannot go (see delete_runs).
+    WrongState
+        If a run cannot be deleted (see delete_runs).
     """
     delete_runs(runs)
     replace_runs(project, dict.fromkeys(runs))
@@ -36,15 +36,15 @@ def delete_project_runs(
 
 def delete_run(workspace: Workspace, relative: str) -> None:
     """
-    Delete a run of a project by its folder (see delete_project_runs).
+    Delete the run in a folder (see delete_project_runs).
 
     Raises
     ------
     NotFound
-        If the folder is not that of a run of a project.
+        If the folder is not a run of a project.
     WrongState
-        If the folder has files but no manifest of a run
-        (see delete_runs).
+        If the folder has files, but no manifest of a run (see
+        delete_runs).
     """
     with workspace.writing(relative):
         path = workspace.path(relative)

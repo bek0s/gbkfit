@@ -1,6 +1,6 @@
 """
-The files that the options of a project name (e.g. those of its data),
-wherever they are in them.
+The files that the options of a project name, e.g. the data files of a
+dataset.
 """
 
 import dataclasses
@@ -24,16 +24,16 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class NamedFile:
     """
-    A file, or a folder, that an option names.
+    A file or a folder that an option names.
 
     Attributes
     ----------
     option : OptionPath
-        The path of the option (e.g. ('datasets', 0, 'data')).
+        The path of the option, e.g. ('datasets', 0, 'data').
     given : str
-        As the option gives it.
+        The value of the option.
     path : str
-        Its path, absolute.
+        The absolute path of the file.
     """
     option: OptionPath
     given: str
@@ -44,15 +44,15 @@ def named_files(
         config: Mapping[str, Any], root: str
 ) -> Iterator[NamedFile]:
     """
-    Yield the files that the options of a configuration name, those of
-    its sections as in a setup, with the pieces of its project in place.
+    Yield the files that a configuration names.
 
     Parameters
     ----------
     config : Mapping
-        The configuration.
+        The configuration, with the sections of a setup. The options of
+        the pieces must be in place of their names.
     root : str
-        The folder that its paths are relative to.
+        The folder that the paths in the configuration are relative to.
     """
     for leaf in setup_leaves(config):
         if leaf.kind == 'file':
@@ -62,15 +62,15 @@ def named_files(
 
 def named_path(given: str, root: str) -> str:
     """
-    Return the absolute path of a file that an option gives, relative to
-    a folder.
+    Return the absolute path of a file from the value of an option,
+    which can be relative to a folder.
     """
     with paths_relative_to(root):
         return os.path.abspath(resolve_path(given))
 
 
 def rename_file(config: Any, file: NamedFile, name: str) -> None:
-    """Give a file that a configuration names another name in it."""
+    """Change the name of a file in a configuration."""
     *parents, last = file.option
     for key in parents:
         config = config[key]

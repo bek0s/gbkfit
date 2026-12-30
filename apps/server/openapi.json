@@ -4450,7 +4450,7 @@
           "file": {
             "type": "string",
             "title": "File",
-            "description": "What names it: its path in the workspace."
+            "description": "The path of the file in the workspace."
           }
         },
         "type": "object",
@@ -4458,7 +4458,7 @@
           "file"
         ],
         "title": "DataFileName",
-        "description": "A file of data of a project."
+        "description": "A data file of a project."
       },
       "DataFileRequest": {
         "properties": {
@@ -5524,17 +5524,17 @@
           "file": {
             "type": "string",
             "title": "File",
-            "description": "In the workspace."
+            "description": "The path in the workspace."
           },
           "size": {
             "type": "integer",
             "title": "Size",
-            "description": "bytes"
+            "description": "The size in bytes."
           },
           "is_data": {
             "type": "boolean",
             "title": "Is Data",
-            "description": "Whether it is one of data that GBKFIT reads, by its name."
+            "description": "Whether GBKFIT can read the file, judged by the file's name."
           }
         },
         "type": "object",
@@ -6284,7 +6284,7 @@
               }
             ],
             "title": "Parent",
-            "description": "null: it is the workspace."
+            "description": "null if the folder is the workspace itself."
           },
           "folders": {
             "items": {
@@ -6309,7 +6309,7 @@
           "files"
         ],
         "title": "Folder",
-        "description": "A folder of the workspace, but what is hidden in it, by name."
+        "description": "A folder of the workspace, without its hidden files and folders."
       },
       "FolderEntry": {
         "properties": {
@@ -6320,7 +6320,7 @@
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "In the workspace."
+            "description": "The path in the workspace."
           }
         },
         "type": "object",
@@ -6329,7 +6329,7 @@
           "path"
         ],
         "title": "FolderEntry",
-        "description": "A folder in a folder."
+        "description": "A folder inside another folder."
       },
       "GalaxyAlone": {
         "properties": {
@@ -6342,7 +6342,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6355,7 +6355,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           },
           "kind": {
             "type": "string",
@@ -6372,7 +6372,7 @@
             "maximum": 512.0,
             "minimum": 16.0,
             "title": "Size",
-            "description": "The pixels across.",
+            "description": "The number of pixels across.",
             "default": 160
           }
         },
@@ -6383,7 +6383,7 @@
           "content"
         ],
         "title": "GalaxyAlone",
-        "description": "The ideal cube of the lines of a galaxy, about it."
+        "description": "The ideal cube of the lines of a galaxy, centred on the galaxy."
       },
       "GalaxyCurves": {
         "properties": {
@@ -6500,7 +6500,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           }
         },
@@ -6565,7 +6565,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6578,7 +6578,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           },
           "name": {
             "type": "string",
@@ -6736,7 +6736,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6749,7 +6749,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           },
           "view": {
             "$ref": "#/components/schemas/GalaxyView",
@@ -6808,7 +6808,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6821,7 +6821,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           }
         },
         "additionalProperties": false,
@@ -6854,7 +6854,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6867,7 +6867,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           },
           "kind": {
             "type": "string",
@@ -6887,7 +6887,7 @@
                 "type": "null"
               }
             ],
-            "description": "What it is paired with, whose sampling wins; null: no data."
+            "description": "The dataset paired with the observation. Its sampling is used in\nplace of the observation's own; null if there is no dataset."
           },
           "shift": {
             "anyOf": [
@@ -6900,7 +6900,7 @@
               }
             ],
             "title": "Shift",
-            "description": "What it is moved by on the sky, arcsec; into-field: to the middle of\nthe field, if it is all out of it.",
+            "description": "The shift of the galaxy on the sky, in arcsec. With 'into-field', a\ngalaxy that is completely outside the field is moved to its middle.",
             "default": [
               0,
               0
@@ -6909,7 +6909,7 @@
           "with_mock": {
             "type": "boolean",
             "title": "With Mock",
-            "description": "Whether the model comes with the noise of the observation too.",
+            "description": "Whether the evaluation also gives a mock: the model with the noise\nof the observation.",
             "default": false
           }
         },
@@ -6921,7 +6921,7 @@
           "observation"
         ],
         "title": "GalaxyThrough",
-        "description": "A galaxy as an observation of the project would see it."
+        "description": "A galaxy as an observation of the project would record it."
       },
       "GalaxyView": {
         "type": "string",
@@ -6986,7 +6986,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
             "default": {}
           },
           "title": {
@@ -6999,7 +6999,7 @@
               }
             ],
             "title": "Title",
-            "description": "What it is called while it is evaluated, if that takes long."
+            "description": "The name of the galaxy, shown while a long evaluation is going."
           },
           "size": {
             "type": "integer",
@@ -7027,7 +7027,7 @@
             },
             "type": "array",
             "title": "Cards",
-            "description": "Each a line, without the spaces at its end; END too."
+            "description": "The lines of the header, including END, without the spaces at their\nends."
           }
         },
         "type": "object",
@@ -7035,7 +7035,7 @@
           "cards"
         ],
         "title": "Header",
-        "description": "The header of an array of a file of data, as it is there."
+        "description": "The header of an array of a data file, unchanged."
       },
       "ImportRequest": {
         "properties": {
@@ -7055,7 +7055,7 @@
           "file"
         ],
         "title": "ImportRequest",
-        "description": "A file of data to copy into a project."
+        "description": "A data file to copy into a project."
       },
       "LSFDescription": {
         "properties": {
@@ -7594,7 +7594,7 @@
           "is_missing": {
             "type": "boolean",
             "title": "Is Missing",
-            "description": "Whether the target is not in the project (e.g. deleted)."
+            "description": "Whether the project has no such target, e.g. because it was deleted."
           }
         },
         "type": "object",
@@ -7604,7 +7604,7 @@
           "is_missing"
         ],
         "title": "Link",
-        "description": "A piece (or a setup) that names another, and that one."
+        "description": "A piece that names another piece."
       },
       "Log": {
         "properties": {
@@ -7784,7 +7784,7 @@
           "backup": {
             "type": "string",
             "title": "Backup",
-            "description": "The folder of a copy of it as it was, beside it: in the workspace,\nor absolute, if the project is the workspace."
+            "description": "The folder with the copy of the old project, beside the new one. The\npath is relative to the workspace, or absolute if the workspace is\nthe project."
           }
         },
         "type": "object",
@@ -7793,7 +7793,7 @@
           "backup"
         ],
         "title": "Migration",
-        "description": "A project brought to the current version of the format."
+        "description": "A project that was migrated to the current version of the format."
       },
       "MigrationRequest": {
         "properties": {
@@ -7808,7 +7808,7 @@
           "project"
         ],
         "title": "MigrationRequest",
-        "description": "A project, to bring to the current version of the format."
+        "description": "A project to migrate to the current version of the format."
       },
       "MomentMap": {
         "properties": {
@@ -8048,7 +8048,7 @@
                 "type": "null"
               }
             ],
-            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
+            "description": "The values of the parameters of a galaxy or a lens, {} if no value\nis given; null for any other piece."
           },
           "folder": {
             "$ref": "#/components/schemas/PieceFolder"
@@ -8056,7 +8056,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "kind": {
             "type": "string",
@@ -8078,7 +8078,7 @@
           "project"
         ],
         "title": "NewFromContent",
-        "description": "A new piece, of its content."
+        "description": "A new piece with the given content."
       },
       "NewFromCopy": {
         "properties": {
@@ -8110,7 +8110,7 @@
               }
             ],
             "title": "Name",
-            "description": "By default the first free one after it (e.g. disk_copy_2)."
+            "description": "The name of the copy. By default it is the first free name after\nthat of the source, e.g. disk_copy_2."
           }
         },
         "additionalProperties": false,
@@ -8121,7 +8121,7 @@
           "source"
         ],
         "title": "NewFromCopy",
-        "description": "A new piece, a copy of another of its folder: with the values of a\ngalaxy or a lens, without the runs of a setup."
+        "description": "A new piece as a copy of another one in the same folder. The copy of\na galaxy or a lens has the same values. The copy of a setup has no\nruns."
       },
       "NewFromTemplate": {
         "properties": {
@@ -8131,7 +8131,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "kind": {
             "type": "string",
@@ -8152,7 +8152,7 @@
           "project"
         ],
         "title": "NewFromTemplate",
-        "description": "A new piece, of the template of its folder."
+        "description": "A new piece from the template of its folder."
       },
       "Notes": {
         "properties": {
@@ -8171,7 +8171,7 @@
           "revision"
         ],
         "title": "Notes",
-        "description": "The notes of a project (its README.md); without one, no text."
+        "description": "The notes of a project, from its README.md. The text is empty if\nthere is no such file."
       },
       "NotesText": {
         "properties": {
@@ -8274,7 +8274,7 @@
                 "type": "null"
               }
             ],
-            "description": "What gives it the sampling that it takes from data; null: nothing."
+            "description": "The dataset that gives the observation its sampling; null if no\ndataset does."
           }
         },
         "additionalProperties": false,
@@ -8684,7 +8684,7 @@
           "dataset"
         ],
         "title": "Pair",
-        "description": "An observation that a setup pairs with a dataset, all by name."
+        "description": "An observation and the dataset that a setup pairs with it, by name."
       },
       "Parameter": {
         "properties": {
@@ -8855,7 +8855,7 @@
                 "type": "null"
               }
             ],
-            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
+            "description": "The values of the parameters of a galaxy or a lens, {} if no value\nis given; null for any other piece."
           },
           "folder": {
             "$ref": "#/components/schemas/PieceFolder"
@@ -8863,7 +8863,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "project": {
             "type": "string",
@@ -8872,7 +8872,7 @@
           "file": {
             "type": "string",
             "title": "File",
-            "description": "Its file, in the workspace."
+            "description": "The path of the file in the workspace."
           },
           "modified": {
             "$ref": "#/components/schemas/Time"
@@ -8880,7 +8880,7 @@
           "revision": {
             "type": "string",
             "title": "Revision",
-            "description": "It changes with its content and its values."
+            "description": "The revision changes with the options and the values of the piece."
           }
         },
         "type": "object",
@@ -8895,7 +8895,7 @@
           "revision"
         ],
         "title": "Piece",
-        "description": "A piece (or a setup) of a project."
+        "description": "A piece of a project."
       },
       "PieceContent": {
         "properties": {
@@ -8911,7 +8911,7 @@
                 "type": "null"
               }
             ],
-            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
+            "description": "The values of the parameters of a galaxy or a lens, {} if no value\nis given; null for any other piece."
           }
         },
         "additionalProperties": false,
@@ -8920,7 +8920,7 @@
           "content"
         ],
         "title": "PieceContent",
-        "description": "What a piece (or a setup) has."
+        "description": "The content of a piece."
       },
       "PieceFolder": {
         "type": "string",
@@ -8990,7 +8990,7 @@
           "name"
         ],
         "title": "PieceName",
-        "description": "A name for a piece: its path in its folder, without .yaml."
+        "description": "A name for a piece: its path in the folder, without .yaml."
       },
       "PieceOrOptions": {
         "anyOf": [
@@ -9010,7 +9010,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           }
         },
         "type": "object",
@@ -9019,7 +9019,7 @@
           "name"
         ],
         "title": "PieceRef",
-        "description": "A piece (or a setup) of a project: its folder and its name."
+        "description": "A piece of a project, by its folder and its name."
       },
       "PieceSummary": {
         "properties": {
@@ -9029,12 +9029,12 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "file": {
             "type": "string",
             "title": "File",
-            "description": "Its file, in the workspace."
+            "description": "The path of the file in the workspace."
           },
           "type": {
             "anyOf": [
@@ -9046,7 +9046,7 @@
               }
             ],
             "title": "Type",
-            "description": "Its option 'type'; null if it has none."
+            "description": "The option 'type' of the piece; null if the piece has none."
           },
           "modified": {
             "$ref": "#/components/schemas/Time"
@@ -9061,7 +9061,7 @@
           "modified"
         ],
         "title": "PieceSummary",
-        "description": "A piece (or a setup) of a project, but for its options."
+        "description": "A piece of a project, without its options."
       },
       "PieceText": {
         "properties": {
@@ -9075,7 +9075,7 @@
           "text"
         ],
         "title": "PieceText",
-        "description": "The text of a piece, as a project writes it: YAML in block style,\nwith small leaves inline."
+        "description": "The text of a piece as projects store it: YAML in block style, with\nsmall values inline."
       },
       "Pixel": {
         "properties": {
@@ -10093,12 +10093,12 @@
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "Its folder in the workspace, which names it ('.': it is that)."
+            "description": "The path of the folder in the workspace, which identifies the\nproject; '.' if the workspace is the project."
           },
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "For people."
+            "description": "The name for people."
           },
           "problem": {
             "anyOf": [
@@ -10110,22 +10110,22 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it cannot be opened (e.g. a newer GBKFIT made it)."
+            "description": "The reason why the project cannot be opened, e.g. that a newer\nGBKFIT has made it."
           },
           "revision": {
             "type": "string",
             "title": "Revision",
-            "description": "It changes with any file of its pieces, its notes or its data."
+            "description": "The revision changes whenever a piece, the notes or a data file of\nthe project changes."
           },
           "data_revision": {
             "type": "string",
             "title": "Data Revision",
-            "description": "It changes with any file of its data."
+            "description": "The revision changes whenever a data file of the project changes."
           },
           "is_older": {
             "type": "boolean",
             "title": "Is Older",
-            "description": "Whether it was made with an older GBKFIT: nothing is written in it\nbefore it is migrated."
+            "description": "Whether an older GBKFIT has made the project. It must be migrated\nbefore anything can be written in it."
           },
           "has_notes": {
             "type": "boolean",
@@ -10137,7 +10137,7 @@
             },
             "type": "array",
             "title": "Pieces",
-            "description": "In the order of their folders, then of their names."
+            "description": "The pieces, sorted by folder and then by name."
           },
           "links": {
             "items": {
@@ -10168,7 +10168,7 @@
           "pairs"
         ],
         "title": "Project",
-        "description": "The index of a project."
+        "description": "The overview of a project."
       },
       "ProjectChanged": {
         "properties": {
@@ -10186,7 +10186,7 @@
               }
             ],
             "title": "Revision",
-            "description": "That of the project now; null if it is no longer there."
+            "description": "The new revision of the project; null if the project is gone."
           },
           "moved_from": {
             "anyOf": [
@@ -10198,7 +10198,7 @@
               }
             ],
             "title": "Moved From",
-            "description": "Its path before, if it was moved; that one is told of next."
+            "description": "The old path of a project that was moved. The next event says that\nthe project is gone from there."
           },
           "renamed": {
             "anyOf": [
@@ -10209,7 +10209,7 @@
                 "type": "null"
               }
             ],
-            "description": "The piece that was renamed there; null: none was."
+            "description": "The piece that was renamed in the write; null if none was."
           },
           "type": {
             "type": "string",
@@ -10232,14 +10232,14 @@
           "order"
         ],
         "title": "ProjectChanged",
-        "description": "The event of a write in a project through the server; what is\nchanged there by others (e.g. an editor) is not followed."
+        "description": "The event of a write in a project through the server. Changes by\nother programs, e.g. an editor, cause no event."
       },
       "ProjectPath": {
         "properties": {
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "Without a part that is empty, `..`, hidden, `node_modules` or\n`__pycache__`."
+            "description": "The path must have no part that is empty, `..`, hidden,\n`node_modules` or `__pycache__`."
           }
         },
         "additionalProperties": false,
@@ -10248,19 +10248,19 @@
           "path"
         ],
         "title": "ProjectPath",
-        "description": "The folder of a project, in the workspace."
+        "description": "The folder of a project in the workspace."
       },
       "ProjectSummary": {
         "properties": {
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "Its folder in the workspace, which names it ('.': it is that)."
+            "description": "The path of the folder in the workspace, which identifies the\nproject; '.' if the workspace is the project."
           },
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "For people."
+            "description": "The name for people."
           },
           "problem": {
             "anyOf": [
@@ -10272,7 +10272,7 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it cannot be opened (e.g. a newer GBKFIT made it)."
+            "description": "The reason why the project cannot be opened, e.g. that a newer\nGBKFIT has made it."
           }
         },
         "type": "object",
@@ -10319,7 +10319,7 @@
               }
             ],
             "title": "Unit",
-            "description": "Of its values."
+            "description": "The unit of the values."
           },
           "plane": {
             "anyOf": [
@@ -10332,13 +10332,13 @@
               }
             ],
             "title": "Plane",
-            "description": "Of an array of several images, from 0."
+            "description": "The image to read if the array has several, from 0."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "Reading",
-        "description": "How a dataset reads a file; null: as its header says."
+        "description": "Options that say how a dataset reads a file; null means that the\nheader is used."
       },
       "Recipe": {
         "oneOf": [
@@ -10562,12 +10562,12 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "before": {
             "type": "string",
             "title": "Before",
-            "description": "Its name before."
+            "description": "The old name."
           }
         },
         "type": "object",
@@ -10577,7 +10577,7 @@
           "before"
         ],
         "title": "RenamedPiece",
-        "description": "A piece (or a setup) that was renamed: by its name now."
+        "description": "A renamed piece, with its new name."
       },
       "Render": {
         "properties": {
@@ -11102,7 +11102,7 @@
               }
             ],
             "title": "Part",
-            "description": "The part whose light is seen alone; null: all of it."
+            "description": "The name of the part whose light is evaluated alone; null for all\nparts."
           }
         },
         "additionalProperties": false,
@@ -11111,7 +11111,7 @@
           "run_id"
         ],
         "title": "RunModel",
-        "description": "A run through one of its observations, at its best fit."
+        "description": "The best fit of a run, through one of its observations."
       },
       "RunRecipe": {
         "properties": {
@@ -11543,7 +11543,7 @@
           "setup": {
             "type": "string",
             "title": "Setup",
-            "description": "Its name, whether it is saved or not."
+            "description": "The name of the setup, which need not be saved yet."
           },
           "content": {
             "anyOf": [
@@ -11554,7 +11554,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: as it is saved."
+            "description": "The options of the setup; null for those that are saved."
           },
           "galaxy_index": {
             "type": "integer",
@@ -11666,7 +11666,7 @@
           "setup": {
             "type": "string",
             "title": "Setup",
-            "description": "Its name, whether it is saved or not."
+            "description": "The name of the setup, which need not be saved yet."
           },
           "content": {
             "anyOf": [
@@ -11677,7 +11677,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: as it is saved."
+            "description": "The options of the setup; null for those that are saved."
           }
         },
         "additionalProperties": false,
@@ -11698,7 +11698,7 @@
           "setup": {
             "type": "string",
             "title": "Setup",
-            "description": "Its name, whether it is saved or not."
+            "description": "The name of the setup, which need not be saved yet."
           },
           "content": {
             "anyOf": [
@@ -11709,7 +11709,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: as it is saved."
+            "description": "The options of the setup; null for those that are saved."
           },
           "kind": {
             "type": "string",
@@ -11733,7 +11733,7 @@
               }
             ],
             "title": "Part",
-            "description": "The part whose light is seen alone; null: all of it."
+            "description": "The name of the part whose light is evaluated alone; null for all\nparts."
           }
         },
         "additionalProperties": false,
@@ -11743,7 +11743,7 @@
           "setup"
         ],
         "title": "SetupModel",
-        "description": "A setup through one of its observations, at the starts of its\nparameters."
+        "description": "A setup through one of its observations, at the start values of its\nparameters."
       },
       "SetupParameter": {
         "properties": {
@@ -12398,7 +12398,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "SpectralReading",
-        "description": "What the spectral axis of a file is, where its header does not say:\nthe option `spectral` of a dataset. null: as its header says."
+        "description": "The option `spectral` of a dataset. It describes the spectral axis\nof a file where the header is incomplete; null means that the header\nis used."
       },
       "Spectrum": {
         "properties": {
@@ -12570,7 +12570,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Its path in the folder, without .yaml."
+            "description": "The path of the file in the folder, without .yaml."
           },
           "file": {
             "type": "string",
@@ -12592,7 +12592,7 @@
           "problems"
         ],
         "title": "UnreadablePiece",
-        "description": "A piece (or a setup) of a project whose file cannot be read."
+        "description": "A piece of a project whose file cannot be read."
       },
       "UnreadableRun": {
         "properties": {

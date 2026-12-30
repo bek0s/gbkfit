@@ -1,7 +1,7 @@
 """
-The files of the pieces of a project, by their folders and names: those
-that the library knows (see gbkfit.project), and those of the Studio
-(see STUDIO_PIECES), which are found and changed here in the same way.
+The files of the pieces of a project. The library handles the files of
+its own folders (see gbkfit.project). The functions here do the same for
+the folders of the Studio (see STUDIO_PIECES).
 """
 
 from collections.abc import Iterator, Mapping
@@ -32,16 +32,15 @@ __all__ = [
 
 
 class PieceRef(Model):
-    """A piece (or a setup) of a project: its folder and its name."""
+    """A piece of a project, by its folder and its name."""
     folder: PieceFolder
     name: str
-    """Its path in the folder, without .yaml."""
+    """The path of the file in the folder, without .yaml."""
 
 
 def piece_names(project: gbkfit.project.Project, folder: str) -> list[str]:
     """
-    Return the names of the pieces (or the setups) of a folder of a
-    project, in order.
+    Return the names of the pieces in a folder of a project, in order.
     """
     if folder in STUDIO_PIECES:
         return [name for name, _ in studio_pieces_of(project.path, folder)]
@@ -52,8 +51,9 @@ def studio_pieces_of(
         project: str, folder: str
 ) -> Iterator[tuple[str, Path]]:
     """
-    Yield the pieces of the Studio of a folder of a project (its path):
-    their names and files, in the order of the names.
+    Yield the names and the files of the pieces in a folder of the
+    Studio, in the order of the names. `project` is the path of the
+    project.
     """
     base = Path(project, folder)
     for path in sorted(base.rglob('*.yaml')):
@@ -63,13 +63,13 @@ def studio_pieces_of(
 def piece_file(
         project: gbkfit.project.Project, folder: str, name: str) -> Path:
     """
-    Return the file of a piece (or a setup) of a project, or that of a
-    new one.
+    Return the file of a piece. The piece need not exist yet.
 
     Raises
     ------
     ValueError
-        If it is no name (see check_name), or the piece has two files.
+        If the name is not valid (see check_name), or if the piece has
+        two files.
     """
     check_name(name)
     if folder not in STUDIO_PIECES:
@@ -82,8 +82,18 @@ def create_file(
         content: Mapping[str, Any] | None = None
 ) -> None:
     """
-    Create the file of a piece with its content, or from the template of
-    its folder (see gbkfit.project.TEMPLATES); of the Studio, or empty.
+    Create the file of a piece.
+
+    Parameters
+    ----------
+    project : Project
+        The project.
+    folder, name : str
+        The folder and the name of the piece.
+    content : dict, optional
+        The options of the piece. The default is the template of the
+        folder (see gbkfit.project.TEMPLATES), or no options in a folder
+        of the Studio.
 
     Raises
     ------
@@ -103,9 +113,10 @@ def update_file(
         content: Mapping[str, Any]
 ) -> None:
     """
-    Write the content of a piece: its options that change, so that its
-    comments stay (see gbkfit.project.Project.update_piece); of the
-    Studio, all of it.
+    Write the options of a piece. Only the options that change are
+    written, so the comments in the file stay (see
+    gbkfit.project.Project.update_piece). A piece of the Studio is
+    written as a whole.
     """
     if folder not in STUDIO_PIECES:
         project.update_piece(folder, name, content)
@@ -117,8 +128,8 @@ def rename_file(
         project: gbkfit.project.Project, folder: str, name: str, new: str
 ) -> None:
     """
-    Rename a piece, and the pieces and setups that name it with it
-    (see gbkfit.project.Project.rename_piece).
+    Rename a piece, also in the pieces that name it (see
+    gbkfit.project.Project.rename_piece).
 
     Raises
     ------
@@ -139,7 +150,10 @@ def rename_file(
 
 def delete_file(
         project: gbkfit.project.Project, folder: str, name: str) -> None:
-    """Delete the file of a piece; what names it still does."""
+    """
+    Delete the file of a piece. Other pieces that name it are not
+    changed.
+    """
     if folder not in STUDIO_PIECES:
         project.delete_piece(folder, name)
         return
@@ -150,12 +164,12 @@ def delete_file(
 
 def setup_file(project: gbkfit.project.Project, name: str) -> str:
     """
-    Return the file of a setup of a project (absolute).
+    Return the absolute path of the file of a setup.
 
     Raises
     ------
     NotFound
-        If the project has no such setup.
+        If the project has no setup of this name.
     Invalid
         If the setup has two files.
     """
@@ -183,8 +197,8 @@ def _free_file(
 
 def _prune(base: Path, folder: Path) -> None:
     """
-    Remove a folder of a piece gone and those above it that it leaves
-    empty, up to the folder of its kind (base).
+    Remove a folder and the folders above it, as long as they are empty.
+    The folder `base` stays.
     """
     while folder != base and folder.is_relative_to(base):
         try:

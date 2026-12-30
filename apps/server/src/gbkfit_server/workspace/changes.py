@@ -1,4 +1,4 @@
-"""The writes in the projects, and the event of each."""
+"""The event that tells clients about a write in a project."""
 
 from typing import Literal
 
@@ -15,26 +15,29 @@ __all__ = [
 
 
 class RenamedPiece(PieceRef):
-    """A piece (or a setup) that was renamed: by its name now."""
+    """A renamed piece, with its new name."""
     before: str
-    """Its name before."""
+    """The old name."""
 
 
 class ProjectChange(Model):
     """A write in a project."""
     project: str
     revision: str | None
-    """That of the project now; null if it is no longer there."""
+    """The new revision of the project; null if the project is gone."""
     moved_from: str | None = None
-    """Its path before, if it was moved; that one is told of next."""
+    """
+    The old path of a project that was moved. The next event says that
+    the project is gone from there.
+    """
     renamed: RenamedPiece | None = None
-    """The piece that was renamed there; null: none was."""
+    """The piece that was renamed in the write; null if none was."""
 
 
 class ProjectChanged(ProjectChange):
     """
-    The event of a write in a project through the server; what is
-    changed there by others (e.g. an editor) is not followed.
+    The event of a write in a project through the server. Changes by
+    other programs, e.g. an editor, cause no event.
     """
     type: Literal['project'] = 'project'
     order: int

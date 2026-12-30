@@ -1,7 +1,8 @@
 """
-The projects of a workspace: created, renamed, deleted, and migrated to
-the current version of the format. Whoever changes one so sees to it
-that nothing is at work in it (see gbkfit_server.tasks.jobs).
+The projects of a workspace: listed, created, renamed, deleted and
+migrated to the current version of the format. The caller makes sure
+that no run or preparation is at work in a project that changes (see
+gbkfit_server.tasks.jobs).
 """
 
 import os
@@ -48,34 +49,43 @@ __all__ = [
 class ProjectSummary(Model):
     """A project of the workspace."""
     path: str
-    """Its folder in the workspace, which names it ('.': it is that)."""
+    """
+    The path of the folder in the workspace, which identifies the
+    project; '.' if the workspace is the project.
+    """
     name: str
-    """For people."""
+    """The name for people."""
     problem: str | None = None
-    """Why it cannot be opened (e.g. a newer GBKFIT made it)."""
+    """
+    The reason why the project cannot be opened, e.g. that a newer
+    GBKFIT has made it.
+    """
 
 
 class ProjectPath(Model):
-    """The folder of a project, in the workspace."""
+    """The folder of a project in the workspace."""
     path: str
     """
-    Without a part that is empty, `..`, hidden, `node_modules` or
-    `__pycache__`.
+    The path must have no part that is empty, `..`, hidden,
+    `node_modules` or `__pycache__`.
     """
 
 
 class MigrationRequest(Model):
-    """A project, to bring to the current version of the format."""
+    """A project to migrate to the current version of the format."""
     project: str
 
 
 class Migration(Model):
-    """A project brought to the current version of the format."""
+    """
+    A project that was migrated to the current version of the format.
+    """
     project: str
     backup: str
     """
-    The folder of a copy of it as it was, beside it: in the workspace,
-    or absolute, if the project is the workspace.
+    The folder with the copy of the old project, beside the new one. The
+    path is relative to the workspace, or absolute if the workspace is
+    the project.
     """
 
 
@@ -85,12 +95,15 @@ class NotesText(Model):
 
 
 class Notes(NotesText):
-    """The notes of a project (its README.md); without one, no text."""
+    """
+    The notes of a project, from its README.md. The text is empty if
+    there is no such file.
+    """
     revision: str
 
 
 def list_projects(workspace: Workspace) -> tuple[ProjectSummary, ...]:
-    """Return the projects of a workspace, by their paths."""
+    """Return the projects of a workspace, sorted by path."""
     return tuple(
         ProjectSummary(
             path=path, name=project_name(workspace, path),
@@ -99,7 +112,9 @@ def list_projects(workspace: Workspace) -> tuple[ProjectSummary, ...]:
 
 
 def _problem(folder: str) -> str | None:
-    """Return why the project of a folder cannot be opened, if so."""
+    """
+    Return the reason why a project cannot be opened; None if it can.
+    """
     try:
         gbkfit.project.open(folder)
     except ValueError as e:
@@ -109,8 +124,8 @@ def _problem(folder: str) -> str | None:
 
 def project_name(workspace: Workspace, relative: str) -> str:
     """
-    Return the name of a project for people, of its path: that, or the
-    name of the workspace if this is the project ('.').
+    Return the name of a project for people. This is its path, or the
+    name of the folder of the workspace if the workspace is the project.
     """
     return relative if relative != '.' \
         else os.path.basename(workspace.root) or workspace.root
@@ -123,10 +138,10 @@ def create_project(workspace: Workspace, relative: str) -> None:
     Raises
     ------
     Exists
-        If the folder is a project.
+        If the folder is already a project.
     Invalid
-        If it is no name (see check_project_name) or in a project, or
-        cannot be made.
+        If the name is not valid (see check_project_name), if the folder
+        is inside another project, or if it cannot be created.
     """
     try:
         check_project_name(relative)
@@ -144,19 +159,21 @@ def create_project(workspace: Workspace, relative: str) -> None:
 
 def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     """
-    Move a project to another folder of the workspace (its pieces
-    and setups name their files relative to it, so they follow), or the
-    link to one elsewhere, and return its path there.
+    Move a project to another folder of the workspace, and return its
+    new path. The pieces name their files relative to the project, so
+    these names stay valid. If the project is a link to a folder
+    elsewhere, only the link is moved.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If it is the workspace itself, or the new folder is no name
-        (see check_project_name) or in a project.
+        If the project is the workspace itself, if the new name is not
+        valid (see check_project_name), or if the new folder is inside
+        another project.
     Exists
-        If the new folder does.
+        If the new folder exists.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -186,15 +203,15 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
 
 def delete_project(workspace: Workspace, relative: str) -> None:
     """
-    Delete a project, and all its files: its data and runs too. Of one
-    elsewhere, only the link to it is deleted.
+    Delete a project with all its files, including data and runs. If the
+    project is a link to a folder elsewhere, only the link is deleted.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If it is the workspace itself.
+        If the project is the workspace itself.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -208,19 +225,20 @@ def delete_project(workspace: Workspace, relative: str) -> None:
 
 def migrate_project(workspace: Workspace, relative: str) -> Migration:
     """
-    Rewrite a project of an older version of the format in the
-    current one, in place (see gbkfit.tasks.migrate), once a copy of
-    all of it is beside it (e.g. lecture_old).
+    Migrate a project from an older version of the format to the current
+    one, in place (see gbkfit.tasks.migrate). A copy of the old project
+    is made beside it first, e.g. lecture_old.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     WrongState
-        If it is of the current version.
+        If the project already has the current version.
     Invalid
-        If it cannot be copied or rewritten: it is then as it was,
-        unless the error names the copy.
+        If the project cannot be copied or migrated. The project is then
+        unchanged, unless the message names the copy, which has the old
+        project.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -235,7 +253,8 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
         try:
             migrate(project.path)
         except (ConfigError, ValueError, OSError) as e:
-            # Refused as it is read: nothing is written yet
+            # The migration has failed before it wrote anything, so the
+            # copy is not needed
             if not isinstance(e, OSError) \
                     and project.version() < FORMAT_VERSION:
                 shutil.rmtree(copy)
@@ -251,9 +270,9 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
 
 def _copy_beside(folder: str) -> str:
     """
-    Copy a folder beside itself, named as the old one (e.g. lecture_old,
-    or lecture_old_2 if there is one), and return the copy; it is there
-    once it is whole.
+    Copy a folder beside itself, and return the copy. The name of the
+    copy is e.g. lecture_old, or lecture_old_2 if the first name is
+    taken. The copy gets its name only once it is complete.
     """
     copy = next(
         name for name in alternatives(f'{folder}_old')
@@ -277,7 +296,7 @@ def read_notes(workspace: Workspace, project: str) -> Notes:
     NotFound
         If the project does not exist.
     Invalid
-        If they are not a text in UTF-8.
+        If the notes are not UTF-8 text.
     """
     file = _notes_file(workspace, project)
     try:
@@ -294,7 +313,7 @@ def write_notes(
         workspace: Workspace, project: str, text: str, based_on: str
 ) -> Notes:
     """
-    Write the notes of a project.
+    Write the notes of a project, and return them.
 
     Parameters
     ----------
@@ -303,16 +322,17 @@ def write_notes(
     project : str
         The path of the project.
     text : str
-        Their text.
+        The new text.
     based_on : str
-        The revision of the notes that the text is a change of, or ANY.
+        The revision of the notes that the client has edited, or ANY.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Changed
-        If they are of another revision, and another text.
+        If the notes have another revision, and their text is not
+        already the new one.
     """
     with workspace.writing(project):
         notes = read_notes(workspace, project)
@@ -323,5 +343,8 @@ def write_notes(
 
 
 def _notes_file(workspace: Workspace, project: str) -> Path:
-    """Return the file of the notes of a project, which exists."""
+    """
+    Return the file of the notes of an existing project. The file itself
+    need not exist.
+    """
     return Path(workspace.open_project(project).path, NOTES)

@@ -1,7 +1,7 @@
 """
-The revisions of what a project has: each a word that changes with it,
-so that a client can say on which it based a change, and tell whether
-what it read is still so.
+Revisions of the content of a project. A revision is a short text that
+changes whenever the content changes. A client can say which revision it
+has edited, and can tell whether what it has read is still current.
 """
 
 import contextlib
@@ -31,18 +31,18 @@ __all__ = [
 # The file of the notes of a project
 NOTES = 'README.md'
 
-# The folder of its data
+# The folder of the data files of a project
 _DATA = 'data'
 
-# What a change is based on that is for whatever is there now
+# The revision of a request that applies to any revision
 ANY = '*'
 
 
 def revision_of(value: Any) -> str:
     """
-    Return the revision of a value of JSON (e.g. the options of a
-    piece): that of the same values, numbers whatever their type (2 and
-    2.0), and options in any order.
+    Return the revision of a JSON value, e.g. of the options of a piece.
+    The order of the options does not matter, nor does the type of a
+    number, e.g. 2 and 2.0.
     """
     numbers = json.loads(json.dumps(value, default=str), parse_int=float)
     return _digest(json.dumps(numbers, sort_keys=True))
@@ -50,21 +50,21 @@ def revision_of(value: Any) -> str:
 
 def check_revision(what: str, revision: str, based_on: str) -> None:
     """
-    Check that what a client changes is as it read it.
+    Check that a client has read the current revision.
 
     Parameters
     ----------
     what : str
-        What it is, for the message.
+        The words for the thing in the message, e.g. 'the notes'.
     revision : str
-        Its revision now.
+        The current revision.
     based_on : str
-        That which the client read, or ANY.
+        The revision that the client has read, or ANY.
 
     Raises
     ------
     Changed
-        If it is another.
+        If the revisions differ.
     """
     if based_on not in (ANY, revision):
         raise Changed(f"{what} changed since it was read")
@@ -72,9 +72,10 @@ def check_revision(what: str, revision: str, based_on: str) -> None:
 
 def project_revision(project: str) -> str | None:
     """
-    Return the revision of a project (its folder): of its pieces, its
-    notes and its data, by the names of their files, their times and
-    their sizes, not by what they have. None if it is not there.
+    Return the revision of a project, or None if the folder is not a
+    project. The revision covers the pieces, the notes and the data
+    files, by the names, times and sizes of the files. The files are not
+    read.
     """
     if not os.path.isfile(os.path.join(project, gbkfit.project.MARKER)):
         return None
@@ -85,12 +86,12 @@ def project_revision(project: str) -> str | None:
 
 
 def data_revision(project: str) -> str:
-    """Return that of the data of a project alone (its folder)."""
+    """Return the revision of the data files of a project."""
     return _files_revision(_files_in(project, _DATA))
 
 
 def _files_revision(files: Iterable[str]) -> str:
-    """Return the revision of files, those that are there."""
+    """Return the revision of files. Missing files are left out."""
     states = []
     for file in files:
         with contextlib.suppress(FileNotFoundError):
@@ -101,8 +102,8 @@ def _files_revision(files: Iterable[str]) -> str:
 
 def _files_in(project: str, inside: str) -> Iterator[str]:
     """
-    Yield the files in a folder of a project, but the hidden ones (e.g.
-    those being written).
+    Yield the files in a folder of a project, except hidden ones, e.g.
+    files that are being written.
     """
     for folder, folders, names in os.walk(os.path.join(project, inside)):
         folders[:] = [name for name in folders if name[0] != '.']
@@ -111,5 +112,5 @@ def _files_in(project: str, inside: str) -> Iterator[str]:
 
 
 def _digest(text: str) -> str:
-    """Return a short word that changes with a text."""
+    """Return a short text that is different for every other text."""
     return hashlib.blake2b(text.encode(), digest_size=10).hexdigest()

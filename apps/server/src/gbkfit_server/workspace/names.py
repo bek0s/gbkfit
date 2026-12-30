@@ -1,6 +1,6 @@
 """
 The names that a project can have, the folders that are searched for
-projects, and what people call a run.
+projects, and the names of runs for people.
 """
 
 import re
@@ -16,27 +16,27 @@ __all__ = [
 ]
 
 
-# The folders of programs, where nobody puts a project
+# Folders of programs, which never contain projects
 _PROGRAMS = ('node_modules', '__pycache__')
 
 
 def is_searched(folder: str) -> bool:
     """
-    Check whether the projects in a folder of this name are looked for:
-    not if it is hidden, or one of a program.
+    Check whether folders of this name are searched for projects. Hidden
+    folders and folders of programs are not.
     """
     return not folder.startswith('.') and folder not in _PROGRAMS
 
 
 def check_project_name(name: str) -> None:
     """
-    Check a name for a project (see check_name).
+    Check a name for a new project (see check_name).
 
     Raises
     ------
     ValueError
-        If it is no name, or the project would not be found there (see
-        is_searched).
+        If the name is not valid, or if the project would be in a folder
+        that is not searched for projects (see is_searched).
     """
     check_name(name)
     for part in name.split('/'):
@@ -47,15 +47,14 @@ def check_project_name(name: str) -> None:
 
 
 def run_name(setup: str, number: int) -> str:
-    """Return what people call a run, e.g. 'disk, run 2'."""
+    """Return the name of a run for people, e.g. 'disk, run 2'."""
     return f"{setup}, run {number}"
 
 
 def run_name_of(folder: str) -> str:
     """
-    Return what people call the run of a folder: by its setup and its
-    number (see run_name), or by the folder, if it is not among the runs
-    of a project.
+    Return the name for people of the run in a folder (see run_name). If
+    the folder is not one of the runs of a project, return the folder.
     """
     run = re.fullmatch(r'(?:.*/)?runs/(.+)/(\d+)', folder)
     return folder if run is None else run_name(run[1], int(run[2]))

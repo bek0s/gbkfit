@@ -1,5 +1,5 @@
 """
-What a project has: its pieces, and how they name each other (see
+The overview of a project: its pieces, and the links between them (see
 Project).
 """
 
@@ -34,53 +34,72 @@ __all__ = [
 
 
 class PieceSummary(PieceRef):
-    """A piece (or a setup) of a project, but for its options."""
+    """A piece of a project, without its options."""
     file: str
-    """Its file, in the workspace."""
+    """The path of the file in the workspace."""
     type: str | None
-    """Its option 'type'; null if it has none."""
+    """The option 'type' of the piece; null if the piece has none."""
     modified: Time
 
 
 class Link(Model):
-    """A piece (or a setup) that names another, and that one."""
+    """A piece that names another piece."""
     source: PieceRef
     target: PieceRef
     is_missing: bool
-    """Whether the target is not in the project (e.g. deleted)."""
+    """
+    Whether the project has no such target, e.g. because it was deleted.
+    """
 
 
 class Pair(Model):
-    """An observation that a setup pairs with a dataset, all by name."""
+    """
+    An observation and the dataset that a setup pairs with it, by name.
+    """
     setup: str
     observation: str
     dataset: str
 
 
 class Project(ProjectSummary):
-    """The index of a project."""
+    """The overview of a project."""
     revision: str
-    """It changes with any file of its pieces, its notes or its data."""
+    """
+    The revision changes whenever a piece, the notes or a data file of
+    the project changes.
+    """
     data_revision: str
-    """It changes with any file of its data."""
+    """
+    The revision changes whenever a data file of the project changes.
+    """
     is_older: bool
     """
-    Whether it was made with an older GBKFIT: nothing is written in it
-    before it is migrated.
+    Whether an older GBKFIT has made the project. It must be migrated
+    before anything can be written in it.
     """
     has_notes: bool
     pieces: tuple[PieceSummary, ...]
-    """In the order of their folders, then of their names."""
+    """The pieces, sorted by folder and then by name."""
     links: tuple[Link, ...]
     pairs: tuple[Pair, ...]
 
 
 class _Facts(NamedTuple):
     """
-    What the file of a piece (or a setup) says, and when it was last
-    written (ns) and its size (bytes) as it was read: the type of the
-    piece, the pieces that it names, and the observations that it pairs
-    with a dataset (see _pairs_of).
+    The content of the file of a piece that the overview needs.
+
+    Attributes
+    ----------
+    written : tuple of int
+        The time of the last write in ns, and the size in bytes, when
+        the file was read.
+    type : str or None
+        The type of the piece.
+    links : tuple of PieceRef
+        The pieces that the piece names.
+    pairs : tuple of tuple
+        The observations and datasets that a setup pairs (see
+        _pairs_of).
     """
     written: tuple[int, int]
     type: str | None
@@ -90,8 +109,8 @@ class _Facts(NamedTuple):
 
 class Overviews:
     """
-    The projects of a workspace as they are read, each file of theirs
-    once: again only if it was written since.
+    The overviews of the projects of a workspace. A file is read only if
+    it has changed since it was last read.
 
     Parameters
     ----------
@@ -101,12 +120,12 @@ class Overviews:
 
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
-        # Of each project (its folder), by the pieces
+        # The facts of the pieces, by the folder of the project
         self._facts: dict[str, dict[gbkfit.project.PieceRef, _Facts]] = {}
 
     def read(self, relative: str) -> Project:
         """
-        Return a project.
+        Return the overview of a project.
 
         Raises
         ------
@@ -115,8 +134,9 @@ class Overviews:
         """
         workspace = self._workspace
         target = workspace.open_project(relative)
-        # Before its files, so that one that changes meanwhile is of
-        # another revision
+        # The revisions are taken before the files are read. If a file
+        # changes in between, the overview then has an old revision, and
+        # is read again.
         revision = project_revision(target.path) or ''
         of_data = data_revision(target.path)
         files = {
@@ -156,9 +176,10 @@ class Overviews:
             files: Mapping[gbkfit.project.PieceRef, Path]
     ) -> dict[gbkfit.project.PieceRef, _Facts]:
         """
-        Return what the pieces of a project say, of their files, in
-        their order, but those deleted meanwhile; those not written
-        since they were read are not read again.
+        Return the facts of the pieces of a project, in the order of
+        `files`. Pieces that have been deleted in the meantime are left
+        out. Files that have not changed since the last time are not
+        read again.
         """
         before = self._facts.get(project.path, {})
         written = {
@@ -184,7 +205,10 @@ class Overviews:
 
 def _file_of(
         project: gbkfit.project.Project, folder: str, name: str) -> Path:
-    """Return the file of a piece of a project; of two, that of YAML."""
+    """
+    Return the file of a piece. If a piece has two files, return the
+    YAML file.
+    """
     try:
         return piece_file(project, folder, name)
     except ValueError:
@@ -192,12 +216,12 @@ def _file_of(
 
 
 def _ref(piece: gbkfit.project.PieceRef) -> PieceRef:
-    """Return a piece of the library as the contract names it."""
+    """Return the reference to a piece as a shape of the contract."""
     return PieceRef(folder=piece.folder, name=piece.name)
 
 
 def _time(ns: int) -> datetime.datetime:
-    """Return a time in the time of the world, of its ns since 1970."""
+    """Return a time as a UTC date and time, from its ns since 1970."""
     return datetime.datetime.fromtimestamp(ns / 1e9, datetime.UTC)
 
 
@@ -205,9 +229,9 @@ def _links_of(
         project: gbkfit.project.Project, others: Sequence[Path]
 ) -> dict[gbkfit.project.PieceRef, tuple[gbkfit.project.PieceRef, ...]]:
     """
-    Return the pieces that each piece of a project names, but the pieces
-    of some files: the library is given these as empty, which takes no
-    time.
+    Return the pieces that each piece of a project names. The files in
+    `others` are not read, which saves time. The library gets them as
+    empty files.
     """
     empty = {str(file): '{}' for file in others}
     links = gbkfit.project.Project(project.path, empty).links()
@@ -222,8 +246,8 @@ def _facts_of(
         links: tuple[gbkfit.project.PieceRef, ...]
 ) -> _Facts:
     """
-    Return what a piece of a folder says, of its options (whatever its
-    file has).
+    Return the facts of a piece from its options. The options can be
+    anything, because the file is not checked.
     """
     if not isinstance(options, dict):
         return _Facts(written, None, links, ())
@@ -235,13 +259,14 @@ def _facts_of(
 
 def _pairs_of(setup: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
     """
-    Return the observations that a setup (its options) pairs with a
-    dataset, as it pairs them (by position): the names of the pieces of
-    both (no pair of one that is in place).
+    Return the names of the observations and datasets that a setup
+    pairs. A setup pairs them by position. A pair is left out if one of
+    the two is not a piece but is written in the setup itself.
     """
     def pieces(section: str) -> list[str | None]:
         items = setup.get(section)
-        # A piece by name, or under a name of the setup ({name, use})
+        # An item is the name of a piece, or {name, use} with a name of
+        # its own in the setup
         names = [
             item.get('use') if isinstance(item, dict) else item
             for item in (items if isinstance(items, list) else [items])]

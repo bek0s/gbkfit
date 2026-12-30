@@ -1,4 +1,4 @@
-"""How the files of data of a workspace are read (see Reading)."""
+"""Options that say how a data file is read (see Reading)."""
 
 from typing import Annotated
 
@@ -17,8 +17,9 @@ __all__ = [
 
 class SpectralReading(Model):
     """
-    What the spectral axis of a file is, where its header does not say:
-    the option `spectral` of a dataset. null: as its header says.
+    The option `spectral` of a dataset. It describes the spectral axis
+    of a file where the header is incomplete; null means that the header
+    is used.
     """
     rest: str | None = None
     convention: DopplerConvention | None = None
@@ -27,16 +28,19 @@ class SpectralReading(Model):
     medium: Medium | None = None
 
     def for_library(self) -> gbkfit.io.SpectralReading:
-        """Return it as the library takes it."""
+        """Return the object of the library with these options."""
         return gbkfit.io.SpectralReading(
             rest=self.rest, convention=self.convention, kind=self.kind,
             unit=self.unit, medium=self.medium)
 
 
 class Reading(Model):
-    """How a dataset reads a file; null: as its header says."""
+    """
+    Options that say how a dataset reads a file; null means that the
+    header is used.
+    """
     spectral: SpectralReading = SpectralReading()
     unit: str | None = None
-    """Of its values."""
+    """The unit of the values."""
     plane: Annotated[int, Field(ge=0)] | None = None
-    """Of an array of several images, from 0."""
+    """The image to read if the array has several, from 0."""

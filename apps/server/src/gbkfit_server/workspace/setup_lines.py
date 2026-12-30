@@ -1,6 +1,6 @@
 """
-The lines and bands that the setups of projects declare, which the
-pieces of these may name.
+The lines and bands that the setups of a project define. The pieces of
+the project can use them by name.
 """
 
 import functools
@@ -19,23 +19,23 @@ __all__ = [
 ]
 
 
-# How many setups are kept as they were read: the latest used, enough
-# for a project of a thousand fits
+# The number of setups that are kept in memory, enough for a project
+# with a thousand fits
 _SETUPS = 8192
 
 
 class _Declared(NamedTuple):
-    """What a setup declares, its sections 'lines' and 'bands'."""
+    """The sections 'lines' and 'bands' of a setup."""
     lines: Mapping[str, str]
     bands: Mapping[str, str]
 
 
 def setup_lines(project: gbkfit.project.Project) -> LineCatalogue:
     """
-    Return the lines and bands that the pieces of a project may name:
-    those of GBKFIT, and those of its setups. A setup that cannot be
-    read, or whose lines are not valid, adds none (its own problems say
-    why); a name declared twice is that of the first setup.
+    Return the lines and bands that the pieces of a project can name:
+    those of GBKFIT and those of the setups. A setup that cannot be
+    read, or whose lines are not valid, adds none. If two setups define
+    the same name, the first setup counts.
     """
     lines: dict[str, str] = {}
     bands: dict[str, str] = {}
@@ -54,15 +54,18 @@ def setup_lines(project: gbkfit.project.Project) -> LineCatalogue:
 def _catalogue(
         lines: tuple[tuple[str, str], ...], bands: tuple[tuple[str, str], ...]
 ) -> LineCatalogue:
-    """Return the catalogue of the lines and bands of a user, kept."""
+    """
+    Return a catalogue with the given lines and bands. It is kept in
+    memory.
+    """
     return LineCatalogue(dict(lines), dict(bands))
 
 
 @functools.lru_cache(_SETUPS)
 def _declared_in(file: Path, _state: FileState) -> _Declared:
     """
-    Return what the file of a setup declares, kept as long as the file
-    is in this state.
+    Return the lines and bands of a setup file. They are kept in memory
+    until the state of the file changes.
     """
     options = read_yaml_quietly(file)
     if isinstance(options, dict):

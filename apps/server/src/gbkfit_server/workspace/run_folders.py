@@ -1,9 +1,8 @@
 """
-The folders of the runs of the setups of a project (runs/<setup>/<n>;
-see gbkfit.project.Project.runs): deleted, moved as their setup is
-renamed, or marked as paused; and what the runs were made of. Whoever
-deletes or moves one sees to it that it is not running (see
-gbkfit_server.tasks.jobs).
+The folders of the runs of a project, runs/<setup>/<number> (see
+gbkfit.project.Project.runs): deleted, moved with their setup, and
+marked as paused. The caller makes sure that a run to delete or move is
+not going (see gbkfit_server.tasks.jobs).
 """
 
 import contextlib
@@ -33,21 +32,21 @@ __all__ = [
 ]
 
 
-# Where the files of a run say which folder it ran in, relative to their
-# own: the root of a configuration (YAML), and the project of the
-# sources of its setup (JSON)
+# Two files of a run contain the path of the project, relative to
+# themselves: a configuration (YAML) as its root, and the sources of the
+# setup (JSON) as their project
 _ROOT = re.compile(r'^(root: |  "project": ")([^"\n]+)', re.MULTILINE)
 
-# The empty file that marks a run as paused, in its folder: it outlasts
-# the server, and goes with the run
+# This empty file in the folder of a run marks the run as paused. The
+# mark survives a restart of the server.
 _PAUSED = 'paused'
 
 
 def best_fit_kind(run: gbkfit.outputs.Run) -> str | None:
     """
-    Return the kind of the configuration of a run whose values start at
-    the solution of its result or, before it has one, at the best point
-    that its fitter tried; None if it has neither.
+    Return the kind of the configuration that starts at the best known
+    values of a run. This is the solution of the result, or the best
+    point so far while there is no result; None if the run has neither.
     """
     return next((
         kind for kind in ('restart_config', 'best_config')
@@ -56,14 +55,17 @@ def best_fit_kind(run: gbkfit.outputs.Run) -> str | None:
 
 def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
     """
-    Delete the folders of runs, all or none, and those above them left
-    empty. Only the folder of a run goes: one with its manifest, or an
-    empty one (of a run that failed before it wrote anything).
+    Delete the folders of runs, and the empty folders above them. If one
+    cannot be deleted, none is.
+
+    A folder is deleted only if it has the manifest of a run, or is
+    empty. The folder is empty if the run has failed before it wrote
+    anything.
 
     Raises
     ------
     WrongState
-        If one is not the folder of a run.
+        If a folder has files, but no manifest of a run.
     """
     for run in runs:
         if os.listdir(run.path):
@@ -83,9 +85,10 @@ def move_runs(
         runs: Sequence[gbkfit.project.RunRef], setup: str
 ) -> list[gbkfit.project.RunRef]:
     """
-    Move the runs of a setup, which have ended, to those of another
-    name, which has none, and return them there: their numbers stay, and
-    their files still lead to the folder that they ran in.
+    Move the runs of a setup to another name, and return the moved runs.
+    The runs must have ended, and the new name must have no runs. The
+    numbers of the runs stay, and the paths in their files are still
+    correct.
     """
     folder = project.runs_path(setup)
     os.makedirs(folder, exist_ok=True)
@@ -93,7 +96,8 @@ def move_runs(
     for run in runs:
         target = os.path.join(folder, str(run.number))
         os.rename(run.path, target)
-        # As far from the project as before, its files hold
+        # At the same depth, the relative paths in the files stay
+        # correct
         if os.path.relpath(project.path, target) \
                 != os.path.relpath(project.path, run.path):
             _lead_back(run.path, target)
@@ -104,15 +108,16 @@ def move_runs(
 
 def is_paused(path: str) -> bool:
     """
-    Return whether the run in a folder is marked as paused: it is to go
-    on (see set_paused).
+    Return whether the run in a folder is marked as paused, so that it
+    is to go on (see set_paused).
     """
     return Path(path, _PAUSED).exists()
 
 
 def set_paused(path: str, paused: bool) -> None:
     """
-    Mark the run in a folder as paused, or no longer (see is_paused).
+    Mark the run in a folder as paused, or remove the mark (see
+    is_paused).
     """
     mark = Path(path, _PAUSED)
     if paused:
@@ -123,8 +128,8 @@ def set_paused(path: str, paused: bool) -> None:
 
 def _lead_back(old: str, new: str) -> None:
     """
-    Rewrite the relative paths of the files of a run moved from a folder
-    to another to where they led from the old one (see _ROOT).
+    Correct the paths in the files of a run that has moved, so they lead
+    to the same project as before (see _ROOT).
     """
     for path in (*Path(new).rglob('*.yaml'), *Path(new).rglob('setup.json')):
         text = path.read_text(encoding='utf-8')
@@ -137,7 +142,7 @@ def _lead_back(old: str, new: str) -> None:
 
 def _prune(run: gbkfit.project.RunRef) -> None:
     """
-    Remove the folders above a run gone that it leaves empty.
+    Remove the folders above a deleted or moved run if they are empty.
     """
     with contextlib.suppress(OSError):
         os.removedirs(os.path.dirname(run.path))
@@ -145,9 +150,10 @@ def _prune(run: gbkfit.project.RunRef) -> None:
 
 def run_sources(run: gbkfit.outputs.Run) -> gbkfit.project.Sources | None:
     """
-    Return the sources of the setup of a run (its product 'setup';
-    see gbkfit.project.Sources); None if it has none (e.g. a run of a
-    configuration outside a project) or they cannot be read.
+    Return the sources of the setup of a run (see
+    gbkfit.project.Sources), from its product 'setup'. Return None if
+    they cannot be read, or if there are none, e.g. for a configuration
+    outside a project.
     """
     try:
         with open(run.filename(run.product('setup')), encoding='utf-8') as f:
@@ -160,9 +166,9 @@ def run_datasets(
         project: gbkfit.project.Project, sources: gbkfit.project.Sources
 ) -> list[str | None]:
     """
-    Return the dataset of each observation of the setup of a run, by
-    name, of its sources (see run_sources): None for an observation
-    without data, or with data in place.
+    Return the name of the dataset for each observation of a run, from
+    its sources (see run_sources). The name is None if the observation
+    has no data, or if its dataset is not a piece of the project.
     """
     names = []
     for source in sources.datasets or []:
