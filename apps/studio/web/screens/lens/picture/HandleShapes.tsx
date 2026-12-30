@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { fmt, readable } from '@/shared/lib/format';
+import { directionOf } from '@/shared/lib/sky';
+import { angleOf } from '@/shared/map/cut';
 import type { HandleKey, Handles } from './handles';
 import styles from './HandleShapes.module.css';
 import { Knob } from './Knob';
@@ -34,7 +36,7 @@ function ShearHandle(props: ShapesProps) {
   const { handles, half, place } = props;
   const set = setterOf(props);
   const { posa = 0, gamma = 0 } = handles.values;
-  const [ux, uy] = towards(posa);
+  const [ux, uy] = directionOf(posa, null);
   const length = gamma * half * SHEAR_LENGTH;
   const end: [number, number] = [length * ux, length * uy];
   return (
@@ -45,7 +47,7 @@ function ShearHandle(props: ShapesProps) {
         place={place}
         radius={7}
         onMove={(x, y) => {
-          set('posa', angleOf(x, y));
+          set('posa', axisAngle([0, 0], [x, y]));
           set('gamma', Math.hypot(x, y) / (half * SHEAR_LENGTH));
         }}
       />
@@ -67,7 +69,7 @@ function ShapeHandles(props: ShapesProps) {
   const ratio = values.q === undefined ? 1 : Math.max(0.001, values.q);
   const size = values.theta_e ?? half / 4;
   const [major, minor] = [size / Math.sqrt(ratio), size * Math.sqrt(ratio)];
-  const [ux, uy] = towards(posa);
+  const [ux, uy] = directionOf(posa, null);
   const tip: [number, number] = [xpos + major * ux, ypos + major * uy];
   const [cx, cy] = [place.x(xpos), place.y(ypos)];
   return (
@@ -89,7 +91,7 @@ function ShapeHandles(props: ShapesProps) {
             place={place}
             radius={7}
             onMove={(x, y) => {
-              set('posa', angleOf(x - xpos, y - ypos));
+              set('posa', axisAngle([xpos, ypos], [x, y]));
               set('theta_e', Math.hypot(x - xpos, y - ypos) * Math.sqrt(ratio));
             }}
           />
@@ -131,15 +133,9 @@ function ShapeHandles(props: ShapesProps) {
   );
 }
 
-// The way of a position angle on the sky, from north through east, which is at -x
-function towards(angle: number): [x: number, y: number] {
-  const radians = (angle * Math.PI) / 180;
-  return [-Math.sin(radians), Math.cos(radians)];
-}
-
-// The position angle of a way, of an axis: from 0 to 180
-const angleOf = (dx: number, dy: number) =>
-  ((((Math.atan2(-dx, dy) * 180) / Math.PI) % 180) + 180) % 180;
+// The position angle of an axis from one place to another: 0 to 180
+const axisAngle = (from: [x: number, y: number], to: [x: number, y: number]) =>
+  angleOf([from, to], null) % 180;
 
 const Line = ({
   from,
