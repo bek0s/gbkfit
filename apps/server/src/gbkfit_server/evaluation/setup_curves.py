@@ -1,7 +1,8 @@
 """
-The curves of the galaxies of setups (see curves): at the starts of
-their parameters, and at the best fit of a run, with their bands of the
-samples of its parameters.
+The curves of the galaxies of setups and runs (see drawing.curves). The
+curves of a setup are at the starts of its parameters. The curves of a
+run are at its best fit, and have bands from the samples of its
+parameters.
 """
 
 import dataclasses
@@ -54,27 +55,29 @@ __all__ = [
 ]
 
 
-# The quantiles of the bands of the curves of a fit (of 1 sigma of a
-# Gaussian)
+# The quantiles of the bands, which are 1 sigma of a Gaussian
 _BAND = (0.1587, 0.8413)
 
-# The products of a fit that have samples of its parameters, the best
-# first, and the most of the samples whose masses are evaluated
+# The products of a run that have samples of its parameters, the best
+# first. How many samples are used at most for the errors of the masses.
 _SAMPLES = ('bootstrap', 'posterior', 'laplace')
 _NMASS = 1000
 
 
 class SetupCurves(GalaxyCurves):
     """
-    The curves of a galaxy of a setup, at its starts, or at the best fit
-    of a run, with their bands.
+    The curves of a galaxy of a setup at the starts of the parameters,
+    or of a run at its best fit. Only the curves of a run have bands.
     """
     nsamples: int
-    """The samples that the bands are of; 0: there are no bands."""
+    """
+    The number of samples that the bands were made from. 0 if there are
+    no bands.
+    """
 
 
 class SetupCurvesRequest(SetupDraft):
-    """A setup, and which of its galaxies to draw the curves of."""
+    """A request for the curves of a galaxy of a setup."""
     galaxy_index: int = Field(0, ge=0)
 
 
@@ -82,9 +85,18 @@ def run_curves_task(
         run_id: str, galaxy_index: int, samples: int
 ) -> RenderTask[SetupCurves]:
     """
-    Return the task of drawing the curves of a galaxy of a run at its
-    best fit, with their bands of at most so many samples of its
-    parameters.
+    Return the task that draws the curves of a galaxy of a run at its
+    best fit.
+
+    Parameters
+    ----------
+    run_id : str
+        The id of the run.
+    galaxy_index : int
+        The index of the galaxy in the setup of the run.
+    samples : int
+        How many samples of the parameters are used at most for the
+        bands.
     """
     return RenderTask(
         f"the curves of {run_name_of(run_id)}", partial(
@@ -93,7 +105,7 @@ def run_curves_task(
 
 
 def setup_curves_task(asked: SetupCurvesRequest) -> RenderTask[SetupCurves]:
-    """Return the task of drawing the curves of a galaxy of a setup."""
+    """Return the task that draws the curves of a galaxy of a setup."""
     return RenderTask(
         f"the curves of {asked.setup}",
         partial(_draw_setup_curves, asked=asked),
@@ -104,16 +116,16 @@ def _draw_run_curves(
         context: RenderContext, run_id: str, galaxy_index: int, samples: int
 ) -> SetupCurves:
     """
-    Draw the curves of a galaxy of a run (see run_curves_task), with
-    their bands and the errors of the scales of the mass, if the run has
-    samples of its parameters.
+    Draw the curves of a galaxy of a run (see run_curves_task). If the
+    run has samples of its parameters, the curves have bands, and the
+    mass scales have errors.
 
     Raises
     ------
     NotFound
         If there is no such run.
     Invalid
-        If it has no best fit yet, or no such galaxy.
+        If the run has no best fit, or no such galaxy.
     """
     loaded, params = load_run(context, run_id)
     with input_errors():
@@ -126,7 +138,7 @@ def _draw_run_curves(
 
 def _draw_setup_curves(
         context: RenderContext, asked: SetupCurvesRequest) -> SetupCurves:
-    """Draw the curves of a galaxy of a setup, at its starts."""
+    """Draw the curves of a galaxy of a setup, at the starts."""
     loaded, params = load_setup(
         context, asked.project, asked.setup, asked.content)
     with input_errors():
@@ -137,21 +149,21 @@ def _draw_setup_curves(
 
 class _FittedGalaxy(NamedTuple):
     """
-    A galaxy of a setup, to draw its curves at values of the parameters
-    of the setup.
+    A galaxy of a setup, with all that its curves are drawn from.
 
     Attributes
     ----------
     galaxy : Galaxy
         The galaxy.
     names : Mapping of str to str
-        The names of its parameters in the setup, by its own.
+        The names of the parameters of the galaxy in the setup, by their
+        names in the galaxy.
     space : ParamSpace
         The parameters of the setup.
     radius : float
         The largest radius of the galaxy (arcsec).
     functions : GalaxyFunctions
-        Its functions of the radius, planned.
+        The plan of the functions of radius of the galaxy.
     """
     galaxy: Galaxy
     names: Mapping[str, str]
@@ -181,9 +193,17 @@ class _FittedGalaxy(NamedTuple):
 
     def curves(self, samples: _Samples | None, count: int) -> SetupCurves:
         """
-        Draw its curves at the starts of the parameters, with their
-        bands of at most a count of samples, and the scales of its mass,
-        with their errors; without samples, with neither.
+        Draw the curves of the galaxy at the starts of the parameters,
+        and find its mass scales.
+
+        Parameters
+        ----------
+        samples : _Samples or None
+            The samples for the bands of the curves and for the errors
+            of the mass scales. None for curves without bands, and mass
+            scales without errors.
+        count : int
+            How many samples are used at most for the bands.
         """
         start = self._own(self.space.reference())
         drawn = curves_of(self.galaxy, start, self.radius, self.functions)
@@ -199,13 +219,13 @@ class _FittedGalaxy(NamedTuple):
             nsamples=nsamples)
 
     def _own(self, values: Mapping[str, Any]) -> dict[str, Any]:
-        """Return the values of the galaxy, by its own names."""
+        """Return the values of the galaxy, by their names in it."""
         return {
             own: values[name] for own, name in self.names.items()
             if name in values}
 
     def _scales(self, values: dict[str, Any]) -> list[MassScale]:
-        """Return the scales of its mass at its values."""
+        """Return the mass scales of the galaxy at its values."""
         return mass_scales_of(
             self.galaxy, values, self.radius, self.functions)
 
@@ -213,8 +233,8 @@ class _FittedGalaxy(NamedTuple):
             self, samples: _Samples, count: int, curves: Iterable[CurveOf]
     ) -> tuple[dict[CurveOf, Band], int]:
         """
-        Return the bands of its curves over at most a count of samples,
-        and how many these are.
+        Return the bands of the curves, from at most `count` samples,
+        and the number of samples that were used.
         """
         stacks: dict[CurveOf, list[np.ndarray]] = {of: [] for of in curves}
         nsamples = 0
@@ -235,8 +255,9 @@ class _FittedGalaxy(NamedTuple):
             self, scales: list[MassScale], samples: _Samples
     ) -> list[MassScale]:
         """
-        Return the scales of its mass as its parameters are quoted (see
-        estimate_of), of their values over the samples.
+        Return the mass scales with their errors from the samples. The
+        values and errors follow the same rules as those of the
+        parameters (see estimate_of).
         """
         drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
         for values, ntimes in samples.spread(self.space, _NMASS) \
@@ -258,12 +279,13 @@ class _Samples:
     Attributes
     ----------
     kind : str
-        The product that they are (see _SAMPLES).
+        The product of the run that has the samples (see _SAMPLES).
     table : Table
-        A column of the values of each free element, and of each solved
-        one, and one of the weights of the samples, if they differ.
+        The samples. Each free or solved element of the parameters has a
+        column. There is a column for the weights, if they differ.
     counts_beam, is_scaled : bool
-        Those of the errors of the covariance of the fit (see FitError).
+        How the errors of the covariance of the fit were made (see
+        FitError).
     """
     kind: str
     table: Any
@@ -275,8 +297,8 @@ class _Samples:
             cls, run: gbkfit.outputs.Run, space: ParamSpace
     ) -> _Samples | None:
         """
-        Return the best samples that a run has of the free elements of a
-        space; None if it has none.
+        Return the best samples of a run. Return None if the run has no
+        samples of all free elements of the parameters.
         """
         kind = next((kind for kind in _SAMPLES if run.products(kind)), None)
         if kind is None:
@@ -297,10 +319,11 @@ class _Samples:
             self, space: ParamSpace, count: int
     ) -> Iterator[tuple[Mapping[str, Any], int]]:
         """
-        Yield the values of the parameters at no more than a count of
-        the samples, by their weights (see drawn_evenly), and how many
-        times each is drawn. A sample that the model cannot take (e.g.
-        of a Laplace approximation, past a limit) is left out.
+        Yield the values of the parameters at samples that are drawn by
+        their weights (see drawn_evenly), and how many times each sample
+        was drawn. At most `count` samples are drawn. A sample that the
+        parameters cannot take is left out, e.g. a sample of a Laplace
+        approximation that is beyond a limit.
         """
         table = self.table
         rows, ntimes = np.unique(
@@ -318,9 +341,9 @@ class _Samples:
 
     def quoted(self, scale: MassScale, values: list[float]) -> MassScale:
         """
-        Return a scale of a mass as it is quoted (see estimate_of), of
-        its values at the samples: its spread is half of what is between
-        their 16th and 84th percentiles. It has no error if no free
+        Return a mass scale with its error (see estimate_of), from its
+        values at the samples. The spread is half of the range from the
+        16th to the 84th percentile. The scale has no error if no free
         parameter changes it.
         """
         low, median, high = map(

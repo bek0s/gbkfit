@@ -1,8 +1,8 @@
 """
-A galaxy evaluated alone (see evaluate_alone): its components that emit
-lines, through an ideal cube of channels that hold their light; and what
-of that a worker keeps for other values of its parameters (see
-LoadedAlone).
+The evaluation of a galaxy alone, without an observation (see
+evaluate_alone). The components that emit lines are seen through an
+ideal cube, whose channels cover all their light. A worker keeps the
+loaded galaxy for other values of its parameters (see LoadedAlone).
 """
 
 import dataclasses
@@ -58,9 +58,9 @@ __all__ = [
 ]
 
 
-# The most channels of a cube, the light of its lines beyond their mean
-# velocities that its channels hold (this many times their dispersion),
-# and its channels without any (km/s)
+# The most channels of a cube. How far the channels reach beyond the
+# velocities of the lines, in units of the velocity dispersion. The
+# range of the channels if there is no light (km/s).
 _NCHANNELS = 128
 _SIGMAS = 4
 _NO_VELOCITIES = (-300.0, 300.0)
@@ -68,29 +68,31 @@ _NO_VELOCITIES = (-300.0, 300.0)
 
 class LoadedAlone(EvaluatedModel):
     """
-    A galaxy loaded for any values of its parameters, from any side.
+    A loaded galaxy. It can be evaluated at any values of its parameters
+    and from any side.
 
     Parameters
     ----------
     project : Project
-        Its project.
+        The project of the galaxy.
     subject : GalaxyAlone
-        What it is, by name or by its options.
+        The galaxy, by its name or by its options.
 
     Attributes
     ----------
     galaxy : Galaxy
+        The galaxy.
     radius : float
-        Its largest radius, arcsec.
+        The largest radius of the galaxy, in arcsec.
     moving : list of Component
-        Its components that emit lines and move.
+        The components that emit lines and move.
 
     Raises
     ------
     ConfigError
         If the galaxy is not valid.
     Invalid
-        If it has no component that emits lines and moves.
+        If the galaxy has no component that emits lines and moves.
     """
 
     def __init__(self, project: Project, subject: GalaxyAlone):
@@ -108,8 +110,9 @@ class LoadedAlone(EvaluatedModel):
 
 def alone_key(subject: GalaxyAlone) -> str:
     """
-    Return the key of a galaxy that is evaluated alone (see
-    RenderTask), whatever its values and its side are.
+    Return the key of a galaxy that is evaluated alone (see RenderTask).
+    It does not depend on the values of the parameters, nor on the side
+    that the galaxy is seen from.
     """
     return key_of(
         'alone', **subject.model_dump(
@@ -118,8 +121,8 @@ def alone_key(subject: GalaxyAlone) -> str:
 
 def load_alone(context: RenderContext, subject: GalaxyAlone) -> LoadedAlone:
     """
-    Return a galaxy to evaluate alone, loaded unless the worker keeps
-    it.
+    Return a galaxy to evaluate alone. It is loaded if the worker does
+    not keep it.
 
     Raises
     ------
@@ -139,17 +142,21 @@ def evaluate_alone(
         context: RenderContext, loaded: LoadedAlone, subject: GalaxyAlone
 ) -> Evaluated:
     """
-    Evaluate the components of a galaxy that emit lines through an ideal
-    cube of the pixels of its maps, about it, whose channels of
-    velocities (km/s; of the rest of the first line named, if any) hold
-    their light: the velocities of its maps, each within _SIGMAS times
-    its dispersion, of each line, at its redshift (see _cube_axis; at
-    most _NCHANNELS channels, of a round width).
+    Evaluate the components of a galaxy that emit lines, through an
+    ideal cube around the galaxy.
+
+    The cube has the same pixels as the maps of the galaxy. Its channels
+    are velocities (km/s) relative to the rest of the first line that
+    the galaxy names, if any (see _cube_axis). The range of the channels
+    comes from the maps of the galaxy: it covers all lines at all
+    velocities, and _SIGMAS times the velocity dispersion on each side.
+    There are at most _NCHANNELS channels, and their width is a round
+    number.
 
     Raises
     ------
     Invalid
-        If a value is not valid.
+        If a value of a parameter is not valid.
     """
     galaxy, moving, size = loaded.galaxy, loaded.moving, subject.size
     step = field_width(loaded.radius) / size
@@ -159,7 +166,8 @@ def evaluate_alone(
         rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
 
         def through(channels: dict[str, Any] | None) -> ObservationGroup:
-            # The galaxy through an ideal cube of some channels
+            # The galaxy with an ideal cube as its observation. The maps
+            # do not depend on the channels, which can then be None.
             return ObservationGroup(
                 [galaxy], observation_parser.load([
                     lines_cube_options(moving, size, step, rpix, channels)]),
@@ -194,9 +202,10 @@ def evaluate_alone(
 def _velocity_range(
         maps: Mapping[MapOf, np.ndarray]) -> tuple[float, float]:
     """
-    Return the velocities (km/s) that hold the light of the maps of a
-    galaxy (see component_maps): those of each component, each within
-    _SIGMAS times its dispersion; _NO_VELOCITIES if it has none.
+    Return the lowest and the highest velocity (km/s) of the light of a
+    galaxy, from the maps of its components (see component_maps). Each
+    velocity counts with _SIGMAS times its dispersion on each side.
+    Return _NO_VELOCITIES if the maps have no velocities.
     """
     lows, highs = [], []
     for (component, quantity), velocity in maps.items():
@@ -217,19 +226,26 @@ def _velocity_range(
 @dataclasses.dataclass(frozen=True)
 class _CubeAxis:
     """
-    How the velocities of a galaxy (its systemic velocity and its
-    motions, km/s) land on the spectral axis of a cube rendered of it
-    (see _cube_axis): at the velocity of the axis, in its convention, of
-    the Doppler factor shift D(v), shift the 1 + z of its lines at the
-    systemic velocity 0 (see LinePlacement).
+    The relation between the velocities of a galaxy and the spectral
+    axis of its cube (see _cube_axis). The velocities of the galaxy are
+    its systemic velocity and its motions. Light of the velocity v
+    appears at the Doppler factor shift D(v).
+
+    Attributes
+    ----------
+    convention : VelocityConvention
+        The convention of the velocities of the axis.
+    shift : float
+        The 1 + z of the lines at a systemic velocity of 0 (see
+        LinePlacement).
     """
     convention: VelocityConvention
     shift: float
 
     def on_channels(self, velocities: npt.ArrayLike) -> np.ndarray:
         """
-        Return the velocities of the axis (km/s) where the light of
-        velocities of the galaxy (km/s) lands.
+        Return the velocities on the axis (km/s) at which light of the
+        given velocities of the galaxy (km/s) appears.
         """
         return self.convention.velocity(
             self.shift * doppler(np.asarray(velocities, dtype=float)))
@@ -237,13 +253,16 @@ class _CubeAxis:
 
 def _cube_axis(redshift: float, components: list[Any]) -> _CubeAxis:
     """
-    Return how the velocities of a galaxy land on the spectral axis of
-    its cube (see lines_cube_options), as its lines are placed
-    (see LinePlacement and Lines.factors): at the 1 + z of its redshift,
-    in the convention of the rest of the first line named by the
-    components that emit lines (see VelocityConvention); without names,
-    one line at the rest of the axis whatever the redshift, on an axis
-    of relativistic velocities.
+    Return the relation between the velocities of a galaxy and the
+    spectral axis of its cube (see lines_cube_options). It is the same
+    as the placement of the lines by the library (see LinePlacement and
+    Lines.factors).
+
+    If the components name lines, the shift is the 1 + z of the
+    redshift, and the convention is that of the rest of the first line
+    (see VelocityConvention). If they name none, there is one line at
+    the rest of the axis. The redshift does not matter then, and the
+    velocities of the axis are relativistic.
     """
     rests = _line_rests(components)
     if not rests:
@@ -253,14 +272,15 @@ def _cube_axis(redshift: float, components: list[Any]) -> _CubeAxis:
 
 def _line_offsets(components: list[Any]) -> list[float]:
     """
-    Return the velocities (km/s) of the lines that components emit
-    relative to the first line named, in the convention of its rest
-    (see VelocityConvention): [0] if they name none.
+    Return the velocities (km/s) of the lines of components relative to
+    the first line, in the convention of the rest of the first line (see
+    VelocityConvention). Return [0] if the components name no lines.
     """
     rests = _line_rests(components)
     if not rests:
         return [0.0]
-    # The rests of lines are in vacuum, as their frequencies
+    # A rest is a frequency, or a wavelength in vacuum, which has a
+    # frequency without the refraction of air
     frequencies = [
         rest.to(astropy.units.Hz, astropy.units.spectral()).value
         for rest in rests]
@@ -268,9 +288,7 @@ def _line_offsets(components: list[Any]) -> list[float]:
 
 
 def _line_rests(components: list[Any]) -> list[astropy.units.Quantity]:
-    """
-    Return the rests of the lines that components emit, in their order.
-    """
+    """Return the rests of the lines that components name, in order."""
     return [
         line.rest() for component in components
         for line in component.light().lines().items() or ()]
@@ -278,7 +296,8 @@ def _line_rests(components: list[Any]) -> list[astropy.units.Quantity]:
 
 def _round_width(width: float) -> float:
     """
-    Return a round width at least the one given: 1, 2 or 5 times 10^n.
+    Return the smallest round width that is not below the given one. A
+    round width is 1, 2 or 5 times a power of 10.
     """
     power = 10 ** math.floor(math.log10(width))
     for lead in (1, 2, 5, 10):

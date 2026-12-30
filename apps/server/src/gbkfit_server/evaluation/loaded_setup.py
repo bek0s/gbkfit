@@ -1,8 +1,9 @@
 """
-A setup loaded without its parameters (see LoadedSetup), which is then
-evaluated with any: what is free, its limits, its ties and its priors
-change nothing of what was loaded. A worker keeps it for the next
-renders of the setup, or of the run (see load_setup and load_run).
+A setup that is loaded without its parameters (see LoadedSetup). It can
+be evaluated with any parameters, because the free parameters, limits,
+ties and priors do not change what was loaded. A worker keeps the loaded
+setup for the next renders of the setup or of the run (see load_setup
+and load_run).
 """
 
 import contextlib
@@ -60,7 +61,8 @@ class SetupParams:
     space : ParamSpace
         The parameters.
     files : FileStates
-        The files of the setup with them.
+        The files that the setup was read from, including the files of
+        the parameters.
     """
     space: ParamSpace
     files: FileStates
@@ -73,17 +75,17 @@ class LoadedSetup(EvaluatedModel):
     Parameters
     ----------
     source : SetupSource
-        What it is read from.
+        The source that the setup is read from.
 
     Attributes
     ----------
     group : ObservationGroup
-        Its galaxies and their observations.
+        The galaxies and the observations of the setup.
 
     Raises
     ------
     Invalid
-        If it has an error, the first of which it is.
+        If the setup has an error. Only the first one is given.
     """
 
     def __init__(self, source: SetupSource):
@@ -98,8 +100,8 @@ class LoadedSetup(EvaluatedModel):
         self._likelihoods = description.likelihoods
         self._folder = source.folder
         self._root = description.root or source.folder
-        # What its parameters are of, whose names they have, and those
-        # read last, with their section
+        # The sections with the names that the parameters can refer to,
+        # and the parameters that were read last, with their section
         self._named = {
             section: description.config[section]
             for section in ('galaxies', 'lenses', 'observations')
@@ -112,34 +114,34 @@ class LoadedSetup(EvaluatedModel):
         super().__init__(
             self._rest if source.content is not None
             else self._rest + FileStates.of(own, since))
-        # Made as they are first needed: the plan at the values of the
-        # parameters that its lenses need, and the objective for those
-        # that it solves
+        # The plan and the objective are made when they are first
+        # needed. The plan depends on the start values if there are
+        # lenses. The objective depends on the solved parameters.
         self._plan: Made[GroupPlan] | None = None
         self._reference: ParamValues | None = None
         self._objective: Made[Objective] | None = None
         self._solves: Mapping[str, Solve] | None = None
-        # Whether the last evaluation warned of something
+        # Whether the library gave a warning at the last evaluation
         self._has_warned = False
         # The data of each observation
         self._data: dict[int, Made[Items]] = {}
 
     def params(self, source: SetupSource) -> SetupParams:
         """
-        Return its parameters: those of a source that is the same but
-        for them.
+        Return the parameters of a source. Apart from its parameters,
+        the source must be the same as the one that was loaded.
 
         Raises
         ------
         ConfigError
-            If a piece cannot be put in place.
+            If a name of a piece cannot be replaced by its options.
         Invalid
-            If they have an error.
+            If the parameters have an error.
         """
         if source.content is None:
             return SetupParams(self._space[1], self.files)
         since = time.time_ns()
-        # Of the pieces, those of the parameters alone are read again
+        # Only the pieces of the parameters are read again
         config, sources = gbkfit.project.resolve(
             self._named | dict(params=source.content.get('params')),
             source.filename, source.project)
@@ -154,17 +156,17 @@ class LoadedSetup(EvaluatedModel):
             self, space: ParamSpace, driver: Driver, notes: list[str]
     ) -> SetupEvaluation:
         """
-        Evaluate it at the starts of its parameters, its solved values
-        solved there.
+        Evaluate the setup at the starts of its parameters. The solved
+        parameters are solved at these values.
 
         Parameters
         ----------
         space : ParamSpace
-            Its parameters (see params).
+            The parameters (see params).
         driver : Driver
-            What it is evaluated on, the same each time.
+            The driver, which must be the same at each call.
         notes : list of str
-            Where the warnings of the library go.
+            The list that the warnings of the library are added to.
         """
         _, objective = self._set_up(space, driver, notes)
 
@@ -183,13 +185,13 @@ class LoadedSetup(EvaluatedModel):
 
     @property
     def plan(self) -> GroupPlan:
-        """The plan of its group, once it is evaluated."""
+        """The plan of the group. The setup must be evaluated before."""
         assert self._plan is not None
         return self._plan.value
 
     @property
     def objective(self) -> Objective | None:
-        """Its objective, once it is evaluated; None without data."""
+        """The objective, after an evaluation; None without data."""
         return None if self._objective is None else self._objective.value
 
     def model(
@@ -197,17 +199,17 @@ class LoadedSetup(EvaluatedModel):
             notes: list[str]
     ) -> Items:
         """
-        Return the arrays of an observation: its model, and its data
-        with their errors and the residuals, if it has any.
+        Return the arrays of an observation: the model and, if the
+        observation has data, the data, their errors and the residuals.
 
         Parameters
         ----------
         observation_index : int
-            Its index.
+            The index of the observation.
         evaluation : SetupEvaluation
-            The last evaluation.
+            The last evaluation of the setup.
         notes : list of str
-            Where the warnings of the library go.
+            The list that the warnings of the library are added to.
         """
         with NotedWarnings(notes):
             items = self._items(
@@ -227,7 +229,7 @@ class LoadedSetup(EvaluatedModel):
     def _items(
             self, observation_index: int, outputs: Mapping[str, Output]
     ) -> Items:
-        """Return the arrays of an observation among some outputs."""
+        """Return the arrays of an observation, from the outputs."""
         return items_of(
             self.group.observations()[observation_index], outputs,
             self.group.observation_label(observation_index))
@@ -236,17 +238,21 @@ class LoadedSetup(EvaluatedModel):
             self, space: ParamSpace, driver: Driver, notes: list[str]
     ) -> tuple[GroupPlan, Objective | None]:
         """
-        Return its plan and its objective for some parameters, made
-        again if they change it; adding their warnings to the notes.
+        Return the plan and the objective for the parameters. Each is
+        made again only if the parameters change it. The warnings of the
+        library are added to the notes.
         """
         group, likelihoods = self.group, self._likelihoods
-        # The planes behind lenses are laid out at the starts
+        # The plan places the planes behind lenses at the starts of the
+        # parameters
         reference = space.reference() if group.lenses() else None
-        # A plan says some warnings once (e.g. that the channels cut a
-        # line): made again, it says those that still hold
+        # A plan gives some warnings only once, e.g. that the channels
+        # cut a line. It is made again after a warning, so that the next
+        # evaluation gives the warnings that still hold.
         if self._plan is None or self._has_warned \
                 or not _are_same(reference, self._reference):
-            # Without the old one: there may be no room for both
+            # The old plan is freed first, because there may be no
+            # memory for both
             self._plan = self._objective = None
             with paths_relative_to(self._root):
                 self._plan = Made.by(
@@ -270,13 +276,13 @@ class LoadedSetup(EvaluatedModel):
 
     def _read(self, section: Any, source: SetupSource) -> ParamSpace:
         """
-        Return the parameters of a section 'params', with its pieces in
-        place.
+        Return the parameters of a section `params`, which has the
+        options of the pieces in place of their names.
 
         Raises
         ------
         Invalid
-            If they have an error.
+            If the parameters have an error.
         """
         group, likelihoods = self.group, self._likelihoods
         space = None
@@ -290,7 +296,8 @@ class LoadedSetup(EvaluatedModel):
                                   check_solves(
                                       group, likelihoods, space.solves())):
             return space
-        # All of it is described, for the words of the first error
+        # Something is wrong. The whole setup is described in this case,
+        # so that the first error has its usual message.
         described = source.describe().params
         assert described is not None
         return described
@@ -299,9 +306,10 @@ class LoadedSetup(EvaluatedModel):
             self, config: Mapping[str, Any], sources: gbkfit.project.Sources
     ) -> tuple[set[str], set[str]]:
         """
-        Return the files of a configuration, those of its pieces and
-        those that it names: first without its parameters, and then
-        those of these alone.
+        Return the files of a configuration: the files of its pieces and
+        the files that it names. The first set has the files of all
+        sections except the parameters, and the second set has the files
+        that only the parameters need.
         """
         def absolute(files: list[str]) -> set[str]:
             return {os.path.join(self._folder, file) for file in files}
@@ -320,8 +328,9 @@ class LoadedSetup(EvaluatedModel):
 
 def setup_key(project: str, name: str, content: Options | None) -> str:
     """
-    Return the key of a setup (see RenderTask): of one that is
-    edited, whatever its parameters are, and what is of its fit alone.
+    Return the key of a setup (see RenderTask). The key of a setup in an
+    editor does not depend on the parameters, nor on the sections
+    OF_THE_FIT.
     """
     return key_of(
         'setup', project=project, name=name,
@@ -340,16 +349,27 @@ def load_setup(
         content: Options | None
 ) -> tuple[LoadedSetup, SetupParams]:
     """
-    Return a setup of a project, as it is saved, or as it is edited if
-    its content is given, loaded unless the worker keeps it; and its
-    parameters.
+    Return a setup of a project and its parameters. The setup is loaded
+    if the worker does not keep it.
+
+    Parameters
+    ----------
+    context : RenderContext
+        The context of the render.
+    project : str
+        The path of the project in the workspace.
+    name : str
+        The name of the setup.
+    content : Options or None
+        The options of the setup in an editor. None if the setup is read
+        as it is saved.
 
     Raises
     ------
     NotFound
-        If there is no such project, or no such setup saved.
+        If there is no such project, or no such saved setup.
     Invalid
-        If it has an error, the first of which it is.
+        If the setup has an error. Only the first one is given.
     """
     return _loaded(
         context, setup_key(project, name, content),
@@ -360,15 +380,15 @@ def load_run(
         context: RenderContext, run_id: str
 ) -> tuple[LoadedSetup, SetupParams]:
     """
-    Return the setup of a run at its best fit, loaded unless the worker
-    keeps it; and its parameters.
+    Return the setup of a run and its parameters at the best fit. The
+    setup is loaded if the worker does not keep it.
 
     Raises
     ------
     NotFound
         If there is no such run.
     Invalid
-        If it has no best fit yet, or an error.
+        If the run has no best fit, or if its setup has an error.
     """
     return _loaded(
         context, run_key(run_id),
@@ -378,14 +398,14 @@ def load_run(
 def _loaded(
         context: RenderContext, key: str, source: SetupSource
 ) -> tuple[LoadedSetup, SetupParams]:
-    """Return a setup of a source, and its parameters."""
+    """Return the setup of a source, and its parameters."""
     with input_errors():
         loaded = context.loaded(key, lambda: LoadedSetup(source))
         return loaded, loaded.params(source)
 
 
 def _are_same(one: ParamValues | None, other: ParamValues | None) -> bool:
-    """Check whether two sets of values of parameters are the same."""
+    """Return whether two sets of values of parameters are equal."""
     if one is None or other is None:
         return one is other
     return one.keys() == other.keys() and all(

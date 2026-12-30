@@ -1,4 +1,4 @@
-"""The warnings of the library during a render, as its notes."""
+"""The warnings that the library logs during a render."""
 
 import dataclasses
 import logging
@@ -16,8 +16,13 @@ __all__ = [
 
 class NotedWarnings(logging.Handler):
     """
-    Keep the warnings that the library logs in this thread while in it,
-    as notes (e.g. of an observation, as it is set up).
+    A context manager that collects the warnings of the library. It
+    takes only the warnings of its own thread.
+
+    Parameters
+    ----------
+    notes : list of str
+        The list that the warnings are added to.
     """
 
     def __init__(self, notes: list[str]):
@@ -26,7 +31,7 @@ class NotedWarnings(logging.Handler):
         self._thread = threading.get_ident()
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Note a warning, if it is of this thread."""
+        """Add a warning to the notes, if it is of this thread."""
         if record.thread == self._thread:
             self._notes.append(plain_message(record.getMessage()))
 
@@ -39,13 +44,22 @@ class NotedWarnings(logging.Handler):
 
 @dataclasses.dataclass(frozen=True)
 class Made[T]:
-    """Something made, with the warnings of the library then."""
+    """
+    The result of a function, with the warnings of the library.
+
+    Attributes
+    ----------
+    value
+        The result.
+    notes : list of str
+        The warnings that the library logged during the call.
+    """
     value: T
     notes: list[str]
 
     @classmethod
     def by(cls, make: Callable[[], T]) -> Made[T]:
-        """Return what a function makes."""
+        """Call a function, and return its result with the warnings."""
         notes: list[str] = []
         with NotedWarnings(notes):
             return cls(make(), notes)

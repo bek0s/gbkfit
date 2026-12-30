@@ -5067,18 +5067,19 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "E.g. 'spectra', 'moment1'."
+            "description": "The name of the item, e.g. 'spectra' or 'moment1'."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit",
-            "description": "That of all but `wresidual`, which has none."
+            "description": "The unit of all arrays except `wresidual`, which has none."
           },
           "axes": {
             "items": {
               "$ref": "#/components/schemas/AxisName"
             },
             "type": "array",
-            "title": "Axes"
+            "title": "Axes",
+            "description": "The axes of the arrays, in the order of `shape`."
           },
           "shape": {
             "items": {
@@ -5092,7 +5093,8 @@
               "$ref": "#/components/schemas/ArrayKind"
             },
             "type": "array",
-            "title": "Kinds"
+            "title": "Kinds",
+            "description": "The kinds of arrays that the item has."
           }
         },
         "type": "object",
@@ -5104,14 +5106,14 @@
           "kinds"
         ],
         "title": "EvaluatedItem",
-        "description": "The arrays of an item of data, all of one shape."
+        "description": "An item of an observation, e.g. a cube or a map. It has an array of\neach kind. All arrays have the same shape."
       },
       "Evaluation": {
         "properties": {
           "observation_type": {
             "type": "string",
             "title": "Observation Type",
-            "description": "E.g. 'pixel_spectra'."
+            "description": "The type of the observation, e.g. 'pixel_spectra'."
           },
           "items": {
             "items": {
@@ -5129,7 +5131,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: no pixels on the sky."
+            "description": "null if the observation has no pixels on the sky."
           },
           "slit_positions": {
             "anyOf": [
@@ -5144,7 +5146,7 @@
               }
             ],
             "title": "Slit Positions",
-            "description": "Along the slit, from its reference; arcsec, null: no slit."
+            "description": "The positions of the pixels along the slit, from the reference of\nthe slit, in arcsec. null if the observation has no slit."
           },
           "spectral_axis": {
             "anyOf": [
@@ -5155,7 +5157,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: no channels."
+            "description": "null if the observation has no channels with a velocity."
           },
           "central_channel": {
             "anyOf": [
@@ -5167,7 +5169,7 @@
               }
             ],
             "title": "Central Channel",
-            "description": "Of the light of the data; null: they have no cube with light."
+            "description": "The channel that has half of the light of the data on each side.\nnull if the data have no cube, or no light."
           },
           "psf": {
             "anyOf": [
@@ -5178,7 +5180,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: none, or one of no width."
+            "description": "null if the observation has no PSF, or if the PSF is a point or\nvaries along the spectral axis."
           },
           "lines": {
             "items": {
@@ -5186,11 +5188,11 @@
             },
             "type": "array",
             "title": "Lines",
-            "description": "Those in the cube, which its moments can be about."
+            "description": "The lines in the cube. A moment can be about any one of them."
           },
           "shift": {
             "$ref": "#/components/schemas/Point",
-            "description": "What the galaxy was moved by; arcsec."
+            "description": "How far the galaxy was moved on the sky, in arcsec."
           },
           "placement": {
             "anyOf": [
@@ -5201,7 +5203,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of the first galaxy; null: the observation sees none."
+            "description": "The placement of the first galaxy that the observation sees or, for\nthe light of a part, of the galaxy of the part. null if the\nobservation sees no galaxy."
           },
           "rotation": {
             "anyOf": [
@@ -5212,7 +5214,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: that galaxy has none, or is lensed."
+            "description": "The rotation of the same galaxy. null if the galaxy does not rotate\nor is lensed. Also null for a galaxy through an observation, and for\na part that is not the component that places the galaxy."
           },
           "statistics": {
             "anyOf": [
@@ -5223,7 +5225,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: no data, or data that no fit could compare with it (the\nproblems say why)."
+            "description": "null if there are no data, and for the light of a part. Also null if\nno fit could compare the model with the data. The problems then say\nwhy."
           },
           "parts": {
             "items": {
@@ -5231,7 +5233,7 @@
             },
             "type": "array",
             "title": "Parts",
-            "description": "Those of the model whose light can be seen alone."
+            "description": "The parts of the model whose light can be evaluated alone."
           },
           "problems": {
             "items": {
@@ -5239,7 +5241,7 @@
             },
             "type": "array",
             "title": "Problems",
-            "description": "The warnings of the library as it set the model up."
+            "description": "The warnings of the library about this model."
           },
           "dtype": {
             "type": "string",
@@ -5291,7 +5293,7 @@
           "views"
         ],
         "title": "Evaluation",
-        "description": "A model evaluated through an observation, with the views asked for."
+        "description": "A model evaluated through an observation, with the views that were\nasked for."
       },
       "EvaluationRequest": {
         "properties": {
@@ -5304,7 +5306,7 @@
             },
             "type": "array",
             "title": "Views",
-            "description": "Those to answer with it: e.g. those on the screen.",
+            "description": "The views to return with the evaluation.",
             "default": []
           }
         },
@@ -5328,7 +5330,7 @@
               }
             ],
             "title": "Reduced Chi2",
-            "description": "As a fit counts it; null: undefined."
+            "description": "The reduced chi-squared of all data, as a fit gives it. null if it\nis not defined."
           },
           "observations": {
             "items": {
@@ -5344,7 +5346,7 @@
           "observations"
         ],
         "title": "EvaluationStatistics",
-        "description": "How well a model fits its data, all and of each observation."
+        "description": "How well a model fits its data, in all and by observation."
       },
       "Evidence": {
         "properties": {
@@ -5986,7 +5988,7 @@
           "item"
         ],
         "title": "FitsRequest",
-        "description": "An array of an evaluation, as a FITS file."
+        "description": "A request for an array of an evaluation as a FITS file."
       },
       "FittedDataset": {
         "properties": {
@@ -8294,7 +8296,7 @@
               }
             ],
             "title": "Chi2 Per Point",
-            "description": "It counts no free parameter; null: no data."
+            "description": "The chi-squared divided by the number of data points. The free\nparameters are not taken into account. null if there are no data."
           }
         },
         "type": "object",
@@ -11510,7 +11512,7 @@
           "nsamples": {
             "type": "integer",
             "title": "Nsamples",
-            "description": "The samples that the bands are of; 0: there are no bands."
+            "description": "The number of samples that the bands were made from. 0 if there are\nno bands."
           }
         },
         "type": "object",
@@ -11522,7 +11524,7 @@
           "nsamples"
         ],
         "title": "SetupCurves",
-        "description": "The curves of a galaxy of a setup, at its starts, or at the best fit\nof a run, with their bands."
+        "description": "The curves of a galaxy of a setup at the starts of the parameters,\nor of a run at its best fit. Only the curves of a run have bands."
       },
       "SetupCurvesRequest": {
         "properties": {
@@ -11560,7 +11562,7 @@
           "setup"
         ],
         "title": "SetupCurvesRequest",
-        "description": "A setup, and which of its galaxies to draw the curves of."
+        "description": "A request for the curves of a galaxy of a setup."
       },
       "SetupDescription": {
         "properties": {
@@ -12768,7 +12770,7 @@
           "views"
         ],
         "title": "ViewsRequest",
-        "description": "Views to cut from a model or from data."
+        "description": "A request for views of a model or of data."
       },
       "WaitingRun": {
         "properties": {

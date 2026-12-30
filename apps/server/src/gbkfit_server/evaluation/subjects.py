@@ -1,6 +1,7 @@
 """
-The evaluation of a subject in a worker: all of it (see
-evaluation_task), or some views of it (see views_task).
+The tasks that evaluate a subject in a worker. The result is the whole
+evaluation (see evaluation_task), or only some views of it (see
+views_task).
 """
 
 import json
@@ -44,7 +45,7 @@ __all__ = [
 
 
 def evaluation_task(subject: Subject) -> RenderTask[EvaluatedCubes]:
-    """Return the task of evaluating a subject (see evaluate)."""
+    """Return the task that evaluates a subject (see evaluate)."""
     return RenderTask(
         title_of(subject), partial(evaluate, subject=subject),
         _model_key(subject))
@@ -54,9 +55,9 @@ def views_task(
         subject: Subject, views: tuple[AnyView, ...]
 ) -> RenderTask[EvaluatedViews]:
     """
-    Return the task of evaluating a subject (see evaluate) and of
-    cutting views of it there, each masked by the subject itself, if at
-    all.
+    Return the task that evaluates a subject (see evaluate) and cuts
+    views of it in the worker. A view can be masked only by the subject
+    itself, because the worker has no other cubes.
     """
     return RenderTask(
         title_of(subject),
@@ -65,7 +66,7 @@ def views_task(
 
 
 def title_of(subject: Subject) -> str:
-    """Return what people call a subject that is evaluated."""
+    """Return the title of a subject, for people."""
     match subject:
         case GalaxyAlone(view=view):
             return f"{subject.full_title}, cube {view}"
@@ -81,16 +82,17 @@ def title_of(subject: Subject) -> str:
 
 def cubes_key(subject: Subject) -> str:
     """
-    Return the key of the cubes of a subject: all of it, but what it is
-    called.
+    Return the key of the cubes of a subject, which depends on all of
+    the subject except its title.
     """
     return subject.model_dump_json(exclude={'title'})
 
 
 def model_name(subject: Subject) -> str:
     """
-    Return the name of the model of a subject: by the names in it,
-    whatever its options and its values are now.
+    Return the name of the model of a subject. It depends on the names
+    in the subject, but not on options or values, so that it stays the
+    same while a model is edited.
     """
     fields = subject.model_dump(
         mode='json', exclude={'title', 'values', 'shift'})
@@ -119,10 +121,9 @@ def evaluate(context: RenderContext, subject: Subject) -> EvaluatedCubes:
     Raises
     ------
     NotFound
-        If what it names does not exist.
+        If the subject names something that does not exist.
     Invalid
-        If it cannot be evaluated: what it is of has an error, or a run
-        has no best fit yet.
+        If the subject has an error, or is a run without a best fit.
     """
     match subject:
         case GalaxyAlone():
@@ -147,12 +148,14 @@ def _last_of(
         evaluate_now: Callable[[], Evaluated]
 ) -> EvaluatedCubes:
     """
-    Return the last evaluation of a loaded model, evaluated now unless
-    it is of this subject.
+    Return the last evaluation of a loaded model. The model is evaluated
+    now if that evaluation is of another subject, or if its files have
+    changed.
     """
     key, last = cubes_key(subject), loaded.last
     if last is None or last.of != key or not last.files.are_current():
-        # Without the old one: there may be no room for both
+        # The old evaluation is freed first, because there may be no
+        # memory for both
         loaded.last = None
         with input_errors():
             loaded.last = last = EvaluatedCubes(key, evaluate_now())
@@ -162,7 +165,7 @@ def _last_of(
 def _evaluate_views(
         context: RenderContext, subject: Subject, views: tuple[AnyView, ...]
 ) -> EvaluatedViews:
-    """Evaluate a subject, and cut its views (see views_task)."""
+    """Evaluate a subject, and cut views of it (see views_task)."""
     cubes = evaluate(context, subject)
     return cubes.with_views(joined(
         cut(cubes, view, prefix=f'{place}/')

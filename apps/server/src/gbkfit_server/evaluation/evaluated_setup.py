@@ -1,7 +1,7 @@
 """
-A setup evaluated as a fit evaluates it (see evaluate_setup): the model
-of one of its observations at the starts of its parameters, with the
-data, the residuals and the statistics; or a run, at its best fit.
+The evaluation of a setup or of a run, in the same way as a fit
+evaluates it (see evaluate_setup). A setup is evaluated at the starts of
+its parameters, and a run at its best fit.
 """
 
 from gbkfit.observation import ObservationGroup
@@ -33,25 +33,27 @@ def evaluate_setup(
 ) -> Evaluated:
     """
     Evaluate a setup through one of its observations, at the starts of
-    its parameters: its model, and of an observation with data, the
-    data, their errors and the residuals.
+    its parameters. The result has the model and, if the observation has
+    data, the data, their errors, the residuals and the statistics.
 
-    Of a part of the model, evaluate its light alone, without data, at
-    the same values of the parameters (those solved are solved for the
-    whole model).
+    If a part is given, the result has only the light of this part,
+    without data. The values of the parameters are the same as for the
+    whole model. The solved parameters are also solved for the whole
+    model.
 
     Parameters
     ----------
     context : RenderContext
-        What it is evaluated with.
+        The context of the render.
     loaded : LoadedSetup
         The setup.
     params : SetupParams
-        Its parameters.
+        The parameters of the setup.
     observation_index : int
         The index of the observation.
     part : str or None
-        The name of the part (see scene.parts); None: all of the model.
+        The name of the part (see scene.parts); None for the whole
+        model.
 
     Raises
     ------
@@ -67,7 +69,8 @@ def evaluate_setup(
     parts = {p.name: p for p in parts_of(group, observation_index)}
     chosen = statistics = None
     if part is None:
-        # Of this evaluation, the last of its objective
+        # The statistics are those of the last evaluation, which is this
+        # one
         if loaded.objective is not None and evaluation.objective is not None:
             statistics = statistics_of(
                 group, loaded.objective, evaluation.objective,
@@ -86,7 +89,8 @@ def evaluate_setup(
                 evaluation.values).items()})
     placement, rotation, lines = None, None, ()
     if galaxies := group.seen_galaxies(observation_index):
-        # At its values as the observation sees them
+        # The observation can move the galaxy, so that the values are
+        # those that the observation sees
         galaxy_index = galaxies[0] if chosen is None else chosen.galaxy_index
         component_index = None if chosen is None else chosen.component_index
         galaxy = group.galaxies()[galaxy_index]
@@ -108,12 +112,12 @@ def evaluate_setup(
 
 def check_observation(group: ObservationGroup, index: int) -> None:
     """
-    Check that a setup has an observation of an index.
+    Check that a setup has an observation with the given index.
 
     Raises
     ------
     Invalid
-        If it has none.
+        If there is no such observation.
     """
     if not 0 <= index < group.nobservations():
         raise Invalid(f"the setup has no observation {index}")
@@ -121,8 +125,8 @@ def check_observation(group: ObservationGroup, index: int) -> None:
 
 def _is_lensed(group: ObservationGroup, index: int) -> bool:
     """
-    Return whether lenses bend the light of the galaxy of an index of a
-    group: its major axis is then no line on the sky.
+    Return whether lenses bend the light of a galaxy of a group. The
+    major axis of such a galaxy is not a straight line on the sky.
     """
     multiplane = group.multiplane()
     return multiplane is not None and any(

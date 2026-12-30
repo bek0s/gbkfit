@@ -1,7 +1,7 @@
 """
-The evaluations of models, and the views of these, of files of data and
-of datasets (see Evaluations): each is kept in memory for the next
-views of it.
+The evaluations of the server (see Evaluations). Models, files of data
+and datasets are looked at in views. Their cubes are kept in memory for
+the next views.
 """
 
 import asyncio
@@ -59,42 +59,42 @@ class EvaluationRequest(Model):
     """A model to evaluate through its observation."""
     of: Subject
     views: tuple[AnyView, ...] = ()
-    """Those to answer with it: e.g. those on the screen."""
+    """The views to return with the evaluation."""
 
 
 class FitsRequest(Model):
-    """An array of an evaluation, as a FITS file."""
+    """A request for an array of an evaluation as a FITS file."""
     of: Subject
     item: str
     kind: ArrayKind = 'model'
 
 
-# What can be looked at: a subject or data, all in one union, as a
-# discriminator does not look into another
+# What can be looked at: a subject, or data. The subjects are repeated
+# here, because a discriminator does not work with a union in a union.
 type Source = Annotated[
     GalaxyAlone | GalaxyThrough | SetupModel | RunModel
     | DataFileSource | DatasetSource, Field(discriminator='kind')]
 
 
 class ViewsRequest(Model):
-    """Views to cut from a model or from data."""
+    """A request for views of a model or of data."""
     of: Source
     views: tuple[AnyView, ...] = Field(min_length=1)
 
 
 class Evaluations:
     """
-    The evaluations of the models of a workspace, and the views of what
-    is in it.
+    The evaluations of the models of a workspace, and the views of these
+    models and of the data in the workspace.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace.
     renders : Renderer
-        What evaluates.
+        The object that evaluates the models.
     nbytes : int
-        The most bytes that are kept in memory for views.
+        How many bytes of cubes are kept in memory at most.
     """
 
     def __init__(
@@ -108,24 +108,29 @@ class Evaluations:
             self, request: EvaluationRequest, gone: Gone
     ) -> tuple[Evaluation, dict[str, np.ndarray]]:
         """
-        Return an evaluation with views of it, and their arrays. They
-        are cut where it is evaluated: its cubes, which take far more,
-        come here only once they are looked at again (see views).
+        Return an evaluation with views of it, and the arrays of the
+        views.
+
+        The views are cut in the worker, and only they are sent to the
+        server, because the cubes are much larger. The cubes are sent
+        when the same subject is looked at again (see views), or when a
+        view is masked by another subject.
 
         Parameters
         ----------
         request : EvaluationRequest
-            What to evaluate, and its views.
+            The subject and the views.
         gone : Gone
-            What waits until the client goes away: the evaluation is
-            then cancelled, unless another waits for it.
+            A function that waits until the client goes away. The
+            evaluation is then cancelled, unless another client waits
+            for it.
 
         Raises
         ------
         ServiceError
-            If it cannot be evaluated (see subjects.evaluate).
+            If the subject cannot be evaluated (see subjects.evaluate).
         Cancelled
-            If it was cancelled.
+            If the evaluation was cancelled.
         """
         key = cubes_key(request.of)
         if self._store.has(key) or any(
@@ -146,22 +151,23 @@ class Evaluations:
             self, request: ViewsRequest, gone: Gone
     ) -> tuple[Views, dict[str, np.ndarray]]:
         """
-        Return views of a model, a file of data or a dataset, and their
-        arrays.
+        Return views of a model, a file of data or a dataset, and the
+        arrays of the views.
 
         Parameters
         ----------
         request : ViewsRequest
-            What to look at, and how.
+            The model or the data, and the views.
         gone : Gone
-            What waits until the client goes away.
+            A function that waits until the client goes away.
 
         Raises
         ------
         ServiceError
-            If it cannot be read or evaluated.
+            If the model cannot be evaluated, or the data cannot be
+            read.
         Cancelled
-            If its evaluation was cancelled.
+            If the evaluation was cancelled.
         """
         cubes = await self._cubes(request.of, gone)
         views, arrays = await self._cut(cubes, request.views, gone)
@@ -169,23 +175,23 @@ class Evaluations:
 
     async def fits(self, request: FitsRequest, gone: Gone) -> bytes:
         """
-        Return an array of an evaluation as a FITS file, as the
-        observation records it, with its world coordinates and what it
-        is of.
+        Return an array of an evaluation as a FITS file, with its world
+        coordinates and the title of the subject.
 
         Parameters
         ----------
         request : FitsRequest
-            The array.
+            The subject and the array.
         gone : Gone
-            What waits until the client goes away.
+            A function that waits until the client goes away.
 
         Raises
         ------
         ServiceError
-            If it cannot be evaluated, or has no such array in pixels.
+            If the subject cannot be evaluated, or if it has no such
+            array with pixels.
         Cancelled
-            If its evaluation was cancelled.
+            If the evaluation was cancelled.
         """
         cubes = await self._evaluated(request.of, gone)
         cube = cubes.items[cubes.item_name(request.item)].get(request.kind)
@@ -196,13 +202,13 @@ class Evaluations:
             _fits_of, cube, request.kind, title_of(request.of))
 
     def release(self, unused: float) -> None:
-        """Release what was not looked at for a time (s)."""
+        """Free the cubes that were not looked at for a time (s)."""
         self._store.release(unused)
 
     async def _cut(
             self, cubes: Cubes, requests: Sequence[AnyView], gone: Gone
     ) -> CutViews:
-        """Cut views from cubes, all at once."""
+        """Cut views from cubes, all at the same time."""
         async def one(place: int, request: AnyView) -> CutView:
             mask_of = _mask_of(request)
             masking = None if mask_of is None \
@@ -214,7 +220,7 @@ class Evaluations:
             one(place, request) for place, request in enumerate(requests))))
 
     async def _cubes(self, of: Source, gone: Gone) -> Cubes:
-        """Return the cubes of something to look at."""
+        """Return the cubes of a model or of data."""
         if not isinstance(of, (DataFileSource, DatasetSource)):
             return await self._evaluated(of, gone)
 
@@ -224,7 +230,7 @@ class Evaluations:
         return await self._store.get(of.model_dump_json(), read, gone)
 
     async def _evaluated(self, subject: Subject, gone: Gone) -> EvaluatedCubes:
-        """Return the cubes of a subject, evaluated unless kept."""
+        """Return the cubes of a subject, from memory if possible."""
         async def evaluate(gone: Gone) -> Cubes:
             return await self._renders.render(evaluation_task(subject), gone)
 
@@ -235,15 +241,15 @@ class Evaluations:
 
 
 def _mask_of(view: AnyView) -> Subject | None:
-    """Return the subject whose data mask a view, if it is another."""
+    """Return the subject whose data mask a view, if it is given."""
     return view.mask_of \
         if isinstance(view, (MomentsRequest, ProfilesRequest)) else None
 
 
 def _fits_of(cube: Cube, kind: ArrayKind, title: str) -> bytes:
     """
-    Return the FITS file of an array of an observation, whose card
-    GBKFOF says what it is of.
+    Return the FITS file of an array of an observation. The card GBKFOF
+    of the file has the title of the subject.
     """
     with tempfile.TemporaryDirectory() as directory:
         filename = os.path.join(directory, 'cube.fits')

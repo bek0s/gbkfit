@@ -19,8 +19,8 @@ __all__ = [
 
 def run_light_task(run_id: str, observation_index: int) -> RenderTask[Light]:
     """
-    Return the task of evaluating the light of a run at its best fit, as
-    one of its observations sees it.
+    Return the task that evaluates the light of a run at its best fit,
+    as one of its observations sees it.
     """
     return RenderTask(
         f"the light of {run_name_of(run_id)}", partial(
@@ -38,7 +38,7 @@ def _evaluate_light(
     NotFound
         If there is no such run.
     Invalid
-        If it has no best fit yet, or no such observation.
+        If the run has no best fit, or no such observation.
     """
     loaded, params = load_run(context, run_id)
     check_observation(loaded.group, observation_index)

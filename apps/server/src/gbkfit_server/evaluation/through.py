@@ -1,8 +1,8 @@
 """
-A galaxy evaluated through an observation of its project (see
-evaluate_through): its model on the grid of the observation, through its
-instrument, and the data that it is paired with, if any; and what of
-that a worker keeps for other values of its parameters (see
+The evaluation of a galaxy through an observation of its project (see
+evaluate_through). The model is on the grid of the observation, and goes
+through its instrument. The observation can be paired with data. A
+worker keeps the loaded pieces for other values of the parameters (see
 LoadedThrough).
 """
 
@@ -56,42 +56,45 @@ __all__ = [
 ]
 
 
-# The draws of the errors of a mock: few, as they are only asked for,
-# not shown
+# The number of draws for the errors of a mock. A few are enough,
+# because draw_mocks needs them but the errors are not shown.
 _MOCK_SAMPLES = 5
 
 
 class LoadedThrough(EvaluatedModel):
     """
-    A galaxy, an observation and its data, if it is paired with any
-    (they win, as in a setup: their sampling replaces that of the
-    observation), loaded for any values of the parameters.
+    A loaded galaxy, with an observation and its dataset, if any. It can
+    be evaluated at any values of the parameters. As in a setup, the
+    sampling of the dataset replaces that of the observation.
 
     Parameters
     ----------
     project : Project
-        Their project.
+        The project of the pieces.
     subject : GalaxyThrough
-        What they are, by name or by their options.
+        The pieces, by their names or by their options.
 
     Attributes
     ----------
     group : ObservationGroup
-        The galaxy with the observation, without the offsets that place
-        it among the others of a fit.
+        The galaxy with the observation. The offsets of the observation
+        are left out, because they are relative to the other
+        observations of a fit.
     galaxy : Galaxy
+        The galaxy.
     observation : Observation
+        The observation.
 
     Raises
     ------
     ConfigError
-        If a piece is not valid, or the observation cannot see the
+        If a piece is not valid, or if the observation cannot see the
         galaxy.
     """
 
     def __init__(self, project: Project, subject: GalaxyThrough):
-        # The dataset at the place of the observation, as a setup pairs
-        # them
+        # A setup pairs a dataset with the observation at the same
+        # position in its list
         config: dict[str, Any] = dict(
             galaxies=[subject.content], observations=[subject.observation])
         if subject.dataset is not None:
@@ -99,8 +102,8 @@ class LoadedThrough(EvaluatedModel):
         resolved = resolve_pieces(project, config)
         super().__init__(resolved.files)
         pieces = resolved.config
-        # Alone, its own frame places the galaxy: the library refuses
-        # offsets then
+        # The library refuses offsets if all observations of a galaxy
+        # have them, as is the case here with one observation
         alone = {
             option: value for option, value
             in pieces['observations'][0].items() if option != 'offsets'}
@@ -108,15 +111,17 @@ class LoadedThrough(EvaluatedModel):
             self._dataset = None if subject.dataset is None \
                 else dataset_parser.load(pieces['datasets'][0])
             seen, = observation_parser.load([alone], dataset=[self._dataset])
-            # Its warnings are of the galaxy seen so: those of the
-            # pieces alone are their own problems
+            # Only the warnings about the galaxy with the observation
+            # are kept. The warnings about each piece alone are shown as
+            # the problems of the piece.
             self._group = Made.by(lambda: ObservationGroup(
                 [galaxy_parser.load(pieces['galaxies'][0])], [seen]))
         self.group = self._group.value
         self.galaxy, = self.group.galaxies()
         self.observation, = self.group.observations()
-        # Made at the first evaluation, and the plan again after one
-        # that warned: it says some warnings once
+        # The plan, the objective and the data are made at the first
+        # evaluation. The plan is made again after a warning, because it
+        # gives some warnings only once.
         self._plan: Made[GroupPlan] | None = None
         self._objective: Made[Objective] | None = None
         self._has_warned = False
@@ -127,24 +132,27 @@ class LoadedThrough(EvaluatedModel):
             with_mock: bool, notes: list[str]
     ) -> Items:
         """
-        Return the arrays of its model and of its data, and of what
-        would be measured of the model once, with the noise of the
-        observation, if asked for and if it has one (the same draw each
-        time).
+        Return the arrays of the model and of the data and, if asked
+        for, of a mock. A mock is the model with the noise of the
+        observation, which is the same draw each time.
 
         Parameters
         ----------
         context : RenderContext
-            What it is evaluated with, on the same driver each time.
+            The context of the render. Its driver must be the same at
+            each call.
         values : dict
-            The values of its parameters.
+            The values of the parameters of the galaxy.
         with_mock : bool
-            Whether to draw that noise.
+            Whether to add a mock. It is left out if the observation has
+            no noise.
         notes : list of str
-            Where the warnings of the library go, those of loading too.
+            The list that the warnings of the library are added to,
+            including the warnings when the pieces were loaded.
         """
         if self._plan is None or self._has_warned:
-            # Without the old one: there may be no room for both
+            # The old plan is freed first, because there may be no
+            # memory for both
             self._plan = self._objective = None
             self._plan = Made.by(lambda: self.group.plan(context.driver))
         plan = self._plan.value
@@ -175,10 +183,12 @@ class LoadedThrough(EvaluatedModel):
             self, values: ParamValues, notes: list[str]
     ) -> EvaluationStatistics | None:
         """
-        Return the statistics of its model, once it is evaluated, as a
-        fit counts them that has nothing free; None without data, or
-        with data that no fit could compare with it, as the notes then
-        say.
+        Return the statistics of the model, as a fit without free
+        parameters gives them. The model must be evaluated before.
+
+        Return None if there are no data, or if no fit could compare the
+        model with the data. In the second case, the reason is added to
+        the notes.
         """
         if self._dataset is None:
             return None
@@ -198,7 +208,7 @@ class LoadedThrough(EvaluatedModel):
         except MISTAKES as e:
             notes.append(f"no statistics: {message_of(e)}")
             return None
-        # What its model warned of is said already
+        # The evaluation of the model gave some of the warnings already
         notes += [
             note for note in (*self._objective.notes, *evaluation.notes)
             if note not in notes]
@@ -207,7 +217,7 @@ class LoadedThrough(EvaluatedModel):
     def _mock(
             self, context: RenderContext, plan: GroupPlan, values: ParamValues
     ) -> Items:
-        """Return what would be measured once, if there is noise."""
+        """Return the arrays of a mock; none if there is no noise."""
         if self.observation.noise() is None:
             return {}
         context.tell('drawing its noise')
@@ -219,14 +229,14 @@ class LoadedThrough(EvaluatedModel):
             for item, drawn in mock.items()})
 
     def _items(self, outputs: Mapping[str, Output]) -> Items:
-        """Return the arrays of some outputs."""
+        """Return the arrays of outputs of the observation."""
         return items_of(self.observation, outputs)
 
 
 def through_key(subject: GalaxyThrough) -> str:
     """
-    Return the key of what a galaxy is seen through (see
-    RenderTask), whatever its values and its shift are.
+    Return the key of a galaxy with an observation (see RenderTask). It
+    does not depend on the values of the parameters, nor on the shift.
     """
     return key_of('through', **subject.model_dump(
         mode='json',
@@ -236,15 +246,15 @@ def through_key(subject: GalaxyThrough) -> str:
 def load_through(
         context: RenderContext, subject: GalaxyThrough) -> LoadedThrough:
     """
-    Return a galaxy with what it is seen through, loaded unless the
-    worker keeps them.
+    Return a galaxy with an observation. The pieces are loaded if the
+    worker does not keep them.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If a piece is not valid, or the observation cannot see the
+        If a piece is not valid, or if the observation cannot see the
         galaxy.
     """
     project = context.workspace.open_project(subject.project)
@@ -257,13 +267,13 @@ def evaluate_through(
         context: RenderContext, loaded: LoadedThrough, subject: GalaxyThrough
 ) -> Evaluated:
     """
-    Evaluate a galaxy through an observation: its model, the data, if it
-    is paired with any, and as it would be measured, if asked for.
+    Evaluate a galaxy through an observation. The result has the model,
+    the data, if there are any, and a mock, if it is asked for.
 
     Raises
     ------
     Invalid
-        If a value is not valid.
+        If a value of a parameter is not valid.
     """
     seen, galaxy = loaded.observation, loaded.galaxy
     notes: list[str] = []
@@ -274,7 +284,8 @@ def evaluate_through(
         values = _shifted(galaxy, values, shift)
         items = loaded.evaluate(context, values, subject.with_mock, notes)
         statistics = loaded.statistics(values, notes)
-    # They call an observation without a name by its position
+    # The library calls the observation by its position, because the
+    # observation has no name in the group
     if isinstance(subject.observation, str):
         notes = [note.replace(
             f"'{loaded.group.observation_label(0)}'",
@@ -289,8 +300,9 @@ def _shift_into(
         observation: Any, galaxy: Galaxy, values: ParamValues
 ) -> Point:
     """
-    Return what takes a galaxy to the middle of the field of an
-    observation (x, y; arcsec), if it is all out of it.
+    Return the shift (x, y; arcsec) that brings a galaxy to the middle
+    of the field of an observation. The shift is 0 if a part of the
+    galaxy is in the field already.
     """
     field = field_of(observation)
     if field is None:
@@ -308,10 +320,10 @@ def _shifted(
         galaxy: Galaxy, values: Mapping[str, Any], shift: Point
 ) -> dict[str, Any]:
     """
-    Return the values of the parameters of a galaxy moved on the sky by
-    a shift (x, y; arcsec): the centre of each of its components (of
-    every ring, of a vector) moved by it, once for a centre that several
-    share.
+    Return the values of the parameters of a galaxy after a shift on the
+    sky (x, y; arcsec). The shift is added to the centre of each
+    component, and of each ring if the centre is a vector. A centre that
+    several components share is moved once.
     """
     moved = dict(values)
     if shift == (0, 0):

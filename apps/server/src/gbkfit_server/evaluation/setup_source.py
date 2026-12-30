@@ -1,6 +1,6 @@
 """
-What a setup to evaluate is read from (see SetupSource): its file, the
-options of an editor in its place, or the best fit of a run.
+The source that a setup is read from (see SetupSource): the file of the
+setup, the options in an editor, or the best fit of a run.
 """
 
 import dataclasses
@@ -38,27 +38,28 @@ __all__ = [
 ]
 
 
-# The sections that a model does not need: one that is wrong (e.g. a
-# fitter without the limits it needs) hides nothing
+# The sections that a model does not need. They are left out, because an
+# error in them (e.g. a missing limit) should not hide the model.
 OF_THE_FIT = ('fitter', 'workers', 'bootstrap')
 
 
 @dataclasses.dataclass(frozen=True)
 class SetupSource:
     """
-    What a setup is read from.
+    The source that a setup is read from.
 
     Attributes
     ----------
     filename : str
-        Its file.
+        The path of the file.
     project : Project or None
-        The project that it is in.
+        The project of the setup. None if the file is in no project.
     content : Options or None
-        Its options in place of those of the file, without those of the
-        fit alone.
+        The options that are used in place of the file, without the
+        sections OF_THE_FIT. None if the file is used.
     files : FileStates
-        The files that say which one its file is.
+        The files that the choice of the file depends on, e.g. the
+        manifest of a run.
     """
     filename: str
     project: gbkfit.project.Project | None
@@ -71,15 +72,26 @@ class SetupSource:
             content: Options | None
     ) -> SetupSource:
         """
-        Return that of a setup of a project, as it is saved, or as it is
-        edited if its content is given.
+        Return the source of a setup of a project.
+
+        Parameters
+        ----------
+        workspace : Workspace
+            The workspace of the project.
+        project : str
+            The path of the project in the workspace.
+        name : str
+            The name of the setup.
+        content : Options or None
+            The options of the setup in an editor. None if the setup is
+            read as it is saved.
 
         Raises
         ------
         NotFound
-            If there is no such project, or no such setup saved.
+            If there is no such project, or no such saved setup.
         OtherFormat
-            If the project is of an older version.
+            If the project is of an older version of the format.
         """
         opened = workspace.open_current_project(project)
         if content is None:
@@ -93,19 +105,20 @@ class SetupSource:
     @classmethod
     def of_run(cls, workspace: Workspace, run_id: str) -> SetupSource:
         """
-        Return that of a run at the solution of its result, or, before
-        it has one, at the best point that its fitter tried.
+        Return the source of a run at its best fit. This is the solution
+        of its result. Before there is a result, it is the best point
+        that the fitter has tried.
 
         Raises
         ------
         NotFound
             If there is no such run.
         InUse
-            If it waits or runs, and has no best fit yet.
+            If the run waits or runs, and has no best fit yet.
         WrongState
-            If it ended without one.
+            If the run ended without a best fit.
         OtherFormat
-            If its project is of an older version.
+            If the project is of an older version of the format.
         """
         since = time.time_ns()
         record = workspace.open_run(run_id)
@@ -115,7 +128,7 @@ class SetupSource:
                 raise InUse(f"{run_name_of(run_id)} has no best fit yet")
             raise WrongState(f"{run_name_of(run_id)} has no best fit")
         filename = record.filename(record.product(kind))
-        # Its manifest says when it has a solution
+        # The manifest changes when the run gets a solution
         manifest = os.path.join(
             workspace.path(run_id), gbkfit.outputs.MANIFEST)
         return cls(
@@ -124,18 +137,18 @@ class SetupSource:
 
     @property
     def folder(self) -> str:
-        """That of its project, or else of its file."""
+        """The folder of the project, or of the file without one."""
         return os.path.dirname(self.filename) if self.project is None \
             else self.project.path
 
     def describe(self) -> gbkfit.setup.Description:
         """
-        Return its description (see gbkfit.setup.describe).
+        Return the description of the setup (see gbkfit.setup.describe).
 
         Raises
         ------
         Invalid
-            If it has an error, the first of which it is.
+            If the setup has an error. Only the first one is given.
         """
         description = gbkfit.setup.describe(self.filename, self._texts())
         for problem in description.problems:
@@ -146,10 +159,14 @@ class SetupSource:
 
     def _texts(self) -> Mapping[str, str] | None:
         """
-        Return the text to read in place of its file, if any: that of
-        its content, or that of a file of an older version of the format
-        (e.g. the best fit of an older run: a whole configuration, which
-        its project is migrated without) in the current one.
+        Return the text to read in place of the file, by the path of the
+        file. Return None if the file itself is read.
+
+        The text is the content, if it is given. Otherwise it is the
+        file brought to the current version of the format, if the file
+        is older. The best fit of an old run can be older than its
+        project, because runs are not changed when a project is
+        migrated.
         """
         if self.content is not None:
             return {self.filename: config_text(self.content)}
@@ -157,11 +174,12 @@ class SetupSource:
             text = Path(self.filename).read_text(encoding='utf-8')
             config = ruamel.yaml.YAML(typ='safe').load(text)
         except (OSError, ruamel.yaml.YAMLError):
-            # Its description says why
+            # The error is then found when the file is described
             return None
         if not isinstance(config, dict) \
                 or config.get('version') in (None, FORMAT_VERSION):
             return None
         gbkfit.migration.migrate(config)
-        # As plain values: the rules may give sequences of their own
+        # The migration can give sequences that are not lists.
+        # config_text writes them as lists.
         return {self.filename: config_text(config)}
