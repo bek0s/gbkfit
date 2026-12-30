@@ -1,12 +1,10 @@
-// The test galaxy of the picture of an observation: an ordinary galaxy of
-// the library (a thin disk of exponential light, arctan rotation and a
-// uniform dispersion, seen in a line, or in a band by an observation that
-// sees bands), which the Studio fills with a few numbers, its knobs: its
-// inclination, position angle, size (the scale length of its light) and
-// rotation speed. It is placed at the centre of the field of the
-// observation (as the library places positions, from the reference pixel
-// of its grid: see the server's /observations/sampling), and its systemic
-// velocity at the centre of its channels.
+// The test galaxy in the picture of an observation. It is a thin disk with exponential light, an
+// arctan rotation curve and a uniform dispersion. It shines in a line, or in a band if the
+// observation sees bands.
+//
+// The user can change four numbers: its inclination, position angle, size (the scale length of its
+// light) and rotation speed. The galaxy is at the centre of the field of the observation, and its
+// systemic velocity is at the centre of the channels (see the server's /observations/sampling).
 import { isObject, type Options } from '@/shared/lib/options';
 
 export interface TestKnobs {
@@ -16,21 +14,20 @@ export interface TestKnobs {
   rotation: number;
 }
 
-// The name of its disk, which names its parameters (e.g. disk_incl)
+// The name of the disk, with which the names of its parameters start, e.g. disk_incl
 const DISK = 'disk';
 
-// Its rings reach this many scale lengths, a ring each quarter of one;
-// its dispersion (km/s), and the turnover radius of its rotation, in
-// scale lengths
+// How far the rings reach (scale lengths) and how many rings there are in each scale length, the
+// dispersion (km/s), and the turnover radius of the rotation (scale lengths)
 const REACH = 4;
 const RINGS_PER_SIZE = 4;
 const DISPERSION = 10;
 const TURNOVER = 0.5;
 
-// The knobs of a test galaxy as the picture opens, for a field of a width
-// (arcsec): a twelfth of it as its size, round (its rings then reach a
-// third of the field from its centre), along a slit of a position angle, if
-// there is one (degrees)
+// The numbers that a picture starts with, for a field of a width (arcsec). The size is a twelfth of
+// the field, rounded, so that the rings reach a third of the field from the centre. If the
+// observation has a slit, the galaxy lies along it. `slit` is the position angle of the slit
+// (degrees).
 export function startKnobs(field: number | null, slit?: number): TestKnobs {
   return {
     inclination: 60,
@@ -40,7 +37,7 @@ export function startKnobs(field: number | null, slit?: number): TestKnobs {
   };
 }
 
-// The spans of the knobs, of a field of a width (arcsec)
+// The ranges of the four numbers, for a field of a width (arcsec)
 export function knobSpans(field: number | null): Record<keyof TestKnobs, [number, number]> {
   const width = field ?? 400;
   return {
@@ -51,9 +48,9 @@ export function knobSpans(field: number | null): Record<keyof TestKnobs, [number
   };
 }
 
-// The galaxy of the knobs: its options and the properties of its
-// parameters, at a centre (x, y; arcsec) and a systemic velocity (km/s);
-// seen in lines, or in the light of a continuum (see seesLines)
+// The options of the test galaxy and the values of its parameters. `centre` is its position
+// (arcsec) and `vsys` its systemic velocity (km/s). It shines in a line, or in a continuum if
+// `lines` is false (see seesLines).
 export function testGalaxy(
   knobs: TestKnobs,
   centre: [number, number],
@@ -90,9 +87,9 @@ export function testGalaxy(
   return { options, properties };
 }
 
-// Whether an observation of options sees its light in lines: as its tracer
-// says, or, by default, of channels (the velocities of stars are seen in
-// their continuum, by channels too)
+// Whether an observation sees the light of lines. Its tracer decides. Without a tracer every
+// observation with channels sees lines. Channels alone do not decide it, because the velocities of
+// stars are measured in their continuum.
 export function seesLines(options: Options): boolean {
   const { tracer } = options;
   const type = isObject(tracer) ? tracer.type : tracer;

@@ -1,4 +1,4 @@
-// The kinds of observations, as the library has them, and what each takes.
+// The types of observations in the library, and the options that each accepts.
 import {
   firstSentence,
   formsOfNode,
@@ -9,8 +9,7 @@ import {
   type Schema,
 } from '@/entities/library/schema';
 
-// The kinds of observations, in the order of the library: each its type,
-// title and what it is in a line (the first clause of its description)
+// The types of observations, in the order of the library. `line` describes a type in one line.
 export function kindsOf(defs: Defs | undefined): { type: string; title: string; line: string }[] {
   if (!defs) return [];
   const seen = new Set<string>();
@@ -24,8 +23,7 @@ export function kindsOf(defs: Defs | undefined): { type: string; title: string; 
   });
 }
 
-// What a kind is in a line: the first clause of its description (to its
-// first colon), else its first sentence
+// A description of a type in one line: the first sentence of its description, up to the first colon
 export function kindLine(description: unknown): string {
   if (typeof description !== 'string') return '';
   return firstSentence(description).split(':')[0].trim();
@@ -51,23 +49,21 @@ const DRAWN: Record<string, DrawnKind> = {
 // (e.g. visibilities)
 export const drawnKindOf = (type: unknown): DrawnKind | undefined => DRAWN[String(type)];
 
-// The forms that an option of a kind takes
+// The forms that an option of a type can have
 function formsOfOption(member: Schema | undefined, key: string, defs: Defs | undefined): Schema[] {
   const node = propertiesOf(member)[key];
   return node && defs ? formsOfNode(node, defs) : [];
 }
 
-// The parts of the instrument of a kind (e.g. an image: its primary beam
-// and its PSF): the options of the instrument it takes, as the library
-// declares them
+// The parts of the instrument that a type of observation has, e.g. the primary beam and the PSF of
+// an image
 export function instrumentParts(member: Schema | undefined, defs: Defs | undefined): string[] {
   const form = formsOfOption(member, 'instrument', defs).find((f) => f.properties);
   return form ? Object.keys(propertiesOf(form)) : [];
 }
 
-// The types of a family that an option of a member takes (e.g. the
-// tracers of a kind): those of the members it names, in order; null if it
-// takes the whole family
+// The types of a family that an option accepts, e.g. the tracers of a type of observation; null if
+// the option accepts the whole family
 export function familyTypesOf(
   member: Schema | undefined,
   key: string,

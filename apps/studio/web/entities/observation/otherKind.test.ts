@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { likeDataset, retypedObservation, withSampling } from './otherKind';
 
 test('another kind keeps the options it takes alike', () => {
-  // (the pixels of a cube and an image alike, a slit's one; the PSF of
-  // both instruments, not the LSF an image lacks; a tracer of lines, which
-  // both take, in their words of each)
+  // A cube, an image and a slit. The cube and the image have the same kind of size, a pair, and the
+  // slit has a single number. The instruments of the cube and the image both have a PSF, but the
+  // image has no LSF. All accept a tracer of lines, each with its own description of it.
   const pairs = { anyOf: [{ type: 'integer' }, { type: 'array', minItems: 2, maxItems: 2 }] };
   const part = { anyOf: [{ type: 'string' }, { type: 'null' }] };
   const tracer = (types: string[]) => ({
@@ -73,7 +73,7 @@ test('another kind keeps the options it takes alike', () => {
     size: 48,
     slit_width: 1,
   });
-  // (one without pixels, of its own, stays so)
+  // The cube has no size, so the slit gets none either
   expect(retypedObservation({ type: 'pixel_spectra' }, cube, slit, 'slit_spectra', defs)).toEqual({
     type: 'slit_spectra',
     slit_width: 1,
@@ -81,8 +81,8 @@ test('another kind keeps the options it takes alike', () => {
 });
 
 test('the sampling of a dataset replaces that of an observation, and nothing else', () => {
-  // (the channels and the flux floor of the cube of maps are its own; the
-  // regions of the data come with them in a fit)
+  // The channels and the flux floor belong to the cube that the maps are measured from, so they
+  // stay. The regions are removed, because the data give them in a fit.
   const maps = {
     type: 'pixel_moments',
     size: [48, 48],
@@ -143,8 +143,8 @@ test('an observation like a dataset has its kind, its sampling and its beam', ()
     spectral: channels,
     instrument: { psf, lsf: 'spectrograph' },
   });
-  // (the cube of maps: as wide as the velocities of the data, and none of
-  // the channels it had)
+  // The number of channels is not kept, so that the cube of the maps covers all velocities of the
+  // data
   expect(
     likeDataset(cube, { type: 'pixel_moments', sampling: { size: [6, 5] }, psf: null }, defs),
   ).toEqual({

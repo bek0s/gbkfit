@@ -1,4 +1,4 @@
-// An observation given another kind, or the kind and the sampling of a dataset.
+// Gives an observation another type, or the type and the sampling of a dataset.
 import { startOfMember } from '@/entities/library/newItems';
 import {
   formsOfNode,
@@ -13,11 +13,10 @@ import {
 import { isObject, objectAt, withKey, type Options } from '@/shared/lib/options';
 import { samplingKeys } from './sections';
 
-// An observation given the sampling of a dataset (see the server's
-// /observations/of-dataset): each option the data give, in place of its
-// own, or removed if they give it only in a fit (null: e.g. their
-// regions); its others stay (e.g. the channels of the cube that maps are
-// measured from)
+// Give an observation the sampling of a dataset (see the server's /observations/of-dataset). Each
+// option in `sampling` replaces that of the observation. null removes an option that the data only
+// give in a fit, e.g. their regions. All other options stay, e.g. the channels of the cube that
+// maps are measured from.
 export function withSampling(options: Options, sampling: Options): Options {
   return Object.entries(sampling).reduce(
     (next, [key, value]) => withKey(next, key, value ?? undefined),
@@ -25,10 +24,9 @@ export function withSampling(options: Options, sampling: Options): Options {
   );
 }
 
-// An observation like a dataset (what the data give one of their kind: see
-// the server's /observations/of-dataset): of their kind, on their
-// sampling, seen with their beam, if they have one; what else it has stays,
-// as its kind takes it
+// Make an observation match a dataset (see the server's /observations/of-dataset). It gets the type
+// and the sampling of the data, and their beam as its PSF if they have one. Its other options stay
+// if the type accepts them.
 export function likeDataset(
   options: Options,
   given: { type: string; sampling: Options; psf: Options | null },
@@ -43,9 +41,9 @@ export function likeDataset(
     : next;
 }
 
-// An observation given another kind, its sampling that which the kind
-// starts with. The channels of the cube that maps are measured from are
-// not given a number: they then cover the velocities of the data of a fit
+// Give an observation another type, with the sampling that a new observation of this type has. A
+// type that measures maps from a cube gets no number of channels, so that the channels cover all
+// velocities of the data in a fit.
 function unsampledAs(options: Options, type: string, defs: Defs | undefined): Options {
   const to = memberOf(defs, 'observation', type);
   const { spectral, ...start } = startOfMember(to);
@@ -65,11 +63,10 @@ function unsampledAs(options: Options, type: string, defs: Defs | undefined): Op
   };
 }
 
-// An observation given another kind (the member of each, from and to):
-// the options it has that the new kind takes alike are kept (see keptValue);
-// of those it has otherwise, or that its kind does not have, the new kind
-// has what it starts with (e.g. a slit one number of pixels, for the two of
-// an image); the others are dropped (e.g. for an image, the LSF of a cube)
+// Give an observation another type. `from` and `to` are the schemas of the two types. An option
+// stays if both types accept it in the same way (see keptValue). An option that differs gets the
+// value from the library's example, e.g. a slit has one number of pixels and an image has two. An
+// option that the new type does not have is removed, e.g. the LSF of a cube for an image.
 export function retypedObservation(
   options: Options,
   from: Schema | undefined,
@@ -91,11 +88,10 @@ export function retypedObservation(
   return { type, ...Object.fromEntries(begun), ...kept };
 }
 
-// A value of an option (of the schema node from) as one of the schema
-// node to takes it (undefined if it takes none of it): the value, if
-// the two are alike (but their words, see shape) or the option to takes
-// its type (e.g. a tracer of lines); of an object, its options that the
-// object of to takes alike (e.g. the parts of an instrument)
+// The value of an option for another type, or undefined if nothing of it can be kept. `from` and
+// `to` are the nodes of the option in the schemas of the two types. The value is kept if the two
+// nodes accept the same values, or if the new one accepts the value's type, e.g. a tracer of lines.
+// From a set of options, e.g. an instrument, the options are kept that both accept.
 function keptValue(value: unknown, from: Schema, to: Schema, defs: Defs): unknown {
   if (JSON.stringify(shape(from, defs)) === JSON.stringify(shape(to, defs))) return value;
   if (!isObject(value)) return undefined;
@@ -114,8 +110,8 @@ function keptValue(value: unknown, from: Schema, to: Schema, defs: Defs): unknow
   return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
-// What a schema node takes, without its words (titles, descriptions,
-// examples, defaults), its references resolved
+// What a node of the schema accepts, to compare two nodes. Titles, descriptions, examples and
+// defaults are left out, and references are followed.
 function shape(node: unknown, defs: Defs, depth = 0): unknown {
   if (Array.isArray(node)) return node.map((item) => shape(item, defs, depth));
   if (!isObject(node) || depth > 12) return node;
@@ -127,15 +123,15 @@ function shape(node: unknown, defs: Defs, depth = 0): unknown {
   );
 }
 
-// Whether a schema node takes a value of a type of a family: one of its
-// forms is of the type, or is a family with a member of it
+// Whether a node of the schema accepts a type of a family, either directly or as a member of a
+// family
 function takesType(node: Schema, type: string, defs: Defs): boolean {
   return formsOfNode(node, defs).some(
     (form) => typeOf(form) === type || membersOf(form, defs).some((m) => typeOf(m) === type),
   );
 }
 
-// The form of a schema node that is an object of options, if any
+// The form of a node that is a set of options without a type; undefined if there is none
 function objectForm(node: Schema, defs: Defs): Schema | undefined {
   return formsOfNode(node, defs).find((form) => form.properties && typeOf(form) === undefined);
 }

@@ -1,4 +1,4 @@
-// What the library says of an observation alone, without data, and of a noise.
+// The library's description of an observation without data, and of a noise.
 import { useQuery } from '@tanstack/react-query';
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame } from '@/shared/api/client';
@@ -12,7 +12,7 @@ export const observationDescriptionQuery = (observation: ObservationDraft | null
 export const useObservationDescription = (observation: ObservationDraft | null) =>
   useDescribed(observationDescriptionQuery(observation));
 
-/** Of an observation of data in regions (null: of none). */
+/** The regions of an observation of data in regions; nothing if the observation is null. */
 export const useRegions = (observation: ObservationDraft | null) =>
   useQuery({ ...draftQuery('/renders/regions', observation), select: regionMapOf });
 

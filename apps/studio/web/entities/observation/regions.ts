@@ -1,29 +1,27 @@
-// The regions of an observation of data in regions (fibres, apertures or
-// bins), as its picture shows them (see ObservationPicture): the region
-// of each pixel of a map of its field, what each region sees, on its
-// pixels, and the lines about them.
+// The regions of an observation of data in regions, e.g. fibres, apertures or bins, for its picture
+// (see ObservationPicture): the region of each pixel, the values of the regions as a map, and their
+// outlines.
 import type { SkyFrame } from '@/shared/lib/sky';
 
-// The region of a pixel that is in none
+// The region of a pixel that lies in no region
 export const NOWHERE = -1;
 
-// The region of each pixel of a map of the field of an observation (from 0;
-// NOWHERE: of none; x fastest), the pixels of this map, and how many regions
-// the observation has
+// The regions as a map of the field. `region` has the region of each pixel, counted from 0, or
+// NOWHERE. x is the fastest axis. `pixels` is the size of the map, and `count` is the number of
+// regions.
 export interface RegionMap {
   region: ArrayLike<number>;
   pixels: [nx: number, ny: number];
   count: number;
 }
 
-// The same, and how many times finer its pixels are than those of the
-// observation
+// A map of the regions whose pixels are `finer` times smaller than those of the observation
 export interface InRegions extends RegionMap {
   finer: number;
 }
 
-// The region of the pixel picked, or by default that in the middle of the
-// field, or the first
+// The region of the picked pixel. If no region is picked, it is the one in the middle of the field,
+// or else the first.
 export function regionOr(pixel: [number, number] | null, inRegions: InRegions): number {
   const [nx, ny] = inRegions.pixels;
   const picked = pixel ? regionAt(pixel, inRegions) : -1;
@@ -32,17 +30,18 @@ export function regionOr(pixel: [number, number] | null, inRegions: InRegions): 
     : Math.max(regionAt([Math.floor((nx - 1) / 2), Math.floor((ny - 1) / 2)], inRegions), 0);
 }
 
-// The region of a pixel of their map, and its name
+// The region of a pixel of the map
 function regionAt([x, y]: [number, number], { region, pixels: [nx, ny] }: InRegions): number {
   return x < nx && y < ny ? region[y * nx + x] : NOWHERE;
 }
 
+// The name of the region of a pixel; null if the pixel lies in no region
 export function regionName(pixel: [number, number], inRegions: InRegions): string | null {
   const region = regionAt(pixel, inRegions);
   return region < 0 ? null : `Region ${region + 1}`;
 }
 
-// The lines about them, or about one (see outlineOf)
+// The outlines of all regions, or of one (see outlineOf)
 export function regionLines(
   { region, pixels, finer }: InRegions,
   one: number | null,
@@ -53,9 +52,9 @@ export function regionLines(
 
 type RegionMaps = Record<'intensity' | 'velocity' | 'dispersion', Float32Array>;
 
-// The light of the spectra of regions (a row of them for each channel),
-// its mean velocity and its dispersion, over channels of velocities (km/s):
-// of each region, of its channels above its floor (none: all of them)
+// The intensity, the mean velocity and the dispersion of each region, from its spectrum. `spectra`
+// has a row of regions for each channel, and `velocities` are those of the channels (km/s). With
+// `floors` only the channels above the floor of the region count.
 export function momentsOfRegions(
   spectra: Float32Array,
   velocities: number[],
@@ -83,8 +82,8 @@ export function momentsOfRegions(
   return maps;
 }
 
-// The dispersion of the noise of each region: of its spectrum with noise
-// about that without
+// The dispersion of the noise of each region, from the difference between its spectra with and
+// without noise
 export function noiseOfRegions(
   noisy: Float32Array,
   model: Float32Array,
@@ -99,15 +98,15 @@ export function noiseOfRegions(
   });
 }
 
-// A value of each region, on the pixels of their map (NaN in none)
+// The values of the regions as a map. A pixel in no region is NaN.
 export function onPixels(values: Float32Array, region: ArrayLike<number>): Float32Array {
   return Float32Array.from(region, (one) => (one < 0 ? NaN : (values[one] ?? NaN)));
 }
 
-// The lines about the regions of a map nx pixels across, or about one of
-// them, as an SVG path: each corner of a pixel (0 to nx, 0 to ny) where a
-// picture has it (at); of regions that are not of whole pixels (isRound:
-// e.g. fibres), from the middle of a side to the middle of the next
+// The outlines of the regions of a map that is nx pixels wide, or of one region, as an SVG path.
+// `at` gives the place of a corner of a pixel in the picture. With `isRound` the outline goes from
+// the middle of one side to the middle of the next, for regions such as fibres that do not consist
+// of whole pixels.
 export function outlineOf(
   region: ArrayLike<number>,
   nx: number,
@@ -132,8 +131,8 @@ export function outlineOf(
     );
   for (let y = 0; y <= ny; y++) {
     for (let x = 0; x <= nx; x++) {
-      // (the pixels about a corner, and the sides between them that meet at
-      // it, each to its middle)
+      // The four pixels around the corner, and the middles of the sides between them where two
+      // regions meet
       const [lowerLeft, lowerRight, upperLeft, upperRight] = [
         regionAt(x - 1, y - 1),
         regionAt(x, y - 1),
@@ -152,8 +151,8 @@ export function outlineOf(
   return lines.join('');
 }
 
-// Where a corner of a pixel of a field of so many pixels is, on its picture
-// (from its centre, along its pixels; arcsec; see SkyPlane)
+// Gives the place of a corner of a pixel in the picture of a field: the distance from its centre,
+// along its pixels (arcsec; see SkyPlane)
 export function placeInPicture(
   [nx, ny]: number[],
   { step }: SkyFrame,
@@ -161,7 +160,7 @@ export function placeInPicture(
   return ([x, y]) => [(x - nx / 2) * Math.abs(step[0]), (y - ny / 2) * Math.abs(step[1])];
 }
 
-// The frame of pixels so many times finer
+// The frame of a map whose pixels are `finer` times smaller
 export function finerFrame({ step, rpix, rota }: SkyFrame, finer: number): SkyFrame {
   const at = (pixel: number) => (pixel + 0.5) * finer - 0.5;
   return { step: [step[0] / finer, step[1] / finer], rpix: [at(rpix[0]), at(rpix[1])], rota };

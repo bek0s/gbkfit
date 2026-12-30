@@ -1,7 +1,7 @@
 import type { Options } from '@/shared/lib/options';
 
-// The noise of mock data of its options in a few words: its kind, its
-// level and how it is correlated (e.g. 'Gaussian 0.01 · as the PSF')
+// The noise of mock data in a few words, from its options: the type, the level and the correlation,
+// e.g. 'Gaussian 0.01 · as the PSF'
 export function noiseOf(
   options: Options,
   titleOf: (family: string, type: unknown) => string,

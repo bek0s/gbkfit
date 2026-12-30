@@ -14,7 +14,7 @@ test('the positions along a slit are the middles of equal steps about its centre
 test('they are measured from the reference pixel, along the way of its position angle', () => {
   const north = slitSpectra(spectra, slit({ centre: [5, 10] }))!;
   expect(north.positions).toEqual([7, 9, 11, 13]);
-  // Of 90 degrees, towards the east, where x falls
+  // At 90 degrees the positions increase to the east, where x decreases
   const east = slitSpectra(spectra, slit({ centre: [5, 10], position_angle: 90 }))!;
   expect(east.positions[0]).toBeCloseTo(-8);
   expect(east.positions[3]).toBeCloseTo(-2);

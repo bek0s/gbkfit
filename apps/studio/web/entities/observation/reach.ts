@@ -1,7 +1,7 @@
 import type { Sampling } from '@/shared/api/contract';
 
-// How far the fields of observations reach from where the model measures positions, along
-// either axis of the sky or of their pixels (arcsec); null: none has one that is known
+// The largest distance (arcsec), along one of the axes, from the point where the model measures
+// positions to the edge of the fields of some observations. null if no field is known.
 export function reachOf(observations: Sampling[]): number | null {
   const reaches = observations.flatMap(({ field }) =>
     field === null

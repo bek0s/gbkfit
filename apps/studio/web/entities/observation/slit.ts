@@ -1,10 +1,10 @@
-// The slit of an observation in its picture (see ObservationPicture): the
-// way along it on the sky, the positions of its spectra, and its lines.
+// The slit of an observation, for its picture (see ObservationPicture): the direction of the slit
+// on the sky, its spectra and its outline.
 import type { Slit } from '@/shared/api/contract';
 import { directionOf } from '@/shared/lib/sky';
 
-// The spectra along a slit: a row of the positions (arcsec along it) for
-// each channel (km/s)
+// The spectra along a slit. `values` has a row of positions (arcsec along the slit) for each
+// channel (km/s).
 export interface SlitSpectra {
   values: Float32Array;
   positions: number[];
@@ -12,11 +12,12 @@ export interface SlitSpectra {
   unit: string;
 }
 
-// The way the positions along a slit increase, on the sky (x to the west, y
-// to the north)
+// The direction on the sky in which the positions along a slit increase, with x to the west and y
+// to the north
 const wayOf = ({ position_angle: angle }: Slit) => directionOf(angle, null);
 
-// The spectra along a slit, at their positions: from its reference pixel
+// The spectra along a slit with their positions, which are measured from the reference pixel of the
+// slit
 export function slitSpectra(
   spectra: Omit<SlitSpectra, 'positions'> | undefined,
   slit: Slit,
@@ -34,7 +35,7 @@ export function slitSpectra(
   };
 }
 
-// The lines of a slit, from its centre (see SkyPlane)
+// The outline of a slit as an SVG path, from its centre (see SkyPlane)
 export function slitOutline(slit: Slit): string {
   const [x, y] = wayOf(slit);
   const [a, b] = [slit.length / 2, slit.width / 2];

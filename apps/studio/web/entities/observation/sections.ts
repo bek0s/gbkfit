@@ -1,12 +1,10 @@
-// The sections of the sheet of an observation, by the options that each sets.
+// The sections of the sheet of an observation, and the options in each.
 import { propertiesOf, type Schema } from '@/entities/library/schema';
 
-// The options of an observation by the section of the sheet that sets them
-// (which section shows an option; every rule of them is the library's):
-// what it sees; its instrument and the noise of its mock data; how its
-// model is matched to the data a fit pairs it with; how accurately and
-// fast it is made; and its sampling (e.g. its pixels, its channels, its
-// regions, its UV coverage).
+// Which section of the sheet has which options. There are sections for what the observation sees,
+// for its instrument and the noise of its mock data, for how its model is matched to the data in a
+// fit, for the accuracy and speed of the model, and for its sampling. This is only about the order
+// on the screen. The rules for the options come from the library.
 export const MATCHING_KEYS = [
   'unit',
   'offsets',
@@ -24,8 +22,8 @@ export const ACCURACY_KEYS = [
   'dtype',
   'fft_dtype',
 ];
-// The options of the sampling that a kind of observation alone has (e.g.
-// the slit of a long slit), in sections of their own, by title
+// Sampling options that only some types of observation have, e.g. the slit of a long slit. They
+// have sections of their own.
 export const OWN_SECTIONS: { id: string; title: string; keys: string[] }[] = [
   { id: 'moments', title: 'Moments', keys: ['orders', 'method', 'flux_floor'] },
   { id: 'regions', title: 'Regions', keys: ['regions'] },
@@ -43,13 +41,13 @@ export const OWN_SECTIONS: { id: string; title: string; keys: string[] }[] = [
   },
 ];
 
-// The options of the sampling that place it on the sky (its reference
-// pixel and position there, its rotation), shown as asked
+// The options that place the sampling on the sky: the reference pixel, its position, and the
+// rotation. They are only shown when the user asks for them.
 export const PLACE_KEYS = ['rpix', 'rval', 'rota'];
 
-// The options of a spectral axis always shown (its channels: how many, how
-// wide, where, and the convention of their velocities); the others as
-// asked
+// The options of a spectral axis that are always shown: the number, the width and the position of
+// the channels, and the convention of the velocities. The others are only shown when the user asks
+// for them.
 export const CHANNEL_KEYS = ['size', 'step', 'rval', 'convention'];
 
 const SAMPLING = new Set([
@@ -69,11 +67,11 @@ const GROUPED = new Set([
   ...SAMPLING,
 ]);
 
-// The options of the sampling of a kind, also those in sections of their
-// own, in the order of its schema
+// The sampling options of a type, in the order of its schema, including those in sections of their
+// own
 export const samplingKeys = (member: Schema | undefined): string[] =>
   Object.keys(propertiesOf(member)).filter((key) => SAMPLING.has(key));
 
-// Those of a kind that no section has, e.g. one that the library took since
+// The options of a type that no section has, e.g. a new option of the library
 export const otherKeys = (member: Schema | undefined): string[] =>
   Object.keys(propertiesOf(member)).filter((key) => !GROUPED.has(key));
