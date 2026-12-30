@@ -1,4 +1,4 @@
-// The values of a map of a galaxy as a view of it draws them, and what their colours span.
+// The values of a map of a galaxy as a view draws them, and the range of their colours
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import { galaxyMapOf, type GalaxyPicture } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
@@ -8,22 +8,22 @@ import type { Scale } from '@/shared/map/scale';
 import type { ViewQuantity } from './content';
 import { lightOn } from './light';
 
-// What a map shows: a quantity, or, face-on, the speed in the plane
+// The quantity that a map shows. Face-on it can be the speed in the plane.
 export type ShownQuantity = ViewQuantity | 'speed';
 
 interface ShownMap {
-  // The light on its scale, anything else as it is, and the range of its colours
+  // The values to draw, with the light on its scale, and the range of the colours
   shown: Float32Array;
   range: [number, number];
-  // The values as they are, and those at the ends of the colour bar
+  // The unscaled values, and those at the ends of the colour bar
   values: Float32Array;
   bar: [number, number];
-  // Whether any is known
+  // Whether any pixel has a value
   any: boolean;
 }
 
-// The quantity of the server of each: of the speed, one of its two parts, which have the same
-// components
+// The quantity of the server for each quantity shown. The speed has two, vx and vy. One of them is
+// enough here, because both have the same components.
 const QUANTITY_OF: Record<ShownQuantity, GalaxyQuantity> = {
   light: 'surface_brightness',
   velocity: 'velocity',
@@ -31,8 +31,7 @@ const QUANTITY_OF: Record<ShownQuantity, GalaxyQuantity> = {
   speed: 'velocity_x',
 };
 
-// The map of a quantity of all the components of a galaxy, or of one: its motions where there
-// is light, its light on a scale
+// A map of all the components, or of one. The motions are shown only where there is light.
 export function shownMapOf(
   galaxy: GalaxyPicture,
   quantity: ShownQuantity,
@@ -63,8 +62,7 @@ export function shownMapOf(
   return { shown: values, range: bar, values, bar, any: true };
 }
 
-// The range of velocities as far on either side of the systemic velocity, or, without one, as
-// it is
+// The range of velocities, made symmetric about the systemic velocity if this is known
 function aboutSystemic([low, high]: [number, number], systemic: number | null): [number, number] {
   if (systemic === null) return [low, high];
   const half = Math.max(high - systemic, systemic - low);
@@ -74,8 +72,8 @@ function aboutSystemic([low, high]: [number, number], systemic: number | null): 
 const speedOf = (vx: Float32Array | undefined, vy: Float32Array | undefined) =>
   vx && vy && vx.map((x, i) => Math.hypot(x, vy[i]));
 
-// The light that the server weighs a quantity by: of the component, or of all those that have
-// the quantity (undefined: none has it)
+// The light that the server has weighed a quantity by: that of the component, or of all the
+// components that have the quantity. Undefined if no component has it.
 function lightOf(
   galaxy: GalaxyPicture,
   component: string | null,

@@ -2,13 +2,13 @@ import type { Param } from '@/entities/parameter/param';
 import { ParamLine } from '../ParamLine';
 import { useFolds } from './folds';
 
-// Parameters of the model, a row each
+// A row for each of some parameters
 export function ParamRows({
   params,
   limit,
 }: {
   params: Param[];
-  // The most that their lengths reach, e.g. those of the height of a trait
+  // The largest length that their sliders reach, e.g. the zmax of the height of a trait
   limit?: number;
 }) {
   const { values, toggleValues } = useFolds();

@@ -8,8 +8,8 @@ import { useGalaxySheet } from '../context';
 import { useShowItem } from './PartItem';
 import { wordOf } from './words';
 
-// What adds a part that a component does not have, e.g. '+ Add selection', and
-// unfolds it: of one type, at once; else a menu of its types
+// The button that adds a missing part to a component, e.g. '+ Add selection', and unfolds it. If
+// the part can have several types, the button opens a menu of them.
 export function AddPart({ part, path }: { part: PartInfo; path: Path }) {
   const { defs, set } = useGalaxySheet();
   const show = useShowItem();
@@ -30,7 +30,7 @@ export function AddPart({ part, path }: { part: PartInfo; path: Path }) {
   );
 }
 
-// What adds an item to a part, of one of its types
+// The button that adds an entry to a list, e.g. a trait, with a menu of the types
 export function AddTyped({
   part,
   title,

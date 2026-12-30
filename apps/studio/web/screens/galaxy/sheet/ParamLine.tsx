@@ -7,10 +7,10 @@ import { withKey } from '@/shared/lib/options';
 import { useGalaxySheet } from './context';
 import { ValuesRow } from './ValuesRow';
 
-// A parameter of a galaxy as a row of its sheet, in the model and in the list of
-// the parameters: several values, e.g. one per ring, as ValuesRow says, and else as
-// SettingRow does. Whether a fit frees it, and its limits then, are set in the fit;
-// those that its params piece gives are kept as its value changes.
+// The row of a parameter in the sheet of a galaxy, in the model and in the list of parameters. A
+// parameter with several values, e.g. one per ring, is a ValuesRow, any other a SettingRow. Whether
+// the parameter is free, and its limits, are set in the fit. If the file of the parameters already
+// has such settings, they stay when the value changes.
 export function ParamLine({
   param,
   limit = Infinity,
@@ -19,12 +19,12 @@ export function ParamLine({
   current,
 }: {
   param: Param;
-  // The most that its lengths reach, e.g. those of the height of a trait
+  // The largest length that the slider reaches, e.g. the zmax of the height of a trait
   limit?: number;
-  // Whether its values are open, if it has several
+  // Whether the values are unfolded, if there are several
   open: boolean;
   onOpen: () => void;
-  // Whether the keys of its list act on it
+  // Whether this is the row that the keys of the list act on
   current?: boolean;
 }) {
   const { draft, options, params, properties, ...sheet } = useGalaxySheet();

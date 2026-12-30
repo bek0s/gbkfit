@@ -1,14 +1,7 @@
-// The profiles of a galaxy along its radius, as one view draws them all
-// (see Views): the speeds of its components along each direction they
-// move in (the circular speeds of its mass under them, dashed), their
-// dispersion (along each direction, of one that is not isotropic), their
-// density (each relative to its peak, on a logarithmic axis: densities of
-// different units, e.g. of gas and of starlight, side by side), and their
-// orientation (their position angle and inclination). Each curve is in the
-// colour of its component, and its dash says its direction (the key gives
-// the two apart). The library gives them (see its GalaxyFunctions): of a
-// disk along its radius, of a cone from its apex, of a spheroid from its
-// axis.
+// The profiles of a galaxy along its radius: speeds, dispersions, densities or orientations. A
+// curve has the colour of its component, and its dash says the direction. The library gives the
+// curves (see its GalaxyFunctions). The radius runs along a disk, from the apex of a cone, or from
+// the axis of a spheroid.
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { circularSpeeds, curvesOf, drawnAs, motionsOf } from '@/entities/galaxy/curves';
 import type { GalaxyCurves, Curve as RadialCurve } from '@/shared/api/contract';
@@ -36,14 +29,14 @@ export function Profiles({
   drawn: GalaxyCurves;
   quantity: ProfileQuantity;
   options: Options;
-  // The colour of each component and of each part of the mass, by name,
-  // and the rings to mark
+  // The colours of the components and of the parts of the mass, by name, and the radii of the rings
+  // to mark
   colours: Map<string, string>;
   massColours: Map<string, string>;
   rings: number[] | null;
 }) {
   const components = componentsOf(options);
-  // (one component without a name: its curves are named after none)
+  // If the galaxy has a single component without a name, its curves have no name either
   const nameOf = ({ component }: RadialCurve) =>
     component ?? (components.length ? componentName(components[0], 0) : 'component');
   const colourOf = (curve: RadialCurve) => colours.get(nameOf(curve)) ?? 'fg2';
@@ -51,8 +44,8 @@ export function Profiles({
   const all = drawn.curves;
   let unit = 'km/s';
   if (quantity === 'speed' || quantity === 'dispersion') {
-    // (the circular speeds under the others: a component that the mass
-    // moves turns at them)
+    // The circular speeds are drawn first, so under the other curves. A component that the mass
+    // moves rotates at the circular speed, and its curve would otherwise be hidden.
     if (quantity === 'speed') {
       const { total, parts } = circularSpeeds(all);
       if (total)
@@ -84,7 +77,8 @@ export function Profiles({
       });
     }
   } else if (quantity === 'density') {
-    // (each relative to its peak)
+    // Densities can have different units, e.g. of gas and of starlight, so each is divided by its
+    // peak
     unit = 'relative to its peak';
     for (const curve of curvesOf(all, 'density')) {
       const peak = Math.max(0, ...curve.values.filter((v) => v !== null));
@@ -98,7 +92,7 @@ export function Profiles({
       });
     }
   } else {
-    // (the position angle, and the inclination dashed, of each component)
+    // The position angle is a solid line, the inclination a dashed one
     unit = '°';
     for (const curve of curvesOf(all, 'orientation')) {
       const incl = curve.direction === 'incl';

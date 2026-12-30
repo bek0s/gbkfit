@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { KeptZoom } from '@/shared/map/useZoom';
 import type { Orientation } from './content';
 
-// What the maps of the views show, one field for all: its width, as a fraction of the whole,
-// and its middle in the maps of each orientation, as fractions of the map
+// The field that all the maps show. Its width is a fraction of the whole map. Its middle is kept
+// for each orientation, also as fractions of the map.
 interface Field {
   side: number;
   middles: Partial<Record<Orientation, [number, number]>>;
@@ -11,8 +11,8 @@ interface Field {
 
 const MIDDLE = [0.5, 0.5];
 
-// The part shown of the maps of an orientation, at first the whole. A map that is zoomed
-// zooms them all, and moves those of its orientation.
+// Returns the zoom of the maps of an orientation. At first the whole map is shown. A zoom on one
+// map zooms all of them, and moves only those of the same orientation.
 export function useField(): (orientation: Orientation) => KeptZoom {
   const [field, setField] = useState<Field | null>(null);
   return (orientation) => {

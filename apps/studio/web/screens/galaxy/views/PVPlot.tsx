@@ -1,11 +1,8 @@
-// A position-velocity diagram of a galaxy (see the server's PVView): the
-// light of its cube along a slit through its centre, at each position
-// (arcsec along the slit, positive towards its position angle: its
-// receding side) and velocity, on the scale of the light of all the views,
-// in the colours of the colour map, its colour bar under it; over it, the
-// line of sight velocity of the rotation of its main component along its
-// major axis (vsys + v(R) sin i, of the sign of the side), if given. What
-// the pointer is over shows in the bar at the foot of the page.
+// A position-velocity diagram of a galaxy (see the server's PVView): the light of its cube along a
+// slit through its centre. Positions are in arcsec along the slit, positive on the receding side.
+// The colours have the same scale of the light as the other views. If the rotation of the main
+// component is given, its velocity on the line of sight along the major axis is drawn over the
+// diagram. The bar at the foot of the page shows the values under the pointer.
 import { useElementSize } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import type { PVDiagram } from '@/entities/evaluation/views';
@@ -49,8 +46,7 @@ export function PVPlot({
       ),
     [pv, scale],
   );
-  // The rows with the highest velocity at the top, and a pixel without light in the lowest
-  // colour
+  // The highest velocity is at the top. A pixel without light has the lowest colour.
   const isRising = pv.spectral[ny - 1] >= pv.spectral[0];
   const channelAt = (row: number) => (isRising ? row : ny - 1 - row);
   const drawn = useMemo(
@@ -64,8 +60,8 @@ export function PVPlot({
     [pv, light, nx, ny, isRising],
   );
 
-  // The values at the outer edges of the pixels, and the places of others between them, as
-  // fractions from the left and from the top
+  // The values at the outer edges of the pixels. `xOf` and `yOf` place a value between them, as a
+  // fraction from the left and from the top.
   const [pLow, pHigh] = edgesOf(pv.positions, step);
   const [vLow, vHigh] = edgesOf(pv.spectral).toSorted((a, b) => a - b);
   const xOf = (position: number) => (position - pLow) / (pHigh - pLow);

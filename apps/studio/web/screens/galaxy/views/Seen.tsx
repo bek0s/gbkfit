@@ -1,15 +1,12 @@
-// The galaxy as an observation of the project sees it ("Seen by", in the
-// viewer of the galaxy; see the server's GalaxyThrough): its model on the
-// grid of the observation, through its instrument, at the values of its
-// parameters as they are set (not as saved); its field moved to the galaxy,
-// if the galaxy is out of it; in the viewer of its kind of data: a cube (its
-// channels, its spectra, and the moments measured from it, as from data), or
-// maps (an image, or moment maps, measured as the observation measures them).
-// What the library notes as it sets them up shows over it. While the galaxy
-// changes, the viewer stays as it is looked at (its channel, its tab, what is
-// picked), and so does its last picture, dimmed, while the observation cannot
-// see the galaxy (e.g. a band of an image that none of its components emits
-// in): then why shows over it, or, without a picture, in its place.
+// The galaxy as an observation of the project records it (see the server's GalaxyThrough): the
+// model on the grid of the observation, through its instrument, at the current values of the
+// parameters. The viewer fits the kind of data: channels, spectra and moments of a cube, or maps.
+// The notes of the library are written above the viewer.
+//
+// If the galaxy is outside the field, the field is moved to it. If the observation cannot see the
+// galaxy, e.g. because no component emits in the band of an image, the last picture stays, dimmed,
+// and the reason is written over it. The viewer keeps its channel, its tab and its selection while
+// the galaxy changes.
 import { useState } from 'react';
 import { coloursOfItem, titleOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
@@ -55,8 +52,8 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
   const { params } = useGalaxyViews();
   const why = error && errorText(error, params);
   const problems = model?.problems ?? [];
-  // (a galaxy out of the channels too has no light in the field it is moved
-  // to: the library's note says it all)
+  // If the galaxy is also outside the channels, it has no light in the moved field. The library has
+  // a note for this case, so the note about the field is left out.
   const isMoved =
     model !== undefined && isShifted(model) && model.placement?.is_in_channels !== false;
   return (
@@ -77,7 +74,8 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
           className={styles.picture}
           stale={isStale}
         >
-          {/* (what is picked of it is of its pixels and its channels) */}
+          {/* A new shape starts a new viewer, because a selection belongs to the pixels and
+              channels of its shape */}
           <Shown key={model.items[0]?.shape.join()} model={model} />
         </Picture>
       ) : why ? (
@@ -94,8 +92,8 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
 
 const isShifted = ({ shift: [x, y] }: Evaluated) => x !== 0 || y !== 0;
 
-// The model as observed, in the viewer of its kind; its positions on the
-// sky those of the galaxy where it is, if it is moved into the field
+// The model in the viewer for its kind of data. If the field was moved to the galaxy, the
+// coordinates are still those of the galaxy on the sky.
 function Shown({ model }: { model: Evaluated }) {
   const [selection, setSelection] = useState<Region | null>(null);
   const [band, setBand] = useState<[number, number] | null>(null);

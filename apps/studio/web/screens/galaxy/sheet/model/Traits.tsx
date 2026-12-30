@@ -1,4 +1,4 @@
-// The traits of a component, e.g. its velocity, and the heights that go with them.
+// The traits of a component, e.g. its velocity, and the heights that belong to them
 import { withDirection, type PartInfo } from '@/entities/galaxy/parts';
 import {
   asHeights,
@@ -26,8 +26,8 @@ import { PartMemberRows, TypeRow } from './Member';
 import { PartItem, ItemPart, useShowItem } from './PartItem';
 import { itemsWords, keysOf } from './words';
 
-// A list of traits, an item: the rows of each, with the height paired with it, or
-// one that they share after them, and at their foot what adds one
+// A list of traits as an item. Each trait has its rows and those of its height. If the traits share
+// a height, its rows come last.
 export function Traits({ id, part, base }: { id: string; part: PartInfo; base: Path }) {
   const { defs, draft, options } = useGalaxySheet();
   const show = useShowItem();
@@ -46,7 +46,7 @@ export function Traits({ id, part, base }: { id: string; part: PartInfo; base: P
     const names = traits.map(({ name }) => String(name ?? ''));
     const trait = withDirection(startOf(defs, family, type, names), part);
     draft.edit(({ options }) => {
-      // One whose height must be given comes with it
+      // The height of the new trait, if every trait must have one
       const height = heights && !heights.nullable ? newHeight(defs, options, place, heights) : null;
       return { options: withTrait(options, place, trait, height) };
     });
@@ -89,7 +89,8 @@ export function Traits({ id, part, base }: { id: string; part: PartInfo; base: P
   );
 }
 
-// What gives heights to traits that have none, or has them share one
+// The button that adds heights to traits without any. If there are heights, it switches between one
+// for all and one for each.
 function HeightActions({ part, place }: { part: PartInfo; place: TraitPlace }) {
   const { defs, draft, options, set } = useGalaxySheet();
   const path = place.heights!;
@@ -123,11 +124,11 @@ function HeightActions({ part, place }: { part: PartInfo; place: TraitPlace }) {
   );
 }
 
-// Types that people know as the profile of a trait
+// Families whose types are commonly called profiles
 const isProfile = (family: string) => /^[rvdz]pt$/.test(family);
 
-// A trait, or what else a part has of a type, e.g. the light profile of a spheroid:
-// its type, and what removes it, its direction, and what its type takes
+// The rows of a trait, or of another part that has a type, e.g. the light profile of a spheroid:
+// the type, the direction, and the options and parameters of the type
 export function Trait({
   part,
   path,
@@ -156,8 +157,7 @@ export function Trait({
   );
 }
 
-// The direction of a trait, one of those that its component takes, each with its
-// mark
+// The direction of a trait. The menu has only the directions that the component supports.
 function DirectionRow({ part, path, taken }: { part: PartInfo; path: Path; taken: string[] }) {
   const { defs, options, set } = useGalaxySheet();
   const trait = getAt(options, path);
@@ -191,8 +191,8 @@ function DirectionRow({ part, path, taken }: { part: PartInfo; path: Path; taken
   );
 }
 
-// The height of a trait, or the one that they share: its type, or none, if it can
-// be, and what that takes
+// The rows of the height of a trait, or of the height that all traits share: the type, or none if a
+// height is not required, and the options of the type
 function Height({
   part,
   place,
@@ -201,7 +201,7 @@ function Height({
 }: {
   part: PartInfo;
   place: TraitPlace;
-  // Of the trait
+  // The position of the trait in the list
   index: number;
   title: string;
 }) {
@@ -226,7 +226,7 @@ function Height({
       <PartMemberRows
         family={part.family!}
         path={path}
-        // Apart from the name of its trait, over it
+        // The trait above has a name of its own, so this title says whose name it is
         titles={{ name: 'Height name' }}
         limit={typeof zmax === 'number' ? zmax : undefined}
         onChange={set}

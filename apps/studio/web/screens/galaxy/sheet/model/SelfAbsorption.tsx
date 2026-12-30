@@ -4,9 +4,9 @@ import { isObject, type Options, type Path } from '@/shared/lib/options';
 import { OnOffRow } from './PartSetting';
 import { Traits } from './Traits';
 
-// The self-absorption of a component of lines (see the library's LineOpacity): on or
-// off, and on, the coefficients of its lines, traits as those of its density are, for
-// the line without a name or for each that is named
+// The self-absorption of a component with lines (see the library's LineOpacity). If it is on, each
+// line has a coefficient, which is a trait with the same types as the density. Without named lines
+// there is one coefficient.
 export function SelfAbsorption({
   part,
   density,
@@ -14,7 +14,7 @@ export function SelfAbsorption({
   path,
 }: {
   part: PartInfo;
-  // The part of its density, whose types the coefficients take
+  // The density of the component. The coefficients have the same types.
   density: PartInfo | undefined;
   component: Options;
   path: Path;

@@ -1,11 +1,8 @@
-// The screen of a galaxy: its sheet, the model (the galaxy as a whole, its
-// components and its mass, see Model), beside its picture, the views (its
-// maps or its cube, and its curves, see Views). Its options and the
-// values of its parameters (the params piece of the same name) are edited
-// as one draft, with undo and redo, and saved together (see
-// useGalaxyDraft.ts).
+// The screen of a galaxy: the sheet of its model beside the picture of its views. The options of
+// the galaxy and the values of its parameters are one draft (see useGalaxyDraft). They are saved
+// together, and undone together.
 //
-// Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
+// Keys: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+S saves.
 import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
@@ -35,13 +32,12 @@ import { GalaxySheet } from './sheet/GalaxySheet';
 import { useGalaxyDraft } from './useGalaxyDraft';
 import { Views } from './views/Views';
 
-// The field of the view: this times the largest radius of the galaxy, as
-// the server renders it (its half-width, arcsec)
+// The server renders a galaxy in a field whose half-width is this times the largest radius
 const MARGIN = 1.15;
 
 export function GalaxyScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  // (what sees it, remembered for it; the observations of the project)
+  // The observation chosen under "Seen by". The browser remembers it for each galaxy.
   const [seenBy, setSeenBy] = useRemembered<string | null>(
     ofWorkspace(`seen-by:${project}/${name}`),
     null,
@@ -49,25 +45,23 @@ export function GalaxyScreen({ name }: { name: string }) {
   const observations = useProject(project).data?.names.observations ?? [];
   const draft = useGalaxyDraft(project, name);
   const head = usePieceHead(project, 'galaxies', name);
-  // The component shown alone in the views
+  // The component that the views show alone; null for all of them
   const [isolated, setIsolated] = useState<string | null>(null);
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
 
-  // (the picture is all of the state the library described last: see the
-  // draft)
+  // The picture shows the last state that the library has described, not the state of the sheet
   const { drawn } = draft;
   const drawnComponents = componentsOf(drawn?.options ?? {});
   const drawnParts = partsOf(drawn?.options ?? {});
-  // (a galaxy is something to show with components or mass: of mass alone,
-  // its curves, as a rotation curve is fitted)
+  // A galaxy with mass and no components still has curves to show, as in a fit of a rotation curve
   const something = (galaxy: Options) =>
     componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
   const drawnProperties = useMemo(
     () => (drawn ? forRender(drawn.properties, drawn.params) : {}),
     [drawn],
   );
-  // (what the picture shows; and the scales of its mass, at its values)
+  // The galaxy that the views draw
   const content =
     drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
   const pictured = useMemo<GalaxyToDraw | undefined>(
@@ -79,22 +73,20 @@ export function GalaxyScreen({ name }: { name: string }) {
   const names = components.map((c, i) => componentName(c, i));
   const open = useOpenParts('galaxy', name, names[0]);
 
-  // (the problems the library finds, of the options and of them at the
-  // values of the parameters, as people read them)
+  // The problems of the options, and those that appear only at the values of the parameters
   const settled = useSettled(drawn && drawnProperties, 300);
   const { problems: ofValues } = useGalaxyValuesDescription(
     drawn && settled ? { project, content: drawn.options, values: settled } : null,
   );
   const problems = useMemo(() => [...draft.problems, ...ofValues], [draft.problems, ofValues]);
 
-  // The field of the view (half its width, arcsec), for the reach of the
-  // sliders of lengths and positions
+  // The half-width of the field, in arcsec. The sliders of lengths and positions reach this far.
   const radii = components.flatMap((c) =>
     typeof c.rmax === 'number' ? [c.rmax] : ringRadii(c.rnodes).slice(-1),
   );
   const field = Math.max(...radii, 0) * MARGIN || 20;
 
-  // (the rings of the component unfolded last, marked on the profiles)
+  // The profiles mark the rings of the component that was unfolded last
   const last = open.keys.filter((key) => names.includes(key)).at(-1);
   const ringed = drawnComponents.find((c, i) => componentName(c, i) === last);
   const rings = ringed ? ringRadii(ringed.rnodes) : null;

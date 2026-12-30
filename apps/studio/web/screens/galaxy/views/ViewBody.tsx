@@ -18,7 +18,6 @@ import { FLAT } from './viewEntries';
 import { RenderMap } from './Viewer';
 import { VolumeView } from './VolumeView';
 
-// The body of a view: what it shows
 export function ViewBody({ params, api }: IDockviewPanelProps<{ view: Content }>) {
   const { seenBy } = useGalaxyViews();
   return (
@@ -35,7 +34,7 @@ function Drawn({ content }: { content: Content }) {
   const { galaxy, curves, rings } = views;
   const colours = coloursOf(views.components);
   const massColours = coloursOf(views.mass);
-  // Of a galaxy of mass alone there are curves only
+  // A galaxy that has mass and no components has only curves
   const ofLight = content.kind !== 'profiles' && content.kind !== 'mass';
   if (ofLight && componentsOf(galaxy.content).length === 0)
     return <Empty>No components, no light</Empty>;

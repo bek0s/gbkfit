@@ -1,6 +1,6 @@
 import styles from './ViewError.module.css';
 
-// Why there is no next picture of a view of a galaxy, at the foot of its last one
+// The reason why a view has no new picture, at the foot of its last picture
 export const ViewError = ({ message }: { message: string }) => (
   <p className={styles.error}>{message}</p>
 );

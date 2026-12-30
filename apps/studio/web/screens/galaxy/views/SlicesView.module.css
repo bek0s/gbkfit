@@ -9,8 +9,8 @@
     container: slices / size;
   }
 
-  /* Each is as wide as its map, a square over its colour bar and under its
-     name, so that they stand together in the middle */
+  /* A slice is as wide as its map: a square, with its name above and its colour bar below. The
+     slices together are centred. */
   .slices > * {
     flex: 1;
     min-width: 0;

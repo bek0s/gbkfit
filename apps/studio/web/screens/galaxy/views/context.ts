@@ -1,4 +1,4 @@
-// What the views of a galaxy share, given once by their picture.
+// What the views of a galaxy share. The picture gives it once.
 import { createContext, useContext } from 'react';
 import type { ColouredPart } from '@/entities/galaxy/colours';
 import type { GalaxyPicture, GalaxyToDraw } from '@/entities/galaxy/queries';
@@ -10,34 +10,36 @@ import type { KeptZoom } from '@/shared/map/useZoom';
 import type { Orientation } from './content';
 
 export interface ViewsScope {
-  // The last that the library could make, while the galaxy has a problem
+  // The galaxy to draw. If the current one has a problem, this is the last one that the library
+  // could make.
   galaxy: GalaxyToDraw;
-  // As its sheet has them
+  // The parameters of the sheet, for the titles in errors
   params: Param[];
-  // Its components and the parts of its mass, with their colours
+  // The components and the parts of the mass, with their colours
   components: ColouredPart[];
   mass: ColouredPart[];
-  // The component shown alone
+  // The name of the component shown alone; null for all of them
   isolated: string | null;
-  // What it can be seen by, and what sees it
+  // The observations of the project, and the one that the galaxy is seen by; null if none is chosen
   observations: string[];
   seenBy: string | null;
   kpcPerArcsec: number | null;
   rings: number[] | null;
-  // Whether a component dims the light of the others
+  // Whether a component is dust, which dims the light of the others
   isDusty: boolean;
-  // Whether it is all in a plane: seen edge-on, a line
+  // Whether no component has a height. Edge-on, such a galaxy would be a line.
   isFlat: boolean;
-  // Whether it is drawn in voxels, which cost far more than pixels
+  // Whether a component is rendered in voxels, which cost far more than pixels
   hasDepth: boolean;
   curves: LastAnswer<GalaxyCurves>;
-  // It as seen, small: the whole field of its maps, and which extra outputs its evaluation has
+  // A small map of the whole galaxy on the sky. It gives the full field and the list of extra
+  // outputs.
   whole: GalaxyPicture | undefined;
-  // The scale of its light
+  // The scale of the light
   scale: Scale;
-  // The part shown of the maps of an orientation
+  // The zoom of the maps of an orientation
   zoomOf: (orientation: Orientation) => KeptZoom;
-  // The preference that keeps the arrangement of the views
+  // The name of the preference that stores the arrangement
   layoutKey: string;
 }
 

@@ -1,5 +1,5 @@
-// An unfolded component: its geometry, its traits, its light and its physics, each
-// of items that fold and of rows, where it has any (see sectionsOf).
+// The content of an unfolded component, under four captions: geometry, traits, light and physics. A
+// caption without content is left out (see sectionsOf).
 import { Children, type ReactNode } from 'react';
 import { unmoved } from '@/entities/galaxy/moves';
 import type { PartInfo } from '@/entities/galaxy/parts';
@@ -46,14 +46,14 @@ export function ComponentBody({ component, path }: ComponentProps) {
   );
 }
 
-// A section under its caption, if it has anything
+// The content under one caption; nothing if there is no content
 function Section({
   title,
   adds,
   children,
 }: {
   title: string;
-  // At its foot, what adds to it
+  // The buttons at the foot that add parts
   adds?: ReactNode[];
   children: ReactNode;
 }) {
@@ -113,7 +113,8 @@ function Geometry({ component, path, has }: SectionProps<'geometry'>) {
   );
 }
 
-// A length of a component, with what it is in kpc under it, where that is known
+// The row of a length of a component. If the scale of the galaxy is known, the length in kpc is
+// written under it.
 function ExtentRow({ component, path, option }: ComponentProps & { option: string }) {
   const { defs, set, kpcPerArcsec } = useGalaxySheet();
   const value = component[option];
@@ -150,7 +151,7 @@ function Frame({ path, has }: { path: Path; has: Sections['geometry'] }) {
   );
 }
 
-// A part of the geometry of a type, e.g. the light profile of a spheroid
+// A part of the geometry that has a type, e.g. the light profile of a spheroid
 function Shape({ component, path, part }: ComponentProps & { part: PartInfo }) {
   const { defs, set } = useGalaxySheet();
   const own = [...path, part.option];
@@ -239,8 +240,7 @@ function Light({
   );
 }
 
-// The lines or the bands of a component, the ratios of their fluxes, and the unit of
-// its light
+// The lines or the bands of a component, the ratios of their fluxes, and the unit of the light
 function Emission({
   part,
   component,
@@ -343,7 +343,7 @@ function Motion({
   );
 }
 
-// The gas disks of the mass whose densities the pressure support of a disk takes
+// The gas disks of the mass whose densities the pressure support of a disk uses
 function FluidRow({ component, path }: ComponentProps) {
   const { defs, set } = useGalaxySheet();
   const own = [...path, 'fluid'];

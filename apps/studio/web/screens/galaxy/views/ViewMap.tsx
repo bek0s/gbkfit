@@ -4,16 +4,15 @@ import { SelectTools } from '@/shared/map/MapTools';
 import { PaneTools } from './paneTools';
 import styles from './ViewMap.module.css';
 
-// A map in the middle of a view, and the tools of what is selected on it in the
-// head of the view
+// A map in the middle of a view. The tools for its selection are in the head of the view.
 export const ViewMap = ({
   ref,
   isStale,
   ...map
 }: ComponentProps<typeof MapPanel> & {
-  // The element that it fills
+  // The element that the map fills
   ref?: Ref<HTMLDivElement>;
-  // Whether it is the last one drawn, before an error
+  // Whether the map is out of date, because no newer one could be made
   isStale?: boolean;
 }) => (
   <div className={styles.map} ref={ref} data-stale={isStale || undefined}>

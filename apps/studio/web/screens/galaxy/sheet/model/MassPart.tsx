@@ -22,8 +22,8 @@ import { BY_DEFAULT, massWords, optionsWords } from './words';
 
 const FAMILY = 'mass_component';
 
-// A part of the mass of a galaxy, a piece of its sheet: what it follows, its parts,
-// e.g. the profile of a halo, its parameters, and its other options
+// A part of the mass, as a section of the sheet: the component that it follows, its own parts, e.g.
+// the profile of a halo, its parameters, and its other options
 export function MassPart({ index, item }: { index: number; item: Options }) {
   const galaxy = useGalaxySheet();
   const { defs, draft, options, params, colours, masses, set } = galaxy;
@@ -43,7 +43,7 @@ export function MassPart({ index, item }: { index: number; item: Options }) {
     (option) => !apart.includes(option),
   );
 
-  // What refers to it by its name is renamed with it, e.g. a halo that responds to it
+  // References to the part are renamed too, e.g. in a halo that responds to it
   const rename = (to: string) => {
     folds.rename(key, massKey(to));
     draft.edit(({ options }) => withPartNamed(options, defs, 'mass', index, to));
@@ -79,7 +79,7 @@ export function MassPart({ index, item }: { index: number; item: Options }) {
             {parts.map((part) => (
               <PartSetting key={part.option} part={part} path={[...path, part.option]} />
             ))}
-            {/* Those of its parts are under them */}
+            {/* The parameters of its own parts are shown under those parts */}
             <ParamRows
               params={own.filter(
                 ({ owner }) => !parts.some(({ option }) => startsWith(owner, [...path, option])),
@@ -111,8 +111,8 @@ export function MassPart({ index, item }: { index: number; item: Options }) {
 
 const isName = (value: unknown): value is string => typeof value === 'string';
 
-// The component that a part of the mass follows: one of its kind, or the one that it
-// follows now
+// The component that a part of the mass follows. The menu has the components of a fitting kind, and
+// the current one even if its kind does not fit.
 function FollowsRow({ item, index, option }: { item: Options; index: number; option: string }) {
   const { options, set } = useGalaxySheet();
   const components = componentsOf(options);

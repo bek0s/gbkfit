@@ -10,13 +10,13 @@ import { useFolds } from './folds';
 import { PartItems } from './PartItem';
 import { componentWords, typeWords } from './words';
 
-// The component that the views show alone, by its name (null: they show them all)
+// The name of the component that the views show alone; null if they show all of them
 export interface Isolation {
   isolated: string | null;
   onIsolate: (name: string | null) => void;
 }
 
-// A component of a galaxy, a piece of its sheet
+// A component of the galaxy, as a section of the sheet
 export function Component({
   index,
   component,
@@ -32,7 +32,7 @@ export function Component({
   const isOpen = folds.isOpen(name);
   const isAlone = isolated === name;
 
-  // What refers to it by its name is renamed with it, e.g. the mass that follows it
+  // References to the component are renamed too, e.g. in a mass that follows it
   const rename = (to: string) => {
     folds.rename(name, to);
     if (isAlone) onIsolate(to);

@@ -1,17 +1,17 @@
 import type { GalaxyVolume } from '@/entities/galaxy/queries';
 
-// The fractions of the light of the plane that that of the slices above it falls to
+// The slices above the plane are where the light has fallen to these fractions of that in the plane
 const FRACTIONS = [0.5, 0.1];
 
-// A slice of the light of a galaxy along its plane
+// A slice through the light of a galaxy, parallel to its plane
 interface Slice {
-  // Above the plane, arcsec
+  // The height above the plane, in arcsec
   height: number;
   values: Float32Array;
 }
 
-// The slices of a volume that show how its light falls off: its plane, then the first above it
-// with each fraction of its light, or the last
+// The slices to show: the plane, and for each fraction the first slice above it that is as faint,
+// or the last slice if none is
 export function slicesOf(volume: GalaxyVolume): Slice[] {
   const [nz, ny, nx] = volume.shape;
   const plane = Math.round(Math.min(Math.max(volume.plane, 0), nz - 1));

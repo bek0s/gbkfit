@@ -1,5 +1,5 @@
-// What of a galaxy is a member of a family, e.g. a trait, the profile of a halo or
-// the gravity: its type, its options and its parameters, a row each.
+// Rows for the options of a galaxy that have a type, e.g. a trait, the profile of a halo or the
+// gravity: a row for the type, one for each option of the type, and one for each parameter.
 import type { ReactNode } from 'react';
 import { unmoved } from '@/entities/galaxy/moves';
 import { retyped } from '@/entities/library/newItems';
@@ -13,8 +13,8 @@ import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';
 import { ParamRows } from './ParamRows';
 
-// Its type, a menu of those that it can be of. Another type keeps the options that
-// it has too, and starts the others as the library does.
+// The row of a type. A new type keeps the options that it shares with the old one. Its other
+// options start with the values of the library.
 export function TypeRow({
   family,
   types,
@@ -27,17 +27,17 @@ export function TypeRow({
   end,
 }: {
   family: string;
-  // Null: every type of the family
+  // The types to choose from; null for all types of the family
   types?: string[] | null;
   value: unknown;
   onChange: (value: Options | undefined) => void;
   title: string;
   about?: string;
-  // Of its menu
+  // The label of the menu; the title if not given
   label?: string;
-  // What it is while it is not given, if it need not be
+  // The entry of the menu that leaves the option out; not given if the option is required
   none?: string;
-  // At the end of the row, e.g. what removes it
+  // What stands at the end of the row, e.g. a button that removes the trait
   end?: ReactNode;
 }) {
   const { defs } = useGalaxySheet();
@@ -65,7 +65,7 @@ export function TypeRow({
   );
 }
 
-// What its type takes, the options first (nothing, while it is not given)
+// The rows of the options and then of the parameters of a type; nothing if no type is given
 export function PartMemberRows({
   family,
   path,
@@ -73,9 +73,9 @@ export function PartMemberRows({
   onChange,
   ...shown
 }: {
-  // The most that the lengths of its parameters reach
+  // The largest length that the sliders of the parameters reach
   limit?: number;
-  // If it is not set by its path alone
+  // Called with the new value. Without it, the value is set at its path.
   onChange?: (value: Options) => void;
 } & Pick<MemberProps, 'family' | 'path' | 'apart' | 'titles'>) {
   const { options, params, set } = useGalaxySheet();
@@ -95,7 +95,8 @@ export function PartMemberRows({
   );
 }
 
-// Options of a piece, or of the gravity, a row each: those of the keys given, or all
+// The rows of options of a component, of a part of the mass or of the gravity: only `keys`, or all
+// of them
 export function PartOptions({
   family,
   path,

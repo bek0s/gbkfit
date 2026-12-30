@@ -1,4 +1,4 @@
-// What a view of a galaxy can show, as the arrangement kept of the views says it.
+// The contents that a view of a galaxy can have. They are stored with the arrangement of the views.
 import type { ExtraOutput } from '@/shared/api/contract';
 import { PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 
@@ -6,7 +6,7 @@ export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type ViewQuantity = 'light' | 'velocity' | 'dispersion';
 
 export type Content =
-  // The galaxy through the observation chosen, as it records it
+  // The galaxy as the chosen observation records it
   | { kind: 'seen' }
   | { kind: 'map'; orientation: Orientation; quantity: ViewQuantity }
   | { kind: 'profiles'; quantity: ProfileQuantity }
@@ -16,7 +16,7 @@ export type Content =
   | { kind: 'pv'; axis: 'major' | 'minor' }
   | ExtraContent;
 
-// An extra output of the library's evaluation, of a component or of the whole
+// An extra output of an evaluation by the library, for a component or for the whole galaxy
 export interface ExtraContent {
   kind: 'extra';
   name: string;
@@ -29,8 +29,8 @@ export function extraContent({ name, ids, title }: ExtraOutput): ExtraContent {
   return { kind: 'extra', name, ids, title: of ? `${title} · ${of}` : title };
 }
 
-// What a view shows: while no observation is chosen, the galaxy itself on the sky in place of
-// what one sees of it
+// The content that a view shows now. If no observation is chosen, a view of the galaxy as observed
+// shows the galaxy itself on the sky.
 export function shownOf(content: Content, seenBy: string | null): Content {
   return content.kind === 'seen' && seenBy === null
     ? { kind: 'map', orientation: 'sky', quantity: 'velocity' }
@@ -58,7 +58,7 @@ export function viewTitleOf(content: Content): string {
   return TITLES[content.kind];
 }
 
-// What is said beside the title of a view, if anything
+// A short note beside the title of a view; empty if there is nothing to say
 export function noteOf(
   content: Content,
   { seenBy, isDusty }: { seenBy: string | null; isDusty: boolean },
@@ -85,8 +85,8 @@ const QUANTITIES: { value: ViewQuantity; label: string }[] = [
   { value: 'dispersion', label: 'Dispersion' },
 ];
 
-// What a view can show of the same without its menu, as the light, the velocity or the
-// dispersion of a map; none of what has one form
+// The forms of a content, e.g. the light, the velocity and the dispersion of a map. The head of the
+// view switches between them. Empty if the content has only one form.
 export function viewFormsOf(content: Content): { label: string; content: Content }[] {
   switch (content.kind) {
     case 'map':
@@ -109,7 +109,7 @@ export function viewFormsOf(content: Content): { label: string; content: Content
   }
 }
 
-// The entry of the menu that a content is of, whatever its form, as a key
+// The key of the menu entry for a content. All forms of a content have the same key.
 export function entryOf(content: Content): string {
   if (content.kind === 'map') return `map ${content.orientation}`;
   if (content.kind === 'extra') return `extra ${content.name} ${JSON.stringify(content.ids)}`;

@@ -11,7 +11,7 @@
     width: 160px;
   }
 
-  /* In the room left, so that it moves nothing as it comes */
+  /* The status has only the room that is left, so nothing moves when it appears */
   .status {
     flex: 1 1 0;
     min-width: 0;

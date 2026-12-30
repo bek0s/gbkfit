@@ -1,14 +1,11 @@
-// The parameters of a galaxy as one list, which the keyboard moves
-// through: each a row (see ParamLine), in sections by what owns it (a part of
-// a component, the mass, the galaxy). A search finds them by title or name,
-// and filters keep those changed since the save, tied, or with a value per
-// ring.
+// The parameters of a galaxy as one list, in sections by their owner: a part of a component, a part
+// of the mass, or the galaxy. A search finds parameters by title or name. Filters show only those
+// that have changed since the save, are tied, or have a value per ring.
 //
-// Keys, the list focused: Up and Down move; a digit (or a minus) starts
-// typing the value, Enter sets it; T types in the box, e.g. an expression
-// that ties it; Enter opens the values of one per ring (and closes them),
-// or types in the box of another; Escape closes them, or leaves what is
-// being typed; / finds.
+// Keys, while the list has the focus: Up and Down move. A digit or a minus begins a new value, and
+// Enter sets it. T writes in the box, e.g. an expression. Enter unfolds or folds several values, or
+// writes in the box of a single value. Escape folds the values, or leaves the box. / goes to the
+// search.
 import { useMemo, useState } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { partsOfType } from '@/entities/galaxy/parts';
@@ -36,17 +33,17 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'ring', label: 'Per ring' },
 ];
 
-// The parameters of an owner, a section of the list
+// A section of the list: the parameters of one owner
 interface OwnerSection {
   key: string;
   title: string;
-  // (none: of no component)
+  // The colour of the component; absent for any other owner
   colour?: string;
   params: Param[];
 }
 
-// The section of a parameter: its component and the part of it (its frame,
-// for those of the component itself), a part of the mass, or the galaxy
+// The section that a parameter belongs to. The parameters that belong to a component itself, not to
+// one of its parts, are its frame.
 function ownerSectionOf(
   param: Param,
   options: Options,
@@ -69,7 +66,7 @@ function ownerSectionOf(
     : { key: `m${index}`, title: `Mass, ${mass}` };
 }
 
-// The part of the mass that a parameter is of, by name (null: of none)
+// The name of the part of the mass that owns a parameter; null if the owner is no part of the mass
 function massOf({ owner: [section, index] }: Param, options: Options): string | null {
   return section === 'mass' ? String(getAt(options, ['mass', index, 'name'])) : null;
 }
@@ -99,7 +96,7 @@ export function Params() {
   const isFound = searchOf(query);
   const found = params.filter((p) => isFound(`${p.title ?? ''} ${p.name}`));
   const shown = found.filter((p) => matches(p, filter));
-  // (in the order of their first parameters, each with all of its own)
+  // The sections are in the order of their first parameters
   const byKey = new Map<string, OwnerSection>();
   for (const p of shown) {
     const of = ownerSectionOf(p, options, colours.components, titleOf);
@@ -123,7 +120,8 @@ export function Params() {
     else typeIn();
   });
 
-  // (the part of the mass whose last parameter shown is one, by name)
+  // The part of the mass whose scales follow this parameter; null if the parameter is not the last
+  // shown of such a part
   const massAfter = (p: Param, inPiece: Param[]) =>
     inPiece.at(-1) === p ? massOf(p, options) : null;
 

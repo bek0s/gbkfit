@@ -1,19 +1,20 @@
-// How the light of a galaxy is drawn, on every view of it: from none to
-// its peak, on a scale (see Scale): linear, or, for its faint parts, its
-// square root, or its logarithm, over DECADES below its peak.
+// The colours of the light of a galaxy, the same in all its views. They run from no light to the
+// peak, on a linear, a square root or a logarithmic scale. The last two show faint parts better.
 import type { Scale } from '@/shared/map/scale';
 
+// The logarithmic scale covers this many decades below the peak
 const DECADES = 4;
 
-// The scales, as a menu offers them
+// The scales, for a menu
 export const LIGHT_SCALES: { value: Scale; label: string }[] = [
   { value: 'linear', label: 'Linear' },
   { value: 'sqrt', label: 'Square root' },
   { value: 'log', label: 'Logarithmic' },
 ];
 
-// A light of a peak on a scale: a value on it (none of no light), the range
-// of its colours there, and the values at the ends of its colour bar
+// How a light with this peak is drawn. `on` puts a value on the scale (NaN if there is no light),
+// `range` is the range of the colours on the scale, and `bar` has the values at the ends of the
+// colour bar.
 export function lightOn(
   scale: Scale,
   peak: number,

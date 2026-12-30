@@ -1,6 +1,6 @@
-// A view of a galaxy of what the server answers (see useLastAnswer): its last
-// picture, which stays, dimmed, while there is no next one or it is late, why over
-// it; before any, a wait, or why there is none.
+// A view that shows an answer of the server. The last picture stays, dimmed, while a new answer is
+// late or if it has failed, and an error is written over it. Before the first picture there is a
+// sign that it is on its way, or the error.
 import type { ReactNode } from 'react';
 import { errorText } from '@/entities/parameter/errorText';
 import type { LastAnswer } from '@/shared/lib/useLast';

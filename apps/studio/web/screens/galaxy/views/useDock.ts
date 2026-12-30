@@ -1,27 +1,28 @@
-// The dock of the views of a galaxy (see Dockview): each view is a pane that can be dragged
-// beside, under or into another, resized and maximised. Their arrangement is a preference of
-// the user, that of a narrow picture apart.
+// The dock with the views of a galaxy. A view is a pane that can be dragged beside, under or into
+// another, resized and maximised. The arrangement is a preference of the user, stored separately
+// for a narrow picture.
 import type { DockviewApi, DockviewReadyEvent } from 'dockview-react';
 import { useRef, useState } from 'react';
 import { preference, setPreference } from '@/shared/api/preferences';
 import { newId } from '@/shared/lib/ids';
 import { viewTitleOf, type Content } from './content';
 
-// How many views a preset has
+// The number of views of a preset
 export type Preset = '1' | '2' | '4';
 
-// How long an arrangement stands before it is kept, in ms: a drag changes it many times
+// How long an arrangement must stand before it is stored, in ms, because a drag changes it many
+// times
 const SETTLED_MS = 500;
 
 export interface Dock {
-  // The preference that keeps the arrangement
+  // The name of the preference that stores the arrangement
   layoutKey: string;
   count: number;
   onReady: (event: DockviewReadyEvent) => void;
   arrange: (preset: Preset) => void;
   add: (content: Content) => void;
-  // Shows the galaxy as observed: if no view does so yet, in the first of it on the sky, or
-  // in one more
+  // Shows the galaxy as observed. If no view does this yet, the first view of the galaxy on the sky
+  // changes to it, or a view is added.
   showObserved: () => void;
 }
 
@@ -74,7 +75,8 @@ export function keepLayout(api: DockviewApi, layoutKey: string) {
 
 const isLayout = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
-// The arrangement as it was kept; none if it cannot be read, as one of an older Dockview
+// Restores the stored arrangement. If it cannot be read, e.g. because an older Dockview wrote it,
+// the dock stays empty.
 function restore(api: DockviewApi, layoutKey: string) {
   const kept = preference<object | null>(layoutKey, isLayout, null);
   try {
@@ -84,8 +86,8 @@ function restore(api: DockviewApi, layoutKey: string) {
   }
 }
 
-// The views of a preset. One of a flat galaxy edge-on would be a line: its positions and
-// velocities along its major axis are in place of it.
+// The contents of a preset. A flat galaxy would be a line edge-on, so it gets a position-velocity
+// diagram instead.
 function contentsOf(preset: Preset, isFlat: boolean): Content[] {
   const contents: Content[] = [
     { kind: 'seen' },
@@ -98,7 +100,7 @@ function contentsOf(preset: Preset, isFlat: boolean): Content[] {
   return contents.slice(0, Number(preset));
 }
 
-// In place of the views there are: one under the other in a narrow picture, else in rows of two
+// Replaces the views by new ones: one under the other in a narrow picture, otherwise in rows of two
 function arrangeAs(api: DockviewApi, contents: Content[], isNarrow: boolean) {
   api.clear();
   const ids: string[] = [];
@@ -112,7 +114,7 @@ function arrangeAs(api: DockviewApi, contents: Content[], isNarrow: boolean) {
   });
 }
 
-// Beside which view another goes, by its id
+// The position of a new view: beside or below another one, given by its id
 interface Place {
   of: string;
   side: 'right' | 'below';

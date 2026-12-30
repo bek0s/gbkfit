@@ -9,9 +9,9 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from '../context';
 import { PartMemberRows, TypeRow } from './Member';
 
-// A part of a piece that is one thing, e.g. the extinction law of a component of
-// dust: its type, or none, and what that takes; or, of options of its own, whether
-// it is there, and those
+// A part of a component with a single value, e.g. the extinction law of dust. If it has types,
+// there is a row for the type and rows for the options of the type. Otherwise there is an on-off
+// switch and rows for its options.
 export function PartSetting({ part, path }: { part: PartInfo; path: Path }) {
   const { family, title, option } = part;
   const { options, set } = useGalaxySheet();
@@ -53,7 +53,7 @@ function OwnSetting({ part, path }: { part: PartInfo; path: Path }) {
   );
 }
 
-// Whether a part of options of its own is there
+// The switch that adds or removes a part that has options and no type
 export function OnOffRow({ part, path }: { part: PartInfo; path: Path }) {
   const { defs, options, set } = useGalaxySheet();
   return (

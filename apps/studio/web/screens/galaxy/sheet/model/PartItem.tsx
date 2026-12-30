@@ -1,5 +1,5 @@
-// The items of a piece, e.g. the frame and the velocity of a component: each a line
-// that folds and unfolds its rows.
+// The items of a section of the model, e.g. the frame and the velocity of a component. An item is a
+// line that unfolds to rows.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Path } from '@/shared/lib/options';
 import { Chevron } from '@/shared/ui/icons/signs';
@@ -7,7 +7,7 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useFolds } from './folds';
 import styles from './PartItem.module.css';
 
-// The piece, and the keys of the items that it shows
+// The key of the section, and the keys of the items that it shows
 const PartContext = createContext<{ part: string; items: Set<string> } | null>(null);
 
 export function PartItems({ part, children }: { part: string; children: ReactNode }) {
@@ -21,17 +21,16 @@ function usePart() {
   return part;
 }
 
-// What opens an item of the piece, e.g. as something is added to it
+// Returns a function that unfolds an item of the section, e.g. after something was added to it
 export function useShowItem(): (item: string) => void {
   const { part } = usePart();
   const folds = useFolds();
   return (item) => folds.setItems(part, [item], true);
 }
 
-// An item, by its key: its title and what it has in a few words, and unfolded its
-// rows, and at their foot what adds to it. With Alt, its line folds or unfolds
-// every item of the piece. Its line is the home of the problems of its option, if
-// it has one, and of another that is shown in it, e.g. the heights of its traits.
+// An item: its title and a short summary, and unfolded its rows and the buttons that add to it. A
+// click with Alt folds or unfolds every item of the section. The line shows the problems of the
+// options at `path` and at `other`, e.g. of the traits and of their heights.
 export function PartItem({
   id,
   title,
@@ -46,13 +45,13 @@ export function PartItem({
 }: {
   id: string;
   title: string;
-  // What it is, and its keys in the configuration, in the tooltip of its title
+  // The tooltip of the title: a description, and the keys of the options in the configuration
   about?: string;
   keys?: string | null;
   path?: Path;
   other?: Path;
   summary: string;
-  // In the tooltip of its line, in place of its summary
+  // The text of the tooltip of the line; the summary if not given
   values?: string;
   add?: ReactNode;
   children: ReactNode;
@@ -99,13 +98,13 @@ export function PartItem({
   );
 }
 
-// What adds to what is over it, one beside the other
+// Buttons that add something, side by side
 export const Adds = ({ children }: { children: ReactNode }) => (
   <div className={styles.adds}>{children}</div>
 );
 
-// One of several in an item, e.g. a trait, apart from the next: what removes it is
-// in the margin of the sheet, seen while it is pointed at
+// One entry of an item with several, e.g. a trait, set apart from the next one. Its remove button
+// is in the margin of the sheet, and shows on hover.
 export const ItemPart = ({ children }: { children: ReactNode }) => (
   <div className={styles.part}>{children}</div>
 );

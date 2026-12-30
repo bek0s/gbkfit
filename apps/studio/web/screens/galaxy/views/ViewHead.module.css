@@ -37,7 +37,7 @@
     white-space: nowrap;
   }
 
-  /* The choices of its kind: side by side, or a menu in a narrow head */
+  /* The forms of the content: buttons side by side, or a menu if the head is narrow */
   .switches,
   .switchMenu {
     flex: none;
@@ -55,8 +55,8 @@
     }
   }
 
-  /* Its tools have a room of their own: they are seen while the view is
-     pointed at, or one of them is on */
+  /* The tools always take up their room. They are visible while the pointer is over the view, or
+     while one of them is on. */
   .tools {
     flex: none;
     display: inline-flex;

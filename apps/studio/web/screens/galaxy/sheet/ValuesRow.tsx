@@ -1,8 +1,7 @@
-// A parameter of several values (e.g. one per ring) as a row of the sheet
-// of a galaxy: a box that sets them all, and a small curve of them; opened,
-// their graph, whose points are dragged (or drawn across, as with a pen), a
-// box and a slider for all of them, and a table of them, each typed, or a
-// column of them pasted.
+// The row of a parameter with several values, e.g. one per ring. Its box sets all the values at
+// once, and a small curve shows them. Unfolded, there are also a graph whose points can be dragged,
+// or drawn with one stroke, a slider for all the values, and a table where a whole column can be
+// pasted.
 import { useElementSize } from '@mantine/hooks';
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Param } from '@/entities/parameter/param';
@@ -22,7 +21,7 @@ import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import styles from './ValuesRow.module.css';
 
-// (more values than this have no graph, nor points on their small curve)
+// With more values than this there is no graph, and the small curve has no points
 const MOST_POINTS = 64;
 
 export function ValuesRow({
@@ -39,14 +38,13 @@ export function ValuesRow({
   onText,
 }: {
   param: Param;
-  // (one for all, or one each; none: its default)
+  // One value for all, or one each; empty if the default holds
   values: number[];
   title: ReactNode;
   note?: ReactNode;
-  // The half-width of the field of the view (arcsec), for the reach of
-  // lengths and positions
+  // The half-width of the field in arcsec, for the reach of lengths and positions
   field: number;
-  // The radii of the rings of its component
+  // The radii of the rings of the component
   rings: number[] | null;
   current?: boolean;
   open: boolean;
@@ -58,8 +56,8 @@ export function ValuesRow({
     given.length ? given : [param.default ?? sliderReach(param, field).min],
     param.size,
   );
-  // (the graph and the slider reach as far as the values do, or as the
-  // slider of one value would)
+  // The graph and the slider reach as far as the slider of a single value would, and further if a
+  // value is beyond that
   const largest = values.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
   const { span, again } = useSpan(largest, () => naturalSpan(param, largest, field), param.name);
   const reach: [number, number] = [Math.min(span[0], ...values), Math.max(span[1], ...values)];
@@ -181,15 +179,14 @@ export function ValuesRow({
   );
 }
 
-// The place of each value along a curve of them, from 0 to 1: by the radii
-// of their rings, else evenly
+// Where each value is along a curve, from 0 to 1: at the radius of its ring, or evenly spaced
 function placesOf(values: number[], radii: number[] | null): number[] {
   const at = radii ?? values.map((_, i) => i);
   const span = at[at.length - 1] - at[0] || 1;
   return at.map((place) => (place - at[0]) / span);
 }
 
-// The values as a small curve, in the place of a slider
+// The values as a small curve, in place of a slider
 function SmallCurve({
   values,
   places: radii,
@@ -221,14 +218,13 @@ function SmallCurve({
   );
 }
 
-// The room of the numbers of a graph, under it and at its left (px), and
-// its height
+// The margins of the graph, which hold its numbers, and its height, in px
 const ROOM = { left: 40, right: 8, top: 8, bottom: 22 };
 const HEIGHT = 136;
 
-// The graph of the values (at the radii of their rings; else in their
-// order), over the values that it reaches: a point per value, dragged up
-// and down; a drag across draws them. Under it, the value pointed at.
+// The graph of the values against the radii of the rings, or against their order. A point is
+// dragged up and down, and a drag across the graph draws all the values that it passes. The value
+// under the pointer is written under the graph.
 function Graph({
   param,
   values,
@@ -250,8 +246,8 @@ function Graph({
   const [wide, tall] = [width - ROOM.left - ROOM.right, HEIGHT - ROOM.top - ROOM.bottom];
   const x = placesOf(values, radii).map((at) => ROOM.left + at * wide);
   const y = (v: number) => ROOM.top + ((high - v) / (high - low || 1)) * tall;
-  // (one that the parameter cannot take, e.g. an end that its range leaves
-  // out: the value stays)
+  // If the parameter cannot take the dragged value, e.g. an excluded end of its range, the old
+  // value stays
   const valueAt = (py: number, value: number) => {
     const at = Math.max(0, Math.min(1, (py - ROOM.top) / tall));
     const dragged = snap(high - at * (high - low), [low, high]);
@@ -279,8 +275,8 @@ function Graph({
     if (!draw) return;
     const next = [...draw.values];
     const v = valueAt(py, next[i]);
-    // (the values passed over since the last move: on the line from the
-    // last to this one)
+    // The pointer may have passed several values since its last move. They get values on the line
+    // between the two moves.
     const [from, before] = [draw.last, next[draw.last]];
     for (let j = Math.min(from, i); j <= Math.max(from, i); j++)
       next[j] = from === i ? v : before + ((v - before) * (j - from)) / (i - from);

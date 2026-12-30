@@ -9,8 +9,8 @@ import { useGalaxySheet } from '../context';
 import { TypeRow } from './Member';
 import { ParamRows } from './ParamRows';
 
-// The galaxy as a whole: its distance, with the length of an arcsec there in the
-// head, and its redshift; and the home of the problems of no other place
+// The section of the galaxy as a whole: its distance and its redshift. Problems that belong to no
+// other place are shown at its head.
 export function GalaxySection() {
   const { kpcPerArcsec } = useGalaxySheet();
   return (
@@ -50,7 +50,7 @@ function Distance() {
 function Redshift() {
   const { defs, options, set } = useGalaxySheet();
   const path = ['redshift'];
-  // Blueshifts too, above -1
+  // The redshift can be negative, down to -1
   const node = propertiesOf(defs.Galaxy).redshift;
   const numbers = ((node?.anyOf ?? [node]) as Schema[]).filter(({ type }) => type === 'number');
   return (

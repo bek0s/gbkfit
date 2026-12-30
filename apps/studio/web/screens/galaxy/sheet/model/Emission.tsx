@@ -1,5 +1,5 @@
-// What a component emits in, its lines or its bands: names in the place of a box,
-// each with what removes it, and what adds one.
+// The lines or the bands that a component emits in, shown as names. Each name can be removed, and a
+// button adds another.
 import { useState, type ReactNode } from 'react';
 import { lineList, lineName } from '@/entities/galaxy/components';
 import { useLines } from '@/entities/library/queries';
@@ -13,17 +13,17 @@ import { Chip } from '@/shared/ui/text/Chip';
 import styles from './Emission.module.css';
 
 interface EmissionProps {
-  // Names, or what is given of one by itself; a list, or one alone
+  // A single line or band, or a list. Each is a name or an object of options.
   value: unknown;
   onChange: (value: unknown) => void;
 }
 
-// A list as its option holds it: left out where it has none, and one alone
+// The list as the option stores it: absent if it is empty, and without the list if it has one entry
 const asGiven = (list: unknown[]) => (list.length < 2 ? list[0] : list);
 
-// The lines: by default one at the velocity of the spectral axis, whatever it is;
-// else lines of the catalogue, or of the configuration, which are kept as they are.
-// The density gives the flux of the first, and a ratio to it that of each other.
+// The lines of a component. Without any there is one line, at the velocity of the spectral axis. A
+// line comes from the catalogue, or is written out in the configuration and then kept as it is. The
+// density gives the flux of the first line, and ratios to it give the other fluxes.
 export function EmissionLines({ value, onChange }: EmissionProps) {
   const catalogue = (useLines().data ?? []).map(({ name, rest }) => ({
     name,
@@ -61,8 +61,8 @@ export function EmissionLines({ value, onChange }: EmissionProps) {
   );
 }
 
-// The bands of a continuum: every band by default; else those named, of the images
-// of the project, or by a name typed, one of the section bands of a setup
+// The bands of a continuum. Without any, the component emits in every band. A band is one of the
+// images of the project, or a name for a band that a setup defines.
 export function Bands({ project, value, onChange }: EmissionProps & { project: string }) {
   const [isNaming, setIsNaming] = useState(false);
   const bands = lineList(value);
@@ -95,7 +95,7 @@ export function Bands({ project, value, onChange }: EmissionProps & { project: s
         <Menu
           label="Add a band"
           width={260}
-          // The box of a name that it opens takes the focus
+          // The entry "Another…" opens a box for a name, and the box must keep the focus
           returnFocus={false}
           entries={[
             ...known.map((band) => ({
@@ -122,13 +122,13 @@ function Names({
   children,
 }: {
   names: string[];
-  // What it says while it has none
+  // The text shown while there are no names
   none: string;
   titleOf: (name: string, isFirst: boolean) => string;
-  // What each is, e.g. 'line'
+  // The word for an entry, e.g. 'line'
   what: string;
   onRemove: (i: number) => void;
-  // What adds one
+  // The button that adds an entry
   children: ReactNode;
 }) {
   return (

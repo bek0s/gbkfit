@@ -1,13 +1,11 @@
-// The marks of the directions of the speeds and the dispersions of the
-// traits of a galaxy (see the directions of the library's traits), drawn in
-// the colour of their text.
+// Small drawings of the directions that a velocity or a dispersion can have (see the traits of the
+// library). They have the colour of the text around them.
 import type { ReactNode } from 'react';
 import styles from './DirectionMark.module.css';
 
-// The marks of the directions, by name: around the centre (tan), away from
-// it in the plane (rad), up (ver), towards the observer (los), away from
-// the centre in space (out), away from the plane on both sides (away), and
-// every way (iso)
+// The drawings by direction: around the centre (tan), away from it in the plane (rad), up (ver),
+// towards the observer (los), away from the centre in space (out), away from the plane on both
+// sides (away), and in every direction (iso)
 const DIRECTIONS: Record<string, ReactNode> = {
   tan: (
     <>
@@ -38,7 +36,7 @@ const DIRECTIONS: Record<string, ReactNode> = {
   iso: <path d="M6 1.4v9.2M2 3.7l8 4.6M2 8.3l8-4.6" />,
 };
 
-// The mark of a direction (none of one it does not know)
+// The drawing of a direction; nothing if the direction has none
 export function DirectionMark({ direction }: { direction: string }) {
   const mark = DIRECTIONS[direction];
   if (!mark) return null;

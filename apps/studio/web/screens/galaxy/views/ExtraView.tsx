@@ -12,7 +12,7 @@ import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { ViewMap } from './ViewMap';
 
-// An extra output of the library: a map, or, of one with one axis, a curve
+// An extra output of the library: a map, or a curve if it has only one axis
 export function ExtraView({ of: { name, ids } }: { of: ExtraContent }) {
   const { galaxy } = useGalaxyViews();
   const output = useLastAnswer(useGalaxyExtra({ ...galaxy, name, ids, view: 'sky', size: 128 }));
@@ -25,7 +25,7 @@ export function ExtraView({ of: { name, ids } }: { of: ExtraContent }) {
   );
 }
 
-// Such an output has a value for each of its elements, as for each ring
+// The curve has a value for each element, e.g. for each ring
 const ELEMENTS = { name: 'element', unit: '' };
 
 function ExtraCurve({ extra: { output, values } }: { extra: GalaxyExtra }) {

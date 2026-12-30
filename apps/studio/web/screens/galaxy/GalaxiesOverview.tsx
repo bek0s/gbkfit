@@ -1,13 +1,6 @@
-// The galaxies of the project at a glance, the screen of the section
-// before any galaxy is opened: one row each (see PieceRow), with its
-// components (their kinds, in their colours of its screen; their names on
-// hover), the light they give (their light, as its screen says it),
-// its mass (its gravity and how many parts; the parts on hover), its
-// distance and redshift, how many parameters it has, and when its file
-// last changed; a sign after its name says the worst of its problems,
-// all of them on hover. What the library says of it (its parameters and
-// problems) is of the galaxy as saved. A click on the head of a column
-// sorts by it, as the page remembers.
+// The table of the galaxies of the project, shown before a galaxy is opened. A row is a galaxy as
+// it is saved (see PieceTable). The distance, the number of parameters and the sign of the problems
+// need the library's description of the galaxy.
 import { useMemo } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { distanceOf } from '@/entities/galaxy/distance';
@@ -84,9 +77,8 @@ export function GalaxiesOverview() {
   );
 }
 
-// The most components a row shows (the others counted, named on hover),
-// and the longest text of its light shown whole (characters): a galaxy of
-// many keeps the table in the window
+// A row shows this many components at most, and this many characters of the text of the light. The
+// rest is counted, or shown on hover, so the table stays within the window.
 const PARTS_SHOWN = 4;
 const LIGHT_CAP = 40;
 
@@ -101,7 +93,7 @@ function GalaxyRow({
 }: {
   project: string;
   defs: Defs | undefined;
-  // When its file last changed (ISO 8601; null: not known)
+  // When the file last changed, in ISO 8601; null if not known
   modified: string | null;
 } & TableRow) {
   const piece = usePiece(project, 'galaxies', name);
@@ -115,7 +107,7 @@ function GalaxyRow({
   const params = described.isCurrent ? described.data?.parameters : undefined;
   const problems = rowProblems(piece, described);
   const none = <NoValue reading={piece.isPending} />;
-  // (of what the library says: while it is to come; none if it failed)
+  // The placeholder of a value that the library's description gives
   const later = <NoValue reading={!piece.isError && !described.isError} />;
 
   const components = options ? componentsOf(options) : [];
@@ -132,7 +124,7 @@ function GalaxyRow({
   const distance = options && params ? distanceText(options, params, properties, defs) : null;
   const given = options && (options.redshift ?? 0);
   const redshift = typeof given === 'number' ? given : null;
-  // (what the row sorts by)
+  // The numbers and texts that the table sorts the rows by
   const time = timeOf(modified);
   const kindsText = kinds.join(', ') || null;
   const row = useMemo<RowValues>(
@@ -212,18 +204,16 @@ function GalaxyRow({
   );
 }
 
-// The light of the components, as the screen of a galaxy says it (e.g.
-// 'lines hi21', 'continuum', 'dust'; see roleText): each once (none: they
-// have none)
+// The light of the components, e.g. 'lines hi21, continuum'. Equal texts are given once. Null if
+// there are no components.
 function lightOf(types: ComponentTypes | undefined, components: Options[]): string | null {
   const texts = components.map((component) => roleText(types, component));
   return [...new Set(texts)].join(', ') || null;
 }
 
-// The distance of a galaxy, as the screen of a galaxy says it: the value
-// of its parameter of distance (and it in Mpc, what the column sorts by),
-// or the kind of its distance, if it has no such parameter (none: it has
-// no distance, its lengths are angles)
+// The distance as its column shows it: the value of the parameter of the distance, or, without such
+// a parameter, the type of the distance. `mpc` is what the column sorts by. Null if the galaxy has
+// no distance: its lengths are then angles.
 function distanceText(
   options: Options,
   params: Param[],

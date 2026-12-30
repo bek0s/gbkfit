@@ -2,12 +2,12 @@ import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { entryOf, extraContent, viewTitleOf, type Content } from './content';
 import type { ViewsScope } from './context';
 
-// Why a flat galaxy is not drawn edge-on
+// The reason why a flat galaxy is not drawn edge-on
 export const FLAT = 'Its disks are thin: edge-on, a line';
 
-// The menu of what a view shows: the galaxy through the observation chosen, the galaxy itself,
-// and the extra outputs of the library, as the server lists them. Current: what the view shows
-// now; null for a view to add.
+// The menu of the contents of a view: the galaxy through the chosen observation, the galaxy itself,
+// and the extra outputs that the server lists. `current` is what the view shows now; null for a new
+// view.
 export function viewEntries(
   current: Content | null,
   { seenBy, isFlat, whole }: ViewsScope,

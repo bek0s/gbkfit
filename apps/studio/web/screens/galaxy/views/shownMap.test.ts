@@ -3,7 +3,8 @@ import type { GalaxyPicture } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { shownMapOf } from './shownMap';
 
-// A galaxy of 2 by 2 pixels, by its maps: of a component (null: of all of them)
+// A galaxy of 2 by 2 pixels with the given maps; `component` is null for a map of all the
+// components
 const galaxyOf = (
   maps: [component: string | null, quantity: GalaxyQuantity, values: number[]][],
   systemic: number | null = null,
@@ -22,7 +23,7 @@ const galaxyOf = (
   })),
 });
 
-// A disk of gas, and stars without motions, which outshine it in its last pixel
+// A disk of gas, and stars without motions that are brighter than the gas in the last pixel
 const GAS_AND_STARS = galaxyOf(
   [
     ['gas', 'surface_brightness', [100, 50, 1, 0.25]],

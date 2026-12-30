@@ -1,7 +1,6 @@
 @layer screens {
-  /* A parameter of several values has a small curve of them in the place of
-     a slider, and, opened, their graph, a row for all of them and a table,
-     on the columns of the rows */
+  /* The row of a parameter with several values has a small curve in place of a slider. Unfolded, it
+     also has a graph, a row for all the values and a table, on the same columns as the rows. */
   .curve svg {
     display: block;
     width: 100%;

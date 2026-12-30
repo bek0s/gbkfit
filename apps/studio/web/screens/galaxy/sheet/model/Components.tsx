@@ -9,7 +9,7 @@ import { useGalaxySheet } from '../context';
 import { Component, type Isolation } from './Component';
 import { useFolds } from './folds';
 
-// The components of a galaxy, and what adds one
+// The components of the galaxy, and the button that adds one
 export function Components(isolation: Isolation) {
   const components = componentsOf(useGalaxySheet().options);
   return (
@@ -29,8 +29,8 @@ export function Components(isolation: Isolation) {
   );
 }
 
-// The types of components by their light: of lines, of a continuum, of dust, each
-// in its colour (role-* of the palette)
+// The menu of the types of components, grouped by their light: lines, continuum or dust. Each group
+// has its own colour (role-* in the palette).
 function AddComponent() {
   const { draft, options, defs, types } = useGalaxySheet();
   const folds = useFolds();

@@ -1,6 +1,5 @@
 @layer screens {
-  /* The views in the picture: the tools of all of them over the dock, in
-     which each has its head over its body */
+  /* The views of a galaxy. The tools for all of them are above the dock. */
   .views {
     --pic: 14px;
   }
@@ -8,9 +7,8 @@
     padding-right: 14px;
   }
 
-  /* The dock lays the views out in the size it is given: in a narrow
-     picture, that is as tall as they are one under the other, and its frame
-     scrolls */
+  /* Dockview fits the views into the size of the dock. In a narrow picture the dock is as tall as
+     its views one under the other, and the frame scrolls. */
   .frame {
     flex: 1;
     min-width: 0;
@@ -79,11 +77,11 @@
   }
   .theme :global(.dv-tab) {
     padding: 0;
-    /* As its view is within its line, for the ring */
+    /* The corners of the view inside its border, for the focus ring */
     border-radius: 6px 6px 0 0;
   }
 
-  /* The ring of the page, in place of the faint one of Dockview */
+  /* The focus ring of the page replaces the faint one of Dockview */
   .theme :global(.dv-tab):focus-visible {
     outline: 2px solid var(--accent);
   }

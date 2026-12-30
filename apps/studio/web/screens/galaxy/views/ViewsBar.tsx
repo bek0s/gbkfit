@@ -23,8 +23,8 @@ const PRESETS: { value: Preset; label: string; title: string }[] = [
   { value: '4', label: '4', title: '4 views' },
 ];
 
-// The tools of all the views: their arrangement, how wide a field their maps show, the scale of
-// the light, and what sees the galaxy
+// The tools for all the views: the arrangement, the field of the maps, the scale of the light, and
+// the observation that the galaxy is seen by
 export function ViewsBar({
   dock,
   status,
@@ -33,11 +33,11 @@ export function ViewsBar({
   onShowAll,
 }: {
   dock: Dock;
-  // What is said of the views
+  // A short message about the views, e.g. that they are being rendered
   status: ReactNode;
   onScale: (scale: Scale) => void;
   onSeenBy: (observation: string | null) => void;
-  // All the components again, not one alone
+  // Shows all the components again, not one alone
   onShowAll: () => void;
 }) {
   const views = useGalaxyViews();
@@ -105,10 +105,11 @@ export function ViewsBar({
   );
 }
 
-// The pixels across the map that the tools of the field step on: about those of a render
+// The tools of the field count in pixels of a map of this size, about that of a render
 const PIXELS = 384;
 
-// The field of the maps of all the views, out of the whole of them (see MapField)
+// The tools for the field that all the maps show (see MapField). They need the small map of the
+// whole galaxy.
 function FieldTools({ whole }: { whole: GalaxyPicture }) {
   const zoom = useZoom(PIXELS, PIXELS, 1, useGalaxyViews().zoomOf('sky'));
   const pixelScale = (whole.pixel_scale * whole.size) / PIXELS;

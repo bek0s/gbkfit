@@ -1,4 +1,4 @@
-// What the parts of the sheet of a galaxy share, given once by the sheet.
+// What the parts of the sheet of a galaxy share. The sheet gives it once.
 import { createContext, useContext } from 'react';
 import type { MassScale } from '@/shared/api/contract';
 import type { ComponentTypes } from '@/entities/galaxy/parts';
@@ -13,22 +13,23 @@ export interface GalaxySheetScope {
   draft: GalaxyDraft;
   options: Options;
   params: Param[];
-  // The properties of its parameters
+  // The properties of the parameters
   properties: Properties;
-  // The schema of the library, and what it says of the types of components
+  // The definitions of the library's schema, and the traits of the types of components, e.g. their
+  // light
   defs: Defs;
   types: ComponentTypes;
-  // The colours of its components and of the parts of its mass, tokens
+  // The colours of the components and of the parts of the mass, as tokens
   colours: { components: string[]; mass: string[] };
-  // The scales of the parts of its mass, at the values of its parameters
+  // The scales of the parts of the mass, e.g. a virial radius, at the current values of the
+  // parameters
   masses: MassScale[];
-  // The half-width of the field of the view (arcsec), for the reach of the
-  // sliders of lengths and positions
+  // The half-width of the field in arcsec. The sliders of lengths and positions reach this far.
   field: number;
-  // The length of an arcsec at the galaxy (kpc), if it is known
+  // The length of an arcsec at the galaxy, in kpc; null if not known
   kpcPerArcsec: number | null;
-  // Sets an option by its path; moved: where that moves what owns parameters, if
-  // it can tell
+  // Sets the option at a path. `moved` says how the change moves the owners of parameters, if the
+  // caller knows it.
   set: (path: Path, value: unknown, moved?: OwnerMap) => void;
 }
 

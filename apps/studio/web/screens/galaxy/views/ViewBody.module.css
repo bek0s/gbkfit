@@ -16,7 +16,7 @@
     padding: 0;
   }
 
-  /* The numbers of a colour bar reach beyond its ends */
+  /* The numbers at the ends of a colour bar reach beyond the bar */
   .body [data-part='map-panel'] {
     margin-inline: -10px;
     padding-inline: 10px;

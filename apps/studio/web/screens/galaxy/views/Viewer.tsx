@@ -1,9 +1,6 @@
-// A map of a galaxy as it is built: its
-// light, velocity or dispersion, of all its components or of one, as
-// seen, face-on (its motions in its plane as arrows) or edge-on. The map
-// is in a map panel (see MapPanel: as every map of the Studio), rendered at
-// about its size on the screen, about the galaxy; its light on the scale
-// of all the views (see light).
+// A map of the galaxy itself: the light, the velocity or the dispersion, on the sky, face-on or
+// edge-on. It shows all the components, or one alone. Face-on, arrows show the motions in the
+// plane.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo } from 'react';
 import { LEAST_LIGHT } from '@/entities/evaluation/light';
@@ -32,16 +29,16 @@ import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
 import { ViewMap } from './ViewMap';
 
-// The arrows of the motions in the plane: about this many across the
-// window, each at most as long as the space between them
+// About this many arrows fit across the window. An arrow is at most as long as the space between
+// two of them.
 const ARROWS_ACROSS = 18;
 
-// The widths of the line of an arrow and of its halo, and the size of its head (px)
+// The widths of an arrow and of its halo, and the size of its head, in px
 const LINE = 1.3;
 const HALO = 3.6;
 const HEAD = 8;
 
-// The marker of the head on a line of a width, which its size is given in
+// The marker for the head of an arrow. SVG measures a marker in widths of its line.
 const headOn = (width: number) => ({
   viewBox: '0 0 6 6',
   refX: 5,
@@ -51,36 +48,32 @@ const headOn = (width: number) => ({
   orient: 'auto',
 });
 
-// The pixels across a render: about half those of the map on the screen,
-// in steps (so that a small change of the window does not render again).
-// A galaxy with depth (e.g. a thick disk) is rendered on a grid of voxels
-// as deep as the field is wide, whose cost grows as the cube of its size:
-// fewer pixels. While it changes (e.g. a slider is moved), fewer still; as
-// it settles, sharp again.
+// The number of pixels across a render: about half of those that the map has on the screen, in
+// steps, so a small change of the window needs no new render. A galaxy with depth, e.g. a thick
+// disk, is rendered in voxels, and the cost grows as the cube of the size, so it has fewer pixels.
+// While the galaxy changes, e.g. under a slider, renders are smaller still.
 function renderSize(shown: number, deep: boolean, moving: boolean): number {
   const full = Math.min(deep ? 256 : 384, Math.max(128, Math.round(shown / 2 / 32) * 32));
   return moving ? Math.min(full, deep ? 128 : 192) : full;
 }
 
-// (a change within this long of the last is one of a gesture: see
-// renderSize)
+// The galaxy counts as changing for this long after its last change
 const SETTLE_MS = 350;
 
 interface RenderMapProps {
   galaxy: GalaxyToDraw;
   orientation: Orientation;
   quantity: ViewQuantity;
-  // The component shown alone, if any
+  // The name of the component shown alone; null for all of them
   isolated: string | null;
-  // The scale of its light
   scale: Scale;
-  // The part of it shown, which the views share
+  // The zoom, which the views share
   zoom: KeptZoom;
-  // The length of an arcsec at the galaxy (kpc), if known
+  // The length of an arcsec at the galaxy, in kpc; null if not known
   kpcPerArcsec: number | null;
 }
 
-// A render of the galaxy: its map, in a map panel, as large as its place
+// A map of the galaxy, rendered at a size that fits its place on the screen
 export function RenderMap({
   galaxy,
   orientation,
@@ -103,8 +96,8 @@ export function RenderMap({
   } = useLastAnswer(useGalaxyMaps({ ...galaxy, view: orientation, size }));
   const why = error && errorText(error, params);
   const n = shown?.size ?? size;
-  // (face-on, the velocity on the line of sight is none: the speed in the
-  // plane, under its arrows)
+  // Face-on there is no velocity on the line of sight. The map shows the speed in the plane
+  // instead, under arrows.
   const arrows = orientation === 'face-on' && quantity === 'velocity';
   const what: ShownQuantity = arrows ? 'speed' : quantity;
   const map = useMemo(
@@ -156,12 +149,11 @@ export function RenderMap({
   );
 }
 
-// The motions in the plane of the sky (vx, vy) as arrows over the map,
-// where there is light; in the pixels of the window
+// Arrows over the map for the motions in its plane, where there is light
 function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: string | null }) {
   const [x0, x1, y0, y1] = useMapPixels().shown;
-  // (the ids of its markers, its own: another view may show arrows too,
-  // and a marker of a hidden one draws none)
+  // The markers need ids of their own. Another view can have arrows too, and a marker in a hidden
+  // view draws nothing.
   const marker = useId();
   const vx = galaxyMapOf(galaxy, 'velocity_x', component);
   const vy = galaxyMapOf(galaxy, 'velocity_y', component);
@@ -181,7 +173,7 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
     const result: { x: number; y: number; dx: number; dy: number; key: number }[] = [];
     for (let y = y0 + every / 2; y <= y1; y += every) {
       for (let x = x0 + every / 2; x <= x1; x += every) {
-        // (what is shown can reach beyond the map: see useZoom)
+        // The window can reach beyond the map (see useZoom)
         if (x < 0 || y < 0 || x >= n || y >= n) continue;
         const i = Math.floor(y) * n + Math.floor(x);
         if (!Number.isFinite(vx[i]) || !Number.isFinite(vy[i]) || !(light[i] > faintest)) continue;
@@ -206,7 +198,7 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
           <path className={styles.haloHead} d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
-      {/* Each over a halo, to read on light and dark alike */}
+      {/* Each arrow has a halo, so it is readable on light and on dark colours */}
       <g className={styles.halo} strokeWidth={HALO}>
         {arrows.map((a) => (
           <line

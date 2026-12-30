@@ -1,6 +1,6 @@
-// The picture of a galaxy: as many views of it as wanted, arranged freely (see useDock), each
-// of the galaxy as an observation of the project records it, of the galaxy itself, or of an
-// extra output of the library (see viewEntries); over them, one row of tools for all.
+// The picture of a galaxy: any number of views, in an arrangement that the user chooses (see
+// useDock). A view shows the galaxy through an observation, the galaxy itself, or an extra output
+// of the library (see viewEntries). One row of tools above the views serves all of them.
 import { useElementSize } from '@mantine/hooks';
 import { useIsFetching } from '@tanstack/react-query';
 import { DockviewReact } from 'dockview-react';
@@ -24,10 +24,10 @@ import { ViewHead } from './ViewHead';
 import styles from './Views.module.css';
 import { ViewsBar } from './ViewsBar';
 
-// A picture narrower than this has its views one under the other, in px
+// In a picture narrower than this, in px, the views are one under the other
 const NARROW = 560;
 
-// The least height of a view in a narrow picture, which scrolls, in px
+// The least height of a view in a narrow picture, in px
 const LEAST_HEIGHT = 300;
 
 const THEME = { name: 'studio', className: styles.theme, gap: 8 };
@@ -45,10 +45,10 @@ interface ViewsProps extends Pick<
   | 'curves'
 > {
   galaxy: GalaxyToDraw | undefined;
-  // Why there is no galaxy to draw, or, of problems, an earlier one
+  // Why there is no galaxy to draw. With 'problems', `galaxy` can still be an earlier one.
   why: 'empty' | 'problems' | 'waiting';
   onSeenBy: (observation: string | null) => void;
-  // All the components again, not one alone
+  // Shows all the components again, not one alone
   onShowAll: () => void;
 }
 
@@ -106,8 +106,8 @@ export function Views({ galaxy, why, onSeenBy, onShowAll, ...given }: ViewsProps
           onSeenBy={onSeenBy}
           onShowAll={onShowAll}
         />
-        {/* The dock takes the size of its own element: the margin around it is of its frame,
-            which scrolls a narrow one */}
+        {/* The frame has the margin, because Dockview fits the views into the whole size of the
+            dock. In a narrow picture the frame scrolls. */}
         <div className={styles.frame} ref={frame}>
           {width > 0 && (
             <PaneToolsProvider>
@@ -134,5 +134,5 @@ export function Views({ galaxy, why, onSeenBy, onShowAll, ...given }: ViewsProps
 
 const PANES = { view: ViewBody };
 
-// What the views ask for, by the first word of its key
+// The first words of the keys of the queries that the views make
 const DRAWN = new Set<unknown>(['draft', 'evaluation', 'view-of']);

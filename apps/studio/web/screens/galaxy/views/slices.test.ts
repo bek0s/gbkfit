@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { GalaxyVolume } from '@/entities/galaxy/queries';
 import { slicesOf } from './slices';
 
-// A galaxy whose slices of 1 by 2 voxels, 3 arcsec apart, have these lights
+// A galaxy with slices of 1 by 2 voxels, 3 arcsec apart. `lights` has the light of each slice.
 const volumeOf = (plane: number, lights: number[]): GalaxyVolume => ({
   dtype: '<f4',
   arrays: [],

@@ -14,7 +14,7 @@ import { MassPart } from './MassPart';
 import { PartOptions, TypeRow } from './Member';
 import { ParamRows } from './ParamRows';
 
-// The mass of a galaxy: its gravity, what it moves, and its parts
+// The mass of the galaxy: its gravity, the components that it moves, and its parts
 export function Mass() {
   const { options } = useGalaxySheet();
   const mass = asList(options.mass);
@@ -62,7 +62,7 @@ function AddMass() {
   );
 }
 
-// Newton's gravity is that of a galaxy that says none
+// The type of the gravity of a galaxy that gives none
 const NEWTON = 'newton';
 
 function Gravity() {
@@ -88,8 +88,8 @@ function Gravity() {
   );
 }
 
-// The components that the mass moves, once the library has described the galaxy: the
-// others move as their own traits say
+// The components that the mass moves. All other components move as their own traits say. The row
+// appears once the library has described the galaxy.
 function Moved() {
   const { draft, options, defs } = useGalaxySheet();
   const components = componentsOf(options);

@@ -1,5 +1,5 @@
-// Where the model shows what a component has: in its geometry, its traits, its light
-// or its physics.
+// Where the model shows the options, parts and parameters of a component: under geometry, traits,
+// light or physics
 import { partsOfType, settingsOfType, type PartInfo } from '@/entities/galaxy/parts';
 import { memberOf, optionTitle, propertiesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
@@ -7,47 +7,48 @@ import type { Param } from '@/entities/parameter/param';
 import type { Options, Path } from '@/shared/lib/options';
 import type { GalaxySheetScope } from '../context';
 
-// With the rings of a component, or its shells, or the nodes of the traits of a
-// spheroid: their width and interpolation, the sides of a cone, and what gives each
-// ring its own centre or orientation, which goes with the frame, if it has one
+// Options that go with the rings, the shells or the nodes of a component: their width and
+// interpolation, the sides of a cone, and the options that give each ring its own centre or
+// orientation. The last ones move to the frame if the component has one.
 const RING_OPTIONS = ['sides', 'rstep', 'interp', 'loose', 'tilted'];
 const FRAME_OPTIONS = ['loose', 'tilted'];
 // The extent of a spheroid
 const EXTENT_OPTIONS = ['rmax'];
-// The frame: the centre of a component, and the depth of a point, its systemic
-// velocity, its orientation, and the wall of a cone
+// The parameters of the frame: the centre of a component, the depth of a point, the systemic
+// velocity, the orientation, and the wall of a cone
 const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall'];
-// How it moves: the orbits of a spheroid, the velocity ellipsoid of a Jeans one, the
-// kinematics of a point
+// The options and parts of the motion: the orbits of a spheroid, the velocity ellipsoid of a Jeans
+// spheroid, and the kinematics of a point
 const MOTION_OPTIONS = ['alignment', 'norbits', 'turns', 'seed', 'tolerance'];
 const MOTION_PARTS = ['anisotropy', 'kinematics'];
-// Its light: its lines or bands and their unit, its self-absorption, and the
-// extinction law of its dust
+// The parts and options of the light: the lines or bands and their unit, the self-absorption, and
+// the extinction law of dust
 const LIGHT_PARTS = ['lines', 'bands', 'self_absorption', 'law'];
 const LIGHT_OPTIONS = ['unit'];
-// How it holds itself up, and what it is made of
+// The parts of the physics: what supports the component, and what it consists of
 const PHYSICS_PARTS = ['pressure_support', 'clouds', 'rhtraits', 'equilibrium'];
 
 export interface Sections {
   geometry: {
-    // Its rings: a part of it, or a setting of a spheroid, which its profile and its
-    // traits take; and their options
+    // The radii of the component: a part of it, or, for a spheroid, a setting that its profile and
+    // its traits use. `ringOptions` are the options that go with them.
     rings: { option: string; title: string; isPart: boolean } | null;
     ringOptions: string[];
     extent: string[];
     frame: Param[];
     frameOptions: string[];
     parts: PartInfo[];
-    // Its settings of no other place
+    // Settings that belong nowhere else
     others: string[];
   };
-  // Its lists of traits
+  // The lists of traits
   traits: PartInfo[];
   light: { params: Param[]; options: string[]; parts: PartInfo[] };
   physics: {
     motion: { params: Param[]; options: string[]; parts: PartInfo[] };
     parts: PartInfo[];
-    // Whether the pressure support takes the gas disks of the mass
+    // Whether the component has the option `fluid`, the gas disks of the mass for its pressure
+    // support
     hasFluid: boolean;
   };
 }
@@ -67,12 +68,13 @@ export function sectionsOf(
   const physics = placed.filter(isAmong(PHYSICS_PARTS));
   const rest = placed.filter((part) => !light.includes(part) && !physics.includes(part));
   const isTraits = ({ family, many }: PartInfo) => family !== null && many;
-  // Its own parameters, but those of its frame, are of its motion, or of its light,
-  // e.g. the flux of a point
+  // The parameters of the component itself. Those outside the frame belong to the light, e.g. the
+  // flux of a point.
   const own = ownedBy(params, path, true);
   const frame = own.filter(({ key }) => FRAME_PARAMS.includes(key));
   const others = own.filter((param) => !frame.includes(param));
-  // Of a shape with options of motion, e.g. a spheroid of orbits, they are of that
+  // If the component has options of motion, as a spheroid of orbits has, its other parameters
+  // belong to the motion instead
   const isMoved = pick(MOTION_OPTIONS).length > 0;
   const frameOptions = frame.length > 0 ? pick(FRAME_OPTIONS) : [];
   const { rnodes } = propertiesOf(memberOf(defs, 'component', component.type));

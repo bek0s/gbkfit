@@ -1,5 +1,5 @@
 @layer screens {
-  /* The notes of the library over the viewer */
+  /* The notes of the library, above the viewer */
   .seen {
     flex: 1;
     min-height: 0;

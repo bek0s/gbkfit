@@ -14,8 +14,8 @@ import { keepLayout } from './useDock';
 import { viewEntries } from './viewEntries';
 import styles from './ViewHead.module.css';
 
-// The head of a view: the menu of what it shows, the forms of that, and, as the view is
-// pointed at, the tools of what it shows (see PaneTools) and what maximises and closes it
+// The head of a view: the menu of the contents, the forms of the current content, the tools of the
+// content (see PaneTools), and the buttons that maximise and close the view
 export function ViewHead({
   params,
   api,
@@ -27,7 +27,8 @@ export function ViewHead({
   const show = (next: Content) => {
     api.updateParameters({ view: next });
     api.setTitle(viewTitleOf(next));
-    // What a view shows is kept with the arrangement, but is no change of it
+    // The content of a view is stored with the arrangement, but Dockview reports no change of the
+    // layout for it
     keepLayout(containerApi, views.layoutKey);
   };
   return (
@@ -62,11 +63,11 @@ export function ViewHead({
   );
 }
 
-// The dock drags a view by its head, but not by the buttons there
+// Dockview drags a view by its head. A press on a button or a label must not start a drag.
 const dragByRest = (event: PointerEvent) =>
   (event.target as HTMLElement).closest('button, label') && event.stopPropagation();
 
-// The forms of what a view shows, side by side, or in a menu where the head is narrow
+// The forms of the current content, side by side, or in a menu if the head is narrow
 function Forms({ content, onChange }: { content: Content; onChange: (next: Content) => void }) {
   const forms = viewFormsOf(content);
   const current = forms.find((form) => isSame(form.content, content));

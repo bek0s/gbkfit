@@ -1,18 +1,18 @@
-// What of the model of a galaxy is unfolded: its pieces, and the items of each.
+// What is unfolded in the model of a galaxy: its sections, and the items of each section
 import { createContext, useContext, useState } from 'react';
 import type { OpenParts } from '@/features/parts/useOpenParts';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { useRemembered } from '@/shared/lib/remember';
 
 export interface Folds extends Omit<OpenParts, 'toggle'> {
-  // Folds or unfolds a piece by its line, which stays where it is
+  // Folds or unfolds a section by its line. The line stays in its place on the screen.
   toggle: (part: string, line: HTMLElement) => void;
-  // The items of a piece, by their keys, e.g. 'vptraits'
+  // Whether an item of a section is unfolded. Items have keys, e.g. 'vptraits'.
   isItemOpen: (part: string, item: string) => boolean;
   setItems: (part: string, items: string[], isOpen: boolean) => void;
-  // Keeps a line where it is as what is around it folds or unfolds
+  // Keeps a line in its place on the screen while something around it folds or unfolds
   keep: (line: HTMLElement) => void;
-  // The parameter whose values are open, by its name: one at a time
+  // The name of the parameter whose values are unfolded; only one at a time
   values: string | null;
   toggleValues: (param: string) => void;
 }
@@ -25,12 +25,12 @@ export function useFolds(): Folds {
   return folds;
 }
 
-// The key of a part of the mass, apart from that of a component of the same name,
-// which is its name
+// The key of a part of the mass. The prefix is needed because a component can have the same name,
+// and the key of a component is its name.
 export const massKey = (name: string) => `mass:${name}`;
 
-// The folds of the model of a galaxy. The items are all folded at first, and are kept as
-// their pieces fold and unfold, and in this browser, for the galaxy.
+// The folds of the model of a galaxy. At first all items are folded. The browser remembers the
+// unfolded items of each galaxy, also of sections that are folded.
 export function useModelFolds({
   project,
   name,

@@ -1,9 +1,6 @@
-// The light of a galaxy as a volume to turn (see VolumeView): rendered by ray
-// marching on the graphics card (three.js, WebGL2), each ray through the
-// box of the volume adding up the light of its voxels, each in the colour
-// of its brightness (the colour map in use), as a glowing gas. A drag
-// turns it about its centre, the wheel zooms; z, the axis of the galaxy,
-// is up.
+// The light of a galaxy as a glowing volume, drawn on the graphics card with three.js and WebGL2.
+// Each ray through the volume adds up the light of its voxels, and the colour map gives the sum its
+// colour. A drag turns the volume, the wheel zooms, and the axis of the galaxy points up.
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -14,7 +11,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import styles from './Volume3D.module.css';
 
-// The most steps of a ray through the box
+// The largest number of steps of a ray through the box
 const STEPS = 320;
 
 const VERTEX = /* glsl */ `
@@ -22,8 +19,8 @@ uniform vec3 eye;
 out vec3 vOrigin;
 out vec3 vDirection;
 void main() {
-  // (from the eye to the corner, both in the scene: the box is scaled to
-  // the proportions of the volume)
+  // The box is scaled to the proportions of the volume, so the ray is taken in the coordinates of
+  // the scene
   vOrigin = eye;
   vDirection = (modelMatrix * vec4(position, 1.0)).xyz - eye;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -42,7 +39,7 @@ uniform vec3 box;
 uniform float steps;
 uniform float gain;
 
-// The distances along a ray where it enters and leaves the box
+// The distances along a ray at which it enters and leaves the box
 vec2 hits(vec3 origin, vec3 direction) {
   vec3 inverse = 1.0 / direction;
   vec3 t0 = (-0.5 * box - origin) * inverse;
@@ -59,8 +56,8 @@ void main() {
   span.x = max(span.x, 0.0);
   float dt = length(box) / steps;
   vec3 p = vOrigin + span.x * direction;
-  // (the light of the voxels along the ray, added up, in the colour that a
-  // map has of it; the faint light fades into the ground)
+  // The sum of the light along the ray, as a colour of the map. Faint light fades into the
+  // background.
   float sum = 0.0;
   for (float t = span.x; t < span.y; t += dt) {
     sum += texture(volume, p / box + 0.5).r * gain * dt;
@@ -86,7 +83,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   const [failed, setFailed] = useState<string | null>(null);
   const { stops } = useRamp();
 
-  // (the renderer, camera and controls, once)
+  // The renderer, the camera and the controls are made once
   useEffect(() => {
     const element = holder.current;
     if (!element) return;
@@ -140,8 +137,8 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     };
   }, []);
 
-  // (the volume, as a texture of bytes of the square root of its light, of
-  // its peak; the box in the proportions of its voxels)
+  // The texture has a byte per voxel: the square root of the light, relative to its peak. The box
+  // has the proportions of the volume.
   useEffect(() => {
     const s = scene.current;
     if (!s) return;
@@ -163,8 +160,8 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
       Math.max(nz, 1) * volume.depth_scale,
     );
     size.divideScalar(Math.max(size.x, size.y, size.z));
-    // (the gain of the light: the brightest column along z, face-on, near
-    // the end of the ramp, however thin the galaxy is in its box)
+    // The gain puts the brightest column along z near the end of the colours. A galaxy that is thin
+    // in its box is then as bright as a thick one.
     let column = 0;
     for (let i = 0; i < nx * ny; i++) {
       let sum = 0;
@@ -180,7 +177,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     s.draw();
   }, [volume]);
 
-  // (the colours of the colour map in use)
+  // The colours follow the colour map that the user has chosen
   useEffect(() => {
     const s = scene.current;
     if (!s) return;
@@ -193,7 +190,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     s.draw();
   }, [stops]);
 
-  // (as large as its place)
+  // The renderer has the size of its place
   useEffect(() => {
     const s = scene.current;
     if (!s || width === 0 || height === 0) return;

@@ -11,8 +11,7 @@ import { GalaxySheetContext, type GalaxySheetScope } from './context';
 import { Model, type ModelProps } from './model/Model';
 import { Params } from './Params';
 
-// The sheet of a galaxy, beside its views: its model, or its parameters as one
-// list
+// The sheet of a galaxy, with two tabs: the model, and all the parameters as one list
 export function GalaxySheet({
   project,
   draft,

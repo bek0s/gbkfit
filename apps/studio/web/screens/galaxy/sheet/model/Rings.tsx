@@ -1,5 +1,5 @@
-// The rings of a component, or its shells, or the nodes of a spheroid, radii on its
-// midplane.
+// The radii at which a component is defined on its midplane: its rings, its shells, or the nodes of
+// a spheroid
 import { ringRadii } from '@/entities/galaxy/components';
 import { memberOf, requiredOf } from '@/entities/library/schema';
 import { inSentence } from '@/shared/lib/format';
@@ -17,9 +17,9 @@ import { ItemPart, PartItem, useShowItem } from './PartItem';
 import styles from './Rings.module.css';
 import { ringsWords } from './words';
 
-// An item: how many they are and to what radius, and unfolded how they are given,
-// and their options. The nodes that a component can be without, those of a spheroid,
-// which are by default at 0 and its largest radius, can be added and removed.
+// The item of the radii of a component, and of the options that go with them. A spheroid does not
+// need nodes: without them, its traits have nodes at 0 and at the largest radius. Its nodes can
+// therefore be added and removed.
 export function Rings({
   component,
   path,
@@ -28,9 +28,9 @@ export function Rings({
   options,
 }: {
   component: Options;
-  // That of the component
+  // The path of the component
   path: Path;
-  // Their own, and those that go with them
+  // The option of the radii, and the other options in this item
   option: string;
   title: string;
   options: string[];
@@ -77,7 +77,7 @@ const FORMS: { value: Form; label: string }[] = [
   { value: 'list', label: 'At the radii given' },
 ];
 
-// Undefined: none of them
+// Undefined if the value has none of the forms
 const formOf = (value: unknown): Form | undefined => {
   if (Array.isArray(value)) return 'list';
   if (!isObject(value)) return undefined;
@@ -87,8 +87,8 @@ const formOf = (value: unknown): Form | undefined => {
 const isPositive = (value: number) => Number.isFinite(value) && value > 0;
 const isCount = (value: number) => Number.isInteger(value) && value >= 2;
 
-// How radii are given, as {max, sep}, {max, len} or a list of them, and where they
-// are, marks along a line. Another form keeps their reach and about their number.
+// How the radii are given: {max, sep}, {max, len} or a list. Marks along a line show where they
+// are. A change of the form keeps the largest radius, and as nearly as it can the number of radii.
 function Radii({
   unit,
   value,

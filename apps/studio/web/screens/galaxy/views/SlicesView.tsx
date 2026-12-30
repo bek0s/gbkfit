@@ -13,9 +13,8 @@ import { slicesOf } from './slices';
 import styles from './SlicesView.module.css';
 import { useVolume } from './useVolume';
 
-// The light of the galaxy at its plane and at two heights above it, side by side in one range
-// of colours, so that it shows how the light falls off with height. What is zoomed or selected
-// on one is on all.
+// The light in the plane of the galaxy and at two heights above it, with the same colours, to show
+// how the light falls off with height. The maps share their zoom and their selection.
 export const SlicesView = () => (
   <KeptView answer={useVolume()}>{(volume) => <Slices volume={volume} />}</KeptView>
 );
@@ -42,7 +41,7 @@ function Slices({ volume }: { volume: GalaxyVolume }) {
         const at = `z = ${heightText(height, kpcPerArcsec)}`;
         return (
           <MapPanel
-            // Each is one map, at whatever height the light has fallen to its fraction
+            // The key is the position, because the height of a slice changes with the light
             key={i}
             look={look}
             title={at}

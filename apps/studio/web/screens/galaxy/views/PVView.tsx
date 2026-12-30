@@ -4,9 +4,9 @@ import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { PVPlot } from './PVPlot';
 
-// The positions and velocities of the galaxy along a slit through its centre, of its cube as
-// seen: on its major axis, with its rotation over them, or on its minor axis. The server says
-// where they are: they are those of its first component with a position angle (see Placement).
+// The position-velocity diagram along the major axis, with the rotation of the galaxy, or along the
+// minor axis. The server gives the position angle: that of the first component that has one (see
+// Placement).
 export function PVView({ axis }: { axis: 'major' | 'minor' }) {
   const { galaxy, scale } = useGalaxyViews();
   const cube = useLastAnswer(useEvaluation({ kind: 'galaxy', ...galaxy, view: 'sky', size: 128 }));
@@ -17,7 +17,7 @@ export function PVView({ axis }: { axis: 'major' | 'minor' }) {
       item: null,
       kinds: ['model'],
       position_angle: axis === 'major' ? majorAxis : majorAxis + 90,
-      // The middle of the cube, which is about the galaxy
+      // The middle of the cube, which is the centre of the galaxy
       centre_pixel: null,
       width: 1,
     }),

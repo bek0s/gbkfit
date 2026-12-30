@@ -1,7 +1,6 @@
-// The tools of what a pane of the views of a galaxy shows (e.g. those that
-// select on its map), in the head of the pane: the head keeps a place for
-// them, and what the pane shows, drawn apart from its head, fills it (as
-// the screens fill the places of the frame: see ui/slots).
+// Tools that a view puts in the head of its pane, e.g. those for the selection on its map. Dockview
+// renders the head and the content of a pane separately. So the head provides an empty element, and
+// the content fills it through a portal (see shared/ui/slots).
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -13,7 +12,7 @@ const Places = createContext<{
 }>({ elements: {}, set: () => {} });
 const Pane = createContext('');
 
-// (of all the panes)
+// Holds the elements of all the panes
 export function PaneToolsProvider({ children }: { children: ReactNode }) {
   const [elements, setElements] = useState<Elements>({});
   const value = useMemo(
@@ -27,20 +26,20 @@ export function PaneToolsProvider({ children }: { children: ReactNode }) {
   return <Places.Provider value={value}>{children}</Places.Provider>;
 }
 
-// The place of the tools in the head of a pane, by its id
+// The empty element in the head of a pane
 export function PaneToolsPlace({ pane }: { pane: string }) {
   const { set } = useContext(Places);
-  // (the same each time, so that it is told of its element once)
+  // React calls a ref again whenever the function is a new one, so the function is made once
   const [tell] = useState(() => (element: HTMLElement | null) => set(pane, element));
   return <span ref={tell} />;
 }
 
-// What a pane shows, by the id of the pane
+// Tells the content of a pane the id of the pane
 export function PaneScope({ pane, children }: { pane: string; children: ReactNode }) {
   return <Pane.Provider value={pane}>{children}</Pane.Provider>;
 }
 
-// The tools, in the head of the pane they are of
+// Renders its children in the head of the pane
 export function PaneTools({ children }: { children: ReactNode }) {
   const element = useContext(Places).elements[useContext(Pane)];
   return element ? createPortal(children, element) : null;
