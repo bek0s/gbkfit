@@ -39,7 +39,8 @@ export function useObservedGalaxy({
   isNoisy,
 }: {
   project: string;
-  options: Options;
+  // undefined: not read
+  options: Options | undefined;
   // Whether the observation had no error, as last known
   canDraw: boolean;
   shown: GalaxyShown;
@@ -47,7 +48,7 @@ export function useObservedGalaxy({
   isNoisy: boolean;
 }): ObservedGalaxy {
   const drawn = useEvaluation(
-    galaxy && canDraw && isDrawn(options.type)
+    galaxy && canDraw && options && isDrawn(options.type)
       ? {
           kind: 'galaxy-through',
           project,

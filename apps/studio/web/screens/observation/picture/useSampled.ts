@@ -7,7 +7,8 @@ import { useLast } from '@/shared/lib/useLast';
 // An observation, on the sampling of its data if it takes it from them, and what it
 // samples
 export interface SampledObservation {
-  asked: ObservationDraft;
+  // null: not read yet
+  asked: ObservationDraft | null;
   // As the library said last; undefined: not yet
   sampling: Sampling | undefined;
   // Whether it is of the observation before, while the library describes this one

@@ -8,20 +8,17 @@
 // The galaxy is only for the picture, not saved: a test galaxy with a few knobs, or
 // any galaxy of the project. A drag in its view moves it in both. A click on a pixel
 // of a cube, on a position of a slit or on a region shows its spectrum, with the LSF
-// to scale. What the library notes as it makes the picture is given to the screen,
-// which counts it with the problems.
+// to scale.
 //
 // The picture keeps its last state while the next is made, and while the observation
 // or the galaxy cannot be drawn: it is then dimmed, as it is while the next is late,
 // and says why beside its name, so that nothing moves or flashes, and nothing old
 // passes for new.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { regionName } from '@/entities/observation/regions';
 import { slitSpectra } from '@/entities/observation/slit';
-import { seesLines } from '@/entities/observation/testGalaxy';
 import { LinePick } from '@/features/viewers/LinePick';
 import { significant } from '@/shared/lib/format';
-import type { Options } from '@/shared/lib/options';
 import { nextField, type Ellipse } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
@@ -45,11 +42,12 @@ import { SkyPlane } from './SkyPlane';
 import { SlitPlane } from './SlitPlane';
 import { SpectrumFigure, type LsfShown } from './SpectrumFigure';
 import { useGalaxyMap } from './useGalaxyMap';
-import { useGalaxyShown, widthOf, type Offset } from './useGalaxyShown';
-import { isDrawn, nameOf, useObservedGalaxy, type ObservedGalaxy } from './useObservedGalaxy';
+import { widthOf, type Offset } from './useGalaxyShown';
+import type { DrawnObservation } from './useObservationPicture';
+import { isDrawn, nameOf, type ObservedGalaxy } from './useObservedGalaxy';
 import { useObservedMap } from './useObservedMap';
 import { useObservedSpectra } from './useObservedSpectra';
-import { useSampled, type Sampled, type SampledObservation } from './useSampled';
+import type { Sampled } from './useSampled';
 import { useSpectrumShown } from './useSpectrumShown';
 
 // How long a map is waited for before the picture says so
@@ -57,27 +55,20 @@ const SLOW_MS = 1000;
 
 export function ObservationPicture({
   project,
-  options,
+  drawn,
   kindTitle,
-  canDraw,
-  observation,
   pair,
   unsampled,
   hasPsf,
   psf,
   lsf,
-  hasNoise,
   galaxies,
   onOpenGalaxy,
-  onNotes,
 }: {
   project: string;
-  // The observation as edited, and the title of its kind
-  options: Options;
+  drawn: DrawnObservation;
+  // The title of the kind of the observation
   kindTitle: string;
-  // Whether none of its problems is an error; null: not known yet
-  canDraw: boolean | null;
-  observation: SampledObservation;
   // Of one that takes its sampling from the data of a fit: the dataset it is drawn
   // on, and the fit that pairs them; or why it has none
   pair: Pair | null;
@@ -86,19 +77,15 @@ export function ObservationPicture({
   // As the server draws them; null: not drawn, e.g. hidden
   psf: Ellipse | null;
   lsf: LsfShown | null;
-  // Whether its mock data have a noise
-  hasNoise: boolean;
   // Those of the project
   galaxies: string[];
   onOpenGalaxy: (name: string) => void;
-  // Takes the notes of the library on the picture
-  onNotes: (notes: string[]) => void;
 }) {
-  const type = String(options.type ?? '');
+  const { options, sampled, shown, observed, couldDraw, isWrong, isNoisy, placement } = drawn;
+  const type = String(options?.type ?? '');
   const isSlit = type === 'slit_spectra';
   // An image, of light alone
   const isImage = type === 'pixel_brightness';
-  const { sampled, isReading } = useSampled(observation);
   const { field, slit, inRegions } = sampled;
   const fieldWidth = widthOf(field);
 
@@ -107,23 +94,12 @@ export function ObservationPicture({
   const [line, setLine] = useState<string | null>(null);
   const [showPsf, setShowPsf] = useState(true);
   const [showPixels, setShowPixels] = useState(true);
-  const [showNoise, setShowNoise] = useState(true);
-  const isNoisy = hasNoise && showNoise;
   const [zoom, setZoom] = useState<number | null>(null);
   const width = zoom ?? fieldWidth ?? 100;
   const [pixel, setPixel] = useState<Pixel | null>(null);
 
   // As the observation sees the galaxy
-  const shown = useGalaxyShown(project, sampled, seesLines(options));
   const { picked, shift } = shown;
-  const couldDraw = useLast(canDraw ?? undefined);
-  const observed = useObservedGalaxy({
-    project,
-    options,
-    canDraw: couldDraw === true,
-    shown,
-    isNoisy,
-  });
   const { last, failed } = observed;
   const spectra = useObservedSpectra(observed.data, isNoisy);
   const observedMap = useObservedMap({
@@ -182,7 +158,6 @@ export function ObservationPicture({
     inRegions,
   });
 
-  const isWrong = couldDraw === false || failed !== null;
   const isStale = isWrong || observed.isLate;
   const isSlow = useLasting(observedMap.isPending, SLOW_MS) || observed.isLate;
   const note = ((): PictureNote | null => {
@@ -193,16 +168,10 @@ export function ObservationPicture({
     if (isLacking) return { text: `no ${quantity} among its moments`, isBad: false };
     return null;
   })();
-  // What the picture says of the observation and the galaxy, if it is of them as
-  // they are
-  const current = !isWrong && last && nameOf(last) === shown.galaxy?.label ? last : undefined;
-  const notesKey = JSON.stringify(current?.problems.map(({ message }) => message) ?? []);
-  useEffect(() => onNotes(JSON.parse(notesKey) as string[]), [notesKey, onNotes]);
-  useEffect(() => () => onNotes([]), [onNotes]);
 
   if (!isDrawn(type)) return <NoPicture title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
   if (!seen && (couldDraw === false || !field))
-    return couldDraw !== false && isReading ? (
+    return couldDraw !== false && drawn.isReading ? (
       <NoPicture title="Reading the observation…" />
     ) : (
       <NothingToDraw unsampled={unsampled} />
@@ -255,12 +224,12 @@ export function ObservationPicture({
             onChange={setShowPixels}
           />
         )}
-        {hasNoise && (
+        {options?.noise != null && (
           <Checkbox
-            checked={showNoise}
+            checked={drawn.showNoise}
             label="Noise"
             title="The noise of the observation, drawn once: the maps are then of the signal above it"
-            onChange={setShowNoise}
+            onChange={drawn.setShowNoise}
           />
         )}
         <LinePick lines={observed.data?.lines ?? []} chosen={line} onChoose={setLine} />
@@ -306,7 +275,7 @@ export function ObservationPicture({
           <figure data-stale={galaxy.isStale || failed !== null || undefined}>
             <FigureTitle
               title={picked ?? 'The galaxy'}
-              about={<AboutGalaxy placement={current?.placement} />}
+              about={<AboutGalaxy placement={placement} />}
             />
             <SkyPlane
               map={galaxy.map}
@@ -343,7 +312,7 @@ export function ObservationPicture({
             galaxies={galaxies}
             fieldWidth={fieldWidth}
             hasVelocities={!isImage}
-            placement={current?.placement}
+            placement={placement}
             onOpen={onOpenGalaxy}
           />
         </div>
