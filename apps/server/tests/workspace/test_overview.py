@@ -1,4 +1,6 @@
-"""What a project says of its pieces and runs."""
+"""
+The overview of a project: its pieces, their links, and its revision.
+"""
 
 import pathlib
 
@@ -28,7 +30,7 @@ def test_a_project_says_its_notes_types_and_times(root):
 
 
 def test_a_project_is_read_as_its_files_are_now(root):
-    # Each file is read once, and again as it is written
+    # Each file is read once, and again after it has changed
     study = pathlib.Path(root, 'study')
     overviews = Overviews(Workspace(root))
 
@@ -54,7 +56,8 @@ def test_a_project_is_read_as_its_files_are_now(root):
         [('disk', 'image', 'map')])
     assert seen() == now
     assert seen() == now
-    # One that cannot be read names nothing, and one deleted neither
+    # A piece that cannot be read has no links, and neither has a
+    # deleted one
     (study / 'observations/image.yaml').write_text('instrument: {')
     (study / 'setups/disk.yaml').unlink()
     assert seen() == ([], {'cube': 'pixel_spectra', 'image': None}, [])
@@ -70,7 +73,8 @@ def test_the_revision_of_a_project_changes_with_its_files(root):
         (study / path).write_text('type: gauss')
         assert (now := overviews.read('study').revision) not in seen, path
         seen.add(now)
-    # Not with those being written, nor with its runs
+    # Files that are still being written and runs do not change the
+    # revision
     (study / 'data/.2.fits.tmp').write_text('')
     write_run(root, 'disk/1')
     assert overviews.read('study').revision in seen

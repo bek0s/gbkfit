@@ -1,4 +1,4 @@
-"""Tests of the lines that the setups of a project declare."""
+"""The lines that the setups of a project declare."""
 
 import os
 
@@ -11,7 +11,7 @@ from gbkfit_server.workspace.setup_lines import setup_lines
 
 @pytest.fixture
 def setups(tmp_path):
-    """The folder of the setups of a project that has none."""
+    """The folder of the setups of a new project. It is empty."""
     gbkfit.project.create(str(tmp_path / 'study'))
     folder = tmp_path / 'study' / 'setups'
     folder.mkdir(exist_ok=True)
@@ -19,7 +19,10 @@ def setups(tmp_path):
 
 
 def _rest(setups, name):
-    """Return the rest of a line (Angstrom); None if there is none."""
+    """
+    Return the rest wavelength of a line (Angstrom); None if no setup
+    declares the line.
+    """
     catalogue = setup_lines(gbkfit.project.open(str(setups.parent)))
     try:
         return round(catalogue.line(name).rest().to_value('Angstrom'))

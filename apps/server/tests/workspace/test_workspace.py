@@ -1,4 +1,6 @@
-"""The workspace: its projects, and the files it reads and writes."""
+"""
+The workspace: its projects, and how their files are read and written.
+"""
 
 import asyncio
 import concurrent.futures
@@ -49,7 +51,7 @@ from stand_ins import write_fit
 
 
 def test_texts_are_written_in_utf_8(root, monkeypatch):
-    # Where the encoding of texts is another by default, as on Windows
+    # The default encoding is another one here, as on Windows
     text_encoding = io.text_encoding
     monkeypatch.setattr(io, 'text_encoding', lambda encoding, *args: (
         'latin-1' if encoding is None else text_encoding(encoding, *args)))
@@ -92,7 +94,8 @@ def test_a_write_that_fails_leaves_the_files_as_they_were(
 
     before = files()
     monkeypatch.setattr(os, 'replace', fail)
-    # Said as it is, or as an error of the request
+    # The error of the disk is raised, either as it is or as an error of
+    # the request
     with pytest.raises((OSError, Invalid), match='the disk is full'):
         write(server)
     assert files() == before
@@ -118,7 +121,8 @@ def test_a_galaxy_and_its_values_are_written_both_or_neither(root, write):
             path: path.read_text(encoding='utf-8')
             for path in pathlib.Path(root).rglob('*') if path.is_file()}
 
-    # Its values are the second of its files
+    # The values are written after the galaxy, and their folder is
+    # read-only
     before, params = files(), pathlib.Path(root, 'study/params')
     params.chmod(0o500)
     try:
@@ -141,8 +145,9 @@ def test_the_workspace_has_projects_and_stays_in_its_folder(root):
 
 
 def test_a_link_in_the_workspace_is_followed(client, root, tmp_path_factory):
-    # The data of a project on another disk: what they are named by is
-    # in the workspace; but not a path that leads out of it by its name
+    # The data folder of the project is a link to another disk. Its
+    # files keep their paths in the workspace. A path with '..' that
+    # leads out of the workspace is still refused.
     disk = tmp_path_factory.mktemp('disk')
     write_data(root)
     data = pathlib.Path(root, 'study/data')
@@ -167,7 +172,8 @@ def test_a_folder_in_a_project_stands_for_the_project(root):
         workspace = Server(str(folder), LocalExecutor()).workspace
         assert (workspace.root, workspace.is_project) == (str(study), True)
         assert workspace.projects() == ['.']
-    # One that cannot be read is served too, to say why
+    # A project that cannot be read is served too, so that the user can
+    # see why
     (study / gbkfit.project.MARKER).write_text('format: other\n')
     workspace = Server(str(study), LocalExecutor()).workspace
     assert (workspace.root, workspace.projects()) == (str(study), ['.'])
@@ -212,13 +218,13 @@ def test_one_writes_in_a_project_at_a_time(root):
     with concurrent.futures.ThreadPoolExecutor() as threads:
         with workspace.writing('study/params/disk.yaml'):
             waits = threads.submit(rename_project, workspace, 'study', 'new')
-            # Of another project, one does not wait
+            # A write in another project does not wait
             threads.submit(
                 write_notes, workspace, 'other', 'notes', ANY).result(5)
             with pytest.raises(TimeoutError):
                 waits.result(0.2)
         waits.result(5)
-    # What waited for the project finds it gone
+    # The project has a new name now
     with pytest.raises(NotFound), workspace.writing('study'):
         pass
 
@@ -244,7 +250,7 @@ def test_each_write_in_a_project_tells_its_revision(root):
     overviews = Overviews(workspace)
 
     def heard():
-        """Return what was told since it was last asked."""
+        """Return the changes since the last call."""
         changes = told.copy()
         told.clear()
         return changes
@@ -257,12 +263,14 @@ def test_each_write_in_a_project_tells_its_revision(root):
 
     write_notes(workspace, 'study', 'notes', ANY)
     assert heard() == [now()]
-    # Not one that changes nothing, or that is refused
+    # A write that changes nothing or is refused gives no message
     write_notes(workspace, 'study', 'notes', ANY)
     with pytest.raises(NotFound):
         delete_piece(workspace, 'study', 'psfs', 'none', ANY)
     assert heard() == []
-    # A piece renamed, once also in the block of who asks if it is idle
+    # The piece is renamed inside a block that has already locked the
+    # project, as a caller does that first checks whether the project is
+    # idle
     with workspace.locked(workspace.path('study')):
         rename_piece(workspace, 'study', 'galaxies', 'disk', 'stars', ANY)
     assert heard() == [now(renamed=RenamedPiece(
@@ -274,12 +282,12 @@ def test_each_write_in_a_project_tells_its_revision(root):
     assert heard() == [now()]
     delete_data(workspace, file)
     assert heard() == [now()]
-    # Several in one block are one
+    # Several writes in one block give one message
     with workspace.locked(workspace.path('study')):
         write_notes(workspace, 'study', 'more', ANY)
         write_notes(workspace, 'study', 'most', ANY)
     assert heard() == [now()]
-    # A project made, moved and deleted
+    # A project is renamed, created and deleted
     rename_project(workspace, 'study', 'lecture')
     assert heard() == [
         now('lecture', moved_from='study'), gone]
