@@ -49,6 +49,7 @@ and ``npm run check`` sees to that (see ``oxlint.config.ts``)::
         viewers/      the pictures of cubes and maps
         data-files/   the files of a dataset, chosen and uploaded
         parameters/   the rows of parameters and of their values
+        parts/        the lists of the parts of a galaxy or a lens
         options/      the rows of options, made from the schema of the library
         projects/     a new project, and one of an older GBKFIT
         drafts/       edits: undo and redo, and their saving

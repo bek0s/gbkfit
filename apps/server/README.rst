@@ -20,19 +20,23 @@ It is in layers, each over those after it:
 
 - ``api``: the routes (FastAPI), thin over the rest, which is plain Python
   without the web framework;
-- ``server``: what works for the clients as long as the server runs;
-- ``runs`` (the runs of fits, the preparations of data, the recipes) and
-  ``rendering`` (the renders, in processes of their own);
+- ``server``: puts the parts below together, for as long as it runs;
+- ``evaluation`` (models through observations: galaxies, setups and runs)
+  and ``drawing`` (galaxies as they are built), both made by the workers of
+  ``rendering``, which keep the models that they load;
+- ``recipes`` (what a fit was run with), ``runs`` (the fits) and ``tasks``
+  (what runs in a process of its own, and the preparations of data);
 - ``describe`` (what the library says of the options of the pieces) and
   ``views`` (cubes, datasets, instruments and lenses, to look at them);
-- ``scene`` (where the light of a model is for an observation) and
-  ``preferences`` (of the user of the pages);
+- ``scene`` (where the light of a model is for an observation);
 - ``workspace``: the projects of the folder, with their files;
-- ``processes`` (the workers, and what is said to them) and
+- ``processes`` (how one is started, and what is said to it) and
   ``shared_work`` (what several clients ask for at once);
 - ``arrays`` (how an answer of arrays is written), ``errors``, ``events``,
-  ``background`` and ``settings``;
+  ``background``, ``limits`` and ``files``;
 - ``model``: the base of the shapes of the contract, and those shared.
+
+``preferences`` (of the user of the pages) is beside ``rendering``.
 
 The docstring of each package says what its modules are for.
 
@@ -45,12 +49,12 @@ A view of cubes (e.g. their moments)
     in ``views/cut.py``, which ``cut`` calls. ``/views`` and
     ``/evaluations`` then take it.
 A render (e.g. of a galaxy in 3d)
-    In ``rendering``, the body of its route, and a function that draws it in
-    a worker (see ``draw_volume``); a route gives both to
-    ``server.renders.render``, as a ``RenderTask``. One without a body, as
-    those of a run, is a class with a ``title`` and a method ``render`` (see
-    ``RunLightRequest``). If it has a ``model_key``, the worker keeps what
-    it loads (see ``RenderContext.loaded``).
+    In ``drawing`` (of a galaxy) or ``evaluation`` (of a setup or a run),
+    the body of its route, and a function that returns the ``RenderTask``
+    of it (see ``drawing/volume.py``): its title, and the function that a
+    worker calls. The route gives it to ``server.renders.render``. If it has
+    a ``model_key``, the worker keeps what it loads (see
+    ``RenderContext.loaded``).
 An event (e.g. of a run that changed)
     A shape whose ``type`` is its name, beside what it tells of; in
     ``ServerEvent`` of ``server.py``, and what it changes in ``Snapshot``.
