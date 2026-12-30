@@ -1,6 +1,6 @@
-// The foot of the sheet of a new run: how many of its parameters the fit
-// frees, and the reduced χ² where it starts, beside that of the last run;
-// or, of one that cannot run, why; then where it runs, and Run.
+// The foot of the sheet of a new run. It says how many parameters the fit frees, and gives the
+// reduced χ² at the start values beside that of the last run. If the recipe cannot run, it says
+// why. At the end are the choice of the device and Run.
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import { paramCountsText, type SetupParam } from '@/entities/fit/groups';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
@@ -15,14 +15,14 @@ import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import { FitFoot } from '../FitFoot';
 import { DeviceMenu } from './DeviceMenu';
 
-// Whether a recipe can run, as the library and the machine say, and what
-// runs it
+// Whether a recipe can run, according to the library and the machine, and what runs it
 export interface Running {
-  // (whether it is still being checked)
+  // Whether the recipe is still being checked
   isPending: boolean;
-  // (whether a run of it is on its way to the server)
+  // Whether a new run of it is on its way to the server
   isStarting: boolean;
-  // Why it could not be checked, and why it cannot run (null: it can)
+  // `failed` says why the recipe could not be checked, `refusal` why it cannot run. Both are null
+  // if there is nothing against it.
   failed: string | null;
   refusal: string | null;
   onRun: () => void;
@@ -46,7 +46,7 @@ export function DraftFoot({
   name: string;
   setup: Options;
   params: SetupParam[];
-  // The reduced χ² where it starts (null: not known)
+  // The reduced χ² at the start values. Null if it is not known.
   startChi2: number | null;
   shared: SharedChanges | null;
   onDriver: (driver: Options) => void;
@@ -102,7 +102,7 @@ export function DraftFoot({
   );
 }
 
-// What a recipe still lacks to run, in words (null: nothing)
+// What the recipe needs before it can run, in words. Null if it has everything.
 function lackOf(setup: Options): string | null {
   const observations = itemsOf(setup, 'observations');
   if (itemsOf(setup, 'galaxies').length === 0) return 'No galaxy yet';
@@ -111,8 +111,7 @@ function lackOf(setup: Options): string | null {
   return setup.fitter == null ? 'No fitter yet' : null;
 }
 
-// The last run of a fit that has a result, and the reduced χ² of its best
-// fit (null: no run has one)
+// The last run of a fit that has a reduced χ², with that of its best fit. Null if there is none.
 function useLastResult(project: string, name: string): { name: string; chi2: number } | null {
   const fitted = (useRunsOf(project, name) ?? []).filter(hasResult);
   const last = fitted.findLast((run) => run.statistics.reduced_chi2 !== null);

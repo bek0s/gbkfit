@@ -1,8 +1,9 @@
-// Where a fit runs (its section driver; see the devices of the machine of
-// the server), beside its Run: the processor, which a recipe without a
-// driver uses, or a graphics card, with its free memory. What is chosen is
-// kept in the recipe, and new fits start with it. A recipe that names
-// several drivers (its section drivers) says itself which piece uses which.
+// The choice of where a fit runs, beside its Run (see the devices of the machine of the server). It
+// is the processor, which a recipe without a driver uses, or a graphics card, which is shown with
+// its free memory.
+//
+// The choice is kept in the section `driver` of the recipe, and new fits start with it. A recipe
+// with a section `drivers` has several drivers and says itself where each one is used.
 import {
   deviceName,
   deviceOf,

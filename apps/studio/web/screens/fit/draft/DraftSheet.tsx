@@ -1,7 +1,6 @@
-// The sheet of a new run of a fit: its parameters (see FitParams) and its
-// recipe (see RecipeTab), a tab each; and at its foot, how many of its
-// parameters the fit frees and where it starts, or why it cannot run, with
-// where it runs and what runs it (see DraftFoot).
+// The sheet of a new run of a fit. It has a tab for the parameters (see FitParams) and one for the
+// recipe (see RecipeTab). The foot says how many parameters the fit frees and where it starts, or
+// why it cannot run, and has the device and Run (see DraftFoot).
 import { useCallback } from 'react';
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
@@ -32,13 +31,12 @@ export function DraftSheet({
   onNewFit,
 }: {
   project: string;
-  // (of the fit)
+  // The name of the fit
   name: string;
   setup: Options;
   draft: EditedPiece;
   params: SetupParam[];
-  // (as the library last described the recipe, and whether that is of the
-  // recipe as it is)
+  // The last description of the recipe by the library, and whether it is of the recipe as it is now
   description: SetupDescription | undefined;
   isDescribed: boolean;
   startChi2: number | null;
@@ -48,8 +46,7 @@ export function DraftSheet({
 }) {
   const [tab, setTab] = useRemembered<'params' | 'recipe'>('fit-draft-tab', 'params');
   useProblemReveal(useCallback((at) => setTab(at[0] === 'params' ? 'params' : 'recipe'), [setTab]));
-  // (the pieces that have values, params/<piece>, by the Studio's
-  // convention)
+  // The pieces that have saved values. The Studio keeps those of a piece in params/<piece>.
   const valued = new Set(draft.pieces.params ?? []);
   const galaxies = useItemOptions(project, setup, 'galaxies');
   return (

@@ -1,18 +1,16 @@
-// The parameters of a new run, a tab of its sheet: one list, which the
-// keyboard moves through, as the parameters of a galaxy (see the galaxy's
-// Params): each a row (see FitRow: its value, its limits, whether the fit
-// frees it; opened, its slider and its other options) grouped by what makes
-// it (see groupsOf), under a head that stays in sight and names the columns.
-// A search finds them by title or name. An edit is of the fit alone (see
-// useParamEdits); a value of its own can go back to what the layers before
-// give it. Values of the fit that no parameter takes any more (e.g. of a
-// component since taken out of its galaxy) stand before the others, to be
+// The parameters of a new run, a tab of its sheet. Each parameter has a row (see FitRow). The rows
+// are grouped by the part of the model that they belong to (see groupsOf). The head of a group
+// stays in sight and names the columns. The search finds parameters by title or name.
+//
+// An edit changes only the fit (see useParamEdits). A value that the fit sets can go back to that
+// of the piece, or to its default. The fit can still have values that no parameter takes any more,
+// e.g. of a component that was taken out of its galaxy. They come first, so that they can be
 // removed.
 //
-// Keys, the list focused: Up and Down move; a digit (or a minus) starts
-// typing the value, Enter sets it; F frees or fixes it; T types an
-// expression that it follows; Enter opens it (and closes it); Escape closes
-// it; / finds.
+// The list has the same keys as that of a galaxy (see Params there). Up and Down change the row. A
+// digit or a minus starts to type its value, and Enter sets it. F frees or fixes the parameter. T
+// starts to type an expression that it follows. Enter opens or closes the row, and Escape closes
+// it. / goes to the search.
 import clsx from 'clsx';
 import { useRef, useState } from 'react';
 import { asParam, groupsOf, radiiOf, type SetupParam } from '@/entities/fit/groups';
@@ -44,12 +42,12 @@ import styles from './FitParams.module.css';
 import { FitRow } from './param/FitRow';
 import { priorText, fitSettingText } from './param/words';
 
-// How far the sliders of the lengths and positions of a fit that have no
-// limits go (arcsec) while no field of its observations is known: about the
-// half-width of that of a nearby galaxy
+// The half-width of the field in arcsec that the sliders use while no field of the observations is
+// known. It is about that of a nearby galaxy. Lengths and positions without limits have sliders
+// that go this far.
 const FIELD = 120;
 
-// What the limits are to a sampler
+// What the limits mean for a sampler
 const PRIOR_NOTE =
   'The sampler takes every value between them as equally likely before the data, unless the parameter has a prior of its own';
 
@@ -73,20 +71,19 @@ export function FitParams({
   setup: Options;
   draft: EditedPiece;
   params: SetupParam[];
-  // Whether they are those of the setup as it is, its pieces too (else as
-  // it was before)
+  // Whether the parameters are those of the setup and its pieces as they are now. If not, they are
+  // those of before the last change.
   isDescribed: boolean;
-  // Whether they are not known yet
+  // Whether the parameters are not known yet
   isReading: boolean;
-  // (the pieces that have values, params/<piece>)
+  // The pieces that have saved values, in params/<piece>
   valued: Set<string>;
-  // The options of each galaxy of the fit, in its order (null: not read)
+  // The options of each galaxy of the fit, in the same order. Null while they are read.
   galaxies: (Options | null)[];
-  // How far the fields of its observations reach (arcsec; null: not known)
+  // How far the fields of the observations reach, in arcsec. Null if it is not known.
   reach: number | null;
-  // What its file has beside the parameters, shown as text: the
-  // expressions of its derived values, by name, and its priors on several
-  // parameters
+  // What else the file has, which is shown as text: the expressions of the derived values by their
+  // names, and the priors on several parameters
   derived?: Record<string, string>;
   jointPriors?: Options[];
   defs: Defs | undefined;
@@ -95,7 +92,7 @@ export function FitParams({
   const { properties, settings } = edits;
   const lenses = useItemOptions(project, setup, 'lenses');
   const [query, setQuery] = useState('');
-  // (the row open, and the one whose expression is being typed)
+  // The parameter whose row is open, and the one whose expression is being typed
   const [opened, setOpened] = useState<string | null>(null);
   const [tying, setTying] = useState<string | null>(null);
   const setupFile = path.slice(project.length + 1);
@@ -108,7 +105,8 @@ export function FitParams({
     pieces.filter((piece) => valued.has(piece) && layered.has(piece)),
   );
 
-  // (as the last description of the setup as it is has them)
+  // The values that no parameter takes. They are known only when the description is of the setup as
+  // it is now, so the last ones are kept until then.
   const leftover = useRef<string[]>([]);
   if (isDescribed) leftover.current = leftoverKeys(setup, params);
   const leftovers = leftover.current.filter((key) => key in own);
@@ -122,8 +120,8 @@ export function FitParams({
   );
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
 
-  // What the fit's own value of a parameter can go back to, and what does it
-  // (null: to nothing)
+  // The button that takes the value of the fit out again, and what the parameter then goes back to.
+  // Null if there is nothing to go back to.
   const takeOutOf = (param: SetupParam) => {
     const piece = pieceOfParam(setup, param);
     const ofPiece = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
@@ -261,8 +259,8 @@ export function FitParams({
   );
 }
 
-// The values that pieces of a project have in their own names
-// (params/<piece>), by piece
+// The saved values of the pieces of a project (params/<piece>), by piece. The names in them are
+// those that the piece uses.
 function useValuesBefore(project: string, pieces: string[]): Record<string, Options> {
   const params = usePieces(project, 'params', pieces);
   return Object.fromEntries(
@@ -272,8 +270,7 @@ function useValuesBefore(project: string, pieces: string[]): Record<string, Opti
   );
 }
 
-// What the file of a fit has beside the values of its parameters, a line
-// each, as text (nothing without any)
+// What else the file of a fit has besides the values of its parameters, as lines of text
 function Written({ title, note, lines }: { title: string; note: string; lines: string[] }) {
   if (lines.length === 0) return null;
   return (
@@ -290,15 +287,15 @@ function Written({ title, note, lines }: { title: string; note: string; lines: s
   );
 }
 
-// A joint prior as text: what it is of first (e.g. 'log10(c) - 0.9:
-// Gaussian, mean 0, std 0.1')
+// A joint prior as text. It starts with the expression that the prior is on, e.g. 'log10(c) - 0.9:
+// Gaussian, mean 0, std 0.1'.
 function jointPriorText({ type, expr, ...options }: Options, defs: Defs | undefined): string {
   const text = priorText(titled(defs, 'joint_prior', String(type)).label, options);
   return expr === undefined ? text : `${String(expr)}: ${text}`;
 }
 
-// The values of the fit that no parameter takes, a row each: its name, its
-// value, and its removal
+// The values of the fit that no parameter takes. Each has a row with its name, its value and a
+// button that removes it.
 function Leftovers({
   keys,
   properties,

@@ -1,6 +1,6 @@
 @layer screens {
-  /* The parameters are rows under the head of what they are of, which stays in
-     sight; the columns after their names are by the width of the sheet */
+  /* The rows of the parameters are in groups. The head of a group stays in sight. The width of
+     the columns after the names depends on the width of the page. */
   .params {
     --param-columns: 74px 72px 56px 56px;
     display: flex;
@@ -66,8 +66,8 @@
     text-align: right;
   }
 
-  /* What the file has beside the values, and the values of no parameter,
-     have a head without columns */
+  /* The groups of what else the file has, and of the values that no parameter takes, have a head
+     without columns */
   .head:has(> b) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
