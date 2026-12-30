@@ -1,6 +1,6 @@
 @layer screens {
-  /* The sections at the left, the settings of one at the right, and under
-     them the file that they are kept in */
+  /* The sections are at the left and the settings of the chosen section at the right. Under them
+     is the path of the file of the settings. */
   .settings {
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr);
@@ -53,7 +53,7 @@
     color: var(--warn);
   }
 
-  /* What is chosen by its sample, whose radio is not seen */
+  /* A choice shows a sample. Its radio button is hidden. */
   .choice {
     position: relative;
     cursor: pointer;
@@ -64,8 +64,8 @@
     pointer-events: none;
   }
 
-  /* Each theme is a sample of the Studio in its colours, and its name; the
-     one chosen is outlined in the accent */
+  /* Each theme has a sample of the Studio in its colours, and its name. The chosen one has an
+     outline in the accent. */
   .themes {
     width: 100%;
     display: grid;
@@ -188,7 +188,7 @@
     background: var(--sample-on-fill);
   }
 
-  /* The colour maps, each with its ramp, in two columns */
+  /* The colour maps in two columns, each with its ramp */
   .maps {
     width: 100%;
     display: grid;

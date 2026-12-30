@@ -56,7 +56,7 @@
     color: var(--fg2);
   }
 
-  /* Its icon stands for its title where the name needs the room */
+  /* If the name needs the room, the icon of the section replaces its title */
   .section > svg:first-child {
     display: none;
   }
@@ -79,8 +79,8 @@
     color: var(--muted);
   }
 
-  /* What a piece of the menu of a section is, in a word, quiet, and coloured
-     only by how a run went. It is whole, and the name is cut, if need be. */
+  /* A word on a piece in the menu of a section. Only the state of a run gives it a colour. It is
+     never cut: the name of the piece is cut instead. */
   .detail {
     flex: none;
     color: var(--muted);

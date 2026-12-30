@@ -1,9 +1,12 @@
-// The bar at the foot of the Studio: at its left what is running, which
-// opens it, with what stops it (the renders that run long, see the server's
-// RenderPool; the runs of fits, whoever started them; and the preparations
-// of data), and what ended last; at its right the selection of a map and
-// what is under the pointer (put there by the picture they are on, see
-// InSlot). Previews of preparations that were not kept are left out.
+// The bar at the foot of the Studio.
+//
+// At the left is what is running. It opens a list of the renders that take long (see RenderPool of
+// the server), the runs of fits, whoever started them, and the preparations of data, each with a
+// button that stops it, and of what ended last. Previews of preparations that were not kept are
+// left out.
+//
+// At the right are the selection of a map and what is under the pointer. The picture that the
+// pointer is on puts them there (see InSlot).
 import { useInterval } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -60,7 +63,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
     .sort((a, b) => Date.parse(b.ended) - Date.parse(a.ended))
     .slice(0, ENDED);
   const off = connection === 'disconnected' || connection === 'refused';
-  // (a render that has not started waits, as a run does)
+  // A render that has not started counts as waiting, as a run does
   const active =
     running.length +
     preparing.length +
@@ -103,7 +106,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
               })
             );
           };
-          // Why one was not stopped (null: it was not asked to, or is being)
+          // Why each one could not be stopped. Null if it was not asked to stop, or while it stops.
           const failed = {
             render: (id: string) => whyNot(stopRender, stopRender.variables === id),
             run: ({ id }: Run) => whyNot(stopRun, stopRun.variables?.runId === id),
@@ -192,7 +195,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
 const whyNot = ({ error }: { error: Error | null }, isOfIt: boolean) =>
   isOfIt && error ? error.message : null;
 
-// The time since something started, which goes on while it is shown
+// The time since something started. It goes on while it is shown.
 function Elapsed({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now);
   useInterval(() => setNow(Date.now()), 1000, { autoInvoke: true });
@@ -216,8 +219,8 @@ function ActivityList({
   );
 }
 
-// What runs, waits or ended: its name, how it ended, when, and what opens
-// it (none: nothing does) and stops it (act: its word)
+// A line on something that runs, waits or ended: its name, how it ended and when. `onOpen` opens
+// it, if anything can. `act` is the text of the button that stops it.
 function ActivityLine({
   name,
   state,
@@ -254,14 +257,14 @@ function ActivityLine({
   );
 }
 
-// How a preparation is called: by its file of data, or the first of its maps
+// The name of a preparation, from its data file or the first of its maps
 function nameOfPreparation({ options }: Preparation): string {
   const [data] = [options.file_d].flat() as (string | { file: string })[];
   const file = typeof data === 'string' ? data : data.file;
   return `Prepare ${file.split('/').pop()}`;
 }
 
-// What opens a run (null: one of no fit of the open project)
+// Gives what opens a run. Null if the run is not of a fit in the open project.
 function useRunOpener(): (run: Run) => (() => void) | null {
   const { project } = usePageLocation();
   const setups = useProject(project).data?.names.setups;

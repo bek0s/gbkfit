@@ -1,17 +1,14 @@
-// The settings of the user, in a dialog that the rail and Go to open; by
-// section, chosen at its left:
-//  - Appearance: the colour scheme (that of the system, light or dark;
-//    see theme.ts), and the theme, each shown by a sample of the Studio in
-//    its colours, in the scheme in use;
-//  - Layout: the side of the options of a screen;
-//  - Maps: the colour map of the maps of values (also chosen from the
-//    colour bar of a map), and whether it is inverted;
-//  - Hardware: where the pictures of models are rendered.
-// They are preferences of the user (see api/preferences.ts), kept by the
-// server in the folder of the user, which the dialog names (or why they
-// could not be kept, e.g. a file edited by hand that is no longer valid
-// JSON). The mark of
-// the tab of the browser is in the accent of the theme.
+// The settings of the user. The rail and Go to open this dialog. It has these sections:
+// - Appearance: the colour scheme, which is light, dark or that of the system (see theme.ts), and
+// the theme, with a sample of the Studio for each.
+// - Layout: the side of the page that the sheet of a screen is on.
+// - Maps: the colour map of the values in maps, and whether it is inverted. The colour bar of a map
+// has the same choice.
+// - Hardware: the device that renders the pictures of models.
+//
+// The server keeps these preferences in a file in the folder of the user (see api/preferences.ts).
+// The dialog names the file, or says why the preferences could not be kept, e.g. as the file was
+// edited by hand and is no longer valid JSON.
 import {
   useComputedColorScheme,
   useMantineColorScheme,
@@ -39,7 +36,7 @@ import styles from './Settings.module.css';
 const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;
 type Section = (typeof SECTIONS)[number];
 
-// (the mark of the tab, in the accent of the theme)
+// Gives the icon of the browser tab the accent of the theme
 export function useTabMark(): void {
   const theme = useTheme();
   const inUse = useComputedColorScheme('dark');
@@ -89,7 +86,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-// (a setting: its name, what it is, and its control)
+// A setting with its name, its description and its control
 function Setting({ name, help, children }: { name: string; help?: string; children: ReactNode }) {
   return (
     <section className={styles.setting}>
@@ -100,8 +97,8 @@ function Setting({ name, help, children }: { name: string; help?: string; childr
   );
 }
 
-// One of a group of choices, each a sample of what it is: a radio of the browser, which has
-// its keys, that is not seen itself
+// One of several choices, shown by a sample. It is a hidden radio button of the browser, so that
+// its keys work.
 const Choice = ({
   of,
   className,
@@ -215,8 +212,8 @@ function Maps() {
   );
 }
 
-// (without a choice, the first card renders them, if there is one; the
-// processor, if the card chosen is gone: as the server does)
+// The choice of the device that renders the pictures. If none is chosen, it is the first graphics
+// card, if there is one. If the chosen card is gone, it is the processor. The server does the same.
 function Hardware() {
   const devices = useDevices().data ?? [];
   const driver = usePreference<Options | null>('pictures', isDriver, null);
@@ -238,9 +235,8 @@ function Hardware() {
   );
 }
 
-// (a theme in a scheme, as a small Studio: its bar, a panel with the rows
-// of a list, one chosen, a map of a galaxy in the colours of its map, and
-// a button of its accent)
+// A sample of a theme in a colour scheme. It is a small Studio with its bar, a panel with rows, one
+// of them chosen, a map of a galaxy in the colour map of the theme, and a button in the accent.
 function ThemeSample({ scheme }: { scheme: Scheme }) {
   const at = (fraction: number) =>
     scheme[`seq${Math.round(fraction * (STEPS - 1))}` as keyof Scheme];
@@ -275,7 +271,7 @@ function ThemeSample({ scheme }: { scheme: Scheme }) {
   );
 }
 
-// (the mark of the tab: the mark of the logo, see icons.tsx, in a colour)
+// Draws the mark of the logo (see icons.tsx) in a colour as the icon of the browser tab
 function markTab(colour: string) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="1.8"><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2.2"/></svg>`;
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

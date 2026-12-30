@@ -1,8 +1,10 @@
-// The bar of the Studio, the same parts in the same places on every
-// screen: at the left the logo (home), the project, and the path to what
-// is shown: its section, and, of a piece, a menu of those beside it, and
-// its name (put there by its screen, see ScreenHead); in the middle back
-// and forward, Go to and New; at the right the actions of the screen.
+// The bar at the top of the Studio. It has the same parts in the same places on every screen.
+//
+// At the left are the logo, which leads to the home, the project and the path to the current
+// screen. The path has the section and, on the screen of a piece, a menu of the other pieces and
+// the name of the piece, which the screen puts there (see ScreenHead).
+//
+// In the middle are back and forward, Go to and New. At the right are the actions of the screen.
 import type { ReactNode } from 'react';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
@@ -85,7 +87,7 @@ export function Bar() {
   );
 }
 
-// The title of the overview shown (the comparisons, of Compare)
+// The title of an overview. That of Compare is the title of its only folder, the comparisons.
 function SectionTitle() {
   const { screen } = usePageLocation();
   const section = sectionOf(screen);
@@ -95,8 +97,8 @@ function SectionTitle() {
   );
 }
 
-// The pieces beside the one shown (none: a new one), to go to: all of them
-// at a glance, then each, with what it is in a word
+// A menu of the pieces in the same folder as the current one. It starts with the overview of them
+// all. Each piece has a word on what it is. `name` is undefined on the screen of a new piece.
 function SiblingMenu({ folder, name }: { folder: ScreenFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
@@ -135,9 +137,8 @@ function SiblingMenu({ folder, name }: { folder: ScreenFolder; name?: string }) 
   );
 }
 
-// What a piece of the menu is, in a word or two (none where its name says
-// enough): a member of a family (e.g. a PSF; see useLibrary) its
-// type, a fit how its latest run went
+// What a piece in the menu is, in a word or two. A member of a family of the library, e.g. a PSF,
+// has its type, and a fit has the state of its latest run. Null if the name says enough.
 function detailOf(
   folder: ScreenFolder,
   name: string,

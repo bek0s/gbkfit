@@ -1,11 +1,12 @@
-// Go to (Ctrl+K): finds a piece of the project, a screen or something to
-// make by its name, under the titles of their groups; with nothing typed,
-// the pieces opened last first. Arrows choose, Enter goes. It finds in
-// what its tag says, before what is typed: the section it was opened in
-// (its pieces and what makes them; the last line finds in all the
-// project), what was opened last, or the projects of the workspace. The ×
-// of the tag, or Backspace with nothing typed, lets the tag go. With no
-// project open it finds projects alone.
+// Go to (Ctrl+K) finds pieces of the project, screens and things to make by their names. They are
+// listed in groups. If nothing is typed, the pieces that were opened last come first. The arrow
+// keys choose, and Enter goes.
+//
+// A tag before the text says where Go to searches: in the section that it was opened in, in what
+// was opened last, or in the projects of the workspace. The last line of a section searches the
+// whole project instead. The × of the tag removes it, as does Backspace if nothing is typed.
+//
+// If no project is open, Go to finds only projects.
 import { useFocusTrap } from '@mantine/hooks';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDefs, useLibrary } from '@/entities/library/queries';
@@ -28,26 +29,27 @@ import styles from './GoTo.module.css';
 
 interface Found {
   key: string;
-  // The group it is shown in (e.g. 'Galaxies'; none: no heading)
+  // The title of its group, e.g. 'Galaxies'. A group without a title has no heading.
   group?: string;
   icon?: ReactNode;
   title: string;
   // What it is, or when it was opened
   note?: string;
-  // What it is found by too, not shown (e.g. its type in its file)
+  // More text that the search looks at but that is not shown, e.g. its type in the file
   also?: string;
-  // The section it is of, or makes a piece of (none: of all the Studio)
+  // The section that it belongs to or makes a piece of. Undefined if it belongs to the whole
+  // Studio.
   section?: Searched;
   run: () => void;
-  // Whether Go to stays open as it runs (e.g. as it finds elsewhere)
+  // Whether Go to stays open after it runs, e.g. if it searches elsewhere
   stays?: boolean;
 }
 
-// The things Go to shows of a group (all, of what is typed), and of all
+// The most entries in a group while nothing is typed, and in all
 const PER_GROUP = 6;
 const SHOWN = 40;
 
-// The button of the bar that opens it
+// The button of the bar that opens Go to
 export function GoToButton() {
   const { project, screen } = usePageLocation();
   const start = () => search(project === null ? 'projects' : tagOf(sectionOf(screen)));
@@ -66,7 +68,7 @@ export function GoToButton() {
   );
 }
 
-// (a section that has pieces; home: all the project)
+// The home has no pieces, so its tag is that of the whole project
 const tagOf = (section: Searched): Searched => (section === 'home' ? 'all' : section);
 
 const titleOfTag = (tag: Searched): string =>
@@ -78,7 +80,7 @@ const titleOfTag = (tag: Searched): string =>
         ? ''
         : SECTIONS[tag];
 
-// Its window, while something is searched
+// The dialog of Go to. It is there while something is searched.
 export function GoTo({ onSettings }: { onSettings: () => void }) {
   const searched = useSearched();
   return searched && <Search tag={searched} onSettings={onSettings} />;
@@ -130,7 +132,8 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
           },
         ]
       : matches;
-  // Each group is in one piece, so that what is found is in the order it is shown
+  // The entries of a group are put together, so that the arrow keys go through them in the order on
+  // the page
   const groups = [...new Set(found.map(({ group }) => group))].map((title) => ({
     title,
     items: found.filter(({ group }) => group === title),
@@ -165,7 +168,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
         }}
         onMouseDown={(event) => {
           event.stopPropagation();
-          // (the input keeps the focus)
+          // The input keeps the focus
           if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
         }}
       >
@@ -264,7 +267,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   );
 }
 
-// All that is found under a tag, in the order it is shown
+// Everything that Go to can find under a tag, in the order on the page
 function useFound(tag: Searched, onSettings: () => void): Found[] {
   const { project } = usePageLocation();
   const memory = useMemory();

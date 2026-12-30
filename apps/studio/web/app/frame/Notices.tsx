@@ -1,7 +1,6 @@
-// Lines under the bar: what concerns every screen, that the server is
-// gone (see stream.ts), and that the project was made with an older
-// GBKFIT (see OlderProject); and what a screen says there (see
-// ScreenHead).
+// The lines under the bar. Some concern every screen: that the server is gone (see stream.ts), and
+// that the project was made with an older GBKFIT (see OlderProject). A screen can put its own lines
+// there (see ScreenHead).
 import { useMemo, useState } from 'react';
 import { usePageLocation } from '@/entities/location/pageLocation';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
@@ -16,7 +15,8 @@ export function Notices({ connection }: { connection: Connection | null }) {
   const { project } = usePageLocation();
   const older = useOlder();
   const [updating, setUpdating] = useState(false);
-  // (what the page shows, e.g. a run that runs, is of when it was lost)
+  // What the page shows, e.g. a run that is running, is from the time at which the connection was
+  // lost
   const since = useMemo(
     // oxlint-disable-next-line react/purity -- the time at which it was lost
     () => (connection === 'disconnected' ? whenBriefly(new Date().toISOString()) : null),

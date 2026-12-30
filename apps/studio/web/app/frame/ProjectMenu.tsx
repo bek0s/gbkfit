@@ -1,9 +1,9 @@
-// The project menu of the bar: the projects opened last, to switch to (each
-// can be taken off the list), and the search of all those of the
-// workspace; it makes a new project (see NewProjectDialog), and renames,
-// deletes or closes the open one. The start (no project) lists the same
-// projects. A workspace that is itself a project has no other: its name
-// alone.
+// The menu of the project in the bar. It lists the projects that were opened last, which can be
+// taken off the list, and opens the search of all projects of the workspace. It makes a new project
+// (see NewProjectDialog), and renames, deletes or closes the open one.
+//
+// While no project is open, the start lists the same projects. A workspace that is itself a project
+// has no other, so the bar has only its name.
 import { useState } from 'react';
 import { projectName } from '@/entities/project/projects';
 import { RECENT, withoutProject } from '@/entities/location/memory';
@@ -77,8 +77,8 @@ export function ProjectMenu() {
   );
 }
 
-// Move the open project to another folder of the workspace (its pieces
-// name their files relative to it, so they follow)
+// Moves the open project to another folder of the workspace. Its pieces name their files relative
+// to the project, so the files are still found.
 function RenameProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const rename = useRenameProject();
   const [path, setPath] = useState(project);
@@ -97,7 +97,7 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
   );
 }
 
-// Delete the open project and all its files, once its path is typed
+// Deletes the open project and all its files. The user has to type its path first.
 function DeleteProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const remove = useDeleteProject();
   const [typed, setTyped] = useState('');

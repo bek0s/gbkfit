@@ -32,7 +32,7 @@
     background: var(--err-fill);
   }
 
-  /* The selection stays in its place as the numbers of the pointer change */
+  /* The selection keeps its place while the numbers under the pointer change */
   .selection {
     display: flex;
     align-items: center;

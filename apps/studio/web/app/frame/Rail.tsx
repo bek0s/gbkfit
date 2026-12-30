@@ -1,8 +1,8 @@
-// The rail: the sections of the Studio, down the left edge (see
-// sections.ts), and the settings at its foot. A section opens where it was
-// left (each keeps its place: a piece of it, or its overview), else at its
-// overview; on a piece, its own section goes up to the overview that has
-// the piece.
+// The rail at the left edge. It has the sections of the Studio (see sections.ts), and the settings
+// at its foot.
+//
+// A click on a section opens the screen that was last open in it, or its overview if there is none.
+// On the screen of a piece, a click on its own section opens the overview that has the piece.
 import clsx from 'clsx';
 import { overviewOf, sectionOf } from '@/entities/location/navigation';
 import { SECTION_KEYS, SECTIONS } from '@/entities/location/sections';
