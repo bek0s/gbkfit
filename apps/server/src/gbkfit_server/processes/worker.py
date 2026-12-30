@@ -1,11 +1,12 @@
 """
-Workers: Python processes that answer the requests of the server, one at
-a time, and tell the stages that they reach meanwhile. Both ends are
-here: WorkerProcess, of the server, and WorkerChannel, of the module
-that runs in the process:
+Workers: Python processes that answer requests of the server, one at a
+time. While a worker works, it tells the server which stage it reaches.
+
+This module has both ends of the connection. The server uses
+WorkerProcess. The module that runs in the process uses WorkerChannel:
 
     channel = WorkerChannel()
-    ...                             (its imports)
+    ...  # the imports of the module
     for request in channel.requests():
         channel.answer(lambda: work(request))
 """
@@ -38,43 +39,43 @@ _log = logging.getLogger(__name__)
 
 @dataclasses.dataclass(frozen=True)
 class _Ready:
-    """A worker takes requests from now on."""
+    """The message that a worker is ready for requests."""
 
 
 @dataclasses.dataclass(frozen=True)
 class _Stage:
-    """The answer of a request reached a stage."""
+    """The message that the work on a request reached a stage."""
     name: str
 
 
 @dataclasses.dataclass(frozen=True)
 class _Answer:
-    """The answer of a request."""
+    """The message with the answer of a request."""
     value: Any
 
 
 @dataclasses.dataclass(frozen=True)
 class _Error:
     """
-    A request that has no answer: why, and where, if it is a mistake of
-    the code.
+    The message that a request has no answer, with the error. If the
+    error is a mistake of the code, the message has the traceback.
     """
     error: ServiceError
     traceback: str = ''
 
 
 class WorkerEnded(Exception):
-    """The process of a worker ended; the message is its log."""
+    """The process of a worker ended. The message is the log."""
 
 
 class WorkerProcess:
     """
-    A worker, for the server (see start).
+    A worker, as the server sees it (see start).
 
     Parameters
     ----------
     process : ModuleProcess
-        Its process, whose stdout is read.
+        The process of the worker, which has a pipe as stdout.
     """
 
     def __init__(self, process: ModuleProcess):
@@ -85,13 +86,13 @@ class WorkerProcess:
     @classmethod
     async def start(cls, module: str, *args: str, cwd: str) -> WorkerProcess:
         """
-        Start a module as a worker, with its arguments and in a folder,
-        and return it once it takes requests.
+        Start a module as a worker, with its arguments, in the folder
+        cwd. Return the worker when it is ready for requests.
 
         Raises
         ------
         WorkerEnded
-            If it ends before.
+            If the process ends before it is ready.
         """
         worker = cls(await ModuleProcess.start(
             module, *args, cwd=cwd, stdout=asyncio.subprocess.PIPE))
@@ -104,28 +105,39 @@ class WorkerProcess:
 
     @property
     def pid(self) -> int:
-        """The id of its process."""
+        """The number of the process."""
         return self._process.pid
 
     @property
     def has_ended(self) -> bool:
-        """Whether its process has ended."""
+        """Whether the process has ended."""
         return self._process.has_ended
 
     async def ask(self, request: Any, tell: Callable[[str], None]) -> Any:
         """
-        Return the answer of a request, telling the stages it reaches.
-        Not to be cancelled: the worker answers to the end, unless it is
-        killed.
+        Send a request to the worker, and return the answer.
+
+        Do not cancel this call: the worker would still answer, and the
+        next request would get the wrong answer. Use kill to end the
+        work.
+
+        Parameters
+        ----------
+        request
+            The request, any object that can be pickled.
+        tell : Callable
+            A function that is called with the name of each stage that
+            the work reaches.
 
         Raises
         ------
         ServiceError
-            If the request is refused (see _REFUSALS).
+            If the worker refuses the request.
         Failed
-            If answering it fails, which is logged with its traceback.
+            If the code of the worker fails. The traceback is logged.
         WorkerEnded
-            If the process ends before (e.g. it is killed).
+            If the process ends before it answers, e.g. because it was
+            killed.
         """
         try:
             self._process.stdin.writelines(messages.encode(request))
@@ -145,23 +157,24 @@ class WorkerProcess:
 
     def kill(self) -> None:
         """
-        End its process at once: native code cannot be interrupted.
+        End the process at once. A softer way does not exist, because
+        native code cannot be interrupted.
         """
         self._process.kill()
 
     async def end(self) -> None:
-        """End its process, and wait until it has."""
+        """End the process, and wait until it has ended."""
         self.kill()
         await self._process.wait()
 
     async def _receive(self) -> Any:
         """
-        Return its next message.
+        Return the next message of the worker.
 
         Raises
         ------
         WorkerEnded
-            If it ends before.
+            If the process ends before it sends one.
         """
         try:
             return await messages.read_async(self._stdout)
@@ -169,16 +182,18 @@ class WorkerProcess:
             raise await self._ended() from None
 
     async def _ended(self) -> WorkerEnded:
-        """Return the error of its end, once its log has ended."""
+        """Wait until the process has ended, and return the error."""
         await self._process.wait()
         return WorkerEnded(self._process.log())
 
 
 class WorkerChannel:
     """
-    The other end of a worker, in its process. It is made before the
-    imports of the module: from then on stdout carries the messages
-    alone, and what else is written to it goes to stderr.
+    The connection to the server, in the process of a worker.
+
+    A module must make the channel before its other imports. From then
+    on, stdout carries only the messages. Anything else that is printed
+    goes to stderr.
     """
 
     def __init__(self) -> None:
@@ -186,7 +201,7 @@ class WorkerChannel:
         os.dup2(2, 1)
 
     def requests(self) -> Iterator[Any]:
-        """Yield the requests, as they come, until there are no more."""
+        """Yield the requests until the server closes the connection."""
         self._send(messages.encode(_Ready()))
         while True:
             try:
@@ -195,18 +210,17 @@ class WorkerChannel:
                 return
 
     def tell(self, stage: str) -> None:
-        """Tell a stage that the answer of a request reached."""
+        """Tell the server which stage the work has reached."""
         self._send(messages.encode(_Stage(stage)))
 
     def answer(self, work: Callable[[], Any]) -> None:
-        """
-        Answer a request with what a function returns, or its error.
-        """
+        """Do the work of a request, and send its result or error."""
         try:
             message = messages.encode(_Answer(work()))
         except ServiceError as e:
             message = messages.encode(_Error(_known(e)))
-        # A mistake of the code, or of the library: the worker goes on
+        # A mistake of the code or of the library must not end the
+        # worker
         except Exception as e:  # noqa: BLE001
             message = messages.encode(_Error(
                 Failed(error_message(e)), traceback.format_exc()))
@@ -221,8 +235,9 @@ class WorkerChannel:
 
 def _known(refusal: ServiceError) -> ServiceError:
     """
-    Return a refusal as one of the module of the errors: the server does
-    not know the classes of the worker (e.g. of a galaxy without light).
+    Return a refusal as an error of the module gbkfit_server.errors. The
+    server cannot unpickle other classes, which only modules of the
+    worker define (e.g. the error for a galaxy without light).
     """
     if isinstance(refusal, Invalid):
         return Invalid(str(refusal), refusal.problems)

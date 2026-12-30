@@ -1,11 +1,15 @@
 """
-The messages between the server and its workers (see worker): any
-objects, pickled, with the bytes of their arrays beside the pickle
-(protocol 5), so that they are not copied into it, nor out of it.
+The messages between the server and its workers (see worker). A message
+is any object, pickled with protocol 5. The bytes of its arrays are
+beside the pickle, not in it, so that they are not copied.
 
-A message is the number of its parts (4 bytes, big-endian), the length
-of each (8 bytes), and the parts: the pickle, then the bytes of each
-array, which is read-only once it is read.
+The bytes of a message are:
+
+- the number of parts (4 bytes, big-endian)
+- the length of each part (8 bytes, big-endian)
+- the parts: first the pickle, then the bytes of each array
+
+An array is read-only after it was read.
 """
 
 import asyncio
@@ -25,7 +29,7 @@ _COUNT = struct.Struct('>I')
 
 
 def encode(message: Any) -> list[bytes | memoryview]:
-    """Return the bytes of a message, in pieces to write in turn."""
+    """Return the bytes of a message, in pieces to write in order."""
     arrays: list[pickle.PickleBuffer] = []
     pickled = pickle.dumps(
         message, protocol=5, buffer_callback=arrays.append)
@@ -72,5 +76,5 @@ async def read_async(stream: asyncio.StreamReader) -> Any:
 
 
 def _lengths(data: bytes) -> tuple[int, ...]:
-    """Return the lengths of the parts of a message, of their bytes."""
+    """Return the lengths of the parts from their bytes."""
     return struct.unpack(f'>{len(data) // 8}Q', data)

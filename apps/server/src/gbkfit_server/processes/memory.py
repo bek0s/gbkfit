@@ -1,6 +1,6 @@
 """
-The memory that a process holds, and what it no longer uses of it given
-back: its allocators keep what is freed, for the arrays to come.
+The memory of a process. When an array is freed, the allocators keep the
+memory for the next arrays. return_memory gives it back to the system.
 """
 
 import contextlib
@@ -18,10 +18,21 @@ __all__ = [
 
 def memory_used(card: int | None = None) -> int:
     """
-    Return the bytes that this process holds, with those that nothing in
-    it uses: of the machine (0 where that is not known, but on Linux),
-    and of a graphics card, as CUDA numbers them, if given, those of
-    CuPy.
+    Return how many bytes this process holds, including memory that is
+    kept but not used.
+
+    Parameters
+    ----------
+    card : int, optional
+        The number of a graphics card, as CUDA counts them. The memory
+        that CuPy holds on this card is then added to that of the
+        processor.
+
+    Returns
+    -------
+    int
+        The number of bytes. The memory of the processor is known only
+        on Linux, and counts as 0 elsewhere.
     """
     used = 0
     if sys.platform == 'linux':
@@ -36,10 +47,15 @@ def memory_used(card: int | None = None) -> int:
 
 def return_memory(card: int | None = None) -> None:
     """
-    Give back the memory that this process keeps and nothing in it uses:
-    that of a graphics card it has used, as CUDA numbers them, if given
-    (which CuPy keeps, with that of its transfers), and its own (which
-    glibc keeps, on Linux).
+    Give the memory that this process keeps but does not use back to the
+    system. On the processor this works only on Linux with glibc.
+
+    Parameters
+    ----------
+    card : int, optional
+        The number of a graphics card that this process has used, as
+        CUDA counts them. The memory that CuPy keeps on this card, and
+        for transfers to it, is then given back too.
     """
     if card is not None:
         import cupy as cp  # pyright: ignore[reportMissingImports]
@@ -47,6 +63,6 @@ def return_memory(card: int | None = None) -> None:
             cp.get_default_memory_pool().free_all_blocks()
             cp.get_default_pinned_memory_pool().free_all_blocks()
     if sys.platform == 'linux':
-        # (not in other C libraries, e.g. musl)
+        # Other C libraries, e.g. musl, do not have this function
         with contextlib.suppress(AttributeError):
             ctypes.CDLL(None).malloc_trim(0)

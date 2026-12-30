@@ -13,8 +13,8 @@ __all__ = [
 ]
 
 
-# The last lines of its log that are read, for its errors, and the most
-# of its end that they are looked for in (bytes)
+# How many lines of the end of a log are returned, and how much of the
+# end of the log is read to find them (bytes)
 _LINES = 200
 _LOG_END = 1 << 16
 
@@ -26,15 +26,15 @@ class ModuleProcess:
     Parameters
     ----------
     process : asyncio.subprocess.Process
-        The process, with a pipe for its stdin.
+        The process, which has a pipe as stdin.
     log : file
-        What its stderr (its log) is written to.
+        The file that the stderr of the process is written to.
 
     Attributes
     ----------
     stdin : asyncio.StreamWriter
     stdout : asyncio.StreamReader or None
-        None if it is not read.
+        None if the stdout is not read.
     """
 
     def __init__(self, process: asyncio.subprocess.Process, log: IO[bytes]):
@@ -51,11 +51,12 @@ class ModuleProcess:
             stdout: int = asyncio.subprocess.DEVNULL
     ) -> ModuleProcess:
         """
-        Start a module with its arguments, in a folder. It does not
-        depend on the server: it is in a session of its own, as the
-        Ctrl-C of the terminal of the server is not for it, and it can
-        write its log, to a file without a name, after the server is
-        gone.
+        Start a module with its arguments, in the folder cwd.
+
+        The process does not depend on the server. It has a session of
+        its own, so that a Ctrl-C in the terminal of the server does not
+        reach it. Its log goes to a file without a name, which the
+        process can still write to after the server has ended.
         """
         log = tempfile.TemporaryFile()  # noqa: SIM115
         try:
@@ -70,18 +71,19 @@ class ModuleProcess:
 
     @property
     def pid(self) -> int:
-        """The id of the process."""
+        """The number of the process."""
         return self._process.pid
 
     @property
     def has_ended(self) -> bool:
-        """Whether it has ended."""
+        """Whether the process has ended."""
         return self._process.returncode is not None
 
     def log(self) -> str:
-        """Return the last lines of its log."""
+        """Return the last lines of the log."""
         if not self._log.closed:
-            # Not by reading the file: the process writes where it is at
+            # The file is not read as usual, because that would move the
+            # position at which the process writes
             log = self._log.fileno()
             start = max(0, os.fstat(log).st_size - _LOG_END)
             end = os.pread(log, _LOG_END, start).decode(errors='replace')
@@ -89,17 +91,17 @@ class ModuleProcess:
         return self._log_end
 
     def interrupt(self) -> None:
-        """Interrupt it, as Ctrl-C does, unless it has ended."""
+        """Interrupt the process, as Ctrl-C does."""
         if not self.has_ended:
             self._process.send_signal(signal.SIGINT)
 
     def kill(self) -> None:
-        """End it at once, unless it has ended."""
+        """End the process at once."""
         if not self.has_ended:
             self._process.kill()
 
     async def wait(self) -> int:
-        """Wait for its end; return its status."""
+        """Wait until the process ends, and return its exit status."""
         status = await self._process.wait()
         self.log()
         self._log.close()

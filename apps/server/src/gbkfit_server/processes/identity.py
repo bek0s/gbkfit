@@ -1,4 +1,4 @@
-"""Which process something is of, and whether that is gone."""
+"""The identity of a process, and whether the process still runs."""
 
 import os
 import platform
@@ -11,21 +11,21 @@ __all__ = [
 
 
 class ProcessIdentity(NamedTuple):
-    """A process, by its machine and its number there."""
+    """The name of the machine of a process, and its number there."""
     machine: str
     number: int
 
     @classmethod
     def own(cls) -> ProcessIdentity:
-        """Return that of this process."""
+        """Return the identity of this process."""
         return cls(platform.node(), os.getpid())
 
     @property
     def is_gone(self) -> bool:
         """
-        Whether it was of this machine, and is no longer there. Of
-        another machine it is not known, nor on Windows, where os.kill
-        ends the process.
+        Whether the process has ended. False also if this cannot be
+        known: for a process of another machine, and on Windows, where
+        os.kill would end the process.
         """
         if self.machine != platform.node() or os.name != 'posix':
             return False
@@ -33,6 +33,6 @@ class ProcessIdentity(NamedTuple):
             os.kill(self.number, 0)
         except ProcessLookupError:
             return True
-        except PermissionError:  # Of another user
+        except PermissionError:  # The process of another user
             return False
         return False
