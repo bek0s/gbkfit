@@ -1,8 +1,11 @@
-// The Studio: the bar (the project, the path to what is shown, Go to in
-// the middle, New, and the actions of the screen), the lines under it,
-// the rail of its sections down the left, the stage, with one screen at a
-// time, and the bar at the foot (what the server does, and what is under
-// the pointer). A screen that fails leaves the rest as it is.
+// The Studio.
+//
+// At the top is the bar with the project, the path to the current screen, Go to, New and the
+// actions of the screen. The notices are under it. The rail with the sections is at the left, and
+// the stage has one screen at a time. The bar at the foot says what the server does and what is
+// under the pointer.
+//
+// If a screen fails, the rest of the page stays as it is.
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { pieceNow } from '@/entities/location/memory';
 import { memoryNow } from '@/entities/location/memoryStore';
@@ -78,11 +81,10 @@ export function App() {
   );
 }
 
-// The screen shown (made anew at each visit, see location/pageLocation)
+// The current screen. Each visit makes a new one (see location/pageLocation.ts).
 function ScreenView({ screen }: { screen: Screen }) {
   const info = useProject(useProjectPath());
-  // (nothing until the project is read: a screen would say that it has
-  // none of what is not known yet)
+  // Before the project is read, a screen would say that the project has no pieces
   if (!info.data) return <ScreenState error={info.error?.message} />;
   switch (screen.kind) {
     case 'home':
@@ -98,11 +100,11 @@ function ScreenView({ screen }: { screen: Screen }) {
   }
 }
 
-// The screen of a piece, or that the project has none of its name (e.g.
-// from the address of one since deleted)
+// The screen of a piece. If the project has no piece of this name, e.g. as it was deleted, the page
+// says so.
 function PieceView({ folder, name }: PieceId) {
   const names = useProject(useProjectPath()).data?.names[folder];
-  // (found once, its screen stays, also while the piece is renamed on it)
+  // Once the piece was found, its screen stays, also while the user renames the piece there
   const found = useRef(false);
   if (names?.includes(name)) found.current = true;
   if (names !== undefined && !found.current)
@@ -111,8 +113,8 @@ function PieceView({ folder, name }: PieceId) {
   return <Screen name={name} />;
 }
 
-// A piece that the project does not have: one renamed since opens by its
-// name now, one made since (elsewhere) once the project is read again
+// A piece that the project does not have. If it was renamed, the page goes to its new name. If it
+// was made elsewhere, it opens once the project is read again.
 function MissingPiece({ folder, name, names }: PieceId & { names: string[] }) {
   const { one, many } = PIECE_KINDS[folder];
   const project = useProjectPath();

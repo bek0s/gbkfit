@@ -1,6 +1,5 @@
-// The screens of the stage: the overview of each section, and the screen of
-// the pieces of each folder; and that of a dataset being added. The code of
-// each is read apart from the page (see lazyScreen).
+// The screens of the stage: the overview of each section, the screen of a piece in each folder, and
+// that of a new dataset. The code of each is loaded apart from the page (see lazyScreen).
 import type { QueryClient } from '@tanstack/react-query';
 import type { Screen } from '@/entities/location/navigation';
 import type { SectionKey } from '@/entities/location/sections';
@@ -61,9 +60,9 @@ const codeOf = (screen: Screen) => {
   }
 };
 
-// Read what the first screen of the page needs all at once: its code, the project it is of
-// and its piece, each of which it would else ask for once it has the one before. (One that
-// cannot be read now is asked for by the screen.)
+// Reads all that the first screen of the page needs at the same time: its code, its project and its
+// piece. Otherwise each would be asked for only when the one before has come. If something cannot
+// be read now, the screen asks for it again.
 export function readAhead(client: QueryClient, project: string, screen: Screen): void {
   void codeOf(screen)
     .preload()
@@ -73,8 +72,8 @@ export function readAhead(client: QueryClient, project: string, screen: Screen):
     void client.prefetchQuery(pieceQuery(project, screen.folder, screen.name));
 }
 
-// Read them all while the page is idle, so that none is waited for as it is
-// first shown (one that cannot be read now is, as it is shown)
+// Loads the code of all screens while the page is idle, so that none has to wait when it is first
+// shown. If one cannot be loaded now, it is loaded when it is shown.
 export function preloadScreens(): void {
   const screens = [
     ...Object.values(SECTION_SCREENS),
@@ -82,7 +81,7 @@ export function preloadScreens(): void {
     NewDatasetScreen,
   ];
   const preload = () => screens.forEach((screen) => void screen.preload().catch(() => undefined));
-  // (Safari has no such callback)
+  // Safari does not have requestIdleCallback
   if ('requestIdleCallback' in window) window.requestIdleCallback(preload);
   else setTimeout(preload, 1000);
 }

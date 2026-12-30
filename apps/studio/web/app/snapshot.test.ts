@@ -94,7 +94,7 @@ describe('a snapshot after an event', () => {
       [1, 'complete'],
       [3, 'running'],
     ]);
-    // (one that goes on is no longer among those that ended)
+    // A run that goes on is no longer among those that ended
     expect(runsAfter([complete(1), complete(2)], running(1), complete(1))).toEqual([
       [2, 'complete'],
       [1, 'complete'],

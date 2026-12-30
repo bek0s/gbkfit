@@ -1,19 +1,19 @@
-// The connection of a browser to the events of the server (its route
-// /events), which all its tabs of Studio share: a browser keeps six
-// connections to a server at most, and with one for each tab a seventh
-// would never load. The name of the worker is the address of the events,
-// with their token. A tab that joins hears first how the connection is, and
-// all that the events told so far.
+// The connection of a browser to the events of the server (/events), which all tabs of the Studio
+// share. A browser has at most six connections to a server, so with one for each tab a seventh tab
+// would never load.
+//
+// The name of the worker is the address of the events with their token. A new tab first gets the
+// state of the connection and the snapshot.
 import type { ServerEvent, Snapshot } from '@/shared/api/contract';
 import { after, type Connection, type StreamMessage, type TabMessage } from './snapshot';
 
 declare const self: SharedWorkerGlobalScope;
 
-// (how long to wait before another try, if the browser gave up, in ms)
+// How long to wait before the next try, in ms, if the browser gave up
 const RETRY = 3000;
 
 const tabs = new Set<MessagePort>();
-// (null: not known yet)
+// Null if it is not known yet
 let connection: Connection | null = null;
 let snapshot: Snapshot | null = null;
 
@@ -43,8 +43,8 @@ function connect(): void {
   };
 }
 
-// Whether the server answers, but not to the token (an EventSource does
-// not say why it failed)
+// Whether the server answers but does not take the token. An EventSource does not say why it
+// failed.
 async function isRefused(): Promise<boolean> {
   try {
     const { status } = await fetch(self.name, { signal: AbortSignal.timeout(RETRY) });

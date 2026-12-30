@@ -1,10 +1,9 @@
-// The page of the Studio: its look (the components of Mantine in the
-// theme chosen, its fonts and colours, see theme.ts, in the scheme of the
-// system unless another is chosen), the cache of the answers of the server
-// (refreshed by its events, see app/stream.ts), and the Studio;
-// started once the preferences of the user (see api/preferences.ts) and
-// the folder that the server serves (see api/workspace.ts) are read, so
-// that it starts in them.
+// The start of the page of the Studio. It sets the look, i.e. the components of Mantine in the
+// chosen theme with its fonts and colours (see theme.ts), and the cache of the answers of the
+// server, which the events of the server keep up to date (see stream.ts).
+//
+// The page starts once the preferences of the user (see api/preferences.ts) and the folder that the
+// server serves (see api/workspace.ts) are read, so that it has them from the first moment.
 import '@/shared/design/layers.css';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,9 +20,9 @@ import { mantineTheme, resolver, schemeManager, useTheme } from '@/shared/design
 
 takeToken();
 
-// (networkMode: what the browser says of the network does not matter to a
-// server that can be on this computer: a request is sent, and fails if it
-// is out of reach, rather than wait)
+// networkMode: The server can run on this computer, so it does not matter whether the browser is
+// online. A request is always sent, and fails if the server cannot be reached. By default it would
+// wait for the network.
 const client = new QueryClient({
   defaultOptions: {
     queries: { staleTime: Infinity, retry: 1, networkMode: 'always' },
@@ -33,7 +32,7 @@ const client = new QueryClient({
 
 startRenewal(client);
 
-// (Mantine, in the theme chosen, drawn again as another is)
+// Mantine in the chosen theme. A change of the theme draws the page again.
 function Themed({ children }: { children: ReactNode }) {
   const chosen = useTheme();
   const [theme, variables] = useMemo(() => [mantineTheme(chosen), resolver(chosen)], [chosen]);

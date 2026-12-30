@@ -1,11 +1,9 @@
 @layer screens {
-  /* The bar is over the rail and the stage, and another at the foot, of one
-     shade with the rail, a step from that of the window. Narrower windows
-     first lose words, then room: the width of the search, the words of the
-     buttons, those of the rail.
-     Of the sheets of the screens, --sheet is the width, --in how far what they
-     hold is from their edges, --control the width of the controls of their
-     rows, and --box that of the box of a number. */
+  /* The bar at the top is above the rail and the stage. The rail and the bars have the same
+     shade, a step from that of the window. In a narrower window, the search first gets narrower,
+     then the buttons lose their words, then the rail does. The sheets of the screens use these
+     variables: --sheet is the width of a sheet, --in the distance of its content from its edges,
+     --control the width of the controls of its rows, and --box the width of the box of a number. */
   .app {
     --rail: 84px;
     --search: 400px;
@@ -46,7 +44,7 @@
     }
   }
 
-  /* In the place of a piece that the project does not have */
+  /* What shows in place of a piece that the project does not have */
   .missing {
     margin: auto;
     display: grid;
@@ -61,7 +59,7 @@
     justify-content: center;
   }
 
-  /* A screen fits the stage: nothing scrolls the page sideways */
+  /* A screen fits into the stage, so nothing scrolls the page sideways */
   .stage {
     min-width: 0;
     min-height: 0;

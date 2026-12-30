@@ -1,6 +1,5 @@
-// The events of the server (see stream.worker.ts), as they come: what they
-// tell is put where the screens read it (see api/streamed.ts), and what
-// they make old is asked for again.
+// The events of the server as they come (see stream.worker.ts). What an event brings is put where
+// the screens read it (see api/streamed.ts), and what it makes out of date is read again.
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { renewAll, renewBy } from '@/entities/renewal/events';
@@ -9,7 +8,7 @@ import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
 import { eventsUrl, preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { after, type Connection, type StreamMessage, type TabMessage } from './snapshot';
 
-/** Follow the events; returns how the connection is (null: not known yet). */
+/** Follows the events and returns the state of the connection. Null if it is not known yet. */
 export function useStream(): Connection | null {
   const client = useQueryClient();
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -38,7 +37,7 @@ export function useStream(): Connection | null {
   return connection;
 }
 
-/** Take an event in; returns the snapshot (null: none yet) after it. */
+/** Takes in an event and returns the snapshot after it. Null if there is none yet. */
 function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null): Snapshot | null {
   const now = after(before, event);
   client.setQueryData(rendersQuery.queryKey, now?.renders);
@@ -46,8 +45,7 @@ function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null):
   client.setQueryData(recentRunsQuery.queryKey, now?.runs);
   switch (event.type) {
     case 'snapshot':
-      // (a server started anew: what the page shows, and the page itself,
-      // can be of another)
+      // If the server started again, it can be another version, so the page is loaded again
       if (before !== null && before.server.instance !== event.server.instance)
         window.location.reload();
       renewAll(client, before === null);
