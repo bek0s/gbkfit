@@ -1,6 +1,6 @@
 """
-What the files of a run of a fit say of it (see gbkfit.outputs): its
-manifest, its result and its recipe.
+What the files of the run of a fit tell: the manifest, the result and
+the recipe (see gbkfit.outputs).
 """
 
 import contextlib
@@ -46,22 +46,22 @@ __all__ = [
 
 NEVER_STARTED = "it never started, or failed before it wrote anything"
 
-# What the files of a run say of its state: 'dead' is one that they say
-# is running, whose process is gone
+# The state of a run by its files alone. 'dead' means that the manifest
+# says the run is running, but its process is gone
 type FileState = Literal[
     'running', 'dead', 'complete', 'failed', 'stopped', 'paused']
 
-# What an error of Python has before its class, in a traceback
+# The name of the module before the class of an error, in a traceback
 _MODULE = re.compile(r'^(?:\w+\.)+(?=\w+\b)')
 _TRACEBACK = 'Traceback (most recent call last):\n'
 
-# The end of the log of a run that is read for its last traceback
+# How much of the end of a log is searched for a traceback, in bytes
 _LOG_END = 1 << 16
 
 
 @dataclasses.dataclass(frozen=True)
 class EndedFacts:
-    """What the files of a run that ended say (see EndedRun)."""
+    """What the files of an ended run tell (see EndedRun)."""
     datasets: tuple[FittedDataset, ...]
     fitter: str | None
     statistics: RunStatistics | None
@@ -74,9 +74,21 @@ class EndedFacts:
 @dataclasses.dataclass(frozen=True)
 class RunFiles:
     """
-    The files of a run as they were read: when its manifest was written
-    (ns), what it says, the state it is in, why it cannot go on (None:
-    it can), and the facts of one that ended (None: it is running).
+    The files of a run as they were read.
+
+    Attributes
+    ----------
+    written : int
+        When the manifest was written, in ns.
+    manifest : Run
+        The manifest.
+    state : FileState
+        The state of the run.
+    not_resumed : str or None
+        Why the run could not be resumed if it were stopped; None if it
+        could.
+    facts : EndedFacts or None
+        What the files of an ended run tell; None if the run is running.
     """
     written: int
     manifest: gbkfit.outputs.Run
@@ -86,7 +98,10 @@ class RunFiles:
 
     @property
     def progress_file(self) -> str | None:
-        """The file of the reports of its progress; None: none yet."""
+        """
+        The file of the reports of the progress; None if there is none
+        yet.
+        """
         for product in self.manifest.products('progress'):
             return self.manifest.filename(product)
         return None
@@ -94,8 +109,8 @@ class RunFiles:
 
 def manifest_time(path: str) -> int | None:
     """
-    Return when the manifest of the run in a folder was written (ns);
-    None if it has none.
+    Return when the manifest of the run in a folder was written, in ns.
+    Return None if there is no manifest.
     """
     try:
         return os.stat(
@@ -109,8 +124,9 @@ def read_files(
         before: RunFiles | None = None
 ) -> RunFiles | None:
     """
-    Read the files of the run in a folder of a project, if any changed
-    since they were read before; None if it has no manifest.
+    Read the files of the run in a folder of a project. If nothing
+    changed since they were read before, return what was read then.
+    Return None if the run has no manifest.
 
     Raises
     ------
@@ -140,14 +156,22 @@ def read_files(
 def recipe_of(
         run: gbkfit.outputs.Run, kind: str = 'config') -> dict[str, Any]:
     """
-    Return the configuration of a run as it ran, or another of its
-    configurations by the kind of its product, in the current version of
+    Return a configuration that a run wrote, in the current version of
     the format.
+
+    Parameters
+    ----------
+    run : Run
+        The run.
+    kind : str, optional
+        The kind of the product (see gbkfit.outputs). By default, the
+        configuration that the run fitted.
 
     Raises
     ------
     Invalid
-        If the run kept none, or it cannot be read.
+        If the run did not write the configuration, or if it cannot be
+        read.
     """
     try:
         with open(run.filename(run.product(kind)), encoding='utf-8') as f:
@@ -163,14 +187,15 @@ def _why_not_resumed(
         run: gbkfit.outputs.Run, recipe: Mapping[str, Any] | None
 ) -> str | None:
     """
-    Return why a run of a recipe (None: it cannot be read) could not go
-    on from the log of its evaluations if it is stopped; None if it can.
+    Return why a run could not be resumed if it were stopped; None if it
+    could. A run is resumed from the log of its evaluations. The recipe
+    is None if it cannot be read.
     """
     if run.state == 'complete':
         return "it is complete"
     if recipe is None or not run.products('evaluations'):
         return "it kept no log of its evaluations to go on from"
-    # The bootstrap of a fit goes on from its own log
+    # A bootstrap is resumed from its own log
     if _needs_residuals(recipe.get('fitter')) \
             and not run.products('bootstrap_log'):
         return "its fitter needs residuals, which the log does not have"
@@ -178,13 +203,13 @@ def _why_not_resumed(
 
 
 def machine_of(path: str) -> str:
-    """Return the machine that the run in a folder is running on."""
+    """Return the name of the machine that does the run of a folder."""
     manifest = Path(path, gbkfit.outputs.MANIFEST).read_text(encoding='utf-8')
     return json.loads(manifest)['process']['machine']
 
 
 def _state_of(run: gbkfit.outputs.Run) -> FileState:
-    """Return the state that the files of a run say."""
+    """Return the state of a run by its files."""
     if run.status == 'running' and run.state != 'running':
         return 'dead'
     if run.state == 'interrupted':
@@ -194,7 +219,7 @@ def _state_of(run: gbkfit.outputs.Run) -> FileState:
 
 @functools.cache
 def _fitters_of_residuals() -> frozenset[str]:
-    """Return the types of the fitters that need the residuals."""
+    """Return the types of the fitters that need residuals."""
     return frozenset(
         kind.type for kind in library().fitter_kinds
         if 'residuals' in kind.needs)
@@ -202,8 +227,8 @@ def _fitters_of_residuals() -> frozenset[str]:
 
 def _needs_residuals(fitter: Any) -> bool:
     """
-    Return whether a fitter of the given options needs the residuals, or
-    that which it runs does (its option local).
+    Return whether a fitter needs residuals, or the fitter in its option
+    `local` does.
     """
     return isinstance(fitter, dict) and (
         fitter.get('type') in _fitters_of_residuals()
@@ -214,7 +239,7 @@ def _facts_of(
         project: gbkfit.project.Project, run: gbkfit.outputs.Run,
         recipe: Mapping[str, Any] | None, state: FileState
 ) -> EndedFacts:
-    """Return the facts of a run that ended, in a state."""
+    """Return what the files of an ended run tell."""
     sources = run_sources(run)
     datasets = () if sources is None else tuple(
         FittedDataset(observation_index=index, name=name)
@@ -242,10 +267,10 @@ def _statistics_of(result: Mapping[str, Any]) -> RunStatistics:
 
 
 def _data_revision(recipe: Mapping[str, Any] | None) -> str | None:
-    """Return the revision of the data of a recipe (see EndedRun)."""
+    """Return the data_revision of a recipe (see EndedRun)."""
     if recipe is None:
         return None
-    # One piece alone is the same as a list of it
+    # One dataset alone is the same as a list with one dataset
     sections = [
         section if isinstance(section, list) else [section]
         for section in (recipe.get('datasets'), recipe.get('likelihoods'))]
@@ -255,8 +280,8 @@ def _data_revision(recipe: Mapping[str, Any] | None) -> str | None:
 
 def _last_error(run: gbkfit.outputs.Run) -> str | None:
     """
-    Return the error that ended a run: that of the last traceback of its
-    log, after its frames; None if it has none.
+    Return the error that ended a run: the error of the last traceback
+    in the log. Return None if the log has no traceback.
     """
     try:
         with open(run.filename(run.product('log')), 'rb') as f:

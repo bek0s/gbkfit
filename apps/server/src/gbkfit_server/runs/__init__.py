@@ -1,8 +1,11 @@
 """
-The runs of fits, which are known whoever started them (see known), by
-their files (see files). They are started, stopped, resumed and deleted
-(see control).
+The runs of fits.
 
-Each says what it is (see models), its result (see details and results),
-its progress, its log and its samples (see posteriors).
+The server follows the runs of a project, whoever started them (see
+known), by reading their files (see files). Clients start, stop, resume
+and delete runs through control.
+
+The other modules hold what clients read of a run: its state (see
+models), its recipe and its result (see details and results), its
+progress, its log, and the samples of its posterior (see posteriors).
 """

@@ -3756,11 +3756,12 @@
           "nsamples": {
             "type": "integer",
             "title": "Nsamples",
-            "description": "Those that found a solution."
+            "description": "The refits that found a solution."
           },
           "nfailed": {
             "type": "integer",
-            "title": "Nfailed"
+            "title": "Nfailed",
+            "description": "The refits that did not."
           }
         },
         "type": "object",
@@ -3769,7 +3770,7 @@
           "nfailed"
         ],
         "title": "Bootstrap",
-        "description": "The refits of a bootstrap."
+        "description": "The numbers of refits of a bootstrap."
       },
       "Box": {
         "properties": {
@@ -4862,7 +4863,7 @@
           "id": {
             "type": "string",
             "title": "Id",
-            "description": "Its folder in the workspace."
+            "description": "The path of the folder of the run, in the workspace."
           },
           "project": {
             "type": "string",
@@ -4874,16 +4875,17 @@
           },
           "number": {
             "type": "integer",
-            "title": "Number"
+            "title": "Number",
+            "description": "The number of the run among the runs of the setup, from 1."
           },
           "created": {
             "$ref": "#/components/schemas/Time",
-            "description": "When it started, or until then, when it was asked for."
+            "description": "When the run started. Before the start, when the run was asked for."
           },
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change; it never goes back."
+            "description": "A number that grows each time the state or the files of the run\nchange. Of two answers about a run, the one with the higher order is\nnewer."
           },
           "state": {
             "type": "string",
@@ -4896,7 +4898,8 @@
             "title": "State"
           },
           "updated": {
-            "$ref": "#/components/schemas/Time"
+            "$ref": "#/components/schemas/Time",
+            "description": "When the run last wrote its manifest, usually as it ended."
           },
           "datasets": {
             "items": {
@@ -4915,7 +4918,7 @@
               }
             ],
             "title": "Fitter",
-            "description": "Its type; null: there is no result."
+            "description": "The type of the fitter; null if the run has no result."
           },
           "statistics": {
             "anyOf": [
@@ -4926,7 +4929,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: there is no result."
+            "description": "null if the run has no result."
           },
           "warnings": {
             "items": {
@@ -4934,15 +4937,17 @@
             },
             "type": "array",
             "title": "Warnings",
-            "description": "The worst first."
+            "description": "The warnings about the result, the worst first."
           },
           "can_resume": {
             "type": "boolean",
-            "title": "Can Resume"
+            "title": "Can Resume",
+            "description": "Whether the run can be resumed."
           },
           "has_posterior": {
             "type": "boolean",
-            "title": "Has Posterior"
+            "title": "Has Posterior",
+            "description": "Whether the run has samples of a posterior."
           },
           "data_revision": {
             "anyOf": [
@@ -4954,7 +4959,7 @@
               }
             ],
             "title": "Data Revision",
-            "description": "Of the sections datasets and likelihoods of its recipe: the\nchi-squares of two runs can be compared if it is the same; null: it\nhas no recipe."
+            "description": "The revision of the sections `datasets` and `likelihoods` of the\nrecipe. The chi-squares of two runs can be compared only if the\nrevisions are the same. null if the recipe cannot be read."
           },
           "problem": {
             "anyOf": [
@@ -4966,7 +4971,7 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it failed; null: it did not."
+            "description": "Why the run failed; null if it did not fail."
           }
         },
         "type": "object",
@@ -4989,7 +4994,7 @@
           "problem"
         ],
         "title": "EndedRun",
-        "description": "A run that ended, at its end or before it."
+        "description": "A run that ended, with its fit complete or not."
       },
       "ErrorInfo": {
         "properties": {
@@ -5357,7 +5362,7 @@
               }
             ],
             "title": "Log Z Error",
-            "description": "null: its fitter gives none."
+            "description": "null if the fitter gives no error."
           }
         },
         "type": "object",
@@ -5366,7 +5371,7 @@
           "log_z_error"
         ],
         "title": "Evidence",
-        "description": "What a nested sampler finds, by its natural logarithm."
+        "description": "The evidence that a nested sampler finds, as its natural logarithm."
       },
       "Export": {
         "properties": {
@@ -5601,20 +5606,22 @@
           "stage": {
             "type": "string",
             "title": "Stage",
-            "description": "What it does, e.g. 'fit', 'uncertainty' or 'bootstrap'."
+            "description": "The stage, e.g. 'fit', 'uncertainty' or 'bootstrap'."
           },
           "nevals": {
             "type": "integer",
-            "title": "Nevals"
+            "title": "Nevals",
+            "description": "The number of evaluations of the model so far."
           },
           "elapsed": {
             "type": "number",
-            "title": "Elapsed"
+            "title": "Elapsed",
+            "description": "The time since the fit started, in seconds."
           },
           "merit": {
             "type": "string",
             "title": "Merit",
-            "description": "What chi2 and best_chi2 are: 'chi2', or 'cost'."
+            "description": "The quantity in `chi2` and `best_chi2`: 'chi2', or 'cost' if the\nfitter minimises something else."
           },
           "chi2": {
             "anyOf": [
@@ -5625,7 +5632,8 @@
                 "type": "null"
               }
             ],
-            "title": "Chi2"
+            "title": "Chi2",
+            "description": "The value of the last evaluation; null if it is not finite."
           },
           "best_chi2": {
             "anyOf": [
@@ -5636,7 +5644,8 @@
                 "type": "null"
               }
             ],
-            "title": "Best Chi2"
+            "title": "Best Chi2",
+            "description": "The lowest value so far; null if it is not finite."
           },
           "done": {
             "anyOf": [
@@ -5647,7 +5656,8 @@
                 "type": "null"
               }
             ],
-            "title": "Done"
+            "title": "Done",
+            "description": "How far the fitter is, of `total`; null if the fitter does not know\nin advance how long it takes."
           },
           "total": {
             "anyOf": [
@@ -5670,7 +5680,7 @@
               }
             ],
             "title": "Unit",
-            "description": "What done and total count."
+            "description": "What `done` and `total` count, e.g. 'steps'."
           },
           "step_models": {
             "anyOf": [
@@ -5681,11 +5691,13 @@
                 "type": "null"
               }
             ],
-            "title": "Step Models"
+            "title": "Step Models",
+            "description": "The number of models that each step of the fitter evaluates; null if\nthe fitter does not work in steps."
           },
           "is_final": {
             "type": "boolean",
-            "title": "Is Final"
+            "title": "Is Final",
+            "description": "Whether this is the last report of the fit."
           },
           "best": {
             "anyOf": [
@@ -5700,7 +5712,7 @@
               }
             ],
             "title": "Best",
-            "description": "The free values at the best point; null: none yet."
+            "description": "The values of the free elements at the best point so far, by the\nname of the element; null if there is no such point yet."
           }
         },
         "type": "object",
@@ -5719,7 +5731,7 @@
           "best"
         ],
         "title": "FitProgress",
-        "description": "The last report of a fit."
+        "description": "The last report of the progress of a fit."
       },
       "FitResult": {
         "properties": {
@@ -5729,7 +5741,7 @@
             },
             "type": "array",
             "title": "Values",
-            "description": "As the library orders them, then those derived of them."
+            "description": "The elements in the order of the library, then the derived values."
           },
           "statistics": {
             "$ref": "#/components/schemas/FitStatistics"
@@ -5740,7 +5752,7 @@
             },
             "type": "array",
             "title": "Warnings",
-            "description": "The worst first."
+            "description": "The warnings about the result, the worst first."
           },
           "has_converged": {
             "type": "boolean",
@@ -5749,15 +5761,17 @@
           "message": {
             "type": "string",
             "title": "Message",
-            "description": "That of the fitter."
+            "description": "The message of the fitter as it ended."
           },
           "nevals": {
             "type": "integer",
-            "title": "Nevals"
+            "title": "Nevals",
+            "description": "The number of evaluations of the model."
           },
           "elapsed": {
             "type": "number",
-            "title": "Elapsed"
+            "title": "Elapsed",
+            "description": "The time that the fit took, in seconds."
           },
           "beam_pixels": {
             "anyOf": [
@@ -5769,7 +5783,7 @@
               }
             ],
             "title": "Beam Pixels",
-            "description": "The pixels that the widest beam of the data covers, of those that\nthe fit counts as independent; null: none does."
+            "description": "The number of pixels in the widest beam, if the fit counted these\npixels as independent; else null. The errors of the fit are then too\nsmall by about the square root of this number."
           },
           "evidence": {
             "anyOf": [
@@ -5780,7 +5794,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it is not of a nested sampler."
+            "description": "null if the fitter is not a nested sampler."
           },
           "bootstrap": {
             "anyOf": [
@@ -5791,7 +5805,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it has none."
+            "description": "null if the fit had no bootstrap."
           }
         },
         "type": "object",
@@ -5825,16 +5839,18 @@
           },
           "npoints": {
             "type": "integer",
-            "title": "Npoints"
+            "title": "Npoints",
+            "description": "The number of data points."
           },
           "nfitted": {
             "type": "number",
             "title": "Nfitted",
-            "description": "The number of quantities that were fitted."
+            "description": "The number of fitted quantities."
           },
           "dof": {
             "type": "number",
-            "title": "Dof"
+            "title": "Dof",
+            "description": "The degrees of freedom."
           },
           "reduced_chi2": {
             "anyOf": [
@@ -5917,14 +5933,14 @@
           "aicp"
         ],
         "title": "FitStatistics",
-        "description": "How good the best solution is; null: not defined."
+        "description": "The statistics of the best solution. A statistic is null if it is\nnot defined."
       },
       "FitWarning": {
         "properties": {
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "E.g. 'not_converged'; one not known shows its message."
+            "description": "The kind of the warning, e.g. 'not_converged'. Other kinds can be\nadded: show the message of a kind that you do not know."
           },
           "message": {
             "type": "string",
@@ -5935,7 +5951,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Elements"
+            "title": "Elements",
+            "description": "The names of the elements that the warning is about."
           }
         },
         "type": "object",
@@ -5945,7 +5962,7 @@
           "elements"
         ],
         "title": "FitWarning",
-        "description": "What is wrong with a result, though its fit ended."
+        "description": "A warning about the result of a fit that ended."
       },
       "FitsRequest": {
         "properties": {
@@ -5975,7 +5992,7 @@
           "observation_index": {
             "type": "integer",
             "title": "Observation Index",
-            "description": "The index of its observation."
+            "description": "The index of the observation of the dataset, from 0."
           },
           "name": {
             "anyOf": [
@@ -5987,7 +6004,7 @@
               }
             ],
             "title": "Name",
-            "description": "null: it is in place, in the setup."
+            "description": "The name of the piece; null if the setup has the options of the\ndataset itself."
           }
         },
         "type": "object",
@@ -6003,12 +6020,12 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "E.g. 'disk_vpt_vt[3]'."
+            "description": "The name of the element, e.g. 'disk_vpt_vt[3]'."
           },
           "parameter": {
             "type": "string",
             "title": "Parameter",
-            "description": "E.g. 'disk_vpt_vt'."
+            "description": "The name of the parameter, e.g. 'disk_vpt_vt'."
           },
           "title": {
             "anyOf": [
@@ -6020,16 +6037,16 @@
               }
             ],
             "title": "Title",
-            "description": "null: a derived value has none."
+            "description": "The title of the parameter; null for a derived value."
           },
           "item": {
             "type": "string",
             "title": "Item",
-            "description": "The galaxy, the lens or the observation it is of, by its name; empty\nif that has none."
+            "description": "The name of the galaxy, the lens or the observation that has the\nparameter; empty if it has no name."
           },
           "owner": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "The option of the recipe that makes it; empty if none does."
+            "description": "The path of the option of the recipe that brings the parameter, e.g.\nof a component; empty if no option does, e.g. for a derived value."
           },
           "state": {
             "type": "string",
@@ -6052,7 +6069,7 @@
               }
             ],
             "title": "Tie",
-            "description": "The expression that ties it to others; null: none does."
+            "description": "The expression that gives the value of a tied element. null for\nother elements, and for elements that a transform function of the\nrecipe sets."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -6068,7 +6085,7 @@
               }
             ],
             "title": "Definition",
-            "description": "null: it is not a velocity along the line of sight."
+            "description": "The convention of a velocity along the line of sight; null for any\nother quantity."
           },
           "period": {
             "anyOf": [
@@ -6080,7 +6097,7 @@
               }
             ],
             "title": "Period",
-            "description": "What its values repeat after; null: they do not."
+            "description": "The period of a value that repeats, e.g. 360 for an angle in\ndegrees; null if the value does not repeat."
           },
           "radius": {
             "anyOf": [
@@ -6092,7 +6109,7 @@
               }
             ],
             "title": "Radius",
-            "description": "That of its ring, arcsec; null: it is of none."
+            "description": "The radius of the ring of the element, in arcsec; null if the\nelement belongs to no ring."
           },
           "start": {
             "anyOf": [
@@ -6104,7 +6121,7 @@
               }
             ],
             "title": "Start",
-            "description": "Where its fit started; null: it is not free, or its fitter has no\nstart."
+            "description": "The value at which the fit started; null if the element is not free,\nor if the fitter has no start value."
           },
           "limits": {
             "anyOf": [
@@ -6115,7 +6132,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it is not free. Those of an offset are not of its value."
+            "description": "The limits of the element; null if it is not free. If the parameter\nhas a mode (e.g. an offset), the limits do not apply to the value\nitself, and both sides are null."
           }
         },
         "type": "object",
@@ -6135,7 +6152,7 @@
           "limits"
         ],
         "title": "FittedElement",
-        "description": "An element of a parameter of a fit, and what sets it."
+        "description": "An element of a parameter of a fit, and what sets the value of the\nelement. A parameter with one value is one element; a parameter of a\ndisk with rings has one element for each ring."
       },
       "FittedObservation": {
         "properties": {
@@ -6149,7 +6166,7 @@
               }
             ],
             "title": "Name",
-            "description": "That which the setup gives it, else that of its piece; null:\nneither."
+            "description": "The name that the setup gives the observation, or else the name of\nthe piece; null if there is neither."
           },
           "type": {
             "type": "string",
@@ -7596,7 +7613,7 @@
           "max"
         ],
         "title": "Limits",
-        "description": "The limits that a value was fitted in; null: none on a side."
+        "description": "The limits of a free element in a fit. A limit is null if there is\nnone on that side."
       },
       "LineRest": {
         "properties": {
@@ -7681,7 +7698,7 @@
           "end": {
             "type": "integer",
             "title": "End",
-            "description": "What to ask for the lines after (see `after`)."
+            "description": "The position in the log after the last message. Send it as `after`\nto get only the messages after these."
           }
         },
         "type": "object",
@@ -7690,7 +7707,7 @@
           "end"
         ],
         "title": "Log",
-        "description": "The lines of a log, or those after some of it."
+        "description": "The messages of a log, or only those after a position."
       },
       "LogLine": {
         "properties": {
@@ -7704,12 +7721,12 @@
               }
             ],
             "title": "Time",
-            "description": "By the clock of the machine that ran it, whose zone the log does not\ntell: `2026-12-28 17:48:48`; null: it goes on with the message\nbefore it, or is of no log."
+            "description": "The time on the clock of the machine that ran the fit, e.g.\n`2026-12-28 17:48:48`. The log does not tell the time zone. null if\nthe text has no time, e.g. because it goes on with the last message\nof the answer before."
           },
           "level": {
             "type": "string",
             "title": "Level",
-            "description": "E.g. 'warning'; empty without a time."
+            "description": "The level, e.g. 'warning'; empty if there is no time."
           },
           "message": {
             "type": "string",
@@ -7718,7 +7735,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "The process, and the place in the code; empty without a time."
+            "description": "The process and the place in the code that wrote the message; empty\nif there is no time."
           }
         },
         "type": "object",
@@ -7729,7 +7746,7 @@
           "source"
         ],
         "title": "LogLine",
-        "description": "A message of a log, which can be of several lines."
+        "description": "A message of a log, which can have several lines."
       },
       "MaskKind": {
         "type": "string",
@@ -9463,11 +9480,12 @@
             },
             "type": "array",
             "title": "Names",
-            "description": "The elements, by name."
+            "description": "The names of the free elements, in the order of the array."
           },
           "nsamples": {
             "type": "integer",
-            "title": "Nsamples"
+            "title": "Nsamples",
+            "description": "The number of samples."
           }
         },
         "type": "object",
@@ -9478,7 +9496,7 @@
           "nsamples"
         ],
         "title": "Posterior",
-        "description": "The samples of the free elements of a fit, all of equal weights: the\narray 'samples', (elements, samples)."
+        "description": "The samples of the posterior of a fit. They are in the array\n'samples', of shape (elements, samples), and have equal weights."
       },
       "PreferenceValues": {
         "properties": {
@@ -9990,7 +10008,7 @@
           "progress"
         ],
         "title": "ProgressChanged",
-        "description": "A report of a fit; it does not raise the order of its run."
+        "description": "A fit reported its progress. The order is that of the event: a\nreport does not change the order of the run."
       },
       "ProgressHistory": {
         "properties": {
@@ -9999,7 +10017,8 @@
               "$ref": "#/components/schemas/ProgressPoint"
             },
             "type": "array",
-            "title": "Points"
+            "title": "Points",
+            "description": "The reports, the oldest first."
           },
           "best": {
             "anyOf": [
@@ -10014,7 +10033,7 @@
               }
             ],
             "title": "Best",
-            "description": "The free values at the best point; null: none yet."
+            "description": "The values at the best point so far (see `FitProgress`)."
           }
         },
         "type": "object",
@@ -10023,27 +10042,29 @@
           "best"
         ],
         "title": "ProgressHistory",
-        "description": "The reports of a fit, since it started."
+        "description": "All the reports of the progress of a fit."
       },
       "ProgressPoint": {
         "properties": {
           "stage": {
             "type": "string",
             "title": "Stage",
-            "description": "What it does, e.g. 'fit', 'uncertainty' or 'bootstrap'."
+            "description": "The stage, e.g. 'fit', 'uncertainty' or 'bootstrap'."
           },
           "nevals": {
             "type": "integer",
-            "title": "Nevals"
+            "title": "Nevals",
+            "description": "The number of evaluations of the model so far."
           },
           "elapsed": {
             "type": "number",
-            "title": "Elapsed"
+            "title": "Elapsed",
+            "description": "The time since the fit started, in seconds."
           },
           "merit": {
             "type": "string",
             "title": "Merit",
-            "description": "What chi2 and best_chi2 are: 'chi2', or 'cost'."
+            "description": "The quantity in `chi2` and `best_chi2`: 'chi2', or 'cost' if the\nfitter minimises something else."
           },
           "chi2": {
             "anyOf": [
@@ -10054,7 +10075,8 @@
                 "type": "null"
               }
             ],
-            "title": "Chi2"
+            "title": "Chi2",
+            "description": "The value of the last evaluation; null if it is not finite."
           },
           "best_chi2": {
             "anyOf": [
@@ -10065,7 +10087,8 @@
                 "type": "null"
               }
             ],
-            "title": "Best Chi2"
+            "title": "Best Chi2",
+            "description": "The lowest value so far; null if it is not finite."
           },
           "done": {
             "anyOf": [
@@ -10076,7 +10099,8 @@
                 "type": "null"
               }
             ],
-            "title": "Done"
+            "title": "Done",
+            "description": "How far the fitter is, of `total`; null if the fitter does not know\nin advance how long it takes."
           },
           "total": {
             "anyOf": [
@@ -10099,7 +10123,7 @@
               }
             ],
             "title": "Unit",
-            "description": "What done and total count."
+            "description": "What `done` and `total` count, e.g. 'steps'."
           },
           "step_models": {
             "anyOf": [
@@ -10110,11 +10134,13 @@
                 "type": "null"
               }
             ],
-            "title": "Step Models"
+            "title": "Step Models",
+            "description": "The number of models that each step of the fitter evaluates; null if\nthe fitter does not work in steps."
           },
           "is_final": {
             "type": "boolean",
-            "title": "Is Final"
+            "title": "Is Final",
+            "description": "Whether this is the last report of the fit."
           }
         },
         "type": "object",
@@ -10132,7 +10158,7 @@
           "is_final"
         ],
         "title": "ProgressPoint",
-        "description": "A report of a fit; null: not finite, or of no fixed length."
+        "description": "A report of the progress of a fit."
       },
       "Project": {
         "properties": {
@@ -10544,7 +10570,7 @@
           "observations"
         ],
         "title": "RecipeSources",
-        "description": "The pieces that the items of a recipe were, by name; null: it is\nwritten in the setup."
+        "description": "The names of the pieces that the galaxies, the lenses and the\nobservations of a recipe come from, in the order of the recipe. A\nname is null if the setup has the options itself."
       },
       "RefusedView": {
         "properties": {
@@ -10713,12 +10739,12 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "E.g. 'disk_vpt_vt[3]'."
+            "description": "The name of the element, e.g. 'disk_vpt_vt[3]'."
           },
           "parameter": {
             "type": "string",
             "title": "Parameter",
-            "description": "E.g. 'disk_vpt_vt'."
+            "description": "The name of the parameter, e.g. 'disk_vpt_vt'."
           },
           "title": {
             "anyOf": [
@@ -10730,16 +10756,16 @@
               }
             ],
             "title": "Title",
-            "description": "null: a derived value has none."
+            "description": "The title of the parameter; null for a derived value."
           },
           "item": {
             "type": "string",
             "title": "Item",
-            "description": "The galaxy, the lens or the observation it is of, by its name; empty\nif that has none."
+            "description": "The name of the galaxy, the lens or the observation that has the\nparameter; empty if it has no name."
           },
           "owner": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "The option of the recipe that makes it; empty if none does."
+            "description": "The path of the option of the recipe that brings the parameter, e.g.\nof a component; empty if no option does, e.g. for a derived value."
           },
           "state": {
             "type": "string",
@@ -10762,7 +10788,7 @@
               }
             ],
             "title": "Tie",
-            "description": "The expression that ties it to others; null: none does."
+            "description": "The expression that gives the value of a tied element. null for\nother elements, and for elements that a transform function of the\nrecipe sets."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -10778,7 +10804,7 @@
               }
             ],
             "title": "Definition",
-            "description": "null: it is not a velocity along the line of sight."
+            "description": "The convention of a velocity along the line of sight; null for any\nother quantity."
           },
           "period": {
             "anyOf": [
@@ -10790,7 +10816,7 @@
               }
             ],
             "title": "Period",
-            "description": "What its values repeat after; null: they do not."
+            "description": "The period of a value that repeats, e.g. 360 for an angle in\ndegrees; null if the value does not repeat."
           },
           "radius": {
             "anyOf": [
@@ -10802,7 +10828,7 @@
               }
             ],
             "title": "Radius",
-            "description": "That of its ring, arcsec; null: it is of none."
+            "description": "The radius of the ring of the element, in arcsec; null if the\nelement belongs to no ring."
           },
           "start": {
             "anyOf": [
@@ -10814,7 +10840,7 @@
               }
             ],
             "title": "Start",
-            "description": "Where its fit started; null: it is not free, or its fitter has no\nstart."
+            "description": "The value at which the fit started; null if the element is not free,\nor if the fitter has no start value."
           },
           "limits": {
             "anyOf": [
@@ -10825,7 +10851,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it is not free. Those of an offset are not of its value."
+            "description": "The limits of the element; null if it is not free. If the parameter\nhas a mode (e.g. an offset), the limits do not apply to the value\nitself, and both sides are null."
           },
           "value": {
             "anyOf": [
@@ -10837,7 +10863,7 @@
               }
             ],
             "title": "Value",
-            "description": "null: it is not finite."
+            "description": "The value to quote: that of the best solution, or the median of the\nposterior (see `estimate`). null if it is not finite."
           },
           "estimate": {
             "$ref": "#/components/schemas/EstimateKind"
@@ -10852,7 +10878,7 @@
               }
             ],
             "title": "Best Fit",
-            "description": "The value in the best solution, which a median is not."
+            "description": "The value in the best solution, also if `value` is a median."
           },
           "error": {
             "anyOf": [
@@ -10863,12 +10889,12 @@
                 "type": "null"
               }
             ],
-            "description": "null: none is known, or it is fixed, tied or solved."
+            "description": "The error of `value`; null if it is not known, or if the element is\nfixed, tied or solved."
           },
           "is_constrained": {
             "type": "boolean",
             "title": "Is Constrained",
-            "description": "false: the data say nothing of it, alone or with others, and it has\nno error."
+            "description": "Whether the data constrain the value. If not, the value has no\nerror."
           },
           "at_limit": {
             "anyOf": [
@@ -10884,12 +10910,12 @@
               }
             ],
             "title": "At Limit",
-            "description": "The limit that its fit ended at; null: neither."
+            "description": "The limit at which the fit ended; null if at neither."
           },
           "is_unmoved": {
             "type": "boolean",
             "title": "Is Unmoved",
-            "description": "Whether its fit left it at its start, though others moved."
+            "description": "Whether the value is still the start value, though the fit changed\nother values."
           }
         },
         "type": "object",
@@ -10916,7 +10942,7 @@
           "is_unmoved"
         ],
         "title": "ResultValue",
-        "description": "A value of a result, with the one error it is quoted by."
+        "description": "An element or a derived value of a result, with its error."
       },
       "Rotation": {
         "properties": {
@@ -10989,7 +11015,7 @@
           "run"
         ],
         "title": "RunChanged",
-        "description": "The state or the files of a run changed, or it is new; one that\ncannot be read is told if it could be before."
+        "description": "A run is new, or its state or its files changed. An unreadable run\nis told only if the server could read the run before."
       },
       "RunDeleted": {
         "properties": {
@@ -11020,7 +11046,7 @@
           "order"
         ],
         "title": "RunDeleted",
-        "description": "A run is gone: its name can be that of another later."
+        "description": "A run was deleted. A later run can get the same id."
       },
       "RunDetail": {
         "properties": {
@@ -11036,7 +11062,7 @@
                 "type": "null"
               }
             ],
-            "description": "As it ran or, if it waits, is to run, with its pieces in place;\nnull: it failed before it wrote one, or it cannot be read."
+            "description": "The recipe that the run fitted or, if the run waits, is to fit. The\noptions of the pieces are in place of their names. null if the run\nfailed before it wrote the recipe, or if it cannot be read."
           },
           "best_fit_recipe": {
             "anyOf": [
@@ -11047,7 +11073,7 @@
                 "type": "null"
               }
             ],
-            "description": "That whose values start at its best fit, as a setup of its project;\nnull: it has none."
+            "description": "The recipe with the values of the best fit as start values, ready to\nbe saved as a setup of the project. null if there is no best fit."
           },
           "sources": {
             "$ref": "#/components/schemas/RecipeSources"
@@ -11065,7 +11091,7 @@
             },
             "type": "array",
             "title": "Elements",
-            "description": "What it fits, until it has a result, whose values say it: what the\nvalues of its progress are of. Empty also of a recipe that cannot be\nset up (e.g. without its data)."
+            "description": "The elements that the run fits, for the names in the reports of its\nprogress. Empty if the run has a result, whose values have the same\nfacts, or if the recipe cannot be set up (e.g. if its data are\nmissing)."
           },
           "result": {
             "anyOf": [
@@ -11076,7 +11102,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it has none, or result_problem says why."
+            "description": "null if the run has no result, or if it cannot be read."
           },
           "result_problem": {
             "anyOf": [
@@ -11088,7 +11114,7 @@
               }
             ],
             "title": "Result Problem",
-            "description": "Why its result cannot be read; null: it can, or there is none."
+            "description": "Why the result cannot be read; null if it can, or if the run has no\nresult."
           },
           "log_end": {
             "anyOf": [
@@ -11100,7 +11126,7 @@
               }
             ],
             "title": "Log End",
-            "description": "The last lines that one which failed wrote, as this server heard\nthem; null: none."
+            "description": "The last lines that the process of a failed run wrote. null if the\nrun did not fail, if it wrote nothing, or if this server did not\nstart it."
           }
         },
         "type": "object",
@@ -11204,7 +11230,8 @@
           },
           "npoints": {
             "type": "integer",
-            "title": "Npoints"
+            "title": "Npoints",
+            "description": "The number of data points."
           }
         },
         "type": "object",
@@ -11214,28 +11241,28 @@
           "npoints"
         ],
         "title": "RunStatistics",
-        "description": "Those of the best solution; null: not defined."
+        "description": "The statistics of the best solution. A statistic is null if it is\nnot defined."
       },
       "RunStop": {
         "properties": {
           "is_pause": {
             "type": "boolean",
             "title": "Is Pause",
-            "description": "It is to go on later: it is then paused, not stopped.",
+            "description": "Whether the run is to be resumed later. Its state is then 'paused',\nnot 'stopped'.",
             "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "RunStop",
-        "description": "How a run is stopped."
+        "description": "How to stop a run."
       },
       "RunningRun": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id",
-            "description": "Its folder in the workspace."
+            "description": "The path of the folder of the run, in the workspace."
           },
           "project": {
             "type": "string",
@@ -11247,16 +11274,17 @@
           },
           "number": {
             "type": "integer",
-            "title": "Number"
+            "title": "Number",
+            "description": "The number of the run among the runs of the setup, from 1."
           },
           "created": {
             "$ref": "#/components/schemas/Time",
-            "description": "When it started, or until then, when it was asked for."
+            "description": "When the run started. Before the start, when the run was asked for."
           },
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change; it never goes back."
+            "description": "A number that grows each time the state or the files of the run\nchange. Of two answers about a run, the one with the higher order is\nnewer."
           },
           "state": {
             "type": "string",
@@ -11275,12 +11303,12 @@
                 "type": "null"
               }
             ],
-            "description": "null: before its first report."
+            "description": "The last report of the fit; null before the first report."
           },
           "can_resume": {
             "type": "boolean",
             "title": "Can Resume",
-            "description": "Whether it could go on if it were stopped."
+            "description": "Whether the run could be resumed if it were stopped now."
           }
         },
         "type": "object",
@@ -11296,14 +11324,14 @@
           "can_resume"
         ],
         "title": "RunningRun",
-        "description": "A run that is going, or was asked to stop and has not ended."
+        "description": "A run whose process is fitting. A run that was asked to stop is\n'stopping' until the process ends."
       },
       "Runs": {
         "properties": {
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "They are as every event of up to this order told them."
+            "description": "The order of the last event that the list takes into account. An\nevent with a higher order is newer than the list."
           },
           "runs": {
             "items": {
@@ -11319,7 +11347,7 @@
           "runs"
         ],
         "title": "Runs",
-        "description": "The runs of a project, by setup and number."
+        "description": "The runs of a project, sorted by setup and number."
       },
       "Sampling": {
         "properties": {
@@ -12458,7 +12486,7 @@
           "request_id": {
             "type": "string",
             "title": "Request Id",
-            "description": "Made by the client: sent twice, it is run once. It is known as long\nas the server runs; with another request it is refused."
+            "description": "An id that the client makes. If the same request arrives twice, only\none run starts. A different request with the same id is refused. The\nserver forgets the ids when it ends."
           },
           "project": {
             "type": "string",
@@ -12477,7 +12505,7 @@
           "setup"
         ],
         "title": "StartRun",
-        "description": "A setup to fit, as it is saved now, whatever changes later."
+        "description": "A request to fit a setup. The run uses the setup and its pieces as\nthey are saved now, even if they change before the run starts."
       },
       "Subject": {
         "oneOf": [
@@ -12653,12 +12681,12 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as this changes; it never goes back."
+            "description": "See the order of the other runs."
           },
           "problem": {
             "type": "string",
             "title": "Problem",
-            "description": "Why, e.g. that it never started."
+            "description": "Why the state is unknown, e.g. because the fit never started."
           }
         },
         "type": "object",
@@ -12672,7 +12700,7 @@
           "problem"
         ],
         "title": "UnreadableRun",
-        "description": "A folder of a run that does not say what it is."
+        "description": "A folder of a run whose files do not tell its state."
       },
       "ValidRange": {
         "properties": {
@@ -12821,7 +12849,7 @@
           "id": {
             "type": "string",
             "title": "Id",
-            "description": "Its folder in the workspace."
+            "description": "The path of the folder of the run, in the workspace."
           },
           "project": {
             "type": "string",
@@ -12833,16 +12861,17 @@
           },
           "number": {
             "type": "integer",
-            "title": "Number"
+            "title": "Number",
+            "description": "The number of the run among the runs of the setup, from 1."
           },
           "created": {
             "$ref": "#/components/schemas/Time",
-            "description": "When it started, or until then, when it was asked for."
+            "description": "When the run started. Before the start, when the run was asked for."
           },
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change; it never goes back."
+            "description": "A number that grows each time the state or the files of the run\nchange. Of two answers about a run, the one with the higher order is\nnewer."
           },
           "state": {
             "type": "string",
@@ -12864,7 +12893,7 @@
           "state"
         ],
         "title": "WaitingRun",
-        "description": "A run that waits for others, or whose process starts: its recipe is\nthat of the moment it was asked for."
+        "description": "A run that waits for its turn, or whose process is starting. It\nfits the setup as the setup was when the run was asked for."
       },
       "WholeField": {
         "properties": {

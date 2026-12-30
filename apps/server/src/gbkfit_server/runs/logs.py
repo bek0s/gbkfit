@@ -1,6 +1,6 @@
 """
-The logs of the runs, which the tasks of the library write (see
-gbkfit.tasks), read as they grow.
+The logs of runs, which the tasks of the library write (see
+gbkfit.tasks). A log can be read while it grows.
 """
 
 import re
@@ -15,33 +15,40 @@ __all__ = [
 ]
 
 
-# The head of a line: its time, its process and thread, its level, and
-# where in the code it is from
+# The first line of a message: the time, the process and the thread, the
+# level, the place in the code, and the text
 _HEAD = re.compile(
     r'(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+:([^:]*:[^:]*):'
     r'(DEBUG|INFO|WARNING|ERROR|CRITICAL):([^:]*:[^:]*:\d+):(.*)')
 
 
 class LogLine(Model):
-    """A message of a log, which can be of several lines."""
+    """A message of a log, which can have several lines."""
     time: str | None
     """
-    By the clock of the machine that ran it, whose zone the log does not
-    tell: `2026-12-28 17:48:48`; null: it goes on with the message
-    before it, or is of no log.
+    The time on the clock of the machine that ran the fit, e.g.
+    `2026-12-28 17:48:48`. The log does not tell the time zone. null if
+    the text has no time, e.g. because it goes on with the last message
+    of the answer before.
     """
     level: str
-    """E.g. 'warning'; empty without a time."""
+    """The level, e.g. 'warning'; empty if there is no time."""
     message: str
     source: str
-    """The process, and the place in the code; empty without a time."""
+    """
+    The process and the place in the code that wrote the message; empty
+    if there is no time.
+    """
 
 
 class Log(Model):
-    """The lines of a log, or those after some of it."""
+    """The messages of a log, or only those after a position."""
     lines: tuple[LogLine, ...]
     end: int
-    """What to ask for the lines after (see `after`)."""
+    """
+    The position in the log after the last message. Send it as `after`
+    to get only the messages after these.
+    """
 
 
 def read_log(filename: str, after: int, is_growing: bool) -> Log:
@@ -51,12 +58,12 @@ def read_log(filename: str, after: int, is_growing: bool) -> Log:
     Parameters
     ----------
     filename : str
-        Its file.
+        The file of the log.
     after : int
-        What was read of it before (see Log.end); 0: nothing.
+        The position to read from (see Log.end); 0 for the start.
     is_growing : bool
-        Whether more can be written to it: the last line can then be
-        half written, and is left for later.
+        Whether the run is still writing the log. An incomplete last
+        line is then left for the next call.
     """
     with open(filename, 'rb') as file:
         file.seek(after)
@@ -77,7 +84,7 @@ def read_log(filename: str, after: int, is_growing: bool) -> Log:
 
 
 def _line_of(text: str) -> LogLine:
-    """Return a message of a log, of its lines."""
+    """Return a message of a log from its text."""
     first, newline, rest = text.partition('\n')
     if (head := _HEAD.fullmatch(first)) is None:
         return LogLine(time=None, level='', message=text, source='')

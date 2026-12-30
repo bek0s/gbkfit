@@ -1,4 +1,4 @@
-"""The samples of the posteriors that the samplers leave."""
+"""The samples of posteriors, which samplers write."""
 
 import numpy as np
 
@@ -15,21 +15,32 @@ __all__ = [
 
 class Posterior(DoubleArrays):
     """
-    The samples of the free elements of a fit, all of equal weights: the
-    array 'samples', (elements, samples).
+    The samples of the posterior of a fit. They are in the array
+    'samples', of shape (elements, samples), and have equal weights.
     """
     names: tuple[str, ...]
-    """The elements, by name."""
+    """The names of the free elements, in the order of the array."""
     nsamples: int
+    """The number of samples."""
 
 
 def read_posterior(
         run: gbkfit.outputs.Run, elements: tuple[str, ...]
 ) -> tuple[Posterior, np.ndarray]:
     """
-    Read the samples of a run that has some, of those of these elements
-    that they are of. Those of a nested sampler have weights: as many
-    samples are drawn of them by these (see drawn_evenly).
+    Return the samples of the posterior of a run.
+
+    The samples of a nested sampler have weights. The same number of
+    samples is then drawn from them by weight, so that the samples
+    returned have equal weights (see drawn_evenly).
+
+    Parameters
+    ----------
+    run : Run
+        The run, which has a posterior.
+    elements : tuple of str
+        The names of the free elements. An element without samples is
+        left out.
     """
     table = run.read(run.product('posterior'))
     names = tuple(name for name in elements if name in table.colnames)

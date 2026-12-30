@@ -1,4 +1,4 @@
-"""All that there is to see of a run: what its files say of it."""
+"""What clients can read of a run, e.g. its recipe, result and log."""
 
 import asyncio
 import contextlib
@@ -67,16 +67,17 @@ class FittedObservation(Model):
     """An observation of a run."""
     name: str | None
     """
-    That which the setup gives it, else that of its piece; null:
-    neither.
+    The name that the setup gives the observation, or else the name of
+    the piece; null if there is neither.
     """
     type: str
 
 
 class RecipeSources(Model):
     """
-    The pieces that the items of a recipe were, by name; null: it is
-    written in the setup.
+    The names of the pieces that the galaxies, the lenses and the
+    observations of a recipe come from, in the order of the recipe. A
+    name is null if the setup has the options itself.
     """
     galaxies: tuple[str | None, ...]
     lenses: tuple[str | None, ...]
@@ -88,37 +89,52 @@ class RunDetail(Model):
     run: Run
     recipe: Options | None
     """
-    As it ran or, if it waits, is to run, with its pieces in place;
-    null: it failed before it wrote one, or it cannot be read.
+    The recipe that the run fitted or, if the run waits, is to fit. The
+    options of the pieces are in place of their names. null if the run
+    failed before it wrote the recipe, or if it cannot be read.
     """
     best_fit_recipe: Options | None
     """
-    That whose values start at its best fit, as a setup of its project;
-    null: it has none.
+    The recipe with the values of the best fit as start values, ready to
+    be saved as a setup of the project. null if there is no best fit.
     """
     sources: RecipeSources
     observations: tuple[FittedObservation, ...]
     elements: tuple[FittedElement, ...]
     """
-    What it fits, until it has a result, whose values say it: what the
-    values of its progress are of. Empty also of a recipe that cannot be
-    set up (e.g. without its data).
+    The elements that the run fits, for the names in the reports of its
+    progress. Empty if the run has a result, whose values have the same
+    facts, or if the recipe cannot be set up (e.g. if its data are
+    missing).
     """
     result: FitResult | None
-    """null: it has none, or result_problem says why."""
+    """null if the run has no result, or if it cannot be read."""
     result_problem: str | None
-    """Why its result cannot be read; null: it can, or there is none."""
+    """
+    Why the result cannot be read; null if it can, or if the run has no
+    result.
+    """
     log_end: str | None
     """
-    The last lines that one which failed wrote, as this server heard
-    them; null: none.
+    The last lines that the process of a failed run wrote. null if the
+    run did not fail, if it wrote nothing, or if this server did not
+    start it.
     """
 
 
 class RanRecipe(NamedTuple):
     """
-    The recipe of a run: its options, the file that their paths are
-    relative to, and the files of its pieces (None: not known).
+    The recipe of a run.
+
+    Attributes
+    ----------
+    options : dict
+        The options, with those of the pieces in place of their names.
+    filename : str
+        The file of the recipe. Paths in the options are relative to its
+        folder.
+    sources : Sources or None
+        The files of the pieces; None if they are not known.
     """
     options: dict[str, Any]
     filename: str
@@ -128,14 +144,14 @@ class RanRecipe(NamedTuple):
 async def run_detail(
         workspace: Workspace, runs: KnownRuns, run_id: str) -> RunDetail:
     """
-    Return all that is known of a run.
+    Return a run with its recipe and its result.
 
     Raises
     ------
     NotFound
         If there is no such run.
     WrongState
-        If its folder does not say what it is.
+        If the run is unreadable (see UnreadableRun).
     """
     async with runs.reading:
         known = await runs.find(run_id)
@@ -146,7 +162,7 @@ async def run_detail(
 
 
 def run_progress(workspace: Workspace, run_id: str) -> ProgressHistory:
-    """Return the reports of a run, since it started."""
+    """Return all the reports of the progress of a run."""
     files = _open(workspace, run_id)
     if files is None or not files.products('progress'):
         return ProgressHistory(points=(), best=None)
@@ -155,7 +171,7 @@ def run_progress(workspace: Workspace, run_id: str) -> ProgressHistory:
 
 
 def run_log(workspace: Workspace, run_id: str, after: int) -> Log:
-    """Return the log of a run (see read_log)."""
+    """Return the log of a run after a position (see read_log)."""
     files = _open(workspace, run_id)
     if files is None or not files.products('log'):
         return Log(lines=(), end=after)
@@ -168,8 +184,8 @@ def run_log(workspace: Workspace, run_id: str, after: int) -> Log:
 def run_recipe(
         workspace: Workspace, runs: KnownRuns, run_id: str) -> PieceText:
     """
-    Return the text of the recipe of a run, as it ran or, if it waits,
-    is to run.
+    Return the text of the recipe that a run fitted or, if the run
+    waits, is to fit.
     """
     files = _open(workspace, run_id)
     if files is not None and files.products('config'):
@@ -196,8 +212,9 @@ def run_posterior(
 @contextlib.contextmanager
 def _reading(workspace: Workspace) -> Generator[None]:
     """
-    In the block, read the files of a run: one that is gone is not
-    found, by its name in the workspace.
+    Turn the errors of reading the files of a run, in the block, into
+    those of the server. A missing file is NotFound, with its path in
+    the workspace.
     """
     with input_errors():
         try:
@@ -209,8 +226,8 @@ def _reading(workspace: Workspace) -> Generator[None]:
 
 def _open(workspace: Workspace, run_id: str) -> gbkfit.outputs.Run | None:
     """
-    Open a run; None if it has written nothing yet, or failed before it
-    did.
+    Open a run. Return None if the run has no manifest yet, or failed
+    before it wrote one.
     """
     try:
         return workspace.open_run(run_id)
@@ -219,7 +236,7 @@ def _open(workspace: Workspace, run_id: str) -> gbkfit.outputs.Run | None:
 
 
 def _read(workspace: Workspace, known: KnownRun, run: Run) -> RunDetail:
-    """Read a run as it was told."""
+    """Read the files of a run, which clients know as `run`."""
     files = None if known.files is None else known.files.manifest
     ran = _recipe_of(files, known.launch)
     has_ended = isinstance(run, EndedRun)
@@ -250,7 +267,7 @@ def _read(workspace: Workspace, known: KnownRun, run: Run) -> RunDetail:
 def _sources_of(
         workspace: Workspace, known: KnownRun, ran: RanRecipe | None
 ) -> RecipeSources:
-    """Return the pieces that a recipe was made of."""
+    """Return the pieces that a recipe comes from."""
     if ran is None or ran.sources is None:
         return RecipeSources(galaxies=(), lenses=(), observations=())
     project, sources = workspace.open_project(known.place.project), ran.sources
@@ -265,8 +282,8 @@ def _piece_names(
         files: Iterable[str | None]
 ) -> tuple[str | None, ...]:
     """
-    Return the pieces of files of a project, by name; None for the file
-    of the setup itself.
+    Return the names of the pieces of some files of a project. The name
+    is None for the file of the setup itself.
     """
     names = []
     for file in files:
@@ -282,8 +299,8 @@ def _recipe_of(
         run: gbkfit.outputs.Run | None, launch: Launch | None
 ) -> RanRecipe | None:
     """
-    Return the recipe of a run, of its files (None: it has none yet), or
-    else as it is started; None if it has none that can be read.
+    Return the recipe of a run: from the files of the run, or else from
+    the launch of a new run. Return None if neither can be read.
     """
     if run is not None:
         with contextlib.suppress(Invalid):
@@ -297,7 +314,7 @@ def _recipe_of(
 
 
 def asked_recipe(launch: Launch) -> RanRecipe:
-    """Return the recipe of a new run, as it was asked for."""
+    """Return the recipe of a new run from its launch."""
     with input_errors():
         read = gbkfit.setup.read_config(
             launch.setup_file, texts=launch.texts)
@@ -307,10 +324,13 @@ def asked_recipe(launch: Launch) -> RanRecipe:
 def _best_fit_recipe(
         run: gbkfit.outputs.Run, project: str) -> Options | None:
     """
-    Return the recipe of a run of a project (its folder) that starts at
-    the solution of its fit; of one that ended without it, at the best
-    point that it tried. It is as a setup of the project has it: its
-    files are named from there, or in full if they are out of it.
+    Return the recipe of a run with the values of its best fit as start
+    values. If the fit ended without a solution, take the best point
+    that it tried. Return None if there is neither.
+
+    The recipe is made to be a setup of the project: files in the
+    project have paths relative to the folder of the project, other
+    files have absolute paths.
     """
     if (kind := best_fit_kind(run)) is None:
         return None
@@ -319,7 +339,7 @@ def _best_fit_recipe(
     except Invalid:
         return None
     del recipe['version']
-    # Of a file in a run, which says where its files are named from
+    # The paths in the file are relative to its option `root`
     folder = os.path.dirname(run.filename(run.product(kind)))
     root = os.path.normpath(os.path.join(folder, recipe.pop('root', '.')))
     if root != project:
@@ -334,7 +354,7 @@ def _best_fit_recipe(
 def _observations_of(
         ran: RanRecipe | None, sources: RecipeSources
 ) -> tuple[FittedObservation, ...]:
-    """Return the observations of a recipe, of its pieces."""
+    """Return the observations of a recipe."""
     if ran is None:
         return ()
     observations = listify(ran.options.get('observations'))
@@ -346,8 +366,8 @@ def _observations_of(
 
 def _has_start(ran: RanRecipe | None) -> bool:
     """
-    Return whether the fitter of a recipe starts at the values of its
-    parameters: a sampler does not.
+    Return whether the fitter of a recipe starts at the values of the
+    parameters. A sampler does not.
     """
     fitter = {} if ran is None else ran.options.get('fitter') or {}
     return not any(
@@ -359,8 +379,8 @@ def _parameters_of(
         ran: RanRecipe | None
 ) -> tuple[Mapping[str, Any], dict[str, FittedParameter]]:
     """
-    Return the section of parameters of a recipe, and what the library
-    says of them.
+    Return the section `params` of a recipe, and what the library says
+    of each parameter, by name.
     """
     if ran is None:
         return {}, {}

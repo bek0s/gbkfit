@@ -1,7 +1,7 @@
 """
-What is done with the runs of fits: started, stopped, paused, gone on
-with and deleted. As many run at once as the executor has room for; the
-others wait, in the order they were asked for.
+Starting, stopping, pausing, resuming and deleting the runs of fits. The
+executor limits how many runs have a process at once. The other runs
+wait for their turn, in the order in which they were asked for.
 """
 
 import asyncio
@@ -44,25 +44,26 @@ __all__ = [
 
 class RunControl:
     """
-    What starts, stops and deletes the runs of a workspace. As the
-    server ends, the runs that it started are stopped: each that is
-    going ends with its best so far, and those that wait are as if they
-    had not been asked for.
+    The control of the runs of a workspace.
+
+    When the server ends, it stops the runs that it started. A run with
+    a process then ends with its best solution so far. A run that waits
+    is withdrawn, as if nobody had asked for it.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace.
     executor : Executor
-        What runs the fits.
+        The executor that starts the processes of the fits.
     runs : KnownRuns
-        What is known of the runs.
+        The runs that the server knows.
     jobs : Jobs
-        What is at work in the projects.
+        The jobs of the server, which keep a project from being moved.
     checks : Checker
-        What checks the setups.
+        The checker of the setups.
     make_room : Callable, optional
-        What gives back memory that a fit can need, before it starts.
+        A function that frees memory. It is called before a fit starts.
     """
 
     def __init__(
@@ -81,34 +82,36 @@ class RunControl:
 
     async def start(self, request: StartRun) -> Run:
         """
-        Run a setup, as it and its pieces are saved now, as soon as
-        there is room; return its run, whose folder is made at once.
+        Fit a setup as soon as there is a turn for it, and return the
+        run. The run uses the setup and its pieces as they are saved
+        now. The folder of the run is made at once.
 
         Raises
         ------
         NotFound
             If there is no such project or setup.
         OtherFormat
-            If the project is of an older version.
+            If the project is of an older version of the format.
         Invalid
-            If the setup cannot be fitted, or another request had the id
-            of this one.
+            If the setup cannot be fitted, or if a different request
+            already had the same request_id.
         """
         return self._runs.told(await self._asked.work_of(request))
 
     async def resume(self, run_id: str) -> Run:
         """
-        Go on with a run that ended before its fit did, as soon as there
-        is room; return it, also if it waits or is going.
+        Resume a run whose fit is not complete, as soon as there is a
+        turn for it, and return the run. If the run already waits or has
+        a process, only return it.
 
         Raises
         ------
         NotFound
             If there is no such run.
         OtherFormat
-            If its project is of an older version.
+            If the project is of an older version of the format.
         WrongState
-            If it cannot go on.
+            If the run cannot be resumed.
         """
         async with self._runs.reading:
             known = await self._runs.find(run_id)
@@ -124,19 +127,29 @@ class RunControl:
 
     async def stop(self, run_id: str, is_pause: bool = False) -> None:
         """
-        Stop a run, whoever started it: it ends with its best so far. It
-        is then paused if so asked: it is to go on. One that has not
-        begun is as if it had not been asked for; the pause of one that
-        is paused ends, unless one is asked for.
+        Stop a run, whoever started it.
+
+        - A running run ends with its best solution so far.
+        - A run that has not begun is withdrawn, as if nobody had asked
+          for it.
+        - A paused run becomes a stopped run, unless is_pause.
+
+        Parameters
+        ----------
+        run_id : str
+            The id of the run.
+        is_pause : bool, optional
+            Whether the run is to be resumed later. A running run is
+            then paused, not stopped.
 
         Raises
         ------
         NotFound
             If there is no such run.
         WrongState
-            If it is to be paused, and could not go on.
+            If is_pause, and the run could not be resumed.
         InUse
-            If it is running on another machine.
+            If the run is running on another machine.
         """
         async with self._runs.reading:
             known = await self._runs.find(run_id)
@@ -144,15 +157,15 @@ class RunControl:
 
     async def delete(self, run_id: str) -> None:
         """
-        Delete a run with all its files; the comparisons that name it
-        lose it.
+        Delete a run with all its files, and take it out of the
+        comparisons that name it.
 
         Raises
         ------
         NotFound
             If there is no such run.
         InUse
-            If it waits or is going.
+            If the run waits or has a process.
         """
         async with self._runs.reading:
             known = await self._runs.find(run_id)
@@ -165,7 +178,7 @@ class RunControl:
             delete_run(self._workspace, known.place.run_id)
 
     async def _start(self, request: StartRun) -> KnownRun:
-        """Make a run (see start), and let it wait for its turn."""
+        """Make a new run (see start), and let it wait for its turn."""
         await asyncio.to_thread(self._check, request)
         async with self._runs.reading:
             known = await asyncio.to_thread(self._make, request)
@@ -173,7 +186,14 @@ class RunControl:
         return known
 
     def _check(self, request: StartRun) -> None:
-        """Refuse a setup that cannot be fitted, with all its errors."""
+        """
+        Check that a setup can be fitted.
+
+        Raises
+        ------
+        Invalid
+            If it cannot, with all the errors of the setup.
+        """
         project = self._workspace.open_current_project(request.project)
         setup_file(project, request.setup)
         check = self._checks.one(project, request.setup)
@@ -184,14 +204,15 @@ class RunControl:
             errors = (Problem(
                 severity='error', path=(), message=check.fit_problem),)
         if errors:
-            # The files of a project that moved meanwhile are missing
+            # If the project moved during the check, its files are
+            # missing: NotFound is then the right answer
             self._workspace.open_project(request.project)
             raise Invalid(
                 f"the setup '{request.setup}' cannot be fitted: "
                 + '; '.join(map(_text_of, errors)), errors)
 
     def _make(self, request: StartRun) -> KnownRun:
-        """Make the folder of a new run, its number, and its launch."""
+        """Make a new run: its folder, its number and its launch."""
         workspace = self._workspace
         with workspace.writing(request.project):
             project = workspace.open_project(request.project)
@@ -217,7 +238,7 @@ class RunControl:
         return known
 
     def _take_up(self, known: KnownRun) -> None:
-        """Let a run be one that is to go on (see resume)."""
+        """Make the launch that resumes a run (see resume)."""
         workspace, place = self._workspace, known.place
         with workspace.writing(place.run_id):
             if not os.path.isdir(place.path):
@@ -233,7 +254,10 @@ class RunControl:
             self, known: KnownRun, setup: str, texts: dict[str, str] | None,
             execution: Execution
     ) -> None:
-        """Make the job of a run of a setup (see Launch)."""
+        """
+        Make a launch of a run, and add its job (see Launch for the
+        parameters).
+        """
         path = known.place.path
         job = Job(
             'run', known.place.name, (path, setup), do=partial(self._run, known),
@@ -244,13 +268,16 @@ class RunControl:
         self._jobs.add(job)
 
     def _begin(self, known: KnownRun) -> None:
-        """Let a run that was launched wait for its turn."""
+        """Let a run that has a launch wait for its turn."""
         assert known.launch is not None
         self._runs.tell(known)
         self._jobs.begin(known.launch.job, self._turns)
 
     async def _run(self, known: KnownRun) -> None:
-        """Do a launch to its end, whatever happens."""
+        """
+        Do a run from the start of its process to the end, also if the
+        process fails.
+        """
         launch = known.launch
         assert launch is not None
         if launch.execution.is_stopped:
@@ -270,8 +297,8 @@ class RunControl:
 
     async def _withdraw(self, known: KnownRun, launch: Launch) -> None:
         """
-        Undo a launch that has written nothing: a new run is gone, and
-        one that was to go on is as it was.
+        Undo a launch that has written nothing. A new run is removed. A
+        run that was to be resumed is again as it was before.
         """
         if launch.texts is None:
             known.withdraw()
@@ -282,16 +309,16 @@ class RunControl:
             self._runs.forget(known)
 
     def _remove(self, place: Place) -> None:
-        """Remove the folder of a new run that has written nothing."""
+        """Remove the empty folder of a new run."""
         with self._workspace.writing(place.project):
-            # Stopped twice, it can be gone
+            # After a second stop, the folder can be gone already
             if os.path.isdir(place.path):
                 delete_runs([gbkfit.project.RunRef(
                     place.setup, place.number, place.path)])
 
     async def _stop_at_end(self, known: KnownRun) -> None:
-        """Stop a run as the server ends."""
-        # One that is stopping can be about to be paused
+        """Stop a run because the server ends."""
+        # A run that is stopping may be meant to be paused: leave it
         if known.state != 'stopping':
             await self._stop(known, is_pause=False)
 
@@ -321,7 +348,8 @@ class RunControl:
                     set_paused(known.place.path, False)
                     raise
             case 'stopping' if known.own_files is not None:
-                # Another Ctrl-C would end it without its best
+                # The process was interrupted already. A second Ctrl-C
+                # would end the fit without its best solution
                 set_paused(known.place.path, is_pause)
                 return
             case 'paused' if not is_pause:
@@ -344,7 +372,7 @@ class RunControl:
         try:
             run.interrupt()
         except RuntimeError as e:
-            if run.state != 'running':  # It has just ended
+            if run.state != 'running':  # The run has just ended
                 return
             raise InUse(
                 f"{known.place.name} is running on {machine_of(path)}: "
@@ -352,6 +380,9 @@ class RunControl:
 
 
 def _text_of(problem: Problem) -> str:
-    """Return a problem after its option, as the library writes it."""
+    """
+    Return a problem as text: the option, then the message, as the
+    library writes it.
+    """
     where = format_location(problem.path)
     return f"{where}: {problem.message}" if where else problem.message

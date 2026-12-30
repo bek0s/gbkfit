@@ -1,6 +1,6 @@
 """
-The results of the fits: each value of the best solution, with the one
-error that it is quoted by, and how good the solution is.
+The results of fits: the values of the best solution, each with one
+error, and the statistics of the solution.
 """
 
 import json
@@ -53,78 +53,119 @@ __all__ = [
 ]
 
 
-# The fewest pixels of a beam that make errors that do not count it too
-# small
+# From how many pixels in a beam on the errors get a warning, if the fit
+# counted these pixels as independent
 _LEAST_BEAM = 2
 
 
 class Limits(Model):
-    """The limits that a value was fitted in; null: none on a side."""
+    """
+    The limits of a free element in a fit. A limit is null if there is
+    none on that side.
+    """
     min: float | None
     max: float | None
 
 
 class FittedElement(Model):
-    """An element of a parameter of a fit, and what sets it."""
+    """
+    An element of a parameter of a fit, and what sets the value of the
+    element. A parameter with one value is one element; a parameter of a
+    disk with rings has one element for each ring.
+    """
     name: str
-    """E.g. 'disk_vpt_vt[3]'."""
+    """The name of the element, e.g. 'disk_vpt_vt[3]'."""
     parameter: str
-    """E.g. 'disk_vpt_vt'."""
+    """The name of the parameter, e.g. 'disk_vpt_vt'."""
     title: str | None
-    """null: a derived value has none."""
+    """The title of the parameter; null for a derived value."""
     item: str
     """
-    The galaxy, the lens or the observation it is of, by its name; empty
-    if that has none.
+    The name of the galaxy, the lens or the observation that has the
+    parameter; empty if it has no name.
     """
     owner: OptionPath
-    """The option of the recipe that makes it; empty if none does."""
+    """
+    The path of the option of the recipe that brings the parameter, e.g.
+    of a component; empty if no option does, e.g. for a derived value.
+    """
     state: Literal['free', 'fixed', 'tied', 'solved', 'derived']
     tie: str | None
-    """The expression that ties it to others; null: none does."""
+    """
+    The expression that gives the value of a tied element. null for
+    other elements, and for elements that a transform function of the
+    recipe sets.
+    """
     unit: Unit
     definition: Literal['relativistic'] | None
-    """null: it is not a velocity along the line of sight."""
+    """
+    The convention of a velocity along the line of sight; null for any
+    other quantity.
+    """
     period: float | None
-    """What its values repeat after; null: they do not."""
+    """
+    The period of a value that repeats, e.g. 360 for an angle in
+    degrees; null if the value does not repeat.
+    """
     radius: float | None
-    """That of its ring, arcsec; null: it is of none."""
+    """
+    The radius of the ring of the element, in arcsec; null if the
+    element belongs to no ring.
+    """
     start: float | None
     """
-    Where its fit started; null: it is not free, or its fitter has no
-    start.
+    The value at which the fit started; null if the element is not free,
+    or if the fitter has no start value.
     """
     limits: Limits | None
-    """null: it is not free. Those of an offset are not of its value."""
+    """
+    The limits of the element; null if it is not free. If the parameter
+    has a mode (e.g. an offset), the limits do not apply to the value
+    itself, and both sides are null.
+    """
 
 
 class ResultValue(FittedElement):
-    """A value of a result, with the one error it is quoted by."""
+    """An element or a derived value of a result, with its error."""
     value: float | None
-    """null: it is not finite."""
+    """
+    The value to quote: that of the best solution, or the median of the
+    posterior (see `estimate`). null if it is not finite.
+    """
     estimate: EstimateKind
     best_fit: float | None
-    """The value in the best solution, which a median is not."""
+    """The value in the best solution, also if `value` is a median."""
     error: FitError | None
-    """null: none is known, or it is fixed, tied or solved."""
+    """
+    The error of `value`; null if it is not known, or if the element is
+    fixed, tied or solved.
+    """
     is_constrained: bool
     """
-    false: the data say nothing of it, alone or with others, and it has
-    no error.
+    Whether the data constrain the value. If not, the value has no
+    error.
     """
     at_limit: Literal['min', 'max'] | None
-    """The limit that its fit ended at; null: neither."""
+    """The limit at which the fit ended; null if at neither."""
     is_unmoved: bool
-    """Whether its fit left it at its start, though others moved."""
+    """
+    Whether the value is still the start value, though the fit changed
+    other values.
+    """
 
 
 class FitStatistics(Model):
-    """How good the best solution is; null: not defined."""
+    """
+    The statistics of the best solution. A statistic is null if it is
+    not defined.
+    """
     chi2: float | None
     npoints: int
+    """The number of data points."""
     nfitted: float
-    """The number of quantities that were fitted."""
+    """The number of fitted quantities."""
     dof: float
+    """The degrees of freedom."""
     reduced_chi2: float | None
     log_likelihood: float | None
     log_prior: float | None
@@ -134,51 +175,59 @@ class FitStatistics(Model):
 
 
 class Evidence(Model):
-    """What a nested sampler finds, by its natural logarithm."""
+    """
+    The evidence that a nested sampler finds, as its natural logarithm.
+    """
     log_z: float
     log_z_error: float | None
-    """null: its fitter gives none."""
+    """null if the fitter gives no error."""
 
 
 class Bootstrap(Model):
-    """The refits of a bootstrap."""
+    """The numbers of refits of a bootstrap."""
     nsamples: int
-    """Those that found a solution."""
+    """The refits that found a solution."""
     nfailed: int
+    """The refits that did not."""
 
 
 class FitResult(Model):
     """The result of a fit."""
     values: tuple[ResultValue, ...]
-    """As the library orders them, then those derived of them."""
+    """
+    The elements in the order of the library, then the derived values.
+    """
     statistics: FitStatistics
     warnings: tuple[FitWarning, ...]
-    """The worst first."""
+    """The warnings about the result, the worst first."""
     has_converged: bool
     message: str
-    """That of the fitter."""
+    """The message of the fitter as it ended."""
     nevals: int
+    """The number of evaluations of the model."""
     elapsed: float
+    """The time that the fit took, in seconds."""
     beam_pixels: float | None
     """
-    The pixels that the widest beam of the data covers, of those that
-    the fit counts as independent; null: none does.
+    The number of pixels in the widest beam, if the fit counted these
+    pixels as independent; else null. The errors of the fit are then too
+    small by about the square root of this number.
     """
     evidence: Evidence | None
-    """null: it is not of a nested sampler."""
+    """null if the fitter is not a nested sampler."""
     bootstrap: Bootstrap | None
-    """null: it has none."""
+    """null if the fit had no bootstrap."""
 
 
 def read_result(run: gbkfit.outputs.Run) -> dict[str, Any] | None:
     """
-    Read the result of a run as the library writes it; None if it has
-    none, or one without a solution.
+    Return the result of a run as the library writes it. Return None if
+    the run has no result, or if the result has no solution.
 
     Raises
     ------
     OSError, ValueError
-        If it cannot be read.
+        If the result cannot be read.
     """
     if not run.products('fit_result'):
         return None
@@ -193,9 +242,9 @@ def read_result(run: gbkfit.outputs.Run) -> dict[str, Any] | None:
 
 def warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
     """
-    Return what is wrong with a result, and last, with its errors: that
-    some count each pixel as independent (see FitError), though a beam
-    covers several.
+    Return the warnings about a result, the worst first. The last one is
+    about errors that are too small, because the fit counted the pixels
+    of a beam as independent (see FitError).
     """
     pixels = _beam_pixels(result)
     if pixels is None or pixels < _LEAST_BEAM or all(
@@ -210,7 +259,7 @@ def warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
 
 
 def _beam_pixels(result: Mapping[str, Any]) -> float | None:
-    """Return the pixels of the widest beam (see FitResult)."""
+    """Return the pixels in the widest beam (see FitResult)."""
     return max(
         (n for n in result.get('beam_pixels', ()) if n is not None),
         default=None)
@@ -218,8 +267,9 @@ def _beam_pixels(result: Mapping[str, Any]) -> float | None:
 
 def _warnings_of_fit(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
     """
-    Return what the library says is wrong with a result; of one of an
-    older version, what it kept of it.
+    Return the warnings that the library wrote in a result. The result
+    of an older version has none: they are then made from its covariance
+    and from the word of the fitter on its convergence.
     """
     if 'warnings' in result:
         return tuple(
@@ -242,7 +292,7 @@ def _warnings_of_fit(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
 
 
 class _Setting(NamedTuple):
-    """What sets an element: see FittedElement."""
+    """What sets an element (see the fields of FittedElement)."""
     state: Literal['free', 'fixed', 'tied', 'solved']
     tie: str | None = None
     start: float | None = None
@@ -259,11 +309,12 @@ def fitted_elements(
     Parameters
     ----------
     params : Mapping
-        Its section of parameters.
+        The section `params` of the recipe.
     parameters : Mapping
-        What the library says of them, by name.
+        What the library says of each parameter, by name.
     has_start : bool
-        Whether its fitter starts at their values: a sampler does not.
+        Whether the fitter starts at the values of the parameters. A
+        sampler does not.
     """
     names = [
         name if size is None else element_name(name, index)
@@ -287,14 +338,14 @@ def fit_result_of(
     Parameters
     ----------
     result : Mapping
-        As the library writes it (see read_result).
+        The result as the library writes it (see read_result).
     params : Mapping
-        The section of parameters of its recipe.
+        The section `params` of the recipe.
     parameters : Mapping
-        What the library says of them, by name; without it, a value has
-        no title and no ring.
+        What the library says of each parameter, by name. An element of
+        a parameter that is missing here gets no title and no radius.
     has_start : bool
-        Whether its fitter starts at their values (see fitted_elements).
+        Whether the fitter starts at the values of the parameters.
     """
     best, evidence = result['solutions'][0], result['evidence']
     bootstrap = result['bootstrap']
@@ -360,8 +411,8 @@ def _values_of(
 
 def _estimates_of(result: Mapping[str, Any]) -> dict[str, Estimate]:
     """
-    Return the value and the error of each free element of a result, and
-    of each derived value, by name.
+    Return the value and the error of each free element and of each
+    derived value of a result, by name.
     """
     best = result['solutions'][0]
     free = {
@@ -376,14 +427,24 @@ def _estimate_of(
         result: Mapping[str, Any], name: str, value: float | None
 ) -> Estimate:
     """
-    Return the value and the error of a free element, or of a derived
-    value, of its value in the best solution.
+    Return the value to quote, and the error, of a free element or of a
+    derived value.
+
+    Parameters
+    ----------
+    result : Mapping
+        The result.
+    name : str
+        The name of the element or of the derived value.
+    value : float or None
+        The value in the best solution.
     """
     best = result['solutions'][0]
     covariance = best.get('covariance') or {}
     errors = covariance.get('std', {}) if name in best['free'] \
         else covariance.get('derived_std', {})
-    # Those of an older version count each pixel as independent
+    # Without `raw_std`, the result is of an older version, whose errors
+    # count each pixel as independent
     unscaled = covariance.get('raw_std', {})
     return estimate_of(
         value,
@@ -400,9 +461,10 @@ def _unmoved_of(
         free: Mapping[str, float], settings: Mapping[str, _Setting]
 ) -> set[str]:
     """
-    Return the free elements that stayed at their starts, to their
-    rounding: the model does not change with them, by a step of the
-    fitter. None if all did: the fit did not go anywhere.
+    Return the names of the free elements that are still at their start
+    values, within rounding: a step of the fitter in such an element
+    does not change the model. Return no name if all elements are still
+    at their starts, as the fit then moved nothing.
     """
     unmoved = {
         name for name, value in free.items()
@@ -413,7 +475,7 @@ def _unmoved_of(
 
 def _nearest_limit(
         limits: Limits | None, value: float) -> Literal['min', 'max']:
-    """Return the limit that a value is nearer to."""
+    """Return which limit is nearer to a value."""
     def distance(limit: float | None) -> float:
         return math.inf if limit is None else abs(value - limit)
     return 'min' if limits is None \
@@ -424,7 +486,7 @@ def _facts_of(
         name: str, setting: _Setting,
         parameters: Mapping[str, FittedParameter], has_start: bool
 ) -> dict[str, Any]:
-    """Return what is said of an element (see FittedElement)."""
+    """Return the fields of a FittedElement, by name."""
     parameter = _parameter_of(name)
     facts = parameters.get(parameter, FittedParameter())
     index = 0 if name == parameter else int(name[len(parameter) + 1:-1])
@@ -441,8 +503,8 @@ def _settings_of(
         params: Mapping[str, Any], names: Collection[str]
 ) -> dict[str, _Setting]:
     """
-    Return what sets each of the elements of these names, by the section
-    of parameters of a recipe: a number, if it does not say it.
+    Return what sets each of some elements, by name. An element that the
+    section `params` of the recipe does not mention is fixed.
     """
     settings = dict.fromkeys(names, _Setting('fixed'))
     descs = _descs_of(names)
@@ -450,7 +512,8 @@ def _settings_of(
         elements, _ = parse_properties(params.get('properties') or {}, descs)
     except MISTAKES:
         return settings
-    # Those of a parameter with a mode are not of its values
+    # In a parameter with a mode, the start and the limits do not apply
+    # to the values themselves
     coded = params.get('modes') or {}
     for key, element in elements.items():
         if (own := parse_key(key, descs)) is None:
@@ -465,7 +528,10 @@ def _settings_of(
 
 
 def _setting_of(element: Any, is_coded: bool) -> _Setting:
-    """Return what sets an element, of its element in the library."""
+    """
+    Return what sets an element, from the element as the library read
+    it.
+    """
     match element:
         case FreeElement() if is_coded:
             return _Setting('free', limits=Limits(min=None, max=None))
@@ -485,9 +551,10 @@ def _setting_of(element: Any, is_coded: bool) -> _Setting:
 
 def _descs_of(names: Iterable[str]) -> dict[str, ParamDesc]:
     """
-    Return descriptions of the parameters of elements, of no more than
-    their sizes, to read the properties of a recipe with: also of one
-    that can no longer be set up.
+    Return descriptions of the parameters that some elements belong to.
+    The descriptions have only the sizes of the parameters. This is
+    enough to read the properties of a recipe, also if the recipe can no
+    longer be set up.
     """
     sizes = Counter(_parameter_of(name) for name in names)
     scalars = set(names)
@@ -497,5 +564,5 @@ def _descs_of(names: Iterable[str]) -> dict[str, ParamDesc]:
 
 
 def _parameter_of(element: str) -> str:
-    """Return the parameter of an element, by their names."""
+    """Return the name of the parameter of an element."""
     return element.partition('[')[0]

@@ -1,6 +1,6 @@
 """
-The runs of fits as the clients know them: each in one state, from the
-moment it is asked for (see KnownRuns).
+The runs of fits as clients see them. A run has exactly one state from
+the moment that a client asks for it (see KnownRuns).
 """
 
 from typing import Annotated, Literal
@@ -35,90 +35,114 @@ __all__ = [
 class FittedDataset(Model):
     """A dataset that a run fitted."""
     observation_index: int
-    """The index of its observation."""
+    """The index of the observation of the dataset, from 0."""
     name: str | None
-    """null: it is in place, in the setup."""
+    """
+    The name of the piece; null if the setup has the options of the
+    dataset itself.
+    """
 
 
 class FitWarning(Model):
-    """What is wrong with a result, though its fit ended."""
+    """A warning about the result of a fit that ended."""
     kind: str
-    """E.g. 'not_converged'; one not known shows its message."""
+    """
+    The kind of the warning, e.g. 'not_converged'. Other kinds can be
+    added: show the message of a kind that you do not know.
+    """
     message: str
     elements: tuple[str, ...]
+    """The names of the elements that the warning is about."""
 
 
 class RunStatistics(Model):
-    """Those of the best solution; null: not defined."""
+    """
+    The statistics of the best solution. A statistic is null if it is
+    not defined.
+    """
     reduced_chi2: float | None
     bic: float | None
     npoints: int
+    """The number of data points."""
 
 
 class RunBase(Model):
-    """A run of a setup of a project."""
+    """The fields of every run that can be read."""
     id: str
-    """Its folder in the workspace."""
+    """The path of the folder of the run, in the workspace."""
     project: str
     setup: str
     number: int
+    """The number of the run among the runs of the setup, from 1."""
     created: Time
-    """When it started, or until then, when it was asked for."""
+    """
+    When the run started. Before the start, when the run was asked for.
+    """
     order: int
-    """Raised as its state or its files change; it never goes back."""
+    """
+    A number that grows each time the state or the files of the run
+    change. Of two answers about a run, the one with the higher order is
+    newer.
+    """
 
 
 class WaitingRun(RunBase):
     """
-    A run that waits for others, or whose process starts: its recipe is
-    that of the moment it was asked for.
+    A run that waits for its turn, or whose process is starting. It
+    fits the setup as the setup was when the run was asked for.
     """
     state: Literal['queued', 'starting']
 
 
 class RunningRun(RunBase):
-    """A run that is going, or was asked to stop and has not ended."""
+    """
+    A run whose process is fitting. A run that was asked to stop is
+    'stopping' until the process ends.
+    """
     state: Literal['running', 'stopping']
     progress: FitProgress | None
-    """null: before its first report."""
+    """The last report of the fit; null before the first report."""
     can_resume: bool
-    """Whether it could go on if it were stopped."""
+    """Whether the run could be resumed if it were stopped now."""
 
 
 class EndedRun(RunBase):
-    """A run that ended, at its end or before it."""
+    """A run that ended, with its fit complete or not."""
     state: Literal['paused', 'stopped', 'complete', 'failed']
     updated: Time
+    """When the run last wrote its manifest, usually as it ended."""
     datasets: tuple[FittedDataset, ...]
     fitter: str | None
-    """Its type; null: there is no result."""
+    """The type of the fitter; null if the run has no result."""
     statistics: RunStatistics | None
-    """null: there is no result."""
+    """null if the run has no result."""
     warnings: tuple[FitWarning, ...]
-    """The worst first."""
+    """The warnings about the result, the worst first."""
     can_resume: bool
+    """Whether the run can be resumed."""
     has_posterior: bool
+    """Whether the run has samples of a posterior."""
     data_revision: str | None
     """
-    Of the sections datasets and likelihoods of its recipe: the
-    chi-squares of two runs can be compared if it is the same; null: it
-    has no recipe.
+    The revision of the sections `datasets` and `likelihoods` of the
+    recipe. The chi-squares of two runs can be compared only if the
+    revisions are the same. null if the recipe cannot be read.
     """
     problem: str | None
-    """Why it failed; null: it did not."""
+    """Why the run failed; null if it did not fail."""
 
 
 class UnreadableRun(Model):
-    """A folder of a run that does not say what it is."""
+    """A folder of a run whose files do not tell its state."""
     state: Literal['unreadable'] = 'unreadable'
     id: str
     project: str
     setup: str
     number: int
     order: int
-    """Raised as this changes; it never goes back."""
+    """See the order of the other runs."""
     problem: str
-    """Why, e.g. that it never started."""
+    """Why the state is unknown, e.g. because the fit never started."""
 
 
 type Run = Annotated[
@@ -129,40 +153,50 @@ type AnyRun = Annotated[
 
 
 class Runs(Model):
-    """The runs of a project, by setup and number."""
+    """The runs of a project, sorted by setup and number."""
     order: int
-    """They are as every event of up to this order told them."""
+    """
+    The order of the last event that the list takes into account. An
+    event with a higher order is newer than the list.
+    """
     runs: tuple[AnyRun, ...]
 
 
 class StartRun(Model):
-    """A setup to fit, as it is saved now, whatever changes later."""
+    """
+    A request to fit a setup. The run uses the setup and its pieces as
+    they are saved now, even if they change before the run starts.
+    """
     request_id: str
     """
-    Made by the client: sent twice, it is run once. It is known as long
-    as the server runs; with another request it is refused.
+    An id that the client makes. If the same request arrives twice, only
+    one run starts. A different request with the same id is refused. The
+    server forgets the ids when it ends.
     """
     project: str
     setup: str
 
 
 class RunStop(Model):
-    """How a run is stopped."""
+    """How to stop a run."""
     is_pause: bool = False
-    """It is to go on later: it is then paused, not stopped."""
+    """
+    Whether the run is to be resumed later. Its state is then 'paused',
+    not 'stopped'.
+    """
 
 
 class RunChanged(Model):
     """
-    The state or the files of a run changed, or it is new; one that
-    cannot be read is told if it could be before.
+    A run is new, or its state or its files changed. An unreadable run
+    is told only if the server could read the run before.
     """
     type: Literal['run'] = 'run'
     run: AnyRun
 
 
 class RunDeleted(Model):
-    """A run is gone: its name can be that of another later."""
+    """A run was deleted. A later run can get the same id."""
     type: Literal['run-deleted'] = 'run-deleted'
     project: str
     run_id: str
@@ -170,7 +204,10 @@ class RunDeleted(Model):
 
 
 class ProgressChanged(Model):
-    """A report of a fit; it does not raise the order of its run."""
+    """
+    A fit reported its progress. The order is that of the event: a
+    report does not change the order of the run.
+    """
     type: Literal['progress'] = 'progress'
     project: str
     run_id: str
