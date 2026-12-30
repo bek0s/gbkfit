@@ -251,11 +251,12 @@ class ComponentPlans:
         for i in emitters:
             try:
                 self.plans[i] = components[i].plan(
-                    target, True, self.ratios[i], redshift)
+                    target, True, self.ratios[i], redshift, galaxy.turn())
             except ValueError as e:
                 raise ValueError(f"{components[i].label(i)}: {e}") from e
         self.plans |= {
-            i: components[i].plan(target, False, None, redshift)
+            i: components[i].plan(
+                target, False, None, redshift, galaxy.turn())
             for i in absorbers if i not in self.plans}
         # And those of the absorbers again, as what they are
         self._absorbing: dict[int, Absorbing] = {}
@@ -271,10 +272,10 @@ class ComponentPlans:
         """
         Return the values of the parameters of each component it
         evaluates (by its own names), by index, from those of the
-        galaxy.
+        galaxy (see Galaxy.seen_values).
         """
         return {
-            i: self._galaxy.component_values(i, params)
+            i: self._galaxy.seen_values(i, params)
             for i in sorted(self.plans)}
 
     def grid_at(

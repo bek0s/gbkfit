@@ -18,6 +18,7 @@ from gbkfit.math.interpolation import Interp
 from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
 from ..._capabilities import Need
+from ...geometries import Turn
 from ...mass.base import DiskDensity, FollowedDensity
 from .. import traits
 from .._line_opacity import LineOpacity
@@ -414,7 +415,8 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> ComponentPlan:
         disk = self._nodal
         setup = light_setup(
@@ -423,7 +425,7 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
             target.driver, disk,
             disk.plan(
                 target.driver, setup.nlines, target.dtype,
-                setup.opacity_rows),
+                setup.opacity_rows, turn),
             setup, opacity_ratios)
 
 

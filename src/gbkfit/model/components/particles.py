@@ -17,7 +17,7 @@ from gbkfit.config import FilePath, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.io import read_column, read_table
 from gbkfit.params import ParamScalarDesc, ParamValues
-from ..geometries import disk_to_sky, geometry_pdesc
+from ..geometries import Turn, disk_to_sky, geometry_pdesc
 from ._host import (
     grid_pixels, line_spectra, line_window, optical_depths, sky_to_grid)
 from ._maps import depth_planes, host_maps
@@ -144,24 +144,53 @@ def _flux(flux: u.Quantity, unit: u.UnitBase | None) -> np.ndarray:
 
 
 def _sky(
-        particles: dict[str, np.ndarray], params: ParamValues
+        particles: dict[str, np.ndarray],
+        params: ParamValues,
+        turn: Turn | None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the positions of particles on the sky (x and y), their depths
     along the line of sight (away from the viewer) and their velocities
     along it (without the systemic velocity), seen as a disk of their
-    frame is (see transform_cpos_posa_incl_inverse and vp_disk_project).
+    frame is (see transform_cpos_posa_incl_inverse and vp_disk_project),
+    after the turn of their galaxy, if any.
     """
-    x, y, depth = disk_to_sky(
-        particles['x'], particles['y'], particles['z'], params['xpos'],
-        params['ypos'], params['posa'], params['incl'])
-    incl = np.radians(params['incl'])
-    velocity = particles['vy'] * np.sin(incl) + particles['vz'] * np.cos(incl)
-    return x, y, depth, velocity
+    if turn is None:
+        x, y, depth = disk_to_sky(
+            particles['x'], particles['y'], particles['z'], params['xpos'],
+            params['ypos'], params['posa'], params['incl'])
+        incl = np.radians(params['incl'])
+        velocity = particles['vy'] * np.sin(incl) \
+            + particles['vz'] * np.cos(incl)
+        return x, y, depth, velocity
+    x, y, depth = _sky_vectors(particles, 'xyz', params, turn)
+    velocity = _sky_vectors(particles, ('vx', 'vy', 'vz'), params, turn)[2]
+    return x + params['xpos'], y + params['ypos'], depth, velocity
+
+
+def _sky_vectors(
+        particles: dict[str, np.ndarray],
+        columns: Sequence[str],
+        params: ParamValues,
+        turn: Turn | None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Return vectors of particles, of the three columns of their parts in
+    the frame of the particles, along x and y on the sky and along the
+    line of sight (away from the viewer), after the turn of their
+    galaxy, if any.
+    """
+    vectors = disk_to_sky(
+        *(particles[name] for name in columns), 0, 0,
+        params['posa'], params['incl'])
+    return vectors if turn is None else turn.vectors(*vectors)
 
 
 def _grid_vectors(
-        particles: dict[str, np.ndarray], params: ParamValues, grid: NativeGrid
+        particles: dict[str, np.ndarray],
+        params: ParamValues,
+        turn: Turn | None,
+        grid: NativeGrid
 ) -> np.ndarray:
     """
     Return the velocities of particles as vectors of the grid (of shape
@@ -169,9 +198,8 @@ def _grid_vectors(
     viewer), without the systemic velocity, as the kernels have those of
     the disks (gmodel_vector_to_grid).
     """
-    vx, vy, vz = disk_to_sky(
-        particles['vx'], particles['vy'], particles['vz'], 0, 0,
-        params['posa'], params['incl'])
+    vx, vy, vz = _sky_vectors(
+        particles, ('vx', 'vy', 'vz'), params, turn)
     return np.stack([*sky_to_grid(vx, vy, grid), vz])
 
 
@@ -232,13 +260,15 @@ class ParticlesPlan(ComponentPlan):
             dtype: np.dtype,
             particles: dict[str, np.ndarray],
             opacity_ratios: np.ndarray | None,
-            light: LightSetup
+            light: LightSetup,
+            turn: Turn | None
     ):
         self._driver = driver
         self._dtype = np.dtype(dtype)
         self._particles = particles
         self._opacity_ratios = opacity_ratios
         self._light = light
+        self._turn = turn
         # Whether they are seen on a spectral axis, at the velocities of
         # their lines (an image sees them still)
         self._spectral = light.lines is not None
@@ -279,7 +309,7 @@ class ParticlesPlan(ComponentPlan):
             chunk = {
                 key: column[start:start + _CHUNK]
                 for key, column in self._particles.items()}
-            x, y, depth, velocity = _sky(chunk, params)
+            x, y, depth, velocity = _sky(chunk, params, self._turn)
             points, xs, ys = _pixels(x, y, grid)
             sigmas = chunk[_SIGMA]
             # The surface brightness of each particle on the grid, and
@@ -339,7 +369,8 @@ class ParticlesPlan(ComponentPlan):
             return {}
         return dict(
             velocity=params['vsys'] + velocity[points],
-            vector=_grid_vectors(chunk, params, grid)[:, points],
+            vector=_grid_vectors(
+                chunk, params, self._turn, grid)[:, points],
             dispersion=chunk[_SIGMA][points])
 
     def fields_layout(self) -> FieldsLayout:
@@ -366,7 +397,7 @@ class ParticlesPlan(ComponentPlan):
             chunk = {
                 key: column[start:start + _CHUNK]
                 for key, column in self._particles.items()}
-            x, y, depth, velocity = _sky(chunk, params)
+            x, y, depth, velocity = _sky(chunk, params, self._turn)
             points, xs, ys = _pixels(x, y, grid)
             if maps is not None:
                 maps.add(
@@ -533,7 +564,8 @@ class Particles(Component, abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> ParticlesPlan:
         # It always emits: it has no opacity, so that a plan of it that
         # does not emit, which would take no unit of the data, is not
@@ -544,7 +576,7 @@ class Particles(Component, abc.ABC):
             self.light(), target.spectral, target.data_unit, redshift)
         return ParticlesPlan(
             target.driver, target.dtype, self._particles, opacity_ratios,
-            setup)
+            setup, turn)
 
 
 class LineParticles(LineRole, Particles):

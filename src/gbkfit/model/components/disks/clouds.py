@@ -14,6 +14,7 @@ from gbkfit.config import (
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ModelEvaluationError, ParamValues
+from ...geometries import Turn
 from .. import traits
 from .._nodal import tail_edge
 from . import _nodal
@@ -379,9 +380,11 @@ class CloudDisk(_nodal.NodalDisk):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ) -> _nodal.DiskPlan:
-        return CloudDiskPlan(self, driver, nlines, dtype, opacity_rows)
+        return CloudDiskPlan(
+            self, driver, nlines, dtype, opacity_rows, turn)
 
 
 def fixed_counts(nclouds: int, trait_pools: Sequence[int]) -> np.ndarray:
@@ -405,9 +408,10 @@ class CloudDiskPlan(_nodal.DiskPlan):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ):
-        super().__init__(disk, driver, nlines, dtype, opacity_rows)
+        super().__init__(disk, driver, nlines, dtype, opacity_rows, turn)
         # The clouds are made in pools, of each density trait: one for
         # the disk within its last ring with an analytical integral, or
         # else one for each ring (the rings are centred on the subnodes

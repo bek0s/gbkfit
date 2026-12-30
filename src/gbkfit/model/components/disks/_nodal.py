@@ -17,7 +17,7 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ParamDesc, ParamValues
 from ..._capabilities import Capability, Need
-from ...geometries import GEOMETRY_PARAMS, geometry_pdesc
+from ...geometries import GEOMETRY_PARAMS, Turn, geometry_pdesc
 from .._native import BufferedPlan
 from .._nodal import (
     Nodal, TraitParams, evaluate_native_traits, fill_param_values,
@@ -418,7 +418,8 @@ class NodalDisk(Nodal):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ) -> DiskPlan:
         """
         Plan the evaluation of the disk on the given driver and dtype (a
@@ -426,7 +427,8 @@ class NodalDisk(Nodal):
         of emission lines it adds to spectral cubes (0 without them),
         and opacity_rows has the row of the line of each trait of line
         opacity among them, or -1 for a line that is not evaluated (all
-        -1 if None).
+        -1 if None). turn is the turn of its galaxy, if that is seen
+        from another side.
         """
 
 
@@ -444,7 +446,8 @@ class DiskPlan(BufferedPlan):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ):
         # The number of values of each group of parameters: one value
         # for each subnode for node-wise geometric parameters, and the
@@ -465,6 +468,13 @@ class DiskPlan(BufferedPlan):
         # through each voxel of a thick disk whose midplane is
         # displaced), and the bounds of that search
         sizes['posa_incl_sincos'] = 4 * sizes['posa']
+        # The azimuths of the lines of nodes of a disk that is seen from
+        # another side, and the inclinations before the turn, for its
+        # velocities along the line of sight
+        if turn is not None:
+            sizes['theta0'] = sizes['posa']
+            if any(t.direction() == 'los' for t in disk.traits('vpt')):
+                sizes['incl0'] = sizes['posa']
         sizes['ring_bounds'] = 6
         super().__init__(
             driver, dtype, sizes, nlines, bool(disk.traits('opt')))
@@ -482,6 +492,8 @@ class DiskPlan(BufferedPlan):
                for name in GEOMETRY_PARAMS},
             **native_traits(
                 driver, dtype, disk.nodal_traits(), buffer, opacity_rows),
+            theta0=buffer.device('theta0') if 'theta0' in sizes else None,
+            incl0=buffer.device('incl0') if 'incl0' in sizes else None,
             posa_incl_sincos=buffer.device('posa_incl_sincos'),
             ring_bounds=buffer.device('ring_bounds'),
             deq=buffer.device('deq')
@@ -491,6 +503,7 @@ class DiskPlan(BufferedPlan):
             vpress=buffer.device('vpress')
             if disk.pressure_corrects_traits() else None)
         self._disk = disk
+        self._turn = turn
         # The largest displacement of the midplane of a thick disk by
         # its vertical distortions, and height of its light above the
         # plane of a ring: that of its height traits, displaced (none
@@ -645,6 +658,7 @@ class DiskPlan(BufferedPlan):
                 disk.rnodes(), disk.subrnodes(), disk.interp())
         disk.nodal_traits().fill(buffer, params)
         self._write_lines(lines)
+        theta0 = self._write_turn()
         posa, incl, xpos, ypos = (
             buffer.host(name).astype(np.float64)
             for name in ('posa', 'incl', 'xpos', 'ypos'))
@@ -662,10 +676,27 @@ class DiskPlan(BufferedPlan):
             np.max(np.abs(np.diff(incl)) + np.abs(np.diff(posa)), initial=0),
             self._light_height,
             _height_slope_bound(
-                np.asarray(disk.subrnodes(), float), posa, incl, xpos, ypos,
-                displacements, self._displacement))
+                np.asarray(disk.subrnodes(), float), posa, incl, theta0,
+                xpos, ypos, displacements, self._displacement))
         buffer.copy_to_device()
         return params
+
+    def _write_turn(self) -> np.ndarray:
+        """
+        Turn the orientation of the rings in the host memory, if the
+        galaxy is seen from another side (see Turn.rings). Return the
+        azimuths of their lines of nodes (radians; 0 without a turn).
+        """
+        if self._turn is None:
+            return np.zeros(1)
+        buffer = self._buffer
+        posa, incl = buffer.host('posa'), buffer.host('incl')
+        if 'incl0' in buffer:
+            buffer.host('incl0')[:] = incl
+        rings = self._turn.rings(posa, incl)
+        posa[:], incl[:] = rings.posa, rings.incl
+        buffer.host('theta0')[:] = rings.theta0
+        return np.deg2rad(rings.theta0)
 
     def _evaluate_traits(
             self,
@@ -706,6 +737,7 @@ def _height_slope_bound(
         radii: np.ndarray,
         posa: np.ndarray,
         incl: np.ndarray,
+        theta0: np.ndarray,
         xpos: np.ndarray,
         ypos: np.ndarray,
         displacements: Sequence[tuple[int, Mapping[str, np.ndarray]]],
@@ -717,7 +749,8 @@ def _height_slope_bound(
     sight: of |area / volume| of the native gmodel_disk_jacobian, by
     which the evaluation skips the pieces of the lines of sight far from
     the light of a thick disk (see SmdiskVoxel::piece). The disk has its
-    subnodes at radii, its position angle and inclination (radians) and
+    subnodes at radii, its position angle, its inclination, the azimuth
+    of its line of nodes (theta0, see Turn.rings; all in radians) and
     its centre at each (or one of each, if it is not tilted or loose),
     and its vertical distortions: of each, its order m and the values of
     its parameters at the subnodes, a and p (degrees, of an order above
@@ -753,8 +786,8 @@ def _height_slope_bound(
         dzeta_r += slope(values['a'])
         a = np.abs(values['a'])
         if order:
-            dzeta_r += order * np.maximum(a[:-1], a[1:]) * slope(
-                np.deg2rad(values['p']))
+            dzeta_r += order * np.maximum(a[:-1], a[1:]) * (
+                slope(np.deg2rad(values['p'])) + slope(theta0))
             # (|a| / r is largest at an end of an interval, a linear)
             with np.errstate(divide='ignore', invalid='ignore'):
                 ratio = np.where(

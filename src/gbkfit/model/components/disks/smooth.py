@@ -9,6 +9,7 @@ import numpy as np
 
 from gbkfit.driver import Driver
 from gbkfit.params import ParamValues
+from ...geometries import Turn
 from ..plan import FieldsLayout
 from . import _nodal
 
@@ -29,9 +30,11 @@ class SmoothDisk(_nodal.NodalDisk):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ) -> _nodal.DiskPlan:
-        return SmoothDiskPlan(self, driver, nlines, dtype, opacity_rows)
+        return SmoothDiskPlan(
+            self, driver, nlines, dtype, opacity_rows, turn)
 
 
 class SmoothDiskPlan(_nodal.DiskPlan):

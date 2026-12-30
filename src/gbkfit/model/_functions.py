@@ -149,7 +149,8 @@ class GalaxyFunctions:
     - orientation_{component}(R, which): its position angle or its
       inclination (which: 'posa' or 'incl'; degrees): of a disk that
       tilts, as it is evaluated (see NodalDisk.geometry_at); else its
-      one value
+      one value; of a galaxy that is seen from another side (see
+      Galaxy.turned), as they are from there
 
     A disk or a cone has its density and its orientation, and those of
     its motion if it has velocity or dispersion traits (of them). A
@@ -435,12 +436,19 @@ class GalaxyFunctions:
         """
         Return the position angle or the inclination (which: 'posa' or
         'incl'; degrees) of the component of the given index at the
-        radii R (arcsec), at the values of the parameters of the galaxy.
+        radii R (arcsec), at the values of the parameters of the galaxy,
+        as it is seen (see Galaxy.turned).
         """
         radii = self._radii(index, R, 'orientation')
-        return self._profiles[index].orientation(
-            self._galaxy.component_values(index, params), radii.ravel(), which
-        ).reshape(radii.shape)
+        values = self._galaxy.component_values(index, params)
+
+        def angle(name: str) -> np.ndarray:
+            return self._profiles[index].orientation(
+                values, radii.ravel(), name)
+        turn = self._galaxy.turn()
+        angles = angle(which) if turn is None else getattr(
+            turn.rings(angle('posa'), angle('incl')), which)
+        return angles.reshape(radii.shape)
 
     def _radii(self, index: int, R: npt.ArrayLike, what: str) -> np.ndarray:
         """

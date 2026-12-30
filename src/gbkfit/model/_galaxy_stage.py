@@ -284,6 +284,10 @@ class GalaxyStage:
                 [lights[i] for i in self._followed])
         self._sky_cache: StageCache[SkyMass] | None = None
         if sky_mass:
+            if galaxy.turn() is not None:
+                raise ValueError(
+                    "a galaxy that is seen from another side cannot be a "
+                    "lens (see Galaxy.turned)")
             self._sky_cache = self._new_sky_cache(mappings)
         self._parts = self._component_parts(lights, mappings)
 

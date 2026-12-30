@@ -30,7 +30,7 @@ from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
 from ..._capabilities import Need
-from ...geometries import geometry_pdesc
+from ...geometries import Turn, geometry_pdesc
 from ...linearity import Additive, Orbits
 from ...mass.base import FollowedDensity, SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
@@ -466,7 +466,8 @@ class Spheroid(Component, abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> NativeComponentPlan:
         setup = light_setup(
             self.light(), target, emits, redshift, self.opacity_lines())
@@ -476,7 +477,7 @@ class Spheroid(Component, abc.ABC):
             target.driver,
             SpheroidPlan(
                 self, target.driver, setup.nlines, target.dtype, motion,
-                setup.opacity_rows),
+                setup.opacity_rows, turn),
             setup, opacity_ratios)
 
 
@@ -1062,14 +1063,17 @@ class SpheroidPlan(BufferedPlan):
     def __init__(
             self, spheroid: Spheroid, driver: Driver, nlines: int,
             dtype: np.dtype, motion: SpheroidMotion | None = None,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ):
         """
         nlines is the number of the lines it adds to spectral cubes (0
         without them; see the native GridArgs::lines), which need the
         motion of its stars. opacity_rows is the row of the line of each
         trait of its line opacity, if any, among them (-1 for a line it
-        does not evaluate; see LightSetup).
+        does not evaluate; see LightSetup). turn is the turn of its
+        galaxy, if that is seen from another side; a sphere without an
+        axis looks the same from there.
         """
         # The groups of the buffer: those of the density, those of the
         # motion, if any, and those of its line opacity, if any
@@ -1077,6 +1081,9 @@ class SpheroidPlan(BufferedPlan):
         opacity = spheroid.opacity_traits()
         density = dict.fromkeys(GEOMETRY_PDESCS, 1) \
             | dict(terms=3 * profile.nterms(), function=2)
+        turn = turn if spheroid.frame_params().posa is not None else None
+        if turn is not None:
+            density |= dict(theta0=1)
         if ntable := profile.ntable():
             density |= dict(table=ntable, table_range=3)
         if npieces := profile.npieces():
@@ -1096,6 +1103,7 @@ class SpheroidPlan(BufferedPlan):
                if opacity is not None else {}))
         self._spheroid = spheroid
         self._motion = motion
+        self._turn = turn
 
     def evaluate(
             self,
@@ -1137,6 +1145,9 @@ class SpheroidPlan(BufferedPlan):
         """
         buffer = self._buffer
         spheroid = self._spheroid
+        if self._turn is not None:
+            params = self._turn.axis(params)
+            buffer.host('theta0')[:] = params['theta0']
         for name in GEOMETRY_PDESCS:
             buffer.host(name)[:] = params.get(name, 0.0)
         q = spheroid.axis_ratio(params)

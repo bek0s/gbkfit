@@ -16,6 +16,7 @@ from gbkfit.config import (
     ConfigProblem, TypedSerializable, check_name, option_names)
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues
+from ..geometries import Turn
 from ..linearity import Additive, Orbits
 from .plan import ComponentPlan, SceneTarget
 from .lines import ratio_param
@@ -387,7 +388,8 @@ class Component(TypedSerializable, abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> ComponentPlan:
         """
         Plan the evaluation of the component; the plan owns the memory
@@ -416,6 +418,11 @@ class Component(TypedSerializable, abc.ABC):
             The redshift of its galaxy, which places its named lines on
             the spectral axis (see Lines.factors) and, with a unit, dims
             its light (see _units.line_factor).
+        turn : Turn, optional
+            The turn of its galaxy, if that is seen from another side
+            (see Galaxy.turned). The parameters are then those before
+            the turn, but for its centre, which its galaxy turns. A type
+            that cannot be seen from another side raises ValueError.
 
         Returns
         -------

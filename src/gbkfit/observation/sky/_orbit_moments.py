@@ -137,6 +137,10 @@ class OrbitMomentsPlan(ObservationPlan):
         instrument, oversampling = options.instrument, options.oversampling
         dtype = options.dtype
         (galaxy, component), = scene.orbit_emitters()
+        if scene.galaxies()[galaxy].turn() is not None:
+            raise ValueError(
+                "the velocities of stars on orbits with solved weights "
+                "cannot be seen from another side (see Galaxy.turned)")
         self._galaxy = galaxy
         self._component = component
         self._names = scene.component_names(galaxy, component)

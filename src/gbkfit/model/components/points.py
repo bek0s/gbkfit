@@ -13,7 +13,7 @@ import numpy as np
 from gbkfit.config import TypedParser, TypedSerializable, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
-from ..geometries import geometry_pdesc
+from ..geometries import Turn, geometry_pdesc
 from ._host import grid_pixels, line_spectra, line_window, optical_depths
 from ._maps import host_maps
 from .base import Component, ComponentPart, FrameParams, dump_name
@@ -146,13 +146,15 @@ class PointPlan(ComponentPlan):
             dtype: np.dtype,
             depth: bool,
             opacity_ratios: np.ndarray | None,
-            light: LightSetup
+            light: LightSetup,
+            turn: Turn | None
     ):
         self._driver = driver
         self._dtype = np.dtype(dtype)
         self._depth = depth
         self._opacity_ratios = opacity_ratios
         self._light = light
+        self._turn = turn
         # Whether it is seen on a spectral axis, at the velocities of
         # its lines (an image sees it still)
         self._spectral = light.lines is not None
@@ -187,6 +189,19 @@ class PointPlan(ComponentPlan):
             channels[kept], (fluxes[:, None] * light)[kept],
             minlength=grid['spec_size'])
 
+    def _placed(self, params: ParamValues) -> tuple[ParamValues, float]:
+        """
+        Return the values of its parameters with its position on the
+        sky, and its depth, after the turn of its galaxy, if any. Its
+        galaxy has turned its position but for its depth.
+        """
+        depth = params['depth'] if self._depth else 0.0
+        if self._turn is None or not depth:
+            return params, depth
+        x, y, depth = self._turn.vectors(0, 0, depth)
+        return dict(params) | dict(
+            xpos=params['xpos'] + x, ypos=params['ypos'] + y), float(depth)
+
     def _motion(self, params: ParamValues) -> dict[str, Any]:
         """
         Return the motion of the point for its maps (see HostMaps.add),
@@ -215,7 +230,7 @@ class PointPlan(ComponentPlan):
         # its position along the depth axis (in voxels)
         layout = self.fields_layout()
         layer = np.zeros(layout.shape(grid), self._dtype)
-        depth = params['depth'] if self._depth else 0.0
+        params, depth = self._placed(params)
         brightness = params['flux'] / (
             grid['spat_step'][0] * grid['spat_step'][1])
         velocity, dispersion = (params['vsys'], abs(params['disp'])) \
@@ -245,7 +260,7 @@ class PointPlan(ComponentPlan):
         image = outputs.get('image')
         scube = outputs.get('scube')
         odata = outputs.get('odata')
-        depth = params['depth'] if self._depth else 0.0
+        params, depth = self._placed(params)
         # The surface brightness of all the flux in one pixel
         brightness = params['flux'] / (
             grid['spat_step'][0] * grid['spat_step'][1])
@@ -394,7 +409,8 @@ class Point(Component, abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> PointPlan:
         # A point is unresolved: on the source plane of a lens, its flux
         # would land in one pixel of the grid, which the rays of the
@@ -411,7 +427,8 @@ class Point(Component, abc.ABC):
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return PointPlan(
-            target.driver, target.dtype, self._depth, opacity_ratios, setup)
+            target.driver, target.dtype, self._depth, opacity_ratios, setup,
+            turn)
 
 
 class LinePoint(LineRole, Point):

@@ -2,8 +2,9 @@
 Galaxies: their components and their mass, at one distance.
 """
 
+import copy
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -28,6 +29,7 @@ from .components import component_parser
 from .components.base import Component, FrameParams, Ringed
 from .components.plan import DepthAxis, OpacityCubes, SceneTarget
 from .distance import Distance, distance_parser
+from .geometries import Turn, plane_frame
 from .gravity import Gravity, GravityNewton, gravity_parser
 from .linearity import Additive, Orbits
 from .mass import MassComponent, MassModel, mass_component_parser
@@ -144,6 +146,7 @@ class Galaxy(Serializable):
                 f"a cosmological distance needs the galaxy to have a "
                 f"redshift above 0; it has {redshift}", ['redshift'])
         self._name = name
+        self._turn: Turn | None = None
 
     def dump(self) -> dict[str, Any]:
         info = dict(name=self._name) if self._name is not None else {}
@@ -219,6 +222,92 @@ class Galaxy(Serializable):
         return FrameParams(*(
             None if own is None else names[own]
             for own in self._components[index].frame_params()))
+
+    def turn_to(
+            self, params: ParamValues, posa: float, incl: float
+    ) -> Turn | None:
+        """
+        Return the turn of the galaxy after which its reference plane is
+        at the given orientation, e.g. to see the galaxy face-on (see
+        turned). The reference plane is the first ring of the first
+        component that has an orientation.
+
+        Parameters
+        ----------
+        params : ParamValues
+            The values of the parameters of the galaxy.
+        posa, incl : float
+            The position angle and the inclination of the reference
+            plane after the turn (degrees).
+
+        Returns
+        -------
+        Turn or None
+            The turn. None if no component has an orientation.
+        """
+        frame = self._reference_frame()
+        if frame is None:
+            return None
+        reference = plane_frame(*(
+            np.ravel(params[name])[0] for name in (frame.posa, frame.incl)))
+        # A frame turns the sky to the plane
+        return Turn(plane_frame(posa, incl).T @ reference)
+
+    def turned(self, turn: Turn) -> Self:
+        """
+        Return the galaxy as it is seen after a turn as a rigid body
+        about its centre. All its rings, patterns and motions turn with
+        it.
+
+        It has the same parameters, with the same values: those of the
+        side that the galaxy is on the sky. The turn is for the values
+        that it was made from (see turn_to): when the orientation of the
+        reference plane changes, make a new one.
+
+        The turn is not an option of the galaxy, and dump leaves it out.
+        A turned galaxy cannot be a lens, and observations cannot see
+        the velocities of its stars on orbits with solved weights. The
+        depths of centres that differ (of rings or of components) are
+        lost, which only changes how dust and self-absorption dim them.
+
+        Parameters
+        ----------
+        turn : Turn
+            The turn, from the side of its parameters.
+        """
+        galaxy = copy.copy(self)
+        galaxy._turn = turn
+        return galaxy
+
+    def turn(self) -> Turn | None:
+        """Return the turn after which it is seen, if any."""
+        return self._turn
+
+    def seen_values(self, index: int, params: ParamValues) -> ParamValues:
+        """
+        Return the values of the parameters of its component of the
+        given index for its evaluation (see component_values): with its
+        centre after the turn of the galaxy, if any (see turned).
+        """
+        values = self.component_values(index, params)
+        if self._turn is None:
+            return values
+        frame = self._components[index].frame_params()
+        centre = self._reference_frame() or self.component_frame_params(0)
+        x0, y0 = (np.ravel(params[name])[0] for name in (centre.x, centre.y))
+        x, y, _ = self._turn.vectors(
+            np.asarray(values[frame.x]) - x0,
+            np.asarray(values[frame.y]) - y0, 0)
+        return dict(values) | {frame.x: x0 + x, frame.y: y0 + y}
+
+    def _reference_frame(self) -> FrameParams | None:
+        """
+        Return the parameters that place its first component with an
+        orientation (see component_frame_params), if any.
+        """
+        frames = map(self.component_frame_params, range(len(self._components)))
+        return next(
+            (frame for frame in frames if frame.posa is not None), None)
 
     def links(self) -> MassLinks:
         """

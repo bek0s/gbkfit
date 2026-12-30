@@ -67,7 +67,8 @@ class GalaxyLight:
             driver, None, IMAGE_SPECTRAL_AXIS, self._dtype, EmittedView(),
             None, None)
         self._plans = {
-            i: component.plan(target, True, None, galaxy.redshift())
+            i: component.plan(
+                target, True, None, galaxy.redshift(), galaxy.turn())
             for i, component in enumerate(self._components)
             if component.light() is not None}
 
@@ -135,7 +136,7 @@ class GalaxyLight:
             if self._components[i].light_takes_state()]).states
         for i in indices:
             self._plans[i].evaluate_emission(
-                self._galaxy.component_values(i, params), native,
+                self._galaxy.seen_values(i, params), native,
                 dict(bdata=light), None, states.get(i))
         cube = self._driver.mem_copy_d2h(light)
         return cube[0] if depth is None else cube

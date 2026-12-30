@@ -13,7 +13,7 @@ import numpy.typing as npt
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
-from ...geometries import GEOMETRY_UNITS, geometry_pdesc
+from ...geometries import GEOMETRY_UNITS, Turn, geometry_pdesc
 from .._native import BufferedPlan
 from .._nodal import Nodal, evaluate_native_traits, native_traits
 from ..plan import NativeGrid
@@ -92,7 +92,8 @@ class NodalCone(Nodal):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ) -> BufferedPlan:
         """
         Plan the evaluation of the cone on the given driver and dtype,
@@ -100,6 +101,8 @@ class NodalCone(Nodal):
         lines it adds to spectral cubes (0 without them), and
         opacity_rows the row of the line of each trait of line opacity
         among them (-1 for a line it does not evaluate; see LightSetup).
+        turn is the turn of its galaxy, if that is seen from another
+        side.
         """
 
 
@@ -111,9 +114,11 @@ class SmoothCone(NodalCone):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ) -> SmoothConePlan:
-        return SmoothConePlan(self, driver, nlines, dtype, opacity_rows)
+        return SmoothConePlan(
+            self, driver, nlines, dtype, opacity_rows, turn)
 
 
 class SmoothConePlan(BufferedPlan):
@@ -130,15 +135,17 @@ class SmoothConePlan(BufferedPlan):
             driver: Driver,
             nlines: int,
             dtype: np.dtype,
-            opacity_rows: Sequence[int] | None = None
+            opacity_rows: Sequence[int] | None = None,
+            turn: Turn | None = None
     ):
         # The number of values of each group of parameters: one for each
         # geometric parameter, and the values of all the traits of each
-        # kind
+        # kind; and after a turn, the azimuth of its line of nodes
+        geometry = (*cone.geometry_pdescs(),
+                    *(('theta0',) if turn is not None else ()))
         super().__init__(
             driver, dtype,
-            dict.fromkeys(cone.geometry_pdescs(), 1)
-            | cone.nodal_traits().sizes(),
+            dict.fromkeys(geometry, 1) | cone.nodal_traits().sizes(),
             nlines, bool(cone.traits('opt')))
         buffer = self._buffer
 
@@ -150,10 +157,12 @@ class SmoothConePlan(BufferedPlan):
             positive=cone.sides() != 'negative',
             negative=cone.sides() != 'positive',
             rnodes=driver.mem_copy_h2d(np.array(cone.subrnodes(), dtype)),
-            **{name: buffer.device(name) for name in cone.geometry_pdescs()},
+            **{name: buffer.device(name) for name in geometry},
             **native_traits(
                 driver, dtype, cone.nodal_traits(), buffer, opacity_rows))
         self._cone = cone
+        self._geometry = geometry
+        self._turn = turn
 
     def evaluate(
             self,
@@ -243,8 +252,9 @@ class SmoothConePlan(BufferedPlan):
         to the device at once.
         """
         buffer = self._buffer
-        params = dict(params)
-        for name in self._cone.geometry_pdescs():
+        params = dict(params) if self._turn is None \
+            else self._turn.axis(params)
+        for name in self._geometry:
             buffer.host(name)[:] = params[name]
         self._cone.nodal_traits().fill(buffer, params)
         self._write_lines(lines)

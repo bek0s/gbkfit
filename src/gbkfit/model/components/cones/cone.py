@@ -13,6 +13,7 @@ from gbkfit.config import Choices, check_options
 from gbkfit.driver import Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
+from ...geometries import Turn
 from .. import traits
 from .._line_opacity import LineOpacity
 from .._native import NativeComponentPlan, light_setup
@@ -192,7 +193,8 @@ class Cone(NodalShape[_nodal.NodalCone], abc.ABC):
             target: SceneTarget,
             emits: bool,
             opacity_ratios: np.ndarray | None,
-            redshift: float
+            redshift: float,
+            turn: Turn | None = None
     ) -> ComponentPlan:
         cone = self._nodal
         setup = light_setup(
@@ -201,7 +203,7 @@ class Cone(NodalShape[_nodal.NodalCone], abc.ABC):
             target.driver,
             cone.plan(
                 target.driver, setup.nlines, target.dtype,
-                setup.opacity_rows),
+                setup.opacity_rows, turn),
             setup, opacity_ratios)
 
 

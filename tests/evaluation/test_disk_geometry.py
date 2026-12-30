@@ -403,13 +403,14 @@ def test_a_thin_layer_in_a_fold_is_smooth_in_the_geometry(
     assert second.sum() < 0.05 * first.sum()
 
 
-def sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta):
+def sky_slope(radii, posa, incl, theta0, xpos, ypos, a, p, r, theta):
     """
     The change of the height above the midplane per unit of depth along
     the line of sight at the points (r, theta) of the midplane of a disk
-    of the node-wise geometry and displacement a(r) cos(theta - p(r))
-    (angles in degrees) given at radii: of the Jacobian of its map to
-    the sky, from finite differences of the map.
+    of the node-wise geometry and displacement
+    a(r) cos(theta + theta0(r) - p(r)) (angles in degrees) given at
+    radii: of the Jacobian of its map to the sky, from finite
+    differences of the map.
     """
     def sky(r, theta, h):
         # (the frame of the ring to the sky, as the kernels turn it)
@@ -417,7 +418,7 @@ def sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta):
             return np.interp(r, radii, values)
         i, q = np.radians(at(incl)), np.radians(at(posa))
         x, y = r * np.cos(theta), r * np.sin(theta)
-        z = h + at(a) * np.cos(theta - np.radians(at(p)))
+        z = h + at(a) * np.cos(theta + np.radians(at(theta0) - at(p)))
         yr = y * np.cos(i) - z * np.sin(i)
         return np.stack([
             -x * np.sin(q) - yr * np.cos(q) + at(xpos),
@@ -433,18 +434,21 @@ def sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta):
     return np.linalg.inv(jacobian)[..., 2, 2]
 
 
-@pytest.mark.parametrize('posa, incl, xpos, a', [
-    pytest.param(30, 60, 0, 0, id='flat'),
-    pytest.param((30, 60), (60, 45), 0, 0, id='tilted'),
+@pytest.mark.parametrize('posa, incl, theta0, xpos, a', [
+    pytest.param(30, 60, 0, 0, 0, id='flat'),
+    pytest.param((30, 60), (60, 45), 0, 0, 0, id='tilted'),
     # (nearly face-on, less inclined outwards: steeper than face-on)
-    pytest.param((30, 90), (30, 5), 0, 0, id='steep'),
-    pytest.param(30, 60, (0, 6), 0, id='loose'),
-    pytest.param(30, 60, 0, (0, 4.5), id='displaced'),
+    pytest.param((30, 90), (30, 5), 0, 0, 0, id='steep'),
+    pytest.param(30, 60, 0, (0, 6), 0, id='loose'),
+    pytest.param(30, 60, 0, 0, (0, 4.5), id='displaced'),
     # (a displacement that changes its sign)
-    pytest.param(30, 60, 0, lambda r: 3 * np.sin(r / 5), id='wave'),
-    pytest.param((30, 60), (60, 45), (0, 6), (0, 4.5), id='all')])
+    pytest.param(30, 60, 0, 0, lambda r: 3 * np.sin(r / 5), id='wave'),
+    # (the patterns of a turned disk wind around its rings)
+    pytest.param(30, 60, (0, 200), 0, (0, 4.5), id='turned'),
+    pytest.param(
+        (30, 60), (60, 45), (0, 200), (0, 6), (0, 4.5), id='all')])
 def test_the_ring_search_bounds_the_slope_of_the_heights(
-        request, posa, incl, xpos, a):
+        request, posa, incl, theta0, xpos, a):
     # The bound of the change of the height per unit of depth by which
     # a thick disk skips the pieces of its lines of sight far from its
     # light (see _height_slope_bound) is at least that of the disk
@@ -457,14 +461,16 @@ def test_the_ring_search_bounds_the_slope_of_the_heights(
         if callable(values):
             return values(radii)
         return np.linspace(*np.broadcast_to(values, 2), len(radii))
-    posa, incl, xpos, a = map(nodewise, (posa, incl, xpos, a))
+    posa, incl, theta0, xpos, a = map(
+        nodewise, (posa, incl, theta0, xpos, a))
     ypos, p = -xpos / 2, np.full_like(radii, 30.0)
     bound = _height_slope_bound(
-        radii, np.radians(posa), np.radians(incl), xpos, ypos,
-        [(1, dict(a=a, p=p))], np.max(np.abs(a)))
+        radii, np.radians(posa), np.radians(incl), np.radians(theta0),
+        xpos, ypos, [(1, dict(a=a, p=p))], np.max(np.abs(a)))
     r, theta = np.meshgrid(
         np.linspace(0.1, 40, 400), np.linspace(0, 2 * np.pi, 360))
-    slope = np.abs(sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta))
+    slope = np.abs(sky_slope(
+        radii, posa, incl, theta0, xpos, ypos, a, p, r, theta))
     assert slope.max() <= bound
     case = request.node.callspec.id
     if case == 'flat':

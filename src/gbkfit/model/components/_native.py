@@ -39,6 +39,10 @@ class ParamBuffer:
             self._device[name] = self._values[1][start:start + size]
             start += size
 
+    def __contains__(self, name: str) -> bool:
+        """Check whether it has a group."""
+        return name in self._host
+
     def host(self, name: str) -> np.ndarray:
         """Return the host memory of a group."""
         return self._host[name]
