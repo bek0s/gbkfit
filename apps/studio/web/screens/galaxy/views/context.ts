@@ -7,7 +7,7 @@ import type { GalaxyCurves } from '@/shared/api/contract';
 import type { LastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import type { KeptZoom } from '@/shared/map/useZoom';
-import type { Orientation } from './Viewer';
+import type { Orientation } from './content';
 
 export interface ViewsScope {
   // The last that the library could make, while the galaxy has a problem

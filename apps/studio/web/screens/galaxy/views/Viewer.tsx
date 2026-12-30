@@ -6,7 +6,7 @@
 // of all the views (see light).
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo } from 'react';
-import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
+import { LEAST_LIGHT } from '@/entities/evaluation/light';
 import {
   mapOf,
   useGalaxyMaps,
@@ -14,27 +14,23 @@ import {
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
 import { errorText } from '@/entities/parameter/errorText';
-import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
 import { useLastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import { Marks } from '@/shared/map/Marks';
 import { useMapPixels } from '@/shared/map/pixels';
-import { velocityRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import type { KeptZoom } from '@/shared/map/useZoom';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
+import type { Orientation, Quantity } from './content';
 import { useViews } from './context';
-import { lightOn } from './light';
+import { shownMapOf, type ShownQuantity } from './shownMap';
 import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
 import { ViewMap } from './ViewMap';
-
-export type Orientation = 'sky' | 'face-on' | 'edge-on';
-export type Quantity = 'light' | 'velocity' | 'dispersion';
 
 // The arrows of the motions in the plane: about this many across the
 // window, each at most as long as the space between them
@@ -110,9 +106,9 @@ export function RenderMap({
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
   const arrows = orientation === 'face-on' && quantity === 'velocity';
-  const what: Shown = arrows ? 'speed' : quantity;
+  const what: ShownQuantity = arrows ? 'speed' : quantity;
   const map = useMemo(
-    () => (shown ? shownOf(shown, what, isolated, scale) : null),
+    () => (shown ? shownMapOf(shown, what, isolated, scale) : null),
     [shown, what, isolated, scale],
   );
   const unit = quantity === 'light' ? '' : 'km/s';
@@ -158,94 +154,6 @@ export function RenderMap({
       {why && shown && <ViewError message={why} />}
     </ViewMap>
   );
-}
-
-// What a map shows: a quantity, or (face-on) the speed in the plane
-type Shown = Quantity | 'speed';
-
-function speedOf(
-  vx: Float32Array | undefined,
-  vy: Float32Array | undefined,
-): Float32Array | undefined {
-  if (!vx || !vy) return undefined;
-  return vx.map((x, i) => Math.hypot(x, vy[i]));
-}
-
-// The light of the components of a galaxy that have a map of a quantity (of
-// one, if given), summed
-function lightOf(
-  galaxy: GalaxyPicture,
-  component: string | null,
-  quantity: GalaxyQuantity,
-): Float32Array | undefined {
-  if (component !== null) return mapOf(galaxy, 'surface_brightness', component);
-  const having = galaxy.maps.filter((map) => map.quantity === quantity && map.component !== null);
-  if (having.length === 0) return undefined;
-  const total = new Float32Array(galaxy.size * galaxy.size);
-  for (const map of having) {
-    const light = mapOf(galaxy, 'surface_brightness', map.component);
-    if (light) for (let i = 0; i < total.length; i++) total[i] += Math.abs(light[i]) || 0;
-  }
-  return total;
-}
-
-interface ShownMap {
-  // The values (of the light, on its scale) and their range for colours
-  shown: Float32Array;
-  range: [number, number];
-  // The values as they are, and their range for the colour bar
-  values: Float32Array;
-  bar: [number, number];
-  any: boolean;
-}
-
-// The quantity of a map of the server that each shows (of the speed: its
-// parts along x and y are weighed as one)
-const QUANTITY_OF: Record<Shown, GalaxyQuantity> = {
-  light: 'surface_brightness',
-  velocity: 'velocity',
-  dispersion: 'dispersion',
-  speed: 'velocity_x',
-};
-
-// The map of a quantity of a galaxy (of all its components or of one), its
-// velocity and dispersion where there is light, its light on a scale
-function shownOf(
-  galaxy: GalaxyPicture,
-  quantity: Shown,
-  component: string | null,
-  scale: Scale,
-): ShownMap {
-  const n = galaxy.size * galaxy.size;
-  // (the speed in the plane of the sky, of its parts along x and y)
-  const raw =
-    quantity === 'speed'
-      ? speedOf(mapOf(galaxy, 'velocity_x', component), mapOf(galaxy, 'velocity_y', component))
-      : mapOf(galaxy, QUANTITY_OF[quantity], component);
-  if (!raw) {
-    const empty = new Float32Array(n).fill(NaN);
-    return { shown: empty, range: [0, 1], values: empty, bar: [0, 1], any: false };
-  }
-  // (the light that weighs a velocity or a dispersion: of the components
-  // that have it, as the server weighs them)
-  const light =
-    quantity === 'light' ? undefined : lightOf(galaxy, component, QUANTITY_OF[quantity]);
-  const values = whereBright(raw, light, LEAST_LIGHT.alone);
-  const range = extentOf(values);
-  if (range === null) return { shown: values, range: [0, 1], values, bar: [0, 1], any: false };
-  if (quantity === 'velocity') {
-    // (diverging about the systemic velocity)
-    const middle = galaxy.systemic_velocity ?? (range[0] + range[1]) / 2;
-    const half = Math.max(range[1] - middle, middle - range[0]);
-    const bar = velocityRange([middle - half, middle + half]);
-    return { shown: values, range: bar, values, bar, any: true };
-  }
-  if (quantity === 'dispersion' || quantity === 'speed') {
-    const bar = velocityRange(range);
-    return { shown: values, range: bar, values, bar, any: true };
-  }
-  const drawn = lightOn(scale, range[1]);
-  return { shown: values.map(drawn.on), range: drawn.range, values, bar: drawn.bar, any: true };
 }
 
 // The motions in the plane of the sky (vx, vy) as arrows over the map,

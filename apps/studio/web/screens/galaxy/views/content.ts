@@ -1,7 +1,9 @@
 // What a view of a galaxy can show, as the arrangement kept of the views says it.
 import type { ExtraOutput } from '@/shared/api/contract';
 import { PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
-import type { Orientation, Quantity } from './Viewer';
+
+export type Orientation = 'sky' | 'face-on' | 'edge-on';
+export type Quantity = 'light' | 'velocity' | 'dispersion';
 
 export type Content =
   // The galaxy through the observation chosen, as it records it

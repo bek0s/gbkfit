@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { KeptZoom } from '@/shared/map/useZoom';
-import type { Orientation } from './Viewer';
+import type { Orientation } from './content';
 
 // What the maps of the views show, one field for all: its width, as a fraction of the whole,
 // and its middle in the maps of each orientation, as fractions of the map
