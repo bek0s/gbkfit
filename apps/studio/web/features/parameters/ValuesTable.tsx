@@ -4,16 +4,11 @@
 //
 // A long table scrolls, and only the lines near the view are made. Enter goes to the cell below. A
 // column of numbers can be pasted (see PasteColumns).
-import {
-  useEffect,
-  useState,
-  type ClipboardEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { isColumn, PASTE_NOTE, pastedValues } from '@/entities/parameter/pasted';
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
+import { useUntilNextInput } from '@/shared/ui/hooks/useUntilNextInput';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import styles from './ValuesTable.module.css';
 
@@ -104,17 +99,7 @@ export function PasteColumns({
   onPaste: (column: number, values: (number | undefined)[]) => string | null;
   children: ReactNode;
 }) {
-  const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    if (problem === null) return;
-    const hide = () => setProblem(null);
-    document.addEventListener('pointerdown', hide, true);
-    document.addEventListener('keydown', hide, true);
-    return () => {
-      document.removeEventListener('pointerdown', hide, true);
-      document.removeEventListener('keydown', hide, true);
-    };
-  }, [problem]);
+  const [problem, setProblem] = useUntilNextInput<string>();
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
     const cell = cellOf(event.target);
     const text = event.clipboardData.getData('text');

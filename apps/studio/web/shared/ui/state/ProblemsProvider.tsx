@@ -19,7 +19,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -35,6 +34,7 @@ import {
   type Problem,
   type Severity,
 } from '@/shared/lib/problems';
+import { useUntilNextInput } from '../hooks/useUntilNextInput';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
 // A field that shows problems: its place, its element and the innermost fold around it
@@ -103,17 +103,20 @@ export function ProblemsProvider({
   const lookup = useCallback((key: string) => fields.current.get(key), []);
   // Open the folds around a home and mark it. This happens at once, so that the field can then be
   // scrolled into view and focused. The mark stays until the next click or key.
-  const [shown, setShown] = useState<string | null>(null);
-  const show = useCallback((key: string) => {
-    const home = fields.current.get(key);
-    if (!home) return;
-    flushSync(() => {
-      openFolds(home.fold);
-      setShown(key);
-    });
-    home.element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (home.element) firstControl(home.element)?.focus({ preventScroll: true });
-  }, []);
+  const [shown, setShown] = useUntilNextInput<string>();
+  const show = useCallback(
+    (key: string) => {
+      const home = fields.current.get(key);
+      if (!home) return;
+      flushSync(() => {
+        openFolds(home.fold);
+        setShown(key);
+      });
+      home.element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (home.element) firstControl(home.element)?.focus({ preventScroll: true });
+    },
+    [setShown],
+  );
   const reveal = useRef<((path: Path) => void) | null>(null);
   const setReveal = useCallback((open: ((path: Path) => void) | null) => {
     reveal.current = open;
@@ -134,16 +137,6 @@ export function ProblemsProvider({
     },
     [places],
   );
-  useEffect(() => {
-    if (shown === null) return;
-    const hide = () => setShown(null);
-    document.addEventListener('pointerdown', hide, true);
-    document.addEventListener('keydown', hide, true);
-    return () => {
-      document.removeEventListener('pointerdown', hide, true);
-      document.removeEventListener('keydown', hide, true);
-    };
-  }, [shown]);
   const homes = useMemo(() => {
     const listed = [...fields.current.values()];
     return new Map(
