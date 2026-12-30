@@ -1,7 +1,7 @@
 // A map of the galaxy itself: the light, the velocity or the dispersion, on the sky, face-on or
 // edge-on. It shows all the components, or one alone. Face-on, arrows show the motions in the
 // plane.
-import { useDebouncedValue, useElementSize } from '@mantine/hooks';
+import { useElementSize } from '@mantine/hooks';
 import { useId, useMemo } from 'react';
 import { LEAST_LIGHT } from '@/entities/evaluation/light';
 import {
@@ -19,6 +19,7 @@ import { Marks } from '@/shared/map/Marks';
 import { useMapPixels } from '@/shared/map/pixels';
 import { useMapLook } from '@/shared/map/useMapLook';
 import type { KeptZoom } from '@/shared/map/useZoom';
+import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
@@ -86,7 +87,7 @@ export function RenderMap({
   const { ref: box, width, height } = useElementSize();
   const side = Math.max(120, Math.min(width, height - 40));
   const key = JSON.stringify([galaxy, orientation]);
-  const [settledKey] = useDebouncedValue(key, SETTLE_MS);
+  const settledKey = useSettled(key, SETTLE_MS);
   const { params, hasDepth } = useGalaxyViews();
   const size = renderSize(side || 400, hasDepth, settledKey !== key);
   const {
