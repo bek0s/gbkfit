@@ -5,9 +5,9 @@ import { ObservedBoard } from './ObservedBoard';
 import { ofDraft, type DraftShown } from './ofDraft';
 import { hasBestFit, ofRun, type RunShown } from './ofRun';
 
-// The pictures of a fit: of a new run, its model at the start values against its data; of a
-// run, if one is shown, its best fit. It is one board, whose views stay as the user goes from
-// one to the other.
+// The pictures of a fit. For a new run, they show its model at the start values against the data.
+// For a run that is shown, they show its best fit. Both are in the same board, so its view stays
+// the same from one to the other.
 export function FitBoard({
   look,
   draft,
@@ -34,8 +34,8 @@ export function FitBoard({
   return <ObservedBoard look={look} {...pictured} />;
 }
 
-// The observations of a run: until they are read, those of the fit, which its runs share. None
-// of one without a result.
+// The observations of a run. While they are read, they are those of the fit, as its runs have the
+// same. A run without a result has none.
 function observationsOf({ run }: RunShown, draft: DraftShown) {
   if (!hasBestFit(run) && !run.isReading) return [];
   return run.observations.length > 0 ? run.observations : draft.observations;

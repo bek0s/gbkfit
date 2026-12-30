@@ -10,23 +10,23 @@ import { DraftCurves } from './FitCurves';
 import type { FitLook } from './look';
 import type { FitObservation, Pictured } from './ObservedBoard';
 
-// A fit as a new run of it starts
+// The new run of a fit, as the board shows it
 export interface DraftShown {
-  // What is evaluated of it, through the observation shown; null: it has no model, or that is
-  // not known yet
+  // The model that is evaluated, with the observation that is shown. Null if the recipe has no
+  // model, or if that is not known yet.
   of: SetupModel | null;
   evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
   params: SetupParam[];
-  // Their options
+  // The options of each galaxy
   galaxies: Options[];
   name: string;
-  // Whether it is not known yet
+  // Whether the library has not described the recipe yet
   isReading: boolean;
   texts: PictureText[];
 }
 
-// The model at the start values
+// What the board shows of a new run: its model at the start values
 export function ofDraft(
   { of, evaluated, observations, params, galaxies, name, isReading, texts }: DraftShown,
   look: FitLook,
@@ -57,7 +57,7 @@ export function ofDraft(
 
 const NOTHING = 'No data or model yet';
 
-// Why the library cannot make a model of a recipe, as the list of its problems says it
+// Why the library cannot make a model of the recipe, in the words of the list of problems
 function Unmade() {
   const error = useProblemList().find(({ problem }) => problem.severity === 'error');
   return error ? (

@@ -16,11 +16,11 @@ import { galaxyShown, type FitLook } from './look';
 
 interface CurvesProps {
   look: FitLook;
-  // Their options
+  // The options of each galaxy
   galaxies: Options[];
-  // Its parameters, of a new run, whose values can be wrong
+  // The parameters of a new run. Their titles are used in the errors, as the values can be wrong.
   params?: SetupParam[];
-  // What the table of the curves is named after
+  // The name of the file of the curves
   name: string;
 }
 
@@ -42,7 +42,7 @@ export function RunCurves({ run, ...props }: CurvesProps & { run: AnyRun }) {
   return <Curves {...props} answer={{ data, error, isStale: error !== null }} />;
 }
 
-// The curves along the radius of one galaxy of a fit, or of one component of it
+// The curves along the radius of a galaxy of a fit, or of a component of it
 function Curves({
   look,
   galaxies,
@@ -91,7 +91,8 @@ function Curves({
   );
 }
 
-// Each galaxy, and each component of one that has several, but dust, which does not move
+// The curves that can be chosen: those of each galaxy, and those of each component of a galaxy that
+// has several. Dust does not move, so it is left out.
 const choicesOf = (galaxies: Options[], types: ComponentTypes | undefined): CurvesOf[] =>
   galaxies.flatMap((options, galaxyIndex) => {
     const moving = componentsOf(options)

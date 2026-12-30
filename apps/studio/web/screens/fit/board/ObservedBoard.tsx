@@ -17,29 +17,30 @@ import type { PictureText } from '@/shared/ui/view/ViewTabs';
 import { observationShown, type FitLook } from './look';
 import { placementWarning } from './placementWarning';
 
-// The colours of the model of a fit, and of a part of it alone
+// The colours of the model of a fit and of a part of the model
 const MODEL = 'var(--cat1)';
 const PART = 'var(--cat6)';
 
 export interface FitObservation {
-  // Null: the library labels it
+  // Null if it has no name. The board then uses the label that the library gives it.
   name: string | null;
-  // Null: not known yet
+  // Null if it is not known yet
   type: string | null;
 }
 
-// What the board of a fit shows, of a new run or of one that ran
+// What the board of a fit shows, of a new run or of a run that exists
 export interface Pictured {
-  // What is evaluated, through the observation shown; null: nothing yet
+  // The model that is evaluated, with the observation that is shown. Null if there is nothing to
+  // evaluate yet.
   of: RunModel | SetupModel | null;
   evaluated: LiveQueryResult<Evaluated>;
   observations: FitObservation[];
-  // Its parameters, of a new run, whose values can be wrong
+  // The parameters of a new run. Their titles are used in the errors, as the values can be wrong.
   params?: SetupParam[];
-  // What its model is called, and what is said of it
+  // The name of the model, and a text beside it
   model: string;
   about?: string;
-  // What its files are named after
+  // The start of the names of the exported files
   name: string;
   own: OwnView[];
   texts: PictureText[];
@@ -48,8 +49,9 @@ export interface Pictured {
   empty: ReactNode;
 }
 
-// The model of a fit against its data (see Board), through one of its observations; and, beside
-// them, a part of the model alone, a galaxy or a component of one. Both are chosen in the bar.
+// The model of a fit against the data of one of its observations (see Board). A part of the model,
+// i.e. a galaxy or a component of one, can be shown beside it. The bar has the choice of the
+// observation and that of the part.
 export function ObservedBoard({
   look,
   of,
@@ -67,8 +69,8 @@ export function ObservedBoard({
   const defs = useDefs();
   const count = Math.max(1, observations.length);
   const index = observationShown(look, count);
-  // The last evaluated, as the setup changes or has a mistake, but not that of another
-  // observation or of another run
+  // If the setup changes or has a mistake, the last evaluation stays on the page. An evaluation of
+  // another observation or of another run does not.
   const { data: last, error } = useLastAnswer(evaluated);
   const shown = of && last && isSameSubject(last.of, of) ? last : undefined;
   const statistics = of && !error ? statisticsOf(last, of) : null;
@@ -76,7 +78,7 @@ export function ObservedBoard({
     observations[i]?.name ?? statistics?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => statistics?.observations[i]?.chi2_per_point ?? null;
 
-  // The part chosen, while the model has it
+  // The chosen part, as long as the model has it
   const part = shown?.parts.find((each) => each === look.parts[index]) ?? null;
   const ofPart = of && part !== null ? { ...of, part } : null;
   const evaluatedAlone = useEvaluation(ofPart);
@@ -152,7 +154,7 @@ export function ObservedBoard({
       exports={exports}
       alerts={[
         ...(placement ? [placement] : []),
-        // Those of a new run are among its warnings
+        // The problems of a new run are among its warnings, so only those of a run are shown here
         ...(of?.kind === 'run' ? (shown?.problems ?? []) : []).map(({ message }) => message),
         ...(part !== null && alone.error
           ? [`${part} alone: ${errorText(alone.error, params)}`]
@@ -174,8 +176,8 @@ export function ObservedBoard({
   );
 }
 
-// The statistics of a model, as it was evaluated through any of its observations: they are of
-// them all. Null: it was not.
+// The statistics of a model. An evaluation with any of its observations has the statistics of all
+// of them. Null if the model was not evaluated yet.
 function statisticsOf(evaluated: Evaluated | undefined, model: RunModel | SetupModel) {
   const of = evaluated?.of;
   return (of?.kind === 'run' || of?.kind === 'setup') &&

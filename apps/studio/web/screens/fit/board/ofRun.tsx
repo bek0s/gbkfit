@@ -13,29 +13,29 @@ import { RunCurves } from './FitCurves';
 import type { FitLook } from './look';
 import type { Pictured } from './ObservedBoard';
 
-// A run of a fit
+// A run of a fit, as the board shows it
 export interface RunShown {
   run: FitRun;
-  // The options of those of its best fit
+  // The options of each galaxy at the best fit
   galaxies: Options[];
-  // What it fitted
+  // The free parameters
   free: NamedValue[];
   name: string;
   texts: PictureText[];
-  // Its table of values
+  // Makes the table of its values
   table: () => CsvCell[][];
 }
 
 export const hasBestFit = ({ result, bestFit }: FitRun) => result !== null && bestFit !== null;
 
-// Its best fit, or as it runs, its progress
+// What the board shows of a run: its best fit, or its progress while it runs
 export function ofRun(
   shown: RunShown,
   look: FitLook,
   evaluation: Pick<Pictured, 'of' | 'evaluated' | 'observations'>,
 ): Pictured {
   const { run, name, texts, table } = shown;
-  // While it is read, it shows what the fit says of it
+  // While a run is read, the board shows what is known of it from the fit
   const isKnown = !run.isReading || evaluation.observations.some(({ type }) => type !== null);
   return {
     ...evaluation,
@@ -62,8 +62,8 @@ const progressOf = ({ progress, entry }: FitRun): OwnView => ({
   content: <ProgressView reports={progress.points} isQueued={entry.state === 'queued'} />,
 });
 
-// The views of its result, which are there while it is read, so that they stay as the runs of a
-// fit are looked through
+// The views of the result of a run. They are there while the run is read too, so that the chosen
+// view stays when the user goes through the runs.
 function resultViews({ run, galaxies, free, name }: RunShown, look: FitLook): OwnView[] {
   if (!hasBestFit(run) && !run.isReading) return [];
   const curves = hasBestFit(run) ? (

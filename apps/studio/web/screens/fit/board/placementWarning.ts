@@ -1,8 +1,8 @@
 import type { Evaluated } from '@/entities/evaluation/queries';
 import { readable } from '@/shared/lib/format';
 
-// Why the model of an observation can be all but empty: the galaxy, where these values place
-// it, is out of the field or of the channels; null if it is not
+// Why the model of an observation is nearly empty: the galaxy is out of the field or out of the
+// channels. Null if it is in both.
 export function placementWarning({ placement, spectral_axis: axis }: Evaluated): string | null {
   if (placement?.is_in_field === false) return 'The centre of the galaxy is out of the field';
   const vsys = placement?.systemic_velocity ?? null;

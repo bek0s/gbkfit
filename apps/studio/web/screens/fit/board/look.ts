@@ -2,14 +2,15 @@ import { useState } from 'react';
 import type { CurvesOf } from '@/features/board/fitCurves';
 import { useBoardState, type BoardState } from '@/features/board/state';
 
-// What is looked at of a fit, the same of a new run and of each of its runs, so that they are
-// compared by going from one to the other
+// What the user looks at in a fit. It is the same for a new run and for each of its runs, so that
+// the user can go from one to the other to compare them.
 interface Look {
-  // By its index; it stays the last of a fit that has fewer (see observationShown)
+  // The index of the observation that is shown. If a fit has fewer observations, its last one is
+  // shown (see observationShown).
   observationIndex: number;
-  // The part of the model shown alone of each observation; null: none
+  // The part of the model that is shown beside it, for each observation. Null for none.
   parts: Record<number, string | null>;
-  // What the curves are of
+  // The galaxy or the component whose curves are shown
   curves: CurvesOf;
 }
 
@@ -29,12 +30,12 @@ export function useFitLook(): FitLook {
   return { ...look, board, onBoard, onLook: (change) => setLook((l) => ({ ...l, ...change })) };
 }
 
-// The index of the observation shown, of so many
+// The index of the observation that is shown in a fit with `count` observations
 export const observationShown = (
   { observationIndex }: Pick<Look, 'observationIndex'>,
   count: number,
 ) => Math.min(observationIndex, Math.max(0, count - 1));
 
-// The index of the galaxy whose curves are shown, of so many
+// The index of the galaxy whose curves are shown in a fit with `count` galaxies
 export const galaxyShown = ({ curves }: Pick<Look, 'curves'>, count: number) =>
   curves.galaxyIndex < count ? curves.galaxyIndex : 0;
