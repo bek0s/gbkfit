@@ -6770,6 +6770,11 @@
             "title": "Sheets",
             "description": "The disks without thickness."
           },
+          "brightest": {
+            "type": "number",
+            "title": "Brightest",
+            "description": "The brightest light of the galaxy as it is on the sky, in the unit\nof the maps. A thin disk that is edge-on shows no light there. If\nthere is no other light, it is its brightest light seen face-on."
+          },
           "face_on": {
             "prefixItems": [
               {
@@ -6800,6 +6805,7 @@
           "arrays",
           "volumes",
           "sheets",
+          "brightest",
           "face_on",
           "field_width"
         ],

@@ -85,9 +85,9 @@ def _draw_slices(
     context.tell('evaluating')
     step = field_width(loaded.radius) / asked.size
     with input_errors():
-        centre = galaxy_centre(galaxy, values)
+        x, y = galaxy_centre(galaxy, values)
         turn = view_turn(galaxy, values, 'face-on')
-        components = lay_flat(loaded, emitters, values, centre)
+        components = lay_flat(loaded, emitters, values, np.array([x, y]))
         extents = extents_of(loaded, components)
         layers = _Layers(
             asked.size, step, np.eye(3) if turn is None else turn,
@@ -98,11 +98,11 @@ def _draw_slices(
         thick = [i for i in emitters if not loaded.is_thin(i)]
         if thick:
             layers.add_volume(
-                loaded, thick, values, np.array([*centre, 0.0]))
+                loaded, thick, values, np.array([x, y, 0.0]))
     chosen = layers.chosen()
     return GalaxySlices(
         heights=tuple(k * step for k in chosen), pixel_scale=step,
-        centre=centre), dict(slices=layers.slices(chosen))
+        centre=(x, y)), dict(slices=layers.slices(chosen))
 
 
 class _Layers:

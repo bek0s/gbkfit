@@ -152,7 +152,7 @@ class FlatComponent:
 
 def lay_flat(
         loaded: LoadedLight, components: list[int], values: ParamValues,
-        origin: tuple[float, float]
+        origin: np.ndarray
 ) -> list[FlatComponent]:
     """
     Lay components of a galaxy flat.
@@ -165,7 +165,7 @@ def lay_flat(
         The indices of the components.
     values : dict
         The values of the parameters of the galaxy.
-    origin : tuple of float
+    origin : ndarray
         The centre of the galaxy (x, y), in arcsec.
     """
     galaxy = loaded.galaxy
@@ -182,7 +182,7 @@ def lay_flat(
             value = np.asarray(values[name], dtype=float)
             flat[name] = np.full_like(value, _first(value))
     return [
-        FlatComponent(loaded, index, values, flat, np.asarray(origin))
+        FlatComponent(loaded, index, values, flat, origin)
         for index in components]
 
 

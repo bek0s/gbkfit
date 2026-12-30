@@ -170,6 +170,22 @@ def test_a_part_of_a_galaxy_comes_with_the_light_around_it(client):
     assert len(header['sheets'][0]['images']) == 1
 
 
+def test_the_light_says_how_bright_the_galaxy_is_on_the_sky(client):
+    of = dict(values=FLAT | PUFFED)
+    _, maps = drawn(client, 'maps', THICK, THIN, size=128, **of)
+    for component, name in (
+            (None, 'surface_brightness'),
+            ('thick', 'thick/surface_brightness')):
+        header, _ = drawn(
+            client, 'light', THICK, THIN, component=component, **of)
+        assert header['brightest'] == pytest.approx(
+            maps[name].max(), rel=1e-2)
+    # A thin disk that is edge-on shows no light on the sky
+    header, _ = drawn(client, 'light', THIN, values=FLAT | dict(thin_incl=90))
+    [sheet] = header['sheets']
+    assert header['brightest'] == sheet['images'][-1]['brightest']
+
+
 def test_a_component_is_drawn_alone(client):
     of = dict(values=PUFFED | FLAT, size=32)
     whole, _ = drawn(client, 'light', THICK, THIN, **of)

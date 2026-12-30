@@ -6,9 +6,8 @@ disk has no thickness that voxels could show. It is drawn as a sheet:
 its light seen face-on, and the place of each of its rings in space.
 
 A disk has faint light far beyond its last ring. A client that shows a
-part of the galaxy thus gets two grids: a fine one of the part, and a
-coarse one of all the light. The light then has no edge where the part
-ends.
+part of the galaxy thus gets two grids: a fine one of the part, and one
+of all the light. The light then has no edge where the part ends.
 """
 
 import functools
@@ -43,11 +42,13 @@ __all__ = [
 ]
 
 
-# The grid of all the light has this many times fewer voxels across than
-# the grid of the part, and an image of a sheet this many times more
-# pixels
-_COARSER = 2
+# An image of a sheet has this many times more pixels across than a
+# volume has voxels
 _PIXELS = 4
+
+# The voxels (x, y, z) that find the brightest light on the sky. A map
+# of the page has about as many pixels across.
+_SKY_GRID = (128, 128, 64)
 
 # The rings of a sheet that is bent, up to its last ring. The page draws
 # straight lines between them.
@@ -161,6 +162,12 @@ class GalaxyLight(ByteArrays):
     """
     sheets: tuple[LightSheet, ...]
     """The disks without thickness."""
+    brightest: float
+    """
+    The brightest light of the galaxy as it is on the sky, in the unit
+    of the maps. A thin disk that is edge-on shows no light there. If
+    there is no other light, it is its brightest light seen face-on.
+    """
     face_on: tuple[Vector, Vector, Vector]
     """
     The rows of the rotation that turns the galaxy face-on, for x, y and
@@ -194,25 +201,67 @@ def _draw_light(
         else Box(np.array(asked.part.low), np.array(asked.part.high))
     arrays: dict[str, np.ndarray] = {}
     with input_errors():
-        centre = galaxy_centre(galaxy, values)
-        components = lay_flat(loaded, emitters, values, centre)
+        centre = np.array([*galaxy_centre(galaxy, values), 0.0])
+        components = lay_flat(loaded, emitters, values, centre[:2])
         seen = [
             (component, extent) for component, extent in zip(
                 components, extents_of(loaded, components), strict=True)
             if extent is not None]
         volumes = _volumes(
-            loaded, values, np.array([*centre, 0.0]),
+            loaded, values, centre,
             {component.index: extent.box for component, extent in seen
              if not loaded.is_thin(component.index)},
             part, asked.size, asked.subpixels, arrays)
         sheets = tuple(
             _sheet(loaded, component, extent, part, asked.size, arrays)
             for component, extent in seen if loaded.is_thin(component.index))
+        brightest = _brightest_on_the_sky(
+            loaded, emitters, values, centre, width, functools.reduce(
+                Box.__or__, (extent.box for _, extent in seen))
+        ) if seen else 0.0
+        # A thin disk that is edge-on shows no light on the sky
+        if brightest == 0:
+            brightest = max(
+                (image.brightest for sheet in sheets
+                 for image in sheet.images), default=0.0)
         turn = view_turn(galaxy, values, 'face-on')
     return GalaxyLight(
-        volumes=volumes, sheets=sheets,
+        volumes=volumes, sheets=sheets, brightest=brightest,
         face_on=_vectors(np.eye(3) if turn is None else turn),
         field_width=width), arrays
+
+
+def _brightest_on_the_sky(
+        loaded: LoadedLight, components: list[int], values: ParamValues,
+        centre: np.ndarray, width: float, whole: Box
+) -> float:
+    """
+    Return the brightest light of components in the field of the maps.
+    It does not depend on the grids of the answer, so that a client can
+    draw a finer answer with the same colours.
+
+    Parameters
+    ----------
+    loaded : LoadedLight
+        The galaxy.
+    components : list of int
+        The indices of the components.
+    values : dict
+        The values of the parameters of the galaxy.
+    centre : ndarray
+        The centre of the galaxy (x, y, z), in arcsec.
+    width : float
+        The width of the field, in arcsec.
+    whole : Box
+        The box of all the light.
+    """
+    field = Box(
+        np.array([-width / 2, -width / 2, whole.low[2]]),
+        np.array([width / 2, width / 2, whole.high[2]]))
+    step = field.size / _SKY_GRID
+    light = loaded.evaluate(
+        values, components, _SKY_GRID, step, field.low + step / 2 + centre)
+    return float(light.sum(axis=0).max())
 
 
 def _volumes(
@@ -246,12 +295,12 @@ def _volumes(
     if not boxes:
         return ()
     whole = functools.reduce(Box.__or__, boxes.values())
-    grids = [] if part.holds(whole) else [(whole, size // _COARSER)]
+    drawn = [] if part.holds(whole) else [whole]
     if np.all((whole & part).size > 0):
-        grids.append((whole & part, size))
+        drawn.append(whole & part)
     volumes = []
-    for box, nvoxels in grids:
-        step = float(box.size.max()) / nvoxels
+    for box in drawn:
+        step = float(box.size.max()) / size
         shape = np.maximum(np.ceil(box.size / step - 1e-6), 1).astype(int)
         first = (box.low + box.high - (shape - 1) * step) / 2
         light = _mean_light(
@@ -295,16 +344,16 @@ def _sheet(
     add the arrays of its images.
     """
     half = float(extent.half.max())
-    grids = [(np.full(2, -half), 2 * half, size * _PIXELS // _COARSER)]
+    squares = [(np.full(2, -half), 2 * half)]
     shown = _shown_square(component, half, part)
     if shown is not None:
-        low, width = shown
-        # Nothing is outside the part
-        if width >= 2 * half:
-            grids = []
-        grids.append((low, width, size * _PIXELS))
+        # The whole disk can be in the part
+        if shown[1] >= 2 * half:
+            squares = []
+        squares.append(shown)
+    npixels = size * _PIXELS
     images = []
-    for low, width, npixels in grids:
+    for low, width in squares:
         step = width / npixels
         first = low + step / 2
         name = f'sheet{component.index}/{len(images)}'
