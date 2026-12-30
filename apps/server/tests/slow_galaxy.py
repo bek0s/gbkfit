@@ -1,4 +1,6 @@
-"""A thick disk of many clouds, which renders for seconds or more."""
+"""
+A thick disk with so many clouds that a render takes seconds or more.
+"""
 
 
 SLOW = dict(components=[dict(

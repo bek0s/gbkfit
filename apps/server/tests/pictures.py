@@ -1,9 +1,9 @@
 """
-What the server shows of files and of models, as arrays and numbers.
+The pictures of the server as arrays and numbers.
 
-The tests of what is true of a picture (e.g. that a line at 20 km/s is
-seen at 20 km/s) ask here: how the server is asked is written once, and
-can change without what is true.
+The tests of the content of a picture, e.g. that a line at 20 km/s is
+shown at 20 km/s, use the class Pictures. Only this module knows how to
+ask the server for a picture.
 """
 
 import asyncio
@@ -31,15 +31,15 @@ from gbkfit_server.workspace.workspace import Workspace
 from stand_ins import RendersHere
 
 
-# The room for what is kept for views (bytes)
+# The memory for the arrays that are kept for views (bytes)
 _ROOM = 2 ** 28
 
 
 @dataclasses.dataclass
 class Spectrum:
     """
-    The values of a spectrum, and the coordinates of its channels, in
-    their unit.
+    The values of a spectrum, and the coordinates and the unit of its
+    channels.
     """
     values: np.ndarray
     spectral: np.ndarray
@@ -49,11 +49,21 @@ class Spectrum:
 @dataclasses.dataclass
 class Evaluated:
     """
-    The model of a setup as its first observation sees it: its arrays by
-    their kind and item (e.g. 'model', 'spectra'), with their units and
-    what their pictures are asked for by; where the galaxy is; and its
-    rotation along its major axis (its positions, and its velocities
-    there).
+    The model of a setup, as the first observation sees it.
+
+    Attributes
+    ----------
+    arrays
+        The arrays by kind and item, e.g. ('model', 'spectra').
+    units
+        The unit of each array.
+    paths
+        The value that identifies each array in the methods of Pictures.
+    placement
+        The position and the orientation of the galaxy.
+    rotation
+        The positions along the major axis, and the velocities there.
+        None if the model has no rotation.
     """
     arrays: dict[tuple[str, str], np.ndarray]
     units: dict[tuple[str, str], str]
@@ -64,9 +74,9 @@ class Evaluated:
 
 class Pictures:
     """
-    The pictures of a workspace with the project 'study'. A picture is
-    asked for by the path of a file of the project (e.g.
-    'data/cube.fits'), or by that of an array of a model evaluated.
+    The pictures of a workspace with the project 'study'. A `path` is
+    the path of a file in the project, e.g. 'data/cube.fits', or one of
+    the paths of an evaluated model.
     """
 
     def __init__(self, root):
@@ -76,7 +86,9 @@ class Pictures:
             self._workspace, self._renders, _ROOM)
 
     def axes(self, path):
-        """The number of pixels along each axis of a file, by CTYPE."""
+        """
+        Return the number of pixels along each axis of a file, by CTYPE.
+        """
         array = self._described(path)
         return {
             axis.ctype: size
@@ -84,21 +96,22 @@ class Pictures:
 
     def velocities(self, path):
         """
-        The convention of the velocities of a file, and those of its
-        first and its last channel (km/s).
+        Return the convention of the velocities of a file, and the
+        velocities of its first and last channel (km/s).
         """
         found = self._described(path).velocities
         return found.convention, found.first, found.last
 
     def plane(self, path, channel):
-        """A channel of a cube."""
+        """Return a channel of a cube."""
         view, arrays = self._view(path, view='planes', channel=channel)
         return arrays[view.planes[0].array]
 
     def spectrum(self, path, pixel=None, box=None):
         """
-        The spectrum of a pixel (x, y), or the sum of those of a box
-        (x0, x1, y0, y1, inclusive) or of all the pixels.
+        Return the spectrum of a pixel (x, y), or the sum of the spectra
+        in a box (x0, x1, y0, y1, ends included). Without either, return
+        the sum over all pixels.
         """
         region = dict(kind='field')
         if pixel is not None:
@@ -113,8 +126,8 @@ class Pictures:
 
     def moments(self, path, seed_snr=0):
         """
-        The moment maps of a cube, by name (e.g. moment0): of all its
-        voxels, or of those of its signal.
+        Return the moment maps of a cube by name, e.g. moment0. With
+        `seed_snr` only the voxels of the signal count.
         """
         view, arrays = self._view(
             path, view='moments', seed_snr=seed_snr, maps=[
@@ -124,8 +137,8 @@ class Pictures:
 
     def pv(self, path, position_angle):
         """
-        The cut through the middle of a cube at a position angle: its
-        positions (pixels), and its values (channels, positions).
+        Return the position-velocity cut through the centre of a cube:
+        its positions (pixels), and its values (channels, positions).
         """
         view, arrays = self._view(
             path, view='pv', position_angle=position_angle)
@@ -133,25 +146,28 @@ class Pictures:
 
     def profiles(self, dataset):
         """
-        The sums of a dataset in each channel, and their errors, over
-        the pixels where it has signal.
+        Return the spectrum of a dataset and its errors, summed over the
+        pixels with signal.
         """
         view, _ = self._view(
             _of_dataset(dataset), view='profiles', kinds=['data', 'error'])
         return tuple(_row(spectrum.values) for spectrum in view.spectra)
 
     def dataset_map(self, dataset, item):
-        """A map of a dataset, as a fit has it."""
+        """Return a map of a dataset, as a fit reads the map."""
         view, arrays = self._view(
             _of_dataset(dataset), view='planes', item=item)
         return arrays[view.planes[0].array]
 
     def dataset_moments(self, dataset):
-        """The moment maps of all the voxels of a dataset of a cube."""
+        """
+        Return the moment maps of a dataset of a cube, from all its
+        voxels.
+        """
         return self.moments(_of_dataset(dataset))
 
     def evaluated(self, **setup):
-        """The model of a setup of the project, at its starts."""
+        """Return the model of a setup at the start values."""
         of = dict(kind='setup', project='study', setup='tried', content=setup)
         evaluation, _ = asyncio.run(self._evaluations.evaluation(
             EvaluationRequest(of=of), _stays))
@@ -172,12 +188,12 @@ class Pictures:
                 np.array(rotation.positions), np.array(rotation.velocities)))
 
     def flux(self, **setup):
-        """The flux of the model of a setup, and its unit."""
+        """Return the flux of the model of a setup, and its unit."""
         light = asyncio.run(self._renders.render(_LightOfSetup(setup)))
         return light.total, light.unit
 
     def header(self, path):
-        """The header of the FITS file of an array of a model."""
+        """Return the header of the FITS file of an array of a model."""
         of, array = _asked(path)
         file = asyncio.run(self._evaluations.fits(FitsRequest(
             of=of, item=array['item'], kind=array['kinds'][0]), _stays))
@@ -185,13 +201,15 @@ class Pictures:
             return hdus[0].header.copy()
 
     def _described(self, path):
-        """What the headers of a file of one array say of it."""
+        """Return the description of a file that has one array."""
         (array,) = describe_data_file(
             self._workspace, DataFileRequest(file=f'study/{path}')).arrays
         return array
 
     def _view(self, path, **view):
-        """A view, and its arrays; one that is refused is a mistake."""
+        """
+        Return a view and its arrays. The view must not be refused.
+        """
         of, array = _asked(path)
         answer, arrays = asyncio.run(self._evaluations.views(
             ViewsRequest(of=of, views=[array | view]), _stays))
@@ -201,32 +219,32 @@ class Pictures:
 
 
 async def _stays():
-    """The client of a picture does not go away."""
+    """Wait forever, like a client that does not go away."""
     await asyncio.Event().wait()
 
 
 @dataclasses.dataclass
 class _LightOfSetup:
-    """The light of a setup of the project, at its starts."""
+    """A render task for the light of a setup at its start values."""
     setup: dict[str, Any]
     title = 'the light of a setup'
 
     def render(self, context):
-        """Return the light that its first observation sees."""
+        """Return the light in the first observation."""
         loaded, params = load_setup(context, 'study', 'tried', self.setup)
         evaluation = loaded.evaluate(params.space, context.driver, [])
         return light_of(loaded.plan, 0, evaluation.values)
 
 
 def _of_dataset(dataset):
-    """What the pictures of a dataset are asked for by."""
+    """Return the subject of a view that shows a dataset."""
     return dict(kind='dataset', project='study', dataset=dataset)
 
 
 def _asked(path):
     """
-    What a picture is of, by the path of a file of the project or that
-    of an array of a model; and what of it.
+    Return the subject of a view for a path (see Pictures), and the
+    options that choose an array of the subject.
     """
     if isinstance(path, str):
         return dict(kind='data-file', file=f'study/{path}'), {}
@@ -236,5 +254,5 @@ def _asked(path):
 
 
 def _row(values):
-    """The values of a series, NaN where there is none."""
+    """Return values as an array, with NaN for None."""
     return np.array(values, dtype=float)

@@ -1,4 +1,4 @@
-"""The server: what it does as long as it runs."""
+"""The work that a running server does in the background."""
 
 import asyncio
 

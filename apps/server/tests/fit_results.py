@@ -1,4 +1,4 @@
-"""Results of fits that the tests make, as the library has them."""
+"""Results of fits, made without a fit."""
 
 import numpy as np
 
@@ -7,10 +7,18 @@ from gbkfit.fitting import Covariance, FitResult, FitSolution
 
 def fit_result(properties, best, std, periods):
     """
-    Return the result of a least-squares fit of parameters of these
-    properties, by the values of its best solution, the errors of the
-    free ones and the periods of those that repeat; its data have a beam
-    of four pixels.
+    Return a result of a least-squares fit.
+
+    Parameters
+    ----------
+    properties
+        The properties of the parameters.
+    best
+        The best value of each parameter.
+    std
+        The error of each free parameter.
+    periods
+        The period of each periodic parameter.
     """
     free = {name: best[name] for name in std}
     covariance = Covariance(

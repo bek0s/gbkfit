@@ -1,6 +1,4 @@
-"""
-Tests for the command gbkfit-server: how it starts, or why it cannot.
-"""
+"""The command gbkfit-server: its start, its end, and its errors."""
 
 import concurrent.futures
 import json
@@ -23,10 +21,10 @@ from slow_galaxy import SLOW, SLOW_VALUES
 @pytest.fixture(params=['127.0.0.1'])
 def serving(root, request):
     """
-    The command, serving the workspace at an address, and what opens a
-    path.
+    The process of the command, which serves the workspace, and a
+    function that opens a path of the API.
     """
-    # At any port that is free (0)
+    # Port 0 lets the system choose a free port
     command = [
         sys.executable, '-m', 'gbkfit_server', root, '--ip', request.param,
         '--port', '0']
@@ -39,7 +37,10 @@ def serving(root, request):
             assert urllib.parse.urlsplit(link[1]).hostname == request.param
 
             def opened(path, body=None):
-                """The answer; the server listens already: it waits."""
+                """
+                Return the response. The server already listens, so the
+                request waits until the server answers.
+                """
                 return urllib.request.urlopen(urllib.request.Request(
                     f'{link[1]}/api/v1{path}{link[2]}',
                     None if body is None else json.dumps(body).encode(),
@@ -55,7 +56,7 @@ def test_it_serves_at_the_link_it_prints_until_stopped(serving):
     with opened('/projects') as response:
         [project] = json.load(response)
         assert project['path'] == 'study'
-    # It stops also while a page follows its events
+    # The server also stops while a client follows its events
     with opened('/events') as events:
         assert events.readline().startswith(b'data: {"type":"snapshot"')
         server.send_signal(signal.SIGINT)
@@ -68,7 +69,7 @@ def test_it_stops_without_waiting_for_a_render(serving):
             opened('/events') as events:
         render = clients.submit(opened, '/renders/galaxy-maps', dict(
             project='study', content=SLOW, values=SLOW_VALUES))
-        # Until it is told to run long
+        # Wait until the render has begun
         while b'"stage":"evaluating"' not in events.readline():
             pass
         server.send_signal(signal.SIGINT)

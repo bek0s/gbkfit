@@ -1,4 +1,4 @@
-"""Answers of arrays as bytes (see gbkfit_server.arrays)."""
+"""Responses with arrays (see gbkfit_server.arrays)."""
 
 import json
 
@@ -8,7 +8,7 @@ from gbkfit_server.arrays import Arrays, encode_arrays
 
 
 class Named(Arrays):
-    """A header of a length that a test chooses."""
+    """A header whose length depends on the name."""
     name: str
 
 

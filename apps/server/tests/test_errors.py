@@ -1,4 +1,4 @@
-"""The errors of the domain (see gbkfit_server.errors)."""
+"""The errors of the server (see gbkfit_server.errors)."""
 
 import pytest
 

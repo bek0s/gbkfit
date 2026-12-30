@@ -1,6 +1,6 @@
 """
-What the answers of the API say: their arrays, read as a client reads
-them, and the names of the pieces of a project.
+Requests to the API and the contents of its responses, as a client reads
+them.
 """
 
 import json
@@ -10,7 +10,7 @@ import numpy as np
 
 def read_arrays(response):
     """
-    Return the header of an answer of arrays, and these by their names.
+    Return the header of a response with arrays, and its arrays by name.
     """
     assert response.status_code == 200, response.text
     assert response.headers['content-type'] == 'application/vnd.gbkfit.arrays'
@@ -25,8 +25,8 @@ def read_arrays(response):
 
 def described(client, kind, content, **more):
     """
-    Return what a client of the API is told of a piece of the project
-    'study', of its options (or its name).
+    Return the description of a piece of the project 'study'. `content`
+    is the options of the piece, or its name if the piece is saved.
     """
     response = client.post(f'/api/v1/descriptions/{kind}', json=dict(
         project='study', content=content) | more)
@@ -36,33 +36,30 @@ def described(client, kind, content, **more):
 
 def rendered(client, kind, content, **more):
     """
-    Return the answer to a client of the API that draws a piece of the
-    project 'study', of its options (or its name).
+    Return the response to a render of a piece of the project 'study'.
+    `content` is the options of the piece, or its name if the piece is
+    saved.
     """
     return client.post(f'/api/v1/renders/{kind}', json=dict(
         project='study', content=content) | more)
 
 
 def names_in(project, folder):
-    """Return the names of the pieces of a folder, of a project."""
+    """Return the names of the pieces in a folder of a project."""
     return [
         piece['name'] for piece in project['pieces']
         if piece['folder'] == folder]
 
 
 def evaluated(client, of, *views):
-    """
-    Return the evaluation of a subject by a client of the API, with its
-    views, and their arrays.
-    """
+    """Return an evaluation with views, and the arrays of the views."""
     return read_arrays(client.post(
         '/api/v1/evaluations', json=dict(of=of, views=views)))
 
 
 def viewed(client, of, *views):
     """
-    Return views of a model or of data by a client of the API, and their
-    arrays.
+    Return views of a model or of data, and the arrays of the views.
     """
     header, arrays = read_arrays(client.post(
         '/api/v1/views', json=dict(of=of, views=views)))

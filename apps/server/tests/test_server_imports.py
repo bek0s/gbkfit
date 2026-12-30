@@ -1,7 +1,7 @@
 """
-The rule of the imports of the server: as every application of GBKFIT,
-it uses the public API of the library only, and no other application.
-Those of its own layers are in its pyproject.toml (import-linter).
+The server imports only the public API of the library, and no other
+application. The order of its own layers is checked by import-linter
+(see pyproject.toml of the server).
 """
 
 import ast
@@ -14,7 +14,7 @@ SOURCE = pathlib.Path(gbkfit_server.__file__).parent
 
 
 def is_private(name):
-    """Return whether a name is private (_name, not __name__)."""
+    """Return whether a name is private, e.g. _name but not __name__."""
     return name.startswith('_') and not name.endswith('__')
 
 

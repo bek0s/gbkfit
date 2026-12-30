@@ -1,13 +1,16 @@
 """
-The pieces of a project (by default, that of the fixtures) by the routes
-of the API: each function returns the response.
+Requests for the pieces of a project. Each function returns the
+response.
 """
 
 from urllib.parse import quote
 
 
 def _ask(client, method, folder, name, project, *, based_on=None, **given):
-    """Ask for a piece, or change one based on a revision ('*': any)."""
+    """
+    Send a request for a piece. `based_on` is the revision that the
+    piece must have, or '*' for any.
+    """
     headers = {} if based_on is None else {
         'if-match': based_on if based_on == '*' else f'"{based_on}"'}
     return client.request(
@@ -21,7 +24,9 @@ def read(client, folder, name, project='study'):
 
 
 def create(client, folder, name, content=None, values=None, project='study'):
-    """Create a piece of its content, or the template of its folder."""
+    """
+    Create a piece with content, or from the template of its folder.
+    """
     given = dict(kind='template') if content is None \
         else dict(kind='content', content=content, values=values)
     return client.post('/api/v1/pieces', json=dict(

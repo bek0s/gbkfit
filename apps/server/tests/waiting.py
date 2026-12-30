@@ -1,4 +1,4 @@
-"""Waiting for what the server does beside the tests."""
+"""Functions that wait for the server."""
 
 import asyncio
 
@@ -15,7 +15,7 @@ async def until(condition, timeout=60):
 
 
 def is_idle(server, path='study'):
-    """Check whether nothing is at work somewhere (see Jobs.idle)."""
+    """Return whether nothing is at work at a path (see Jobs.idle)."""
     try:
         with server.jobs.idle(path):
             return True
@@ -25,8 +25,8 @@ def is_idle(server, path='study'):
 
 def follow(server):
     """
-    Return the events of a server from now on (a list, as they come),
-    and the task that listens to them.
+    Return the events of a server from now on, and the task that listens
+    for them. The list of the events grows as they come.
     """
     events = []
 

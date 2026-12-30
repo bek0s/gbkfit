@@ -1,4 +1,4 @@
-"""The preferences of the user, in their file."""
+"""The file with the preferences of the user."""
 
 import asyncio
 
@@ -16,17 +16,19 @@ from gbkfit_server.preferences import (
 
 
 def preferences():
-    """The file of the preferences."""
+    """Return the file of the preferences."""
     return PreferencesFile(Events())
 
 
 def values():
-    """The preferences that are kept, without those that are not set."""
+    """
+    Return the saved preferences, without the ones that are not set.
+    """
     return preferences().read().values.model_dump(exclude_none=True)
 
 
 def update(**changes):
-    """Set preferences, and return those that are kept."""
+    """Set preferences, and return the saved ones."""
     asyncio.run(preferences().update(PreferenceValues(**changes)))
     return values()
 
@@ -34,11 +36,11 @@ def update(**changes):
 def test_preferences_are_kept_in_the_folder_of_the_user(user_home):
     assert user_folder() == user_home
     assert preferences().read().file == str(user_home / 'preferences.json')
-    # None until one is set; the folder is made then
+    # Reading the preferences does not create the folder
     assert values() == {} and not user_home.exists()
     assert update(theme='clay', scheme='dark') \
         == dict(theme='clay', scheme='dark')
-    # Others are kept; null removes one
+    # Other preferences stay, and null removes a preference
     assert update(theme='glacier', scheme=None) == dict(theme='glacier')
     assert sorted(path.name for path in user_home.iterdir()) \
         == ['preferences.json']
@@ -56,8 +58,9 @@ def test_preferences_mended_by_hand_are_kept_until_valid(user_home, text):
 
 def test_the_device_of_the_pictures_is_one_of_the_machine(
         user_home, monkeypatch):
-    # As it has been stored since it can be chosen: also one of another
-    # machine of the user, which stays while others are set
+    # The saved device is a card that this machine does not have, e.g.
+    # because the user shares the folder between machines. The device
+    # stays when another preference is set, but it cannot be set again.
     user_home.mkdir()
     (user_home / 'preferences.json').write_text(
         '{"pictures": {"type": "cuda", "device": 1}}')

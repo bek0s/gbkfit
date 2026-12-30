@@ -1,8 +1,8 @@
 """
-Shared fixtures: a workspace with a project of a small model (an image
-of a disk), whose setup names its pieces, with one free parameter; a
-client of its server, which renders in the process of the tests; and,
-for every test, a folder of the user of its own (not ~/.gbkfit).
+Shared fixtures. The workspace has the project 'study' with a small
+model: an image of a disk. The setup of the project refers to its pieces
+by name and has one free parameter. The server renders in the process of
+the tests. Every test has its own empty folder in place of ~/.gbkfit.
 """
 
 import pytest
@@ -38,7 +38,7 @@ PIECES = {
 
 @pytest.fixture(autouse=True)
 def user_home(tmp_path_factory, monkeypatch):
-    """The folder of GBKFIT of the user (see GBKFIT_HOME), empty."""
+    """The empty folder that GBKFIT_HOME points to."""
     folder = tmp_path_factory.mktemp('user') / '.gbkfit'
     monkeypatch.setenv('GBKFIT_HOME', str(folder))
     return folder
@@ -46,7 +46,7 @@ def user_home(tmp_path_factory, monkeypatch):
 
 @pytest.fixture
 def root(tmp_path):
-    """The folder of a workspace, with the project 'study'."""
+    """The folder of a workspace with the project 'study'."""
     gbkfit.project.create(str(tmp_path / 'study'))
     for path, piece in PIECES.items():
         (tmp_path / 'study' / path).parent.mkdir(exist_ok=True)
@@ -56,13 +56,15 @@ def root(tmp_path):
 
 @pytest.fixture
 def setup():
-    """The setup of the project, relative to the workspace."""
+    """
+    The path of the setup of the project, relative to the workspace.
+    """
     return 'study/setups/disk.yaml'
 
 
 @pytest.fixture
 def fittable(root):
-    """The setup of the project has what it needs to be fitted."""
+    """Give the setup of the project what a fit needs."""
     make_fittable(root)
 
 
@@ -74,26 +76,28 @@ def limits():
 
 @pytest.fixture
 def server(root, limits):
-    """A server of the workspace, which renders in the process."""
+    """A server of the workspace that renders in this process."""
     return Server(
         root, LocalExecutor(), renders=RendersHere(root), limits=limits)
 
 
 @pytest.fixture
 def pictures(root):
-    """What the server shows of the files and models of the project."""
+    """
+    The pictures that the server makes of the files of the project.
+    """
     return Pictures(root)
 
 
 @pytest.fixture
 def token():
-    """The token that the API of the server needs."""
+    """The token for requests to the server."""
     return 'secret'
 
 
 @pytest.fixture
 def client(server, token):
-    """A client of the server, with its token."""
+    """A client that sends the token of the server."""
     with TestClient(
             create_app(server, token, {}),
             headers=dict(authorization=f'Bearer {token}')) as client:

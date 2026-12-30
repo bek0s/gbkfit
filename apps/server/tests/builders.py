@@ -1,6 +1,6 @@
 """
-Files of projects for the tests: data, datasets, runs and projects of
-older versions; and a galaxy to render.
+Functions that write files of projects for the tests: data, datasets,
+runs, and a project in an older format. Also a galaxy to render.
 """
 
 import os
@@ -17,20 +17,23 @@ from gbkfit.config import FORMAT_VERSION
 
 yaml = ruamel.yaml.YAML(typ='safe')
 
-# The references of the axes on the sky (CRPIXn and CRVALn) of headers,
-# which GBKFIT never takes from FITS defaults
+# The reference values and pixels of the sky axes of a FITS header.
+# GBKFIT never uses the FITS defaults for them, so every header needs
+# them.
 SKY_REFERENCES = dict(CRVAL1=10.0, CRPIX1=1.0, CRVAL2=-30.0, CRPIX2=1.0)
 
 
 def age(path, when=0):
-    """Let a file be written long before it is read, at a time (s)."""
+    """
+    Set the time at which a file was written (s), by default long ago.
+    """
     os.utime(path, (when, when))
 
 
 def write_data(root):
     """
-    Write an image of 6 x 5 pixels of 1 arcsec (data/map.fits) and its
-    dataset of the project (datasets/map.yaml, with errors of 0.1).
+    Write an image of 6 x 5 pixels of 1 arcsec (data/map.fits), and a
+    dataset of the image with errors of 0.1 (datasets/map.yaml).
     """
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CUNIT1='deg',
@@ -46,7 +49,7 @@ def write_data(root):
 
 
 def make_fittable(root):
-    """Give the setup of the project what it needs to be fitted."""
+    """Add to the setup of the project what a fit needs."""
     write_data(root)
     path = pathlib.Path(root, 'study/setups/disk.yaml')
     setup = yaml.load(path.read_text(encoding='utf-8'))
@@ -57,9 +60,10 @@ def make_fittable(root):
 
 def write_cube(root, name, values, **header):
     """
-    Write a cube of 1 arcsec pixels, x to the west, about its middle
-    pixel, into the data of the project, with the cards of its spectral
-    axis; return its path in the project.
+    Write a cube to the data of the project, and return its path in the
+    project. The pixels are 1 arcsec wide, x increases to the west, and
+    the middle pixel is the reference pixel. `header` has the cards of
+    the spectral axis.
     """
     _, ny, nx = values.shape
     cards = dict(
@@ -76,9 +80,9 @@ def write_cube(root, name, values, **header):
 
 def write_run(root, name, datasets=()):
     """
-    Write a run of a fit of the project by its folder in runs/ (e.g.
-    'disk/1'), of datasets (their files in the project), whose files say
-    which folder it ran in, and return it.
+    Write a run of the project, and return it. `name` is the folder of
+    the run in runs/, e.g. 'disk/1', and `datasets` are paths of files
+    in the project. The files of the run say in which folder it ran.
     """
     path = pathlib.Path(root, 'study/runs', name)
     up = os.path.relpath(pathlib.Path(root, 'study'), path)
@@ -92,9 +96,9 @@ def write_run(root, name, datasets=()):
 
 def write_run_of(root, setup, number, **changes):
     """
-    Write a run of a fit of a setup of the project, as the setup is
-    saved now, with changes of its configuration; return its folder,
-    relative to the workspace.
+    Write a run of a setup as the setup is saved now, with changes of
+    its configuration. Return the folder of the run, relative to the
+    workspace.
     """
     path = f'study/runs/{setup}/{number}'
     folder = pathlib.Path(root, path)
@@ -111,9 +115,9 @@ def write_run_of(root, setup, number, **changes):
 
 def write_pair(root):
     """
-    Write a run of two galaxies in one image, 'east' and 'west', disks
-    of gas that rotate at 100 and 200 km/s, at its best fit; return its
-    folder, relative to the workspace.
+    Write a run with a best fit of two galaxies in one image, 'east' and
+    'west'. They are gas disks that rotate at 100 and 200 km/s. Return
+    the folder of the run, relative to the workspace.
     """
     values = dict(
         ypos=0, posa=30, incl=60, rpt_s=1, vsys=0, vpt_rt=0.1, dpt_a=10)
@@ -141,8 +145,8 @@ def write_pair(root):
 
 def make_older(root):
     """
-    Make the project one of the version 31 of the format, with a galaxy
-    as it was then: the clouds of a component without their type.
+    Turn the project into one of version 31 of the format, with a galaxy
+    of that version: its clouds have no type.
     """
     study = pathlib.Path(root, 'study')
     marker = study / 'gbkfit-project.yaml'
@@ -156,7 +160,7 @@ def make_older(root):
         study / 'galaxies/cloudy.yaml')
 
 
-# A rotating gas disk and a stellar disk in a band
+# A rotating disk of gas, and a disk of stars seen in a band
 RENDERED = dict(components=[
     dict(type='line_thin_disk', name='gas', rnodes=dict(max=10, sep=2),
          rptraits=dict(type='exponential'),

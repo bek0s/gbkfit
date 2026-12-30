@@ -1,7 +1,7 @@
 """
-Stand-ins for what is slow or cannot be told when to end: what renders,
-in the process of the tests, and what runs the fits and the
-preparations, whose processes end when a test says so.
+Replacements for the slow parts of the server. RendersHere renders in
+the process of the tests. The executors run no processes, and a test
+decides when their fits and preparations end.
 """
 
 import asyncio
@@ -24,19 +24,21 @@ from gbkfit_server.workspace.workspace import Workspace
 
 PROCESSOR = ProcessorDriver(type='host')
 
-# The runs are read more often than people need
+# The server reads the runs very often, so that the tests are fast
 OFTEN = ServerLimits(run_read_every_seconds=0.01, run_look_every_seconds=0.05)
 
 
 def said(message):
-    """Return a message as the other side of a worker reads it."""
+    """
+    Return a message as the other side of the pipe to a worker reads it.
+    """
     return messages.read(io.BytesIO(b''.join(messages.encode(message))))
 
 
 def render_context(workspace, driver, models=None):
     """
-    The context of a render on a driver, with the models that are kept,
-    if any; its stages are not heard.
+    Return the context of a render on a driver. Without `models` no
+    model is loaded yet. The stages of the render are ignored.
     """
     return RenderContext(
         workspace, driver, lambda stage: None, models or KeptModels())
@@ -44,8 +46,8 @@ def render_context(workspace, driver, models=None):
 
 class RendersHere:
     """
-    What renders for a server (see Renderer) in the process of the
-    tests, on its processor, one render at a time: the worker of a pool
+    A renderer (see Renderer) that renders in the process of the tests,
+    on the processor, one render at a time. A worker of the real pool
     takes seconds to start.
     """
 
@@ -55,7 +57,10 @@ class RendersHere:
         self._one = asyncio.Lock()
 
     async def render(self, task, gone=None):
-        """Render, with what is said to and by a worker of the pool."""
+        """
+        Render a task. The task and its result are encoded and decoded,
+        as they are for a worker.
+        """
         def work():
             with render_context(
                     self._workspace, PROCESSOR, self._models
@@ -65,32 +70,32 @@ class RendersHere:
             return await asyncio.to_thread(work)
 
     def running(self):
-        """No render is announced."""
+        """Return no renders: they are not announced."""
         return ()
 
     def stop(self, id_):
-        """Every render has ended once it is answered."""
+        """Do nothing: a render cannot be stopped."""
 
     def close_models(self):
-        """Close the models that are kept."""
+        """Close the loaded models."""
         self._models.close()
 
     async def release(self, unused):
-        """There is no worker to end."""
+        """Do nothing: there is no worker to end."""
 
     def close(self):
-        """Every render ends by itself."""
+        """Do nothing: every render ends by itself."""
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, *error):
-        """Close the models that are kept."""
+        """Close the loaded models."""
         self._models.close()
 
 
 class HeldProcess:
-    """A process of a task that ends when it is interrupted."""
+    """The process of a task, which ends when it is interrupted."""
 
     def __init__(self):
         self._ended = asyncio.Event()
@@ -110,7 +115,7 @@ class HeldProcess:
 
 
 class KilledProcess(HeldProcess):
-    """A process of a task that the system kills."""
+    """The process of a task that the system kills."""
 
     async def wait(self):
         return -signal.SIGKILL
@@ -120,7 +125,10 @@ class KilledProcess(HeldProcess):
 
 
 class HeldExecutor:
-    """An executor of one task at once, whose processes are held."""
+    """
+    An executor of one task at a time. Its processes end when
+    interrupted.
+    """
 
     capacity = 1
 
@@ -130,8 +138,8 @@ class HeldExecutor:
 
 class FitHere(HeldProcess):
     """
-    The process of a fit whose run the test writes, and which ends as
-    the test says, or when it is interrupted.
+    The process of a fit. The test writes the run and ends the process.
+    The process also ends when it is interrupted.
     """
 
     def __init__(self, task, options):
@@ -144,14 +152,25 @@ class FitHere(HeldProcess):
         self._words = ''
 
     def write(self, fitter='emcee'):
-        """Write its manifest, as the task does once it has begun."""
+        """
+        Write the manifest of the run, as a task does when it begins.
+        """
         self._writer = write_fit(self._path, fitter) if self._task == 'fit' \
             else gbkfit.outputs.reopen(self._path)
 
     def end(self, state=None, status=0, words=''):
         """
-        End it in a state of its manifest (None: without a word there),
-        with a status, and what it says.
+        End the process.
+
+        Parameters
+        ----------
+        state
+            The state in the manifest. None leaves the manifest without
+            an end, as a crash does.
+        status
+            The exit status of the process.
+        words
+            The output of the process.
         """
         if self._writer is not None and state is None:
             change_process(self._path, id=ended_process())
@@ -161,7 +180,10 @@ class FitHere(HeldProcess):
         super().interrupt()
 
     def fail(self, error):
-        """End it by an error, which its log has, with its traceback."""
+        """
+        End the process with an error, and write its traceback to the
+        log.
+        """
         log = pathlib.Path(self._writer.filename('logs/gbkfit.log'))
         log.write_text(
             'Traceback (most recent call last):\n'
@@ -182,8 +204,8 @@ class FitHere(HeldProcess):
 
 class FitsHere:
     """
-    An executor of one fit at once, whose runs the test writes: the
-    processes that it started, the last at the end.
+    An executor of one fit at a time, which starts processes of FitHere.
+    `processes` has them in the order in which they started.
     """
     capacity = 1
 
@@ -197,8 +219,8 @@ class FitsHere:
 
 def write_fit(path, fitter='emcee'):
     """
-    Begin the run of a fit in a folder, whose log of evaluations it can
-    go on from; return its writer.
+    Begin the run of a fit in a folder, and return its writer. The run
+    has a log of evaluations, so that it can be resumed.
     """
     writer = gbkfit.outputs.create(str(path), 'fit', if_exists='overwrite')
     writer.write('config.yaml', 'config', dict(
@@ -210,7 +232,7 @@ def write_fit(path, fitter='emcee'):
 
 
 def change_process(path, **changes):
-    """Change what the manifest of a run says of its process."""
+    """Change entries of the process in the manifest of a run."""
     manifest = pathlib.Path(path, gbkfit.outputs.MANIFEST)
     content = json.loads(manifest.read_text(encoding='utf-8'))
     content['process'].update(changes)

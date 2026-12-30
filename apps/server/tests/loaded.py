@@ -1,10 +1,10 @@
-"""What the tests of the models that a worker keeps loaded share."""
+"""A helper for the tests of models that a worker keeps loaded."""
 
 import numpy as np
 
 
 def assert_same(evaluated, expected):
-    """Check that two evaluations are the same, to the bit."""
+    """Check that two evaluations are equal, bit by bit."""
     assert evaluated.facts == expected.facts
     assert evaluated.items.keys() == expected.items.keys()
     for item, kinds in expected.items.items():
