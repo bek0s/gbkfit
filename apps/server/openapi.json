@@ -7859,7 +7859,7 @@
           "array": {
             "type": "string",
             "title": "Array",
-            "description": "Its name among the arrays; (ny, nx)."
+            "description": "The name of the array, whose shape is (ny, nx); (1, regions) for the\nspectra of regions."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -7931,7 +7931,7 @@
             "type": "number",
             "minimum": 0.0,
             "title": "Seed Snr",
-            "description": "That of the seeds of the mask of the signal; 0: every voxel.",
+            "description": "The signal-to-noise ratio of the seeds of the mask of the signal; 0\ntakes every voxel. In the spectra of regions, the mask has the\nchannels with at least this ratio, and does not grow from them.",
             "default": 5
           },
           "line": {
@@ -8013,7 +8013,8 @@
           },
           "grown_to_snr": {
             "type": "number",
-            "title": "Grown To Snr"
+            "title": "Grown To Snr",
+            "description": "The signal-to-noise ratio to which the mask grew from its seeds;\n`seed_snr` for regions, whose mask does not grow."
           },
           "noise": {
             "anyOf": [

@@ -180,6 +180,40 @@ def test_the_moments_of_a_model_are_where_the_data_have_signal(data):
     assert view.view == 'refused'
 
 
+def test_the_signal_of_a_region_is_above_its_own_floor():
+    # Three regions with a line of 20, 6 and 0, and noise of 1, 1 and 2
+    model = LINE[:, None] * [1, 0.3, 0]
+    draws = np.random.default_rng(4).choice([-1, 1], (9, 3))
+    mock = model + draws * [1, 1, 2]
+    axis = velocity_axis(VELOCITIES)
+    cubes = Cubes('regions', {'spectra': {
+        kind: Cube(values, 'Jy', axis, has_regions=True)
+        for kind, values in dict(model=model, mock=mock).items()}})
+    view, arrays = seen(
+        cubes, view='moments', kinds=['mock'], maps=['moment0', 'moment1'],
+        seed_snr=5)
+    assert (view.mask, view.noise) == ('signal', 'measured')
+    assert (view.seed_snr, view.grown_to_snr) == (5, 5)
+    # Of the second region, only the channels that the noise lifts to 7
+    # or leaves at 5, all of its line; of the third, none
+    kept = np.where(mock >= [5, 5, 10], mock, 0)
+    np.testing.assert_allclose(
+        arrays['mock/moment0'][0, :2], 10 * kept.sum(axis=0)[:2])
+    np.testing.assert_allclose(
+        arrays['mock/moment1'][0, :2],
+        (VELOCITIES @ kept / np.maximum(kept.sum(axis=0), 1))[:2])
+    assert np.isnan(arrays['mock/moment0'][0, 2])
+    # A model is measured in all its channels
+    view, arrays = seen(
+        cubes, view='moments', kinds=['model'], maps=['moment0'], seed_snr=0)
+    np.testing.assert_allclose(
+        arrays['model/moment0'], 10 * model.sum(axis=0)[None])
+    # The spectra of all regions are one plane
+    view, arrays = seen(cubes, view='planes', kinds=['model'])
+    assert (view.nchannels, view.position) == (1, None)
+    np.testing.assert_array_equal(arrays['model'], model)
+
+
 def test_moments_about_a_line_are_of_its_channels(data):
     line = CubeLine('HI', slice(3, 6), np.array([-10.0, 0, 10]))
     view, arrays = seen(

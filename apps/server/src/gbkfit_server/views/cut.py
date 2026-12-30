@@ -41,6 +41,7 @@ from .measures import (
     is_signal_alone,
     model_moments_of,
     moments_of,
+    noise_of_spectra,
     sum_of,
 )
 from .requests import (
@@ -199,11 +200,20 @@ class _Signal:
             kind for kind in _MEASURED if kind in kinds)
         self._data = kinds[self._kind]
         self._error = kinds.get('error')
+        self._model = kinds.get('model')
 
     @property
     def key(self) -> Hashable:
         """What it is, for what is measured with it."""
         return self._data.measures.cube_id, self._seed_snr
+
+    @property
+    def grown_to_snr(self) -> float:
+        """
+        The signal-to-noise ratio to which the mask grows from its
+        seeds. The mask of regions does not grow.
+        """
+        return self._seed_snr * (1 if self._data.has_regions else GROW)
 
     @property
     def is_masked(self) -> bool:
@@ -213,6 +223,10 @@ class _Signal:
     @property
     def is_alone(self) -> bool:
         """Whether the data have nothing but their signal."""
+        if self._data.has_regions:
+            # A few channels of a region can have no negative value, so
+            # that their noise is not told by the sign
+            return self._kind == 'model'
         return self._data.measures.get(
             'is_signal_alone',
             lambda: is_signal_alone(self._data.values, self._errors))
@@ -245,11 +259,19 @@ class _Signal:
         if not self.is_masked:
             return np.ones(cube.values.shape, bool)
         self._check_shape(cube)
-        values = self._data.values
-        return self._data.measures.get(
-            ('signal', self._seed_snr),
-            lambda: np.isfinite(values) if self.is_alone
-            else grown_signal(values, self._seed_snr, self._errors))
+
+        def measure() -> np.ndarray:
+            values = self._data.values
+            if self.is_alone:
+                return np.isfinite(values)
+            if self._data.has_regions:
+                # Two regions side by side in the array can be far apart
+                # on the sky: the signal does not grow from one to the
+                # other
+                return values >= self._seed_snr * self.noise(cube)
+            return grown_signal(values, self._seed_snr, self._errors)
+
+        return self._data.measures.get(('signal', self._seed_snr), measure)
 
     def noise(self, cube: Cube) -> np.ndarray:
         """
@@ -261,9 +283,13 @@ class _Signal:
             If the cube is not of the shape of the data.
         """
         self._check_shape(cube)
-        errors = self._errors
-        return prep.noise_errors(self._data.values) if errors is None \
-            else errors
+        if self._errors is not None:
+            return self._errors
+        if self._data.has_regions:
+            # Only evaluations have regions, and always with a model
+            assert self._model is not None
+            return noise_of_spectra(self._data.values, self._model.values)
+        return prep.noise_errors(self._data.values)
 
     @property
     def _errors(self) -> np.ndarray | None:
@@ -281,13 +307,14 @@ class _Signal:
 
 def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
     """Return a channel of cubes."""
-    channel, nchannels = request.channel, seen.shape[0]
+    channel = request.channel
+    nchannels = next(iter(seen.kinds.values())).planes.shape[0]
     if channel >= nchannels:
         raise Invalid(f"no channel {channel}, only 0 to {nchannels - 1}")
     planes, arrays = [], {}
     for kind, cube in seen.kinds.items():
         name = f'{seen.prefix}{kind}'
-        arrays[name] = cube.values[channel]
+        arrays[name] = cube.planes[channel]
         extent = cube.measures.get(
             'data_range', lambda cube=cube: cube_extent(cube.values))
         planes.append(Plane(
@@ -298,7 +325,7 @@ def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
     axis = seen.spectral_axis
     return PlanesView(
         channel=channel, nchannels=nchannels,
-        position=None if axis is None
+        position=None if axis is None or len(axis.values) != nchannels
         else Quantity(value=axis.values[channel], unit=axis.unit),
         planes=tuple(planes)), arrays
 
@@ -381,7 +408,7 @@ def _moments(
     return MomentsView(
         maps=tuple(maps),
         mask=signal.mask_kind,
-        seed_snr=request.seed_snr, grown_to_snr=GROW * request.seed_snr,
+        seed_snr=request.seed_snr, grown_to_snr=signal.grown_to_snr,
         noise=None if not needs_noise else
         'given' if signal.noise_is_given else 'measured',
         line=request.line,

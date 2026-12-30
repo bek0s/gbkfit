@@ -99,7 +99,11 @@ class MomentsRequest(ViewRequest):
     maps: tuple[MomentName, ...] = Field(min_length=1)
     """`h3` and `h4` need a fit of every spectrum."""
     seed_snr: float = Field(5, ge=0)
-    """That of the seeds of the mask of the signal; 0: every voxel."""
+    """
+    The signal-to-noise ratio of the seeds of the mask of the signal; 0
+    takes every voxel. In the spectra of regions, the mask has the
+    channels with at least this ratio, and does not grow from them.
+    """
     line: str | None = None
     """That they are about; null: all the channels are of one."""
     channels: tuple[int, int] | None = None

@@ -139,6 +139,10 @@ class Cube:
         a file, if there is one (see gbkfit.outputs.write_fits).
     cards : Mapping
         Those of its beam in that file, if it has one.
+    has_regions : bool
+        Whether the last axis of the array counts regions of the sky,
+        not pixels: the array has the spectra of regions (channels,
+        regions), or a value for each region.
     measures : Measures
         What was measured of it.
     """
@@ -148,12 +152,33 @@ class Cube:
     error_kind: ErrorKind | None = None
     record: Any = None
     cards: Mapping[str, float] = dataclasses.field(default_factory=dict)
+    has_regions: bool = False
     measures: Measures = dataclasses.field(default_factory=Measures)
 
     @property
     def values(self) -> np.ndarray:
-        """Its values as a cube (channels, ny, nx)."""
+        """
+        The values as a cube (channels, ny, nx). The spectra of regions
+        become (channels, 1, regions).
+        """
+        if self._has_region_spectra:
+            return self.array[:, np.newaxis]
         return self.array[(np.newaxis,) * (3 - self.array.ndim)]
+
+    @property
+    def planes(self) -> np.ndarray:
+        """
+        The values as planes to draw (planes, ny, nx): the channels of a
+        cube, or one map. The spectra of regions are one plane
+        (channels, regions).
+        """
+        return self.array[np.newaxis] if self._has_region_spectra \
+            else self.values
+
+    @property
+    def _has_region_spectra(self) -> bool:
+        """Whether the array has the spectra of regions."""
+        return self.has_regions and self.array.ndim == 2
 
 
 class Cubes:

@@ -91,7 +91,10 @@ class MomentMap(Model):
     kind: LightKind
     name: MomentName
     array: str
-    """Its name among the arrays; (ny, nx)."""
+    """
+    The name of the array, whose shape is (ny, nx); (1, regions) for the
+    spectra of regions.
+    """
     unit: Unit
 
 
@@ -107,6 +110,10 @@ class MomentsView(Model):
     """
     seed_snr: float
     grown_to_snr: float
+    """
+    The signal-to-noise ratio to which the mask grew from its seeds;
+    `seed_snr` for regions, whose mask does not grow.
+    """
     noise: Literal['given', 'measured'] | None
     """How that of the data is known; null: it was not needed."""
     line: str | None

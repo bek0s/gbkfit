@@ -35,6 +35,7 @@ from gbkfit_server.scene.rotation import Rotation
 from gbkfit_server.scene.sampling import (
     channel_velocities,
     field_of,
+    nregions_of,
     spectral_coordinates,
 )
 from gbkfit_server.views.answers import Views
@@ -327,6 +328,7 @@ def items_of(
     channels = _velocities_of(observation)
     axis = None if channels is None \
         else velocity_axis(np.array(channels.values))
+    has_regions = nregions_of(observation) is not None
     items: Items = {}
     for output in outputs.values():
         name = output.ids.get('item')
@@ -349,11 +351,11 @@ def items_of(
             values,
             '' if kind == 'wresidual'
             else None if unit is None else format_unit(unit),
-            axis if values.ndim == 3 else None,
+            axis if values.ndim == (2 if has_regions else 3) else None,
             'sigma' if kind == 'error' else None,
             # With the same array, so that the values are kept once
             None if record is None else record._replace(data=values),
-            _beam_cards(observation, name))
+            _beam_cards(observation, name), has_regions)
     return items
 
 

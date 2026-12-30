@@ -26,6 +26,7 @@ __all__ = [
     'is_signal_alone',
     'model_moments_of',
     'moments_of',
+    'noise_of_spectra',
     'sum_of'
 ]
 
@@ -88,6 +89,17 @@ def grown_signal(
     given, or else of the noise measured from them.
     """
     return prep.signal_mask(values, snr, GROW * snr, _REGIONS, errors)
+
+
+def noise_of_spectra(values: np.ndarray, model: np.ndarray) -> np.ndarray:
+    """
+    Return the noise of each voxel of a cube, of which the model without
+    noise is known. The noise of a spectrum is the root mean square of
+    its differences from the model, the same in all channels.
+    """
+    difference = np.subtract(values, model, dtype=float)
+    noise = np.sqrt(np.nanmean(np.square(difference), axis=0))
+    return np.broadcast_to(noise, values.shape)
 
 
 def is_signal_alone(
