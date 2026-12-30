@@ -1,5 +1,5 @@
-// What the events of the server that tell of a change do to what was read. One that this tab
-// made, whose answer it has, is told of too.
+// Updates the cache when an event of the server reports a change. The server also reports the
+// changes that this tab has made itself.
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { evaluatedBy } from '@/entities/evaluation/queries';
 import { projectKey, isIndex, projectChanged, projectsKey } from '@/entities/project/queries';
@@ -20,7 +20,7 @@ export function renewBy(client: QueryClient, event: Change): void {
   switch (event.type) {
     case 'run':
       runChanged(client, event.run);
-      // One that went on has another best fit
+      // A run that was resumed can have a new best fit
       if (!isGoing(event.run))
         void client.invalidateQueries({ predicate: isMadeOfRun(event.run.id) });
       break;
@@ -37,9 +37,9 @@ export function renewBy(client: QueryClient, event: Change): void {
 }
 
 /**
- * The events are heard from now on. What changed while they were not is asked for again: as the
- * page starts, only what tells of the other changes (the projects, their indexes and their
- * runs), and what could not be read, as the rest was read a moment ago.
+ * Called when the stream of events is connected. Changes from the time without a connection are not
+ * known, so the answers are read again. When the page has just started, most answers are new. Then
+ * only the projects, their indexes, their runs and failed answers are read again.
  */
 export function renewAll(client: QueryClient, isStart: boolean): void {
   const tellsOfOthers = ({ queryKey, state }: Query) =>
@@ -57,9 +57,9 @@ const isMadeOfRun =
   };
 
 /**
- * A project was written in, by whoever: its index is read again, if it is known and of another
- * revision; and the projects, if they are others. Those that this tab changes are read as that
- * ends.
+ * Called when a project was written by anyone. If the page knows the project with another revision,
+ * its index is read again. If the project is new or gone, the list of projects is read again,
+ * unless a change of this tab is still running, because the list is read when that change ends.
  */
 async function projectWritten(client: QueryClient, written: ProjectChanged): Promise<void> {
   const { project, revision, moved_from: before, renamed } = written;

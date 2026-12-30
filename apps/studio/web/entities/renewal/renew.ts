@@ -1,5 +1,5 @@
-// What a change in a project, whoever made it, makes old of what was read of it. The index of
-// the project says what changed: as it is read again, that is asked for again.
+// Reads the outdated answers about a project again after any change in the project. A new version
+// of the index shows what has changed.
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { dataFilesKey, dataHeadersKey } from '@/entities/dataset/files';
 import { isViewOfFiles } from '@/entities/evaluation/queries';
@@ -12,7 +12,10 @@ import type { PieceFolder, Project } from '@/shared/api/contract';
 import { changesOf } from './changes';
 import { DATA, isMadeOf } from './reads';
 
-/** Renew what is old by each index as it is read; returns what stops it. */
+/**
+ * Watch the indexes of the projects, and renew the outdated answers when an index has changed. The
+ * returned function stops this.
+ */
 export function startRenewal(client: QueryClient): () => void {
   const last = new WeakMap<Query, Project>();
   return client.getQueryCache().subscribe((event) => {
@@ -35,17 +38,17 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
 
   const { written, gone } = changesOf(before, now);
   for (const { folder, name } of written) ask(pieceKey(project, folder, name));
-  // What the screen of one that is gone shows stays as long as it does
+  // The screen of a deleted piece keeps its content while it is open
   for (const { folder, name } of gone)
     client.removeQueries({ queryKey: pieceKey(project, folder, name), type: 'inactive' });
   const changed = [...written, ...gone];
   const folders = new Set(changed.map(({ folder }) => folder));
   for (const folder of folders) ask(piecesKey(project, folder));
-  // The values of a galaxy or a lens are read with it
+  // The answer for a galaxy or a lens contains its values
   for (const { folder, name } of changed)
     if (folder === 'params')
       for (const owner of SCREEN_FOLDERS.filter(hasValues)) ask(pieceKey(project, owner, name));
-  // The runs of a fit renamed are of its new name
+  // The runs of a renamed fit have the new name
   if (gone.some(({ folder }) => folder === 'setups')) ask(runsQuery(project).queryKey);
 
   const sources = new Set<PieceFolder | typeof DATA>(folders);
@@ -56,8 +59,8 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
     void client.invalidateQueries({ predicate: ({ queryKey }) => isViewOfFiles(queryKey) });
   }
 
-  // What the server worked out of these: that on the screen is asked for again, the other is
-  // forgotten, so that none shows the old values first
+  // Answers that the server has computed from the changed pieces. Those on the screen are read
+  // again. The others are removed, so that no screen starts with old values.
   const made = {
     predicate: ({ queryKey }: Pick<Query, 'queryKey'>) => isMadeOf(queryKey, project, sources),
   };

@@ -33,7 +33,7 @@ test('what was written, made, renamed and deleted since is told apart', () => {
     piece('params', 'disk', '1'),
     piece('setups', 'fit', '1'),
   ]);
-  // (the values of disk are changed, gas is deleted, and fit is renamed)
+  // The values of disk have changed, gas was deleted, and fit has a new name
   const now = project([
     piece('galaxies', 'disk', '1'),
     piece('params', 'disk', '2'),

@@ -1,11 +1,11 @@
-// What the server reads of a project for what it works out: the pieces that a draft or a
-// model names, by their folders, and the files of data. The page asks for most by their own
-// options, as they are edited: these read what they name alone.
+// Which folders of a project the server reads for an answer. Most questions of the page contain the
+// edited options of a piece, so the server only reads the other pieces that these options name, and
+// the data files.
 import { evaluatedBy, type Subject } from '@/entities/evaluation/queries';
 import type { PieceFolder } from '@/shared/api/contract';
 import { isOfDraft, type DraftPath } from '@/shared/api/drafts';
 
-/** The files of data, which any options can name. */
+/** Stands for the data files, which any options can name. */
 export const DATA = 'data';
 
 type Folders = readonly PieceFolder[];
@@ -22,9 +22,9 @@ const OF_SETUP: Folders = [
   'fitters',
   'params',
 ];
-// Itself, as it can be asked for by its name
+// The observation itself is read if it is given by its name
 const OF_OBSERVATION: Folders = ['observations', 'psfs', 'lsfs', 'noise', 'datasets'];
-// The lines that the setups declare
+// The setups can declare lines
 const OF_GALAXY: Folders = ['setups'];
 
 const BY_DRAFT: Record<DraftPath, Folders> = {
@@ -53,7 +53,7 @@ const BY_DRAFT: Record<DraftPath, Folders> = {
   '/renders/setup-curves': OF_SETUP,
 };
 
-// A run has all that it is of
+// A run has copies of all its pieces
 const BY_MODEL: Record<Exclude<Subject['kind'], 'run'>, Folders> = {
   setup: OF_SETUP,
   galaxy: NONE,
@@ -61,8 +61,8 @@ const BY_MODEL: Record<Exclude<Subject['kind'], 'run'>, Folders> = {
 };
 
 /**
- * Whether what is kept by a key is worked out of any of some folders of a project, or of its
- * files of data (DATA).
+ * Whether an answer in the cache depends on one of the changed folders of a project, or on its data
+ * files (DATA).
  */
 export function isMadeOf(
   queryKey: readonly unknown[],
@@ -73,7 +73,7 @@ export function isMadeOf(
   return reads !== null && (changed.has(DATA) || reads.some((folder) => changed.has(folder)));
 }
 
-// Null: nothing of the project
+// The folders that an answer depends on; null if it does not depend on the project
 function readsOf(queryKey: readonly unknown[], project: string): Folders | null {
   if (isOfDraft(queryKey)) {
     const [, path, body] = queryKey;

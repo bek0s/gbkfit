@@ -1,5 +1,6 @@
-// A project or a piece of it that is renamed, here or elsewhere: what was read of it is so by
-// its new name too, and its screen stays, with its edits.
+// Keeps the cache and the screen valid when a project or a piece is renamed, by this tab or
+// elsewhere. What was read under the old name is copied to the new name, and the screen stays open
+// with its edits.
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { withProjectMoved } from '@/entities/location/memory';
 import { changeMemory } from '@/entities/location/memoryStore';
@@ -11,7 +12,7 @@ import { fitMoved } from '@/entities/run/queries';
 import { call } from '@/shared/api/client';
 import type { Piece, RenamedPiece } from '@/shared/api/contract';
 
-/** Move a project to another folder of the workspace; resolves to it. */
+/** Move a project to another folder of the workspace. The call resolves to the moved project. */
 export function useRenameProject() {
   const client = useQueryClient();
   return useMutation({
@@ -25,7 +26,10 @@ export function useRenameProject() {
   });
 }
 
-/** A project was renamed (see also followProjects). Only its index says paths: it is read again. */
+/**
+ * Called after a project was renamed (see also followProjects). Its index is read again, because
+ * the index has paths with the name of the project.
+ */
 export function projectRenamed(client: QueryClient, before: string, project: string): void {
   changeMemory((memory) => withProjectMoved(memory, before, project));
   for (const keyOf of [projectKey, notesKey, piecesKey, pieceKey])
@@ -34,7 +38,10 @@ export function projectRenamed(client: QueryClient, before: string, project: str
   void projectChanged(client, project);
 }
 
-/** A piece was renamed, and its values with it, which are so until they are read again. */
+/**
+ * Called after a piece was renamed. Its values are renamed with it. The copied answers are shown
+ * until they are read again.
+ */
 export function pieceRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {
   const { folder, name, before } = piece;
   for (const each of hasValues(folder) ? [folder, 'params' as const] : [folder]) {
@@ -46,7 +53,10 @@ export function pieceRenamed(client: QueryClient, project: string, piece: Rename
   }
 }
 
-/** The same, once the project has it: its screen is by its new name, and so are the runs of a fit. */
+/**
+ * Called when the index of the project has the new name. The screen and the runs of a fit then get
+ * the new name.
+ */
 export function screenRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {
   const { folder, name, before } = piece;
   if (folder === 'setups') fitMoved(client, project, before, name);

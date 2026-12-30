@@ -1,14 +1,15 @@
-// What changed in a project between two readings of its index.
+// The difference between two versions of the index of a project.
 import type { PieceRef, Project } from '@/shared/api/contract';
 
 export interface ProjectChanges {
-  // Its pieces made or written since, and those gone (deleted, or renamed)
+  // `written` has the pieces that are new or were saved again. `gone` has those that were deleted
+  // or renamed.
   written: PieceRef[];
   gone: PieceRef[];
 }
 
 export function changesOf(before: Project, now: Project): ProjectChanges {
-  // (the file of each and when it was last written, as it is then)
+  // The file of each piece, and the time when it was last written
   const filesOf = ({ pieces }: Project) =>
     new Map(pieces.map((piece) => [`${piece.folder}/${piece.name}`, piece]));
   const [old, current] = [filesOf(before), filesOf(now)];

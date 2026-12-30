@@ -100,7 +100,7 @@ it('what is worked out of a draft is anew as a piece that it may name changes', 
   await client.fetchQuery({ ...projectQuery('study'), staleTime: 0 });
   await vi.waitFor(() => expect(client.isFetching()).toBe(0));
   stop();
-  // That on the screen is asked again, that which is not is forgotten
+  // The answer on the screen is read again, and the other one is removed
   expect(asked).toEqual(['/descriptions/observation']);
   expect(client.getQueryData(setup.queryKey)).toBeUndefined();
   expect(client.getQueryData(elsewhere.queryKey)).toBeDefined();

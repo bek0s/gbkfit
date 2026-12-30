@@ -59,7 +59,7 @@ test('an index is old by a write of another revision than its own', () => {
   renewBy(client, written({ revision: 'c' }));
   expect(isOld(client, projectKey('study'))).toBe(true);
   expect(isOld(client, projectsKey)).toBe(false);
-  // It is no longer there
+  // The project was deleted
   renewBy(client, written({ revision: null }));
   expect(isOld(client, projectsKey)).toBe(true);
 });
