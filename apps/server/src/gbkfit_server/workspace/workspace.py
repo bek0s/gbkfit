@@ -147,11 +147,12 @@ class Workspace:
             If this gbkfit does not read its format (e.g. a newer one).
         """
         path = self.path(relative)
-        if not os.path.isfile(os.path.join(path, gbkfit.project.MARKER)):
-            raise NotFound(f"no project '{relative}'")
         try:
             return gbkfit.project.open(path)
         except ValueError as e:
+            # Looked for only now: it can move as it is opened
+            if not os.path.isfile(os.path.join(path, gbkfit.project.MARKER)):
+                raise NotFound(f"no project '{relative}'") from e
             raise OtherFormat(str(e)) from e
 
     def open_current_project(self, relative: str) -> gbkfit.project.Project:
@@ -185,15 +186,16 @@ class Workspace:
             If its manifest cannot be read.
         """
         path = self.path(relative)
-        if not os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
-            name = run_name_of(relative)
-            if name != relative and os.path.isdir(path):
-                raise InUse(f"{name} has written nothing yet")
-            raise NotFound(f"{name} does not exist")
         try:
             return gbkfit.outputs.open(path)
         except ValueError as e:
-            raise WrongState(str(e)) from e
+            # Looked for only now: it can go as it is opened
+            if os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
+                raise WrongState(str(e)) from e
+            name = run_name_of(relative)
+            if name != relative and os.path.isdir(path):
+                raise InUse(f"{name} has written nothing yet") from e
+            raise NotFound(f"{name} does not exist") from e
 
     @contextlib.contextmanager
     def writing(
@@ -297,11 +299,24 @@ class Workspace:
             self._check_current(project)
 
     def _check_current(self, project: gbkfit.project.Project) -> None:
-        """Check the version of a project (see check_current)."""
-        if project.version() < FORMAT_VERSION:
+        """
+        Check the version of a project that was opened (see
+        check_current).
+
+        Raises
+        ------
+        NotFound
+            If it has moved since.
+        """
+        name = self.relative(project.path)
+        try:
+            version = project.version()
+        except ValueError as e:
+            raise NotFound(f"no project '{name}'") from e
+        if version < FORMAT_VERSION:
             raise OtherFormat(
-                f"the project '{self.relative(project.path)}' was made with "
-                f"an older GBKFIT: update it first")
+                f"the project '{name}' was made with an older GBKFIT: update "
+                f"it first")
 
     def project_of(self, path: str) -> gbkfit.project.Project | None:
         """
@@ -312,6 +327,9 @@ class Workspace:
         OtherFormat
             If the project cannot be read (e.g. of a newer version).
         """
+        with contextlib.suppress(ValueError):
+            return gbkfit.project.find(path)
+        # Once more: it can have moved as it was opened
         try:
             return gbkfit.project.find(path)
         except ValueError as e:

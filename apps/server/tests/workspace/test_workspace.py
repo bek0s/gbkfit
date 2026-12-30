@@ -5,11 +5,13 @@ import concurrent.futures
 import io
 import os
 import pathlib
+import shutil
 
 import numpy as np
 import pytest
 from astropy.io import fits
 
+import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.preferences import PreferenceValues
@@ -43,6 +45,7 @@ from gbkfit_server.workspace.revisions import ANY
 from gbkfit_server.workspace.workspace import Workspace
 
 from builders import write_data
+from stand_ins import write_fit
 
 
 def test_texts_are_written_in_utf_8(root, monkeypatch):
@@ -168,6 +171,39 @@ def test_a_folder_in_a_project_stands_for_the_project(root):
     (study / gbkfit.project.MARKER).write_text('format: other\n')
     workspace = Server(str(study), LocalExecutor()).workspace
     assert (workspace.root, workspace.projects()) == (str(study), ['.'])
+
+
+@pytest.mark.parametrize('moment, use', [
+    ('open', lambda workspace: workspace.open_project('study')),
+    ('open', lambda workspace: workspace.writing('study').__enter__()),
+    ('version', lambda workspace: workspace.open_current_project('study')),
+    ('version', lambda workspace: workspace.writing('study').__enter__())])
+def test_a_project_that_moves_as_it_is_opened_is_not_found(
+        root, moment, use, monkeypatch):
+    study = pathlib.Path(root, 'study')
+    owner = gbkfit.project if moment == 'open' else gbkfit.project.Project
+    now = getattr(owner, moment)
+
+    def once_moved(project):
+        if study.exists():
+            study.rename(study.with_name('moved'))
+        return now(project)
+    monkeypatch.setattr(owner, moment, once_moved)
+    with pytest.raises(NotFound, match='study'):
+        use(Workspace(root))
+
+
+def test_a_run_that_goes_as_it_is_opened_is_not_found(root, monkeypatch):
+    run = pathlib.Path(root, 'study/runs/disk/1')
+    write_fit(run).close('complete')
+    opened = gbkfit.outputs.open
+
+    def once_gone(path):
+        shutil.rmtree(run)
+        return opened(path)
+    monkeypatch.setattr(gbkfit.outputs, 'open', once_gone)
+    with pytest.raises(NotFound, match='disk, run 1'):
+        Workspace(root).open_run('study/runs/disk/1')
 
 
 def test_one_writes_in_a_project_at_a_time(root):
