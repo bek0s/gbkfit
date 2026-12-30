@@ -1,6 +1,7 @@
 // The dock with the views of a galaxy. A view is a pane that can be dragged beside, under or into
 // another, resized and maximised. The arrangement is a preference of the user, stored separately
 // for a narrow picture.
+import { useDebouncedCallback } from '@mantine/hooks';
 import type { DockviewApi, DockviewReadyEvent } from 'dockview-react';
 import { useRef, useState } from 'react';
 import { preference, setPreference } from '@/shared/api/preferences';
@@ -30,6 +31,9 @@ export function useDock({ isFlat, isNarrow }: { isFlat: boolean; isNarrow: boole
   const dock = useRef<DockviewApi | null>(null);
   const [count, setCount] = useState(0);
   const layoutKey = isNarrow ? 'galaxy-views-narrow' : 'galaxy-views';
+  // A change that is not stored yet when the user leaves the screen is stored then. Later the dock
+  // is gone, and it would give an arrangement without its views.
+  const keepSettled = useDebouncedCallback(keepLayout, { delay: SETTLED_MS, flushOnUnmount: true });
   const arrange = (preset: Preset) => {
     if (dock.current) arrangeAs(dock.current, contentsOf(preset, isFlat), isNarrow);
   };
@@ -39,11 +43,9 @@ export function useDock({ isFlat, isNarrow }: { isFlat: boolean; isNarrow: boole
     restore(api, layoutKey);
     if (api.panels.length === 0) arrange('4');
     setCount(api.panels.length);
-    let settling: ReturnType<typeof setTimeout> | undefined;
     api.onDidLayoutChange(() => {
       setCount(api.panels.length);
-      clearTimeout(settling);
-      settling = setTimeout(() => keepLayout(api, layoutKey), SETTLED_MS);
+      keepSettled(api, layoutKey);
     });
   };
 
