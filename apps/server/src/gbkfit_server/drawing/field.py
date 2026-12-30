@@ -1,4 +1,4 @@
-"""A galaxy to render, and the field that its renders are of."""
+"""The galaxy of a render, and the field around it."""
 
 from gbkfit.config import paths_relative_to
 from gbkfit.model import Galaxy, galaxy_parser
@@ -23,9 +23,7 @@ __all__ = [
 ]
 
 
-# The field of a render: this times the largest radius of the galaxy
-# (the last node of its disks and cones, or the bounding radius of the
-# others; see largest_radius)
+# How much wider the field of a render is than the galaxy
 _MARGIN = 1.15
 
 
@@ -33,13 +31,21 @@ def load_galaxy(
         context: RenderContext, project: str, content: PieceOrOptions
 ) -> tuple[Galaxy, float]:
     """
-    Return a galaxy of a project, a piece of it by name or the options
-    of one, and its largest radius (arcsec).
+    Return a galaxy and its largest radius (arcsec).
+
+    Parameters
+    ----------
+    context : RenderContext
+        The context of the render.
+    project : str
+        The path of the project in the workspace.
+    content : str or dict
+        The name of a galaxy of the project, or the options of a galaxy.
 
     Raises
     ------
     NotFound
-        If the project does not exist, or has no galaxy of the name.
+        If the project does not exist, or has no galaxy with this name.
     Invalid
         If the galaxy is not valid.
     """
@@ -55,8 +61,18 @@ def values_of(
         made: Galaxy | ObservationGroup
 ) -> tuple[ParamValues, FileStates]:
     """
-    Return the values of the parameters of a galaxy, made (alone, or in
-    a group), and the files that have them.
+    Return the values of the parameters of a galaxy, and the files that
+    the values were read from.
+
+    Parameters
+    ----------
+    context : RenderContext
+        The context of the render.
+    draft : GalaxyDraft
+        The galaxy as it is edited, with the values that were changed.
+    made : Galaxy or ObservationGroup
+        The galaxy, or a group with only this galaxy, whose parameters
+        need the values.
 
     Raises
     ------
@@ -71,8 +87,8 @@ def values_of(
 
 def field_width(radius: float) -> float:
     """
-    Return the width of the field of a render of a galaxy of the given
-    largest radius (arcsec).
+    Return the width of the field of a render (arcsec), from the largest
+    radius of the galaxy (arcsec).
     """
     return 2 * _MARGIN * radius
 
@@ -81,8 +97,17 @@ def reference_pixel(
         size: int, step: float, centre: tuple[float, float]
 ) -> list[float]:
     """
-    Return the reference pixel (x, y; where the model measures positions
-    from) of size pixels of a step across a field about a centre.
+    Return the reference pixel (x, y) of a field. The model measures
+    positions from this pixel.
+
+    Parameters
+    ----------
+    size : int
+        The number of pixels along each side of the field.
+    step : float
+        The size of the pixels, in arcsec.
+    centre : tuple of float
+        The centre of the field (x, y), in arcsec.
     """
     return [(size - 1) / 2 - c / step for c in centre]
 
@@ -91,9 +116,9 @@ def galaxy_centre(
         galaxy: Galaxy, values: ParamValues
 ) -> tuple[float, float]:
     """
-    Return the centre of a galaxy on the sky (x, y; arcsec), about which
-    it turns (see view_turn and placing_frame): the origin, of one
-    without a centre.
+    Return the centre of a galaxy on the sky (x, y; arcsec). The galaxy
+    is turned about this point (see orientation.view_turn). It is the
+    origin if the galaxy has no centre (see placing_frame).
     """
     frame = placing_frame(galaxy)
     if frame is None:

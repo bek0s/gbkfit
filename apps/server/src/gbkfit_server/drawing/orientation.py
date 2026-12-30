@@ -1,6 +1,6 @@
 """
-How a galaxy is seen (see GalaxyView): at the orientation of its
-parameters, or turned as a whole, face-on or edge-on.
+The side that a galaxy is seen from (see GalaxyView). The galaxy is seen
+as on the sky, or it is turned as a whole to be face-on or edge-on.
 """
 
 from typing import Any
@@ -21,9 +21,9 @@ __all__ = [
 ]
 
 
-# The posa and the incl of the reference plane of a galaxy that is
-# turned as a whole so that this plane is face-on or edge-on (the major
-# axis of an edge-on one along x; see oriented_values)
+# The posa and the incl of the reference plane of a galaxy after the
+# galaxy is turned (see view_turn). The major axis of an edge-on galaxy
+# is along x.
 ORIENTATIONS = {'face-on': (0, 0), 'edge-on': (90, 90)}
 
 
@@ -31,11 +31,13 @@ def oriented_values(
         galaxy: Galaxy, values: dict[str, Any], view: GalaxyView
 ) -> dict[str, Any]:
     """
-    Return the values of a galaxy seen in a view: turned as a whole
-    (see view_turn), every ring of every component with an orientation
-    (a posa and an incl) turned with it, so that warps and the angles
-    between components keep. The centres stay: its components share one
-    (see GalaxyStage).
+    Return the values of the parameters of a galaxy that is turned for a
+    view (see view_turn).
+
+    All components that have a posa and an incl are turned together,
+    with all their rings. Warps and the angles between components thus
+    stay the same. The centres do not change, because the components
+    share one centre (see GalaxyStage).
     """
     turn = view_turn(galaxy, values, view)
     if turn is None:
@@ -51,8 +53,8 @@ def oriented_values(
 
 def _orientations(galaxy: Galaxy) -> list[tuple[str, str]]:
     """
-    Return the names of the posa and the incl of each component of a
-    galaxy that has an orientation, in their order.
+    Return the names of the parameters posa and incl of each component
+    of a galaxy that has both, in the order of the components.
     """
     return [
         (frame.posa, frame.incl) for frame in (
@@ -65,11 +67,13 @@ def view_turn(
         galaxy: Galaxy, values: ParamValues, view: GalaxyView
 ) -> np.ndarray | None:
     """
-    Return the turn of the sky (a rotation, 3 by 3, of x, y and the line
-    of sight) that shows a galaxy in a view, at the values of its
-    parameters: that which takes its reference plane (the first ring of
-    its first component with an orientation) face-on or edge-on; None in
-    the view of the sky, or without an orientation.
+    Return the rotation that turns a galaxy for a view. It is a matrix
+    (3 by 3) for x, y and the line of sight. The reference plane of the
+    galaxy is face-on or edge-on after the rotation. This plane is the
+    first ring of the first component that has an orientation.
+
+    Return None for the view of the sky, or if no component has an
+    orientation.
     """
     oriented = _orientations(galaxy)
     if view == 'sky' or not oriented:
@@ -77,18 +81,21 @@ def view_turn(
     reference = plane_frame(*(
         np.ravel(np.asarray(values[name], dtype=float))[0]
         for name in oriented[0]))
-    # Sky to plane: frame @ sky, so the frame of a plane turned is
-    # frame @ turn.T
+    # A frame takes a position on the sky to the plane (frame @ sky).
+    # The frame of a plane that was turned is thus frame @ turn.T.
     return plane_frame(*ORIENTATIONS[view]).T @ reference
 
 
 def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the position angles and inclinations (degrees) of planes of
-    the given turns of the sky (see plane_frame): those of their
-    normals, and the position angle of the major axis of a face-on one.
-    A rotation that also turns a plane within itself (a ring turned with
-    a galaxy, not its reference plane) keeps its plane, not that turn.
+    Return the position angles and the inclinations (degrees) of planes,
+    from their frames (see plane_frame).
+
+    The angles come from the normal of a plane. A plane that is face-on
+    has no angle from its normal, and gets the position angle of its
+    major axis. If a frame is also rotated within its own plane, this
+    part of the rotation is lost. This happens to rings outside the
+    reference plane.
     """
     normal = frames[..., 2, :]
     incl = np.degrees(np.arccos(np.clip(normal[..., 2], -1.0, 1.0)))
@@ -106,18 +113,28 @@ def turned_cube(
         centre: np.ndarray
 ) -> np.ndarray:
     """
-    Return a cube of the sky (z, y, x, of the coordinates of its grid;
-    the model measures each axis from its reference pixel) turned about
-    a centre by a turn of the sky (see view_turn), on the same grid:
-    each voxel the trilinear interpolation of the cube where the turn
-    takes it from; 0 beyond it. The cube itself without a turn.
+    Return a cube that is rotated about a centre, on the same grid. The
+    values are interpolated linearly, and are 0 outside the cube.
+
+    Parameters
+    ----------
+    cube : ndarray
+        The values of the voxels (z, y, x).
+    coords : Coords
+        The coordinates of the grid, with the size of the voxels and the
+        reference pixel of each axis.
+    turn : ndarray or None
+        The rotation (see view_turn). If it is None, the cube itself is
+        returned.
+    centre : ndarray
+        The centre of the rotation (x, y, z), in arcsec.
     """
     if turn is None:
         return cube
     step = np.asarray(coords.step[:3], dtype=float)
     rpix = np.asarray(coords.rpix[:3], dtype=float)
     shape = cube.shape[::-1]
-    # The positions of the voxels, x, y and z, from the centre
+    # The positions of the voxels (x, y, z) relative to the centre
     axes = [(np.arange(n) - rpix[a]) * step[a] - centre[a]
             for a, n in enumerate(shape)]
     x, y, z = np.meshgrid(*axes, indexing='ij')

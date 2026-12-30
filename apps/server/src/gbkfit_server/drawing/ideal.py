@@ -1,6 +1,7 @@
 """
-Galaxies evaluated through ideal observations (see evaluate_galaxy):
-fine pixels, no PSF, LSF or noise.
+The evaluation of galaxies through ideal observations (see
+evaluate_galaxy). An ideal observation has fine pixels, and no PSF, LSF
+or noise.
 """
 
 import dataclasses
@@ -36,24 +37,33 @@ __all__ = [
 ]
 
 
-# The band that a continuum in every band is drawn in: that of the
-# optical depths of dust (see ExtinctionLaw)
+# The band for a component that emits a continuum in all bands. The
+# optical depths of dust are given in the same band (see ExtinctionLaw).
 _V = gbkfit.model.Band('V', '0.55 um')
 
 
 class NoLight(Invalid):
-    """
-    A galaxy that emits no light (e.g. of mass alone): nothing to map.
-    """
+    """The galaxy emits no light, e.g. because it has only mass."""
 
 
 @dataclasses.dataclass
 class EvaluatedGalaxy:
     """
-    A galaxy evaluated through its ideal observations
-    (see evaluate_galaxy): the galaxy, the values of its parameters,
-    the extra outputs of the evaluation, the size of its pixels and the
-    centre of its field on the sky (x, y; arcsec).
+    A galaxy evaluated through ideal observations (see
+    evaluate_galaxy).
+
+    Attributes
+    ----------
+    galaxy : Galaxy
+        The galaxy.
+    values : dict
+        The values of its parameters, before the galaxy is turned.
+    extras : Extras
+        The extra outputs of the evaluation.
+    step : float
+        The size of the pixels, in arcsec.
+    centre : Point
+        The centre of the field on the sky, in arcsec.
     """
     galaxy: Galaxy
     values: dict[str, Any]
@@ -67,38 +77,40 @@ def evaluate_galaxy(
         size: int, field: float | None = None, centre: Point | None = None
 ) -> EvaluatedGalaxy:
     """
-    Evaluate a galaxy through its ideal observations (see _stand_ins).
+    Evaluate a galaxy through ideal observations (see _stand_ins).
 
     Parameters
     ----------
     context : RenderContext
-        What it is evaluated with.
+        The context of the render.
     draft : GalaxyDraft
         The galaxy, and the values of its parameters.
     view : GalaxyView
-        The side that it is seen from.
+        The side that the galaxy is seen from.
     size : int
-        The pixels across.
+        The number of pixels along each side of the field.
     field : float, optional
-        The width of the field, arcsec; by default as wide as the
-        galaxy.
+        The width of the field, in arcsec. The default is a little more
+        than the width of the galaxy.
     centre : tuple of float, optional
-        That of the field, x and y as the model measures them, arcsec;
-        by default that of the galaxy.
+        The centre of the field (x, y), in arcsec. The default is the
+        centre of the galaxy.
 
     Raises
     ------
     NotFound
         If the project does not exist.
+    NoLight
+        If the galaxy has no component that emits light.
     Invalid
-        If the galaxy or the values are not valid, or it cannot be
-        evaluated (e.g. it has no component that emits light).
+        If the galaxy or a value is not valid, or if the galaxy cannot
+        be evaluated.
     """
     context.tell('setting up')
     galaxy, radius = load_galaxy(context, draft.project, draft.content)
     step = (field_width(radius) if field is None else field) / size
     values, _ = values_of(context, draft, galaxy)
-    # What the model cannot evaluate of the options and the values
+    # The model can still refuse options and values that are valid alone
     with input_errors():
         centre = centre or galaxy_centre(galaxy, values)
         group = _stand_ins(
@@ -116,23 +128,44 @@ def _stand_ins(
         galaxy: Galaxy, size: int, step: float, rpix: list[float]
 ) -> ObservationGroup | None:
     """
-    Return the group of the ideal observations of a galaxy, which its
-    maps come from (see component_maps), of size pixels of the given
-    step and reference pixel; None if it has no component that emits
-    light. Each component is seen by the one that shows all of it: those
-    that emit lines and move by a cube (see lines_cube_options), those
-    of still lines by an image of lines, the stars that move by a cube
-    of their velocities (LOSVD), and the rest that emit in bands by an
-    image (still, or stars on orbits whose weights are solved, whose
-    velocities a cube does not see; see ObservationSky.orbit_stars),
-    each in its own band (see _own_band), where dust of an extinction
-    law dims it. Each is evaluated along the line of sight as what it
-    sees needs (see Scene.evaluation of gbkfit.model).
+    Return a group with ideal observations of a galaxy. The maps of the
+    galaxy come from this group (see component_maps). Return None if the
+    galaxy has no component that emits light.
+
+    Each component is seen by the observation that shows all of it:
+
+    - Components that emit lines and move are seen by a cube (see
+      lines_cube_options).
+    - Components that emit lines and do not move are seen by an image of
+      the lines.
+    - Stars that move are seen by a cube of their velocities (LOSVD), in
+      their own band (see _own_band).
+    - All other components that emit in bands are seen by an image, in
+      their own band. Stars on orbits with solved weights are among
+      them, because a cube cannot show their velocities (see
+      ObservationSky.orbit_stars).
+
+    The band matters for dust with an extinction law, which dims each
+    band differently. The library chooses how each observation is
+    evaluated along the line of sight (see Scene.evaluation of
+    gbkfit.model).
+
+    Parameters
+    ----------
+    galaxy : Galaxy
+        The galaxy.
+    size : int
+        The number of pixels along each side.
+    step : float
+        The size of the pixels, in arcsec.
+    rpix : list of float
+        The reference pixel (x, y).
     """
     moving = moving_lines(galaxy)
     lines = [c for c in galaxy.components() if emits_lines(c)]
     still_lines = [c for c in lines if not c.moves()]
-    # The components of a continuum, by their band and whether they move
+    # The components that emit a continuum, by band: the stars that
+    # move, and all others
     stars, still = {}, {}
     for component in galaxy.components():
         if (band := _own_band(component)) is not None:
@@ -170,11 +203,22 @@ def lines_cube_options(
         rpix: list[float], spectral: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """
-    Return the options of an ideal cube of the components that emit
-    lines (see _stand_ins): of the channels of the options of a spectral
-    axis given, or else of two, whose velocities its maps hold whatever
-    its channels; at the rest of the first line named, if any (in the
-    convention then of the rest; else relativistic).
+    Return the options of an ideal cube of components that emit lines
+    (see _stand_ins).
+
+    The spectral axis is at the rest of the first line that the
+    components name, in the convention of this rest. If they name no
+    line, the velocities are relativistic.
+
+    Parameters
+    ----------
+    lines : list of Component
+        The components.
+    size, step, rpix
+        The pixels (see _stand_ins).
+    spectral : dict, optional
+        The options of the channels. The default is two channels, which
+        is enough for the maps: the maps do not depend on the channels.
     """
     spectral = dict(spectral or dict(size=2, step=100))
     if (rest := _rest(lines)) is not None:
@@ -189,17 +233,18 @@ def _grid_of(
         info: dict[str, Any], size: int, step: float, rpix: list[float]
 ) -> dict[str, Any]:
     """
-    Return the options of an ideal observation with its grid: size
-    pixels of the given step, of the reference pixel given.
+    Return the options of an ideal observation with the options of its
+    pixels added (see _stand_ins).
     """
     return info | dict(size=[size, size], step=[step, step], rpix=rpix)
 
 
 def _own_band(component: Component) -> gbkfit.model.Band | None:
     """
-    Return the band that a component is drawn in: the first of its
-    bands, whose light is its density; V, if it emits in every band;
-    None if it is not of a continuum.
+    Return the band that a component is drawn in. This is the first of
+    its bands, in which the light is the density of the component. It is
+    V if the component emits in all bands. Return None if the component
+    emits no continuum.
     """
     light = component.light()
     bands = None if light is None else light.bands()
@@ -211,9 +256,9 @@ def _own_band(component: Component) -> gbkfit.model.Band | None:
 
 def _moving_stars(component: Component) -> bool:
     """
-    Check whether the stars of a component that emits in bands move, as
-    a cube of their velocities (LOSVD) sees them: not on orbits whose
-    weights are solved (see ObservationSky.orbit_stars).
+    Return whether a cube of velocities (LOSVD) can show the motions of
+    the stars of a component. It cannot show stars on orbits with solved
+    weights (see ObservationSky.orbit_stars).
     """
     return component.moves() and orbit_weights(component) is None
 
@@ -222,8 +267,8 @@ def component_names(
         galaxy: Galaxy, components: list[Component]
 ) -> list[str] | None:
     """
-    Return the names of components of a galaxy, as the option seen of
-    its group names them (see ObservationGroup); None for a galaxy of
+    Return the names of components of a galaxy, for the option `seen` of
+    a group (see ObservationGroup). Return None if the galaxy has only
     one component, which needs no name.
     """
     if len(galaxy.components()) == 1:
@@ -235,9 +280,9 @@ def component_names(
 
 def _rest(components: list[Any]) -> str | None:
     """
-    Return the rest of the first line named by components that emit
-    lines, as an option of a spectral axis (its text, in full); None if
-    they name none.
+    Return the rest of the first line that components name, as the text
+    of an option of a spectral axis. The text has all digits of the
+    number. Return None if the components name no line.
     """
     for component in components:
         if lines := component.light().lines().items():

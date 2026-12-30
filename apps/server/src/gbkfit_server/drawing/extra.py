@@ -1,6 +1,6 @@
 """
-The extra outputs of the evaluation of a galaxy through an ideal
-observation (see gbkfit.model.Extras).
+The extra outputs of a galaxy (see gbkfit.model.Extras), which are
+drawn like its maps, from the same ideal observations.
 """
 
 from collections.abc import Mapping
@@ -38,12 +38,12 @@ __all__ = [
 type ExtraQuantity = Literal[
     'light', 'optical_depth', 'velocity', 'dispersion']
 
-# The names of the light of a component, as it is seen: after the
-# opacity that dims it, if any
+# The extra outputs that have the light of a component as it is seen.
+# The first one is the light dimmed by opacity, if there is opacity.
 LIGHT = ('obdata', 'bdata')
 
-# What the outputs of a component and of its light are, by their names;
-# those of all the components together start with _TOTAL
+# The quantities of the extra outputs, by the names of the outputs. The
+# names for all components together also start with _TOTAL.
 _QUANTITIES: Mapping[str, ExtraQuantity] = {
     'bdata': 'light', 'obdata': 'light', 'unabsorbed': 'light',
     'odata': 'optical_depth', 'line_tau': 'optical_depth',
@@ -56,43 +56,46 @@ class ExtraOutput(Model):
     """An extra output of the evaluation of a galaxy."""
     name: str
     ids: dict[str, str]
-    """What it is of, by the kind of each: e.g. its component."""
+    """The parts of the model that it is about, e.g. its component."""
     title: str
     description: str
     quantity: ExtraQuantity | None
-    """null: something else (e.g. the kernel of a PSF)."""
+    """null if it is another quantity, e.g. the kernel of a PSF."""
     unit: Unit
     ndim: int
-    """1: a value for each of its elements; 2: a map (ny, nx)."""
+    """2 for a map (ny, nx), 1 for a list of values."""
 
 
 class GalaxyExtraRequest(GalaxyModel):
-    """An extra output of a galaxy to draw, one of those of its maps."""
+    """
+    A request for an extra output of a galaxy. The maps of a galaxy list
+    its extra outputs.
+    """
     name: str
     ids: dict[str, str] = {}
     view: GalaxyView = 'sky'
     size: int = Field(160, ge=16, le=512)
-    """The pixels across."""
+    """The number of pixels along each side."""
 
 
 class GalaxyExtra(Arrays):
     """
-    An extra output of a galaxy: the array 'values'. One of a component
-    with depth is projected along the line of sight, as the maps of the
-    galaxy are: velocities and dispersions are means weighted by the
-    light, NaN where there is none; anything else is summed.
+    An extra output of a galaxy, in the array `values`. An output with
+    depth is projected along the line of sight. A velocity or a
+    dispersion is the mean weighted by the light, and NaN where there is
+    no light. Any other quantity is the sum.
     """
     output: ExtraOutput
     pixel_scale: float
-    """arcsec"""
+    """The size of the pixels, in arcsec."""
     centre: Point
-    """That of its maps, arcsec."""
+    """The centre of the field on the sky, in arcsec."""
 
 
 def extra_task(
         asked: GalaxyExtraRequest
 ) -> RenderTask[tuple[GalaxyExtra, dict[str, np.ndarray]]]:
-    """Return the task of drawing an extra output of a galaxy."""
+    """Return the task that draws an extra output of a galaxy."""
     return RenderTask(
         f"{asked.full_title}, {asked.name} {asked.view}",
         partial(_draw_extra, asked=asked))
@@ -120,8 +123,9 @@ def _draw_extra(
 def _projected(
         extras: Extras, extra: Extra, values: np.ndarray) -> np.ndarray:
     """
-    Return the map of a cube (its first axis the depth, or channels), of
-    an extra output, with the light beside it (see GalaxyExtra).
+    Return the map of an extra output that is a cube (see GalaxyExtra).
+    The first axis of the cube is the depth, or the channels. The extras
+    also have the light that a mean is weighted by.
     """
     if _quantity_of(extra) not in ('velocity', 'dispersion'):
         return values.sum(axis=0, dtype=float)
@@ -133,7 +137,7 @@ def _projected(
 
 
 def outputs_of(extras: Extras) -> tuple[ExtraOutput, ...]:
-    """Return the extra outputs that can be drawn: those of arrays."""
+    """Return the extra outputs that can be drawn (see _values_of)."""
     return tuple(
         _output_of(extra, values) for extra in extras
         if (values := _values_of(extra)) is not None)
@@ -146,7 +150,7 @@ def extra_unit(value: Any) -> Unit:
 
 
 def _output_of(extra: Extra, values: np.ndarray) -> ExtraOutput:
-    """Return what is said of an extra output, of its values."""
+    """Return the description of an extra output with its values."""
     return ExtraOutput(
         name=extra.name, ids=extra.ids, title=extra.title,
         description=extra.description, quantity=_quantity_of(extra),
@@ -154,14 +158,14 @@ def _output_of(extra: Extra, values: np.ndarray) -> ExtraOutput:
 
 
 def _quantity_of(extra: Extra) -> ExtraQuantity | None:
-    """Return what an extra output is, by its name; None if unknown."""
+    """Return the quantity of an extra output; None if not known."""
     return _QUANTITIES.get(extra.name.removeprefix(_TOTAL))
 
 
 def _values_of(extra: Extra) -> np.ndarray | None:
     """
-    Return the values of an extra output of data on a grid, or of an
-    array, of one to three axes; None of another (e.g. a table).
+    Return the values of an extra output, if they are an array with one
+    to three axes. Return None for any other output, e.g. a table.
     """
     data = getattr(extra.value, 'data', extra.value)
     return data if isinstance(data, np.ndarray) and 1 <= data.ndim <= 3 \

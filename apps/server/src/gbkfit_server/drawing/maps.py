@@ -1,6 +1,6 @@
 """
-The maps of a galaxy, to see it as it is built: its light, velocity and
-dispersion, of each component and of all, through an ideal observation
+The maps of a galaxy: its light, velocity and dispersion, for each
+component and for the whole galaxy. They come from ideal observations
 (see ideal).
 """
 
@@ -41,10 +41,10 @@ type GalaxyQuantity = Literal[
     'surface_brightness', 'velocity', 'velocity_x', 'velocity_y',
     'dispersion']
 
-# The maps of each component, by the names of the extra outputs of its
-# plan (see Extras; the first of them it has): its light, its velocity
-# on the line of sight and in the plane of the sky (x, y), and its
-# dispersion
+# The names of the extra outputs that have each quantity of a component
+# (see Extras). If there are several names, the first one that the
+# component has is used. The velocity is along the line of sight, and
+# velocity_x and velocity_y are in the plane of the sky.
 _MAPS: Mapping[GalaxyQuantity, tuple[str, ...]] = {
     'surface_brightness': LIGHT,
     'velocity': ('vdata',),
@@ -54,49 +54,59 @@ _MAPS: Mapping[GalaxyQuantity, tuple[str, ...]] = {
 
 
 class GalaxyMapsRequest(GalaxyModel):
-    """A galaxy whose maps to draw."""
+    """A request for the maps of a galaxy."""
     view: GalaxyView = 'sky'
     size: int = Field(160, ge=16, le=512)
-    """The pixels across."""
+    """The number of pixels along each side."""
     field_width: float | None = Field(None, gt=0)
-    """arcsec; null: as wide as the galaxy."""
+    """
+    The width of the field, in arcsec. If it is null, the field is a
+    little wider than the galaxy.
+    """
     centre: Point | None = None
-    """That of the field, arcsec; null: that of the galaxy."""
+    """
+    The centre of the field on the sky, in arcsec. If it is null, it is
+    the centre of the galaxy.
+    """
 
 
 class GalaxyMap(Model):
-    """A map of a galaxy; NaN where there is no light."""
+    """
+    A map of a galaxy. Velocities and dispersions are NaN where there is
+    no light.
+    """
     component: str | None
-    """null: all of them together."""
+    """null if the map is of the whole galaxy."""
     quantity: GalaxyQuantity
     array: str
-    """Its name among the arrays; (ny, nx)."""
+    """The name of the array (ny, nx) with the values."""
     unit: Unit
 
 
 class GalaxyMaps(Arrays):
-    """The maps of a galaxy; none, of one that emits no light."""
+    """The maps of a galaxy."""
     maps: tuple[GalaxyMap, ...]
+    """Empty if the galaxy emits no light."""
     size: int
-    """The pixels across."""
+    """The number of pixels along each side."""
     pixel_scale: float
-    """arcsec"""
+    """The size of the pixels, in arcsec."""
     centre: Point
-    """That of the maps, arcsec."""
+    """The centre of the field on the sky, in arcsec."""
     systemic_velocity: float | None
-    """km/s; null: it has none."""
+    """In km/s. null if the galaxy has none."""
     extras: tuple[ExtraOutput, ...]
-    """What else its evaluation gives (see `/renders/galaxy-extra`)."""
+    """The other outputs of the galaxy (see `/renders/galaxy-extra`)."""
 
 
 class MapOf(NamedTuple):
-    """What a map is of (see GalaxyMap)."""
+    """The component and the quantity of a map (see GalaxyMap)."""
     component: str | None
     quantity: GalaxyQuantity
 
     @property
     def array(self) -> str:
-        """Its name among the arrays."""
+        """The name of the array of the map."""
         return self.quantity if self.component is None \
             else f'{self.component}/{self.quantity}'
 
@@ -104,7 +114,7 @@ class MapOf(NamedTuple):
 def maps_task(
         asked: GalaxyMapsRequest
 ) -> RenderTask[tuple[GalaxyMaps, dict[str, np.ndarray]]]:
-    """Return the task of drawing the maps of a galaxy."""
+    """Return the task that draws the maps of a galaxy."""
     return RenderTask(
         f"{asked.full_title}, {asked.view}", partial(_draw_maps, asked=asked))
 
@@ -135,7 +145,7 @@ def _draw_maps(
 
 
 def _unlit(context: RenderContext, asked: GalaxyMapsRequest) -> GalaxyMaps:
-    """Return what is said of the maps of a galaxy without light."""
+    """Return the answer for a galaxy without light, with no maps."""
     galaxy, radius = load_galaxy(context, asked.project, asked.content)
     values, _ = values_of(context, asked, galaxy)
     return GalaxyMaps(
@@ -148,18 +158,20 @@ def _unlit(context: RenderContext, asked: GalaxyMapsRequest) -> GalaxyMaps:
 def component_maps(
         galaxy: Galaxy, extras: Extras) -> dict[MapOf, np.ndarray]:
     """
-    Return the maps of the components of a galaxy from the extra outputs
-    of its ideal observations, and those of all of them: their total
-    light, as its dust dims it, and their velocities and dispersion
-    weighted by the light of those that have them; NaN where there is no
-    light.
+    Return the maps of the components of a galaxy and of the whole
+    galaxy, from the extra outputs of its ideal observations.
+
+    The light of the whole galaxy is the sum over the components, dimmed
+    by the dust of the galaxy. Its velocity and dispersion are means
+    over the components that have a velocity, weighted by their light.
+    Velocities and dispersions are NaN where there is no light.
     """
     maps: dict[MapOf, np.ndarray] = {}
     sums: dict[GalaxyQuantity, np.ndarray] = {}
     weights = None
     total = None
     for i, component in enumerate(galaxy.components()):
-        # The label of the component in the extras
+        # The extras name a component by its label
         name = component.label(i)
         found: dict[GalaxyQuantity, np.ndarray] = {
             quantity: np.asarray(extra.value.data)
@@ -199,8 +211,9 @@ def component_maps(
 
 def _light_units(galaxy: Galaxy, extras: Extras) -> dict[str | None, Unit]:
     """
-    Return the unit of the light of each component of a galaxy, by its
-    label, and by None that of all of them: None, if they have several.
+    Return the unit of the light of each component of a galaxy, by the
+    label of the component. The key None has the unit for the whole
+    galaxy. This unit is None if the components have different units.
     """
     units: dict[str | None, Unit] = {
         name: extra_unit(found.value)
@@ -216,8 +229,8 @@ def _found(
         extras: Extras, quantity: GalaxyQuantity, component: str
 ) -> Extra | None:
     """
-    Return the extra output that is the map of a quantity of a
-    component, by its label; None if it has none.
+    Return the extra output with a quantity of a component, which is
+    given by its label. Return None if there is no such output.
     """
     return next((
         extra for name in _MAPS[quantity] for extra in extras

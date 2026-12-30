@@ -26,26 +26,27 @@ __all__ = [
 class GalaxyVolumeRequest(GalaxyModel):
     """A galaxy to draw in 3d."""
     size: int = Field(96, ge=16, le=512)
-    """The voxels across."""
+    """The number of voxels along x and along y."""
 
 
 class GalaxyVolume(Arrays):
     """
-    The light of a galaxy in 3d, face-on: the array 'light'
-    (nz, ny, nx), from below its plane to above it.
+    The light of a galaxy in 3d, with the galaxy face-on. The array
+    `light` (nz, ny, nx) has the light of each voxel. The voxels go from
+    below the plane of the galaxy to above it.
     """
     pixel_scale: float
-    """The size of the voxels across; arcsec."""
+    """The size of the voxels along x and y, in arcsec."""
     depth_scale: float
-    """Their size along z; arcsec."""
+    """The size of the voxels along z, in arcsec."""
     plane: float
-    """That of the plane of the galaxy along z, in voxels."""
+    """The position of the plane of the galaxy along z, in voxels."""
 
 
 def volume_task(
         asked: GalaxyVolumeRequest
 ) -> RenderTask[tuple[GalaxyVolume, dict[str, np.ndarray]]]:
-    """Return the task of drawing the light of a galaxy in 3d."""
+    """Return the task that draws the light of a galaxy in 3d."""
     return RenderTask(
         f"{asked.full_title} in 3d", functools.partial(_draw_volume, asked=asked))
 
@@ -54,11 +55,13 @@ def _draw_volume(
         context: RenderContext, asked: GalaxyVolumeRequest
 ) -> tuple[GalaxyVolume, dict[str, np.ndarray]]:
     """
-    Draw the brightness of each component of a galaxy in each voxel of
-    the ideal observation that gives its maps, turned as a whole so that
-    its reference plane is face-on, z along its axis (see view_turn); of
-    those without a depth axis (e.g. thin disks seen only in bands),
-    face-on in the voxels of that plane.
+    Draw the light of a galaxy in 3d (see GalaxyVolume).
+
+    The light is the sum over all components. It comes from the ideal
+    observation that also gives the maps, as the galaxy is on the sky,
+    and is then turned face-on (see view_turn). A component without a
+    depth axis, e.g. a thin disk that emits only in bands, is evaluated
+    face-on, and its light is put into the plane of the galaxy.
     """
     seen = evaluate_galaxy(context, asked, 'sky', asked.size)
     context.tell('gathering the volume')
@@ -76,8 +79,7 @@ def _draw_volume(
         depth_scale, plane = seen.step, 0.0
         light = np.zeros((1, asked.size, asked.size))
     if len(cubes) < len(lights):
-        # Without a depth axis, e.g. thin disks seen only in bands:
-        # their light face-on, in the plane
+        # The components without a depth axis go into the plane
         flat = evaluate_galaxy(context, asked, 'face-on', asked.size)
         nearest = int(round(min(max(plane, 0), len(light) - 1)))
         for map_ in _component_lights(flat.extras):
@@ -90,8 +92,9 @@ def _draw_volume(
 
 def _component_lights(extras: Extras) -> list[Any]:
     """
-    Return the light of each component, on its grid, among the extra
-    outputs of an evaluation: a cube, or a map without a depth axis.
+    Return the light of each component, from the extra outputs of an
+    evaluation. It is a cube, or a map if the component has no depth
+    axis.
     """
     return [
         extra.value for extra in extras

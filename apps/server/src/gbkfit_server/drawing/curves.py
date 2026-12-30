@@ -1,7 +1,7 @@
 """
-The curves of a galaxy along its radius (the rotation and dispersion of
-its disks, and the circular velocity of its mass), and the scales of its
-mass.
+The curves of a galaxy, which are functions of the radius, and its mass
+scales. Curves are, for example, the rotation and the dispersion of the
+disks, and the circular velocity of the mass.
 """
 
 from collections.abc import Callable, Mapping
@@ -45,92 +45,108 @@ __all__ = [
 ]
 
 
-# The radii a curve is drawn at, to the largest radius, from just off
-# the centre (where some are not defined, e.g. the slope of a density)
+# The number of radii that a curve is drawn at. The first radius is not
+# 0, because some functions are not defined there, e.g. the slope of a
+# density.
 _NCURVE = 96
 
-# The reach of the curves of a galaxy of mass alone, which has no
-# components to give it a largest radius (kpc): about that of the
-# rotation curve of a galaxy
+# The largest radius of the curves of a galaxy that has only mass (kpc).
+# Such a galaxy has no components that give a largest radius. This is
+# about how far the rotation curve of a galaxy is measured.
 _MASS_REACH = 30.0
 
 
 class Curve(Model):
-    """A function of the radius."""
+    """A function of the radius of a galaxy."""
     family: str
-    """That of the library: 'rotation', 'vcirc', 'speed', ..."""
+    """
+    The family of the function in the library, e.g. 'rotation', 'vcirc'
+    or 'speed'.
+    """
     component: str | None
     """
-    The component, of the light or of the mass, that it is of; null: the
-    whole galaxy, or its one component without a name.
+    The component of the light or of the mass. null if the curve is of
+    the whole galaxy, or of its only component, which has no name.
     """
     direction: str | None
     """
-    Of a speed or a dispersion (e.g. 'rad'), or which angle of an
-    orientation ('posa' or 'incl'); null: it has none.
+    The direction of a speed or a dispersion, e.g. 'rad', or the angle
+    of an orientation, 'posa' or 'incl'. null if the curve has none.
     """
     unit: Unit
     values: Series
-    """At each of the radii."""
+    """The value at each radius."""
     p16: Series | None
     """
-    The 16th percentile over the samples of a fit; null: it has none.
+    The 16th percentile over the samples of a fit. null if there are no
+    samples.
     """
     p84: Series | None
+    """The 84th percentile, as `p16`."""
 
 
 class MassScale(Model):
     """
-    A scale of a component of the mass of a galaxy: of its halo (e.g.
-    its mass M_200c), or of any other its mass within the largest radius
-    of the galaxy.
+    A scale of a component of the mass of a galaxy. A halo has scales
+    such as its mass M_200c. For any other component, the scale is its
+    mass within the largest radius of the galaxy.
     """
     component: str
     name: str
-    """As derived values call it, e.g. 'm200c_halo' or 'mass_gas'."""
+    """
+    The name of the scale in derived values, e.g. 'm200c_halo' or
+    'mass_gas'.
+    """
     unit: str
     value: float | None
-    """null: the component has none."""
+    """null if the scale has no finite value."""
     radius: float | None
-    """That a mass is within, arcsec; null: it is a scale of a halo."""
+    """
+    The radius that a mass is within, in arcsec. null for a scale of a
+    halo.
+    """
     error: FitError | None
-    """null: it is of no fit, or its fit gives it none."""
+    """null if there is no fit, or if the fit gives no error."""
 
 
 class GalaxyCurves(Problems):
-    """The curves of a galaxy; its problems are those not drawn."""
+    """
+    The curves of a galaxy. The problems are about the curves that
+    cannot be drawn.
+    """
     radii: tuple[float, ...]
-    """arcsec"""
+    """The radii of all curves, in arcsec."""
     curves: tuple[Curve, ...]
     mass_scales: tuple[MassScale, ...]
     """In the order of the components of the mass."""
 
 
 class CurveOf(NamedTuple):
-    """What a curve is of (see Curve)."""
+    """The function that a curve shows (see Curve)."""
     family: str
     component: str | None
     direction: str | None
 
 
 class Band(NamedTuple):
-    """The 16th and the 84th percentiles of a curve, at its radii."""
+    """The 16th and the 84th percentile of a curve at each radius."""
     p16: np.ndarray
     p84: np.ndarray
 
 
 class DrawnCurves(NamedTuple):
     """
-    The curves of a galaxy, drawn.
+    The curves of a galaxy as arrays.
 
     Attributes
     ----------
     radii : ndarray
-        arcsec.
+        The radii of all curves, in arcsec.
     values : dict of CurveOf to ndarray
-        Those of each curve at the radii; not finite where it has none.
+        The values of each curve at the radii. A value is not finite if
+        the function is not defined there.
     problems : tuple of Problem
-        Those of the curves that cannot be drawn.
+        The problems of the curves that cannot be drawn.
     """
     radii: np.ndarray
     values: dict[CurveOf, np.ndarray]
@@ -139,7 +155,7 @@ class DrawnCurves(NamedTuple):
     def curves(
             self, bands: Mapping[CurveOf, Band] | None = None
     ) -> tuple[Curve, ...]:
-        """Return the curves as clients have them, with their bands."""
+        """Return the curves for clients, with their bands."""
         bands = bands or {}
         return tuple(
             Curve(
@@ -151,7 +167,7 @@ class DrawnCurves(NamedTuple):
 
 
 def curves_task(asked: GalaxyModel) -> RenderTask[GalaxyCurves]:
-    """Return the task of drawing the curves of a galaxy."""
+    """Return the task that draws the curves of a galaxy."""
     return RenderTask(
         f"the curves of {asked.full_title}",
         partial(_draw_curves, asked=asked))
@@ -159,8 +175,8 @@ def curves_task(asked: GalaxyModel) -> RenderTask[GalaxyCurves]:
 
 def _draw_curves(context: RenderContext, asked: GalaxyModel) -> GalaxyCurves:
     """
-    Draw the curves of a galaxy to its largest radius, or, of one of
-    mass alone, about as far as the rotation curve of a galaxy.
+    Draw the curves of a galaxy up to its largest radius. The curves of
+    a galaxy that has only mass go up to _reach.
     """
     context.tell('drawing the curves')
     galaxy, radius = load_galaxy(context, asked.project, asked.content)
@@ -178,20 +194,24 @@ def mass_scales_of(
         functions: GalaxyFunctions | None = None
 ) -> list[MassScale]:
     """
-    Return the scales of the components of the mass of a galaxy, in
-    their order; none, if its functions cannot be evaluated: its curves
-    say why. A mass within a radius needs the distance of the galaxy.
+    Return the mass scales of a galaxy, in the order of the components
+    of its mass.
+
+    The list is empty if the functions of the galaxy cannot be
+    evaluated. The problems of the curves then say why. A mass within a
+    radius is left out if the galaxy has no distance.
 
     Parameters
     ----------
     galaxy : Galaxy
         The galaxy.
     values : dict
-        Those of its parameters.
+        The values of the parameters of the galaxy.
     radius : float or None
-        That the masses are within (arcsec); None: see _reach.
+        The radius that the masses are within (arcsec); None for the
+        radius of _reach.
     functions : GalaxyFunctions, optional
-        The functions of the galaxy, if planned before.
+        The plan of the functions of the galaxy, if it was made before.
     """
     model = galaxy.mass_model()
     if model is None:
@@ -229,21 +249,25 @@ def curves_of(
         functions: GalaxyFunctions | None = None
 ) -> DrawnCurves:
     """
-    Draw the functions of the radius of a galaxy, from just off its
-    centre: its speeds along each direction that it moves along, its
-    dispersion along each if it is not isotropic, and those of its mass
-    at the same radii on the sky.
+    Draw all functions of the radius of a galaxy.
+
+    There is one curve of the speed for each direction in which the
+    galaxy moves. There is one curve of the dispersion for each
+    direction if the dispersion is not isotropic. The functions of the
+    mass are drawn at the same radii, which needs the distance of the
+    galaxy. They are left out if the galaxy has no distance.
 
     Parameters
     ----------
     galaxy : Galaxy
         The galaxy.
     values : dict
-        Those of its parameters.
+        The values of the parameters of the galaxy.
     radius : float or None
-        That they are drawn to (arcsec); None: see _reach.
+        The largest radius of the curves (arcsec); None for the radius
+        of _reach.
     functions : GalaxyFunctions, optional
-        The functions of the galaxy, if planned before.
+        The plan of the functions of the galaxy, if it was made before.
     """
     problems = []
     try:
@@ -269,7 +293,7 @@ def curves_of(
         component = name.removeprefix(family).removeprefix('_') or None
         try:
             for direction, drawn in _along(function, name, at).items():
-                # A speed only along the directions it moves along
+                # A speed that is 0 everywhere is left out
                 if family != 'speed' or np.any(
                         (drawn != 0) & np.isfinite(drawn)):
                     curves[CurveOf(family, component, direction)] = drawn
@@ -282,15 +306,16 @@ def _along(
         function: Callable[..., np.ndarray], name: str, radii: np.ndarray
 ) -> dict[str | None, np.ndarray]:
     """
-    Return the values at radii of a function of the radius, by its name:
-    along each direction that it takes, or by None if it takes none.
+    Return the values of a function at radii, for each direction that
+    the function takes. The key is None if it takes no direction.
     """
     family = GalaxyFunctions.family(name)
     if GalaxyFunctions.second_argument(name) is None:
         try:
             return {None: np.asarray(function(radii), dtype=float)}
         except ValueError:
-            # A dispersion that is not isotropic has one along each
+            # A dispersion that is not isotropic needs a direction,
+            # although its name does not say so
             if family != 'dispersion':
                 raise
     directions = ('posa', 'incl') if family == 'orientation' \
@@ -302,8 +327,8 @@ def _along(
 
 def _unit_of(family: str) -> Unit:
     """
-    Return the unit of the values of the functions of a family; None of
-    a density, which is that of the light of its component.
+    Return the unit of the functions of a family. Return None for a
+    density, because its unit depends on the light of the component.
     """
     units = GalaxyFunctions.radial_units(family)
     return None if units is None or units[0] is None \
@@ -311,13 +336,14 @@ def _unit_of(family: str) -> Unit:
 
 
 def _problem(message: str) -> Problem:
-    """Return the problem of curves that cannot be drawn."""
+    """Return the problem of a curve that cannot be drawn."""
     return Problem(severity='error', path=(), message=message)
 
 
 def _reach(kpc_per_arcsec: float | None) -> float:
     """
-    Return the radius that the curves of a galaxy of mass alone reach
-    (arcsec): _MASS_REACH kpc, or FIELD arcsec without a distance.
+    Return the largest radius of the curves of a galaxy that has only
+    mass (arcsec). It is _MASS_REACH kpc, or FIELD arcsec if the galaxy
+    has no distance.
     """
     return _MASS_REACH / kpc_per_arcsec if kpc_per_arcsec else FIELD
