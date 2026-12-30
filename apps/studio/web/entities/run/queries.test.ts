@@ -1,6 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { evaluationQuery } from '@/entities/evaluation/queries';
 import { call } from '@/shared/api/client';
 import type { EndedRun, FitProgress, RunningRun, Runs } from '@/shared/api/contract';
 import { runChanged, runDeleted, runProgressed, runsQuery } from './queries';
@@ -114,16 +113,8 @@ describe('the list of the runs of a project', () => {
       runs: [complete(project, 1, 1), complete(project, 2, 3)],
     });
     const runId = `${project}/runs/disk/2`;
-    const evaluated = evaluationQuery({
-      kind: 'run',
-      run_id: runId,
-      observation_index: 0,
-      part: null,
-    }).queryKey;
-    client.setQueryData(evaluated, {} as never);
     runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });
     expect(shown()?.runs.map(({ number }) => number)).toEqual([1]);
-    expect(client.getQueryData(evaluated)).toBeUndefined();
     runChanged(client, running(project, 2, 5));
     // (the deletion, told again by a list that was slow, is of before)
     runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });

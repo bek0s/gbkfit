@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { pieceQuery } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import type { Screen } from '@/entities/project/navigation';
-import { projectQuery } from '@/entities/project/renew';
+import { projectQuery } from '@/entities/project/queries';
 import type { SectionKey } from '@/entities/project/sections';
 import { lazyScreen, type LazyScreen } from './lazyScreen';
 

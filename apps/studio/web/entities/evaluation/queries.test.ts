@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { call } from '@/shared/api/client';
-import { evaluationQuery, renewEvaluations, viewQuery, type Subject } from './queries';
+import { evaluationQuery, viewQuery, type Subject } from './queries';
 import type { RequestOf } from './views';
 
 vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
@@ -15,15 +15,6 @@ const setup = (size: number): Subject => ({
   part: null,
 });
 const run: Subject = { kind: 'run', run_id: 'study/runs/disk/1', observation_index: 0, part: null };
-const through: Subject = {
-  kind: 'galaxy-through',
-  project: 'study',
-  content: {},
-  values: {},
-  observation: 'cube',
-  shift: [0, 0],
-  with_mock: false,
-};
 const channel = (channel: number): RequestOf<'planes'> => ({
   view: 'planes',
   item: null,
@@ -107,25 +98,4 @@ it('fails a view that the server cannot make, for its reason', async () => {
   await expect(client.fetchQuery(viewQuery<'planes'>(model, channel(9)))).rejects.toThrow(
     'no channel',
   );
-});
-
-it('renews the models that may name the piece that changed', async () => {
-  const renewedBy = async (folder: string, project = 'study') => {
-    const client = new QueryClient();
-    const subjects = [setup(1), through, run];
-    for (const of of subjects) {
-      await client.fetchQuery(evaluationQuery(of));
-      new QueryObserver(client, { ...evaluationQuery(of), staleTime: Infinity }).subscribe(
-        () => undefined,
-      );
-    }
-    renewEvaluations(client, project, folder);
-    return subjects
-      .filter((of) => client.isFetching({ queryKey: evaluationQuery(of).queryKey }))
-      .map(({ kind }) => kind);
-  };
-  expect(await renewedBy('datasets')).toEqual(['setup', 'galaxy-through']);
-  expect(await renewedBy('galaxies')).toEqual(['setup']);
-  expect(await renewedBy('setups')).toEqual([]);
-  expect(await renewedBy('datasets', 'other')).toEqual([]);
 });

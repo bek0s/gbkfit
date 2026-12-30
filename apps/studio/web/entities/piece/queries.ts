@@ -1,14 +1,21 @@
 // What the page reads of the blocks of projects (their pieces and setups) and
-// changes of them, with their keys in its cache (see also
-// project/renew.ts: what a change makes old).
+// changes of them (see also renewal/renew.ts: what a change makes old).
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { hasValues } from '@/entities/project/blockKinds';
 import type { PieceFolder } from '@/entities/project/projectIndex';
-import { pieceKey, piecesKey, projectChanged } from '@/entities/project/renew';
+import { projectChanged } from '@/entities/project/queries';
 import { ANY, call } from '@/shared/api/client';
 import type { Options, Piece, PieceContent, PieceRef } from '@/shared/api/contract';
 import { listedPieces, type ListedPiece } from './listed';
+
+/** Of a piece of a project, or of all of them. */
+export const pieceKey = (project: string, ...of: [] | [PieceFolder, string | null]) =>
+  ['piece', project, ...of] as const;
+
+/** Of those of a folder of a project, read together, or of each folder. */
+export const piecesKey = (project: string, ...of: [] | [PieceFolder]) =>
+  ['pieces', project, ...of] as const;
 
 // A block of a project by its folder and name (null: none): its options, and
 // of a galaxy or a lens the values of its parameters

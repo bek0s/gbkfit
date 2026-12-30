@@ -1,8 +1,7 @@
 // The saving of the notes of a project.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { reopen } from '@/entities/project/place';
-import { useWriteNotes } from '@/entities/project/queries';
-import { notesKey } from '@/entities/project/renew';
+import { notesKey, useWriteNotes } from '@/entities/project/queries';
 import { ANY, ApiError } from '@/shared/api/client';
 import type { Notes } from '@/shared/api/contract';
 import { askToOverwrite } from './questions';

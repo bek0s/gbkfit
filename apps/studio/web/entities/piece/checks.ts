@@ -3,7 +3,6 @@
 // screen first, and is asked again until none is left.
 import { queryOptions, useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { checksKey } from '@/entities/project/renew';
 
 interface Checks<C> {
   checks: C[];
@@ -25,6 +24,9 @@ export interface CheckedFolder<C> {
 }
 
 const DRAWN_MS = 50;
+
+/** Of the checks of a project, of each folder. */
+export const checksKey = (project: string) => ['checks', project] as const;
 
 export const checksQuery = <C>(
   { folder, nameOf, ask, onScreen }: CheckedFolder<C>,

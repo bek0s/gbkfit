@@ -2,9 +2,12 @@
 // is done with those of a project.
 import { queryOptions, skipToken, useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { dataFilesKey, dataHeadersKey } from '@/entities/project/renew';
 import { call, upload } from '@/shared/api/client';
 import type { DataFile, Reading } from '@/shared/api/contract';
+
+// (each by its path in the workspace)
+export const dataFilesKey = ['data-file'] as const;
+export const dataHeadersKey = ['data-header'] as const;
 
 // A folder of the workspace, asked for again each time it is opened (files come
 // to it from outside the page)

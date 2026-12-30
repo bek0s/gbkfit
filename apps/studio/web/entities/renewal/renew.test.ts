@@ -1,9 +1,11 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
+import { dataFilesKey, dataHeadersKey } from '@/entities/dataset/files';
+import { projectQuery } from '@/entities/project/queries';
 import { call } from '@/shared/api/client';
 import type { PieceSummary, Project } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
-import { dataFilesKey, dataHeadersKey, projectQuery } from './renew';
+import { startRenewal } from './renew';
 
 vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
 
@@ -14,6 +16,12 @@ const piece = (folder: PieceSummary['folder'], name: string, modified: string): 
   type: null,
   modified,
 });
+
+const newClient = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  startRenewal(client);
+  return client;
+};
 
 const project = (revision: string, pieces: PieceSummary[], ofData = ''): Project => ({
   path: 'study',
@@ -29,7 +37,7 @@ const project = (revision: string, pieces: PieceSummary[], ofData = ''): Project
 });
 
 it('what is read of files of data is anew as they change, and stays as pieces do', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const client = newClient();
   const indexes = [
     project('1', [], 'a'),
     project('2', [piece('lenses', 'sie', '2')], 'a'),
@@ -62,7 +70,7 @@ it('what is read of files of data is anew as they change, and stays as pieces do
 });
 
 it('what is worked out of a draft is anew as a piece that it may name changes', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const client = newClient();
   const indexes = [
     project('1', [piece('psfs', 'beam', '1')]),
     project('2', [piece('psfs', 'beam', '2')]),

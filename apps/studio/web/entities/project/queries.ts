@@ -1,12 +1,36 @@
-// What the page reads of projects and changes of them (see also renew.ts:
-// what a change makes old).
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+// What the page reads of projects and changes of them (see also
+// renewal/renew.ts: what a change makes old).
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 import type { ProjectSummary } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
 import { inWorkspace } from './paths';
 import { indexOf, type PieceFolder } from './projectIndex';
-import { notesKey, projectChanged, projectQuery, projectRenamed, projectsKey } from './renew';
+
+export const projectsKey = ['projects'] as const;
+export const projectKey = (project: string) => ['project', project] as const;
+export const notesKey = (project: string) => ['notes', project] as const;
+
+/** Whether a key is that of the index of a project. */
+export const isIndex = (queryKey: readonly unknown[]): queryKey is ReturnType<typeof projectKey> =>
+  queryKey[0] === projectKey('')[0];
+
+/** The index of a project, which tells what changed in it: the rest is renewed by it. */
+export const projectQuery = (project: string) =>
+  queryOptions({
+    queryKey: projectKey(project),
+    queryFn: ({ signal }) => call('get', '/projects/{project}', { path: { project }, signal }),
+  });
+
+/** After a change in a project: its index is read again. */
+export const projectChanged = (client: QueryClient, project: string): Promise<void> =>
+  client.invalidateQueries({ queryKey: projectKey(project) });
 
 const pathsOf = (projects: ProjectSummary[]) => projects.map(({ path }) => path);
 
@@ -49,20 +73,6 @@ export function useCreateProject() {
     mutationKey: projectsKey,
     mutationFn: (path: string) => call('post', '/projects', { body: { path } }),
     onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
-  });
-}
-
-// Move a project to another folder of the workspace; resolves to it
-export function useRenameProject() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationKey: projectsKey,
-    mutationFn: ({ path, to }: { path: string; to: string }) =>
-      call('patch', '/projects/{project}', { path: { project: path }, body: { path: to } }),
-    onSuccess: ({ path: now }, { path }) => {
-      projectRenamed(client, path, now);
-      return client.invalidateQueries({ queryKey: projectsKey });
-    },
   });
 }
 

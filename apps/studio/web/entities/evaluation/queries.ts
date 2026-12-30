@@ -64,6 +64,17 @@ const viewKey = (viewed: Viewed | null, view: ViewRequest) =>
   ['view-of', viewed?.of, viewed?.revision, view] as const;
 
 /**
+ * The model that a key is the evaluation of (null: it is of none). Those of its views are not:
+ * they are by its revision, which is another once its files are.
+ */
+export const evaluatedBy = (queryKey: readonly unknown[]): Subject | null =>
+  queryKey[0] === 'evaluation' ? (queryKey as ReturnType<typeof evaluationKey>)[1] : null;
+
+/** Whether a key is that of a view of files of data, which has no revision. */
+export const isViewOfFiles = (queryKey: readonly unknown[]): boolean =>
+  queryKey[0] === 'view-of' && queryKey[2] === null;
+
+/**
  * A model evaluated (null: none). It comes with the views that are on the
  * screen of the one before it, so that these take no call of their own.
  */
@@ -184,44 +195,3 @@ export const useStopRender = () =>
     mutationFn: (id: string) =>
       call('post', '/renders/{render_id}/stop', { path: { render_id: id } }),
   });
-
-/**
- * A piece of a folder of a project has changed, or its files of data ('data'): the models
- * that may name it are evaluated anew. Those that no screen shows are forgotten, so that
- * none shows its old values first.
- */
-export function renewEvaluations(client: QueryClient, project: string, folder: string): void {
-  const renewed = {
-    queryKey: ['evaluation'],
-    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-      const [, of] = queryKey as ReturnType<typeof evaluationKey>;
-      return of !== null && mayName(of, project, folder);
-    },
-  };
-  client.removeQueries({ ...renewed, type: 'inactive' });
-  void client.invalidateQueries(renewed);
-}
-
-/** Files of data have changed: the views of them are cut anew. */
-export function renewViewsOfData(client: QueryClient): void {
-  void client.invalidateQueries({
-    queryKey: ['view-of'],
-    predicate: ({ queryKey }) => (queryKey as unknown as ReturnType<typeof viewKey>)[2] === null,
-  });
-}
-
-/**
- * Whether a key is that of a run evaluated. Those of its views are not: they are
- * by its revision, which is another once its files are.
- */
-export function isOfRun(queryKey: readonly unknown[], runId: string): boolean {
-  const [kind, of] = queryKey as ReturnType<typeof evaluationKey>;
-  return kind === 'evaluation' && of?.kind === 'run' && of.run_id === runId;
-}
-
-// (a run has all that it is of, and a galaxy of the page its own options)
-function mayName(of: Subject, project: string, folder: string): boolean {
-  if (of.kind === 'run' || of.project !== project) return false;
-  if (folder === 'setups' || folder === 'comparisons') return false;
-  return of.kind === 'setup' || (folder !== 'galaxies' && folder !== 'params');
-}

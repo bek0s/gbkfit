@@ -10,8 +10,6 @@ import {
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
-import { isOfRun } from '@/entities/evaluation/queries';
-import { runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
 import type {
   AnyRun,
@@ -34,7 +32,7 @@ const TRIES = 5;
 
 export const runsQuery = (project: string) =>
   queryOptions({
-    queryKey: runsKey(project),
+    queryKey: ['runs', project] as const,
     queryFn: async ({ signal }): Promise<Runs> => {
       for (let tried = 1; ; tried++) {
         const runs = await call('get', '/runs', { query: { project }, signal });
@@ -55,8 +53,7 @@ export function useRunsOf(project: string, setup: string): AnyRun[] | undefined 
 
 /**
  * A run that changed, or is new: it is so in the list of its project, by whose
- * order it is read again; and, once it has ended, what is made of its best fit
- * is made again (one that went on has another).
+ * order it is read again.
  */
 export function runChanged(client: QueryClient, run: AnyRun): void {
   change(client, run.project, run.order, (runs) =>
@@ -64,7 +61,6 @@ export function runChanged(client: QueryClient, run: AnyRun): void {
       ? runs.map((one) => (one.id === run.id ? run : one))
       : [...runs, run].sort(byNumber),
   );
-  if (!isGoing(run)) void client.invalidateQueries({ predicate: madeOf(run.id) });
 }
 
 /**
@@ -78,16 +74,7 @@ export function runDeleted(
 ): void {
   change(client, project, order, (runs) => runs.filter((one) => one.id !== runId));
   client.removeQueries({ queryKey: ['run', runId] });
-  client.removeQueries({ predicate: madeOf(runId) });
 }
-
-// Whether what was asked for is made of a run (e.g. its model), not read of it
-const madeOf =
-  (runId: string) =>
-  ({ queryKey }: { queryKey: readonly unknown[] }) => {
-    const [kind, ...of] = queryKey;
-    return isOfRun(queryKey, runId) || (kind !== 'run' && of.includes(runId));
-  };
 
 /**
  * A fit has another name, and its runs with it, or is deleted with them
@@ -287,6 +274,15 @@ export function useRunPosterior(run: AnyRun) {
 const byNumber = (a: AnyRun, b: AnyRun) =>
   a.setup === b.setup ? a.number - b.number : a.setup < b.setup ? -1 : 1;
 
+const changesKey = (project: string, setup: string, since: string | null, version: string) =>
+  ['recipe-changes', project, setup, since, version] as const;
+
+/** Whether a key is that of what changed since a run. */
+export function isComparedWith(queryKey: readonly unknown[], runId: string): boolean {
+  const [kind, , , since] = queryKey as ReturnType<typeof changesKey>;
+  return kind === 'recipe-changes' && since === runId;
+}
+
 /**
  * What changed in the recipe of a fit, as it is saved, since a run (null: of
  * none), as it ran or is to run; asked for again with another version of
@@ -299,7 +295,7 @@ export function useRecipeChanges(
   version: string,
 ) {
   return useQuery({
-    queryKey: ['recipe-changes', project, setup, since, version],
+    queryKey: changesKey(project, setup, since, version),
     // (one that cannot be read cannot be compared)
     retry: false,
     queryFn:

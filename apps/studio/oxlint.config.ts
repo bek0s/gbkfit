@@ -21,6 +21,7 @@ const FOLDERS = {
     'run',
     'fit',
     'comparison',
+    'renewal',
   ],
   features: [
     'viewers',

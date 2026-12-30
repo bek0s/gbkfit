@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useMemo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { placeNow, startPlace } from '@/entities/project/place';
+import { startRenewal } from '@/entities/renewal/renew';
 import { takeToken } from '@/shared/api/client';
 import { App } from './App';
 import { loadPreferences } from '@/shared/api/preferences';
@@ -29,6 +30,8 @@ const client = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 });
+
+startRenewal(client);
 
 // (Mantine, in the theme chosen, drawn again as another is)
 function Themed({ children }: { children: ReactNode }) {
