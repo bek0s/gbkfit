@@ -10,6 +10,7 @@ from typing import Any, Literal, Self, cast
 import numpy as np
 
 from gbkfit.grid import GridData, SpectraData
+from gbkfit.io import Beam
 from gbkfit.objective import Objective, ObjectiveEvaluation
 from gbkfit.observation import (
     ObservationGroup,
@@ -344,39 +345,35 @@ def items_of(
         kind = cast(ArrayKind, output.kind)
         unit = None if kind == 'wresidual' \
             else observation.model_unit(name)[0]
-        if record is not None and record.unit is None:
-            record = record._replace(unit=unit)
         values = np.asarray(values, dtype=np.float32)
+        if record is not None:
+            # With the same array, so that the values are kept once
+            record = record._replace(
+                data=values,
+                unit=unit if record.unit is None else record.unit,
+                beam=_beam_of(observation, name))
         items.setdefault(name, {})[kind] = Cube(
             values,
             '' if kind == 'wresidual'
             else None if unit is None else format_unit(unit),
             axis if values.ndim == (2 if has_regions else 3) else None,
             'sigma' if kind == 'error' else None,
-            # With the same array, so that the values are kept once
-            None if record is None else record._replace(data=values),
-            _beam_cards(observation, name), has_regions)
+            record, has_regions)
     return items
 
 
-def _beam_cards(observation: Any, item: str) -> dict[str, float]:
+def _beam_of(observation: Any, item: str) -> Beam | None:
     """
-    Return the FITS cards of the beam of an item. The beam is that of
-    the unit of the item (e.g. Jy/beam), or else the PSF. There are no
-    cards if the observation has no beam that three cards can describe.
+    Return the beam of an item: that of its unit (e.g. Jy/beam), or else
+    the PSF, if it is a beam. None if the observation has none.
     """
     if field_of(observation) is None:
-        return {}
+        return None
     _, beam = observation.model_unit(item)
-    if beam is None:
-        psf = observation.instrument().psf()
-        beam = None if psf is None else psf.exact_beam()
-    # A beam that changes with the channel cannot be given in cards
-    if beam is None or any(np.ndim(value) for value in beam):
-        return {}
-    return dict(
-        BMAJ=float(beam.bmaj) / 3600, BMIN=float(beam.bmin) / 3600,
-        BPA=float(beam.bpa))
+    if beam is not None:
+        return beam
+    psf = observation.instrument().psf()
+    return None if psf is None else psf.exact_beam()
 
 
 def statistics_of(

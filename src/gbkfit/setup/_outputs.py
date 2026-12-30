@@ -84,13 +84,14 @@ def data_outputs(
         name = group.observation_label(i)
         for key in observation.keys():
             item = dataset[key]
-            unit = item.unit()
+            unit, beam = item.unit(), item.beam()
             outputs.append(_observation_output(
-                name, 'data', key, observation.output(item.data(), unit)))
+                name, 'data', key,
+                observation.output(item.data(), unit, beam)))
             if item.error() is not None:
                 outputs.append(_observation_output(
                     name, 'error', key,
-                    observation.output(item.error(), unit)))
+                    observation.output(item.error(), unit, beam)))
         weights = _weights(dataset)
         images = observation.images(
             driver, {key: dataset[key].data() for key in observation.keys()},
@@ -345,14 +346,15 @@ def _model_outputs(
         observation = group.observations()[i]
         name = group.observation_label(i)
         for key, item in model.items():
-            model_unit = observation.model_unit(key)[0]
+            outputs.append(_observation_output(
+                name, 'model', key,
+                observation.output(item.data, *observation.model_unit(key))))
             outputs += [
                 _observation_output(
-                    name, kind, key, observation.output(array, unit))
-                for kind, array, unit in (
-                    ('model', item.data, model_unit),
-                    ('model_mask', item.mask, None),
-                    ('model_weight', item.weights, None))
+                    name, kind, key, observation.output(array))
+                for kind, array in (
+                    ('model_mask', item.mask),
+                    ('model_weight', item.weights))
                 if array is not None]
         outputs += _images(
             observation, datasets[i], group_plan.observation_drivers()[i],
@@ -400,7 +402,7 @@ def _residual_outputs(
             outputs += [
                 _observation_output(
                     name, 'residual', key,
-                    observation.output(residual, data.unit())),
+                    observation.output(residual, data.unit(), data.beam())),
                 _observation_output(
                     name, 'wresidual', key,
                     observation.output(residual / noise))]

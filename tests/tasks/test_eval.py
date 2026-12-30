@@ -343,6 +343,27 @@ def test_outputs_have_the_world_coordinates_of_the_model(tmp_path):
     np.testing.assert_allclose(coords.rota, 30, atol=1e-9)
 
 
+def test_outputs_have_the_beam_of_the_data(tmp_path):
+    # Of a unit per beam, which means nothing without it: the data, the
+    # model and the residuals, but not what has no unit
+    config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
+    [observation] = config['observations']
+    spectral = observation['spectral']
+    size = (spectral['size'], *observation['size'][::-1])
+    grid = data_grid(observation)
+    beam = dict(BMAJ=3 / 3600, BMIN=2 / 3600, BPA=30.0)
+    fits.writeto(
+        tmp_path / 'data.fits', np.ones(size, np.float32),
+        fits.Header(dict(BUNIT='Jy/beam') | beam))
+    pair(config, grid | dict(data=str(tmp_path / 'data.fits'), error=0.1))
+    run = run_eval('objective', config, tmp_path / 'objective')
+    for kind in ('data', 'error', 'model', 'residual'):
+        header = run.read(run.product(kind)).header
+        assert header['BUNIT'] == 'Jy beam-1'
+        assert {key: header[key] for key in beam} == pytest.approx(beam)
+    assert 'BMAJ' not in run.read(run.product('wresidual')).header
+
+
 def test_region_spectra_outputs_and_residuals(tmp_path):
     # Spectra in apertures are written with the regions along x and the
     # velocity along y. As data plus 1, with errors of 2, every residual

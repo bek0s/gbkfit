@@ -145,9 +145,6 @@ class Cube:
         The output of the library that has these values, for a FITS file
         (see gbkfit.outputs.write_fits). None if the values cannot be
         written as a file.
-    cards : Mapping
-        The cards of the beam for the header of this file. Empty if
-        there is no beam.
     has_regions : bool
         Whether the last axis of the array counts regions of the sky,
         and not pixels. The array then has the spectra of the regions
@@ -160,7 +157,6 @@ class Cube:
     spectral_axis: SpectralAxis | None = None
     error_kind: ErrorKind | None = None
     record: Any = None
-    cards: Mapping[str, float] = dataclasses.field(default_factory=dict)
     has_regions: bool = False
     measures: Measures = dataclasses.field(default_factory=Measures)
 

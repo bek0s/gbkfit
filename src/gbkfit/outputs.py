@@ -943,9 +943,9 @@ def write_fits(
 ) -> None:
     """
     Write a value of a product to a FITS file, as a run writes it: data
-    on a grid or spectra of regions with their world coordinates and
-    their unit (see write_data and write_spectra), or an array, in the
-    unit given (see write_image).
+    on a grid or spectra of regions with their world coordinates, their
+    unit and their beam (see write_data and write_spectra), or an array,
+    in the unit given (see write_image).
 
     Parameters
     ----------
@@ -975,12 +975,13 @@ def write_fits(
     if isinstance(value, GridData):
         write_data(
             filename, value.data, value.coords, value.spectral_axis,
-            unit=value.unit, cards=cards, checksum=checksum,
-            overwrite=overwrite)
+            unit=value.unit, beam=value.beam, cards=cards,
+            checksum=checksum, overwrite=overwrite)
     elif isinstance(value, SpectraData):
         write_spectra(
             filename, value.data, value.coords, unit=value.unit,
-            cards=cards, checksum=checksum, overwrite=overwrite)
+            beam=value.beam, cards=cards, checksum=checksum,
+            overwrite=overwrite)
     elif isinstance(value, np.ndarray):
         write_image(
             filename, value, unit=unit, cards=cards, checksum=checksum,

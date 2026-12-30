@@ -19,7 +19,8 @@ from astropy.table import Table
 import gbkfit
 from gbkfit import outputs
 from gbkfit.grid import Coords, GridData
-from gbkfit.io import read_data
+from gbkfit.io import (
+    Beam, header_beam, read_arrays, read_data, read_header)
 
 
 COORDS = Coords((2.0, 3.0), (11.5, 9.5), (150.0, 2.0), 30.0)
@@ -83,6 +84,29 @@ def test_values_are_written_as_fits_as_a_run_writes_them(tmp_path):
         outputs.write_fits(
             filename, GridData(np.ones((2, 2)), COORDS, None, None),
             unit=u.Jy, overwrite=True)
+
+
+def test_files_have_the_beam_of_their_values(tmp_path):
+    # In the header, or, of a beam for each channel, as CASA has them:
+    # in a table, which data without channels have no place for
+    def written(data, spectral_axis, beam):
+        filename = str(tmp_path / 'file.fits')
+        n = data.ndim
+        coords = Coords(
+            (2.0, 2.0, 10.0)[:n], (3.0, 3.0, 0.0)[:n],
+            (150.0, 2.0, 100.0)[:n], 0.0)
+        outputs.write_fits(filename, GridData(
+            data, coords, spectral_axis, u.Jy / u.beam, beam), overwrite=True)
+        return filename, header_beam(read_header(filename), filename)
+    one = Beam(6.0, 4.5, 30.0)
+    filename, beam = written(np.ones((5, 6)), None, one)
+    np.testing.assert_allclose(beam[:3], one[:3])
+    assert fits.getheader(filename)['BMAJ'] == pytest.approx(6 / 3600)
+    channels = Beam(*np.array([[6, 5, 4], [3, 3, 2], [10, 20, 30.0]]))
+    filename, beam = written(np.ones((3, 5, 6)), 2, channels)
+    np.testing.assert_allclose(beam[:3], channels[:3])
+    assert read_arrays(filename).beam.bmaj.tolist() == [6, 5, 4]
+    assert written(np.ones((5, 6)), None, channels)[1] is None
 
 
 def test_a_product_of_the_same_path_is_replaced():

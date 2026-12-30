@@ -83,7 +83,7 @@ def evaluate_setup(
         items = items_of(seen, {
             item: Output(
                 item, 'model', seen.output(
-                    values.data, seen.model_unit(item)[0]), dict(item=item))
+                    values.data, *seen.model_unit(item)), dict(item=item))
             for item, values in part_model(
                 loaded.plan, observation_index, chosen,
                 evaluation.values).items()})

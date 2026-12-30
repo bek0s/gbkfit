@@ -829,7 +829,8 @@ class Observation(TypedSerializable, abc.ABC):
     def output(
             self,
             data: np.ndarray,
-            unit: astropy.units.UnitBase | None = None
+            unit: astropy.units.UnitBase | None = None,
+            beam: Beam | None = None
     ) -> GridData | SpectraData | Table | np.ndarray:
         """
         Return an array of the form of its data as an output (e.g. on
@@ -842,6 +843,9 @@ class Observation(TypedSerializable, abc.ABC):
         unit : astropy.units.UnitBase, optional
             The unit of its values, if known (e.g. that of the data, and
             of the model, which is in it), which the output takes.
+        beam : Beam, optional
+            The beam of its values, if known (see model_unit), which an
+            output on the sky takes.
 
         Returns
         -------

@@ -1115,18 +1115,18 @@ class ObservationSky(Observation, abc.ABC):
     def output(
             self,
             data: np.ndarray,
-            unit: astropy.units.UnitBase | None = None
+            unit: astropy.units.UnitBase | None = None,
+            beam: Beam | None = None
     ) -> GridData | SpectraData | np.ndarray:
         """
         Return an array of the form of its data as an output
-        (see _output), with the unit, if given and the output takes it
-        (GridData, SpectraData).
+        (see _output), with the unit and the beam, if given and the
+        output takes them (GridData, SpectraData).
         """
         output = self._output(data)
-        if unit is None or not isinstance(
-                output, (GridData, SpectraData)):
+        if not isinstance(output, (GridData, SpectraData)):
             return output
-        return output._replace(unit=unit)
+        return output._replace(unit=unit, beam=beam)
 
     def _output(
             self, data: np.ndarray

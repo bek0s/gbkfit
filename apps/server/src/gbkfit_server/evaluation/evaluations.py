@@ -255,8 +255,7 @@ def _fits_of(cube: Cube, kind: ArrayKind, title: str) -> bytes:
         filename = os.path.join(directory, 'cube.fits')
         gbkfit.outputs.write_fits(
             filename, cube.record,
-            cards=dict(cube.cards)
-            | gbkfit.outputs.provenance_cards('view', kind)
+            cards=gbkfit.outputs.provenance_cards('view', kind)
             | dict(GBKFOF=title))
         with open(filename, 'rb') as file:
             return file.read()

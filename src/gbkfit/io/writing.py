@@ -16,6 +16,7 @@ import numpy as np
 import gbkfit.units
 from gbkfit.config import InputError
 from gbkfit.grid import Coords
+from .beams import Beam, beam_keywords, beams_hdu
 from .formats import write_image
 from .headers import parse_wcs, with_shape
 from .spectral import specsys, velocity_axis_keywords
@@ -43,6 +44,7 @@ def write_data(
         spectral_axis: int | None = None,
         *,
         unit: gbkfit.units.AnyUnit | None = None,
+        beam: Beam | None = None,
         cards: Mapping[str, Any] | None = None,
         checksum: bool = False,
         overwrite: bool = False
@@ -68,6 +70,10 @@ def write_data(
         Their world coordinates.
     spectral_axis : int, optional
         The index of their spectral axis (FITS order, from 0), if any.
+    beam : Beam, optional
+        Their beam, if known: its keywords (see beam_keywords), or, of a
+        beam for each channel, the table of them of CASA (BEAMS). Data
+        without a spectral axis have no place for the latter.
     unit, cards, checksum, overwrite : optional
         As write_image.
 
@@ -76,9 +82,11 @@ def write_data(
     ValueError
         For data of another layout.
     """
+    header = _header_from_coords(coords, data.ndim, spectral_axis)
     write_image(
-        filename, data, _header_from_coords(coords, data.ndim, spectral_axis),
-        unit=unit, cards=cards, checksum=checksum, overwrite=overwrite)
+        filename, data, header, unit=unit, cards=cards,
+        tables=_add_beam(header, beam, spectral_axis is not None),
+        checksum=checksum, overwrite=overwrite)
 
 
 def write_spectra(
@@ -87,6 +95,7 @@ def write_spectra(
         coords: Coords,
         *,
         unit: gbkfit.units.AnyUnit | None = None,
+        beam: Beam | None = None,
         cards: Mapping[str, Any] | None = None,
         checksum: bool = False,
         overwrite: bool = False
@@ -105,12 +114,16 @@ def write_spectra(
         The spectra, of shape (nchannels, nregions).
     coords : Coords
         The world coordinates of their spectral axis (of one axis).
+    beam : Beam, optional
+        Their beam, if known (see write_data).
     unit, cards, checksum, overwrite : optional
         As write_image.
     """
+    header = _spectra_header_from_coords(coords)
     write_image(
-        filename, data, _spectra_header_from_coords(coords), unit=unit,
-        cards=cards, checksum=checksum, overwrite=overwrite)
+        filename, data, header, unit=unit, cards=cards,
+        tables=_add_beam(header, beam, True), checksum=checksum,
+        overwrite=overwrite)
 
 
 def spectra_header(
@@ -211,6 +224,25 @@ def _spectra_header_from_coords(coords: Coords) -> astropy.io.fits.Header:
         astropy.io.fits.Header(
             {**_REGIONS_AXIS, **velocity_axis_keywords(coords, 2, 0)}),
         coords)
+
+
+def _add_beam(
+        header: astropy.io.fits.Header, beam: Beam | None, channels: bool
+) -> list[astropy.io.fits.BinTableHDU]:
+    """
+    Add the beam of data, if any, to their header, and return the tables
+    to write after them: of a beam for each channel, the one of those of
+    data with channels (see write_data).
+    """
+    if beam is None:
+        return []
+    if np.ndim(beam.bmaj) == 0:
+        header.update(beam_keywords(beam))
+        return []
+    if not channels:
+        return []
+    header['CASAMBM'] = (True, 'the beams of the channels are in BEAMS')
+    return [beams_hdu(beam)]
 
 
 def _with_frame(

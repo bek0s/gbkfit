@@ -6,7 +6,7 @@ see writing, for the headers of the world coordinates of the model).
 """
 
 import contextlib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 import astropy.io.fits
@@ -112,6 +112,7 @@ def write_image(
         *,
         unit: gbkfit.units.AnyUnit | None = None,
         cards: Mapping[str, Any] | None = None,
+        tables: Sequence[astropy.io.fits.BinTableHDU] = (),
         checksum: bool = False,
         overwrite: bool = False
 ) -> None:
@@ -132,6 +133,8 @@ def write_image(
         (see gbkfit.units.format_unit).
     cards : Mapping, optional
         Further header cards, by keyword (e.g. provenance).
+    tables : Sequence of BinTableHDU, optional
+        Tables to write after it (e.g. of the beams of its channels).
     checksum : bool, optional
         Whether to add the checksums of FITS (CHECKSUM and DATASUM; the
         file then has the time it was written, and differs each time).
@@ -143,9 +146,11 @@ def write_image(
     if unit is not None:
         header['BUNIT'] = gbkfit.units.format_unit(unit)
     header.update(cards or {})
-    astropy.io.fits.writeto(
-        filename, data, header,
-        output_verify='exception', overwrite=overwrite, checksum=checksum)
+    astropy.io.fits.HDUList(
+        [astropy.io.fits.PrimaryHDU(data, header), *tables]
+    ).writeto(
+        filename, output_verify='exception', overwrite=overwrite,
+        checksum=checksum)
 
 
 def _image_hdu(

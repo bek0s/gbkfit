@@ -17,6 +17,7 @@ from gbkfit.cosmology import DistanceMpc
 from gbkfit.dataset import Data, Dataset, DatasetProfile, check_profile_radii
 from gbkfit.driver import Driver
 from gbkfit.grid import make_grid
+from gbkfit.io import Beam
 from gbkfit.model import (
     DataUnit, Extras, GalaxyFunctions, Reference, SceneState)
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
@@ -374,12 +375,13 @@ class ObservationProfile(Observation):
     def output(
             self,
             data: np.ndarray,
-            unit: u.UnitBase | None = None
+            unit: u.UnitBase | None = None,
+            beam: Beam | None = None
     ) -> Table:
         """
         Return an array of the form of its data as an output: a table of
         its radii ('radius') and the values ('value', in the unit, if
-        given).
+        given); they have no beam.
         """
         values = np.asarray(data)
         return Table(dict(

@@ -24,6 +24,7 @@ from .orientation import Orientation
 __all__ = [
     'Beam',
     'beam_area',
+    'beam_keywords',
     'casa_beam_table',
     'header_beam'
 ]
@@ -82,6 +83,42 @@ def beam_area(
         The solid angle.
     """
     return np.pi / (4 * np.log(2)) * np.multiply(bmaj, bmin)
+
+
+def beam_keywords(beam: Beam) -> dict[str, float]:
+    """
+    Return the header keywords of a beam (BMAJ, BMIN, BPA), in degrees.
+
+    Parameters
+    ----------
+    beam : Beam
+        The beam, one for all the values.
+
+    Returns
+    -------
+    dict
+        The keywords.
+    """
+    return dict(
+        BMAJ=float(beam.bmaj) / 3600, BMIN=float(beam.bmin) / 3600,
+        BPA=float(beam.bpa))
+
+
+def beams_hdu(beam: Beam) -> astropy.io.fits.BinTableHDU:
+    """
+    Return the table BEAMS of the beams of the channels of a cube, in
+    their order, as CASA writes it (see casa_beam_table).
+    """
+    nchannels = len(beam.bmaj)
+    column = astropy.io.fits.Column
+    return astropy.io.fits.BinTableHDU.from_columns(
+        [
+            column('BMAJ', 'E', 'arcsec', array=beam.bmaj),
+            column('BMIN', 'E', 'arcsec', array=beam.bmin),
+            column('BPA', 'E', 'deg', array=beam.bpa),
+            column('CHAN', 'J', array=np.arange(nchannels)),
+            column('POL', 'J', array=np.zeros(nchannels, int))],
+        astropy.io.fits.Header(dict(NCHAN=nchannels, NPOL=1)), name='BEAMS')
 
 
 def header_beam(

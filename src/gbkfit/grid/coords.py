@@ -7,7 +7,7 @@ velocity (see spatial and spectral for each kind of axis).
 
 import numbers
 from collections.abc import Sequence
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import astropy.units
 import numpy as np
@@ -17,6 +17,9 @@ from gbkfit.config import InputError
 from .spectral import (
     DopplerConvention, Medium, RestFrame, SpectralAxis, VelocityConvention,
     light_speed_problem, make_convention, make_frame, make_medium, make_rest)
+
+if TYPE_CHECKING:
+    from gbkfit.io import Beam
 
 
 __all__ = [
@@ -240,11 +243,14 @@ class GridData(NamedTuple):
         The index of its spectral axis (FITS order), if any.
     unit : AnyUnit or None
         The unit of its values, if known.
+    beam : Beam or None
+        The beam of its values, if known (e.g. of a unit per beam).
     """
     data: np.ndarray
     coords: Coords
     spectral_axis: int | None
     unit: gbkfit.units.AnyUnit | None = None
+    beam: Beam | None = None
 
 
 class SpectraData(NamedTuple):
@@ -260,10 +266,13 @@ class SpectraData(NamedTuple):
         The world coordinates of the spectral axis (one axis).
     unit : AnyUnit or None
         The unit of the spectra, if known.
+    beam : Beam or None
+        The beam of the spectra, if known (e.g. of a unit per beam).
     """
     data: np.ndarray
     coords: Coords
     unit: gbkfit.units.AnyUnit | None = None
+    beam: Beam | None = None
 
 
 def per_axis[T](
