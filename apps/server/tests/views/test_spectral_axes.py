@@ -1,6 +1,6 @@
 """
-A line of a known flux, velocity and dispersion, seen through cubes
-whose spectral axes are written in different ways.
+A line with a known flux, velocity and dispersion, in cubes whose
+spectral axes are written in different ways.
 """
 
 import astropy.units as u
@@ -14,11 +14,11 @@ LIGHT = 299792.458
 HI = 1420405751.768
 H_ALPHA = 6564.61e-10
 
-# The velocities of the channels (km/s); the line is off their middle,
-# where it would stay if they were turned around
+# The velocities of the channels (km/s). The line is not in the middle,
+# because a line in the middle would hide a reversed axis.
 VELOCITIES = np.arange(-40.0, 71.0)
 
-# Ways to write the same channels, from the first to the last
+# Different ways to write the same channels, from the first to the last
 AXES = dict(
     radio=dict(
         CTYPE3='VRAD', CRVAL3=-40e3, CDELT3=1e3, CUNIT3='m/s', RESTFRQ=HI),
@@ -35,8 +35,8 @@ AXES = dict(
 
 def line_at(velocity):
     """
-    The line in the channels: a Gaussian of flux 1, of the dispersion 8,
-    at a velocity (km/s).
+    Return the spectrum of the line at a velocity (km/s): a Gaussian
+    with a flux of 1 and a dispersion of 8 km/s.
     """
     distance = (VELOCITIES - velocity) / 8
     return np.exp(-0.5 * distance ** 2) / (8 * np.sqrt(2 * np.pi))
@@ -44,15 +44,18 @@ def line_at(velocity):
 
 @pytest.fixture(params=AXES)
 def axis(request):
-    """The cards of the axis of the channels, the first at pixel 1."""
+    """
+    The cards of the spectral axis, with the reference in the first
+    pixel.
+    """
     return dict(CRPIX3=1.0) | AXES[request.param]
 
 
 @pytest.fixture(params=['forwards', 'backwards'])
 def line_cube(request, root, axis):
     """
-    A cube of 5 x 3 pixels of the line: of the flux 1 + x, at 20 + y
-    km/s, so that no side is taken for another.
+    A cube of the line with 5 x 3 pixels. The flux is 1 + x and the
+    velocity is 20 + y km/s, so that no two axes can be confused.
     """
     values = np.stack([
         np.outer(line_at(20 + y), 1 + np.arange(5)) for y in range(3)],

@@ -1,4 +1,4 @@
-"""The cubes kept for their views."""
+"""The cubes that are kept in memory for views."""
 
 import asyncio
 
@@ -14,12 +14,14 @@ from waiting import until
 
 
 async def stays():
-    """The client does not go away."""
+    """Wait forever, like a client that does not go away."""
     await asyncio.Event().wait()
 
 
 class Maker:
-    """What makes the cubes of a store, of 4 bytes, and counts them."""
+    """
+    Makes cubes of 4 bytes for a store, and records which were made.
+    """
 
     def __init__(self, store, files=lambda: NO_FILES):
         self._store = store
@@ -36,8 +38,8 @@ class Maker:
 
 def test_the_cubes_kept_are_those_last_used():
     async def main():
-        # Room for two: a third takes the place of the one not used for
-        # longest; those larger than the room are kept alone
+        # Two cubes fit. A third replaces the one that was used longest
+        # ago. A cube that is larger than the store is kept alone.
         store = CubeStore(8)
         get = Maker(store)
         first = await get('a')
@@ -50,7 +52,7 @@ def test_the_cubes_kept_are_those_last_used():
         assert get.made == ['a', 'b', 'c', 'b']
         large = await get('large', 10)
         assert await get('large') is large
-        # Those not used for a while are released
+        # Cubes that were not used for some time are released
         store.release(60)
         assert await get('large') is large
         store.release(0)
@@ -64,7 +66,8 @@ def test_a_model_whose_values_change_leaves_few_cubes():
         await get('other', model='halo')
         for value in range(9):
             await get(f'disk {value}', model='disk')
-        # The last ones are there, and those of others too
+        # The last cubes of the disk are kept, and so is the cube of the
+        # other model
         made = list(get.made)
         for value in range(5, 9):
             await get(f'disk {value}', model='disk')
@@ -87,12 +90,13 @@ def test_what_is_measured_takes_room_with_the_cubes():
                 return np.zeros(4, bool)
             return cubes.items['array']['data'].measures.get(what, work)
         old, new = await get('old'), await get('new')
-        # Measured once, as long as there is room
+        # The measurement is made once and then kept if there is space
         measure(old, 'mask')
         await get('new')
         measure(old, 'mask')
         assert measured == ['mask']
-        # Of those used longest ago, it goes first, then they do
+        # If space is short, the measurements of the cube used longest
+        # ago are deleted first, and then the cube itself
         measure(new, 'mask 1')
         await get('new')
         assert get.made == ['old', 'new']
@@ -145,19 +149,23 @@ def test_cubes_asked_for_at_once_are_made_once():
             return Cubes('a', {})
 
         def client():
-            """A client that asks, and what makes it go away."""
+            """
+            Return an event that makes a client go away, and the request
+            of the client.
+            """
             goes = asyncio.Event()
             return goes, asyncio.create_task(store.get('a', make, goes.wait))
         (goes, first), (_, second) = client(), client()
         await until(lambda: made)
-        # One goes: the other still gets them
+        # The first client goes away. The second still gets the cubes.
         goes.set()
         with pytest.raises(Cancelled):
             await first
         ready.set()
         assert (await second).of == 'a'
         assert (made, left) == ([1], [False])
-        # The last goes: it is told to what makes them
+        # Both clients go away. Then the function that makes the cubes
+        # is told so.
         store.release(0)
         ready.clear()
         (one, first), (other, second) = client(), client()

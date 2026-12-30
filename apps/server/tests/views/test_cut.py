@@ -1,4 +1,4 @@
-"""Views cut from cubes, and what is said of them."""
+"""Views that are cut from cubes, and the facts that come with them."""
 
 import numpy as np
 import pytest
@@ -15,18 +15,21 @@ from gbkfit_server.views.requests import AnyView
 # 9 channels of 10 km/s
 VELOCITIES = 10.0 * np.arange(9)
 
-# A line in 3 of them, over the noise
+# A line in three channels, brighter than the noise
 LINE = np.zeros(9)
 LINE[3:6] = 20
 
 
 def noise(seed=1):
-    """A cube of 6 x 5 pixels of noise of 1."""
+    """Return a cube of 6 x 5 pixels with noise of 1."""
     return np.random.default_rng(seed).normal(0, 1, (9, 5, 6))
 
 
 def cubes_of(*, of='tried', lines=(), **kinds):
-    """The cubes of an item 'spectra' of values of some kinds, in Jy."""
+    """
+    Return the cubes of an item 'spectra', in Jy. `kinds` has the values
+    of each kind.
+    """
     axis = velocity_axis(VELOCITIES)
     return Cubes(of, {'spectra': {
         kind: Cube(
@@ -35,7 +38,7 @@ def cubes_of(*, of='tried', lines=(), **kinds):
 
 
 def seen(cubes, masking=None, **view):
-    """A view of cubes, and its arrays."""
+    """Return a view of cubes, and its arrays."""
     return cut(cubes, TypeAdapter(AnyView).validate_python(view), masking)
 
 
@@ -110,8 +113,8 @@ def test_the_sum_of_errors_is_the_error_of_the_sum(data):
 
 
 def test_the_profiles_are_over_the_signal_of_the_data(data):
-    # Those of the model are over the same pixels, also in a channel
-    # that the data do not have
+    # The model is summed over the same pixels as the data, also in a
+    # channel that has no data
     data[8] = np.nan
     model = np.ones((9, 5, 6))
     view, _ = seen(
@@ -123,7 +126,7 @@ def test_the_profiles_are_over_the_signal_of_the_data(data):
     np.testing.assert_allclose(of_data.values[:8], data[:8, 0].sum(axis=1))
     assert of_model.values == (6,) * 9
     np.testing.assert_allclose(of_error.values, np.sqrt(6))
-    # Without data, over that of the model itself
+    # Without data the sum is over the signal of the model itself
     model[:, 3:] = 0
     model[0, 3:] = -1e-6
     view, _ = seen(cubes_of(model=model), view='profiles', kinds=['model'])
@@ -140,7 +143,9 @@ def test_moments_say_what_mask_they_are_of(data):
         ('moment0', 'Jy km s-1'), ('moment1', 'km s-1')]
     np.testing.assert_allclose(arrays['data/moment1'][0], 40, atol=2)
     assert np.isnan(arrays['data/moment0'][1:]).all()
-    # With their errors, of all the voxels, and of data without noise
+    # The errors can give the noise. With a threshold of 0 all voxels
+    # count. Without negative values the noise cannot be measured, and
+    # all voxels with data count.
     errors = np.ones((9, 5, 6))
     view, _ = seen(cubes_of(data=data, error=errors), **moments)
     assert (view.mask, view.noise) == ('signal', 'given')
@@ -159,7 +164,8 @@ def test_the_moments_of_a_model_are_where_the_data_have_signal(data):
     assert (view.mask, view.noise) == ('signal', 'measured')
     np.testing.assert_allclose(arrays['model/moment0'][0], 600)
     assert np.isnan(arrays['model/moment0'][1:]).all()
-    # Alone, everywhere; but also as in the data of another
+    # Without data the model is measured everywhere. It can also be
+    # measured where the data of another model have signal.
     part = cubes_of(of='a part', model=model / 2)
     view, arrays = seen(part, **moments)
     assert (view.mask, view.noise) == ('none', None)
@@ -168,7 +174,7 @@ def test_the_moments_of_a_model_are_where_the_data_have_signal(data):
     assert view.mask == 'signal'
     np.testing.assert_allclose(arrays['model/moment0'][0], 300)
     assert np.isnan(arrays['model/moment0'][1:]).all()
-    # Which must have the same voxels
+    # The two must have the same voxels
     small = cubes_of(of='small', data=data[:, :4])
     view, _ = seen(part, small, **moments)
     assert view.view == 'refused'
@@ -193,7 +199,8 @@ def test_moments_need_velocities(data):
 
 def test_what_is_measured_of_data_serves_other_models_of_them(
         data, monkeypatch):
-    # Each of these is an evaluation of a model of the same data
+    # The two sets of cubes are evaluations of different models with the
+    # same data
     grown = []
     measure = gbkfit_server.views.cut.grown_signal
 

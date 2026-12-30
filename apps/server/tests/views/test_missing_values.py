@@ -1,4 +1,4 @@
-"""Values that data do not have: none is shown for them, and not 0."""
+"""Voxels without data give no value in a view, and never 0."""
 
 import numpy as np
 
@@ -12,8 +12,8 @@ AXIS = dict(
 
 def write_ones(root, name, *missing):
     """
-    Write a cube of 3 x 5 pixels and 7 channels of ones, but for the
-    voxels that are missing.
+    Write a cube of ones with 3 x 5 pixels and 7 channels, in which some
+    voxels have no value.
     """
     values = np.ones((7, 5, 3))
     for where in missing:
@@ -48,7 +48,8 @@ def test_a_channel_without_values_has_no_sum(pictures, root):
 
 def test_a_channel_without_values_adds_nothing_to_the_moments(
         pictures, root):
-    # The middle one, so that the mean velocity stays
+    # The middle channel has no values, so the mean velocity does not
+    # change
     cube = write_ones(root, 'channel.fits', CHANNEL)
     dataset = dict(type='pixel_spectra', data=cube)
     for maps in (pictures.moments(cube), pictures.dataset_moments(dataset)):
@@ -66,7 +67,8 @@ def test_a_channel_without_values_has_no_profile(pictures, root):
 
 
 def test_data_without_signal_have_no_profile(pictures, root):
-    # Of 1 with errors of 1: no pixel to sum over, which is not 0
+    # The data are 1 with errors of 1, so no pixel has signal. The sum
+    # is then unknown, not 0.
     for sums in pictures.profiles(dict(
             type='pixel_spectra', error=1.0,
             data=write_ones(root, 'faint.fits'))):
@@ -74,7 +76,8 @@ def test_data_without_signal_have_no_profile(pictures, root):
 
 
 def test_a_masked_pixel_of_a_dataset_is_blank(pictures, root):
-    # Masked by a file of its own, the values of the data all there
+    # The mask is a file of its own, and the data have a value in every
+    # pixel
     data = write_cube(root, 'image.fits', np.ones((1, 5, 3)))
     mask = np.ones((1, 5, 3))
     mask[0, 4, 2] = 0
