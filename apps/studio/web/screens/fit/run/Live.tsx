@@ -1,5 +1,4 @@
-// A run of a fit as it runs, as a view of its board: the best chi-square
-// (or cost) so far against the models evaluated.
+// The progress of a run while it runs, as a view of its board
 import { useState } from 'react';
 import { meritOf } from '@/entities/run/progress';
 import { BoardBody } from '@/features/board/BoardBody';
@@ -11,7 +10,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import styles from './Live.module.css';
 
-// The best chi-square so far against the models evaluated
+// The best χ² so far, or cost, against the number of evaluated models
 export function ProgressView({
   reports,
   isQueued,
@@ -20,7 +19,7 @@ export function ProgressView({
   isQueued: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  // (its models: those of the refits of a bootstrap are of other data)
+  // The refits of a bootstrap are left out, as they fit other data
   const points = reports.filter((r) => r.stage !== 'bootstrap' && r.best_chi2 !== null);
   const merit = meritOf(reports);
   if (points.length < 2)

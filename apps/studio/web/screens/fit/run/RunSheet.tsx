@@ -1,8 +1,9 @@
-// The sheet of a run of a fit: its values (see RunValues; while it runs,
-// those of the best model so far), and its statistics (see RunStatistics);
-// and at its foot, how it ended, or what it is doing, with what stops it
-// while it runs, resumes one that stopped, or takes its settings to a new
-// run (at its best values, if it has any). Nothing of a run can be changed.
+// The sheet of a run of a fit. It has the values (see RunValues), which are those of the best model
+// so far while the fit runs, and the statistics (see RunStatistics).
+//
+// The foot says how the run ended or what it is doing. Its buttons stop a run, resume one that was
+// stopped, or take its settings to a new run, with its best values if it has any. Nothing in a run
+// can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useEvaluation } from '@/entities/evaluation/queries';
@@ -29,16 +30,15 @@ import { FitFoot } from '../FitFoot';
 import { RunStatistics } from './RunStatistics';
 import { RunValues } from './RunValues';
 
-// What a run gave of its parameters: their values, also by what makes them,
-// and the scales of the mass of its galaxies
+// The parameters of a run: their values, the same values grouped by the part of the model that they
+// belong to, and the scales of the mass of its galaxies
 export interface RunResult {
   values: ResultValue[];
   groups: Group<ResultValue>[];
   masses: MassValues[];
 }
 
-// What a run gave: of its best fit or, without a result, of its best model
-// so far
+// The parameters of a run at its best fit, or, if it has no result, at its best model so far
 export function useRunResult(run: FitRun | null): RunResult {
   const defs = useDefs();
   const recipe = run?.recipe ?? null;
@@ -61,13 +61,12 @@ export function useRunResult(run: FitRun | null): RunResult {
   return { values, groups, masses };
 }
 
-// The values of a run, as the rows of a table: those of the parameters,
-// and the scales of its mass
+// The values of a run as the rows of a table: those of its parameters and the scales of its mass
 export function tabled({ values, masses }: RunResult): TabledValue[] {
   return [...values, ...masses.flatMap(massValuesOf)];
 }
 
-// (onUse: takes what a recipe of the run has to a new run)
+// Takes the settings of a recipe to a new run
 type OnUse = (recipe: Options) => void;
 
 export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
@@ -78,7 +77,7 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
       ? { kind: 'run', run_id: run.entry.id, observation_index: 0, part: null }
       : null,
   );
-  // Not of the run shown before, while this one is evaluated
+  // While a run is evaluated, the answer can still be that of the run before. It is not used.
   const seen = evaluated.isPlaceholderData ? undefined : evaluated.data;
   return (
     <Sheet

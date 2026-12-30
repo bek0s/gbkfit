@@ -1,6 +1,6 @@
-// What compares the runs of a fit (see RunsBar): a menu of a new
-// comparison, of all of them or of the one shown, and of the comparisons
-// of the project, which take that run in; each opens.
+// The menu that compares the runs of a fit (see RunsBar). It makes a new comparison, of all runs or
+// of the one that is shown, or adds that run to a comparison of the project. It then opens the
+// comparison.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { comparisonOf, runsOfComparison, useComparisons } from '@/entities/comparison/comparison';
 import { datasetNames } from '@/entities/run/datasets';
@@ -30,7 +30,7 @@ export function CompareRunsMenu({
   const comparisons = useComparisons(project);
   const fitted = useRuns(project) ?? [];
   const folderOf = (entry: AnyRun) => inProject(entry.id, project);
-  // (how many results a comparison has, and of which datasets)
+  // How many results a comparison has, and of which datasets
   const about = (compared: string[] | null) => {
     if (compared === null) return undefined;
     const datasets = datasetNames(
@@ -38,7 +38,7 @@ export function CompareRunsMenu({
     );
     return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
   };
-  // (to its runs as they are now, which may have changed elsewhere)
+  // Reads the comparison again before it adds the run, as its runs may have changed elsewhere
   const add = useMutation({
     mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
       const query = pieceQuery(project, 'comparisons', name);

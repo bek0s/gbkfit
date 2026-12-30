@@ -1,8 +1,8 @@
-// The posterior of a run of a sampler: a corner plot of the samples of its
-// free parameters, the histogram of each and the density of each pair (see
-// cornerOf); its median and its errors, as its result gives them, under the
-// histogram of each.
-// One of many parameters is wider than its place, which then scrolls.
+// The posterior of a run of a sampler. It is a corner plot of the samples of the free parameters: a
+// histogram of each parameter and the density of each pair (see cornerOf). Under each histogram are
+// the median and the errors of the result.
+//
+// A plot of many parameters is wider than its place, which then scrolls.
 import { useElementSize } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useRunPosterior } from '@/entities/run/queries';
@@ -47,17 +47,22 @@ export function PosteriorView({ run, free }: { run: AnyRun; free: NamedValue[] }
   );
 }
 
-// The width of a cell, at least and at most, the gap between two, and the
-// room of the names at the left (px)
+// CELL: The least and the largest width of a cell.
+//
+// GAP: The gap between two cells.
+//
+// LEFT: The room for the names at the left.
+//
+// All are in px.
 const CELL = [92, 220];
 const GAP = 8;
 const LEFT = 46;
 
-// The height of a line of a name, and the width of its characters (px)
+// The height of a line of a name and the width of a character, in px
 const LINE = 14;
 const CHARACTER = 6;
 
-// The lines of a name in so much room (px), broken between its words
+// Breaks a name between its words into lines that fit in a width in px
 function linesOf(name: string, room: number): string[] {
   const lines: string[] = [];
   for (const word of name.split(' ')) {
@@ -68,7 +73,7 @@ function linesOf(name: string, room: number): string[] {
   return lines;
 }
 
-// A free parameter, and its samples
+// A free parameter and its samples
 interface Sampled {
   value: NamedValue;
   samples: Float64Array;

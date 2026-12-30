@@ -1,27 +1,31 @@
-// The samples of a posterior in bins, as its corner plot draws them (see PosteriorView): over
-// the middle 99.4% of those of each parameter, which a few far ones would else squeeze.
+// The bins of the samples of a posterior, as its corner plot draws them (see PosteriorView). They
+// cover the middle 99.4% of the samples of each parameter. Otherwise a few far samples would
+// squeeze the rest into a few bins.
 import { quantile } from '@/shared/lib/series';
 
-/** How many bins a parameter has. */
+/** The number of bins of a parameter */
 export const BINS = 28;
 
-/** How many samples each bin has, and the fullest of them, of at least one. */
+/** The number of samples in each bin, and the number in the fullest bin, at least 1 */
 interface Binned {
   counts: Uint32Array;
   most: number;
 }
 
 export interface Corner {
-  /** Of each parameter, from its lowest values. */
+  /** One for each parameter, from its lowest values to its highest */
   histograms: Binned[];
   /**
-   * Of each parameter with each of those before it: the values of the one before go along a
-   * row of BINS, from the lowest, and its own from row to row.
+   * One for each parameter and each parameter before it. A row of BINS has the values of the
+   * parameter before, from the lowest. The rows go through the values of the parameter itself.
    */
   pairs: Binned[][];
 }
 
-/** The bins of parameters, of the samples of each, which are taken together. */
+/**
+ * The histograms and the pairs of the samples of parameters. Samples at the same index belong
+ * together.
+ */
 export function cornerOf(samples: readonly Float64Array[]): Corner {
   const bins = samples.map(binsOf);
   return {

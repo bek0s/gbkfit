@@ -1,5 +1,5 @@
-// The texts of a run of a fit, each a tab beside its pictures (see
-// FitBoard): its recipe as it ran, and its log, read again while it runs.
+// The texts of a run of a fit. Each has a tab beside those of the pictures (see FitBoard). The
+// texts are the recipe as it ran, and the log, which is read again while the fit runs.
 import clsx from 'clsx';
 import type { FitRun } from '@/entities/run/fitRun';
 import { timesOf } from '@/entities/run/log';
@@ -16,8 +16,7 @@ export function RecipeText({ run }: { run: FitRun }) {
 
 export function LogText({ run }: { run: FitRun }) {
   const { data: log, error } = useRunLog(run.entry);
-  // Why one failed, or cannot be read, and what it wrote at its end, which can
-  // say it: its log can lack both
+  // Why the run failed or cannot be read, and the last lines that it wrote. The log can lack both.
   const problem = 'problem' in run.entry ? run.entry.problem : null;
   const lines = run.lastLines ?? '';
   const failure =

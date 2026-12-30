@@ -1,7 +1,8 @@
-// Which runs of a fit its row shows (see RunsBar).
+// Which runs of a fit are in its bar (see RunsBar)
 
-// A run: its key, its χ²ᵣ as the row says it (null: none) and as it is, and
-// whether it is compared with the latest (see meritsOf)
+// A run with its reduced χ². `chi2` is its text in the bar, `value` the number. Both are null if
+// the run has none. `isCompared` says whether the run can be compared with the latest (see
+// meritsOf).
 export interface RunFit {
   key: string;
   chi2: string | null;
@@ -9,12 +10,14 @@ export interface RunFit {
   isCompared: boolean;
 }
 
-// The runs shown (their keys, newest first), of runs oldest first: the
-// newest, up to as many as there is room for, the last of them giving way
-// to the one with the lowest χ²ᵣ, if that is older; then that shown on the
-// page (current), or shown last of those out of the row (older). And the
-// run with the lowest χ²ᵣ of those compared; said so only if the others
-// have another.
+// The keys of the runs in the bar. `runs` are oldest first, the result is newest first.
+//
+// The bar has the newest runs, as many as `room`. If the run with the lowest χ²ᵣ is older than
+// these, it takes the place of the last. If `current`, the run on the page, is not among them, it
+// comes at the end. Otherwise `older` does, the last run on the page that the bar left out.
+//
+// `lowest` is the run with the lowest χ²ᵣ of those that are compared. `isLowestSaid` is false if
+// they all have the same χ²ᵣ in the bar.
 export function shownRuns(
   runs: RunFit[],
   room: number,

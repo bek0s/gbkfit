@@ -5,8 +5,7 @@ import type { AnyRun } from '@/shared/api/contract';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
 
-// What deletes a run, once it is confirmed: the comparisons that compare it
-// lose it
+// Deletes a run once the user confirms it. The comparisons that have the run lose it.
 export function DeleteRunDialog({
   project,
   entry,

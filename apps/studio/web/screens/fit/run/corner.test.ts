@@ -19,7 +19,7 @@ test('a few far samples do not squeeze the others into one bin', () => {
 });
 
 test('a pair has the parameter before it along its rows, and its own from row to row', () => {
-  // The second goes up only at the end of the first
+  // The second parameter goes up only at the end of the first
   const n = 1000;
   const { pairs } = cornerOf([indexed(n, (i) => i), indexed(n, (i) => (i < n - 100 ? 0 : 1))]);
   expect(pairs.map((before) => before.length)).toEqual([0, 1]);

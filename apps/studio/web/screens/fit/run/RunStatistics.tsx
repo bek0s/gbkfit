@@ -1,8 +1,7 @@
-// The statistics of a run (see RunSheet): what is wrong with its result,
-// its merits (χ², AIC, BIC, the evidence of a nested sampler), over how
-// many data, of each of its observations if several, what its errors are,
-// how long it took and with which fitter; and the light of the parts of
-// its model.
+// The statistics of a run (see RunSheet). They are the problems of its result, its merits (χ², AIC,
+// BIC and the evidence of a nested sampler), the number of data, those of each observation if there
+// are several, where its errors come from, how long it took, its fitter, and the light of the parts
+// of its model.
 import { upperFirst } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import type { FitRun } from '@/entities/run/fitRun';
@@ -24,8 +23,8 @@ export function RunStatistics({
   evaluated,
 }: {
   run: FitRun;
-  // The statistics of its evaluation, also of each observation (null: not
-  // known yet)
+  // The statistics of the evaluated model, with those of each observation. Null if they are not
+  // known yet.
   evaluated: EvaluationStatistics | null;
 }) {
   const defs = useDefs();
@@ -40,7 +39,7 @@ export function RunStatistics({
       : null;
   const number = (value: number | null | undefined) =>
     value == null || !Number.isFinite(value) ? null : grouped(value);
-  // (of one that was stopped, that it was, not that it did not converge)
+  // A run that was stopped says so. That it did not converge is then left out.
   const wrong = [
     ...(run.stopped === null ? [] : [run.stopped]),
     ...(result ? warningsOfFit(result) : [])
@@ -83,7 +82,7 @@ export function RunStatistics({
   ];
   const isStopped =
     run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
-  // What to know of the errors of its result
+  // Remarks on the errors of the result
   const ofErrors = [
     ...(isStopped ? ['its bootstrap was stopped'] : []),
     ...(result?.warnings ?? [])
@@ -123,16 +122,16 @@ export function RunStatistics({
   );
 }
 
-// Where the errors of a result are from (null: it has none)
+// Where the errors of a result come from. Null if it has none.
 function errorsFrom(result: FitResult): string | null {
   if (result.bootstrap) return `Of ${grouped(result.bootstrap.nsamples)} refits (bootstrap)`;
   const errors = errorsOf(result);
   return errors && `Of the ${errors}`;
 }
 
-// The light of the parts of the model, inside the field of each observation
-// (one without light in pixels has none), once the board has its model,
-// which the server draws first
+// The light of the parts of the model inside the field of each observation. An observation without
+// light in pixels has none. The light is read after the model of the board, which the server draws
+// first.
 function Light({
   run,
   observations,

@@ -1,8 +1,9 @@
-// The runs of a fit, over its page: the button of a new run, then the
-// runs: the newest, as many as the window is wide, and always the one with
-// the lowest χ²ᵣ of those compared (see meritsOf); one that was chosen among the
-// others stays beside them until another is. A menu has them all. At its
-// end, what compares them.
+// The bar of the runs of a fit, at the top of its page. It starts with the button of a new run.
+// Then come the newest runs, as many as the window has room for, and the run with the lowest χ²ᵣ of
+// those that can be compared (see meritsOf). A menu has all runs. At the end is the menu that
+// compares runs.
+//
+// A run that is chosen from the menu stays in the bar until another one is chosen there.
 import { useViewportSize } from '@mantine/hooks';
 import clsx from 'clsx';
 import { meritsOf } from '@/entities/run/merits';
@@ -20,7 +21,7 @@ import { CompareRunsMenu } from './CompareRunsMenu';
 import styles from './RunsBar.module.css';
 import { shownRuns } from './shownRuns';
 
-// How many of the newest runs a window shows, by its width (px)
+// How many of the newest runs the bar has at a width of the window in px
 function roomOf(width: number): number {
   return width >= 1500 ? 5 : width >= 1180 ? 4 : width >= 1000 ? 3 : 2;
 }
@@ -50,7 +51,7 @@ export function RunsBar({
       isCompared: hasResult(entry) && compared.includes(entry),
     };
   });
-  // (the last shown of those that the row leaves out)
+  // The last run that was shown of those that the bar leaves out
   const isOlder =
     current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.id);
   const older = useLast(isOlder ? current.id : undefined) ?? null;
@@ -89,7 +90,7 @@ export function RunsBar({
           title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')}
           onClick={() => onShow(run.entry)}
         >
-          {/* (its sign, unless it is done with nothing wrong) */}
+          {/* A run that is complete has no sign */}
           {run.state.state !== 'complete' && <StateSign {...run.state} />}
           <b>{runLabel(run.entry)}</b>
           <span>
@@ -137,7 +138,7 @@ export function RunsBar({
   );
 }
 
-// How far a running run is, once its length is known (e.g. ', 40%')
+// How much of a run is done, e.g. ', 40%'. Null if its length is not known.
 function percentOf(report: FitProgress | null): string | null {
   return report?.total ? `, ${Math.floor((100 * (report.done ?? 0)) / report.total)}%` : null;
 }

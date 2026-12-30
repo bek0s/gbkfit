@@ -1,8 +1,10 @@
-// The values of a run (see RunSheet), by what makes them, in the columns of
-// those of a new run: each parameter with its value and its error, and
-// where it ended between its limits, beside its start; what is fixed, tied
-// or solved says so. Under them, what is derived of them: by the recipe,
-// and of the mass of the galaxies. A search finds them by title or name.
+// The values of a run (see RunSheet). They are grouped by the part of the model that they belong
+// to, in the same columns as those of a new run. A parameter has its value, its error, and a line
+// that shows where it ended between its limits, beside its start. A parameter that is fixed, tied
+// or solved says so.
+//
+// Under the parameters are the derived values of the recipe and the scales of the mass of the
+// galaxies. The search finds values by title or name.
 import { UNMOVED_NOTE } from '@/entities/fit/limits';
 import type { FitRun } from '@/entities/run/fitRun';
 import { symbolOf } from '@/entities/galaxy/massScales';
@@ -35,7 +37,7 @@ export function RunValues({
   const { result } = run;
   const isFound = searchOf(query);
   const isDerived = ({ state }: ResultValue) => state === 'derived';
-  // Those of no group, e.g. of a recipe that the library cannot set up
+  // The values that are in no group, e.g. of a recipe that the library cannot set up
   const others = values.filter((value) => !groups.some(({ params }) => params.includes(value)));
   const sections = [
     ...groups,
@@ -61,7 +63,7 @@ export function RunValues({
     })
     .filter((mass) => mass.scales.length > 0);
   const isSampled = values.some(({ estimate }) => estimate === 'median');
-  // How far its velocity is, on the axis of the data, from that of the model
+  // How far the velocity in the data is from the velocity of the model. Null if it is not far.
   const vsys = placement?.systemic_velocity ?? null;
   const shiftOf = ({ name, best_fit: best, error }: ResultValue) => {
     if (name !== placement?.velocity_parameter || vsys === null || best === null) return null;

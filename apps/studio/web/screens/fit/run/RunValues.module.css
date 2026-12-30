@@ -3,8 +3,8 @@
     padding: 14px var(--in);
     overflow-wrap: anywhere;
   }
-  /* A list of rows under the head of what makes them, which stays in sight;
-     the columns after the names are by the width of the sheet */
+  /* Each group of rows has a head with the part of the model that it belongs to. The head stays
+     in sight. The width of the columns after the names depends on the width of the page. */
   .values {
     --run-columns: 74px 74px 110px;
     display: grid;

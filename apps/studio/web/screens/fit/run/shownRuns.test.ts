@@ -1,4 +1,3 @@
-// Which runs of a fit its row shows.
 import { expect, test } from 'vitest';
 import { shownRuns, type RunFit } from './shownRuns';
 

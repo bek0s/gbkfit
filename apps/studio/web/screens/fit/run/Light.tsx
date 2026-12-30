@@ -1,15 +1,15 @@
-// The light of the parts of a model at the best fit of a run: through each
-// observation of its light in pixels, the flux of each galaxy, component and
-// line inside its field, its share of the whole, and of a model with dust,
-// its flux without it and how much of it the dust takes.
+// The light of the parts of a model at the best fit of a run. For each observation with light in
+// pixels, it gives the flux of each galaxy, component and line inside the field, and its share of
+// the whole. For a model with dust, it also gives the flux without the dust and how much of it the
+// dust takes.
 import type { Light, PartLight } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import styles from './Light.module.css';
 
-// A row of the table of an observation: a galaxy, a component of it, a
-// line of that, or the whole, how deep it is (within a row above it), its
-// flux, and its flux without the dust (null: no dust, or not known)
+// A row of the table of an observation: a galaxy, a component, a line or the whole. `depth` says
+// how far it is indented under the rows above it. `unattenuated` is its flux without the dust, null
+// if there is no dust or if that flux is not known.
 interface Row {
   key: string;
   name: string;
@@ -18,14 +18,15 @@ interface Row {
   unattenuated: number | null;
 }
 
-// The parts of light, by a name of each, in their order
+// The parts of the light, grouped by galaxy or by component. The groups keep the order of the
+// parts.
 function groupBy(parts: PartLight[], by: 'galaxy' | 'component'): PartLight[][] {
   const groups = new Map<string | null, PartLight[]>();
   for (const part of parts) groups.set(part[by], [...(groups.get(part[by]) ?? []), part]);
   return [...groups.values()];
 }
 
-// The row of parts in all
+// The row of a group of parts, with their total flux
 function rowOf(key: string, name: string, depth: number, parts: PartLight[]): Row {
   const unattenuated = parts.map((part) => part.unattenuated_flux);
   return {
@@ -39,9 +40,9 @@ function rowOf(key: string, name: string, depth: number, parts: PartLight[]): Ro
   };
 }
 
-// The rows of light: of each galaxy, if several; within it, of each of
-// its components, if several; and within that, of each of its lines, if
-// several; then the whole, of several
+// The rows of the table. Under each galaxy are its components, and under each component its lines.
+// A level with a single entry has no rows of its own. The last row is the whole, if there are
+// several parts.
 function rowsOf(parts: PartLight[]): Row[] {
   const galaxies = groupBy(parts, 'galaxy');
   const rows = galaxies.flatMap((galaxy, g) => {
@@ -50,7 +51,7 @@ function rowsOf(parts: PartLight[]): Row[] {
     return [
       ...(named ? [rowOf(`${g}`, galaxy[0].galaxy ?? '', 0, galaxy)] : []),
       ...components.flatMap((lines, c) => {
-        // (the one component of a galaxy with a row is that row)
+        // The only component of a galaxy that has a row needs no row of its own
         const own = !named || components.length > 1;
         const depth = Number(named) + Number(own);
         return [
