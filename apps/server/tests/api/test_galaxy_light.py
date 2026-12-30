@@ -3,9 +3,12 @@ The routes that draw the light of a galaxy without an observation: the
 light in 3D, and the slices through it.
 """
 
+import pathlib
+
 import numpy as np
 import pytest
 import scipy.ndimage
+from astropy.io import fits
 
 from answers import read_arrays, rendered
 from builders import RENDERED
@@ -85,9 +88,11 @@ def test_the_light_in_voxels_adds_up_to_the_map(client, subpixels):
         light, pixels[:ny, :nx], atol=0.01 * pixels.max())
 
 
-@pytest.mark.parametrize('values', [FLAT, WARPED])
-def test_a_sheet_lies_where_its_disk_is_on_the_sky(client, values):
-    disk = THIN | dict(tilted=values is WARPED)
+def expect_sheet_on_sky(client, disk, values):
+    """
+    Expect that the sheet of a thin disk, lifted into space, is what the
+    map of the disk on the sky shows.
+    """
     header, arrays = drawn(client, 'light', disk, values=values, size=64)
     assert header['volumes'] == []
     [sheet] = header['sheets']
@@ -120,6 +125,52 @@ def test_a_sheet_lies_where_its_disk_is_on_the_sky(client, values):
         client, *(place[whole] for place in on_sky), disk, values=values)
     np.testing.assert_allclose(
         light[whole] / area[whole], expected, atol=0.02 * expected.max())
+
+
+@pytest.mark.parametrize('values', [FLAT, WARPED])
+def test_a_sheet_lies_where_its_disk_is_on_the_sky(client, values):
+    expect_sheet_on_sky(client, THIN | dict(tilted=values is WARPED), values)
+
+
+@pytest.fixture
+def arms(root):
+    """
+    An image of a disk with two arms, at the origin of the sky. It is
+    seen at the angles of FLAT.
+    """
+    # The pixels are 0.4 arcsec wide, x is to the west, y to the north
+    y, x = 0.4 * (np.mgrid[:121, :121] - 60)
+    posa, incl = np.radians(FLAT['thin_posa']), np.radians(FLAT['thin_incl'])
+    along = np.cos(posa) * y - np.sin(posa) * x
+    across = (np.cos(posa) * x + np.sin(posa) * y) / np.cos(incl)
+    radius, angle = np.hypot(along, across), np.arctan2(across, along)
+    light = np.exp(-radius / 3) * (1 + 0.8 * np.cos(2 * angle - radius))
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=0.0, CRPIX1=61.0, CDELT1=-0.4 / 3600,
+        CUNIT1='deg', CTYPE2='DEC--TAN', CRVAL2=0.0, CRPIX2=61.0,
+        CDELT2=0.4 / 3600, CUNIT2='deg'))
+    (pathlib.Path(root) / 'study/data').mkdir(exist_ok=True)
+    fits.writeto(
+        f'{root}/study/data/arms.fits', light.astype(np.float32), header)
+    return dict(
+        type='image', file='data/arms.fits', size=[60, 60], step=0.4)
+
+
+def test_the_light_of_an_image_lies_where_the_image_is(client, arms):
+    # The image gives the scale of the disk
+    flat, puffed = (
+        {name: value for name, value in values.items()
+         if not name.endswith('rpt_s')} for values in (FLAT, PUFFED))
+    expect_sheet_on_sky(client, THIN | dict(rptraits=arms), flat)
+    # The box of a thick disk holds all its light
+    disk = THICK | dict(rptraits=arms)
+    header, arrays = drawn(client, 'light', disk, values=puffed)
+    volume = header['volumes'][-1]
+    maps_header, maps = drawn(client, 'maps', disk, values=puffed, size=64)
+    assert volume['step'] ** 3 * light_in(volume, arrays).sum() \
+        == pytest.approx(
+            maps_header['pixel_scale'] ** 2
+            * maps['surface_brightness'].sum(), rel=0.03)
 
 
 def test_the_light_has_no_edge_where_it_can_be_seen(client):

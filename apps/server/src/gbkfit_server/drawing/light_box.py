@@ -7,7 +7,6 @@ from typing import NamedTuple
 import numpy as np
 
 from .laid_flat import FlatComponent
-from .light import LoadedLight
 
 
 __all__ = [
@@ -82,17 +81,13 @@ class _Grid:
         one plane of them.
     """
 
-    def __init__(
-            self, loaded: LoadedLight, component: FlatComponent,
-            half: np.ndarray):
-        self._is_thin = loaded.is_thin(component.index)
+    def __init__(self, component: FlatComponent, half: np.ndarray):
+        self._is_thin = component.is_thin
         self.half = half * (1, 1, 0) if self._is_thin else half
         self.voxel = 2 * self.half / (_NVOXELS - 1)
         naxes = 2 if self._is_thin else 3
-        first = np.array([*component.centre, 0.0]) - self.half
-        light = loaded.evaluate(
-            component.values, [component.index], (_NVOXELS,) * naxes,
-            self.voxel[:naxes], first[:naxes])
+        light = component.light(
+            (_NVOXELS,) * naxes, self.voxel[:naxes], -self.half[:naxes])
         self.light = light[np.newaxis] if self._is_thin else light
 
     def seen(self, brightest: float) -> np.ndarray:
@@ -143,9 +138,7 @@ class Extent(NamedTuple):
             self.points.max(axis=0) + self.margin)
 
 
-def extents_of(
-        loaded: LoadedLight, components: list[FlatComponent]
-) -> list[Extent | None]:
+def extents_of(components: list[FlatComponent]) -> list[Extent | None]:
     """
     Return the extent of the light of each component that can be seen
     from any side; None if a component has no such light.
@@ -156,20 +149,19 @@ def extents_of(
     to fit the light.
     """
     grids = [
-        _Grid(loaded, component, np.full(3, _MARGIN * component.radius))
+        _Grid(component, np.full(3, _MARGIN * component.radius))
         for component in components]
     brightest = max(
         float(grid.light.sum(axis=0).max(initial=0.0)) for grid in grids)
     if brightest <= 0:
         return [None] * len(components)
     return [
-        _extent(loaded, component, grid, brightest)
+        _extent(component, grid, brightest)
         for component, grid in zip(components, grids, strict=True)]
 
 
 def _extent(
-        loaded: LoadedLight, component: FlatComponent, grid: _Grid,
-        brightest: float
+        component: FlatComponent, grid: _Grid, brightest: float
 ) -> Extent | None:
     """Return the extent of the light of a component (see Extent)."""
     seen = grid.seen(brightest)
@@ -182,7 +174,7 @@ def _extent(
         if not goes_on.any() and np.all(
                 extent + grid.voxel >= _FITS * grid.half):
             break
-        grid = _Grid(loaded, component, np.where(
+        grid = _Grid(component, np.where(
             goes_on, _GROWTH * grid.half, extent + grid.voxel))
         seen = grid.seen(brightest)
     if not len(seen):

@@ -88,14 +88,14 @@ def _draw_slices(
         x, y = galaxy_centre(galaxy, values)
         turn = view_turn(galaxy, values, 'face-on')
         components = lay_flat(loaded, emitters, values, np.array([x, y]))
-        extents = extents_of(loaded, components)
+        extents = extents_of(components)
         layers = _Layers(
             asked.size, step, np.eye(3) if turn is None else turn,
             [extent for extent in extents if extent is not None])
         for component in components:
-            if loaded.is_thin(component.index):
-                layers.add_disk(loaded, component)
-        thick = [i for i in emitters if not loaded.is_thin(i)]
+            if component.is_thin:
+                layers.add_disk(component)
+        thick = [each.index for each in components if not each.is_thin]
         if thick:
             layers.add_volume(
                 loaded, thick, values, np.array([x, y, 0.0]))
@@ -141,7 +141,7 @@ class _Layers:
         self._cube: np.ndarray | None = None
         self._first = np.zeros(3)
 
-    def add_disk(self, loaded: LoadedLight, disk: FlatComponent) -> None:
+    def add_disk(self, disk: FlatComponent) -> None:
         """Add a disk without thickness."""
         size, step = self._size, self._step / _POINTS
         # A disk can be turned about its axis, so it is wide enough for
@@ -150,9 +150,7 @@ class _Layers:
         margin = math.ceil((math.sqrt(2) - 1) / 2 * size)
         n = _POINTS * (size + 2 * margin)
         first = -(n - 1) / 2 * step
-        light = loaded.evaluate(
-            disk.values, [disk.index], (n, n), (step, step),
-            disk.centre + first)
+        light = disk.light((n, n), np.full(2, step), np.full(2, first))
         axis = first + step * np.arange(n)
         x, y = (points.ravel() for points in np.meshgrid(axis, axis))
         x, y, z = self._turn @ disk.lifted(

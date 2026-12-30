@@ -205,16 +205,16 @@ def _draw_light(
         components = lay_flat(loaded, emitters, values, centre[:2])
         seen = [
             (component, extent) for component, extent in zip(
-                components, extents_of(loaded, components), strict=True)
+                components, extents_of(components), strict=True)
             if extent is not None]
         volumes = _volumes(
             loaded, values, centre,
             {component.index: extent.box for component, extent in seen
-             if not loaded.is_thin(component.index)},
+             if not component.is_thin},
             part, asked.size, asked.subpixels, arrays)
         sheets = tuple(
-            _sheet(loaded, component, extent, part, asked.size, arrays)
-            for component, extent in seen if loaded.is_thin(component.index))
+            _sheet(component, extent, part, asked.size, arrays)
+            for component, extent in seen if component.is_thin)
         brightest = _brightest_on_the_sky(
             loaded, emitters, values, centre, width, functools.reduce(
                 Box.__or__, (extent.box for _, extent in seen))
@@ -336,8 +336,8 @@ def _mean_light(
 
 
 def _sheet(
-        loaded: LoadedLight, component: FlatComponent, extent: Extent,
-        part: Box, size: int, arrays: dict[str, np.ndarray]
+        component: FlatComponent, extent: Extent, part: Box, size: int,
+        arrays: dict[str, np.ndarray]
 ) -> LightSheet:
     """
     Return the sheet of a disk without thickness (see GalaxyLight), and
@@ -357,9 +357,8 @@ def _sheet(
         step = width / npixels
         first = low + step / 2
         name = f'sheet{component.index}/{len(images)}'
-        arrays[name], brightest = _as_bytes(loaded.evaluate(
-            component.values, [component.index], (npixels,) * 2,
-            (step,) * 2, first + component.centre))
+        arrays[name], brightest = _as_bytes(component.light(
+            (npixels,) * 2, np.full(2, step), first))
         images.append(LightImage(
             array=name, step=step, first=(float(first[0]), float(first[1])),
             brightest=brightest))
