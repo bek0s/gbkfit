@@ -56,6 +56,23 @@ def test_a_parameter_is_of_the_item_that_makes_it(client):
     assert items['a_b_hi_flux_scale'] == 'a_b_hi'
 
 
+def test_a_value_at_a_ring_of_a_setup_has_the_radius_of_the_ring(client):
+    disk = RENDERED['components'][0] | dict(
+        name='gas', tilted=True, rnodes=[0, 3, 9])
+    info = described(client, 'setup', dict(
+        galaxies=[dict(components=[disk])],
+        observations=[dict(
+            type='pixel_spectra', name='hi', size=[8, 8], step=1,
+            spectral=dict(size=8, step=20, convention='radio'),
+            flux_scale='one')], params=[]), setup='rings')
+    by_name = {p['name']: p for p in info['parameters']}
+    assert by_name['gas_posa']['radii'] == [0, 3, 9]
+    assert by_name['gas_posa']['key'] == 'posa'
+    assert by_name['gas_vsys']['radii'] is None
+    assert by_name['hi_flux_scale']['radii'] is None
+    assert by_name['hi_flux_scale']['key'] == 'flux_scale'
+
+
 def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
     # The cube covers 155 to 445 km/s, and 40 x 20 arcsec around the
     # origin

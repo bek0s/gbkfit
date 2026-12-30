@@ -31,6 +31,7 @@ from gbkfit_server.workspace.drafts import SetupDraft
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.workspace import Workspace
 
+from .nodes import element_radii_in_setup
 from .owners import parameter_owners
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
@@ -184,7 +185,9 @@ def _parameters(
             if key.split('[', 1)[0].strip() == name]
         owner = owners[name]
         parameters.append(SetupParameter(
-            **dict(parameter_of(name, owner.key, desc, owner.option)),
+            **dict(parameter_of(
+                name, owner.key, desc, owner.option,
+                element_radii_in_setup(group, owner.option, desc))),
             item=owner.item,
             properties={key: properties[key] for key in keys},
             layer=next(

@@ -22,6 +22,7 @@ from gbkfit_server.workspace.named_pieces import draft_options, given_values
 from gbkfit_server.workspace.setup_lines import setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
+from .nodes import element_radii, node_radii
 from .owners import galaxy_parameter_keys
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
@@ -42,6 +43,12 @@ class GalaxyDescription(Problems):
     """
     Whether it was made as a whole; else the parameters are those of its
     parts that could be made on their own.
+    """
+    node_radii: tuple[tuple[float, ...] | None, ...]
+    """
+    The radii of the nodes of each component (arcsec), e.g. of the rings
+    of a disk; null if the options of the component give no nodes, or
+    nodes that are not valid.
     """
     kpc_per_arcsec: float | None
     """
@@ -72,6 +79,7 @@ def describe_galaxy(workspace: Workspace, draft: Draft) -> GalaxyDescription:
     return GalaxyDescription(
         problems=tuple(map(problem_of, description.problems)),
         parameters=tuple(parameters), is_whole=made is not None,
+        node_radii=tuple(map(node_radii, listify(options.get('components')))),
         kpc_per_arcsec=_kpc_per_arcsec(with_distance),
         moved_by_mass=None if made is None else made.moved_by_mass())
 
@@ -101,7 +109,9 @@ def _parameters(galaxy: Galaxy) -> list[Parameter]:
     """Return the parameters of a galaxy, in its order."""
     keys, owners = galaxy_parameter_keys(galaxy), galaxy.param_owners()
     return [
-        parameter_of(name, keys[name], description, owners[name])
+        parameter_of(
+            name, keys[name], description, owners[name],
+            element_radii(galaxy, owners[name], description))
         for name, description in galaxy.pdescs().items()]
 
 

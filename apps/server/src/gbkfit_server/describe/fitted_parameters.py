@@ -9,6 +9,7 @@ from gbkfit.observation import ObservationGroup
 from gbkfit.units import format_unit
 from gbkfit_server.model import OptionPath, Unit
 
+from .nodes import element_radii_in_setup
 from .owners import parameter_owners
 
 
@@ -81,7 +82,8 @@ def fitted_parameters(
         parameters[name] = FittedParameter(
             desc.title(), owner.item, owner.option, size,
             None if unit is None else format_unit(unit), desc.period(),
-            _radii_of(group, owner.option, size), name in velocities)
+            element_radii_in_setup(group, owner.option, desc),
+            name in velocities)
     return parameters
 
 
@@ -96,20 +98,3 @@ def _sky_velocities(group: ObservationGroup) -> set[str]:
             group.galaxies(), group.mappings(), strict=True)
         for index in range(len(galaxy.components()))
         if (own := galaxy.component_frame_params(index).vsys) is not None}
-
-
-def _radii_of(
-        group: ObservationGroup, owner: OptionPath, size: int | None
-) -> tuple[float, ...] | None:
-    """
-    Return the radii of the rings that the elements of a parameter are
-    of, of its option and its size: those of its component, if it has
-    one element for each; None if it has not.
-    """
-    match owner:
-        case ('galaxies', int(galaxy), 'components', int(component), *_):
-            constants = group.galaxies()[galaxy].components()[component] \
-                .constants()
-            radii = tuple(constants.get('rnodes', ()))
-            return radii if len(radii) == size else None
-    return None

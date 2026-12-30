@@ -16,5 +16,6 @@ export const param = (name: string, owner: Path, size = 1, extra: Partial<Param>
   valid_range: whole,
   period: null,
   owner,
+  radii: null,
   ...extra,
 });

@@ -6469,6 +6469,24 @@
             "title": "Is Whole",
             "description": "Whether it was made as a whole; else the parameters are those of its\nparts that could be made on their own."
           },
+          "node_radii": {
+            "items": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Node Radii",
+            "description": "The radii of the nodes of each component (arcsec), e.g. of the rings\nof a disk; null if the options of the component give no nodes, or\nnodes that are not valid."
+          },
           "kpc_per_arcsec": {
             "anyOf": [
               {
@@ -6502,6 +6520,7 @@
           "problems",
           "parameters",
           "is_whole",
+          "node_radii",
           "kpc_per_arcsec",
           "moved_by_mass"
         ],
@@ -8776,6 +8795,21 @@
           "owner": {
             "$ref": "#/components/schemas/OptionPath",
             "description": "The option that makes it."
+          },
+          "radii": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radii",
+            "description": "The radius of each element (arcsec), if the parameter has a value at\neach node of a component, e.g. at each ring of a disk; null for any\nother parameter."
           }
         },
         "type": "object",
@@ -8789,7 +8823,8 @@
           "unit",
           "valid_range",
           "period",
-          "owner"
+          "owner",
+          "radii"
         ],
         "title": "Parameter",
         "description": "A parameter of a galaxy, a lens or a setup."
@@ -11849,6 +11884,21 @@
             "$ref": "#/components/schemas/OptionPath",
             "description": "The option that makes it."
           },
+          "radii": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radii",
+            "description": "The radius of each element (arcsec), if the parameter has a value at\neach node of a component, e.g. at each ring of a disk; null for any\nother parameter."
+          },
           "item": {
             "type": "string",
             "title": "Item",
@@ -11906,6 +11956,7 @@
           "valid_range",
           "period",
           "owner",
+          "radii",
           "item",
           "properties",
           "layer",

@@ -62,6 +62,40 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert info['problems'][0]['path'] == ['components', 0, 'rnodes']
 
 
+def test_a_value_at_a_ring_has_the_radius_of_the_ring(client):
+    disk = dict(
+        type='line_thin_disk', name='gas', tilted=True,
+        rnodes=dict(max=5, sep=2), rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'))
+    point = dict(type='line_point', name='agn')
+    info = described(client, 'galaxy', dict(components=[disk, point]))
+    assert info['node_radii'] == [[0, 2, 4, 6], None]
+    radii = {p['name']: p['radii'] for p in info['parameters']}
+    assert radii['gas_posa'] == [0, 2, 4, 6]
+    assert radii['gas_vsys'] is None and radii['agn_flux'] is None
+    # Also of a component that has another problem; not of nodes that
+    # are not valid
+    info = described(client, 'galaxy', dict(components=[
+        dict(disk, vptraits=dict(type='none')),
+        dict(disk, name='stars', rnodes=[1, 2])]))
+    assert not info['is_whole']
+    assert info['node_radii'] == [[0, 2, 4, 6], None]
+
+
+def test_the_nodes_of_a_spheroid_have_their_radii(client):
+    bulge = dict(
+        type='line_spheroid', name='bulge', rmax=20, rnodes=[0, 5, 20],
+        profile=dict(type='sersic'),
+        vptraits=dict(type='nw_uniform', direction='tan'),
+        dptraits=dict(type='uniform'))
+    info = described(client, 'galaxy', dict(components=[bulge]))
+    assert info['problems'] == []
+    assert info['node_radii'] == [[0, 5, 20]]
+    radii = {p['name']: p['radii'] for p in info['parameters']}
+    assert radii['bulge_vpt_vt'] == [0, 5, 20]
+
+
 def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
         client):
     disk = dict(

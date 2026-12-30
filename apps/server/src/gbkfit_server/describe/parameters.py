@@ -48,11 +48,17 @@ class Parameter(Model):
     """null: its values do not repeat."""
     owner: OptionPath
     """The option that makes it."""
+    radii: tuple[float, ...] | None
+    """
+    The radius of each element (arcsec), if the parameter has a value at
+    each node of a component, e.g. at each ring of a disk; null for any
+    other parameter.
+    """
 
 
 def parameter_of(
         name: str, key: str, description: ParamDesc,
-        owner: Sequence[str | int]
+        owner: Sequence[str | int], radii: tuple[float, ...] | None = None
 ) -> Parameter:
     """
     Return a parameter as the server describes it.
@@ -67,6 +73,8 @@ def parameter_of(
         The description of the parameter by the library.
     owner : Sequence
         The option that makes the parameter.
+    radii : tuple of float, optional
+        The radius of each element (see element_radii).
     """
     valid, unit = description.valid_range(), description.unit()
     return Parameter(
@@ -79,4 +87,4 @@ def parameter_of(
             max=valid.max if math.isfinite(valid.max) else None,
             is_min_exclusive=valid.min_exclusive,
             is_max_exclusive=valid.max_exclusive),
-        period=description.period(), owner=tuple(owner))
+        period=description.period(), owner=tuple(owner), radii=radii)
