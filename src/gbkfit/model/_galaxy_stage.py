@@ -11,7 +11,7 @@ takes, change.
 import dataclasses
 import functools
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
@@ -407,7 +407,8 @@ class GalaxyStage:
     def evaluate(
             self,
             params: ParamValues,
-            out_extra: Extras | None = None
+            out_extra: Extras | None = None,
+            components: Collection[int] | None = None
     ) -> GalaxyState:
         """
         Evaluate the galaxy: its mass, and what it gives its components.
@@ -430,6 +431,9 @@ class GalaxyStage:
             without one, from the plane of the first part of the first)
             by more than 20 degrees (which makes their circular
             velocities about 1% wrong, or more).
+        components : Collection of int, optional
+            The indices of the components whose states are needed. By
+            default, those of all components are evaluated.
 
         Returns
         -------
@@ -464,6 +468,8 @@ class GalaxyStage:
                     self._sky, mass=built, lights=lights))
         states = {}
         for i, parts in self._parts.items():
+            if components is not None and i not in components:
+                continue
             groundwork = parts.groundwork.evaluate(params, functools.partial(
                 self._groundwork, index=i, light=lights[i], mass=mass))
             extra = None if out_extra is None \

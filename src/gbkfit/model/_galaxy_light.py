@@ -59,6 +59,7 @@ class GalaxyLight:
             dtype: npt.DTypeLike = np.float32
     ):
         self._galaxy = galaxy
+        self._components = galaxy.components()
         self._driver = driver
         self._dtype = np.dtype(dtype)
         self._stage = GalaxyStage(galaxy, driver, sky_origin, cosmology)
@@ -67,7 +68,7 @@ class GalaxyLight:
             None, None)
         self._plans = {
             i: component.plan(target, True, None, galaxy.redshift())
-            for i, component in enumerate(galaxy.components())
+            for i, component in enumerate(self._components)
             if component.light() is not None}
 
     def evaluate(
@@ -127,7 +128,11 @@ class GalaxyLight:
         light = self._driver.mem_alloc_d(
             native['spat_size'][::-1], self._dtype)
         self._driver.mem_fill(light, 0)
-        states = self._stage.evaluate(params).states
+        # The other states (e.g. the motions of the stars of a spheroid)
+        # can take seconds
+        states = self._stage.evaluate(params, components=[
+            i for i in indices
+            if self._components[i].light_takes_state()]).states
         for i in indices:
             self._plans[i].evaluate_emission(
                 self._galaxy.component_values(i, params), native,
@@ -142,10 +147,10 @@ class GalaxyLight:
         Check that the components emit light, and that there is a depth
         axis if one of them needs it.
         """
-        components = self._galaxy.components()
         for i in indices:
-            label = components[i].label(i)
+            component = self._components[i]
+            label = component.label(i)
             if i not in self._plans:
                 raise ValueError(f"{label}: it emits no light")
-            if depth is None and components[i].needs_depth(False):
+            if depth is None and component.needs_depth(False):
                 raise ValueError(f"{label}: its light needs a depth axis")

@@ -387,6 +387,11 @@ class Spheroid(Component, abc.ABC):
         # change along the line of sight
         return spectral
 
+    def light_takes_state(self) -> bool:
+        # Its state is the motion of its stars, which does not shape
+        # their light
+        return False
+
     def moves(self) -> bool:
         return self._motion is not None
 

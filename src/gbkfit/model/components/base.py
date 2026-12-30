@@ -239,6 +239,15 @@ class Component(TypedSerializable, abc.ABC):
             Whether the light is seen on a spectral axis.
         """
 
+    def light_takes_state(self) -> bool:
+        """
+        Check whether its light alone takes its state, what its galaxy
+        gives it (see ComponentStage.state). It does by default: a
+        component that leaves this out is evaluated with a state that
+        its light may not need, which only takes longer.
+        """
+        return True
+
     def check_psf(self, psf: PSF | None) -> None:
         """
         Check that it can be seen through the PSF of an observation

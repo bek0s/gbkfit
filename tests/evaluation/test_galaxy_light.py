@@ -11,6 +11,7 @@ import pytest
 
 from gbkfit.grid import make_grid
 from gbkfit.model import DepthAxis, galaxy_parser
+from gbkfit.params import ModelEvaluationError
 
 
 # A grid of 24 x 20 pixels of 0.5 arcsec, and 28 voxels along the line
@@ -214,6 +215,47 @@ def test_a_thin_disk_seen_edge_on_has_no_light_in_voxels(driver):
     light = light_of(driver, galaxy).evaluate(
         values | dict(incl=90), GRID, DEPTH)
     assert not light.any()
+
+
+def test_the_light_of_stars_does_not_need_their_motions(driver):
+    # The Jeans equations of these stars have no solution over the thin
+    # disk of mass, so a spectral cube of the galaxy cannot be evaluated
+    mass = [dict(
+        type='disk', name='disk', surface=dict(type='exponential'),
+        vertical=dict(type='thin'))]
+    galaxy = dict(
+        components=[dict(
+            type='continuum_jeans_spheroid', alignment='cylindrical',
+            **SPHEROID)],
+        mass=mass, distance=dict(type='parameter'))
+    values = SPHEROID_VALUES | dict(
+        vsys=0, beta_z=0, kappa=0, distance=10, mass_disk_log_m=10,
+        mass_disk_rd=1)
+    with pytest.raises(ModelEvaluationError):
+        galaxy_parser.load(copy.deepcopy(galaxy)).plan_stage().evaluate(
+            values)
+    light = light_of(driver, galaxy).evaluate(values, GRID, DEPTH)
+    still = light_of(driver, galaxy_of('spheroid')[0]).evaluate(
+        SPHEROID_VALUES, GRID, DEPTH)
+    np.testing.assert_array_equal(light, still)
+
+
+def test_the_light_of_a_component_does_not_need_the_others(driver):
+    # Without a dispersion, the layer has no equilibrium in its gravity.
+    # The galaxy then has no light, but its bulge alone has
+    galaxy, values = galaxy_of('layer_in_its_gravity')
+    [layer], [bulge] = galaxy['components'], galaxy_of(
+        'spheroid')[0]['components']
+    galaxy['components'] = [
+        layer | dict(name='layer'), bulge | dict(name='bulge')]
+    own = {f'layer_{key}': value for key, value in values.items()
+           if key not in MASS_VALUES}
+    values = own | MASS_VALUES | dict(layer_dpt_a=0) | {
+        f'bulge_{key}': value for key, value in SPHEROID_VALUES.items()}
+    light = light_of(driver, galaxy)
+    with pytest.raises(ModelEvaluationError, match="no solution"):
+        light.evaluate(values, GRID, DEPTH)
+    assert light.evaluate(values, GRID, DEPTH, components=[1]).any()
 
 
 @pytest.mark.parametrize('shape', ['clouds', 'cone'])
