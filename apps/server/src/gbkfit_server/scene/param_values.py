@@ -1,4 +1,4 @@
-"""The values that the parameters of a model are given."""
+"""The values of the parameters of a model (see param_values)."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -20,23 +20,30 @@ def param_values(
         properties: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Return the values of the parameters of a model: those of the given
-    properties (numbers or lists of them, of keys that can select
-    elements, e.g. disk_posa[0:4], ties, and free ones, at their value
-    or in the middle of their prior), and the defaults of the parameters
-    that no key names.
+    Return the values of the parameters of a model. A parameter that has
+    no property gets its default value.
+
+    Parameters
+    ----------
+    model : ObservationGroup, Galaxy or Lens
+        The model.
+    properties : dict
+        The properties of the parameters, as in the section `params` of
+        a setup. A key can select elements, e.g. disk_posa[0:4]. A
+        property can be a number, a list, a tie, or a free parameter. A
+        free parameter gets its value, or the middle of its prior.
 
     Raises
     ------
     ConfigError
-        If a property is not of a parameter of the model, or the
-        properties are not valid (see ParamSpace).
+        If the model has no parameter with the name of a property, or if
+        a property is not valid (see ParamSpace).
     ValueError
-        If a free one has neither a value nor a prior.
+        If a free parameter has neither a value nor a prior.
     """
     pdescs = model.pdescs()
-    # The parameter of each key: its name, without the elements it
-    # selects
+    # The names of the parameters, which are the keys without the
+    # selected elements
     named = {key.split('[', 1)[0].strip() for key in properties}
     if unknown := sorted(named - set(pdescs)):
         raise ConfigError(f"unknown parameters: {unknown}")
@@ -48,6 +55,6 @@ def param_values(
 
 
 def _default(desc: Any) -> Any:
-    """Return the default value of a parameter, a list for a vector."""
+    """Return the default of a parameter; a list for a vector."""
     default = desc.default()
     return [default] * desc.size() if desc.size() > 1 else default

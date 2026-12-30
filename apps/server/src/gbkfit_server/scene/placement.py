@@ -1,7 +1,7 @@
 """
-Where the galaxies of a model are for its observations: their centres in
-the fields, and their lines on the spectral axes (see Placement), and
-those that are off them (see off_observations).
+The placement of galaxies in observations (see Placement): the centre of
+a galaxy in the field, and its velocity on the spectral axis. A galaxy
+can also be outside an observation (see off_observations).
 """
 
 from typing import Any
@@ -32,21 +32,28 @@ __all__ = [
 
 class Placement(Model):
     """
-    Where a galaxy is for an observation, by its first component with an
-    orientation, or its first; null: one of them has none.
+    Where a galaxy is in an observation. The values are those of its
+    first component that has an orientation, or of its first component
+    if none has one. A field is null if the component has no such value,
+    or if the observation has no field or no channels.
     """
     centre: Point | None
-    """arcsec"""
+    """The centre on the sky, in arcsec."""
     position_angle: float | None
-    """Degrees; the middle one, of rings."""
+    """In degrees. The median if the rings have different angles."""
     position_angle_range: tuple[float, float] | None
-    """The least and the greatest of its rings; null: they have one."""
+    """
+    The smallest and the largest position angle of the rings, in
+    degrees. null if all rings have the same angle.
+    """
     systemic_velocity: float | None
-    """km/s, as the spectral axis of the observation measures it."""
+    """In km/s, on the spectral axis of the observation."""
     velocity_parameter: str | None
-    """The name of its parameter."""
+    """The name of the parameter of the systemic velocity."""
     is_in_field: bool | None
+    """Whether the centre is in the field of the observation."""
     is_in_channels: bool | None
+    """Whether the systemic velocity is in the channels."""
 
 
 def placement_of(
@@ -54,8 +61,20 @@ def placement_of(
         component_index: int | None = None
 ) -> Placement:
     """
-    Return where a galaxy, or a component of it of the given index, is
-    for an observation, at the values of its parameters (see Placement).
+    Return the placement of a galaxy in an observation.
+
+    Parameters
+    ----------
+    galaxy : Galaxy
+        The galaxy.
+    values : dict
+        The values of the parameters of the galaxy.
+    observation : Observation
+        The observation.
+    component_index : int, optional
+        The index of the component whose placement is returned. The
+        default is the component that places the galaxy (see
+        placing_component).
     """
     frame = placing_frame(galaxy) if component_index is None \
         else galaxy.component_frame_params(component_index)
@@ -65,7 +84,7 @@ def placement_of(
     centre = None if x is None or y is None else (x, y)
     posa = posa_range = None
     if frame is not None and frame.posa is not None:
-        # (rings of 359 and 1 deg are 2 deg apart)
+        # Angles of 359 and 1 degrees are only 2 degrees apart
         angles = np.unwrap(np.ravel(values[frame.posa]), period=360)
         posa = float(np.median(angles))
         if np.ptp(angles) > 0:
@@ -98,9 +117,21 @@ def off_observations(
         group: ObservationGroup, values: ParamValues
 ) -> list[tuple[str, str]]:
     """
-    Return where the galaxies of a group are off the observations that
-    see them, at the values of its parameters (see Placement): for each,
-    the name of the parameter that takes it there, and what it is off.
+    Find the galaxies of a group that are outside the field or the
+    channels of an observation that sees them (see Placement).
+
+    Parameters
+    ----------
+    group : ObservationGroup
+        The group.
+    values : dict
+        The values of the parameters of the group.
+
+    Returns
+    -------
+    list of (str, str)
+        For each case, the name of the parameter that is the cause, and
+        a message for people.
     """
     found = []
     for i, observation in enumerate(group.observations()):
@@ -129,9 +160,10 @@ def off_observations(
 
 def placing_component(galaxy: Galaxy) -> int | None:
     """
-    Return the index of the component that places a galaxy on the sky:
-    its first with an orientation (its components share one), or its
-    first; None without components.
+    Return the index of the component that gives the position of a
+    galaxy. This is the first component that has an orientation, because
+    the components usually share one, or else the first component.
+    Return None if the galaxy has no components.
     """
     indices = range(len(galaxy.components()))
     oriented = [
@@ -142,10 +174,10 @@ def placing_component(galaxy: Galaxy) -> int | None:
 
 def placing_frame(galaxy: Galaxy) -> Any:
     """
-    Return the parameters of the frame that places a galaxy on the sky
-    (see gbkfit.model.Galaxy.component_frame_params), those of the
-    component that places it (see placing_component); None without
-    components.
+    Return the names of the parameters of the position and the
+    orientation of a galaxy, from its placing component (see
+    placing_component, and Galaxy.component_frame_params of
+    gbkfit.model). Return None if the galaxy has no components.
     """
     index = placing_component(galaxy)
     return None if index is None else galaxy.component_frame_params(index)
@@ -155,8 +187,8 @@ def systemic_velocity(
         galaxy: Galaxy, values: ParamValues
 ) -> float | None:
     """
-    Return the systemic velocity of a galaxy (km/s; see placing_frame),
-    if it has one.
+    Return the systemic velocity of a galaxy (km/s), from its placing
+    component (see placing_component). Return None if there is none.
     """
     frame = placing_frame(galaxy)
     return None if frame is None else middle_value(values, frame.vsys)
@@ -166,8 +198,18 @@ def galaxy_values(
         group: ObservationGroup, index: int, values: ParamValues
 ) -> dict[str, Any]:
     """
-    Return the values of the galaxy of the given index of a group, by
-    its own names, of the values of the group (by the group's names).
+    Return the values of the parameters of a galaxy, by their names in
+    the galaxy.
+
+    Parameters
+    ----------
+    group : ObservationGroup
+        The group of the galaxy.
+    index : int
+        The index of the galaxy in the group.
+    values : dict
+        The values of the parameters of the group, by their names in the
+        group.
     """
     return {
         own: values[name]
@@ -176,9 +218,12 @@ def galaxy_values(
 
 def middle_value(values: ParamValues, name: str | None) -> float | None:
     """
-    Return the value of a parameter (None: none); of a vector, that of
-    each ring of a disk, their median, as 3D Barolo places its cuts: the
-    first ring holds little of the light, and can be far off the others.
+    Return the value of a parameter, or the median if the parameter has
+    a value for each ring of a disk. Return None if the name is None.
+
+    The first ring would be a worse choice than the median. It has
+    little of the light, and its value can be far from the others. 3D
+    Barolo also uses the median for its position-velocity diagrams.
     """
     if name is None:
         return None

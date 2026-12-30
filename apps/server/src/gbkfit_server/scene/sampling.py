@@ -1,6 +1,6 @@
 """
-The sampling of an observation: its field, its slit or its regions on
-the sky, and its channels (see Sampling).
+The sampling of an observation (see Sampling): its field, its slit or
+its regions on the sky, and its channels.
 """
 
 import math
@@ -37,61 +37,68 @@ __all__ = [
 
 class SkyField(Model):
     """
-    The field of an observation on the sky, as the model measures
-    positions: from the reference pixel of its grid, which can be off
-    the image.
+    The field of an observation on the sky. Positions are measured from
+    the reference pixel of the grid, as in the model. This pixel can be
+    outside the field.
     """
     centre: Point
-    """arcsec"""
+    """In arcsec."""
     width: float
-    """arcsec"""
+    """In arcsec."""
     height: float
-    """arcsec"""
+    """In arcsec."""
     rotation: float
-    """The position angle of its +y axis; degrees."""
+    """The position angle of the +y axis, in degrees."""
     nx: int
+    """The number of pixels along x."""
     ny: int
+    """The number of pixels along y."""
     pixel_scale: Point
-    """The size of its pixels; arcsec."""
+    """The size of the pixels, in arcsec."""
 
 
 class Slit(Model):
     """The slit of an observation on the sky."""
     centre: Point
-    """arcsec, as the model measures positions."""
+    """In arcsec, from the same origin as positions in the model."""
     length: float
-    """arcsec"""
+    """In arcsec."""
     width: float
-    """arcsec"""
+    """In arcsec."""
     position_angle: float
-    """The way that the positions along it increase; degrees."""
+    """
+    The direction in which the positions along the slit increase, in
+    degrees.
+    """
 
 
 class Sampling(Model):
     """
-    What an observation samples; null: it has none, or it is not known
-    (e.g. of an observation with an error).
+    The sampling of an observation. A field is null if the observation
+    has no such thing, or if it is not known, e.g. because the
+    observation has an error.
     """
     field: SkyField | None
     channels: Channels | None
     slit: Slit | None
     nregions: int | None
-    """The number of its regions."""
+    """The number of regions."""
 
 
-# That of an observation that cannot be made
+# The sampling of an observation that has an error
 NO_SAMPLING = Sampling(field=None, channels=None, slit=None, nregions=None)
 
-# The pixels across a map of apertures, about: fine enough for the shape
-# of a fibre of a few pixels of the observation (see region_map)
+# About how many pixels a map of apertures has along its longer side
+# (see region_map). This shows the shape of a fibre that is only a few
+# pixels of the observation wide.
 _MAP_PIXELS = 256
 
-# The observations of data in regions
+# The observations whose data are in regions
 _IN_REGIONS = (ObservationRegionMoments, ObservationRegionSpectra)
 
 
 def sampling_of(observation: Any) -> Sampling:
-    """Return what an observation samples."""
+    """Return the sampling of an observation."""
     return Sampling(
         field=field_of(observation), channels=channels_of(observation),
         slit=_slit_of(observation), nregions=nregions_of(observation))
@@ -99,9 +106,8 @@ def sampling_of(observation: Any) -> Sampling:
 
 def field_of(observation: Any) -> SkyField | None:
     """
-    Return the field of an observation on the sky: of its grid of pixels
-    on the sky, if it has one whose first two axes are x and y; else
-    None.
+    Return the field of an observation on the sky. Return None if the
+    observation has no grid with the axes x and y.
     """
     if not isinstance(observation, ObservationSky):
         return None
@@ -112,7 +118,7 @@ def field_of(observation: Any) -> SkyField | None:
     if spatial[:2] != [0, 1]:
         return None
     x, y = sky_positions(grid)
-    # The middle of the first and the last pixels: that of the field
+    # The centre is half-way from the first pixel to the last
     centre = (float(x[0, 0] + x[-1, -1]) / 2, float(y[0, 0] + y[-1, -1]) / 2)
     nx, ny = grid.size[:2]
     step = (abs(float(grid.coords.step[0])), abs(float(grid.coords.step[1])))
@@ -124,8 +130,9 @@ def field_of(observation: Any) -> SkyField | None:
 
 def channels_of(observation: Any) -> Channels | None:
     """
-    Return the channels of an observation, of velocities, if it has a
-    spectral axis of a known number of them; else None.
+    Return the channels of an observation, in velocity. Return None if
+    the observation has no spectral axis, or if its channels are not
+    known (see channel_velocities).
     """
     spectral = observation.spectral() \
         if isinstance(observation, ObservationSky) else None
@@ -140,16 +147,16 @@ def channels_of(observation: Any) -> Channels | None:
 
 
 def spectral_coordinates(axis: SpectralAxis) -> SpectralCoordinates:
-    """Return what the velocities of a spectral axis are."""
+    """Return the meaning of the velocities on a spectral axis."""
     return velocities_of(SpectralCoords(
         axis.rest(), axis.medium(), axis.convention(), axis.frame()))
 
 
 def channel_velocities(axis: SpectralAxis) -> np.ndarray | None:
     """
-    Return the velocities of the channels of a spectral axis (km/s);
-    None of one that does not give them all (e.g. that takes them from
-    data).
+    Return the velocities of the channels of a spectral axis (km/s).
+    Return None if the options of the axis do not define them, e.g.
+    because the axis takes them from data.
     """
     size, step, rpix, rval = axis.size(), axis.step(), axis.rpix(), axis.rval()
     if size is None or step is None or rpix is None or rval is None:
@@ -159,22 +166,22 @@ def channel_velocities(axis: SpectralAxis) -> np.ndarray | None:
 
 def nregions_of(observation: Any) -> int | None:
     """
-    Return the number of the regions of an observation of data in
-    regions; None of the others.
+    Return the number of regions of an observation. Return None if its
+    data are not in regions.
     """
     return observation.regions().nregions() \
         if isinstance(observation, _IN_REGIONS) else None
 
 
 def _slit_of(observation: Any) -> Slit | None:
-    """Return the slit of an observation, if it has one."""
+    """Return the slit of an observation; None if it has none."""
     if not isinstance(observation, ObservationSlitSpectra):
         return None
     size, coords = observation.grid().size[0], observation.grid().coords
     step = float(coords.step[0])
     middle = float(coords.rval[0] + step * ((size - 1) / 2 - coords.rpix[0]))
     angle = np.radians(observation.slit_pa())
-    # From north through east, x to the west
+    # The angle is from north through east, and x increases to the west
     return Slit(
         centre=(
             float(-np.sin(angle)) * middle, float(np.cos(angle)) * middle),
@@ -184,12 +191,20 @@ def _slit_of(observation: Any) -> Slit | None:
 
 def region_map(observation: Any) -> np.ndarray:
     """
-    Return the region of each pixel of a map of the field of an
-    observation of data in regions (ny, nx; 0-based, -1: in none; see
-    nregions_of): bins on their pixels, apertures on finer ones. A
-    pixel is in the region that covers at least half of it, the smallest
-    of those that overlap; a region too small for that has the pixel
-    that it covers the most.
+    Return a map of the regions of an observation whose data are in
+    regions (see nregions_of). The value of a pixel is the index of its
+    region, or -1 if it is in no region.
+
+    The map of bins has the pixels of the bins. The map of apertures has
+    finer pixels than the observation. A pixel belongs to a region that
+    covers at least half of it. If there are several such regions, it
+    belongs to the smallest. A region that covers no pixel by half gets
+    the pixel that it covers the most.
+
+    Returns
+    -------
+    ndarray
+        The indices of the regions (ny, nx).
     """
     regions, grid = observation.regions(), observation.grid().spatial()
     if regions.grid() is None:
@@ -205,7 +220,7 @@ def region_map(observation: Any) -> np.ndarray:
 
 
 def _finer(grid: Grid, factor: int) -> Grid:
-    """Return a grid, each side of its pixels divided by a factor."""
+    """Return a grid whose pixels are smaller by a factor."""
     coords = grid.coords
     return Grid(
         tuple(size * factor for size in grid.size), coords._replace(

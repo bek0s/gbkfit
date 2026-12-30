@@ -1,6 +1,6 @@
 """
-The coordinates of the pixels and channels of data and pictures: their
-spectral axis, where their pixels are on the sky, and their beam.
+The coordinates of pixels and channels: the spectral axis, the position
+of the pixels on the sky, and the beam.
 """
 
 from typing import Literal, cast
@@ -44,81 +44,97 @@ type SpectralQuantity = Literal['velocity', 'frequency', 'wavelength']
 
 
 class SpectralCoordinates(Model):
-    """What the numbers along a spectral axis mean."""
+    """The meaning of the numbers on a spectral axis."""
     quantity: SpectralQuantity
     unit: str
     convention: DopplerConvention | None
-    """null: they are not velocities, or it is not known."""
+    """
+    The convention of velocities. null for other quantities, and if the
+    convention is not known.
+    """
     medium: Medium | None
     """
-    Of wavelengths, and of the rest wavelength of velocities; null: of
-    neither.
+    The medium of wavelengths, or of the rest wavelength of velocities.
+    null if there is no wavelength.
     """
     frame: RestFrame | None
-    """null: not known."""
+    """null if the frame is not known."""
     rest: Quantity | None
-    """In the unit that people read it in; null: not known."""
+    """
+    The rest frequency or wavelength, in a unit that is usual for it.
+    null if it is not known.
+    """
 
 
 class Channels(SpectralCoordinates):
-    """Even channels, by their coordinates."""
+    """The coordinates of channels that all have the same width."""
     first: float
+    """The coordinate of the first channel."""
     last: float
+    """The coordinate of the last channel."""
     width: float
-    """Negative if the coordinates fall along the channels."""
+    """
+    The step from one channel to the next. Negative if the coordinate
+    decreases.
+    """
     nchannels: int
 
 
 class ChannelVelocities(SpectralCoordinates):
-    """The velocity of every channel, and what they are."""
+    """The velocities of the channels, and their meaning."""
     values: tuple[float, ...]
+    """The velocity of each channel."""
 
 
 class SpectralAxis(Model):
-    """The coordinate of every channel."""
+    """The coordinates of the channels of a cube."""
     quantity: SpectralQuantity
     unit: str
     values: tuple[float, ...]
+    """The coordinate of each channel."""
 
 
 class SkyFrame(Model):
-    """
-    Where pixels are on the sky, about the point that a model measures
-    positions from.
-    """
+    """The relation between pixels and positions on the sky."""
     reference_pixel: Point
-    """The pixel at that point, from 0."""
+    """
+    The pixel from which the model measures positions. The first pixel
+    is 0.
+    """
     pixel_scale: Point
-    """The size of the pixels; arcsec."""
+    """The size of the pixels, in arcsec."""
     rotation: float
-    """The position angle of the +y axis; degrees."""
+    """The position angle of the +y axis, in degrees."""
 
 
 class Beam(Model):
-    """The beam of data, as FITS names it."""
+    """The beam of data. The names are those of FITS."""
     bmaj: float
-    """arcsec"""
+    """The full width at half maximum of the major axis, in arcsec."""
     bmin: float
-    """arcsec"""
+    """The full width at half maximum of the minor axis, in arcsec."""
     bpa: float
-    """degrees"""
+    """The position angle of the major axis, in degrees."""
 
 
 class PSFWidth(Model):
     """
-    The full widths at half maximum of a PSF: those that it is given by,
-    or else as they are measured on its pixels.
+    The full widths at half maximum of a PSF. They come from the options
+    of the PSF or, if the options have no widths, from its pixels.
     """
     fwhm_major: float
-    """arcsec"""
+    """The width along the major axis, in arcsec."""
     fwhm_minor: float
-    """arcsec"""
+    """The width along the minor axis, in arcsec."""
     position_angle: float | None
-    """Of the major axis, degrees; null: round."""
+    """
+    The position angle of the major axis, in degrees. null if the PSF is
+    round.
+    """
 
 
 def velocity_axis(velocities: np.ndarray) -> SpectralAxis:
-    """Return the axis of channels of velocities (km/s)."""
+    """Return the spectral axis of channels with velocities (km/s)."""
     return SpectralAxis(
         quantity='velocity', unit=KMS, values=tuple(velocities.tolist()))
 
@@ -127,8 +143,14 @@ def velocities_of(
         known: SpectralCoords | None, unit: str = KMS
 ) -> SpectralCoordinates:
     """
-    Return what velocities in a unit are, as far as it is known (None:
-    nothing).
+    Return the meaning of the velocities on a spectral axis.
+
+    Parameters
+    ----------
+    known : SpectralCoords or None
+        The coordinates of the axis; None if nothing is known.
+    unit : str, optional
+        The unit of the velocities.
     """
     if known is None:
         return SpectralCoordinates(
@@ -144,8 +166,9 @@ def velocities_of(
 
 def readable_rest(rest: u.Quantity) -> Quantity:
     """
-    Return a rest in the unit that people read it in: a wavelength in
-    Angstrom (um from 1 um), a frequency in GHz (MHz below 1 GHz).
+    Return a rest in a unit that is usual for it. A wavelength is in
+    Angstrom, or in um from 1 um. A frequency is in GHz, or in MHz below
+    1 GHz.
     """
     if u.get_physical_type(rest) == 'length':
         unit = u.Angstrom if value_in(rest, u.um) < 1 else u.um
@@ -155,5 +178,5 @@ def readable_rest(rest: u.Quantity) -> Quantity:
 
 
 def value_in(quantity: u.Quantity, unit: u.UnitBase) -> float:
-    """Return the number of a quantity in a unit."""
+    """Return the value of a quantity in a unit."""
     return float(cast(float, quantity.to_value(unit)))

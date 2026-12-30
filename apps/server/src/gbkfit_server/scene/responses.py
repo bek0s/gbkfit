@@ -1,6 +1,7 @@
 """
-The responses of instruments: a PSF drawn on pixels and an LSF on
-channels (see gbkfit.instrument), and their widths.
+The drawings of the responses of an instrument (see gbkfit.instrument):
+a PSF on pixels, and an LSF on channels. The widths of the responses are
+found here too.
 """
 
 import dataclasses
@@ -38,27 +39,27 @@ __all__ = [
 # The unit of an axis of velocities
 _KMS = u.km / u.s
 
-# The pixels (channels) across a response drawn at its own scale, and
-# the most drawn at a scale given (e.g. that of the data)
+# About how many pixels or channels a response is drawn on if no size of
+# the pixels is given, and the most if a size is given
 _ACROSS = 129
 _MOST = 1025
 
-# The most pixels across a PSF drawn at its own scale, of its core and
-# as much of its wings as they hold (a view, sent again as its options
-# change)
+# The most pixels along each side of a PSF if no size of the pixels is
+# given. Wider wings are cut off. The number is small, because the
+# drawing is sent again each time an option changes.
 _OWN_MOST = 257
 
-# The fewest pixels across the core of a PSF (its region above half its
-# peak) drawn at its own scale; the pixels across the window about its
-# centre that finds them, how many times finer a core of one pixel is
-# drawn next, and the most tries (see _own_scale)
+# For _own_scale. _CORE is the fewest pixels across the core of a PSF,
+# which is the region above half of its peak. The core is measured on a
+# window of _PROBE pixels. If the core is only one pixel, the pixels
+# become _ZOOM times smaller, at most _TRIES times.
 _CORE = 12
 _PROBE = 65
 _ZOOM = 16
 _TRIES = 30
 
-# How many times finer than its own scale a PSF is drawn to measure its
-# widths (see _measured_width)
+# How many times finer the pixels are when the widths of a PSF are
+# measured (see _measured_width)
 _FINER = 3
 
 
@@ -69,9 +70,9 @@ class PSFDrawing(NamedTuple):
     Attributes
     ----------
     values : ndarray
-        Those of the pixels (ny, nx), which sum to 1.
+        The values of the pixels (ny, nx). Their sum is 1.
     pixel_scale : tuple of float
-        The size of the pixels (x, y; arcsec).
+        The size of the pixels (x, y), in arcsec.
     """
     values: np.ndarray
     pixel_scale: Point
@@ -79,17 +80,25 @@ class PSFDrawing(NamedTuple):
 
 def draw_psf(psf: PSF, pixel_scale: Point | None = None) -> PSFDrawing:
     """
-    Draw a PSF on pixels of a size (x, y; arcsec; e.g. those of data),
-    or of its own scale (see _own_scale).
+    Draw a PSF on pixels.
+
+    Parameters
+    ----------
+    psf : PSF
+        The PSF.
+    pixel_scale : tuple of float, optional
+        The size of the pixels (x, y), in arcsec, e.g. that of data. The
+        default is a size that suits the PSF (see _own_scale).
 
     Raises
     ------
     Invalid
-        If it varies along the spectral axis, or needs too many pixels.
+        If the PSF varies along the spectral axis, or needs too many
+        pixels.
     """
     _check_constant(psf, 'PSF')
-    # A mistake is e.g. wings far too heavy to draw, of a Moffat of a
-    # beta very close to 1
+    # Drawing can fail, e.g. because the wings of a Moffat with a beta
+    # very close to 1 are far too wide
     with input_errors(lambda e: f"cannot draw the PSF: {e}"):
         if pixel_scale is None:
             own = _own_scale(psf)
@@ -112,19 +121,19 @@ def draw_psf(psf: PSF, pixel_scale: Point | None = None) -> PSFDrawing:
 
 def psf_width(psf: PSF) -> PSFWidth | None:
     """
-    Return the full widths at half maximum of a PSF along its major and
-    minor axes: those that it is of, or else as they are measured on its
-    pixels. A point has none.
+    Return the full widths at half maximum of a PSF. They come from the
+    options of the PSF if possible, and are measured on its pixels
+    otherwise. Return None if the PSF is a point.
 
     Raises
     ------
     Invalid
-        If it varies along the spectral axis, or cannot be drawn.
+        If the PSF varies along the spectral axis, or cannot be drawn.
     """
     _check_constant(psf, 'PSF')
     try:
         psf.beam_area()
-    # A point
+    # The PSF is a point
     except ValueError:
         return None
     return _given_width(psf) or _measured_width(psf)
@@ -132,8 +141,8 @@ def psf_width(psf: PSF) -> PSFWidth | None:
 
 def _given_width(psf: PSF) -> PSFWidth | None:
     """
-    Return the widths that a PSF is of: those of a Gaussian, or the
-    options of another; None if it is given by none (e.g. an image).
+    Return the widths of a PSF from its options. Return None if the PSF
+    has no options for its widths, e.g. because it is an image.
     """
     if (beam := psf.exact_beam()) is not None:
         major, minor = float(beam.bmaj), float(beam.bmin)
@@ -151,11 +160,12 @@ def _given_width(psf: PSF) -> PSFWidth | None:
 
 def _measured_width(psf: PSF) -> PSFWidth:
     """
-    Return the widths of a PSF as measured: those of the ellipse of the
-    second moments of the region above half its peak, drawn on pixels
-    _FINER times finer than those of its own scale (for a filled
-    ellipse, the variance along an axis is a quarter of the square of
-    its semi-axis). It is round to 1%.
+    Measure the widths of a PSF on its pixels.
+
+    The widths are those of an ellipse that has the same second moments
+    as the region above half of the peak. In a filled ellipse, the
+    variance along an axis is a quarter of the square of the semi-axis.
+    A PSF counts as round if its widths differ by less than 1%.
     """
     with input_errors(lambda e: f"cannot draw the PSF: {e}"):
         step = _own_scale(psf) / _FINER
@@ -165,8 +175,8 @@ def _measured_width(psf: PSF) -> PSFWidth:
     xs, ys = x[half] * step, y[half] * step
     variances, vectors = np.linalg.eigh(np.cov(np.vstack([xs, ys]), bias=True))
     major, minor = 4 * np.sqrt(np.maximum(variances[::-1], 0))
-    # The angle of the major axis on the array, from x, is that of the
-    # position angle from north plus 90
+    # On the array, the angle of the major axis is measured from x. This
+    # is the position angle plus 90 degrees.
     angle = np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1]))
     return PSFWidth(
         fwhm_major=float(major), fwhm_minor=float(minor),
@@ -177,25 +187,26 @@ def _measured_width(psf: PSF) -> PSFWidth:
 @dataclasses.dataclass(frozen=True)
 class LSFChannels:
     """
-    The channels that an LSF is drawn on: of velocities, which it is
-    drawn at 0 of, or of another unit.
+    The channels that an LSF is drawn on.
 
     Attributes
     ----------
     width : float or None
-        Their width; None for those of its own scale (about _ACROSS
-        across it).
+        The width of the channels. None for a width that suits the LSF,
+        with about _ACROSS channels across it.
     rest : str or None
-        The rest of the line that velocities are of (e.g. '6562.8
-        Angstrom'), which widths of wavelength or frequency need.
+        The rest of the line, e.g. '6562.8 Angstrom'. It is needed if
+        the channels are velocities and the LSF has its width in
+        wavelength or frequency.
     unit : str
-        That of the width: of velocities; or of its widths (e.g.
-        'Angstrom'), which draws it as they give it; or 'pix', of
-        channels of the data, each of width 1.
+        The unit of the channels. It can be a velocity. The LSF is then
+        drawn at a velocity of 0. It can be the unit of the widths of
+        the LSF, e.g. 'Angstrom'. It can also be 'pix'. The channels are
+        then those of the data, and have a width of 1.
     data_width : float or None
-        The width of the channels of the data, which its widths in
-        pixels and its Hanning smoothing are of; None if it is drawn on
-        these.
+        The width of the channels of the data. It is needed if the LSF
+        has widths in pixels or a Hanning smoothing. None if the
+        channels of the drawing are those of the data.
     """
     width: float | None = None
     rest: str | None = None
@@ -210,12 +221,12 @@ class LSFDrawing(NamedTuple):
     Attributes
     ----------
     values : ndarray
-        Those of the channels, which sum to 1.
+        The values of the channels. Their sum is 1.
     channel_width : float
-        In the unit of the channels.
+        The width of the channels, in their unit.
     fwhm : float or None
-        Its full width at half maximum, in the same unit; None of a
-        point, or of one with several peaks (see _fwhm).
+        The full width at half maximum, in the same unit. None if the
+        LSF is a point, or has several peaks (see _fwhm).
     """
     values: np.ndarray
     channel_width: float
@@ -229,9 +240,9 @@ def draw_lsf(lsf: LSF, channels: LSFChannels) -> LSFDrawing:
     Raises
     ------
     Invalid
-        If it varies along the spectral axis, or needs too many channels
-        or a rest that is not given, or the rest or the unit is not one,
-        or they do not go together, or a width is not positive.
+        If the LSF varies along the spectral axis, or needs too many
+        channels, or needs a rest that is not given. Also if the
+        channels are not valid.
     """
     _check_constant(lsf, 'LSF')
     for width in (channels.width, channels.data_width):
@@ -246,9 +257,10 @@ def draw_lsf(lsf: LSF, channels: LSFChannels) -> LSFDrawing:
             f"a rest is of an axis of velocities, not of '{channels.unit}'")
     if unit == u.pix and channels.data_width is not None:
         raise Invalid("the channels of an axis of pixels are of width 1")
-    # Its widths in km/s of the light span as many km/s at 0 km/s, the
-    # velocity of the rest, and those of wavelength or frequency span
-    # km/s by the rest; or on an axis of their unit, as much as they are
+    # The velocity 0 is that of the rest. There, a width in km/s of the
+    # light is as many km/s on the axis. A width in wavelength or
+    # frequency is converted with the rest. On an axis with the unit of
+    # the widths, nothing has to be converted.
     data = 1.0 if unit == u.pix else channels.data_width
 
     def on(width: float) -> ChannelLSF:
@@ -261,10 +273,11 @@ def draw_lsf(lsf: LSF, channels: LSFChannels) -> LSFDrawing:
         return f"cannot draw the LSF: {error}"
 
     with input_errors(undrawn):
-        # Of its own scale, the first width below about 1/_ACROSS of it
-        # that it can be drawn on: round, or a whole part of the
-        # channels of the data, if given (e.g. a Hanning smoothing, only
-        # on channels of which its width is a multiple)
+        # The widths to try, in their order. If no width is given, they
+        # start at about 1/_ACROSS of the LSF. They are round numbers,
+        # or the width of the channels of the data divided by a whole
+        # number, because a Hanning smoothing can be drawn only on such
+        # channels.
         if channels.width is not None:
             widths = [channels.width]
         elif channels.data_width is not None:
@@ -304,10 +317,19 @@ def _size_at_most(
         psf: PSF, step: tuple[float, float], most: int = _MOST
 ) -> tuple[int, int]:
     """
-    Return the size of the array of a PSF on pixels of a size, cut to
-    the most pixels (odd, as its sizes are) along each axis: the heavy
-    wings of some (e.g. a Moffat of a small beta) reach far beyond its
-    core.
+    Return the size of the array of a PSF, in pixels, with a limit along
+    each axis. The limit is needed for a PSF with wide wings, e.g. a
+    Moffat with a small beta.
+
+    Parameters
+    ----------
+    psf : PSF
+        The PSF.
+    step : tuple of float
+        The size of the pixels (x, y), in arcsec.
+    most : int, optional
+        The limit. It must be odd, because the array has a pixel at its
+        centre.
     """
     nx, ny = psf.size(step)
     return min(nx, most), min(ny, most)
@@ -315,8 +337,9 @@ def _size_at_most(
 
 def _core(values: np.ndarray) -> int:
     """
-    Return the pixels across the core of a PSF drawn (its region above
-    half its peak), along x or y, the wider.
+    Return the number of pixels across the core of a PSF, which is the
+    region above half of its peak. It is the larger of the numbers along
+    x and along y.
     """
     y, x = np.nonzero(values >= values.max() / 2)
     return int(max(np.ptp(x), np.ptp(y))) + 1
@@ -324,14 +347,12 @@ def _core(values: np.ndarray) -> int:
 
 def _own_scale(psf: PSF) -> float:
     """
-    Return the size of the pixels of a PSF at its own scale (arcsec):
-    those of the whole of it (its extent) across _ACROSS pixels, or
-    finer, so that its core is at least _CORE pixels across (e.g. a
-    Moffat of a small beta, whose wings reach far beyond its core: the
-    whole of it on _ACROSS pixels would put its core on one, or on a
-    tiny part of one), drawn then out to _OWN_MOST pixels. The core is
-    measured on a window about its centre, _ZOOM times finer while it is
-    on one pixel.
+    Return a size of the pixels that suits a PSF (arcsec).
+
+    The whole PSF is on _ACROSS pixels if its core then has at least
+    _CORE pixels. Otherwise the pixels are smaller. This is so for a PSF
+    with wide wings, e.g. a Moffat with a small beta. Its core would be
+    on one pixel if the whole PSF were on _ACROSS pixels.
     """
     step = max(psf.size((1.0, 1.0))) / _ACROSS
     for _ in range(_TRIES):
@@ -344,8 +365,9 @@ def _own_scale(psf: PSF) -> float:
 
 def _round_below(value: float) -> list[float]:
     """
-    Return the round numbers (1, 2, 2.5 and 5 times a power of 10) at or
-    below a value, from it down, over three powers of 10.
+    Return the round numbers that are not above a value, from the
+    largest down, over three powers of 10. A round number is 1, 2, 2.5
+    or 5 times a power of 10.
     """
     power = 10.0 ** np.floor(np.log10(value))
     rounds = [
@@ -358,10 +380,21 @@ def _fwhm(
         lsf: ChannelLSF, values: np.ndarray, step: float
 ) -> float | None:
     """
-    Return the full width at half maximum of an LSF drawn on channels of
-    a width (its values; see ChannelLSF.fwhm); none for a point, or if
-    it has another peak above half of its own (e.g. the spikes of a
-    Hanning smoothing of channels of the data drawn on finer ones).
+    Return the full width at half maximum of an LSF (see
+    ChannelLSF.fwhm).
+
+    Return None if the LSF is a point, or if it has another peak above
+    half of the highest one. A Hanning smoothing has such peaks if it is
+    drawn on finer channels than those of the data.
+
+    Parameters
+    ----------
+    lsf : ChannelLSF
+        The LSF.
+    values : ndarray
+        The values of the channels.
+    step : float
+        The width of the channels.
     """
     high = np.flatnonzero(values >= values.max() / 2)
     if high[-1] - high[0] + 1 != high.size:

@@ -1,4 +1,4 @@
-"""Which datasets can be drawn as a picture (see has_picture)."""
+"""The types of datasets that have a picture (see has_picture)."""
 
 from gbkfit.dataset import Dataset, DatasetGrid
 
@@ -10,9 +10,9 @@ __all__ = [
 
 def has_picture(type_: type[Dataset]) -> bool:
     """
-    Check whether the datasets of a type can be drawn as a picture:
-    those on a grid, with a value in each of its cells (e.g. a pixel of
-    the sky, or a channel at a position along a slit). Those of regions,
-    of radii and of visibilities are not.
+    Return whether the datasets of a type can be drawn as a picture.
+    This needs a grid with a value in each cell, e.g. in each pixel of
+    the sky, or in each channel at each position along a slit. Datasets
+    of regions, of radii and of visibilities have no such grid.
     """
     return issubclass(type_, DatasetGrid)

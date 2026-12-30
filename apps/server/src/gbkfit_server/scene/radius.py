@@ -1,4 +1,4 @@
-"""The size of a galaxy: its largest radius."""
+"""The size of a galaxy (see largest_radius)."""
 
 from gbkfit.model import Bounded, Galaxy
 
@@ -9,14 +9,15 @@ __all__ = [
 ]
 
 
-# The radius of a galaxy whose components have none (arcsec)
+# The radius of a galaxy whose components have no radius (arcsec)
 FIELD = 20.0
 
 
 def largest_radius(galaxy: Galaxy) -> float:
     """
-    Return the largest radius of a galaxy (arcsec): of the last node of
-    its disks and cones, or the bounding radius of its other components.
+    Return the largest radius of a galaxy (arcsec). The radius of a disk
+    or a cone is that of its last node. The radius of any other
+    component is its bounding radius.
     """
     radii = [
         float(nodes[-1]) for name, nodes in galaxy.constants().items()

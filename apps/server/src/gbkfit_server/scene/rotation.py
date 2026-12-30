@@ -1,4 +1,4 @@
-"""The rotation of a galaxy along its major axis (see Rotation)."""
+"""The rotation of a galaxy along its major axis."""
 
 from typing import Any
 
@@ -20,21 +20,25 @@ __all__ = [
 ]
 
 
-# The radii the rotation along the major axis is given at, on each side
+# The number of radii of a rotation, on each side of the centre
 _NROTATION = 16
 
 
 class Rotation(Model):
     """
-    The rotation of a galaxy along its major axis, on the line of sight,
-    as an observation sees it.
+    The velocities along the line of sight at positions on the major
+    axis of a galaxy.
     """
     positions: tuple[float, ...]
-    """arcsec from its centre, positive towards its position angle."""
+    """
+    The distances from the centre of the galaxy, in arcsec. They are
+    positive in the direction of the position angle.
+    """
     velocities: tuple[float, ...]
     """
-    km/s, as the spectral axis of the observation measures them: the
-    systemic velocity and v(R) sin i, minus on the other side.
+    In km/s, on the spectral axis of the observation. They are the
+    systemic velocity plus v(R) sin i at positive positions, and minus
+    v(R) sin i at negative positions.
     """
 
 
@@ -42,14 +46,27 @@ def major_rotation(
         galaxy: Galaxy, values: ParamValues, observation: Any
 ) -> Rotation | None:
     """
-    Return the rotation of a galaxy along its major axis for an
-    observation (see Rotation), of the component that places it
-    (see placement_of: its first with an orientation), at the values of
-    its parameters (by its own names), to the largest radius of its
-    rotation (within that of the galaxy, see largest_radius), at the
-    inclination of each radius (of a disk that tilts, as it tilts
-    there); None if that component does not rotate, or the observation
-    sees none of its lines on a spectral axis.
+    Return the rotation of a galaxy along its major axis (see Rotation).
+
+    It is the rotation of the component that places the galaxy (see
+    placing_component), up to the largest radius of this rotation or of
+    the galaxy, whichever is smaller. The inclination is that of each
+    radius, because a disk can be warped.
+
+    Parameters
+    ----------
+    galaxy : Galaxy
+        The galaxy.
+    values : dict
+        The values of the parameters of the galaxy.
+    observation : Observation
+        The observation whose spectral axis the velocities are on.
+
+    Returns
+    -------
+    Rotation or None
+        None if the component does not rotate, or if the observation
+        has no spectral axis with a line of the galaxy.
     """
     index = placing_component(galaxy)
     if index is None:
@@ -67,8 +84,8 @@ def major_rotation(
     if vsys is None or line is None or radius_range is None:
         return None
     try:
-        # To the largest radius of its rotation, within that of the
-        # galaxy: that of a disk is of any radius
+        # The rotation of a disk can be defined at any radius, also far
+        # outside the galaxy
         reach = min(radius_range[1], largest_radius(galaxy))
         bound = galaxy.plan_functions().bind(values)
         radii = np.linspace(reach / _NROTATION, reach, _NROTATION)

@@ -18,8 +18,9 @@ __all__ = [
 ]
 
 
-# Lines of a cube nearer to each other than this (km/s; e.g. [OII]) are
-# not told apart by the motions of a galaxy: one, for its moments
+# Lines that are closer to each other than this are one line of the cube
+# (km/s), e.g. the doublet of [OII]. The motions of the galaxy blend
+# such lines, so that they have no moments of their own.
 _APART = 400.0
 
 
@@ -27,12 +28,26 @@ def lines_in_cube(
         observation: Any, galaxy: Galaxy, values: ParamValues
 ) -> tuple[CubeLine, ...]:
     """
-    Return the lines of a galaxy, at the values of its parameters, in
-    the cube an observation makes of it (see CubeLine): that at the rest
-    of the channels first, then the others in their order. Each has the
-    channels to half-way to the lines beside it, at the systemic
-    velocity of the galaxy; those nearer than _APART are one, named by
-    all of them ('a + b'), at the first of them.
+    Return the lines of a galaxy in the cube of an observation (see
+    CubeLine).
+
+    The line at the rest of the channels is the first one, and the
+    others are in the order of the galaxy. The channels of a line go
+    half-way to the next line on each side, at the systemic velocity of
+    the galaxy. Lines that are closer than _APART are one line, which
+    has the names of all of them ('a + b') and the rest of the first.
+
+    There are no lines if the observation is not a cube in pixels, or if
+    the galaxy has no systemic velocity.
+
+    Parameters
+    ----------
+    observation : Observation
+        The observation.
+    galaxy : Galaxy
+        The galaxy.
+    values : dict
+        The values of the parameters of the galaxy.
     """
     channels = channels_of(observation)
     vsys = systemic_velocity(galaxy, values)
@@ -47,8 +62,8 @@ def lines_in_cube(
     offsets, scales = placement(vsys).T
     centres = placement.centres(vsys)
     at_rest = line_at_rest(factors, galaxy)
-    # The lines from the lowest velocity, those near each other as one,
-    # and the velocities half-way between them
+    # The groups of close lines, from the lowest velocity, and the
+    # velocities half-way between the groups
     groups: list[list[int]] = []
     for i in np.argsort(centres):
         if groups and centres[i] - centres[groups[-1][-1]] < _APART:
@@ -70,7 +85,8 @@ def lines_in_cube(
             continue
         first = min(group)
         own = slice(int(within[0]), int(within[-1]) + 1)
-        # The motions about it as those about the line at rest
+        # The velocities that the channels would have if this line were
+        # the line at rest
         found[at_rest not in group, first] = CubeLine(
             ' + '.join(names[i] for i in sorted(group)), own,
             offsets[at_rest] + scales[at_rest] * (

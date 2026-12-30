@@ -1,13 +1,13 @@
 """
-The parts of the model of an observation: the galaxies and the
-components whose light it sees, each as the observation sees its light
-alone, through the same instrument, dust and lenses.
+The parts of a model: the galaxies and the components whose light an
+observation sees. The light of a part goes through the same instrument,
+dust and lenses as the light of the whole model.
 
-The light of a part is dimmed by all the dust that the observation sees
-(of its galaxy and of the galaxies in front of it), so that the parts
-sum to the whole: the option seen of a group (see ObservationGroup),
-which leaves out the dust of the galaxies it does not name, gives the
-light of a galaxy as if it were alone.
+The light of a part is dimmed by the dust of its own galaxy and of the
+galaxies in front of it. The sum of the parts is thus the whole model.
+The option `seen` of a group (see ObservationGroup) cannot give this
+light, because it leaves out the dust of the galaxies that it does not
+name.
 """
 
 import dataclasses
@@ -39,11 +39,19 @@ __all__ = [
 
 class Part(NamedTuple):
     """
-    A part of the model of an observation: a galaxy that it sees, or a
-    component of one whose light it sees, by their indices in its group
-    (component_index None: the galaxy), with its name, as the option
-    seen of a group names it ('north', 'north.wind', or of one galaxy,
-    'wind').
+    A part of a model: a galaxy, or a component of a galaxy.
+
+    Attributes
+    ----------
+    name : str
+        The name of the part, as in the option `seen` of a group. It is
+        e.g. 'north' for a galaxy and 'north.wind' for a component, or
+        only 'wind' if there is one galaxy.
+    galaxy_index : int
+        The index of the galaxy in the group.
+    component_index : int or None
+        The index of the component in the galaxy. None if the part is
+        the whole galaxy.
     """
     name: str
     galaxy_index: int
@@ -52,10 +60,12 @@ class Part(NamedTuple):
 
 def parts_of(group: ObservationGroup, index: int) -> list[Part]:
     """
-    Return the parts of the model of the observation of the given index
-    that can be told apart: the galaxies it sees, if several, and the
-    components of each whose light it sees, if several; none of a model
-    of one part.
+    Return the parts of a model, as an observation of a group sees it.
+
+    The galaxies are parts if the observation sees more than one. The
+    components of a galaxy are parts if the observation sees the light
+    of more than one. The list is empty if the observation sees only one
+    component.
     """
     emitters = emitting_components(group, index)
     several = len(emitters) > 1
@@ -76,9 +86,18 @@ def part_model(
         plan: GroupPlan, index: int, part: Part, values: ParamValues
 ) -> HostModelData:
     """
-    Return the model of the observation of the given index of a planned
-    group with the light of a part of it alone, at the values of the
-    parameters of the group.
+    Return the model of an observation with the light of only one part.
+
+    Parameters
+    ----------
+    plan : GroupPlan
+        The plan of the group.
+    index : int
+        The index of the observation in the group.
+    part : Part
+        The part.
+    values : dict
+        The values of the parameters of the group.
     """
     components = emitting_components(plan.group(), index)[part.galaxy_index] \
         if part.component_index is None else (part.component_index,)
@@ -91,9 +110,10 @@ def emitting_components(
         group: ObservationGroup, index: int
 ) -> dict[int, tuple[int, ...]]:
     """
-    Return the components whose light the observation of the given index
-    of a group sees, by the galaxy they are of (indices in the group);
-    none of an observation that is not on the sky.
+    Return the components whose light an observation of a group sees.
+    The keys are the indices of the galaxies in the group, and the
+    values are the indices of the components in the galaxy. There are
+    none if the observation is not on the sky.
     """
     observation = group.observations()[index]
     if not isinstance(observation, ObservationSky):
@@ -117,9 +137,21 @@ def emitting_components(
 @dataclasses.dataclass(frozen=True)
 class Sight:
     """
-    What an observation sees (see SeenGalaxies), with its galaxies in
-    the state of an evaluation (see SceneState), and of each of them,
-    its index in the group and the indices there of its components.
+    The galaxies that an observation sees, at given values of the
+    parameters.
+
+    Attributes
+    ----------
+    seen : SeenGalaxies
+        The galaxies, with the components whose light is seen.
+    state : SceneState
+        The state of the galaxies at the values of the parameters.
+    galaxies : tuple of int
+        The index in the group of each galaxy.
+    components : tuple of tuple of int
+        The indices of the components of each galaxy, as they are in the
+        group. They differ from the indices in `seen` if a component was
+        left out.
     """
     seen: SeenGalaxies
     state: SceneState
@@ -128,10 +160,17 @@ class Sight:
 
     def of(self, emitters: Mapping[int, Collection[int]]) -> Sight:
         """
-        Return it with the light of some components alone, by the galaxy
-        they are of (indices in the group): without the planes behind
-        that light, which do not change it, and which lenses would bend
-        for nothing (see SeenGalaxies).
+        Return the same sight with the light of only some components.
+
+        The planes of galaxies behind this light are left out (see
+        SeenGalaxies). They do not change the light, and it would take
+        time to bend them by the lenses.
+
+        Parameters
+        ----------
+        emitters : dict
+            For each galaxy, the components whose light is seen. The
+            indices are those in the group.
         """
         chosen = tuple(
             tuple(own.index(i) for i in emitters.get(g, ()))
@@ -161,8 +200,16 @@ def sight_of(
         plan: GroupPlan, index: int, values: ParamValues
 ) -> Sight:
     """
-    Return what the observation of the given index of a planned group
-    sees (see Sight), at the values of the parameters of the group.
+    Return the sight of an observation of a group.
+
+    Parameters
+    ----------
+    plan : GroupPlan
+        The plan of the group.
+    index : int
+        The index of the observation in the group.
+    values : dict
+        The values of the parameters of the group.
     """
     group = plan.group()
     seen = group.seen_by(index)
@@ -174,9 +221,18 @@ def sight_of(
 
 class SightPlan:
     """
-    The plan of an observation, on its driver, of the light of what it
-    sees of a planned group (see Sight.of), at the values of the
-    parameters of the group.
+    The plan of an observation of a group for a sight.
+
+    Parameters
+    ----------
+    plan : GroupPlan
+        The plan of the group. Its drivers are used here too.
+    index : int
+        The index of the observation in the group.
+    sight : Sight
+        The light that the observation sees (see Sight.of).
+    values : dict
+        The values of the parameters of the group.
     """
 
     def __init__(
@@ -193,8 +249,14 @@ class SightPlan:
 
     def model(self, **changes: Any) -> HostModelData:
         """
-        Return its model, on the host, at its values, but those given by
-        name (of parameters of its light).
+        Return the model of the observation, in the memory of the host.
+
+        Parameters
+        ----------
+        changes : float
+            Values of parameters, in place of those of the plan. They
+            can only be parameters of the light, because the state of
+            the galaxies is not evaluated again.
         """
         values = self._group.moved(self._index, {**self._values, **changes})
         model = self._plan.evaluate(values, self._state, None)
@@ -203,8 +265,8 @@ class SightPlan:
 
 def _reference(plan: GroupPlan) -> Reference | None:
     """
-    Return the reference that the plans of the observations of a planned
-    group take (see GroupPlan.reference), if it has one.
+    Return the reference for the plans of the observations of a group
+    (see GroupPlan.reference). Return None if the group has none.
     """
     values, group = plan.reference(), plan.group()
     if values is None:

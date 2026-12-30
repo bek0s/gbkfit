@@ -3729,17 +3729,17 @@
           "bmaj": {
             "type": "number",
             "title": "Bmaj",
-            "description": "arcsec"
+            "description": "The full width at half maximum of the major axis, in arcsec."
           },
           "bmin": {
             "type": "number",
             "title": "Bmin",
-            "description": "arcsec"
+            "description": "The full width at half maximum of the minor axis, in arcsec."
           },
           "bpa": {
             "type": "number",
             "title": "Bpa",
-            "description": "degrees"
+            "description": "The position angle of the major axis, in degrees."
           }
         },
         "type": "object",
@@ -3749,7 +3749,7 @@
           "bpa"
         ],
         "title": "Beam",
-        "description": "The beam of data, as FITS names it."
+        "description": "The beam of data. The names are those of FITS."
       },
       "Bootstrap": {
         "properties": {
@@ -3848,7 +3848,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: they are not velocities, or it is not known."
+            "description": "The convention of velocities. null for other quantities, and if the\nconvention is not known."
           },
           "medium": {
             "anyOf": [
@@ -3859,7 +3859,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+            "description": "The medium of wavelengths, or of the rest wavelength of velocities.\nnull if there is no wavelength."
           },
           "frame": {
             "anyOf": [
@@ -3870,7 +3870,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the frame is not known."
           },
           "rest": {
             "anyOf": [
@@ -3881,14 +3881,15 @@
                 "type": "null"
               }
             ],
-            "description": "In the unit that people read it in; null: not known."
+            "description": "The rest frequency or wavelength, in a unit that is usual for it.\nnull if it is not known."
           },
           "values": {
             "items": {
               "type": "number"
             },
             "type": "array",
-            "title": "Values"
+            "title": "Values",
+            "description": "The velocity of each channel."
           }
         },
         "type": "object",
@@ -3902,7 +3903,7 @@
           "values"
         ],
         "title": "ChannelVelocities",
-        "description": "The velocity of every channel, and what they are."
+        "description": "The velocities of the channels, and their meaning."
       },
       "Channels": {
         "properties": {
@@ -3922,7 +3923,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: they are not velocities, or it is not known."
+            "description": "The convention of velocities. null for other quantities, and if the\nconvention is not known."
           },
           "medium": {
             "anyOf": [
@@ -3933,7 +3934,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+            "description": "The medium of wavelengths, or of the rest wavelength of velocities.\nnull if there is no wavelength."
           },
           "frame": {
             "anyOf": [
@@ -3944,7 +3945,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the frame is not known."
           },
           "rest": {
             "anyOf": [
@@ -3955,20 +3956,22 @@
                 "type": "null"
               }
             ],
-            "description": "In the unit that people read it in; null: not known."
+            "description": "The rest frequency or wavelength, in a unit that is usual for it.\nnull if it is not known."
           },
           "first": {
             "type": "number",
-            "title": "First"
+            "title": "First",
+            "description": "The coordinate of the first channel."
           },
           "last": {
             "type": "number",
-            "title": "Last"
+            "title": "Last",
+            "description": "The coordinate of the last channel."
           },
           "width": {
             "type": "number",
             "title": "Width",
-            "description": "Negative if the coordinates fall along the channels."
+            "description": "The step from one channel to the next. Negative if the coordinate\ndecreases."
           },
           "nchannels": {
             "type": "integer",
@@ -3989,7 +3992,7 @@
           "nchannels"
         ],
         "title": "Channels",
-        "description": "Even channels, by their coordinates."
+        "description": "The coordinates of channels that all have the same width."
       },
       "ComponentPart": {
         "properties": {
@@ -7459,7 +7462,7 @@
         "properties": {
           "unit": {
             "$ref": "#/components/schemas/Unit",
-            "description": "null: its data have none, and a flux is the sum of the values."
+            "description": "The unit of the fluxes. null if the light has no unit. A flux is\nthen the sum of the values."
           },
           "total": {
             "anyOf": [
@@ -7471,14 +7474,15 @@
               }
             ],
             "title": "Total",
-            "description": "null: the observation has no light in pixels."
+            "description": "The flux of the whole model. null if the observation has no light in\npixels."
           },
           "parts": {
             "items": {
               "$ref": "#/components/schemas/PartLight"
             },
             "type": "array",
-            "title": "Parts"
+            "title": "Parts",
+            "description": "The light of each line of each component."
           }
         },
         "type": "object",
@@ -7488,7 +7492,7 @@
           "parts"
         ],
         "title": "Light",
-        "description": "The light of a model that an observation sees, summed over its field\nand its channels."
+        "description": "The light of a model that an observation sees. A flux is the sum\nover the field and the channels of the observation."
       },
       "LightKind": {
         "type": "string",
@@ -8485,12 +8489,12 @@
           "fwhm_major": {
             "type": "number",
             "title": "Fwhm Major",
-            "description": "arcsec"
+            "description": "The width along the major axis, in arcsec."
           },
           "fwhm_minor": {
             "type": "number",
             "title": "Fwhm Minor",
-            "description": "arcsec"
+            "description": "The width along the minor axis, in arcsec."
           },
           "position_angle": {
             "anyOf": [
@@ -8502,7 +8506,7 @@
               }
             ],
             "title": "Position Angle",
-            "description": "Of the major axis, degrees; null: round."
+            "description": "The position angle of the major axis, in degrees. null if the PSF is\nround."
           }
         },
         "type": "object",
@@ -8512,7 +8516,7 @@
           "position_angle"
         ],
         "title": "PSFWidth",
-        "description": "The full widths at half maximum of a PSF: those that it is given by,\nor else as they are measured on its pixels."
+        "description": "The full widths at half maximum of a PSF. They come from the options\nof the PSF or, if the options have no widths, from its pixels."
       },
       "PV": {
         "properties": {
@@ -8783,7 +8787,7 @@
               }
             ],
             "title": "Galaxy",
-            "description": "null: it has no name."
+            "description": "null if the galaxy has no name."
           },
           "component": {
             "anyOf": [
@@ -8795,7 +8799,7 @@
               }
             ],
             "title": "Component",
-            "description": "null: it has no name."
+            "description": "null if the component has no name."
           },
           "line": {
             "anyOf": [
@@ -8807,7 +8811,7 @@
               }
             ],
             "title": "Line",
-            "description": "null: the component has one line, or none."
+            "description": "null if the observation sees only one line of the component, or if\nthe component has no lines."
           },
           "flux": {
             "type": "number",
@@ -8823,7 +8827,7 @@
               }
             ],
             "title": "Unattenuated Flux",
-            "description": "Without the dust that dims it; null: there is none, or the galaxy\ncannot be without it."
+            "description": "The flux without the dust that dims it. null if there is no dust, or\nif the galaxy cannot be evaluated without its dust."
           }
         },
         "type": "object",
@@ -9110,7 +9114,7 @@
                 "type": "null"
               }
             ],
-            "description": "arcsec"
+            "description": "The centre on the sky, in arcsec."
           },
           "position_angle": {
             "anyOf": [
@@ -9122,7 +9126,7 @@
               }
             ],
             "title": "Position Angle",
-            "description": "Degrees; the middle one, of rings."
+            "description": "In degrees. The median if the rings have different angles."
           },
           "position_angle_range": {
             "anyOf": [
@@ -9144,7 +9148,7 @@
               }
             ],
             "title": "Position Angle Range",
-            "description": "The least and the greatest of its rings; null: they have one."
+            "description": "The smallest and the largest position angle of the rings, in\ndegrees. null if all rings have the same angle."
           },
           "systemic_velocity": {
             "anyOf": [
@@ -9156,7 +9160,7 @@
               }
             ],
             "title": "Systemic Velocity",
-            "description": "km/s, as the spectral axis of the observation measures it."
+            "description": "In km/s, on the spectral axis of the observation."
           },
           "velocity_parameter": {
             "anyOf": [
@@ -9168,7 +9172,7 @@
               }
             ],
             "title": "Velocity Parameter",
-            "description": "The name of its parameter."
+            "description": "The name of the parameter of the systemic velocity."
           },
           "is_in_field": {
             "anyOf": [
@@ -9179,7 +9183,8 @@
                 "type": "null"
               }
             ],
-            "title": "Is In Field"
+            "title": "Is In Field",
+            "description": "Whether the centre is in the field of the observation."
           },
           "is_in_channels": {
             "anyOf": [
@@ -9190,7 +9195,8 @@
                 "type": "null"
               }
             ],
-            "title": "Is In Channels"
+            "title": "Is In Channels",
+            "description": "Whether the systemic velocity is in the channels."
           }
         },
         "type": "object",
@@ -9204,7 +9210,7 @@
           "is_in_channels"
         ],
         "title": "Placement",
-        "description": "Where a galaxy is for an observation, by its first component with an\norientation, or its first; null: one of them has none."
+        "description": "Where a galaxy is in an observation. The values are those of its\nfirst component that has an orientation, or of its first component\nif none has one. A field is null if the component has no such value,\nor if the observation has no field or no channels."
       },
       "Plane": {
         "properties": {
@@ -10876,7 +10882,7 @@
             },
             "type": "array",
             "title": "Positions",
-            "description": "arcsec from its centre, positive towards its position angle."
+            "description": "The distances from the centre of the galaxy, in arcsec. They are\npositive in the direction of the position angle."
           },
           "velocities": {
             "items": {
@@ -10884,7 +10890,7 @@
             },
             "type": "array",
             "title": "Velocities",
-            "description": "km/s, as the spectral axis of the observation measures them: the\nsystemic velocity and v(R) sin i, minus on the other side."
+            "description": "In km/s, on the spectral axis of the observation. They are the\nsystemic velocity plus v(R) sin i at positive positions, and minus\nv(R) sin i at negative positions."
           }
         },
         "type": "object",
@@ -10893,7 +10899,7 @@
           "velocities"
         ],
         "title": "Rotation",
-        "description": "The rotation of a galaxy along its major axis, on the line of sight,\nas an observation sees it."
+        "description": "The velocities along the line of sight at positions on the major\naxis of a galaxy."
       },
       "Run": {
         "oneOf": [
@@ -11315,7 +11321,7 @@
               }
             ],
             "title": "Nregions",
-            "description": "The number of its regions."
+            "description": "The number of regions."
           }
         },
         "type": "object",
@@ -11326,7 +11332,7 @@
           "nregions"
         ],
         "title": "Sampling",
-        "description": "What an observation samples; null: it has none, or it is not known\n(e.g. of an observation with an error)."
+        "description": "The sampling of an observation. A field is null if the observation\nhas no such thing, or if it is not known, e.g. because the\nobservation has an error."
       },
       "Series": {
         "items": {
@@ -11907,34 +11913,36 @@
         "properties": {
           "centre": {
             "$ref": "#/components/schemas/Point",
-            "description": "arcsec"
+            "description": "In arcsec."
           },
           "width": {
             "type": "number",
             "title": "Width",
-            "description": "arcsec"
+            "description": "In arcsec."
           },
           "height": {
             "type": "number",
             "title": "Height",
-            "description": "arcsec"
+            "description": "In arcsec."
           },
           "rotation": {
             "type": "number",
             "title": "Rotation",
-            "description": "The position angle of its +y axis; degrees."
+            "description": "The position angle of the +y axis, in degrees."
           },
           "nx": {
             "type": "integer",
-            "title": "Nx"
+            "title": "Nx",
+            "description": "The number of pixels along x."
           },
           "ny": {
             "type": "integer",
-            "title": "Ny"
+            "title": "Ny",
+            "description": "The number of pixels along y."
           },
           "pixel_scale": {
             "$ref": "#/components/schemas/Point",
-            "description": "The size of its pixels; arcsec."
+            "description": "The size of the pixels, in arcsec."
           }
         },
         "type": "object",
@@ -11948,22 +11956,22 @@
           "pixel_scale"
         ],
         "title": "SkyField",
-        "description": "The field of an observation on the sky, as the model measures\npositions: from the reference pixel of its grid, which can be off\nthe image."
+        "description": "The field of an observation on the sky. Positions are measured from\nthe reference pixel of the grid, as in the model. This pixel can be\noutside the field."
       },
       "SkyFrame": {
         "properties": {
           "reference_pixel": {
             "$ref": "#/components/schemas/Point",
-            "description": "The pixel at that point, from 0."
+            "description": "The pixel from which the model measures positions. The first pixel\nis 0."
           },
           "pixel_scale": {
             "$ref": "#/components/schemas/Point",
-            "description": "The size of the pixels; arcsec."
+            "description": "The size of the pixels, in arcsec."
           },
           "rotation": {
             "type": "number",
             "title": "Rotation",
-            "description": "The position angle of the +y axis; degrees."
+            "description": "The position angle of the +y axis, in degrees."
           }
         },
         "type": "object",
@@ -11973,28 +11981,28 @@
           "rotation"
         ],
         "title": "SkyFrame",
-        "description": "Where pixels are on the sky, about the point that a model measures\npositions from."
+        "description": "The relation between pixels and positions on the sky."
       },
       "Slit": {
         "properties": {
           "centre": {
             "$ref": "#/components/schemas/Point",
-            "description": "arcsec, as the model measures positions."
+            "description": "In arcsec, from the same origin as positions in the model."
           },
           "length": {
             "type": "number",
             "title": "Length",
-            "description": "arcsec"
+            "description": "In arcsec."
           },
           "width": {
             "type": "number",
             "title": "Width",
-            "description": "arcsec"
+            "description": "In arcsec."
           },
           "position_angle": {
             "type": "number",
             "title": "Position Angle",
-            "description": "The way that the positions along it increase; degrees."
+            "description": "The direction in which the positions along the slit increase, in\ndegrees."
           }
         },
         "type": "object",
@@ -12230,7 +12238,8 @@
               "type": "number"
             },
             "type": "array",
-            "title": "Values"
+            "title": "Values",
+            "description": "The coordinate of each channel."
           }
         },
         "type": "object",
@@ -12240,7 +12249,7 @@
           "values"
         ],
         "title": "SpectralAxis",
-        "description": "The coordinate of every channel."
+        "description": "The coordinates of the channels of a cube."
       },
       "SpectralCoordinates": {
         "properties": {
@@ -12260,7 +12269,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: they are not velocities, or it is not known."
+            "description": "The convention of velocities. null for other quantities, and if the\nconvention is not known."
           },
           "medium": {
             "anyOf": [
@@ -12271,7 +12280,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+            "description": "The medium of wavelengths, or of the rest wavelength of velocities.\nnull if there is no wavelength."
           },
           "frame": {
             "anyOf": [
@@ -12282,7 +12291,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the frame is not known."
           },
           "rest": {
             "anyOf": [
@@ -12293,7 +12302,7 @@
                 "type": "null"
               }
             ],
-            "description": "In the unit that people read it in; null: not known."
+            "description": "The rest frequency or wavelength, in a unit that is usual for it.\nnull if it is not known."
           }
         },
         "type": "object",
@@ -12306,7 +12315,7 @@
           "rest"
         ],
         "title": "SpectralCoordinates",
-        "description": "What the numbers along a spectral axis mean."
+        "description": "The meaning of the numbers on a spectral axis."
       },
       "SpectralKind": {
         "type": "string",

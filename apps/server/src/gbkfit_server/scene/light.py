@@ -1,6 +1,6 @@
 """
-The light of the model of an observation: the flux of all of it, and of
-each line of each of its parts (see parts).
+The light of a model as an observation sees it (see Light): the flux of
+the whole model, and of each line of each component.
 """
 
 from collections.abc import Collection, Mapping
@@ -35,7 +35,7 @@ __all__ = [
 ]
 
 
-# The observations whose light sums to a flux: of pixels on the sky
+# The observations whose light can be summed to a flux
 _PIXELS = (
     ObservationPixelBrightness, ObservationPixelMoments,
     ObservationPixelSpectra)
@@ -44,35 +44,53 @@ _PIXELS = (
 class PartLight(Model):
     """The light of a line of a component of a galaxy."""
     galaxy: str | None
-    """null: it has no name."""
+    """null if the galaxy has no name."""
     component: str | None
-    """null: it has no name."""
+    """null if the component has no name."""
     line: str | None
-    """null: the component has one line, or none."""
+    """
+    null if the observation sees only one line of the component, or if
+    the component has no lines.
+    """
     flux: float
     unattenuated_flux: float | None
     """
-    Without the dust that dims it; null: there is none, or the galaxy
-    cannot be without it.
+    The flux without the dust that dims it. null if there is no dust, or
+    if the galaxy cannot be evaluated without its dust.
     """
 
 
 class Light(Model):
     """
-    The light of a model that an observation sees, summed over its field
-    and its channels.
+    The light of a model that an observation sees. A flux is the sum
+    over the field and the channels of the observation.
     """
     unit: Unit
-    """null: its data have none, and a flux is the sum of the values."""
+    """
+    The unit of the fluxes. null if the light has no unit. A flux is
+    then the sum of the values.
+    """
     total: float | None
-    """null: the observation has no light in pixels."""
+    """
+    The flux of the whole model. null if the observation has no light in
+    pixels.
+    """
     parts: tuple[PartLight, ...]
+    """The light of each line of each component."""
 
 
 def light_of(plan: GroupPlan, index: int, values: ParamValues) -> Light:
     """
-    Return the light that the observation of the given index of a
-    planned group sees, at the values of the parameters of the group.
+    Return the light that an observation of a group sees.
+
+    Parameters
+    ----------
+    plan : GroupPlan
+        The plan of the group.
+    index : int
+        The index of the observation in the group.
+    values : dict
+        The values of the parameters of the group.
     """
     group = plan.group()
     observation = group.observations()[index]
@@ -107,10 +125,19 @@ def _without_dust(
         plan: GroupPlan, sight: Sight, values: ParamValues
 ) -> Sight | None:
     """
-    Return what an observation sees without the dust of its galaxies,
-    at the values of the parameters of the group; None if they have
-    none, or a galaxy cannot be without its dust (e.g. nothing but dust,
-    or whose mass follows it).
+    Return a sight without the dust of its galaxies. Return None if the
+    galaxies have no dust. Also return None if a galaxy cannot be made
+    without its dust, e.g. because it has nothing else, or because its
+    mass depends on the dust.
+
+    Parameters
+    ----------
+    plan : GroupPlan
+        The plan of the group.
+    sight : Sight
+        The sight with the dust.
+    values : dict
+        The values of the parameters of the group.
     """
     if not any(galaxy.absorbers() for galaxy in sight.seen.galaxies):
         return None
@@ -146,8 +173,13 @@ def _without_dust(
 
 def _of_components(galaxy: Galaxy, components: Collection[int]) -> Galaxy:
     """
-    Return a galaxy with some of its components alone, by index. Raises
-    ValueError if it cannot be without the others.
+    Return a galaxy with only some of its components, which are given by
+    their indices.
+
+    Raises
+    ------
+    ValueError
+        If the galaxy cannot be made without the other components.
     """
     mass = galaxy.mass_model()
     return Galaxy(
@@ -162,10 +194,13 @@ def _line_ratios(
         galaxy_index: int, component_index: int
 ) -> dict[str, str | None] | None:
     """
-    Return the parameter of the group of the flux ratio of each line of
-    a component that an observation sees (None for the first of the
-    component, whose flux is that of the component), by the name of the
-    line; None if it does not see several.
+    Return the names of the parameters of the flux ratios of the lines
+    of a component, by the names of the lines. The names of the
+    parameters are those in the group.
+
+    The first line of a component has no flux ratio, and has None as the
+    name of the parameter. Only lines that the observation sees are
+    returned. Return None if it sees fewer than two.
     """
     own = group.galaxies()[galaxy_index]
     light = own.components()[component_index].light()
@@ -188,10 +223,22 @@ def _line_fluxes(
         measure: _Measure
 ) -> dict[str | None, float]:
     """
-    Return the flux of each line of the light of a component, by name
-    (see _line_ratios; None, of all its light, without several): of a
-    line of a ratio, what its light loses without the line; of the
-    first, the rest.
+    Return the flux of each line of a component, by the name of the
+    line.
+
+    The flux of a line that has a flux ratio is the difference between
+    the light with and without the line. The flux of the first line is
+    the rest. If there are no ratios, the only key is None, with the
+    flux of all the light.
+
+    Parameters
+    ----------
+    plan : SightPlan
+        The plan of the light of the component.
+    ratios : dict or None
+        The flux ratios of the lines (see _line_ratios).
+    measure : _Measure
+        The function that measures a flux.
     """
     total = measure(plan.model())
     if ratios is None:
@@ -205,17 +252,21 @@ def _line_fluxes(
 
 class _Measure:
     """
-    The flux of a model of an observation of pixels (see _PIXELS): the
-    sum of its light over the field, times the solid angle of a pixel of
-    light per solid angle, or over that of the beam of light per beam;
-    and of a cube, over the velocity of its channels (e.g. Jy km/s), or
-    their wavelength, for light per wavelength (e.g. erg/s/cm2).
+    A function that returns the flux of a model of an observation with
+    pixels (see _PIXELS).
+
+    The flux is the sum of the light over the field. Light per solid
+    angle is multiplied by the solid angle of a pixel. Light per beam is
+    multiplied by the solid angle of a pixel and divided by that of the
+    beam. The flux of a cube is also integrated over its channels, in
+    velocity (e.g. Jy km/s), or in wavelength if the light is per
+    wavelength (e.g. erg/s/cm2).
 
     Attributes
     ----------
     unit : str or None
-        The unit of the fluxes; None if the light has none (the flux is
-        then the sum of the values).
+        The unit of the fluxes. None if the light has no unit. A flux is
+        then the sum of the values.
     """
 
     def __init__(self, observation: ObservationSky):
@@ -233,9 +284,10 @@ class _Measure:
         self.unit = gbkfit.units.format_unit(unit)
 
     def __call__(self, model: HostModelData) -> float:
-        """Return the flux of a model (0 of pixels without a value)."""
+        """Return the flux of a model. Pixels without a value are 0."""
         data = model[self._item].data
-        # Of an image, or of each channel (the first axis of a cube)
+        # One sum for an image, or one for each channel of a cube, whose
+        # first axis is the channels
         sums = np.nansum(data, axis=(-2, -1), dtype=float)
         return float(np.sum(sums * self._factor))
 
@@ -244,10 +296,26 @@ def _per_pixel(
         observation: ObservationSky, unit: u.UnitBase, beam: Beam | None
 ) -> tuple[float | np.ndarray, u.UnitBase]:
     """
-    Return what makes light of a unit (and a beam, of a unit per beam)
-    the flux of a pixel of an observation: a factor, or one for each of
-    its channels, and the unit of the flux. (A brightness temperature,
-    e.g. K, becomes K arcsec2.)
+    Return the factor that turns the light of a pixel into its flux, and
+    the unit of the flux. A brightness temperature (K) becomes K
+    arcsec2.
+
+    Parameters
+    ----------
+    observation : ObservationSky
+        The observation of the pixels.
+    unit : Unit
+        The unit of the light.
+    beam : Beam or None
+        The beam, if the unit is per beam.
+
+    Returns
+    -------
+    float or ndarray
+        The factor. There is one for each channel if the beam changes
+        with the channel.
+    Unit
+        The unit of the flux.
     """
     dx, dy = observation.step()[:2]
     area = u.Quantity(abs(dx * dy), u.arcsec ** 2)
@@ -268,8 +336,9 @@ def _per_pixel(
 def _beam_areas(
         observation: ObservationSky, beam: Beam) -> float | np.ndarray:
     """
-    Return the solid angle of a beam (arcsec^2) of the light of an
-    observation: one, or that at each of its channels.
+    Return the solid angle of a beam (arcsec^2). If the beam changes
+    along the spectral axis, there is one for each channel of the
+    observation.
     """
     if beam.spectral is None:
         return beam.area()
@@ -287,9 +356,12 @@ def _channel_widths(
         observation: ObservationSky, unit: u.UnitBase
 ) -> tuple[float | np.ndarray, u.UnitBase]:
     """
-    Return the width of the channels of an observation of a cube of
-    light of a unit, one or one for each, and its unit: of light per
-    wavelength, in the wavelength of its unit; else in km/s.
+    Return the width of the channels of an observation, and the unit of
+    the width.
+
+    The width is in km/s, except if the light is per wavelength. The
+    width is then a wavelength, in the unit of length that the unit of
+    the light has, and there is one for each channel.
     """
     convention, velocities, step = _channels(observation)
     if not unit.is_equivalent(u.erg / u.s / u.cm ** 2 / u.Angstrom):
@@ -306,9 +378,8 @@ def _channels(
         observation: ObservationSky
 ) -> tuple[VelocityConvention, np.ndarray, float]:
     """
-    Return the convention of the velocities of the channels of a planned
-    observation of a cube, those velocities, and the width of the
-    channels (km/s).
+    Return the convention of the velocities of the channels of a cube,
+    the velocities (km/s), and the width of the channels (km/s).
     """
     axis = observation.spectral()
     assert axis is not None
