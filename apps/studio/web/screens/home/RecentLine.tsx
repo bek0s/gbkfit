@@ -3,7 +3,7 @@ import { when } from '@/shared/lib/format';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import styles from './RecentLine.module.css';
 
-// A line of a list of what was opened last, or of what leads to the others
+// A line of a list of what was opened last, or the line that leads to the others
 export const RecentLine = ({
   icon,
   name,
@@ -16,7 +16,7 @@ export const RecentLine = ({
   // When it was opened
   at?: string;
   onOpen: () => void;
-  // Takes it off the list, at the end of its line while the mouse is on it
+  // Takes the line off the list. The button is at the end of the line while the pointer is on it.
   onRemove?: () => void;
 }) => (
   <div className={styles.line} data-removable={onRemove !== undefined || undefined}>

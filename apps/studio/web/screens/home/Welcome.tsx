@@ -1,6 +1,6 @@
-// The start, with no project open: make one, or open one of those opened
-// last (of those of the workspace, if none was); and which one the
-// workspace does not have, if the address asked for it.
+// The start, while no project is open. It makes a project or opens one of those that were opened
+// last, or, if there are none, one of the workspace. If the address asked for a project that the
+// workspace does not have, it says so.
 import { useState } from 'react';
 import { projectName } from '@/entities/project/projects';
 import { RECENT, withoutProject } from '@/entities/location/memory';

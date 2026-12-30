@@ -1,6 +1,6 @@
-// The home of the project: what was opened last and its notes (its
-// README.md), beside the table of its fits; while it has none, what leads
-// to the first one, in four steps.
+// The home of a project. It has the pieces that were opened last and the notes of the project, i.e.
+// its README.md, beside the table of its fits. A project without fits has the four steps to the
+// first one in place of the table.
 import clsx from 'clsx';
 import { useState } from 'react';
 import { useNotes, useProject } from '@/entities/project/queries';
@@ -56,8 +56,8 @@ export function Home() {
   );
 }
 
-// The four steps to a first fit, each with whether it is done and what
-// makes it: the first not done stands out
+// The four steps to a first fit. Each says whether it is done and has the button that does it. The
+// first step that is not done stands out.
 function Steps() {
   const start = useStart();
   const info = useProject(useProjectPath()).data;
@@ -92,8 +92,7 @@ function Steps() {
   );
 }
 
-// The pieces opened last, each of which can be taken off; the search has
-// the others
+// The pieces that were opened last. Each can be taken off the list. The search has the others.
 function Recent() {
   const project = useProjectPath();
   const pieces = (useMemory().pieces[project] ?? []).flatMap(({ screen, at }) =>
@@ -121,13 +120,13 @@ function Recent() {
 function Notes({ project }: { project: string }) {
   const { data: notes, error } = useNotes(project);
   const older = useOlder();
-  // (the text as edited; null: as saved)
+  // The text as it is edited. Null if it is as saved.
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? notes?.text ?? '';
   const changed = text !== null && text !== notes?.text;
   useUnsaved(changed);
   const save = useSaveNotes(project, notes, changed);
-  // (as saved now, unless edited since)
+  // After the save, the text is as saved, unless it was edited since
   const saveText = () =>
     save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
   return (

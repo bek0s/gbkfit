@@ -29,7 +29,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The end of its line is the room of what takes it off the list */
+  /* The end of the line has room for the button that takes it off the list */
   .when {
     flex: none;
     margin: 0 20px 0 auto;

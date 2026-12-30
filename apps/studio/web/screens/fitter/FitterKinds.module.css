@@ -1,6 +1,6 @@
 @layer screens {
-  /* The fitters of the library side by side, the one chosen marked: a click on
-     the name of another chooses it */
+  /* A table of the fitters of the library. The chosen one is marked. A click on the name of
+     another chooses it. */
   .picture {
     flex: 1;
     min-height: 0;

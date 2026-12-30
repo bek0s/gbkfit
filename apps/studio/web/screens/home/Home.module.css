@@ -13,7 +13,7 @@
     margin-bottom: 6px;
   }
 
-  /* The text grows down to the foot of the window, then scrolls */
+  /* The text grows down to the foot of the window and then scrolls */
   .notes {
     flex: 0 1 auto;
     min-height: 150px;
@@ -40,8 +40,8 @@
     padding-top: 8px;
   }
 
-  /* The table of the fits, or the steps to the first one: their heads begin
-     after the button of the sheet, at the corner */
+  /* The head of the table of the fits, or of the steps to the first one, starts after the button
+     of the sheet in the corner */
   .fits {
     --after-button: 46px;
     min-width: 0;

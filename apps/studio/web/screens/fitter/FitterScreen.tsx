@@ -1,14 +1,16 @@
-// The screen of a fitter, a piece of the project (fitters/<name>) that fits
-// name as their fitter (see the library's Fitter). Its sheet: its type, a
-// menu of the fitters of the library by family (each with what it is),
-// and its options, a row each, by the schema of its type (see OptionRows);
-// and the fits that use it. Its picture: the fitters of the library side
-// by side, as each declares itself (see the server's /library): what it is
-// and gives, whether it evaluates points in batches, what the free
-// parameters of its fits take and what it needs; its own marked, another
-// chosen by its name. Its problems, as the library finds them, are at
-// their options. Its edits are written to its file when saved (also
-// Ctrl+S).
+// The screen of a fitter, i.e. of a piece in fitters/ that fits can name as their fitter (see
+// Fitter in the library).
+//
+// The sheet has the type of the fitter, with a menu of the fitters of the library by family, a row
+// for each of its options (see OptionRows), and the fits that use it. The library's problems are
+// shown at the options.
+//
+// The picture is a table of the fitters of the library, as each declares itself (see /library of
+// the server): what it is and what it gives, whether it evaluates points in batches, what the free
+// parameters of its fits have, and what it needs. The type of this fitter is marked, and a click on
+// another name chooses that one.
+//
+// Save, also Ctrl+S, writes the edits to the file.
 import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
@@ -40,7 +42,7 @@ export function FitterScreen({ name }: { name: string }) {
   const head = usePieceHead(project, 'fitters', name);
   const options = edited.options;
   const defs = edited.defs;
-  // (its problems, as its options settle)
+  // The problems are read when the user stops typing
   const settled = useSettled(options, 300);
   const described = useFitterDescription(settled ? { project, content: settled } : null);
   const kinds = useLibrary().data?.fitter_kinds ?? [];
@@ -85,8 +87,8 @@ export function FitterScreen({ name }: { name: string }) {
   );
 }
 
-// The fitters of the library side by side, by family, as each declares
-// itself; its own marked, another chosen by its name
+// The fitters of the library by family, as each declares itself. The current one is marked. A click
+// on the name of another chooses it.
 function FitterKinds({
   kinds,
   types,
