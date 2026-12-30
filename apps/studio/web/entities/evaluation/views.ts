@@ -1,6 +1,6 @@
-// The views of cubes as the pictures take them: what the server answers of
-// each, and its arrays, by the kind of array that they are of (see the
-// server's views/cut.py).
+// The views of cubes in the form that the pictures use. A view has the answer of the server and the
+// arrays that belong to it, by the kind of array, e.g. data or model (see the server's
+// views/cut.py).
 import type {
   ArrayKind,
   MomentName,
@@ -16,10 +16,10 @@ export type ViewAnswer = Views['views'][number];
 export type ViewName = ViewRequest['view'];
 export type RequestOf<Name extends ViewName> = Extract<ViewRequest, { view: Name }>;
 
-// A position-velocity diagram: its values (channels, positions), its positions
-// along the slit, in steps from its middle, positive towards its position
-// angle, and the size of a step (arcsec; null: not known); the coordinates of
-// its channels, and their unit (null: they are numbers of channels)
+// A position-velocity diagram. `values` has a row of positions for each channel. `positions` are
+// the offsets along the slit from its middle, in steps, positive towards its position angle. `step`
+// is the size of a step (arcsec), null if it is not known. `spectral` are the coordinates of the
+// channels, and `unit` is their unit, null if they are just the numbers of the channels.
 export interface PVDiagram {
   values: Float32Array;
   positions: number[];
@@ -28,7 +28,7 @@ export interface PVDiagram {
   unit: string | null;
 }
 
-// What a view shows of an array of a kind
+// What each kind of view gives for one array
 export interface Seen {
   planes: Plane & { values: Float32Array };
   spectra: Spectrum;
@@ -39,7 +39,7 @@ export interface Seen {
 
 export interface ViewData<Name extends ViewName> {
   answer: Extract<ViewAnswer, { view: Name }>;
-  // Those of the kinds asked for that are there
+  // The arrays that were asked for and exist, by their kind
   of: Partial<Record<ArrayKind, Seen[Name]>>;
 }
 
@@ -78,7 +78,10 @@ function byKind<T extends { kind: ArrayKind }, U>(
   return Object.fromEntries(all.map((one) => [one.kind, into(one)]));
 }
 
-/** A view, of an answer and the arrays that came with it; throws why there is none. */
+/**
+ * The view from an answer of the server and its arrays. Throws an error if the server has refused
+ * the view.
+ */
 export function viewOf<Name extends ViewName>(
   name: Name,
   answer: ViewAnswer | undefined,

@@ -1,18 +1,18 @@
-// The light of a model has no edge: that of an exponential disk, e.g., reaches
-// beyond its last ring. Where it is below these fractions, no velocity nor
-// dispersion is shown. They differ as a model alone has no noise, so that more of
-// it can be shown than of one as observed.
+// The least light that a pixel needs for its velocity and its dispersion to be shown, as a
+// fraction. The light of a model has no edge. An exponential disk, for example, shines faintly
+// beyond its last ring. A model alone has no noise, so more of it is shown than of a model as it is
+// observed.
 export const LEAST_LIGHT = {
-  // Of the brightest pixel of a galaxy alone, and of one as observed
+  // Of the brightest pixel, for a galaxy alone and for a galaxy as it is observed
   alone: 0.005,
   observed: 0.01,
-  // Of the light of a whole model in a pixel, of a part of it
+  // Of the light of the whole model in the same pixel, for a part of the model
   ofWhole: 0.01,
 };
 
-// The values of a map where its light is above a fraction of its brightest pixel, or
-// of another light in each pixel, NaN elsewhere; all of them while the light is not
-// known
+// The values of a map where there is enough light, and NaN elsewhere. The light in a pixel must be
+// above a fraction of the brightest pixel, or, if `whole` is given, above a fraction of `whole` in
+// the same pixel. If the light is not known, all values are kept.
 export function whereBright(
   values: Float32Array,
   light: Float32Array | undefined,

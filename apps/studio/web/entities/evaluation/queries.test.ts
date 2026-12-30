@@ -22,8 +22,8 @@ const channel = (channel: number): RequestOf<'planes'> => ({
   channel,
 });
 
-// A server whose models are of the revision given, and whose views are planes
-// of their channel
+// Stub a server that gives its models the revision `revision` and answers views with planes of
+// their channel
 let revision = '';
 let refused = false;
 const asked: string[] = [];
@@ -48,7 +48,7 @@ beforeEach(() => {
   }) as never);
 });
 
-// Show a view, as a screen does; returns what stops it
+// Show a view as a screen does. The returned function stops this.
 const show = (client: QueryClient, ...asks: Parameters<typeof viewQuery<'planes'>>) =>
   new QueryObserver(client, viewQuery<'planes'>(...asks)).subscribe(() => undefined);
 
@@ -62,7 +62,7 @@ it('has a model come with the views that are on the screen of the one before', a
   expect(asked).toEqual(['/evaluations ', '/views 3', '/evaluations 3']);
   const { queryKey } = viewQuery<'planes'>(now, channel(3));
   expect(client.getQueryData(queryKey)?.of.model?.values).toEqual(new Float32Array([3]));
-  // Another model has other views
+  // The view belongs to another model, so it is not asked for with this one
   await client.fetchQuery(evaluationQuery(run));
   expect(asked.at(-1)).toBe('/evaluations ');
 });
