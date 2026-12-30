@@ -1,8 +1,7 @@
-// A map of values on a canvas, coloured over a range: sequentially, or
-// diverging about its middle. It shows some of its pixels, takes the gestures
-// that it is given (see useMapGestures), and has the marks that are drawn over
-// it as its children, which know its pixels (see Marks). A pixel without a value,
-// or masked, has the colour of the panel.
+// A map of values, drawn in colours on a canvas. The colours are sequential, or diverge about the
+// middle of their range. The component can show a part of the map. It handles the gestures for
+// which it is given a function (see useMapGestures). Its children are marks that are drawn over the
+// map (see Marks). A pixel without a value, or a masked pixel, has the colour of the panel.
 import { useEffect, useRef, type ReactNode } from 'react';
 import { packed, rgb, useRamp } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
@@ -14,11 +13,11 @@ import { MapPixelsContext, type MapPixels, type Region } from './pixels';
 import { UNSTRETCHED, type Stretch } from './stretch';
 import { useMapGestures, type MapGestures } from './useMapGestures';
 
-// The pixels that are not drawn
+// The pixels that are left out of the drawing
 export interface MapMask {
-  // The lowest and the highest of the values kept (an end null: none)
+  // The lowest and the highest value that are drawn; null for an end without a limit
   kept?: [low: number | null, high: number | null] | null;
-  // Those left out (1), as the values
+  // 1 for each pixel that is left out, in the order of the values
   out?: Uint8Array | null;
 }
 
@@ -36,17 +35,18 @@ export function MapView({
   children,
   ...gestures
 }: MapGestures & {
-  // ny rows of nx, the first at the bottom, as on the sky
+  // ny rows of nx values, the first row at the bottom, as on the sky
   values: Float32Array;
   shape: [ny: number, nx: number];
-  // The pixels shown (all of them, by default), which can reach beyond the map
+  // The box of pixels that is shown. It can reach beyond the map. By default the whole map is
+  // shown.
   shown?: Region;
   range: [low: number, high: number];
   diverging?: boolean;
   stretch?: Stretch;
   mask?: MapMask;
   selection?: Region | null;
-  // Whether it is drawn smoothly, not each pixel as it is
+  // Whether the map is drawn smoothly instead of as squares of one colour
   isSmooth?: boolean;
   label: string;
   children?: ReactNode;

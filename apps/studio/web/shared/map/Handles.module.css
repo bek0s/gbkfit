@@ -4,7 +4,7 @@
     touch-action: none;
   }
 
-  /* The corners of a crop, larger to the pointer than they are */
+  /* The corners of a crop. The pointer can press them a little outside of what is drawn. */
   .corner {
     width: 9px;
     height: 9px;

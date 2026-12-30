@@ -1,9 +1,8 @@
-// The colour bar of a map, under it: its ramp, from the low end of its
-// range at the left to the high end at the right, round values under it
-// and its unit at its end. Its ramp is as stretched on the map (see
-// Stretch). A click on it opens a menu that resets the stretch, and, of a
-// sequential ramp, chooses the colour map of all the maps (each with its
-// swatch), and inverts it (see useColourMap).
+// The colour bar under a map. The bar shows the colours from the low end of the range at the left
+// to the high end at the right, with round values under it and the unit at its right. The colours
+// are stretched as on the map (see Stretch). A click opens a menu that resets the stretch. For a
+// sequential map the menu also changes the colour map of all the maps in the Studio, and inverts it
+// (see useColourMap).
 import { useElementSize } from '@mantine/hooks';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -23,10 +22,10 @@ import styles from './ColourBar.module.css';
 import { onScale, type Scale } from './scale';
 import { isStretched, stretched, UNSTRETCHED, type Stretching } from './stretch';
 
-// The room of a value under the bar (px)
+// The least space between two values under the bar (px)
 const ROOM = 64;
 
-// The round values under a bar (of a logarithm, the powers of ten)
+// The values that are written under a bar: round ones, or the powers of ten on a logarithmic scale
 function marksOf([low, high]: [number, number], scale: Scale, most: number): number[] {
   if (scale === 'signedLog')
     return [
@@ -42,11 +41,11 @@ function marksOf([low, high]: [number, number], scale: Scale, most: number): num
   );
 }
 
-// About the width of a digit of a value, in px
+// The approximate width of a digit (px)
 const DIGIT = 7;
 
-// Where the text of a value is (x along a bar of a width, in px): centred on
-// it, but within the bar, clear of the values of a bar beside it
+// The style that puts the text of a value under its place `x` on a bar (px). The text is centred
+// there, but does not reach beyond the bar, where the text of a neighbouring bar could be.
 function placeOf(x: number, text: string, width: number): CSSProperties {
   const half = (text.length * DIGIT) / 2;
   if (x < half) return { left: 0, transform: 'none' };
@@ -54,8 +53,8 @@ function placeOf(x: number, text: string, width: number): CSSProperties {
   return { left: x };
 }
 
-// The fractions of a bar that a stretched ramp is drawn at: finely enough
-// that its ends, where it clips, are sharp
+// Where the colours of a stretched bar are computed, as fractions of its length. The colours of a
+// strong stretch change abruptly, so the fractions lie close together.
 const FRACTIONS = Array.from({ length: 65 }, (_, k) => k / 64);
 
 export function ColourBar({
@@ -66,11 +65,11 @@ export function ColourBar({
   stretch = UNSTRETCHED,
   onStretch,
 }: Partial<Stretching> & {
-  // Null: not known yet, a bar without values
+  // null while the range is not known; the bar then has no values
   range: [number, number] | null;
   scale?: Scale;
   diverging?: boolean;
-  // A text, or a menu of the units it can be in
+  // The text of the unit, or a menu of units
   unit: ReactNode;
 }) {
   const { stops } = useRamp(diverging);

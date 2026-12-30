@@ -1,4 +1,4 @@
-/* Thin, round values under it, its unit at its end */
+/* A thin bar with round values under it and the unit at its right */
 @layer parts {
   .bar {
     display: flex;
@@ -44,7 +44,7 @@
     white-space: nowrap;
   }
 
-  /* A colour map in the menu of the bar */
+  /* The colours of a colour map in the menu of the bar */
   .swatch {
     display: block;
     width: 180px;

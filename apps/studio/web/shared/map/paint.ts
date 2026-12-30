@@ -1,10 +1,10 @@
-// The values of a map drawn as colours, a pixel of a canvas for each.
+// Paints the values of a map as colours. Each value becomes one pixel of the canvas.
 import type { Ramp } from '@/shared/design/ramp';
 import type { Region } from './pixels';
 import { stretched, type Stretch } from './stretch';
 
 export interface Raster {
-  // ny rows of nx, the first at the bottom, as the sky is shown
+  // ny rows of nx values, the first row at the bottom, as on the sky
   values: ArrayLike<number>;
   nx: number;
   ny: number;
@@ -14,17 +14,18 @@ interface PaintOptions {
   ramp: Ramp;
   range: [low: number, high: number];
   stretch?: Stretch;
-  // The colour of a pixel without a value or not shown (none: clear)
+  // The colour of a pixel that has no value or is not shown; clear by default
   ground?: number;
   isShown?: (value: number, index: number) => boolean;
-  // The pixels drawn, all by default; those beyond the map are left clear
+  // The box of pixels that is painted, by default the whole map. Pixels of the box that lie outside
+  // the map stay clear.
   window?: Region;
 }
 
 const CLEAR = 0;
 
-// Each pixel takes the nearest colour of the table of the ramp, so that a
-// cube can be stepped through as fast as it is asked for.
+// Paint a map on a canvas. The colour of a pixel is looked up in a table of the ramp and not
+// computed. This is fast enough to step through the channels of a cube.
 export function paintRaster(
   canvas: HTMLCanvasElement,
   { values, nx, ny }: Raster,

@@ -1,9 +1,9 @@
-// The part of a map that is shown, and how it zooms and pans.
+// The shown part of a map, and how the user zooms and moves it.
 import { useState } from 'react';
 import type { Region } from './pixels';
 
-// A box of pixels of a map of one size in those of another (e.g. a render
-// made again at another size): the same part of it
+// The same part of a map when the map has another size, e.g. a render that was made again. The box
+// is in the pixels of the first size, the result in those of the second.
 export function rescale(
   box: Region,
   [fx, fy]: [number, number],
@@ -18,37 +18,34 @@ export function rescale(
   return [...along(x0, x1, fx, tx), ...along(y0, y1, fy, ty)];
 }
 
-// The part of a map that is shown: its middle, as fractions of the width
-// and the height of the map, and its side, of the larger side of the map
+// The shown part of a map. `cx` and `cy` are its middle, as fractions of the width and the height
+// of the map. `side` is its side, as a fraction of the larger side of the map.
 export interface ZoomView {
   cx: number;
   cy: number;
   side: number;
 }
 
-// The part shown as something else keeps it (null: the map whole), and how
-// it changes
+// A shown part that is kept outside of this hook, and the function that changes it. null shows the
+// whole map.
 export interface KeptZoom {
   view: ZoomView | null;
   onView: (view: ZoomView | null) => void;
 }
 
-// The view of a map of nx by ny pixels, of a ratio of their height to
-// their width on the sky: a window of its pixels, square on the sky (as
-// wide as its larger side, about its middle, when it is shown whole), so
-// that every map, whatever its shape, is shown in the same square, which
-// keeps its size as it zooms; a map narrower than it is in its middle,
-// the rest clear. How the wheel zooms it about a pixel (by a factor, at
-// least LEAST pixels across), how it zooms to a box (the box in its
-// middle), and how a drag pans it (its middle kept on the map). It is kept
-// (here, or by what the map is of, e.g. several maps of one field) as
-// fractions of the map, so that it stays as the map is made again at
-// another size (e.g. a render).
+// The shown part of a map of nx by ny pixels. The shown part is always a square on the sky,
+// whatever the shape of the map, so that all maps have the same size on the page at every zoom. A
+// map that is narrower than the square is in its middle, and the rest is clear. The shown part is
+// kept as fractions of the map, so it stays the same when a render is made again at another size.
+//
+// `ratio` is the height of a pixel over its width, both on the sky. With `kept` the shown part is
+// kept outside of this hook, e.g. to share it between several maps of one field. `least` is the
+// smallest number of pixels across.
 export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, least = 8) {
   const own = useState<ZoomView | null>(null);
   const [view, setView] = kept ? [kept.view, kept.onView] : own;
-  // The width and the height of a pixel, in units of the shorter: lengths
-  // on the sky are in it
+  // The width and the height of a pixel, where the shorter of the two is 1. All lengths on the sky
+  // are in this unit.
   const [w, h] = ratio > 1 ? [1, ratio] : [1 / ratio, 1];
   const big = Math.max(nx * w, ny * h);
   const windowOf = ({ cx, cy, side }: { cx: number; cy: number; side: number }): Region => {
@@ -58,8 +55,8 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
     return [x0, x0 + across - 1, y0, y0 + up - 1];
   };
   const shown = windowOf(view ?? { cx: 0.5, cy: 0.5, side: 1 });
-  // A view as wide as a length about a point of the map, in pixels; none
-  // if it is as wide as the map, or wider
+  // The view of a given length on the sky about a point of the map, which is given in pixels. The
+  // view is null, i.e. the whole map, if the length is not smaller than the map.
   const viewOf = (length: number, mx: number, my: number) => {
     const side = Math.max(length, Math.min(least, big));
     if (side >= big) return null;
@@ -70,7 +67,7 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
     };
   };
   const zoomAt = (x: number, y: number, factor: number) => {
-    // The pixel under the pointer kept where it is on the screen
+    // The pixel under the pointer stays at the same place on the screen
     const length = (view?.side ?? 1) * big;
     const next = Math.round(length / factor);
     const scale = next / length;
@@ -94,7 +91,7 @@ export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, leas
       cy: Math.min(1, Math.max(0, view.cy + dy / ny)),
     });
   };
-  // About the middle of what is shown, by the buttons
+  // The buttons zoom about the middle of the shown part
   const zoomBy = (factor: number) =>
     zoomAt((shown[0] + shown[1]) / 2, (shown[2] + shown[3]) / 2, factor);
   const closest = (view?.side ?? 1) * big <= Math.min(least, big) * 1.001;

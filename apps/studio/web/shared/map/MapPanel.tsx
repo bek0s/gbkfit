@@ -1,8 +1,7 @@
-// A map as every viewer of the Studio shows it, the same on every screen: its
-// title over it, the map, as large as its place allows, with its marks of the
-// sky, or where places are set by them, the numbers of its pixels at its edges,
-// and its colour bar under it. What the pointer is over shows in the bar at the
-// foot of the page, beside the selection.
+// A map as all viewers of the Studio show it. The panel has a title, the map as large as the space
+// allows, and a colour bar under the map. Marks on the map show the scale and the beam. A map that
+// can be cropped also has pixel numbers along its edges. The value under the pointer and the
+// statistics of the selection appear in the bar at the foot of the page.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readable, significant } from '@/shared/lib/format';
 import { skyText, type Beam, type SkyFrame } from '@/shared/lib/sky';
@@ -22,8 +21,8 @@ import { MapSky } from './SkyMarks';
 import { useStretch } from './stretch';
 import type { MapLook } from './useMapLook';
 
-// The heights of the title over a map, and of the numbers of its pixels and its
-// colour bar under it, each with its gap (px)
+// The heights of the title over the map, of the pixel numbers under it, and of the colour bar under
+// them, each with its gap (px)
 const OVER = 24;
 const NUMBERS = 18;
 const UNDER = 36;
@@ -31,22 +30,23 @@ const UNDER = 36;
 const GESTURES = 'Wheel: zoom · drag: pan · right drag: colours · double click: whole';
 
 export interface MapValues {
-  // As they are drawn (ny rows of nx, the first at the bottom)
+  // The values that are drawn: ny rows of nx values, the first row at the bottom
   values: Float32Array;
-  // As they are read under the pointer and in the selection, if not so, e.g. of a
-  // light drawn on a scale
+  // The values that are shown as numbers, if they are not the drawn values. A light that is drawn
+  // on a logarithmic scale is one example.
   read?: Float32Array;
   unit: string;
 }
 
 export interface MapColours {
   range: [low: number, high: number];
-  // About the middle of the range
+  // Whether the colours diverge about the middle of the range
   diverging?: boolean;
-  // That of the colour bar, if not that of the colours, of a light drawn on a
-  // scale
+  // The range of the colour bar, if the values are drawn on a scale and the bar shows the values
+  // themselves
   bar?: { range: [low: number, high: number]; scale: Scale };
-  // What their stretch is kept for, e.g. each map
+  // The name under which the stretch of the colours is kept. A viewer with several maps gives each
+  // its own name.
   stretchKey: string;
 }
 
@@ -69,36 +69,35 @@ export function MapPanel({
   children,
 }: {
   look: MapLook;
-  // None: no room is kept for it, e.g. in a pane whose head names it
+  // Without a title no space is kept for one, e.g. in a pane whose head has the title
   title?: ReactNode;
   about?: ReactNode;
-  // Null: not read yet
+  // null while the map is loading
   map: MapValues | null;
   colours: MapColours;
   mask?: MapMask;
-  // The beam of the data, drawn in its corner
+  // The beam of the data, drawn in a corner of the map
   beam?: Beam | null;
-  // The length of an arcsec at the galaxy, said at the scale bar
+  // The length of 1 arcsec at the galaxy (kpc), for the scale bar
   kpcPerArcsec?: number | null;
-  // What is kept of it, the rest dimmed, and what changes that: then it has the
-  // numbers of its pixels, by which places are set
+  // The box that is kept of the map, and the function that changes the box. A map that can be
+  // cropped shows its pixel numbers, because the box is given in pixels.
   crop?: Region | null;
   onCrop?: (box: Region) => void;
-  // Whether it is a render, drawn smoothly, whose pixels change with its size and
-  // are not worth naming
+  // Whether the map is a render. A render is drawn smoothly. Its pixels change with its size, so
+  // they are not named to the user.
   isRender?: boolean;
   onPick?: (pixel: Pixel) => void;
   onHover?: (pixel: Pixel | null) => void;
   label: string;
-  // What shows without a map
+  // Shown in place of the map while there is none
   fallback?: ReactNode;
-  // What is drawn over it (see Marks)
+  // The marks over the map (see Marks)
   children?: ReactNode;
 }) {
   const { shape, frame, zoom, selection, select, isSelecting } = look;
   const hasNumbers = onCrop !== undefined;
-  // A square, the same for every map, whatever its shape, and as it zooms: see
-  // useZoom
+  // The map is drawn in a square, whatever its shape and its zoom (see useZoom)
   const { stage, side } = useSquare(UNDER + (title ? OVER : 0) + (hasNumbers ? NUMBERS : 0));
   const stretching = useStretch(stretchKey);
   const [hover, setHover] = useState<Pixel | null>(null);
@@ -189,8 +188,8 @@ function valueText(map: MapValues | null, index: number): string {
     : 'no value';
 }
 
-// The size of a selection, in pixels, or else on the sky, and the statistics of
-// the values in it
+// The size of a selection and the statistics of its values. The size is on the sky if the frame is
+// given, and in pixels otherwise.
 function selectionText(
   box: Region,
   { values, read = values, unit }: MapValues,
@@ -206,8 +205,8 @@ function selectionText(
   return `${size} · ${statsText(regionStats(read, nx, box), unit, across * up)}`;
 }
 
-// The side of the largest square in the space of a stage, less what is over and
-// under it (undefined until the stage is measured)
+// The side of the largest square that fits in an element, less some height for what is over and
+// under the square. The side is undefined until the element is measured.
 function useSquare(room: number) {
   const stage = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<number>();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { regionStats, statsText } from './regions';
 
 describe('the statistics of a region', () => {
-  // 3 by 2: the row y = 0 first
+  // Two rows of three values, the row y = 0 first
   const values = [1, 2, NaN, 4, 5, 6];
 
   it('are of the pixels with a value in it', () => {

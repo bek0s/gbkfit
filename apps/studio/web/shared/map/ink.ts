@@ -1,22 +1,23 @@
-// The ink of the marks over a picture, e.g. its scale bar: the text of the page on a halo
-// of its ground, or the other way about over a picture that is near the text itself, as a
-// colour map that starts at black is by day (--ink and --ink-halo, see base.css).
+// The colours of the marks over a picture, e.g. of the scale bar. Normally a mark has the colour of
+// the page's text, with a halo in the colour of the page's background. Over a picture whose own
+// colour is close to the text, the two are swapped. That happens by day with a colour map that
+// starts at black. The colours are --ink and --ink-halo in base.css.
 import type { Scheme } from '@/shared/design/palette';
 import { rgb, type Rgb } from '@/shared/design/ramp';
 
-// A picture is judged by so many pixels across, those of its corners, where its marks are,
-// so many pixels wide
+// The picture is judged from a small copy of it, SIDE pixels wide. Only the corners of the copy
+// count, CORNER pixels wide each, because the marks are drawn in the corners.
 const SIDE = 16;
 const CORNER = 4;
 
 let sampler: CanvasRenderingContext2D | null = null;
 
-// Marks the canvas of a picture just painted with the ink of what is over it, which is
-// what follows it in its place
+// Choose the colours of the marks after a picture has been painted on the canvas. The choice is
+// written on the canvas, and the style sheet applies it to the elements after the canvas.
 export function setInk(canvas: HTMLCanvasElement, { fg, bg }: Scheme): void {
   sampler ??= newSampler();
   if (!sampler || canvas.width === 0 || canvas.height === 0) return;
-  // The page shows where the picture is clear
+  // The page can be seen through the clear parts of the picture
   sampler.fillStyle = bg;
   sampler.fillRect(0, 0, SIDE, SIDE);
   sampler.drawImage(canvas, 0, 0, SIDE, SIDE);
@@ -27,7 +28,9 @@ export function setInk(canvas: HTMLCanvasElement, { fg, bg }: Scheme): void {
     .map((k) => lightness([data[4 * k], data[4 * k + 1], data[4 * k + 2]]));
   const ground = corners.reduce((sum, each) => sum + each, 0) / corners.length;
   const awayFrom = (colour: string) => Math.abs(ground - lightness(rgb(colour)));
-  // Over one in between, the halo is enough: the ink does not turn with every channel
+  // The colours are only swapped if the picture is much closer to the text than to the background.
+  // Otherwise the halo is enough, and the marks do not change their colours from one channel to the
+  // next.
   canvas.dataset.ink = 2 * awayFrom(fg) < awayFrom(bg) ? 'turned' : 'plain';
 }
 
@@ -37,5 +40,5 @@ function newSampler(): CanvasRenderingContext2D | null {
   return canvas.getContext('2d', { willReadFrequently: true });
 }
 
-// As the eye weighs the colours, 0 to 255
+// The brightness of a colour as the eye sees it, from 0 to 255
 const lightness = ([r, g, b]: Rgb): number => 0.299 * r + 0.587 * g + 0.114 * b;

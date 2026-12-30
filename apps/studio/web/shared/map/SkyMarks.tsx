@@ -1,5 +1,4 @@
-// The marks of a picture of the sky, over any of them: its scale bar, its
-// compass and its beam.
+// The marks of a picture of the sky: the scale bar, the compass and the beam.
 import { readable, significant } from '@/shared/lib/format';
 import { roundBelow } from '@/shared/lib/numbers';
 import { directionOf, lengthText, type Beam, type SkyFrame } from '@/shared/lib/sky';
@@ -7,16 +6,16 @@ import { beamText } from '@/shared/lib/widthText';
 import { sizeOf, useMapPixels } from './pixels';
 import styles from './SkyMarks.module.css';
 
-// The sky that a map is of
+// Where a map is on the sky, and its beam
 export interface Sky {
   frame: SkyFrame;
-  // Null: not known
+  // null if the beam is not known
   beam: Beam | null;
 }
 
-// The scale bar at the right of a map, as many of its pixels across, with its
-// length in kpc too, if it is known, and at its left the beam, if it is known
-// and not too large for the part of the map shown
+// The scale bar at the right of a map and the beam at its left. `across` is the number of map
+// pixels that the picture is wide. If `kpcPerArcsec` is known, the scale bar gives its length in
+// kpc too. A beam that is large compared with the picture is left out.
 export function SkyMarks({
   frame,
   beam,
@@ -37,14 +36,14 @@ export function SkyMarks({
   );
 }
 
-// The same over a map, of the part of it shown
+// The marks for the shown part of a map
 export function MapSky({ sky, kpcPerArcsec }: { sky: Sky; kpcPerArcsec?: number | null }) {
   const [across] = sizeOf(useMapPixels().shown);
   return <SkyMarks {...sky} across={across} kpcPerArcsec={kpcPerArcsec} />;
 }
 
-// In a box as wide as it is long, so that it keeps clear of the edges
-// whatever its angle
+// The beam, in a square box whose side is the major axis. The box is the same for every angle, so
+// the beam never comes too close to the edges of the map.
 function BeamMark({
   beam,
   width,
@@ -72,15 +71,15 @@ function BeamMark({
   );
 }
 
-// The length of the scale bars (arcsec): a round one, of at most a fifth of the
-// image plane, of a half-width; the same in the source plane, so that the
-// planes compare
+// The length of the scale bar (arcsec) for a plane of a half-width: a round length of at most a
+// fifth of the plane. The image plane and the source plane of a lens use the same length, so that
+// their sizes can be compared.
 export function barLength(half: number): number {
   return roundBelow((2 * half) / 5);
 }
 
-// A bar of a length, in the lower right of a plane of a half-width, its label of
-// the same size in every plane
+// A bar of a length in the lower right of a plane of a half-width. The label has the same size in
+// every plane.
 export function ScaleBar({
   length,
   half,
@@ -99,8 +98,8 @@ export function ScaleBar({
   );
 }
 
-// North and east, two arms from a corner, as sky charts mark them, on a map
-// turned by an angle (see SkyFrame's rota)
+// The directions of north and east, as two arms from a corner. `rota` is the rotation of the map
+// (see SkyFrame).
 export function Compass({ rota = 0 }: { rota?: number }) {
   const along = (pa: number, length: number) => {
     const angle = ((pa - rota) * Math.PI) / 180;
@@ -110,7 +109,7 @@ export function Compass({ rota = 0 }: { rota?: number }) {
     { text: 'N', arm: along(0, 18), at: along(0, 25) },
     { text: 'E', arm: along(90, 18), at: along(90, 25) },
   ];
-  // The corner off the edges of the box on the sides that the arms go
+  // The corner is placed so that both arms and their letters stay within the picture
   const [x, y] = [0, 1].map((i) => 32 - Math.max(0, ...arms.map(({ at }) => at[i])));
   const lines = `M${arms.map(({ arm }) => `${x + arm[0]} ${y + arm[1]}`).join(`L${x} ${y}L`)}`;
   return (

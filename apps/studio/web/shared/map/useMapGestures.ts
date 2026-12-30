@@ -1,8 +1,7 @@
-// What the pointer does on a map. A click picks a pixel; a drag pans the map, or
-// draws a box, if one is asked for; the middle button, or Space held, always
-// pans. The wheel zooms about the pointer, a double click shows the map whole.
-// The right button stretches the colours, by where it is on the map (see
-// stretchAt).
+// What the pointer does on a map. A click picks a pixel. A drag moves the map, or draws a box if
+// `onSelect` is given. A drag with the middle button, or with Space held, always moves the map. The
+// wheel zooms about the pointer, and a double click shows the whole map. A drag with the right
+// button stretches the colours (see stretchAt).
 import { useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { within } from '@/shared/lib/numbers';
 import { isSpaceHeld, useSpace } from '@/shared/ui/hooks/space';
@@ -10,27 +9,27 @@ import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { sizeOf, type MapPixels, type Pixel, type Region } from './pixels';
 import { stretchAt, type Stretch } from './stretch';
 
-// Each is left out if it is not given
+// The function for each gesture. A gesture without a function does nothing.
 export interface MapGestures {
   onPick?: (pixel: Pixel) => void;
-  // The box drawn: with it, a drag draws one
+  // Takes the box that a drag has drawn
   onSelect?: (box: Region) => void;
-  // The place pressed, and where it is dragged to, in pixels from the edge of the map: with
-  // it, a drag moves something
+  // Takes the place under the pointer while the left button is held, in pixels from the edge of the
+  // map. A drag then moves something on the map, and neither the map nor a box.
   onPlace?: (x: number, y: number) => void;
-  // By whole pixels
+  // Moves the map by whole pixels
   onPan?: (dx: number, dy: number) => void;
-  // About a pixel, by a factor: above 1 in, below 1 out
+  // Zooms about a pixel. A factor above 1 zooms in, and a factor below 1 zooms out.
   onZoom?: (x: number, y: number, factor: number) => void;
   onWhole?: () => void;
   onStretch?: (stretch: Stretch) => void;
-  // The pixel under the pointer, as it changes (null: it is off the map, or
-  // drags)
+  // Called when the pointer moves to another pixel, and with null when the pointer leaves the map
+  // or starts a drag
   onHover?: (pixel: Pixel | null) => void;
 }
 
-// How far the pointer moves (px) before a click is a drag, and how much a step
-// of the wheel zooms
+// The distance in px that the pointer must move for a press to be a drag, and the zoom of one step
+// of the wheel
 const DRAG = 4;
 const STEP = 1.25;
 
@@ -38,9 +37,9 @@ const [LEFT, MIDDLE, RIGHT] = [0, 1, 2];
 
 type Point = [x: number, y: number];
 type Gesture =
-  // Not a drag yet
+  // A button is pressed, but the pointer has not moved far enough for a drag
   | { kind: 'press'; from: Pixel; at: Point; pans: boolean }
-  // Rest: what is not a whole pixel yet
+  // `rest` is the fraction of a pixel that the map has not been moved by yet
   | { kind: 'pan'; at: Point; rest: Point }
   | { kind: 'box'; from: Pixel }
   | { kind: 'place' }
@@ -66,16 +65,17 @@ export function useMapGestures(
   const [x0, x1, y0, y1] = shown;
   const [across, up] = sizeOf(shown);
   const gesture = useRef<Gesture | null>(null);
-  // The box drawn so far
+  // The box that is being drawn
   const [drawn, setDrawn] = useState<Region | null>(null);
   useSpace();
 
-  // Where a point of the screen is on the map, in fractions from its top left
+  // The place of a point of the screen on the map, as fractions from the top left of the map
   const fractionsAt = ([x, y]: Point): Point => {
     const box = canvas.current!.getBoundingClientRect();
     return [(x - box.left) / box.width, (y - box.top) / box.height];
   };
-  // Its place there, its pixel, maybe beyond the map, and the nearest pixel that is shown
+  // The place of a point of the screen in the pixels of the map, the pixel there, and the nearest
+  // pixel that is shown. The pixel can lie outside the map.
   const placeAt = (point: Point): Point => {
     const [fx, fy] = fractionsAt(point);
     return [x0 + fx * across, y0 + (1 - fy) * up];
@@ -106,7 +106,7 @@ export function useMapGestures(
     const next = stretchAt(...fractionsAt(point));
     if (next !== null) onStretch?.(next);
   };
-  // The map follows the pointer, so what is shown of it moves the other way
+  // The map follows the pointer, so the shown part moves in the opposite direction
   const panTo = (point: Point, { at, rest }: { at: Point; rest: Point }) => {
     const [fromX, fromY] = fractionsAt(at);
     const [toX, toY] = fractionsAt(point);
@@ -132,12 +132,12 @@ export function useMapGestures(
         hover(null);
         stretchTo(point);
       } else if (event.button === LEFT && onPlace) {
-        // The drag would select text, which would cancel it
+        // Without this the drag would select text, and the browser would then cancel the drag
         event.preventDefault();
         gesture.current = { kind: 'place' };
         onPlace(...placeAt(point));
       } else if (event.button === LEFT || event.button === MIDDLE) {
-        // The browser scrolls by the middle one
+        // By default the browser scrolls with the middle button
         if (event.button === MIDDLE) event.preventDefault();
         const pans = event.button === MIDDLE || isSpaceHeld() || onSelect === undefined;
         gesture.current = { kind: 'press', from: nearestAt(point), at: point, pans };
@@ -159,7 +159,8 @@ export function useMapGestures(
       } else if (now.kind === 'box') {
         setDrawn(boxOf(now.from, nearestAt(point)));
       } else if (Math.hypot(point[0] - now.at[0], point[1] - now.at[1]) > DRAG) {
-        // A click keeps the pixel under the pointer, which it picks
+        // Only a drag clears the pixel under the pointer. A click keeps it, because the click picks
+        // that pixel.
         hover(null);
         if (!now.pans) {
           gesture.current = { kind: 'box', from: now.from };
@@ -169,7 +170,8 @@ export function useMapGestures(
     },
     onPointerUp: (event: PointerEvent) => {
       const now = gesture.current;
-      // Where the pointer is let go: the box drawn may lag behind it
+      // The box ends where the pointer is let go. The drawn box may not have reached that place
+      // yet.
       const at = nearestAt(pointOf(event));
       if (now?.kind === 'box') onSelect?.(boxOf(now.from, at));
       if (now?.kind === 'press' && event.button === LEFT) onPick?.(at);

@@ -1,6 +1,5 @@
-// The statistics of a region of a map: of its pixels with a value, their
-// number, sum, mean, median and scatter (the rms about the mean), and
-// their range; as text, for a chip or a tag beside the map.
+// The statistics of a box of a map, and their text. Only pixels with a value count. The scatter is
+// the rms about the mean.
 import { readable } from '@/shared/lib/format';
 import type { Region } from './pixels';
 
@@ -14,8 +13,8 @@ interface RegionStats {
   max: number;
 }
 
-// The statistics of the values, ny by nx, the row y = 0 first, in a region; none
-// if no pixel of it has a value
+// The statistics of a box of values; null if no pixel of the box has a value. The values are ny
+// rows of nx, the row y = 0 first.
 export function regionStats(
   values: ArrayLike<number>,
   nx: number,
@@ -48,8 +47,8 @@ export function regionStats(
   };
 }
 
-// The statistics of a region of so many pixels, and how many have a value, if not
-// all
+// The text of the statistics of a box of `pixels` pixels. If some pixels have no value, the text
+// says how many have one.
 export function statsText(stats: RegionStats | null, unit: string, pixels: number): string {
   if (stats === null) return 'no values';
   const of = (value: number) => readable(value, 3);

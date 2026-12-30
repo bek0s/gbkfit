@@ -1,6 +1,6 @@
-// A map of a size on the page, its title over it and, of a cut, the numbers of
-// its axes about it: one of several beside each other, which share a colour bar.
-// Without its values yet it is a wait, under its marks.
+// A map of a fixed size on the page, with a title. Several such maps can stand side by side and
+// share a colour bar. A map of a cut also has numbers along its axes. While the values are loading,
+// a waiting sign takes the place of the map, and the marks are drawn over it.
 import type { ReactNode } from 'react';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Figure } from '@/shared/ui/view/Figure';
@@ -28,22 +28,23 @@ export function MapFigure({
 }: Stretching & {
   title: ReactNode;
   about?: ReactNode;
-  // Undefined: not read yet. The range of its colours is null until it is known
+  // `values` is undefined while the values are loading, and `range` is null while the range of the
+  // colours is not known
   values: Float32Array | undefined;
   shape: [ny: number, nx: number];
   range: [number, number] | null;
   diverging?: boolean;
-  // That of the map on the page, in px
+  // The size of the map on the page (px)
   size: [width: number, height: number];
-  // The part of the sky shown (null: all of it, stretched to its size, e.g. of a
-  // cut), and whether the wheel zooms it, else it rolls the page
+  // The shown part of the map. null shows the whole map and stretches it to the size, e.g. for a
+  // cut. If `wheel` is false, the wheel scrolls the page and does not zoom the map.
   zoom?: { of: ReturnType<typeof useZoom>; wheel: boolean } | null;
   onHover: (pixel: Pixel | null) => void;
   onPick?: (pixel: Pixel) => void;
-  // The numbers under it and hung at its left
+  // The numbers along the axes, under the map and at its left
   axes?: ReactNode;
   label: string;
-  // Its marks
+  // The marks over the map
   children?: ReactNode;
 }) {
   const [ny, nx] = shape;

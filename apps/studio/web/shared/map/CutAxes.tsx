@@ -1,23 +1,23 @@
-// The numbers of the axes of a cut drawn as a map: under it its offsets, and
-// hung at its left, if it is the first of its row, what is up it (its
-// channels, with their unit).
+// The numbers along the axes of a cut that is drawn as a map: the offsets along the cut under the
+// map, and the channels with their unit at the left. Only the first map of a row has the numbers at
+// the left.
 import { short } from '@/shared/lib/format';
 import { HANG } from '@/shared/plot/frame';
 import { ticks, tickText } from '@/shared/plot/ticks';
 import styles from './CutAxes.module.css';
 
-// Their height under the map (px)
+// The height of the numbers under the map (px)
 export const CUT_FOOT = 20;
 
-// The least room of a number, across and up, and about half the width of one
-// of its characters (px)
+// The least space between two numbers, across and up, and half the approximate width of a character
+// (px)
 const ACROSS = 80;
 const UP = 45;
 const HALF_CHARACTER = 3.4;
 
 type Ends = [number, number];
 
-// The round values between the ends of an axis, which can fall
+// The round values between the two ends of an axis. The first end can be the higher one.
 function marksOf(ends: Ends, count: number): number[] {
   const [low, high] = [Math.min(...ends), Math.max(...ends)];
   return ticks(low, high, count).filter((value) => value >= low && value <= high);
@@ -32,9 +32,9 @@ export function CutAxes({
   unit,
   upUnit,
 }: {
-  // That of the map on the page, in px
+  // The size of the map on the page (px)
   size: [number, number];
-  // The values at the outer edges of its first and last pixels
+  // The values at the outer edges of the first and the last pixel; null if the axis has no numbers
   across: Ends;
   up: Ends | null;
   unit: string;

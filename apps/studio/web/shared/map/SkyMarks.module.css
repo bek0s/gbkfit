@@ -1,4 +1,4 @@
-/* In the ink of what is over a picture, on its halo */
+/* The marks have the colour of the ink, with a halo (see ink.ts) */
 @layer parts {
   .scale,
   .compass,
@@ -14,8 +14,8 @@
     background: var(--ink);
     box-shadow: 0 0 2px var(--ink-halo);
   }
-  /* Its label is over its middle, or, if longer than it, over it from its
-     right end */
+  /* The label is centred over the bar. A label that is longer than the bar ends at the right end of
+     the bar. */
   .scale > span {
     position: absolute;
     right: 0;
@@ -53,7 +53,7 @@
     stroke-width: 2.4;
     paint-order: stroke;
   }
-  /* A small picture, e.g. at a large zoom of the browser, has no room for it */
+  /* The compass is left out of a small picture, e.g. at a large zoom of the browser */
   @container (max-width: 150px) {
     .compass {
       display: none;

@@ -1,5 +1,5 @@
-// What is drawn over a map in its pixels, in one drawing: its lines are as wide
-// on the page whatever the map is zoomed to.
+// The drawing over a map that holds its marks. The marks are placed in the pixels of the map. Their
+// lines have the same width on the page at every zoom.
 import type { ReactNode } from 'react';
 import type { Line } from './cut';
 import styles from './Marks.module.css';
@@ -21,14 +21,15 @@ export function Marks({ children }: { children: ReactNode }) {
   );
 }
 
-// The rectangle of a box in the drawing, where y goes down
+// A box of pixels as a rectangle of the drawing. In the drawing y goes down, and on the map y goes
+// up.
 function useRect(box: Region) {
   const { shape } = useMapPixels();
   const [width, height] = sizeOf(box);
   return { x: box[0], y: shape[0] - 1 - box[3], width, height };
 }
 
-// The outline of a box, e.g. of a crop or of a pixel picked
+// The outline of a box of pixels, e.g. of a crop or of the picked pixel
 export function BoxMark({ box }: { box: Region }) {
   return <rect className={styles.box} {...useRect(box)} />;
 }
@@ -37,7 +38,8 @@ export function PixelMark({ at: [x, y] }: { at: Pixel }) {
   return <BoxMark box={[x, x, y, y]} />;
 }
 
-// The box selected: light on a dark halo, to be seen on any map in either scheme
+// The outline of the selected box: a light line on a dark halo, so that it can be seen on any map,
+// by day and by night
 export function SelectionMark({ box }: { box: Region }) {
   const rect = useRect(box);
   return (
@@ -48,7 +50,7 @@ export function SelectionMark({ box }: { box: Region }) {
   );
 }
 
-// The map out of a box, dimmed
+// Dims the map outside a box
 export function OutOf({ box }: { box: Region }) {
   const {
     shape: [ny, nx],
@@ -63,8 +65,8 @@ export function OutOf({ box }: { box: Region }) {
   );
 }
 
-// A line of ink on its halo: seen on the dark parts of a map and on its
-// light ones (path: in the pixels of the map, y down, as of contourPath)
+// A line with a halo, which can be seen on the dark and on the light parts of a map. `path` is in
+// the pixels of the map with y down, as contourPath gives it.
 export function Contour({ path, colour }: { path: string; colour?: string }) {
   return (
     <g className={styles.contour} style={{ stroke: colour }}>
@@ -80,8 +82,8 @@ export function LineMark({ line }: { line: Line }) {
   return <Contour path={`M${from}L${to}`} />;
 }
 
-// The pixel under the pointer on another map of the same field, or on this one
-// (null: none). A figure is without it.
+// A cross at the pixel under the pointer. The pointer can be on this map or on another map of the
+// same field. An exported figure leaves the cross out.
 export function Crosshair({ at }: { at: Pixel | null }) {
   const {
     shape: [ny, nx],

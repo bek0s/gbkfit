@@ -1,5 +1,5 @@
-// What is dragged over a map: the corners of a crop and the ends of a cut, each
-// by whole pixels, on the map.
+// The handles that can be dragged on a map: the corners of a crop and the ends of a cut. A handle
+// moves by whole pixels and stays on the map.
 import type { PointerEvent } from 'react';
 import { within } from '@/shared/lib/numbers';
 import { handleProps } from '@/shared/ui/hooks/drag';
@@ -11,14 +11,15 @@ import { sizeOf, useMapPixels, type Pixel, type Region } from './pixels';
 
 type Drag = PointerEvent<HTMLSpanElement>;
 
-// Where places of the map, between its pixels, are over it, in fractions from
-// its top left, and the other way for the pointer
+// Converts places on the map to places on the page and back. A place on the map is in pixels and
+// can lie between two pixels. A place on the page is a fraction of the shown part from its top
+// left.
 function usePlaces() {
   const { shown } = useMapPixels();
   const [x0, , , y1] = shown;
   const [across, up] = sizeOf(shown);
   return {
-    // Null: out of what is shown
+    // null if the place is outside the shown part of the map
     styleAt: (x: number, y: number) => {
       const [left, top] = [(x - x0) / across, (y1 + 1 - y) / up];
       if (Math.min(left, top) < 0 || Math.max(left, top) > 1) return null;
@@ -34,8 +35,8 @@ function usePlaces() {
   };
 }
 
-// The outline of a crop, out of which the map is dimmed, unless a box is
-// selected; with onChange, its corners change it, none beyond that across
+// The outline of a crop. The map outside the crop is dimmed, unless a box is selected, which dims
+// the map by itself. With `onChange` the corners can be dragged, but not past the opposite corner.
 export function Crop({ box, onChange }: { box: Region; onChange?: (box: Region) => void }) {
   const { selection } = useMapPixels();
   return (
@@ -56,7 +57,7 @@ function Corners({ box, onChange }: { box: Region; onChange: (box: Region) => vo
   const { styleAt, placeOf } = usePlaces();
   const [x0, x1, y0, y1] = box;
   const moveTo = (isLeft: boolean, isBottom: boolean, event: Drag) => {
-    // The edge between two pixels nearest to the pointer
+    // The border between two pixels that is nearest to the pointer
     const [x, y] = placeOf(event).map(Math.round);
     onChange([
       isLeft ? within(x, 0, x1) : x0,
@@ -83,7 +84,7 @@ function Corners({ box, onChange }: { box: Region; onChange: (box: Region) => vo
   );
 }
 
-// The pixels that each arrow key moves an end of a cut by, along x and y
+// How far an arrow key moves an end of a cut, in pixels along x and y
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -91,7 +92,7 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, 1],
 };
 
-// The ends of a cut: the one last pressed is moved by the arrow keys too
+// The two ends of a cut. The end that was pressed last can also be moved with the arrow keys.
 export function CutEnds({ line, onChange }: { line: Line; onChange: (line: Line) => void }) {
   const {
     shape: [ny, nx],

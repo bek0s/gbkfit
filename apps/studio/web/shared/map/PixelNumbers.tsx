@@ -1,5 +1,5 @@
-// The numbers of the pixels of a map, of those shown, hung at its left and its
-// bottom, each at the middle of its pixel.
+// Pixel numbers along the left and the bottom edge of a map, for the shown part of the map. Each
+// number stands at the middle of its pixel.
 import { ticks } from '@/shared/plot/ticks';
 import styles from './PixelNumbers.module.css';
 import { useMapPixels } from './pixels';

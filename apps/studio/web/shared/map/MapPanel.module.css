@@ -10,13 +10,14 @@
   .panel[data-numbers] {
     --numbers: 18px;
   }
-  /* What is under it in the body of a picture comes right after it */
+  /* The panel is only as high as its map, so that what is under it in the body of a picture comes
+     right after it */
   [data-part='picture-body'] > .panel {
     max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px));
     overflow: visible;
   }
-  /* In a picture too low for a map over its spectrum, and too narrow for them
-     side by side, it is as wide as the picture, which is scrolled */
+  /* The picture is too low to have the map over the spectrum, and too narrow to have them side by
+     side. The map is then as wide as the picture, and the picture can be scrolled. */
   @container picture (max-height: 480px) and (max-width: 439px) {
     [data-part='picture-body'] > .panel {
       flex: none;

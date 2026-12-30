@@ -7,9 +7,9 @@ test('the colours of a map diverge about their middle', () => {
   expect(robustRange(values, 'sequential')).toEqual([50, 140]);
   expect(robustRange(values, 'zero')).toEqual([-140, 140]);
   expect(robustRange(values, 'median')).toEqual([0, 140]);
-  // A systemic velocity: all these recede
+  // All velocities are above the systemic velocity, but not far from it
   expect(robustRange(values, 5)).toEqual([-130, 140]);
-  // One that they are all far from: about their median
+  // All velocities are far from this one, so the colours diverge about their median
   expect(robustRange(values, 900)).toEqual([0, 140]);
 });
 

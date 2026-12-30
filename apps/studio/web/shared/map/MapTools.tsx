@@ -1,4 +1,4 @@
-// The tools of the maps of a viewer, in its bar.
+// The tools for the maps of a viewer, in the bar over the maps.
 import { significant } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { SelectIcon, ZoomSelectionIcon } from '@/shared/ui/icons/icons';
@@ -8,7 +8,7 @@ import type { MapLook } from './useMapLook';
 
 const ZOOM = 1.5;
 
-// What makes a drag select a box, and what shows it as large as the map
+// The button that lets a drag select a box, and the button that zooms to the selected box
 export function SelectTools({
   look: { isSelecting, setSelecting, selection, zoom },
 }: {
@@ -34,8 +34,8 @@ export function SelectTools({
   );
 }
 
-// The field of the maps: in arcsec, or in pixels, if their size on the sky is not
-// known
+// The width of the shown part of the map, with buttons to zoom. The width is in arcsec, or in
+// pixels if the size of the pixels on the sky is not known.
 export function MapField({ look: { zoom, frame } }: { look: Pick<MapLook, 'zoom' | 'frame'> }) {
   const [across] = sizeOf(zoom.shown);
   return (

@@ -1,14 +1,14 @@
-// The range of the colours of a map, from its values.
+// The range of values that the colours of a map cover.
 import { quantile } from '@/shared/lib/series';
 
-// How the colours span the values: from the low to the high ones, or
-// diverging about their median, about 0, or about a value, e.g. the
-// systemic velocity of a galaxy, unless they are all far from it, as
-// those of a model at starts far from the data
+// How the colours cover the values. 'sequential' goes from the low values to the high ones. The
+// other colours diverge about the median, about 0, or about a given number, e.g. the systemic
+// velocity of a galaxy. If all values are far from the given number, the median is used in its
+// place. That happens when the start values of a model are far from the data.
 export type Colours = 'sequential' | 'median' | 'zero' | number;
 
-// From the 1st to the 99th percentile of the values; for diverging colours,
-// as wide on each side of their middle
+// The range from the 1st to the 99th percentile of the values, so that a few extreme pixels do not
+// decide the colours. Diverging colours get the same width on both sides of their middle.
 export function robustRange(values: Float32Array, colours: Colours): [number, number] {
   const sorted = values.filter(Number.isFinite).sort();
   if (sorted.length === 0) return [0, 1];
@@ -23,8 +23,8 @@ export function robustRange(values: Float32Array, colours: Colours): [number, nu
   return [middle - half, middle + half];
 }
 
-// At least 1 km/s on each side of the middle: else the noise of velocities
-// that are all but equal would take all the colours
+// The range for a map of velocities, with at least 1 km/s on each side of the middle. Without this
+// limit, a map of nearly equal velocities would show its rounding errors in strong colours.
 export function velocityRange([low, high]: [number, number]): [number, number] {
   const middle = (low + high) / 2;
   const half = Math.max(high - middle, 1);
