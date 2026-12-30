@@ -1,5 +1,5 @@
-// A draft of a dataset with its files as the server describes them: which arrays are chosen
-// of them, and which are still to be.
+// The draft of a dataset together with the descriptions of its files: which arrays are found, and
+// which ones the user still has to choose.
 import type { DataArray, DataFileSource, PreparationRecord, Reading } from '@/shared/api/contract';
 import { imagesOf, kept } from './arrays';
 import type { DatasetDraft } from './draft';
@@ -17,32 +17,32 @@ import type { DatasetKind, ItemSlot } from './kinds';
 // A draft and the arrays of its files
 export interface DraftArrays {
   kind: DatasetKind;
-  // Of the items its dataset is of; none until the library's schema is read
+  // The slots of the items of the dataset; empty until the library's schema is read
   slots: ItemSlot[];
   draft: DatasetDraft;
-  // Of each item, by its key
+  // The arrays of each item, by its key
   arrays: Record<string, Arrays>;
   footprint: Footprint;
 }
 
 export interface Resolved extends DraftArrays {
-  // How the data of its first item are read
+  // The reading of the data of the first item
   reading: Reading;
 }
 
-// The arrays of the files of an item
+// The arrays in the files of an item
 export interface Arrays {
-  // The array of each role, none until it is described or chosen
+  // The array of each role; undefined until the file is described and the array is chosen
   found: Partial<Record<Role, DataArray>>;
-  // All the arrays of the file of each role
+  // All arrays in the file of each role
   inFile: Partial<Record<Role, DataArray[]>>;
-  // How the file of the data was prepared: null without a record of it, undefined until it
+  // The record of the preparation of the data file; null if there is none, undefined until the file
   // is described
   preparation?: PreparationRecord | null;
   // Why the file of a role cannot be described
   errors: Partial<Record<Role, string>>;
-  // Whether every description is of what is given now: a file is read again for another
-  // spectral axis or unit
+  // Whether the descriptions belong to the present options. A file is read again when the spectral
+  // axis or the unit changes.
   current: boolean;
 }
 
@@ -57,7 +57,7 @@ interface Footprint {
 
 export const NO_FOOTPRINT: Footprint = { inFile: [], current: true };
 
-// The arrays of an item, given what is known of a file by its path
+// The arrays of an item. `known` gives the description of a file by its path.
 export function arraysOf(
   item: DatasetItem,
   known: (path: string) => DescribedFile,
@@ -91,22 +91,21 @@ export function footprintOf(
   return { found: chosenArray(chosen, inFile), inFile, error, current };
 }
 
-// The likeliest array of a file for the data: the first with their number of axes, and one
-// of several images only if there is no other
+// The array of a file that is most likely the data: the first with the right number of axes, and,
+// if possible, with a single image
 function likeliestData(arrays: DataArray[], ndim: number): DataArray | undefined {
   const fitting = arrays.filter((a) => kept(a).length === ndim);
   return fitting.find((a) => imagesOf(a).length === 0) ?? fitting[0] ?? arrays[0];
 }
 
-// The array chosen of a file, or the only one of a file just chosen. Of several there is none
-// until the user says which: errors that are the data themselves, by a guess, would give a
-// wrong fit without a word.
+// The chosen array of a file, or its only array. If there are several, the user must choose one. A
+// guess could take the data as their own errors, and the fit would be wrong without a warning.
 function chosenArray({ array }: FileArray, inFile: DataArray[]): DataArray | undefined {
   if (array === undefined) return inFile.length === 1 ? inFile[0] : undefined;
   return inFile.find((a) => (typeof array === 'number' ? a.index : a.name) === array);
 }
 
-// Whether the array of a file is still to be chosen, of several
+// Whether the user still has to choose one of several arrays of a file
 export function arrayToChoose(
   file: FileArray | undefined,
   inFile: DataArray[] | undefined,
@@ -116,12 +115,12 @@ export function arrayToChoose(
   );
 }
 
-// Whether the image of the array found of a file is still to be chosen, of several
+// Whether the user still has to choose one of several images of the found array
 export function planeToChoose(file: FileArray | undefined, found: DataArray | undefined): boolean {
   return file !== undefined && file.plane === undefined && imagesOf(found).length > 0;
 }
 
-// Whether a draft waits for the header of a file it names
+// Whether the description of a file of the draft is still being read
 export function isReading({ slots, draft, arrays, footprint }: DraftArrays): boolean {
   const isFootprintRead =
     draft.footprint === undefined ||
@@ -136,7 +135,8 @@ export function isReading({ slots, draft, arrays, footprint }: DraftArrays): boo
   return !isFootprintRead || !areDataRead;
 }
 
-// An array of an item to look at, found in its file, read so; null: as its header says
+// The subject of a view that shows an array of an item. Without a reading the file is read as its
+// headers say.
 export function arraySourceOf(
   item: DatasetItem,
   arrays: Arrays,
@@ -153,21 +153,21 @@ export function arraySourceOf(
   };
 }
 
-// What the file of errors holds: as chosen, or as its header states it, as the STAT of MUSE
-// does, variances, and the IVAR of MaNGA, inverse variances. Null if neither says: it is
-// never guessed, as from the name of the array.
+// The kind of the values in the file of errors: the chosen one, or the one in the header. For
+// example, STAT in files of MUSE has variances, and IVAR in files of MaNGA has inverse variances.
+// null if neither says it. The kind is never guessed from the name of the array.
 export function errorKindOf(item: DatasetItem, arrays: Arrays): ErrorKind | null {
   return item.errorKind ?? arrays.found.error?.error_kind ?? null;
 }
 
-// What the mask marks where it is not 0: as chosen, or as its header states it, as the flags
-// of MaNGA do, bad values; else valid values, as the library takes it
+// What the pixels of the mask that are not 0 mean: the chosen meaning, or the one in the header,
+// e.g. bad values in files of MaNGA. Otherwise they are valid values, as in the library.
 export function maskKindOf(item: DatasetItem, arrays: Arrays): MaskKind {
   return item.maskKind ?? arrays.found.mask?.mask_kind ?? 'valid';
 }
 
-// How the files of a dataset were prepared, which the file of its first data says: null
-// without a record of it, or if that cannot be read, and undefined until it is known
+// The record of the preparation of the files of a dataset, from the file of its first data. null if
+// there is none or it cannot be read, undefined until the file is described.
 export function preparationOf({
   draft,
   arrays,

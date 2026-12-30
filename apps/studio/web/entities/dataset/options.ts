@@ -1,5 +1,5 @@
-// The options of a dataset of the project, from its draft and back. Their files are relative
-// to the project, those of a draft to the workspace.
+// Converts a draft to the options of a dataset and back. The paths in the options are relative to
+// the project, and those in a draft are relative to the workspace.
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import type { DataArray } from '@/shared/api/contract';
 import { isObject, type Options } from '@/shared/lib/options';
@@ -29,7 +29,7 @@ import { spectralOfOptions, spectralOptions } from './spectralAxis';
 // ---------------------------------------------------------------------------
 // From a draft
 
-// The options of the dataset of a draft of its files as they are, without its edits
+// The options of a dataset with the files of a draft, without its edits
 export function datasetOptions(resolved: Resolved, project: string): Options {
   const { kind, slots, draft, arrays, footprint } = resolved;
   const { type, first } = KINDS[kind];
@@ -51,8 +51,7 @@ export function datasetOptions(resolved: Resolved, project: string): Options {
   };
 }
 
-// What the file of errors holds and what the mask marks are given where they are not what
-// the library takes them as
+// The kind of the errors and of the mask is only set if it differs from what the library assumes
 function itemOptions(item: DatasetItem, arrays: Arrays, project: string): Options {
   const options: Options = {};
   for (const { role } of ROLES) {
@@ -72,8 +71,8 @@ function itemOptions(item: DatasetItem, arrays: Arrays, project: string): Option
   return options;
 }
 
-// A file as {file, hdu}, and the plane of an array of several images; none while its array
-// or its plane is still to be chosen
+// The option for a file: {file, hdu}, and the plane if the array has several images; undefined
+// until the array and the plane are chosen
 function fileOption(
   file: FileArray | undefined,
   found: DataArray | undefined,
@@ -92,7 +91,7 @@ export function planeOption({ plane }: FileArray): { plane?: number } {
   return plane === undefined ? {} : { plane };
 }
 
-// The options that a draft holds of an item, and of the spectral axis of a cube
+// The options of an item and of the spectral axis that a draft contains
 const ITEM_OPTIONS = ['data', 'mask', 'error', 'error_kind', 'mask_kind', 'unit'];
 const SPECTRAL_OPTIONS = ['kind', 'convention', 'rest', 'unit', 'medium'];
 
@@ -102,9 +101,10 @@ function without(options: unknown, keys: string[]): Options {
   );
 }
 
-// The options of a dataset saved again from its draft: those of the draft, and those saved
-// that a draft does not hold, as a beam, or world coordinates given in place of those of a
-// header. Reference pixels are not kept once prep made its files: a crop moves them.
+// The options of a dataset that is saved again. They are the options of the draft, together with
+// the saved options that a draft does not contain, e.g. a beam or world coordinates that replace
+// those in the header. Reference pixels are dropped if the files come from a preparation, because a
+// crop moves them.
 export function savedAgain(
   info: KindInfo,
   saved: Options,
@@ -135,7 +135,7 @@ export function savedAgain(
 // ---------------------------------------------------------------------------
 // To a draft
 
-// The draft of a dataset of the project as it is, without edits
+// The draft of a saved dataset, without edits
 export function draftOfDataset(info: KindInfo, options: Options, project: string): DatasetDraft {
   const pathOf = (path: string) => inWorkspace(path, project);
   const given: [string, unknown][] =
@@ -168,8 +168,8 @@ function itemOfOptions(options: Options, pathOf: (path: string) => string): Data
   };
 }
 
-// The file of an option of a dataset or of prep, a path or {file, hdu, plane}, given where
-// its path is in the workspace
+// The file in an option of a dataset or of a preparation, which is a path or {file, hdu, plane}.
+// `pathOf` converts the path to one in the workspace.
 export function fileArrayOf(
   value: unknown,
   pathOf: (path: string) => string = (path) => path,
@@ -190,7 +190,7 @@ export function maskKindOption(value: unknown): MaskKind {
   return MASK_KINDS.find(({ kind }) => kind === value)?.kind ?? 'valid';
 }
 
-// The file of the data of each item of a dataset, by the key of its item
+// The path of the data of each item of a dataset, by the key of the item
 export function dataFiles(
   info: KindInfo,
   options: Options,

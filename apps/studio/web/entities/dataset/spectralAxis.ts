@@ -1,4 +1,4 @@
-// The spectral axis of a cube, as the user gives what its header leaves to say.
+// The spectral axis of a cube: the options for what its header leaves open.
 import type {
   DataArray,
   DopplerConvention,
@@ -13,21 +13,21 @@ import { unitText } from '@/shared/lib/units';
 import { typedNumber } from './typed';
 
 export interface Spectral {
-  // What the values of an axis are whose header gives it a type that FITS does not define,
-  // as the WAVELENGTH of CALIFA: never taken from its name
+  // The kind of the axis, for a header with a type that FITS does not define, e.g. WAVELENGTH in
+  // files of CALIFA. It is never guessed from the name.
   kind: SpectralKind | null;
-  // The convention of velocities, where the header leaves it open
+  // The convention of the velocities, if the header does not give it
   convention: DopplerConvention | null;
-  // The line that makes channels of wavelengths or frequencies velocities, its unit, and the
-  // redshift it is seen at
+  // The rest of the line that converts wavelengths or frequencies to velocities, its unit, and the
+  // redshift of the line
   line: string;
   unit: string;
   redshift: string;
-  // The unit of the axis, where its header gives none or one that is not valid; '' for that
-  // of the header
+  // The unit of the axis, if the header has none or an invalid one; empty to use the unit in the
+  // header
   axisUnit: string;
-  // The medium of the wavelengths of optical velocities, where the header does not state it:
-  // that of the dataset, or of the record of its preparation. No field sets it.
+  // The medium of the wavelengths behind optical velocities, if the header does not give it. It
+  // comes from a saved dataset or from the record of a preparation. No field sets it.
   medium: Medium | null;
 }
 
@@ -41,26 +41,26 @@ export const NO_SPECTRAL: Spectral = {
   medium: null,
 };
 
-// A choice of an option of a spectral axis, with the library's title
+// A choice for an option of a spectral axis, with the title from the library
 export type AxisChoice = { value: string; title: string };
 
 type Spectrum = 'wavelength' | 'frequency';
 
-// The units offered for the rest of a line, by what the axis is
+// The units for the rest of a line
 export const LINE_UNITS: Record<Spectrum, string[]> = {
   wavelength: ['Angstrom', 'nm', 'um', 'm'],
   frequency: ['GHz', 'MHz', 'kHz', 'Hz'],
 };
 
-// Whether the channels of an array are of wavelengths or of frequencies, which a rest makes
-// velocities, as the library reads them; null for velocities, or without an axis it can read
+// Whether the channels are wavelengths or frequencies, which need a rest to become velocities; null
+// for velocities, or if the library cannot read the axis
 export function spectralQuantityOf(array: DataArray | undefined): Spectrum | null {
   const quantity = array?.spectral?.quantity;
   return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
 
-// What the values of an axis span, given the first and the last as its header writes them
-// and the unit given to them: from the lowest, velocities in km/s and others in their unit
+// The range of an axis as text, from the lowest value. `values` are the first and the last value in
+// the header, and `unit` is their unit. Velocities are shown in km/s.
 export function axisRange(values: DataArray['header_range'], unit: string): string | undefined {
   if (!values) return undefined;
   const isVelocity = unit === 'km/s' || unit === 'm/s';
@@ -71,8 +71,8 @@ export function axisRange(values: DataArray['header_range'], unit: string): stri
   return `${text(first)} to ${text(last)} ${isVelocity ? 'km/s' : unitText(unit)}`;
 }
 
-// The rest of an axis as GBKFIT takes it, as '6628.43 Angstrom': the line at its redshift,
-// null while no line is typed
+// The rest option of the axis, e.g. '6628.43 Angstrom': the rest of the line, shifted by the
+// redshift; null until a valid line is typed
 export function restOf(spectral: Spectral): string | null {
   const line = typedNumber(spectral.line);
   const z = typedNumber(spectral.redshift) ?? 0;
@@ -87,8 +87,8 @@ interface CatalogueRest {
   rest: string;
 }
 
-// The lines of the catalogue that an axis takes, each with its rest in a unit of the axis as
-// the rest of a line is typed: 8 digits, within 0.015 km/s
+// The lines of the catalogue that have a value in this unit. The value is a text with 8 digits,
+// like a typed one, which is exact to 0.015 km/s.
 export function catalogueRests(lines: LineRest[], unit: string): CatalogueRest[] {
   return lines.flatMap(({ name, values }) => {
     const value = values[unit];
@@ -96,14 +96,14 @@ export function catalogueRests(lines: LineRest[], unit: string): CatalogueRest[]
   });
 }
 
-// The line of the catalogue whose rest a typed one is, if any
+// The name of the line whose rest was typed; null if the catalogue has no such line
 export function catalogueLineOf(rests: CatalogueRest[], line: string): string | null {
   const value = typedNumber(line);
   return rests.find(({ rest }) => Number(rest) === value)?.name ?? null;
 }
 
-// The axis of the option spectral of a dataset, or of prep, which takes it alike. What the
-// option has that the library does not know is the library's to say.
+// Read the option `spectral` of a dataset or a preparation. If the option has something unknown,
+// the library reports it.
 export function spectralOfOptions(options: unknown): Spectral {
   const spectral = isObject(options) ? options : {};
   const text = (value: unknown) => (typeof value === 'string' ? value : null);
@@ -119,8 +119,8 @@ export function spectralOfOptions(options: unknown): Spectral {
   };
 }
 
-// The option spectral of a dataset of a cube, and of prep, given the array of its data: only
-// channels of wavelengths or frequencies have a rest
+// The option `spectral` for a dataset or a preparation. `data` is the array of the data. A rest is
+// only written for wavelengths and frequencies.
 export function spectralOptions(spectral: Spectral, data: DataArray | undefined): SpectralReading {
   const { convention, kind, axisUnit, medium } = spectral;
   const rest = spectralQuantityOf(data) !== null ? restOf(spectral) : null;

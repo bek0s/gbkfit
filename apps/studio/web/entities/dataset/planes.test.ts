@@ -54,7 +54,7 @@ describe('the plane of an array of several images', () => {
       { severity: 'error', path: ['moment1', 'mask', 'plane'], message: 'mask plane not chosen' },
     ]);
     expect(draftProblems(moments(files(2)))).toEqual([]);
-    // An array of one image has none
+    // An array with one image has no plane to choose
     expect(moments({ data: { file: 'maps.fits' } }).arrays.moment1.found.data?.name).toBe('SNR');
     expect(draftProblems(moments({ data: { file: 'maps.fits' } }))).toEqual([]);
   });

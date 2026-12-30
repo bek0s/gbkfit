@@ -4,10 +4,10 @@ import { draftProblems, isWhole, libraryProblems } from './problems';
 import { useDatasetDescription, useDatasetValuesDescription } from './queries';
 import type { Resolved } from './resolved';
 
-// The problems of the draft of a dataset of a project: what the user is still to give; what
-// the library finds of its files together, once each is described and every item has its data;
-// and what it finds of their values, if asked, which reads them. None of null, a draft not
-// known yet.
+// The problems of the draft of a dataset. First come the inputs that are missing. When all files
+// are described and every item has data, the library checks how the files fit together. With
+// `ofValues` it also checks the values, which it has to read, but only if there are no errors. The
+// list is empty while the draft is null.
 export function useDatasetProblems(
   project: string,
   resolved: Resolved | null,

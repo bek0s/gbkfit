@@ -10,7 +10,7 @@ import { array, KIND, resolvedDraft } from './testDraft';
 
 describe('a draft prepared and edited again', () => {
   it('gives back the files and the edits of a cube', () => {
-    // Of errors whose header says they are variances, as that of MUSE does
+    // The errors are variances according to their header, as in files of MUSE
     const files = {
       'p/data/cube.fits': [
         array(0, 'PRIMARY', [40, 30, 20]),

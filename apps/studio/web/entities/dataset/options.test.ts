@@ -6,7 +6,7 @@ import { NO_SPECTRAL } from './spectralAxis';
 import { array, KIND, resolvedDraft } from './testDraft';
 
 it('a mask marks what its header states, unless the user says', () => {
-  // As the flags of MaNGA do: not 0 where values are bad
+  // In files of MaNGA a mask is not 0 where the values are bad
   const files = {
     'p/data/map.fits': [
       array(0, 'FLUX', [40, 30]),
@@ -45,7 +45,7 @@ describe('a dataset saved again', () => {
       rpix: [1, 2],
       spectral: { convention: 'radio', frame: 'lsrk', rpix: 4 },
     });
-    // Of files that prep made, not the reference pixels, which a crop moves
+    // A crop moves the reference pixels, so they are not kept for files from a preparation
     expect(savedAgain(KIND.cube, saved, options, true)).toEqual({
       ...options,
       beam: { bmaj: 3 },

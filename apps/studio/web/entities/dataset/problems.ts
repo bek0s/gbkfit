@@ -1,9 +1,10 @@
-// What a draft of a dataset still needs before it can be a dataset, each at the path of the
-// field that fixes it: of an item under its key, [key, 'data'], [key, 'error'], [key,
-// 'error_kind'], [key, 'mask'], and the library's paths under it, as [key, 'spectral',
-// 'unit']; of its footprint, ['footprint']; of the edits, ['prepare']; and of maps none of
-// which has anything, ['files']. How its files fit together is the library's to say, and its
-// name is the caller's.
+// The problems of the draft of a dataset, each with the path of the field that fixes it:
+// - a problem of an item starts with the key of the item, e.g. [key, 'data'], [key, 'error_kind']
+// or, from the library, [key, 'spectral', 'unit']
+// - ['footprint'] is for the footprint and ['prepare'] for the edits
+// - ['files'] is used if no map has data
+//
+// The library checks whether the files fit together, and the caller checks the name of the dataset.
 import type { DataArray } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { imagesOf, kept } from './arrays';
@@ -22,7 +23,8 @@ import {
 } from './resolved';
 import { typedNumber } from './typed';
 
-// What the user is still to give is an error; what the library finds keeps its severity
+// The problems of a draft. Something that the user still has to give is an error. A problem from
+// the library keeps its severity.
 export function draftProblems(resolved: DraftArrays): Problem[] {
   const ofHeaders = Object.entries(headerProblems(resolved)).flatMap(([key, problems]) =>
     problems.map(({ severity, path, message }): Problem => ({
@@ -39,8 +41,8 @@ export function draftProblems(resolved: DraftArrays): Problem[] {
   ];
 }
 
-// Whether a draft is a dataset that the library can judge: every file is described, and each
-// item has its data
+// Whether a draft is complete enough for the library to check it: all files are described, and each
+// item has data
 export function isWhole(resolved: DraftArrays): boolean {
   const { slots, draft, arrays } = resolved;
   const hasData = ({ key }: ItemSlot) => {
@@ -50,8 +52,8 @@ export function isWhole(resolved: DraftArrays): boolean {
   return !isReading(resolved) && slots.every(hasData);
 }
 
-// The problems that the library finds of the dataset of a draft, each at its path in the page.
-// Errors that prep is to make are not missing.
+// The problems that the library finds in the dataset of a draft, with their paths on the page. A
+// warning about missing errors is left out if the preparation makes them.
 export function libraryProblems(draft: DraftArrays, found: readonly Problem[]): Problem[] {
   const areErrorsMade = errorsMadeFrom(draft) !== null;
   return found
@@ -66,8 +68,8 @@ export function libraryProblems(draft: DraftArrays, found: readonly Problem[]): 
     }));
 }
 
-// The path in the page of an option of a dataset: of a cube or a flux map, under the key of
-// its only item, but for the footprint, which is of the dataset
+// The path on the page for an option of a dataset. An option of a cube or a flux map belongs to its
+// only item, except for the footprint.
 function pagePath(kind: DatasetKind, path: Problem['path']): Problem['path'] {
   return kind === 'moments' || path.length === 0 || path[0] === 'footprint'
     ? path
@@ -82,7 +84,7 @@ const error = (path: Problem['path'], message: string): Problem => ({
 
 const fileName = (path: string | undefined) => path?.split('/').pop();
 
-// What the user is still to give of the files of its items
+// The inputs that are missing or wrong in the files of the items
 function itemsProblems({ kind, slots, draft, arrays }: DraftArrays): Problem[] {
   if (kind === 'moments' && slots.every(({ key }) => isEmpty(draft.items[key])))
     return [error(['files'], 'no map has data')];
@@ -100,7 +102,7 @@ function itemProblems(item: DatasetItem, arrays: Arrays): Pick<Problem, 'path' |
     const message = `'${fileName(data.file)}' unreadable · ${arrays.errors.data}`;
     return [{ path: ['data'], message }];
   }
-  // What goes with the data is judged once they are found
+  // The errors and the mask are only checked when the array of the data is known
   if (arrays.found.data === undefined) return [];
   const images = imagesOf(arrays.found.data).length;
   const { errorValue } = item;
@@ -118,7 +120,7 @@ function itemProblems(item: DatasetItem, arrays: Arrays): Pick<Problem, 'path' |
   ].filter((problem) => problem !== false && problem !== null);
 }
 
-// What is still to be given of the file of the errors or the mask of an item
+// The problem of the file of errors or of the mask of an item; null if there is none
 function companionProblem(
   item: DatasetItem,
   arrays: Arrays,
@@ -151,14 +153,14 @@ function footprintProblems({ draft, footprint }: DraftArrays): Problem[] {
     : [];
 }
 
-// The problems that the library finds of the data of each item, by its key, once every
-// description is of what is given: one read again for a line just typed is of the line before
+// The problems that the library finds in the headers of the data, by the key of the item. There are
+// none while a file is read again, because the old problems concern the old options.
 export function headerProblems({ slots, arrays }: DraftArrays): Record<string, Problem[]> {
   if (slots.some(({ key }) => !(arrays[key] ?? NO_ARRAYS).current)) return {};
   return Object.fromEntries(slots.map(({ key }) => [key, arrays[key]?.found.data?.problems ?? []]));
 }
 
-// The first problem of the edits, once there are data to judge them by
+// The first problem of the edits. They are only checked if there are data.
 function editProblems(resolved: DraftArrays): Problem[] {
   const { kind, slots, draft } = resolved;
   const { edits } = draft;
@@ -180,7 +182,7 @@ function editProblems(resolved: DraftArrays): Problem[] {
   }
   if (kind === 'moments' && hasEdits(edits, keys) && errorKindsOf(resolved).size > 1)
     return [error(['prepare'], 'error kinds differ · prep needs one')];
-  // Sigma clipping leaves out the line emission of a cube with the rest
+  // Sigma clipping also removes the line emission of a cube
   const areClipped = keys.some((key) => (edits.values[key]?.sigma ?? '').trim() !== '');
   if (kind === 'cube' && areClipped) {
     const message = 'outliers σ on a cube · removes line emission';
@@ -189,14 +191,14 @@ function editProblems(resolved: DraftArrays): Problem[] {
   return [];
 }
 
-// The data of the first item whose data have the number of axes of the kind
+// The first data with the right number of axes for the kind
 function firstData({ kind, slots, arrays }: DraftArrays): DataArray | undefined {
   return slots
     .map(({ key }) => arrays[key]?.found.data)
     .find((data) => data !== undefined && kept(data).length === KINDS[kind].ndim);
 }
 
-// What the files of errors of the items hold, as far as it is known
+// The kinds of errors in the files of the items, as far as they are known
 function errorKindsOf({ slots, draft, arrays }: DraftArrays) {
   const items = slots
     .map(({ key }) => ({ item: draft.items[key], arrays: arrays[key] ?? NO_ARRAYS }))

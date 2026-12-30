@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { axisRange, catalogueLineOf, catalogueRests } from './spectralAxis';
 
 describe('the lines of the catalogue', () => {
-  // As the server gives them in Angstrom in air: hi21 has none
+  // The server gives the values in Angstrom in air. hi21 has none, because its rest is a frequency.
   const catalogue = [
     {
       name: 'halpha',

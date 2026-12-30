@@ -1,5 +1,5 @@
-// What the server makes of the datasets of a project: what the library says of them,
-// what they give an observation, and their pictures.
+// What the server computes for the datasets of a project: the checks of the library, the sampling
+// for an observation, and the thumbnails.
 import { useQuery } from '@tanstack/react-query';
 import { ofData, useViews } from '@/entities/evaluation/queries';
 import type { CheckedFolder } from '@/entities/piece/checks';
@@ -15,7 +15,7 @@ import type {
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 
-/** What the datasets of a project are, by the headers of their files. */
+/** The checks of the datasets of a project, from the headers of their files. */
 export const DATASET_CHECKS: CheckedFolder<DatasetCheck> = {
   folder: 'datasets',
   nameOf: ({ dataset }) => dataset,
@@ -23,18 +23,21 @@ export const DATASET_CHECKS: CheckedFolder<DatasetCheck> = {
   onScreen: new Set(),
 };
 
-/** How the files of a dataset fit together, from their headers alone. */
+/** The description of a dataset, from the headers of its files only. */
 export const useDatasetDescription = (dataset: Draft | null) =>
   useDescribed(draftQuery('/descriptions/dataset', dataset));
 
-/** The problems of the values of a dataset, which are read. */
+/** The problems in the values of a dataset. The server reads all values for this. */
 export const useDatasetValuesDescription = (dataset: Draft | null) =>
   useDescribed({
     ...draftQuery('/descriptions/dataset-values', dataset),
     placeholderData: undefined,
   });
 
-/** What a dataset gives an observation of a type (none: of that of such data). */
+/**
+ * The sampling that a dataset gives an observation. Without a type it is for the type that fits the
+ * data.
+ */
 export const datasetSamplingQuery = (asked: DatasetSamplingRequest | null) => ({
   ...draftQuery('/descriptions/dataset-sampling', asked),
   placeholderData: undefined,
@@ -43,7 +46,7 @@ export const datasetSamplingQuery = (asked: DatasetSamplingRequest | null) => ({
 export const useDatasetSampling = (asked: DatasetSamplingRequest | null) =>
   useQuery(datasetSamplingQuery(asked));
 
-/** A dataset drawn small. */
+/** The thumbnail of a dataset. */
 interface DatasetPicture extends Thumbnail {
   values: Float32Array;
   shape: number[];
@@ -61,7 +64,7 @@ const pictureOf = (drawn: Frame<Thumbnail>): DatasetPicture => ({
   ...arrayIn(drawn, 'values'),
 });
 
-// The values of maps of files, in their order (undefined until read)
+// The values of maps in files, in their order; undefined until they are read
 export function useMapsOfFiles(maps: DataFileSource[]): (Float32Array | undefined)[] {
   const view = { view: 'planes', item: null, kinds: ['data'], channel: 0 } as const;
   return useViews<'planes'>(

@@ -48,7 +48,7 @@ describe('the spectral axis of a cube', () => {
   });
   const ifu = { 'ifu.fits': [array(1, 'DATA', [80, 70, 240], ['RA---TAN', 'DEC--TAN', 'AWAV'])] };
 
-  // The library's problem of the file, of the option that fixes it
+  // The library reports the problem at the option that fixes it
   const restMissing = {
     severity: 'error' as const,
     path: ['spectral', 'rest'],
@@ -65,19 +65,19 @@ describe('the spectral axis of a cube', () => {
     expect(draftProblems(resolvedDraft('cube', draft(''), unit))).toEqual([
       { ...other, path: ['cube', 'unit'] },
     ]);
-    // None found: nothing of its own
+    // The library has found no problem, and the draft has none of its own
     expect(draftProblems(resolvedDraft('cube', draft('6562.8'), ifu))).toEqual([]);
   });
 
   it('judges the problems of a header once it is of what is given', () => {
-    // The line typed, the header read again for it: not judged yet
+    // The line was typed, but the header has not been read again, so its problems are ignored
     expect(headerProblems(resolvedDraft('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual(
       {},
     );
     expect(draftProblems(resolvedDraft('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual(
       [],
     );
-    // Read for it: its own
+    // The header has been read for the typed line, so its problems count
     expect(headerProblems(resolvedDraft('cube', draft('6562.8'), unit))).toEqual({ cube: [other] });
   });
 });

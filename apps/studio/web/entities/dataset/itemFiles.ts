@@ -1,30 +1,30 @@
-// The edits of what an item of a dataset is read from.
+// The changes of the files of an item.
 import type { DataArray } from '@/shared/api/contract';
 import { arrayRef, sameImages } from './arrays';
 import { ROLES, type FileArray, type DatasetItem, type Role } from './item';
 import type { Arrays } from './resolved';
 
-// What is said of the file of each role, which goes with it and with its array
+// The options that belong to the file of each role. They are reset when the file or its array
+// changes.
 const UNSAID: Record<Role, Partial<DatasetItem>> = {
   data: { unit: '' },
   error: { errorKind: null, errorValue: null },
   mask: { maskKind: null },
 };
 
-// An item that reads a role from a file, or from none. A file of errors replaces their
-// one value.
+// An item with another file for a role, or without one. A file of errors replaces the single error.
 export function withFile(item: DatasetItem, role: Role, file: FileArray | undefined): DatasetItem {
   const { [role]: _gone, ...others } = item.files;
   return { ...item, ...UNSAID[role], files: file ? { ...others, [role]: file } : others };
 }
 
-// An item with one error for all its values, as typed, which replaces their file
+// An item with a single error for all values, as typed. It replaces the file of errors.
 export function withErrorValue(item: DatasetItem, value: string): DatasetItem {
   return { ...withFile(item, 'error', undefined), errorValue: value };
 }
 
-// An array chosen of a file, one of those in it: on the image that another array is on, as
-// that of the data for their errors, if it has the same images
+// The reference to an array of a file. If another array, e.g. the data, has the same images, the
+// same plane is chosen.
 export function fileArray(
   file: string,
   inFile: DataArray[],
@@ -35,8 +35,8 @@ export function fileArray(
   return { file, array: arrayRef(inFile, array), ...(plane !== undefined && { plane }) };
 }
 
-// An item with an image chosen of the array of one of its files. The errors and the mask
-// follow the data to theirs where they have the same images, unless they are on another.
+// An item with another image for one of its files. When the plane of the data changes, the errors
+// and the mask follow if they have the same images and were on the same plane.
 export function withPlane(
   item: DatasetItem,
   arrays: Arrays,

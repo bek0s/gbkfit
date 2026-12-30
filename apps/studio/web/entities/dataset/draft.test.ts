@@ -17,7 +17,7 @@ test('what is said of a file starts again with another', () => {
   const again = { items: { cube: other }, spectral: NO_SPECTRAL, edits: NO_EDITS };
   expect(withItem(draft, 'cube', other)).toEqual(again);
   expect(withoutDatasetItem(draft, 'cube')).toEqual({ ...again, items: {} });
-  // Not with another image of its array, nor with one more item
+  // The edits stay if another image of the same array is chosen, or if an item is added
   const plane = { ...item, files: { data: { file: 'cube.fits', array: 0, plane: 2 } } };
   expect(withItem(draft, 'cube', plane)).toEqual({ ...draft, items: { cube: plane } });
   expect(withItem(draft, 'more', EMPTY_ITEM).edits).toBe(draft.edits);

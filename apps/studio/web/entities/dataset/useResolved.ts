@@ -9,11 +9,11 @@ import { arraysOf, footprintOf, type Resolved } from './resolved';
 import { restOf } from './spectralAxis';
 import { useKindInfo } from './useKindInfo';
 
-// How long what is typed stands before it is used, in ms: each reading reads the files again
+// How long the page waits after the last typed character (ms), because every new reading reads the
+// files again
 const TYPED_MS = 600;
 
-// A draft with the arrays of its files, as the server describes them, and how the data of its
-// first item are read
+// A draft with the descriptions of its files, and the reading of the data of its first item
 export function useResolved(kind: DatasetKind, draft: DatasetDraft): Resolved {
   const info = useKindInfo(kind);
   const { ndim } = KINDS[kind];
@@ -42,9 +42,9 @@ export function useResolved(kind: DatasetKind, draft: DatasetDraft): Resolved {
   };
 }
 
-// How the files of a draft are read, where their headers leave it to the user: all with the
-// spectral axis of the draft, and those of an item with the unit given of its values. Of the
-// file of a map that holds several images, the first is read: its header is that of all.
+// How the files of a draft are read. The spectral options are the same for all files. The unit is
+// that of each item. If a map has several images, the first is read, because the header is the same
+// for all.
 function useReadings(kind: DatasetKind, { items, spectral }: DatasetDraft) {
   const isCube = kind === 'cube';
   const plane = KINDS[kind].ndim === 2 ? 0 : null;
@@ -63,13 +63,13 @@ function useReadings(kind: DatasetKind, { items, spectral }: DatasetDraft) {
     [rest, convention, isCube, axisKind, axisUnit, medium, plane],
   );
 
-  // As text, which is the same as long as the units are
+  // The units as a text, which is equal as long as the units are equal
   const [typed] = useDebouncedValue(JSON.stringify(unitsOf(items)), TYPED_MS);
   const readings = useMemo(() => {
     const units = JSON.parse(typed) as ReturnType<typeof unitsOf>;
     return new Map(
       Object.entries(items).map(([key, item]) => {
-        // Never the unit given of the file before
+        // A unit that was typed for the previous file is not used
         const isOfFile = units[key]?.file === dataFileOf(item);
         return [key, { ...shared, unit: isOfFile ? units[key].unit : null }];
       }),
@@ -80,7 +80,7 @@ function useReadings(kind: DatasetKind, { items, spectral }: DatasetDraft) {
 
 const dataFileOf = (item: DatasetItem) => item.files.data?.file ?? null;
 
-// The unit given of the values of each item, with the file it is of
+// The unit of each item, with the file that it was typed for
 const unitsOf = (items: DatasetDraft['items']) =>
   Object.fromEntries(
     Object.entries(items).map(([key, item]) => [

@@ -1,4 +1,4 @@
-// The datasets of a project as they are saved and as the server checked them, for a list.
+// The saved datasets of a project with the results of the server's checks, for a list.
 import type { DatasetCheck, DatasetFile } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { usedSlots, type DatasetDraft } from './draft';
@@ -8,20 +8,20 @@ import { isWhole, libraryProblems, draftProblems } from './problems';
 import { isReading, NO_FOOTPRINT, type Arrays, type DraftArrays } from './resolved';
 
 interface CheckedDataset extends DraftArrays {
-  // None until it is checked
+  // Empty until the dataset is checked
   problems: Problem[];
-  // Whether prep wrote the file of its first data; undefined until it is checked
+  // Whether a preparation wrote the file of the first data; undefined until the dataset is checked
   isPrepared: boolean | undefined;
 }
 
-/** A dataset of the project, by the draft of it, with what its check found (if it has come). */
+/** A dataset of the project from its draft, with the result of its check if it has come. */
 export function checkedDataset(
   info: KindInfo,
   draft: DatasetDraft,
   check: DatasetCheck | undefined,
 ): CheckedDataset {
   const files = new Map(check?.files.map((file) => [file.option.join('.'), file]));
-  // The options of a dataset of one item are those of the item
+  // A dataset with only one item has the options of the item at its top level
   const optionOf = (key: string, role: Role) => (info.kind === 'moments' ? `${key}.${role}` : role);
   const items = Object.entries(draft.items);
   const dataset: DraftArrays = {
@@ -46,7 +46,7 @@ export function checkedDataset(
   };
 }
 
-// The arrays of an item, of the files of its options
+// The arrays of an item, from the files that its options name
 function arraysIn(item: DatasetItem, fileOf: (role: Role) => DatasetFile | undefined): Arrays {
   const arrays: Arrays = { found: {}, inFile: {}, errors: {}, current: true };
   for (const { role } of ROLES) {

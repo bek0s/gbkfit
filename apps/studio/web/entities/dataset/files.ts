@@ -1,16 +1,16 @@
-// The files of data of the workspace: what the server says of them, and what
-// is done with those of a project.
+// The data files of the workspace: their descriptions and headers, and the changes of the files of
+// a project.
 import { queryOptions, skipToken, useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { call, upload } from '@/shared/api/client';
 import type { DataFile, Reading } from '@/shared/api/contract';
 
-// (each by its path in the workspace)
+// The next element of a key is the path of the file in the workspace
 export const dataFilesKey = ['data-file'] as const;
 export const dataHeadersKey = ['data-header'] as const;
 
-// A folder of the workspace, asked for again each time it is opened (files come
-// to it from outside the page)
+// A folder of the workspace. It is read again each time it is opened, because other programs also
+// write files.
 export function useFolder(folder: string) {
   return useQuery({
     queryKey: ['folder', folder],
@@ -19,14 +19,15 @@ export function useFolder(folder: string) {
   });
 }
 
-// The reading of a file as its headers say
+// Read a file as its headers say
 const AS_IT_SAYS: Reading = { spectral: {} };
 
-// What a reading gives, for the keys: what is null of it is as if left out
+// A reading as a text for a key of the cache. An option that is null is left out, because it means
+// the same.
 const given = (reading: Reading) =>
   JSON.stringify(reading, (_, value: unknown) => value ?? undefined);
 
-// The description of a file (null: of none), read so
+// The description of a file with a reading. Nothing is read if the file is null.
 const dataFileQuery = (file: string | null, reading: Reading) =>
   queryOptions({
     queryKey: [...dataFilesKey, file, given(reading)],
@@ -39,8 +40,8 @@ const dataFileQuery = (file: string | null, reading: Reading) =>
             }),
   });
 
-// A file of data as its headers describe it, read so. The description of a
-// file stays while it is read another way; never that of another file
+// The description of a data file with a reading. While another reading of the same file is loaded,
+// the previous description stays.
 export function useDataFile(file: string | null, reading = AS_IT_SAYS) {
   return useQuery({
     ...dataFileQuery(file, reading),
@@ -48,18 +49,18 @@ export function useDataFile(file: string | null, reading = AS_IT_SAYS) {
   });
 }
 
-// What is known of a file: its description (undefined: not read yet), or why
-// there is none, and whether that is of the reading asked for
+// What is known of a file: its description, or the reason why there is none. Both are undefined
+// while the file is read. `current` says whether this belongs to the requested reading.
 export interface DescribedFile {
   file?: DataFile;
   error?: string;
   current: boolean;
 }
 
-// Several files, each read so, as a lookup by both. While a file is read
-// another way (e.g. with another rest), its last description stays, not
-// current: what shows it stays, and nothing judges it (e.g. its problems are
-// of what was given before).
+// The descriptions of several files, as a function of the file and the reading. While a file is
+// read in another way, e.g. with another rest wavelength, its last description stays but is not
+// current. The screen keeps showing it, but its problems are ignored, because they concern the old
+// options.
 export function useDataFiles(
   files: { file: string; reading?: Reading }[],
 ): (file: string, reading?: Reading) => DescribedFile {
@@ -83,8 +84,8 @@ export function useDataFiles(
   };
 }
 
-// The header of an array (by its index) of a file, as it is there (null: none
-// is asked for)
+// The header of an array of a file, unchanged. `array` is the index of the array. Nothing is read
+// if the file is null.
 export function useDataHeader(file: string | null, array: number) {
   return useQuery({
     queryKey: [...dataHeadersKey, file, array],
@@ -95,8 +96,8 @@ export function useDataHeader(file: string | null, array: number) {
   });
 }
 
-// Copy a file into a project: one of the workspace, by its path, or one of this computer, of
-// which onSent hears the fraction sent; resolves to the copy
+// Copy a file into a project. `from` is the path of a file in the workspace, or a file of this
+// computer, whose sent fraction is reported by `onSent`. The call resolves to the path of the copy.
 export function useCopyDataFile(project: string, onSent: (fraction: number) => void) {
   return useMutation({
     mutationFn: async (from: string | File) => {
@@ -113,7 +114,7 @@ export function useCopyDataFile(project: string, onSent: (fraction: number) => v
   });
 }
 
-// Delete a file of a project (refused while the project names it)
+// Delete a file of a project. The server refuses this while a piece of the project names the file.
 export function useDeleteDataFile() {
   return useMutation({
     mutationFn: async (file: string) => {

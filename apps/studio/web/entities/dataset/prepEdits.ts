@@ -1,11 +1,11 @@
-// The edits that prep makes of the files of a dataset, as they are typed: blank for none.
-// Pixels and channels count from 0, as the map and the spectrum show them.
+// The edits that a preparation makes to the files of a dataset, as typed. An empty text means no
+// edit. Pixels and channels count from 0, as in the views.
 import { typedNumber } from './typed';
 
-// The first and the last, inclusive; blank for an open end
+// The first and the last pixel or channel, both included. An empty text leaves an end open.
 export type TypedRange = [string, string];
 
-// The edits of the values of an item
+// The edits of the values of an item: the range of values to keep, and the threshold for outliers
 export interface ValueEdits {
   below: string;
   above: string;
@@ -18,18 +18,19 @@ export interface PrepEdits {
   x: TypedRange;
   y: TypedRange;
   channels: TypedRange;
-  // By the key of the item
+  // The edits by the key of the item
   values: Record<string, ValueEdits>;
   regions: string;
   pixels: string;
   ratio: string;
   minify: boolean;
   pad: string;
-  // Errors from the noise of each channel, of a cube without a file of errors
+  // Whether the errors are made from the noise of each channel. This is for a cube without a file
+  // of errors.
   noise: boolean;
-  // The dispersion of Gaussian noise that is added, which is then the errors, and the seed
-  // of its random numbers: of a cube or an image without a file of errors, as a simulation
-  // without noise
+  // The dispersion of added Gaussian noise, and the seed of its random numbers. The dispersion is
+  // then also the error. This is for a cube or an image without errors, e.g. a simulation without
+  // noise.
   added: string;
   seed: string;
 }
@@ -49,7 +50,7 @@ export const NO_EDITS: PrepEdits = {
   seed: '',
 };
 
-// Every number that edits have a box for, of the items given by their keys
+// All typed numbers of the edits, for the items with these keys
 export function typedIn(edits: PrepEdits, keys: string[]): string[] {
   return [
     ...edits.x,
@@ -65,19 +66,18 @@ export function typedIn(edits: PrepEdits, keys: string[]): string[] {
   ];
 }
 
-// Whether there is any edit of the items given by their keys
+// Whether there are edits for the items with these keys
 export function hasEdits(edits: PrepEdits, keys: string[]): boolean {
   return typedIn(edits, keys).some((text) => text.trim() !== '') || edits.minify || edits.noise;
 }
 
-// A range within an axis of a size, null for the whole axis
+// A range on an axis with this number of pixels or channels; null for the whole axis
 export function typedRangeOf([first, last]: TypedRange, size: number): [number, number] | null {
   if (first.trim() === '' && last.trim() === '') return null;
   return [typedNumber(first) ?? 0, typedNumber(last) ?? size - 1];
 }
 
-// A range made whole numbers within an axis of a size, the first before the last. A blank
-// end stays blank.
+// The typed range as whole numbers within the axis, in the right order. An empty end stays empty.
 export function clampRange([first, last]: TypedRange, size: number): TypedRange {
   const clamp = (text: string) => {
     const number = validOf(text);
@@ -88,8 +88,8 @@ export function clampRange([first, last]: TypedRange, size: number): TypedRange 
   return [low === null ? first : String(low), high === null ? last : String(high)];
 }
 
-// The region that the pixels of a map are cropped to, as x0, x1, y0, y1, inclusive; null for
-// no crop
+// The region that a map is cropped to, as x0, x1, y0 and y1, all included; null if it is not
+// cropped
 export function cropRegion(
   edits: PrepEdits,
   [nx, ny]: number[],
@@ -99,13 +99,13 @@ export function cropRegion(
   return x || y ? [...(x ?? [0, nx - 1]), ...(y ?? [0, ny - 1])] : null;
 }
 
-// The values kept of an item, null for an open end
+// The range of values to keep for an item; null for an open end
 export function keptValues(edits: PrepEdits, key: string): [number | null, number | null] {
   const { below, above } = edits.values[key] ?? NO_VALUE_EDITS;
   return [validOf(below), validOf(above)];
 }
 
-// A number typed, null too if it is not a number
+// A typed number; null if the text is empty or not a number
 function validOf(text: string): number | null {
   const number = typedNumber(text);
   return Number.isNaN(number) ? null : number;

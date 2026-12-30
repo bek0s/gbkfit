@@ -1,4 +1,4 @@
-// A number typed in a box: null if it is blank, NaN if it is not a number
+// The number typed in a box; null if the box is empty, NaN if the text is not a number
 export function typedNumber(text: string): number | null {
   return text.trim() === '' ? null : Number(text);
 }

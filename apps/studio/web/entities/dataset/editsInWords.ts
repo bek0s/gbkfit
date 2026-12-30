@@ -3,8 +3,8 @@ import { slotName, type KindInfo } from './kinds';
 import { NO_VALUE_EDITS, type PrepEdits, type TypedRange } from './prepEdits';
 import { restOf, type AxisChoice, type Spectral } from './spectralAxis';
 
-// The edits of a draft in words, one line each, for the record of how its dataset was made,
-// given the kinds of spectral axis with their titles
+// The edits of a draft as texts, one for each line, for the record of how the dataset was made.
+// `kinds` are the kinds of spectral axes with their titles.
 export function editsInWords(info: KindInfo, draft: DatasetDraft, kinds: AxisChoice[]): string[] {
   const { edits, spectral } = draft;
   return [

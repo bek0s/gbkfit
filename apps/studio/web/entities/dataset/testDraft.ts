@@ -1,11 +1,11 @@
-// Drafts for tests, resolved without a server.
+// Drafts for tests, with descriptions of their files, without a server.
 import type { DataArray } from '@/shared/api/contract';
 import { usedSlots, type DatasetDraft } from './draft';
 import { kindInfo, type DatasetKind } from './kinds';
 import { arraysOf, NO_FOOTPRINT, type Resolved } from './resolved';
 
-// An array of a file as the server describes it, by its pixels along x and y and its
-// channels, with nothing said of its axes but their types
+// An array as the server describes it. `shape` is the number of pixels along x and y, and of
+// channels. The axes only have their types.
 export function array(
   index: number,
   name: string,
@@ -37,8 +37,8 @@ export function array(
   };
 }
 
-// The library's schema of datasets, in short: one of moments, of three maps and an option of
-// its grid
+// A short version of the library's schema of datasets. It has a dataset of moments with three maps,
+// and an option of the grid.
 const DATA_FILES = {
   anyOf: [
     { type: 'object', properties: { data: {}, unit: {} }, required: ['data'] },
@@ -67,8 +67,8 @@ export const KIND = {
   moments: kindInfo('moments', DEFS),
 };
 
-// What is known of files, as useDataFiles looks it up. The stale ones were described for
-// other inputs, and are being read again.
+// The descriptions of files, as useDataFiles gives them. The files in `stale` have descriptions for
+// old options.
 export const known =
   (files: Record<string, DataArray[]>, stale: string[] = []) =>
   (file: string) => ({
@@ -76,7 +76,7 @@ export const known =
     current: !stale.includes(file),
   });
 
-// A draft resolved of files with these arrays
+// A draft with the descriptions of its files
 export function resolvedDraft(
   kind: DatasetKind,
   draft: DatasetDraft,

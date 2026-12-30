@@ -1,5 +1,5 @@
-// The preparation of the files of a dataset: what prep is asked for, the dataset of the files
-// that it wrote, and the draft that its record gives back.
+// The preparation of the files of a dataset: the request, the dataset with the prepared files, and
+// the draft from the record of a preparation.
 import { inProject } from '@/entities/project/paths';
 import type {
   DataArray,
@@ -37,8 +37,8 @@ import { integerOf, typedNumber } from './typed';
 // ---------------------------------------------------------------------------
 // What prep is asked for
 
-// Whether a draft needs prep to be a dataset: only its edits do, as a cube of wavelengths is
-// made one of velocities by the rest of its dataset
+// Whether the dataset of a draft needs a preparation. Only edits need one. Wavelengths do not,
+// because the dataset gives the rest wavelength that converts them to velocities.
 export function needsPrep({ slots, draft }: Resolved): boolean {
   return hasEdits(
     draft.edits,
@@ -46,8 +46,8 @@ export function needsPrep({ slots, draft }: Resolved): boolean {
   );
 }
 
-// What prep makes the errors of a draft from, if its edits have it make them: the noise of
-// each channel or the noise added, of a cube or an image without errors
+// How the preparation makes errors: from the noise of each channel or from the added noise. null if
+// it makes none, because the edits do not ask for it or the item has errors already.
 export function errorsMadeFrom({
   kind,
   slots,
@@ -65,7 +65,7 @@ export interface PrepRequest {
   options: Options;
 }
 
-// What prepares the files of a draft, which has no error
+// The request that prepares the files of a draft. The draft must have no errors.
 export function prepRequest(resolved: Resolved): PrepRequest {
   const { kind, slots, draft, arrays, footprint } = resolved;
   const { edits } = draft;
@@ -107,7 +107,7 @@ export function prepRequest(resolved: Resolved): PrepRequest {
   };
 }
 
-// The options of prep of one item
+// The options of the preparation for one item
 function itemRequest(item: DatasetItem, arrays: Arrays, edits: PrepEdits, key: string) {
   const { found, inFile } = arrays;
   const [below, above] = keptValues(edits, key);
@@ -126,8 +126,9 @@ function itemRequest(item: DatasetItem, arrays: Arrays, edits: PrepEdits, key: s
   };
 }
 
-// The options of prep of several items: a list of what each has, or null where none has any,
-// but for the kinds of the errors and of the masks, which are one for all of them
+// The options of the preparation for several items. Each option is a list with a value for each
+// item, or null if no item has a value. Only the kind of the errors and the kind of the mask are
+// single values for all items.
 function listed(items: ReturnType<typeof itemRequest>[]) {
   const list = <T>(of: (item: (typeof items)[number]) => T | null) => {
     const each = items.map(of);
@@ -146,8 +147,8 @@ function listed(items: ReturnType<typeof itemRequest>[]) {
   };
 }
 
-// A file as prep takes it: its path, or its path and its array if it has others or several
-// images; null for none
+// A file in a request: the path alone, or with the array and the plane if the file has several;
+// null if there is no file
 function prepFile(
   file: FileArray | undefined,
   found: DataArray | undefined,
@@ -162,8 +163,8 @@ function prepFile(
 // ---------------------------------------------------------------------------
 // The dataset of the files that prep wrote
 
-// Its options, given the files of each of its items. Their errors are standard deviations, or
-// the one value of the item stays, and a prepared cube has velocities in its header.
+// The options of the dataset with the prepared files. A preparation writes errors as standard
+// deviations. A single error stays as it is. The header of a prepared cube has velocities.
 export function preparedOptions(
   { kind, slots, draft }: Resolved,
   prepared: readonly PreparedFiles[],
@@ -192,7 +193,8 @@ export function preparedOptions(
 const given = (options: Options): Options =>
   Object.fromEntries(Object.entries(options).filter(([, value]) => value !== null));
 
-// Its draft, without edits: the headers of its files state velocities
+// The draft of the prepared dataset, without edits. It needs no spectral options, because the
+// headers have velocities.
 export function draftOfPrepared(
   { slots, draft }: Resolved,
   prepared: readonly PreparedFiles[],
@@ -220,8 +222,8 @@ export function draftOfPrepared(
 // ---------------------------------------------------------------------------
 // The record of a preparation, whose files are relative to the workspace
 
-// The draft that a dataset of prepared files was made from: the original files, and the edits
-// that made it. The dataset gives its items: of moment maps, which map each file is.
+// The draft from which a prepared dataset was made, with the original files and the edits. The
+// saved dataset says which moment map each file is.
 export function draftOfPreparation(
   info: KindInfo,
   dataset: Options,
@@ -233,7 +235,7 @@ export function draftOfPreparation(
   const items: DatasetDraft['items'] = {};
   const values: Record<string, ValueEdits> = {};
   for (const [key, file] of Object.entries(dataFiles(info, dataset, project))) {
-    // Its place in the lists that prep has of several items
+    // The index of the item in the lists of the options
     const i = info.kind === 'moments' ? record.files.findIndex(({ data }) => data === file) : 0;
     if (i < 0) continue;
     const ownOption = (name: string): unknown => {
@@ -268,8 +270,8 @@ export function draftOfPreparation(
   };
 }
 
-// An item of a record, given what it has of each option, and the item as its dataset has it,
-// which states the one value of its errors, and its unit where prep was not given one
+// An item from the options in a record. The saved dataset gives the single error, and the unit if
+// the preparation had none.
 function itemOfRecord(ownOption: (name: string) => unknown, saved: DatasetItem): DatasetItem {
   const files: DatasetItem['files'] = {};
   for (const [role, name] of [
@@ -292,7 +294,7 @@ function itemOfRecord(ownOption: (name: string) => unknown, saved: DatasetItem):
 
 const textOf = (value: unknown): string => (typeof value === 'number' ? String(value) : '');
 
-// A range of prep, which ends before its end, as the first and the last are typed
+// The first and the last pixel of a range in a record, whose end is not included
 function rangeAt(value: unknown, from: number): TypedRange {
   const [first, end] = Array.isArray(value) ? value.slice(from, from + 2) : [];
   return typeof first === 'number' && typeof end === 'number'
@@ -308,7 +310,7 @@ export function originalsOf(record: PreparationRecord): string[] {
   return [...new Set(files)];
 }
 
-// The files that a preparation wrote
+// The files that a preparation has written
 export function preparedFilesOf(record: PreparationRecord): string[] {
   return record.files.flatMap((files) => Object.values(files).filter((path) => path !== null));
 }

@@ -1,5 +1,5 @@
-// The kinds of dataset that the Studio makes, a cube, a flux map or moment maps, and the
-// places for items that each has.
+// The kinds of datasets that the Studio can make: a cube, a flux map, or moment maps. Each kind has
+// slots for its items.
 import {
   memberOf,
   optionTitle,
@@ -16,13 +16,13 @@ export type DatasetKind = 'cube' | 'moments' | 'image';
 
 interface KindFacts {
   kind: DatasetKind;
-  // The type of the dataset in GBKFIT, whose title is the library's, and the task of prep
-  // of its files
+  // The type of the dataset in the library, which also has the title, and the task that prepares
+  // its files
   type: string;
   task: PreparationTask;
-  // The number of axes of its data
+  // The number of axes of the data
   ndim: 2 | 3;
-  // The items a new dataset starts with
+  // The items of a new dataset
   first: string[];
 }
 
@@ -54,32 +54,32 @@ export function datasetKindOf(type: unknown): DatasetKind | undefined {
   return (Object.keys(KINDS) as DatasetKind[]).find((kind) => KINDS[kind].type === type);
 }
 
-// A place for an item in a dataset of a kind
+// The place of an item in a dataset
 export interface ItemSlot {
-  // Its key in a draft, which for moment maps is that of the options of the dataset too
+  // The key of the item in a draft. For moment maps it is also the name of the option.
   key: string;
-  // Of a moment map, the library's
+  // The title from the library
   title: string;
-  // What the page names a moment map by, where it has a name for it
+  // The Studio's own name for a moment map, e.g. 'Velocity', if it has one
   quantity?: string;
-  // How the colours of its map run
+  // The colour scale of the map
   colours: Moment['colours'];
 }
 
-// The slot of a flux map has the key that the library's dataset has for it, by which the
-// server gives its values
+// The key of a flux map is the name of the item in the library, because the server uses this name
+// for the values
 const ONLY_SLOT: Record<Exclude<DatasetKind, 'moments'>, ItemSlot> = {
   cube: { key: 'cube', title: 'Cube', colours: 'sequential' },
   image: { key: 'brightness', title: 'Flux', colours: 'sequential' },
 };
 
-// A kind with the slots of its items, in their order
+// A kind with its slots, in their order
 export interface KindInfo extends KindFacts {
   slots: ItemSlot[];
 }
 
-// Those of moment maps are the data items of the library's dataset of moments, in its order
-// and with its titles
+// The slots of a kind. For moment maps they are the data items of the library's dataset, with the
+// library's order and titles.
 export function kindInfo(kind: DatasetKind, defs: Defs): KindInfo {
   if (kind !== 'moments') return { ...KINDS[kind], slots: [ONLY_SLOT[kind]] };
   const slots = dataItemsOf(memberOf(defs, 'dataset', KINDS.moments.type), defs).map(
@@ -92,8 +92,8 @@ export function kindInfo(kind: DatasetKind, defs: Defs): KindInfo {
   return { ...KINDS.moments, slots };
 }
 
-// The options of a type of dataset that each hold a data item, in its order: those whose
-// value is a record of files with data, as each map of a dataset of moments
+// The options of a type of dataset that hold an item. These options have a set of files that must
+// contain data, e.g. each map of a dataset of moments.
 function dataItemsOf(type: Schema | undefined, defs: Defs): [string, Schema][] {
   const forms = (node: Schema) =>
     ((node.anyOf as Schema[] | undefined) ?? [node]).map((form) => resolveRef(form, defs));
@@ -102,12 +102,12 @@ function dataItemsOf(type: Schema | undefined, defs: Defs): [string, Schema][] {
   );
 }
 
-// The title of a slot in a sentence or a heading, as 'Moment 1 · Velocity'
+// The title of a slot in a sentence or a heading, e.g. 'Moment 1 · Velocity'
 export function itemSlotTitle(slot: ItemSlot): string {
   return slot.quantity ? `${slot.title} · ${slot.quantity}` : slot.title;
 }
 
-// The name of a slot among those of its dataset, as 'Velocity' or 'Moment 3'
+// The name of a slot within its dataset, e.g. 'Velocity' or 'Moment 3'
 export function slotName(slot: ItemSlot): string {
   return slot.quantity ?? slot.title;
 }

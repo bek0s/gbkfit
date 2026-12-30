@@ -35,7 +35,7 @@ describe('the array of a file of several', () => {
       { severity: 'error', path: ['cube', 'error'], message: 'errors array not chosen' },
       { severity: 'error', path: ['cube', 'mask'], message: 'mask array not chosen' },
     ]);
-    // Chosen, or the only one of its file
+    // An array counts as found if it was chosen or is the only one of its file
     const chosen = cube({ data, error: { ...data, array: 'STAT' }, mask: { file: 'mask.fits' } });
     expect(chosen.arrays.cube.found).toMatchObject({
       error: { name: 'STAT' },
