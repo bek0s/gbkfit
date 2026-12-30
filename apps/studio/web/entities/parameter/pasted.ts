@@ -1,27 +1,27 @@
-// Numbers pasted into the values of a parameter of several (see
-// ValuesTable), from a file or a spreadsheet: a column of values (or a
-// line of them), which go to the elements from the one it is pasted on;
-// or two columns, radii and values, which go to the rings at those radii,
-// and to those between them by linear interpolation. Never a part of what
-// is pasted: all of it is taken, or it says why not.
+// Numbers that the user pastes into the table of a parameter with several values (see ValuesTable),
+// from a file or a spreadsheet. One column, or one line, has values for the elements from the
+// pasted one on. Two columns have radii and values. The rings at these radii get the values, and
+// the rings between them get interpolated ones. Either everything that was pasted is used, or
+// nothing with a message that says why.
 import { significant } from '@/shared/lib/format';
 import { resample } from './resample';
 
-// A value for each element (undefined: it stays as it is), or what is
-// wrong
+// The value for each element, undefined for an element that keeps its value; or the reason why the
+// text cannot be used
 type Pasted = { values: (number | undefined)[] } | { problem: string };
 
-// What can be pasted, for people
+// Tells the user what can be pasted
 export const PASTE_NOTE =
   'A column can be pasted: values, from this line down; or radii and values, read between the radii (the rings outside them stay)';
 
-// Whether a text is more than one number, which its box takes itself
+// Whether a text has more than one number. The box of a value handles a single number itself.
 export function isColumn(text: string): boolean {
   return /\S[\s,;]+\S/.test(text.trim());
 }
 
-// The values that a text gives to a number of elements, pasted on one of
-// them (from), of rings at these radii (null: they are not of rings)
+// The values from a pasted text. `from` is the index of the element that the user pasted on, and
+// `size` is the number of elements. `radii` are those of the rings, null if the elements are not
+// rings.
 export function pastedValues(
   text: string,
   from: number,
@@ -39,8 +39,8 @@ export function pastedValues(
   return atRadii(table as [number, number][], radii);
 }
 
-// The numbers of a text, by its lines: without empty lines, comments (#)
-// and the lines before the first numbers (e.g. the names of the columns)
+// The numbers in a text, line by line. Empty lines, comments (#) and everything before the first
+// numbers are skipped, e.g. the names of the columns.
 function numbersOf(text: string): number[][] | { problem: string } {
   const lines = text
     .split(/\r?\n/)
@@ -54,7 +54,7 @@ function numbersOf(text: string): number[][] | { problem: string } {
   );
   const first = table.findIndex((line) => line.every(({ number }) => Number.isFinite(number)));
   if (first < 0) return { problem: 'No numbers' };
-  // (e.g. '12,5' alone on each line, under no two names)
+  // Lines such as '12,5' without a heading of two names can mean one number or two
   if (
     lines.slice(first).every((line) => /^[-−]?\d+,\d+$/.test(line)) &&
     !lines[first - 1]?.includes(',')
@@ -95,7 +95,7 @@ function atRadii(pairs: [number, number][], radii: number[]): Pasted {
     at,
     radii,
   );
-  // (the rounding of the interpolation is not a digit of the value)
+  // Remove the rounding errors of the interpolation
   return {
     values: radii.map((radius, i) =>
       radius >= low && radius <= high ? Number(between[i].toPrecision(12)) : undefined,

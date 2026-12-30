@@ -1,8 +1,8 @@
 import type { Param } from './param';
 
-// Whether a type of prior says something of a parameter: a sine, of an inclination, as of a
-// disk seen from anywhere; those of a scale, about zero or over decades, of a quantity that
-// is never negative, and no angle
+// Whether a type of prior makes sense for a parameter. A sine is for an inclination, because disks
+// are seen from all directions. Priors for a scale, around zero or over decades, are for a quantity
+// that is never negative and is not an angle.
 export function priorFits(
   type: string,
   param: Pick<Param, 'key' | 'unit' | 'valid_range'>,

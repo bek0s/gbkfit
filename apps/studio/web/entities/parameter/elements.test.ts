@@ -22,7 +22,7 @@ test('the elements of a property, and the property of elements', () => {
   expect(elementsOf([1, { value: 2 }, 3], p)).toEqual([1, { value: 2 }, 3]);
   expect(elementsOf('b', p)).toBeNull();
   expect(elementsOf({ solve: { type: 'gauss' } }, p)).toBeNull();
-  // In short: once what they share
+  // What the elements share is written once
   expect(propertyOf([2, 2, 2])).toBe(2);
   expect(propertyOf([1, 2, 3])).toEqual([1, 2, 3]);
   expect(
@@ -51,7 +51,7 @@ test('a parameter is freed at its values, without limits of its own', () => {
   expect(withFreedom(undefined, b, false)).toBe(1);
   expect(withFreedom([1, 2, 3], a, true)).toEqual({ '*value': [1, 2, 3] });
   expect(withFreedom({ '*value': [1, 2, 3], min: 0 }, a, false)).toEqual([1, 2, 3]);
-  // One element: freed, it takes what the free ones share
+  // Only one element is freed. It gets the options that the free elements share.
   const some = [{ value: 1, min: 0, max: 5 }, { value: 2, min: 0, max: 6 }, 3];
   expect(withFreedom([1, 2, 3], a, true, 1)).toEqual([1, { value: 2 }, 3]);
   expect(withFreedom(some, a, true, 2)).toEqual([...some.slice(0, 2), { min: 0, value: 3 }]);
@@ -73,7 +73,7 @@ test('an option of free elements is one for all of them, or several', () => {
   expect(freeOption({ value: 1, '*min': [0, 1] }, 'min')).toBe(SEVERAL);
   expect(freeOption({ value: 1, '*min': [1, 1] }, 'min')).toBe(1);
   expect(freeOption(each, 'min')).toBe(SEVERAL);
-  // The fixed ones have none
+  // Fixed elements do not count, as they have no such option
   expect(freeOption([3, { value: 1, min: 0 }], 'min')).toBe(0);
   expect(withFreeOption({ value: 1, '*min': [0, 1] }, 'min', 3)).toEqual({ value: 1, min: 3 });
   expect(withFreeOption({ value: 1, min: 0 }, 'min', undefined)).toEqual({ value: 1 });

@@ -54,7 +54,7 @@ test('values are written in the form of their property', () => {
     max: 5,
   });
   expect(withValues({ '*value': [1, 2, 3], min: 0 }, p, [4, 4, 4])).toEqual({ value: 4, min: 0 });
-  // The limits of a free one kept, whatever its value
+  // The limits of a free parameter stay, even if the value is outside of them
   expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({
     value: 1,
     min: 100,
@@ -69,7 +69,7 @@ test('a render has the properties of the parameters alone', () => {
     b: 2,
     'a[0]': 1,
   });
-  // The free ones at their values, whatever their limits
+  // A free parameter has its value, even if the value is outside its limits
   expect(
     forRender({ a: { '*value': [1, 2, 3], min: 5 }, b: { value: 2, min: 3 } }, params),
   ).toEqual({ a: [1, 2, 3], b: 2 });

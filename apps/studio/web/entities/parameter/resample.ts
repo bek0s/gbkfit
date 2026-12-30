@@ -1,15 +1,16 @@
-// The values of a parameter for another number of elements, as where a disk is given more
-// rings.
+// Values for another number of elements, e.g. after the user has changed the number of rings of a
+// disk.
 import { isObject } from '@/shared/lib/options';
 
-// Numbers at a number of places, linearly between those of a list, whose end values hold
-// beyond its ends. The places are given for both, as the radii of rings, or else even.
+// Resample a list of numbers by linear interpolation. Beyond the ends the first and the last number
+// are used. `from` and `to` are the places of the old and of the new values, e.g. the radii of the
+// rings. Without them the values are evenly spaced.
 export function resample(values: number[], size: number, from?: number[], to?: number[]): number[] {
   return resampled(values, size, from, to, (a, b, t) => a + t * (b - a));
 }
 
-// A property at another number of elements: its list of values or of free elements, or its
-// '*' lists. Of one element it takes the first of each.
+// The property of a parameter for another number of elements. Lists of values and '*' lists are
+// resampled. For a single element, the first item of each list is used.
 export function resized(property: unknown, size: number, from?: number[], to?: number[]): unknown {
   const fit = (list: unknown[]): unknown[] => {
     if (list.length === size) return list;
@@ -27,8 +28,8 @@ export function resized(property: unknown, size: number, from?: number[], to?: n
   );
 }
 
-// The items at a number of places, each made of the two of the list beside it, and how far
-// it is from the first to the second, from 0 to 1
+// Resample a list. `between` makes a new item from its two neighbours a and b. t is its place
+// between them, from 0 at a to 1 at b.
 function resampled<T>(
   items: T[],
   size: number,
@@ -50,7 +51,7 @@ function resampled<T>(
   });
 }
 
-// Places from 0 to 1, or 0 of only one
+// Evenly spaced places from 0 to 1, or 0 for a single one
 function evenly(count: number): number[] {
   return Array.from({ length: count }, (_, i) => (count === 1 ? 0 : i / (count - 1)));
 }

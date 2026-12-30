@@ -1,5 +1,5 @@
-// How far the values of a parameter go: its valid range, the span of its slider, and its
-// limits in a fit.
+// The ranges of the values of a parameter: its valid range, the span of its slider, and its limits
+// in a fit.
 import { KMS } from '@/shared/lib/units';
 import { rangeOf, spanIn } from '@/shared/lib/values';
 import type { Param } from './param';
@@ -9,9 +9,9 @@ export function validRange(param: Param): [number, number] {
   return rangeOf(param.valid_range);
 }
 
-// Where the values of a parameter usually are, by what it is: a period, as values are
-// wrapped into it; the reach of its unit, a length within the field of the view; or as far
-// from 0 as a few times its default
+// The usual range of a parameter. For a parameter with a period it is the period. For a unit such
+// as km/s it is a typical range, and for a length it is the field of the view. Otherwise it reaches
+// a few times the default from 0.
 function usualReach(param: Param, field: number): [number, number] {
   const isNeverNegative = validRange(param)[0] >= 0;
   const about0 = (reach: number): [number, number] => [isNeverNegative ? 0 : -reach, reach];
@@ -20,14 +20,14 @@ function usualReach(param: Param, field: number): [number, number] {
   if (param.unit === 'deg') return [0, 90];
   if (param.unit === KMS) return param.key === 'vsys' ? [-500, 500] : about0(400);
   if (param.unit === 'arcsec') return about0(field);
-  // A logarithm, as log_m: a few decades about its default
+  // For a logarithm such as log_m, a few decades around the default
   if (/(^|_)log_/.test(param.name)) return [start - 3, start + 3];
   return about0(4 * (Math.abs(start) || 1));
 }
 
-// The reach of the slider of a parameter: where its values usually are, never beyond its
-// valid range, an end that the range leaves out a step in. Its step is round, about 1/200
-// of it.
+// The range and the step of the slider of a parameter. The range is the usual one, cut to the valid
+// range. The slider ends one step before an exclusive end. The step is a power of ten at or below
+// 1/200 of the range.
 export function sliderReach(
   param: Param,
   field: number,
@@ -41,9 +41,9 @@ export function sliderReach(
   return { min, max, step };
 }
 
-// The span of the slider of a parameter at a value: its reach, or up to twice a value
-// beyond it. Of a parameter without a unit, as a density, at a value far smaller than its
-// reach, it is about the value.
+// The range of the slider at a value. A value outside the usual range makes the slider longer, up
+// to twice the value. A parameter without a unit, e.g. a density, can have a value far smaller than
+// its usual range. The slider then goes up to twice the value.
 export function naturalSpan(param: Param, value: number, field: number): [number, number] {
   const { min, max } = sliderReach(param, field);
   const [low, high] = validRange(param);
@@ -58,8 +58,8 @@ export function naturalSpan(param: Param, value: number, field: number): [number
 
 type Limits = [number | null, number | null];
 
-// The limits of a free parameter in a fit, null for none: its own, else the ends of its
-// valid range, as the library takes them
+// The limits of a free parameter in a fit, null for no limit. A limit that is not given is the end
+// of the valid range, as in the library.
 export function limitsOf(param: Param, own: Limits): Limits {
   const [low, high] = validRange(param);
   return [
@@ -68,8 +68,8 @@ export function limitsOf(param: Param, own: Limits): Limits {
   ];
 }
 
-// The span of the slider of a parameter in a fit: a bit wider than its limits, so that both
-// show on it with its value. An end without a limit is as in naturalSpan.
+// The range of the slider in a fit. It is a little longer than the range between the limits, so
+// that both limits and the value can be seen. Without a limit it ends as in naturalSpan.
 export function limitedSpan(
   param: Param,
   value: number,

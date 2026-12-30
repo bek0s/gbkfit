@@ -1,24 +1,24 @@
-// The parameters of a galaxy and their properties, kept in step with its options as they
-// are edited: the names and the sizes of parameters follow the names of its components, the
-// place of a trait in its list, the number of its rings.
+// Keeps the properties of the parameters of a galaxy matched to its options while the user edits
+// them. The names and the sizes of the parameters depend on the names of the components, on the
+// places of the traits in their lists, and on the number of rings.
 import { getAt, type Options, type Path } from '@/shared/lib/options';
 import { ownerKey } from './owners';
 import { keyName, type Param, type Properties } from './param';
 import { resized } from './resample';
 import { withTiesRenamed } from './ties';
 
-// Where an edit moved the options to, by their paths, null for one gone: the second velocity
-// trait is the first now, as the first was removed
+// Where an edit has moved an option, by its path; null for an option that is gone. For example,
+// when the first velocity trait is removed, the second one becomes the first.
 export type OwnerMap = (owner: Path) => Path | null;
 
 // The radii of the rings of a component
 type Radii = (component: number) => number[];
 
-// The properties in step with a change of the parameters, from those of one valid
-// description to the next: those of parameters that moved are renamed, also in the
-// expressions that name them, those of parameters gone are removed, and those of another
-// size are resampled, by the radii of the rings of their component where these are known
-// before and after. Keys of no parameter before are kept as they are.
+// The properties after the parameters have changed. `before` and `after` are the parameters in the
+// previous and in the new description. A parameter that has moved is renamed, also in expressions.
+// The properties of a parameter that is gone are removed. A property of another size is resampled,
+// by the radii of the rings if they are known before and after. A key that belonged to no parameter
+// is kept.
 export function transition(
   properties: Properties,
   before: Param[],
@@ -36,7 +36,7 @@ export function transition(
     const old = known.get(name);
     const param = now.get(name);
     if (old === undefined) {
-      // One that a moved parameter took the name of gives way to it
+      // A parameter that has moved may have taken this name, and then comes first
       if (!(key in result)) result[key] = property;
     } else if (param !== undefined) {
       result[param.name + key.slice(name.length)] =
@@ -50,11 +50,11 @@ export function transition(
 
 const byName = (params: Param[]) => new Map(params.map((p) => [p.name, p]));
 
-// What the parameters before an edit are after it, by their names before. Of the option
-// that its own moved to, a parameter is the one of the same name; else, where the option has
-// as many as before and all are named anew, the one in its place. Where its option did not
-// move, it is the one of its name whatever makes that now, as the only trait of a component
-// that is one of a list since.
+// The new parameter for each old one, by the old name. If the owner of a parameter has moved, the
+// parameter of the same name in the new owner is taken. If all parameters of the owner have new
+// names and their number is the same, they are matched by their places. If the owner has not moved,
+// the parameter of the same name is taken, whatever owns it now. That happens when the only trait
+// of a component becomes the first of a list.
 function movedParams(before: Param[], after: Param[], moved: OwnerMap): Map<string, Param> {
   const moves = before.map((param) => {
     const owner = moved(param.owner);
@@ -78,7 +78,7 @@ function movedParams(before: Param[], after: Param[], moved: OwnerMap): Map<stri
   return now;
 }
 
-// The radii of the elements of a parameter of a component, if they are of its rings
+// The radii that belong to the elements of a parameter; undefined if the elements are not rings
 function ringsOf({ owner, size }: Param, radii: Radii): number[] | undefined {
   const [section, component] = owner;
   if (section !== 'components' || typeof component !== 'number') return undefined;
@@ -86,10 +86,10 @@ function ringsOf({ owner, size }: Param, radii: Radii): number[] | undefined {
   return rings.length === size ? rings : undefined;
 }
 
-// The parameters of a galaxy of which the library makes only some parts, for an error in the
-// others: those of the parts made, and those of the others as they were before, of the
-// options they moved to since, if these are still there; in the order they were. A part is a
-// component, a part of the mass, or an option of the galaxy.
+// The parameters of a galaxy when the library can only describe some of its parts, because the
+// others have an error. The described parts have their new parameters. The other parts keep their
+// previous ones, if the part is still there after the edits. A part is here a component, a part of
+// the mass, or an option of the galaxy. The order stays.
 export function withPartsBefore(
   before: Param[],
   made: Param[],

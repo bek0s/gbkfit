@@ -15,8 +15,8 @@ test('a parameter is tied to the same one of other components', () => {
   expect(names(tieChoices(posa, params, {}))).toEqual(['stars_posa']);
   expect(names(tieChoices(rings, params, {}))).toEqual(['gas_posa', 'stars_posa']);
   expect(names(tieChoices(incl, params, {}))).toEqual([]);
-  // Two traits of a component; one of another galaxy of a fit; without
-  // titles, by the ends of their names
+  // Two traits of one component, and a trait of another galaxy of the fit. The parameters have no
+  // titles, so the ends of their names are compared.
   const speeds = [
     param('gas_vpt0_vt', ['galaxies', 0, 'components', 0, 'vptraits', 0]),
     param('gas_vpt1_vt', ['galaxies', 0, 'components', 0, 'vptraits', 1]),
@@ -32,7 +32,7 @@ test('a parameter is never tied in a circle, nor to one solved', () => {
   );
   const params = [a, b, c, rings];
   expect(names(tieChoices(a, params, {}))).toEqual(['b', 'c']);
-  // One tied to it through another follows it too, by an expression or by an element of a list
+  // A parameter can follow another one through a third, by an expression or by an element of a list
   expect(names(tieChoices(a, params, { b: 'a', c: '2 * b' }))).toEqual([]);
   expect(names(tieChoices(a, params, { b: 'np.sin(a)' }))).toEqual(['c']);
   expect(names(tieChoices(a, params, { rings: [1, 'a', 2], b: 'rings[0]' }))).toEqual(['c']);

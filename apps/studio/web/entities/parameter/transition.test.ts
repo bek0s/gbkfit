@@ -18,7 +18,7 @@ test('the properties follow the parameters of the galaxy', () => {
     d_posa: [0, 10, 20],
     other: 3,
   };
-  // The first trait removed: the second is the first now
+  // The first trait was removed, so the second one is now the first
   const moved = (owner: Path) =>
     owner.length === 4
       ? owner[3] === 0
@@ -30,13 +30,13 @@ test('the properties follow the parameters of the galaxy', () => {
     d_posa: [0, 5, 10, 15, 20],
     other: 3,
   });
-  // Without a map: by name; the parameters gone, gone
+  // Without a map the parameters are matched by their names. Parameters that are gone are removed.
   expect(transition(properties, before, after, null, radii)).toEqual({
     d_vpt_vt: 100,
     d_posa: [0, 5, 10, 15, 20],
     other: 3,
   });
-  // To a scalar, the first
+  // For a parameter with a single value, the first value is used
   expect(
     transition(
       { d_posa: { '*value': [1, 2, 3], min: 0 } },
@@ -58,7 +58,7 @@ test('the parameters of a part with an error stay, as they were', () => {
     param('b_xpos', ['components', 1]),
     param('h_m', ['mass', 0]),
   ];
-  // The second is made, with another parameter
+  // The library can only describe the second component, which also has a new parameter
   const made = [param('b_xpos', ['components', 1]), param('b_s', ['components', 1])];
   expect(withPartsBefore(before, made, null, options).map((p) => p.name)).toEqual([
     'd_xpos',
@@ -67,7 +67,7 @@ test('the parameters of a part with an error stay, as they were', () => {
     'b_s',
     'h_m',
   ]);
-  // The first was taken out since, and the other is in its place
+  // The first component has been removed since, so the other one has moved to its place
   const moved = (owner: Path) =>
     owner[0] !== 'components'
       ? owner

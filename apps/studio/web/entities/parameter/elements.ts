@@ -1,14 +1,15 @@
-// The elements of a parameter, as its values of the rings of a disk: what its property says
-// of each, and the property that says so of all.
+// The elements of a parameter with several values, e.g. one for each ring of a disk. A property can
+// say what all elements have in common, so there are functions to read each element from a property
+// and to write a property for all.
 import { isObject, type Options } from '@/shared/lib/options';
 import type { Param } from './param';
 import { resized } from './resample';
 
-// Fixed to a number, or free by its options, {value, min, ...}
+// One element: a number if it is fixed, or its options {value, min, ...} if it is free
 export type Element = number | Options;
 
-// Every element of a parameter by its property, or by its default without one; null where
-// it is set otherwise, as one tied or solved
+// The elements of a parameter, from its property or else from its default; null if it is not set by
+// numbers, e.g. if it is tied or solved
 export function elementsOf(
   property: unknown,
   param: Pick<Param, 'size' | 'default'>,
@@ -22,8 +23,8 @@ function isElement(value: unknown): value is Element {
   return typeof value === 'number' || (isObject(value) && !('solve' in value));
 }
 
-// What a property says of the element at an index: the '*' lists of a free one have an item
-// for each
+// The part of a property that belongs to the element at an index. An option whose key starts with
+// '*' has a list with an item for each element.
 function elementAt(property: unknown, i: number): unknown {
   if (Array.isArray(property)) return property[i];
   if (!isObject(property)) return property;
@@ -34,9 +35,9 @@ function elementAt(property: unknown, i: number): unknown {
   );
 }
 
-// The property of elements, as short as the library writes it: one for all if they are
-// alike; the options that free ones share once, and those that differ in '*' lists; else a
-// list of them
+// The property for some elements, in the shortest form that the library reads. Equal elements are
+// written once. For free elements, an option that they share is written once, and one that differs
+// becomes a '*' list. Otherwise the property is a list of the elements.
 export function propertyOf(elements: Element[]): unknown {
   if (areAlike(elements)) return elements[0];
   if (!elements.every(isObject)) return elements;
@@ -58,14 +59,14 @@ function areAlike(values: unknown[]): boolean {
   return values.every((value) => JSON.stringify(value) === first);
 }
 
-// An element at another value, as free or fixed as it was
+// An element with another value. It stays free or fixed.
 export function withValue(element: Element, value: number): Element {
   return isObject(element) ? { ...element, value } : value;
 }
 
-// The property of a parameter with its elements, or only the one at an index, freed or
-// fixed at their values. One freed takes the options that the free ones share; while none
-// is free it has none, and a fit takes the limits of its description.
+// Free or fix all elements of a parameter, or only the one at an index. The values stay. An element
+// that is freed gets the options that all free elements share. If no other element is free it gets
+// none, and a fit then uses the limits from the description of the parameter.
 export function withFreedom(
   property: unknown,
   param: Pick<Param, 'size' | 'default'>,
@@ -92,11 +93,11 @@ export function withFreedom(
   );
 }
 
-// What an option of free elements is when they do not share it
+// The value of an option that differs between the free elements
 export const SEVERAL = 'several';
 
-// An option of the free elements of a property, as min or prior: the one that they all
-// have, undefined for none, or SEVERAL
+// The value of an option of the free elements, e.g. min or prior; undefined if none has the option,
+// and SEVERAL if they differ
 export function freeOption(property: unknown, key: string): unknown {
   const each = freeOptions(property, key);
   return areAlike(each) ? each[0] : SEVERAL;
@@ -110,7 +111,7 @@ function freeOptions(property: unknown, key: string): unknown[] {
   return Array.isArray(listed) ? listed : [property[key] ?? undefined];
 }
 
-// The property of free elements with one option for all of them, or without it for undefined
+// Set an option of all free elements, or remove it with undefined
 export function withFreeOption(property: unknown, key: string, value: unknown): unknown {
   if (Array.isArray(property)) return property.map((item) => withFreeOption(item, key, value));
   if (!isObject(property)) return property;
