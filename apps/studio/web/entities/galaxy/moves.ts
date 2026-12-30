@@ -1,18 +1,17 @@
-// Where edits of the options of a galaxy move what owns its parameters: maps
-// of the paths of its options (see OwnerMap).
+// How edits of the options of a galaxy move the owners of its parameters. An owner is the path of
+// an option (see OwnerMap).
 import type { OwnerMap } from '@/entities/parameter/transition';
 import { startsWith, type Path } from '@/shared/lib/options';
 
-// Every path as it is: an edit that moves nothing, but can rename the
-// parameters (e.g. a component renamed)
+// Moves nothing. An edit such as the renaming of a component still changes the names of parameters.
 export const unmoved: OwnerMap = (owner) => owner;
 
-// An item of a list removed: it is gone, and those after it are one place back
+// For an item that is removed from a list. The items after it move one place back.
 export function removedFrom(list: Path, index: number): OwnerMap {
   return movedIn(list, (at) => (at === index ? null : at > index ? at - 1 : at));
 }
 
-// An item of a list added at an index: those from there on are one place on
+// For an item that is inserted into a list. The items from there on move one place forward.
 export function insertedAt(list: Path, index: number): OwnerMap {
   return movedIn(list, (at) => (at >= index ? at + 1 : at));
 }
@@ -26,7 +25,7 @@ function movedIn(list: Path, placeOf: (at: number) => number | null): OwnerMap {
   };
 }
 
-// Several edits, in turn (null: there is none)
+// Several edits, one after the other; null if there are none
 export function inTurn(moves: OwnerMap[]): OwnerMap | null {
   if (moves.length === 0) return null;
   return (owner) =>

@@ -1,13 +1,12 @@
-// The curves of a galaxy along its radius, as plots of them name them and
-// draw them.
+// The curves of a galaxy along its radius, in the form that the plots need.
 import type { Curve as RadialCurve } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
 
-/** The curves of a family (e.g. 'rotation'), in their order. */
+/** The curves of a family, e.g. 'rotation', in their order. */
 export const curvesOf = (curves: RadialCurve[], family: string): RadialCurve[] =>
   curves.filter((curve) => curve.family === family);
 
-/** A curve by its name, as files have it (e.g. 'speed_gas:rad'), with its band. */
+/** A curve with its band, under the name that files use, e.g. 'speed_gas:rad'. */
 export const drawnAs = ({
   family,
   component,
@@ -21,7 +20,7 @@ export const drawnAs = ({
   band: p16 && p84 ? { low: p16, high: p84 } : undefined,
 });
 
-/** The circular speeds of the mass of a galaxy, in all and of each component of it. */
+/** The circular speed of the whole mass, and that of each part of the mass. */
 export function circularSpeeds(curves: RadialCurve[]): {
   total: RadialCurve | undefined;
   parts: RadialCurve[];
@@ -33,10 +32,9 @@ export function circularSpeeds(curves: RadialCurve[]): {
   };
 }
 
-// The circular speeds of the mass of a galaxy: in all (and in Newtonian
-// gravity, if it differs), of each mass component (in its colour: see
-// massColours), with the rotation of its components over them (each in
-// the colour of its component)
+// The curves of the plot of the mass. They are the circular speed of the whole mass and of each
+// part of the mass, and the rotation speeds of the components. If another theory of gravity is
+// used, the Newtonian speed is there too. Each part and each component has its own colour.
 export function massCurves(
   all: RadialCurve[],
   colours: Map<string, string>,
@@ -44,12 +42,12 @@ export function massCurves(
 ): Curve[] {
   const { total, parts: masses } = circularSpeeds(all);
   const newtonian = curvesOf(all, 'vnewton').find(({ values }) => differs(values, total?.values));
-  // (of the components that rotate: not e.g. a cone that flows out only)
+  // Only the components that rotate. A cone, for example, can have an outflow and no rotation.
   const rotations = curvesOf(all, 'rotation').filter(({ values }) =>
     values.some((v) => v !== null && v !== 0),
   );
   return [
-    // (of one mass component, its curve is that of all)
+    // With a single part of the mass, its curve is the same as the total
     ...(masses.length > 1 ? masses : []).map((curve): Curve => ({
       ...drawnAs(curve),
       label: curve.component ?? '',
@@ -79,7 +77,7 @@ function differs(a: (number | null)[], b: (number | null)[] | undefined): boolea
   );
 }
 
-// The directions of speeds and dispersions, in words and dashes
+// The words and the dashes for the directions of speeds and dispersions
 const DIRECTIONS: Record<string, { word: string; dash?: string }> = {
   tan: { word: 'tangential' },
   rad: { word: 'radial', dash: '5 3' },
@@ -90,9 +88,8 @@ const DIRECTIONS: Record<string, { word: string; dash?: string }> = {
 };
 
 /**
- * The speeds along each direction, or the dispersions, of the components of a
- * galaxy, each with its direction in words and in its dash (a dispersion of none is
- * isotropic).
+ * The curves of the speeds or of the dispersions of the components, each with its direction in
+ * words and as a dash. A dispersion without a direction is isotropic.
  */
 export function motionsOf(
   curves: RadialCurve[],

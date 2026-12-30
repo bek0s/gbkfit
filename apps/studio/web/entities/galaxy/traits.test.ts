@@ -62,7 +62,7 @@ test('one height for all is the first, and one for each a copy of it', () => {
   expect(one).toEqual(disk([ARCTAN, TANH], HIGH));
   expect([isHeightShared(each, PLACE), isHeightShared(one, PLACE)]).toEqual([false, true]);
   expect(withHeightShared(one, PLACE, false, null)).toEqual(disk([ARCTAN, TANH], [HIGH, HIGH]));
-  // (none given yet: that to start with)
+  // No trait has a height yet, so the given one is used
   expect(withHeightShared(disk([ARCTAN, TANH]), PLACE, true, LOW)).toEqual(
     disk([ARCTAN, TANH], LOW),
   );
@@ -73,6 +73,6 @@ test('a height is given to one trait, or taken from it', () => {
   const second = withHeight(none, PLACE, 1, LOW);
   expect(second).toEqual(disk([ARCTAN, TANH], [null, LOW]));
   expect(withHeight(second, PLACE, 1, null)).toEqual(none);
-  // (that they share, by any)
+  // The traits share one height, so any of them can change it
   expect(withHeight(disk([ARCTAN, TANH], HIGH), PLACE, 0, LOW)).toEqual(disk([ARCTAN, TANH], LOW));
 });

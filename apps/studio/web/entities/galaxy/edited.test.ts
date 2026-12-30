@@ -6,8 +6,8 @@ import { isInStep, withChange, withDescription, type EditedGalaxy } from './edit
 import { withoutPart } from './modelParts';
 import { withoutTrait, withTrait } from './traits';
 
-// What the library would say of a galaxy: a parameter of each trait of its
-// components, by its place, and one of each component with a value a ring
+// A simple stand-in for the library's description of a galaxy. Each velocity trait has one
+// parameter, and each component has a parameter with a value for each ring.
 function describe(options: Options) {
   const params = asList(options.components).flatMap((component, c) => [
     ...asList(component.vptraits).map((_, t) => ({
@@ -66,7 +66,7 @@ test('several edits before a description are carried over in turn', () => {
   expect(once.properties).toBe(GALAXY.properties);
   const twice = withChange(once, withoutPart(once.options, 'components', 1));
   expect(described(twice).properties).toEqual({ a_v1: 2, a_posa: [0, 10] });
-  // (and the first of them alone, as undo leads back to it)
+  // The state after the first of the two edits is also right, because undo returns to it
   expect(described(once).properties).toEqual({ a_v1: 2, a_posa: [0, 10], b_posa: 5 });
 });
 

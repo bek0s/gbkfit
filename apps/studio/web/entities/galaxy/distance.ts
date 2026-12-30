@@ -2,8 +2,8 @@ import type { Param, Properties } from '@/entities/parameter/param';
 import { settingOf, type Setting } from '@/entities/parameter/setting';
 import type { GalaxyDescription } from './edited';
 
-// The distance of a galaxy by its parameter, if it has one: what sets it, and its
-// value in Mpc, if it is in Mpc and known
+// The parameter of the distance of a galaxy and its setting; null if the galaxy has no such
+// parameter. `mpc` is the value if it is known and in Mpc, and null otherwise.
 export function distanceOf(
   params: Param[],
   properties: Properties,
@@ -15,9 +15,9 @@ export function distanceOf(
   return { param, setting, mpc: param.unit === 'Mpc' ? (value ?? null) : null };
 }
 
-// The length of an arcsec at the distance of a galaxy (kpc): D times pi / 648000
-// for its parameter of distance, else as the library gives it, e.g. of a distance
-// from the redshift
+// The length of 1 arcsec at the distance of a galaxy (kpc). It is computed from the parameter of
+// the distance: D times pi / 648000. If there is no such parameter, the library's value is used,
+// e.g. for a distance that comes from the redshift.
 export function kpcPerArcsecOf({
   params,
   properties,

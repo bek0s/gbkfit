@@ -1,5 +1,4 @@
-// Edits of the pieces of a galaxy, its components and the parts of its mass:
-// added, copied, renamed and removed.
+// Edits that add, copy, rename and remove the components of a galaxy and the parts of its mass.
 import { startOf } from '@/entities/library/newItems';
 import type { Defs } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
@@ -16,24 +15,23 @@ type PartList = 'components' | 'mass';
 const nameOf = ({ name }: Options): string | null =>
   typeof name === 'string' && name !== '' ? name : null;
 
-// The names of the pieces of a galaxy that have one, by what refers to them (see
+// The names of the components and of the parts of the mass, for the options that refer to them (see
 // referencesOf)
 export function namesOfParts(options: Options): Record<PartList, string[]> {
   const names = (list: PartList) => asList(options[list]).flatMap((piece) => nameOf(piece) ?? []);
   return { components: names('components'), mass: names('mass') };
 }
 
-// The name that a component without one is given as another joins it, after
-// its type: a galaxy of several has them all named, and their parameters
-// with them
+// The name for a component that has none, made from its type. If a galaxy has several components,
+// all of them need a name, which is then part of the names of their parameters.
 const nameFor = (components: Options[], index: number): string =>
   freeName(
     components[index].type ? nameBase(String(components[index].type)) : `component${index + 1}`,
     components.map((c) => c.name),
   );
 
-// A component of a type added after the others, under a name; and those named
-// with it, by the names they were shown by before
+// Add a component of a type at the end, with a name. `named` lists the components that also got a
+// name now. `from` is the name under which such a component was shown before.
 export function withComponent(
   options: Options,
   defs: Defs | undefined,
@@ -55,9 +53,8 @@ export function withComponent(
   };
 }
 
-// A component copied after itself, with the values of its parameters
-// (params: those of the galaxy), under a name; and its own, which it may be
-// given with it
+// Copy a component, with the values of its parameters, and put the copy after it. `name` is the
+// name of the copy. `own` is the name of the original, which may have got it only now.
 export function withComponentCopied(
   { options, properties }: Pick<EditedGalaxy, 'options' | 'properties'>,
   index: number,
@@ -67,7 +64,7 @@ export function withComponentCopied(
   const component = components[index];
   const own = nameOf(component) ?? nameFor(components, index);
   const name = freeName(`${own}_copy`, [...components.map((c) => c.name), own]);
-  // (the parameters of one without a name have no prefix)
+  // The parameters of a component without a name have no prefix
   const prefix = nameOf(component) ? `${own}_` : '';
   const copied = ownedBy(params, ['components', index])
     .filter((p) => p.name.startsWith(prefix) && p.name in properties)
@@ -93,16 +90,14 @@ export function withComponentCopied(
   };
 }
 
-// The components that a part of the mass can follow (e.g. a traced disk, a
-// disk; a traced spheroid, a spheroid): those of its kind, the last word of
-// their types
+// The components that a type of mass can follow. A traced disk can follow a disk, and a traced
+// spheroid a spheroid. The last word of the two types must be the same.
 export function followable(components: Options[], type: unknown): Options[] {
   return components.filter((c) => nameBase(String(c.type)) === nameBase(String(type)));
 }
 
-// A part of the mass of a type added after the others, under a name: one that
-// follows a component is given the first that it can follow (else the first),
-// and its name
+// Add a part of a type to the mass, at the end, with a name. A type that follows a component gets
+// the first component that it can follow, or else the first of all.
 export function withMass(
   options: Options,
   defs: Defs | undefined,
@@ -127,7 +122,7 @@ export function withMass(
     change: {
       options: {
         ...options,
-        // (mass needs the distance of its galaxy, to turn arcsec into kpc)
+        // A mass needs the distance of the galaxy to turn arcsec into kpc
         distance: options.distance === undefined ? { type: 'parameter' } : options.distance,
         mass: [...mass, added],
       },
@@ -136,8 +131,7 @@ export function withMass(
   };
 }
 
-// A piece renamed, with what refers to it by name (e.g. the mass that follows
-// a component)
+// Rename a component or a part of the mass, also in the options that refer to it by name
 export function withPartNamed(
   options: Options,
   defs: Defs | undefined,

@@ -9,7 +9,7 @@ import {
   withPartNamed,
 } from './modelParts';
 
-// (a disk of mass that follows a component by its name)
+// A disk of mass that follows a component by its name
 const DEFS = {
   component: { oneOf: [] },
   mass_component: {

@@ -1,6 +1,5 @@
-// Edits of the traits of a component (e.g. of its velocity), and of the
-// heights that go with them: one for each trait, in their order, or one that
-// they share.
+// Edits of the traits of a component, e.g. of its velocity, and of their heights. The heights are a
+// list with one for each trait, or a single one that all traits share.
 import { startOf } from '@/entities/library/newItems';
 import { typesOf, type Defs } from '@/entities/library/schema';
 import {
@@ -16,8 +15,8 @@ import type { GalaxyChange } from './edited';
 import { inTurn, removedFrom } from './moves';
 import type { PartInfo } from './parts';
 
-// Where the traits are in the options of a galaxy, and their heights (null:
-// they have none)
+// The paths to the traits and to their heights in the options of a galaxy; null if the traits have
+// no heights
 export interface TraitPlace {
   traits: Path;
   heights: Path | null;
@@ -33,8 +32,8 @@ export function isHeightShared(options: Options, place: TraitPlace): boolean {
   return isObject(heightsAt(options, place)) && traitsAt(options, place).length > 1;
 }
 
-// A trait added after the others, with a height of its own (null: none, as
-// where they share one)
+// Add a trait at the end, with its own height. The height is null if there is none, or if the
+// traits share one.
 export function withTrait(
   options: Options,
   place: TraitPlace,
@@ -46,7 +45,7 @@ export function withTrait(
   return setAt(next, place.heights, asOneOrList([...asList(heightsAt(options, place)), height]));
 }
 
-// A trait taken out, with its own height: one that they share stays
+// Remove a trait and its own height. A shared height stays.
 export function withoutTrait(options: Options, place: TraitPlace, index: number): GalaxyChange {
   const next = setAt(options, [...place.traits, index], undefined);
   const { heights } = place;
@@ -59,8 +58,8 @@ export function withoutTrait(options: Options, place: TraitPlace, index: number)
   };
 }
 
-// The height that a trait starts with: a copy of the last one, else the start of
-// the first type that the component takes
+// The height that a new trait starts with: a copy of the last height, or else a new one of the
+// first type that the component accepts
 export function newHeight(
   defs: Defs,
   options: Options,
@@ -73,8 +72,8 @@ export function newHeight(
   return first ? startOf(defs, family!, first.value) : null;
 }
 
-// One height for all the traits, the first of theirs; or one for each, a
-// copy of that they shared (start: the height, if they have none)
+// Switch between one shared height, the first of the given ones, and a copy of the height for each
+// trait. `start` is the height to use if there is none yet.
 export function withHeightShared(
   options: Options,
   place: TraitPlace,
@@ -86,8 +85,8 @@ export function withHeightShared(
   return setAt(options, place.heights!, isShared ? first : each);
 }
 
-// The height of a trait given (null: none): those of the others stay, null
-// where they have none
+// Set the height of one trait; null removes it. The other traits keep their heights, with null for
+// those without one.
 export function withHeight(
   options: Options,
   place: TraitPlace,
@@ -106,7 +105,7 @@ export function withHeight(
   );
 }
 
-// Heights as a list, null for a trait that has none
+// The heights as a list, with null for a trait without one
 export function asHeights(given: unknown): unknown[] {
   if (Array.isArray(given)) return given;
   return given === undefined || given === null ? [] : [given];

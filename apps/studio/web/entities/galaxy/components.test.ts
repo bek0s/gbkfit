@@ -6,7 +6,7 @@ test('an option of one item or a list reads as a list', () => {
   expect(asList(undefined)).toEqual([]);
   expect(asList({ type: 'a' })).toEqual([{ type: 'a' }]);
   expect(asList([{ type: 'a' }, { type: 'b' }])).toHaveLength(2);
-  // (an index into one item is that item)
+  // Index 0 of a single item is the item itself
   expect(getAt({ ptraits: { type: 'a' } }, ['ptraits', 0, 'type'])).toBe('a');
   expect(getAt({ ptraits: { type: 'a' } }, ['ptraits', 1])).toBeUndefined();
 });
@@ -18,14 +18,14 @@ test('setAt changes a copy, and keeps the form of a list', () => {
   const next = setAt(options, ['components', 0, 'density', 'ptraits', 0, 'type'], 'y');
   expect(getAt(next, ['components', 0, 'density', 'ptraits'])).toEqual({ type: 'y' });
   expect(options.components[0].density?.ptraits.type).toBe('x');
-  // (one item stays one, until a second is added: then a list)
+  // A single item stays single until a second one is added
   const two = setAt(next, ['components', 0, 'density', 'ptraits', 1], { type: 'z' });
   expect(getAt(two, ['components', 0, 'density', 'ptraits'])).toEqual([
     { type: 'y' },
     { type: 'z' },
   ]);
-  // (removed: the others in order, a list of one still a list; none: the
-  // option gone)
+  // The other items keep their order, and a list of one item stays a list. Without items the option
+  // is removed.
   const one = setAt(options, ['components', 0], undefined);
   expect(one.components).toEqual([{ name: 'b' }]);
   expect(setAt(one, ['components', 0], undefined)).toEqual({});

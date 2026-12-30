@@ -1,21 +1,21 @@
-// A galaxy being edited: its options, and the properties of its parameters.
-// The names and the sizes of the parameters follow the options, and only the
-// library can tell them. So as options change, the properties stay those of
-// the options described last, with what the edits since then moved, until
-// the library has described the new ones: then they are carried over
-// (renamed where an edit moved what owns them, e.g. a trait removed before
-// others; resampled to a new number of rings; those of parameters gone,
-// removed). A galaxy says itself what its properties are of, so that this
-// holds wherever undo and redo lead.
+// A galaxy that is being edited: its options and the properties of its parameters.
+//
+// The names and the sizes of the parameters follow from the options, but only the library can tell
+// them. So after an edit of the options there are two steps. First the properties stay as they are,
+// and the edit is remembered in `moves`. When the library has described the new options, the
+// properties are carried over: renamed where an edit has moved their owner, resampled to a new
+// number of rings, or removed if their parameter is gone.
+//
+// The galaxy itself knows which options its properties belong to, so this also works for the states
+// that undo and redo return to.
 import type { Param, Properties } from '@/entities/parameter/param';
 import { transition, type OwnerMap } from '@/entities/parameter/transition';
 import { getAt, type Options } from '@/shared/lib/options';
 import { ringRadii, withOpacitiesInStep } from './components';
 import { inTurn } from './moves';
 
-// What the library says of the options of a galaxy: its parameters, and the
-// length (kpc) of an arcsec at it, if its distance has none (e.g. from its
-// redshift)
+// The library's description of the options of a galaxy: its parameters, and the length of 1 arcsec
+// (kpc). The length is null if the distance has a parameter of its own.
 export interface GalaxyDescription {
   options: Options;
   params: Param[];
@@ -25,14 +25,14 @@ export interface GalaxyDescription {
 export interface EditedGalaxy {
   options: Options;
   properties: Properties;
-  // What its properties are of (null: not described yet), and what the edits
-  // since moved, in turn
+  // `described` is the description that the properties belong to, null before the first one.
+  // `moves` are the edits since then, in their order.
   described: GalaxyDescription | null;
   moves: OwnerMap[];
 }
 
-// A change of a galaxy: other options or properties, and where it moves what
-// owns parameters (none: it moves nothing that it can tell)
+// An edit of a galaxy: new options or new properties. `moved` says how the edit moves the owners of
+// the parameters. It is not given if the edit moves none.
 export interface GalaxyChange {
   options?: Options;
   properties?: Properties;
@@ -51,12 +51,12 @@ export function withChange(
   };
 }
 
-// Whether its properties are of its options
+// Whether the properties belong to the current options
 export const isInStep = ({ options, described }: EditedGalaxy): boolean =>
   described?.options === options;
 
-// The galaxy once the library has described its options (as it is, if they
-// are other options)
+// The galaxy after the library has described its options. If the description belongs to other
+// options, the galaxy stays as it is.
 export function withDescription(
   galaxy: EditedGalaxy,
   description: GalaxyDescription,

@@ -1,10 +1,7 @@
-// The types of the components of a galaxy as the library describes them
-// (see the server's /library): the parts of each type in
-// the order people read them (e.g. its rings, its density with its
-// heights, its velocity), what each part is (one item of a family or a
-// list of them, or options of their own, e.g. the rings), whether it can
-// be left out, the types of its family it takes and the directions of its
-// traits; its other options are its settings.
+// The types of the components of a galaxy, as the library describes them (see the server's
+// /library). A type has parts, e.g. its rings, its density and its velocity, in an order that is
+// easy to read. A part is a member of a family, a list of members, or a set of options without a
+// type, e.g. the rings. The options of a type that are not parts are its settings.
 import { startOfMember } from '@/entities/library/newItems';
 import {
   memberOf,
@@ -19,34 +16,34 @@ import { lineList, lineName } from './components';
 
 export type ComponentTypes = Record<string, ComponentType>;
 
-// A part of a component (or the height traits paired with one)
+// A part of a type of component, or the height traits that go with a part
 export interface PartInfo {
-  // Its option, its title and what it is
+  // The key of the option, its title and its description
   option: string;
   title: string;
   description?: string;
-  // The family of its items (e.g. 'vpt'), or the definition of its options
-  // of their own (e.g. 'Nodes', 'Clouds')
+  // The family of the items, e.g. 'vpt', or else the definition of the part's own options, e.g.
+  // 'Nodes' or 'Clouds'
   family: string | null;
   def: string | null;
-  // A list of items (else one), whether it can be left out, and whether
-  // an item of its list can be none (e.g. a velocity that does not change
-  // with height)
+  // `many` says whether the part is a list of items, and `optional` whether it can be left out.
+  // `nullable` says whether an item of the list can be null, e.g. a velocity that does not change
+  // with height.
   many: boolean;
   optional: boolean;
   nullable: boolean;
-  // The types of its family that the component takes (null: every one),
-  // and the directions of its traits (null: they have none)
+  // The types of the family that this component accepts, null for all; and the directions that its
+  // traits can have, null if they have no direction
   types: string[] | null;
   directions: string[] | null;
-  // The height traits paired with its traits, if any
+  // The height traits that go with the traits of this part
   heights: PartInfo | null;
 }
 
-// The options of every component that the screen sets in its head
+// The options that are set in the head of a component and not in a row
 export const HEAD_OPTIONS = new Set(['type', 'name']);
 
-// The part of an option of a type of component
+// The part for one option of a type of component; null if the type does not have the option
 function partOf(
   defs: Defs,
   member: Schema,
@@ -67,7 +64,7 @@ function partOf(
     .map((b) => b.$ref)
     .find((r): r is string => typeof r === 'string');
   const name = ref?.replace('#/$defs/', '') ?? null;
-  // (a family: its definition is a choice of members, each of a type)
+  // The definition of a family is a choice of members with types
   const isFamily = name !== null && isFamilyDef(defs, name);
   const family = isFamily ? name : null;
   const directions =
@@ -82,7 +79,7 @@ function partOf(
     description: typeof property.description === 'string' ? property.description : undefined,
     family,
     def: isFamily ? null : name,
-    // (a list of items of a family: rings given as radii are not items)
+    // Rings can also be given as a list of radii, but these are not items of a family
     many: list !== undefined && family !== null,
     optional: !required.includes(option),
     nullable: itemBranches.some((b) => b.type === 'null'),
@@ -92,7 +89,7 @@ function partOf(
   };
 }
 
-// Whether a definition is a family: its members have types
+// Whether a definition is a family, i.e. whether its members have types
 function isFamilyDef(defs: Defs, name: string): boolean {
   const node = defs[name];
   const members = (node?.oneOf as Schema[] | undefined) ?? [];
@@ -104,7 +101,7 @@ function isFamilyDef(defs: Defs, name: string): boolean {
   });
 }
 
-// The parts of a type of component, in order
+// The parts of a type of component, in their order
 export function partsOfType(
   defs: Defs | undefined,
   types: ComponentTypes | undefined,
@@ -119,8 +116,7 @@ export function partsOfType(
     .filter((p): p is PartInfo => p !== null);
 }
 
-// The parts of a type of a part of the mass, e.g. the profile of a halo: its
-// options that are members of families
+// The parts of a type of mass, e.g. the profile of a halo: the options that are members of families
 export function partsOfMass(defs: Defs | undefined, type: unknown): PartInfo[] {
   const member = memberOf(defs, 'mass_component', type);
   if (!defs || !member) return [];
@@ -129,13 +125,14 @@ export function partsOfMass(defs: Defs | undefined, type: unknown): PartInfo[] {
     .filter((part): part is PartInfo => part !== null && part.family !== null);
 }
 
-// What a part of options of its own, e.g. the clouds of a disk, starts with: the
-// example of the library
+// The options that a part without a type starts with, e.g. the clouds of a disk. They are the
+// library's example.
 export function startOfPart(defs: Defs | undefined, { def }: PartInfo): Options {
   return def === null ? {} : startOfMember(defs?.[def]);
 }
 
-// A trait along a direction that its part takes: its own, else the first
+// A trait with a direction that its part accepts. If its own direction is not accepted, the trait
+// gets the first one that is.
 export function withDirection(trait: Options, { directions }: PartInfo): Options {
   const isTaken = typeof trait.direction !== 'string' || !directions?.length;
   return isTaken || directions.includes(trait.direction as string)
@@ -143,8 +140,8 @@ export function withDirection(trait: Options, { directions }: PartInfo): Options
     : { ...trait, direction: directions[0] };
 }
 
-// The settings of a type of component: its options that are not its
-// parts, their heights, or set in its head
+// The settings of a type of component: the options that are not parts, not heights of parts, and
+// not set in the head
 export function settingsOfType(
   defs: Defs | undefined,
   types: ComponentTypes | undefined,
@@ -161,9 +158,8 @@ export function settingsOfType(
   );
 }
 
-// What the options of an item name, by option (e.g. 'components' for the
-// component that a mass component follows; see the library's
-// config_references)
+// What the options of an item refer to by name. For example, the option `component` of a part of
+// the mass refers to 'components' (see the library's config_references).
 export function referencesOf(
   defs: Defs | undefined,
   family: string,
@@ -178,15 +174,14 @@ export function referencesOf(
   );
 }
 
-// The name a new component of a type is given (made unique): the last
-// word of its type (a disk, thin or thick; a spheroid of any kind)
+// The base for the name of a new component, which is the last word of its type, e.g. 'disk' for a
+// thin disk
 export function nameBase(type: string): string {
   return type.split('_').pop() ?? type;
 }
 
-// The light of a component in a few words (e.g. 'lines halpha nii6583',
-// 'continuum sdss_r', 'dust'): the title of its role, and its lines or
-// bands
+// The light of a component in a few words, e.g. 'lines halpha nii6583', 'continuum sdss_r' or
+// 'dust'. It is the title of its role with its lines or bands.
 export function roleText(types: ComponentTypes | undefined, component: Options): string {
   const role =
     typeof component.type === 'string'
@@ -196,8 +191,8 @@ export function roleText(types: ComponentTypes | undefined, component: Options):
   return [role ?? String(component.type ?? ''), ...names].join(' ');
 }
 
-// The family of an option of a type of a family (e.g. 'halo_profile', of
-// the profile of a halo), if its value is a member of one
+// The family of an option of a type, e.g. 'halo_profile' for the profile of a halo; null if the
+// values of the option are not members of a family
 export function familyOfOption(
   defs: Defs | undefined,
   family: string,
@@ -213,11 +208,9 @@ export function familyOfOption(
   return ref ? ref.replace('#/$defs/', '') : null;
 }
 
-// The options of a galaxy with what refers by name to one of its
-// components or parts of its mass (what: 'components' or 'mass') renamed
-// from one name to another: the options that reference them (see
-// referencesOf; e.g. the component a traced disk follows, at any depth of
-// the options of a type, or the parts of the mass a gravity screens)
+// The options of a galaxy after a component or a part of its mass was renamed. All options that
+// refer to it by name are changed, at any depth (see referencesOf). A traced disk, for example,
+// names a component, and a gravity can name the parts of the mass that it screens.
 export function withReferencesRenamed(
   defs: Defs | undefined,
   options: Options,

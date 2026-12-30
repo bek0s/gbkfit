@@ -1,6 +1,5 @@
-// The options of a galaxy as plain data (as its piece holds them): its
-// components, and their names, lines and rings (read and changed by paths;
-// see Path).
+// Reads the components of a galaxy from its options: their names, their lines and their rings. The
+// options are changed by paths (see Path).
 import { asList, getAt, isObject, type Options, type Path } from '@/shared/lib/options';
 
 // The components of a galaxy
@@ -8,29 +7,28 @@ export function componentsOf(options: Options): Options[] {
   return asList(options.components);
 }
 
-// The name of a component (that of its options; else of its place)
+// The name of a component, or a name made of its place if it has none
 export function componentName(component: Options | undefined, index: number): string {
   return typeof component?.name === 'string' && component.name
     ? component.name
     : `component ${index + 1}`;
 }
 
-// The lines (or bands) of a component as a list: names (of the
-// catalogue), or lines of options ({name, rest})
+// The lines or bands of a component, as a list. A line is the name of a line in the catalogue, or
+// has options of its own ({name, rest}).
 export function lineList(value: unknown): unknown[] {
   if (value === undefined || value === null) return [];
   return Array.isArray(value) ? value : [value];
 }
 
-// The name of a line: its name in the catalogue, or that of its options
+// The name of a line, from the catalogue or from its options
 export function lineName(line: unknown): string {
   return typeof line === 'string' ? line : String((line as Options | null)?.name ?? '?');
 }
 
-// The galaxy with the coefficients of the self-absorption of each
-// component in step with its lines: of one unnamed line, one set of
-// traits; of named lines, the traits of each by its name (kept where it
-// had them; else those of the first, or uniform).
+// The galaxy with the coefficients of the self-absorption matched to the lines of each component. A
+// component with one unnamed line has one set of traits. With named lines there are traits for each
+// name. A line that is new gets the traits of the first line, or uniform ones.
 export function withOpacitiesInStep(options: Options): Options {
   if (options.components === undefined) return options;
   let changed = false;
@@ -57,9 +55,9 @@ export function withOpacitiesInStep(options: Options): Options {
     : options;
 }
 
-// The radii of rings of any form (see the library's Nodes): every sep from
-// 0 to the first at or beyond max, len of them from 0 to max, or those
-// given
+// The radii of rings, given in one of the forms of the library's Nodes: a list of radii, a number
+// `len` of radii from 0 to `max`, or a radius every `sep` from 0 to the first one at or beyond
+// `max`
 export function ringRadii(value: unknown): number[] {
   if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
   if (!isObject(value)) return [];
@@ -75,8 +73,8 @@ export function ringRadii(value: unknown): number[] {
   return [];
 }
 
-// The radii of the rings of the component that owns something, e.g. a parameter
-// with a value for each (null: it has no rings, or is of no component)
+// The radii of the rings of the component that owns something, e.g. a parameter with a value for
+// each ring; null if the owner has no rings or is not in a component
 export function ringsOf(options: Options, owner: Path): number[] | null {
   if (owner[0] !== 'components' || typeof owner[1] !== 'number') return null;
   const radii = ringRadii(getAt(options, ['components', owner[1], 'rnodes']));

@@ -1,5 +1,5 @@
-// What the library says of a galaxy, and what the server draws of one: its maps,
-// its curves, its light in 3d and the extra outputs of the library.
+// The library's description of a galaxy, and what the server draws of it: its maps, its curves, its
+// light in 3D, and the extra outputs of the library.
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame, type Header } from '@/shared/api/client';
 import type {
@@ -21,17 +21,17 @@ import type { Options } from '@/shared/lib/options';
 export const useGalaxyDescription = (galaxy: Draft | null) =>
   useDescribed(draftQuery('/descriptions/galaxy', galaxy));
 
-/** Its problems at the values of its parameters. */
+/** The problems of a galaxy at the values of its parameters. */
 export const useGalaxyValuesDescription = (galaxy: GalaxyDraft | null) =>
   useDescribed(draftQuery('/descriptions/galaxy-values', galaxy));
 
-/** A galaxy by its options, at values of its parameters, to draw. */
+/** The options of a galaxy and the values of its parameters, for a drawing. */
 export interface GalaxyToDraw extends GalaxyModel {
   content: Options;
   values: Options;
 }
 
-/** Its curves along its radius, and the scales of its mass. */
+/** The curves of a galaxy along its radius, and the scales of its mass. */
 export const useGalaxyCurves = (galaxy: GalaxyModel | null) =>
   useLiveQuery(draftQuery('/renders/galaxy-curves', galaxy));
 
@@ -48,7 +48,10 @@ const pictureOf = (drawn: Frame<GalaxyMaps>): GalaxyPicture => ({
   maps: drawn.header.maps.map((map) => ({ ...map, values: arrayIn(drawn, map.array).values })),
 });
 
-/** The values of a map, of a component or of all of them (undefined: it has none). */
+/**
+ * The values of a map of one component, or of all components together; undefined if there is no
+ * such map.
+ */
 export const galaxyMapOf = (
   { maps }: GalaxyPicture,
   quantity: GalaxyMap['quantity'],
@@ -56,7 +59,10 @@ export const galaxyMapOf = (
 ): Float32Array | undefined =>
   maps.find((map) => map.quantity === quantity && map.component === component)?.values;
 
-/** The light of a galaxy face-on: its values (z, y, x; z along its axis). */
+/**
+ * The light of a galaxy seen face-on, as a cube with the axes z, y, x, where z is the axis of the
+ * galaxy.
+ */
 export interface GalaxyVolume extends SentVolume {
   values: Float32Array;
   shape: number[];
