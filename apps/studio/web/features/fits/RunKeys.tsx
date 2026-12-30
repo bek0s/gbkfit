@@ -1,6 +1,6 @@
 import { upperFirst } from '@mantine/hooks';
 import { useStartRun, useStopRun } from '@/entities/run/queries';
-import { nameInSentence } from '@/entities/run/states';
+import { nameInSentence } from '@/entities/run/names';
 import type { AnyRun } from '@/shared/api/contract';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { PauseIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';

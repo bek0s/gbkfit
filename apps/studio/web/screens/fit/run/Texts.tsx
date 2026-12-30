@@ -1,7 +1,7 @@
 // The texts of a run of a fit, each a tab beside its pictures (see
 // FitBoard): its recipe as it ran, and its log, read again while it runs.
 import clsx from 'clsx';
-import type { FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/run/fitRun';
 import { timesOf } from '@/entities/run/log';
 import { useRunLog, useRunRecipe } from '@/entities/run/queries';
 import { Failure, Note } from '@/shared/ui/state/Note';

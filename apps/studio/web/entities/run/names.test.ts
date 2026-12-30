@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { shortTitles } from './comparison';
+import { shortTitles } from './names';
 
 const titles = (...runs: [string, number][]) =>
   shortTitles(runs.map(([setup, number]) => ({ setup, number })));

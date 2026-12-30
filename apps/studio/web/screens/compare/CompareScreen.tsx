@@ -11,16 +11,9 @@
 // pictures: the results against their data (see CompareBoard). Its edits
 // are written to its file when saved (also Ctrl+S).
 import { useMemo, useState } from 'react';
-import {
-  comparedRuns,
-  comparisonOf,
-  datasetNames,
-  datasetsOf,
-  resultColour,
-  runFileName,
-  runTitle,
-  shortTitles,
-} from '@/entities/comparison/comparison';
+import { comparedRuns, comparisonOf, resultColour } from '@/entities/comparison/comparison';
+import { datasetNames, datasetsOf } from '@/entities/run/datasets';
+import { runFileName, runTitle, shortTitles } from '@/entities/run/names';
 import { useDefs } from '@/entities/library/queries';
 import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
@@ -82,9 +75,9 @@ export function CompareScreen({ name }: { name: string }) {
   const short = shortTitles(found.map((r) => r.fitted));
   const shown = found.map(({ run, colour, fitted: f }, i): CompareResult => ({
     run: f,
-    title: runTitle(f.setup, f.number),
+    title: runTitle(f),
     short: short[i],
-    name: runFileName(f.setup, f.number),
+    name: runFileName(f),
     colour,
     datasets: datasetsOf(f),
     isHidden: hidden.has(run),
@@ -270,7 +263,7 @@ function ResultsBlock({
     left
       .filter((run) => run.setup === setup)
       .map((run): MenuEntry => ({
-        label: runTitle(setup, run.number),
+        label: runTitle(run),
         description: [
           datasetNames([run]).join(' + '),
           createdOf(run) && when(createdOf(run)),
@@ -324,7 +317,7 @@ const createdOf = (run: AnyRun) => ('created' in run ? run.created : '');
 
 // (of a run that is gone, its folder)
 function titleOfResult({ run, fitted }: Result): string {
-  return fitted ? runTitle(fitted.setup, fitted.number) : run;
+  return fitted ? runTitle(fitted) : run;
 }
 
 function ResultLine({

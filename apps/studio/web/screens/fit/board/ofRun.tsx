@@ -1,4 +1,4 @@
-import type { FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/run/fitRun';
 import type { NamedValue } from '@/entities/run/values';
 import type { OwnView } from '@/features/board/Board';
 import type { Cell } from '@/shared/lib/csv';

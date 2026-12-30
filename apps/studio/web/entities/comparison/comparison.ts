@@ -6,7 +6,6 @@
 import { usePiecesOf } from '@/entities/piece/queries';
 import { inProject } from '@/entities/project/paths';
 import { useProject } from '@/entities/project/queries';
-import type { AnyRun } from '@/shared/api/contract';
 import { isObject, type Options } from '@/shared/lib/options';
 
 // The runs of the options of a comparison (none yet: nothing)
@@ -37,63 +36,6 @@ export function useComparing(project: string, runs: string[]): string[] {
   return useComparisons(project)
     .filter((comparison) => comparison.runs?.some((run) => named.includes(run)))
     .map(({ name }) => name);
-}
-
-// A run of a fit for people: its setup and its number (e.g. 'disk, run 2')
-export function runTitle(setup: string, number: number): string {
-  return `${setup}, run ${number}`;
-}
-
-// The same of runs beside each other, short: of one fit, their numbers
-// (e.g. 'run 2'); of several, without the words that all their names begin
-// with (e.g. of lvhis014_kin and lvhis014_light, 'kin, run 2')
-export function shortTitles(runs: { setup: string; number: number }[]): string[] {
-  const names = [...new Set(runs.map((run) => run.setup))];
-  if (names.length === 1 && runs.length > 1) return runs.map((run) => `run ${run.number}`);
-  const words = names.map((name) => name.split(/(?<=[_/-])/));
-  let same = 0;
-  while (
-    words.length > 1 &&
-    words.every((each) => each.length > same + 1 && each[same] === words[0][same])
-  )
-    same += 1;
-  return runs.map((run) =>
-    runTitle(
-      run.setup
-        .split(/(?<=[_/-])/)
-        .slice(same)
-        .join(''),
-      run.number,
-    ),
-  );
-}
-
-// A run of a fit in the names of files (e.g. 'disk-run2')
-export function runFileName(setup: string, number: number): string {
-  return `${setup.replace(/\//g, '-')}-run${number}`;
-}
-
-// The datasets that a run fitted, by name (one in place, in its setup, by
-// that of the setup), each with the index of its observation (none of one
-// that has not ended)
-export function datasetsOf(run: AnyRun): { observationIndex: number; name: string }[] {
-  return ('datasets' in run ? run.datasets : []).map(
-    ({ observation_index: observationIndex, name }) => ({
-      observationIndex,
-      name: name ?? `the data of ${run.setup}`,
-    }),
-  );
-}
-
-// The dataset that a run fitted alone (null: a joint fit of several)
-export function onlyDataset(run: AnyRun): string | null {
-  const datasets = datasetsOf(run);
-  return datasets.length === 1 ? datasets[0].name : null;
-}
-
-// The names of the datasets that runs fitted, once each
-export function datasetNames(runs: AnyRun[]): string[] {
-  return [...new Set(runs.flatMap((run) => datasetsOf(run).map(({ name }) => name)))];
 }
 
 // The colour of the result at an index of a comparison, in the order of the

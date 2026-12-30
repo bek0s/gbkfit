@@ -15,7 +15,8 @@ import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRunsOf } from '@/entities/run/queries';
-import { nameInSentence, nameOf } from '@/entities/run/states';
+import { meritsOf, type Merit, type Merits } from '@/entities/run/merits';
+import { nameInSentence, nameOf } from '@/entities/run/names';
 import {
   BlockLink,
   BlockRow,
@@ -34,7 +35,6 @@ import { failureOf, hasError } from '@/shared/lib/problems';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 import { LatestRunCell } from './LatestRunCell';
-import { meritsOf, type Merit, type Merits } from './merits';
 import { RunKeys } from './RunKeys';
 
 const FIT_COLUMNS: Column[] = [

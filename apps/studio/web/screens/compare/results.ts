@@ -2,7 +2,7 @@
 // result as its run keeps it, its best fit, and that evaluated against a
 // dataset that it fitted.
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
-import { onlyDataset } from '@/entities/comparison/comparison';
+import { onlyDataset } from '@/entities/run/datasets';
 import { evaluationQuery, type Evaluated } from '@/entities/evaluation/queries';
 import { useRunDetails } from '@/entities/run/queries';
 import type { AnyRun, FitResult, RunDetail } from '@/shared/api/contract';

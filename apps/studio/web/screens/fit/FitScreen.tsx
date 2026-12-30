@@ -10,7 +10,7 @@
 // whole (with undo and redo, see SaveControls); Run saves it, and queues a
 // run of it on the server.
 import { useEffect, useMemo, useState } from 'react';
-import { runFileName } from '@/entities/comparison/comparison';
+import { runFileName } from '@/entities/run/names';
 import { inPlace, type SetupParam } from '@/entities/fit/groups';
 import { useEvaluation } from '@/entities/evaluation/queries';
 import { useSetupDescription } from '@/entities/fit/queries';
@@ -18,7 +18,7 @@ import { itemsOf } from '@/entities/fit/recipe/items';
 import { withFitterOf, withValuesOf } from '@/entities/fit/recipe/ofRun';
 import { placesOf } from '@/entities/fit/recipe/places';
 import { needsSolve, withSolves } from '@/entities/fit/recipe/solves';
-import { useFitRun } from '@/entities/fit/run';
+import { useFitRun } from '@/entities/run/fitRun';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { showRun, usePlace, useProjectPath } from '@/entities/location/place';
@@ -195,7 +195,7 @@ export function FitScreen({ name }: { name: string }) {
     run,
     galaxies: run.recipe ? inPlace(run.recipe, 'galaxies') : [],
     free: freeValues(result.values, result.groups),
-    name: runFileName(name, run.entry.number),
+    name: runFileName(run.entry),
     texts: [
       { key: 'recipe', title: 'Recipe', content: <RecipeText run={run} /> },
       { key: 'log', title: 'Log', content: <LogText run={run} /> },

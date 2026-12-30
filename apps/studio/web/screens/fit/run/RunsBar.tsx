@@ -1,13 +1,14 @@
 // The runs of a fit, over its page: the button of a new run, then the
 // runs: the newest, as many as the window is wide, and always the one with
-// the lowest χ²ᵣ of those that converged; one that was chosen among the
+// the lowest χ²ᵣ of those compared (see meritsOf); one that was chosen among the
 // others stays beside them until another is. A menu has them all. At its
 // end, what compares them.
 import { useViewportSize } from '@mantine/hooks';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { shownRuns } from '@/entities/fit/shownRuns';
-import { hasConverged, hasResult, isGoing, nameOf, signOf } from '@/entities/run/states';
+import { meritsOf } from '@/entities/run/merits';
+import { nameOf } from '@/entities/run/names';
+import { hasResult, isGoing, signOf } from '@/entities/run/states';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
 import { significant, when, whenBriefly } from '@/shared/lib/format';
 import { PlusIcon } from '@/shared/ui/icons/icons';
@@ -16,6 +17,7 @@ import { Menu } from '@/shared/ui/overlay/Menu';
 import { Faint } from '@/shared/ui/text/Faint';
 import { CompareRunsMenu } from './CompareRunsMenu';
 import styles from './RunsBar.module.css';
+import { shownRuns } from './shownRuns';
 
 // How many of the newest runs a window shows, by its width (px)
 function roomOf(width: number): number {
@@ -34,6 +36,7 @@ export function RunsBar({
   onShow: (entry: AnyRun | null) => void;
 }) {
   const { width } = useViewportSize();
+  const { compared } = meritsOf(entries);
   const runs = entries.map((entry) => {
     const chi2 = hasResult(entry) ? entry.statistics.reduced_chi2 : null;
     return {
@@ -43,7 +46,7 @@ export function RunsBar({
       created: 'created' in entry ? entry.created : null,
       chi2: chi2 === null ? null : significant(chi2, 4),
       value: chi2,
-      converged: hasResult(entry) && hasConverged(entry),
+      isCompared: hasResult(entry) && compared.includes(entry),
     };
   });
   // (the last shown of those that the row leaves out)

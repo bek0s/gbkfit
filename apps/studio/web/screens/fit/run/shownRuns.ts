@@ -1,19 +1,12 @@
 // Which runs of a fit its row shows (see RunsBar).
 
-// A run: its key, its χ²ᵣ as the row says it (null: none) and as it is,
-// and whether it converged
+// A run: its key, its χ²ᵣ as the row says it (null: none) and as it is, and
+// whether it is compared with the latest (see meritsOf)
 export interface RunFit {
   key: string;
   chi2: string | null;
   value: number | null;
-  converged: boolean;
-}
-
-// The runs whose fits are compared, of those that have one: those that
-// converged, if any did, else all
-export function comparedRuns<R extends { converged: boolean }>(fitted: R[]): R[] {
-  const good = fitted.filter((run) => run.converged);
-  return good.length ? good : fitted;
+  isCompared: boolean;
 }
 
 // The runs shown (their keys, newest first), of runs oldest first: the
@@ -28,7 +21,7 @@ export function shownRuns(
   current: string | null,
   older: string | null,
 ): { shown: string[]; lowest: string | null; isLowestSaid: boolean } {
-  const compared = comparedRuns(runs.filter((run) => run.value !== null));
+  const compared = runs.filter((run) => run.isCompared && run.value !== null);
   const best = compared.reduce<RunFit | null>(
     (least, run) => (least === null || run.value! <= least.value! ? run : least),
     null,

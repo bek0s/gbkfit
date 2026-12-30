@@ -1,5 +1,6 @@
 import { useChangeTexts } from '@/entities/fit/changedSince';
-import { nameInSentence, signOf } from '@/entities/run/states';
+import { nameInSentence } from '@/entities/run/names';
+import { signOf } from '@/entities/run/states';
 import { NoValue } from '@/features/blocks/BlockTable';
 import type { AnyRun } from '@/shared/api/contract';
 import { duration, when } from '@/shared/lib/format';

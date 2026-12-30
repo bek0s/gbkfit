@@ -11,6 +11,7 @@ import { useStopPreparation } from '@/entities/dataset/preparations';
 import { useStopRender } from '@/entities/evaluation/queries';
 import { go, usePlace } from '@/entities/location/place';
 import { useProject } from '@/entities/project/queries';
+import { runTitle } from '@/entities/run/names';
 import { useStopRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';
 import type { Preparation, Run } from '@/shared/api/contract';
@@ -39,7 +40,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const ended = [
     ...runs.flatMap((run) =>
       'updated' in run
-        ? [{ key: run.id, name: nameOf(run), state: run.state, ended: run.updated, run }]
+        ? [{ key: run.id, name: runTitle(run), state: run.state, ended: run.updated, run }]
         : [],
     ),
     ...preparations.flatMap((one) =>
@@ -71,7 +72,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const counts = [active && `${active} running`, queued && `${queued} waiting`]
     .filter(Boolean)
     .join(', ');
-  const [only] = [...running.map(nameOf), ...preparing.map(nameOfPreparation)];
+  const [only] = [...running.map(runTitle), ...preparing.map(nameOfPreparation)];
   const text = off
     ? 'not connected'
     : active + queued === 1 && only
@@ -129,7 +130,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 {running.map((run) => (
                   <ActivityLine
                     key={run.id}
-                    name={nameOf(run)}
+                    name={runTitle(run)}
                     when={failed.run(run) ?? `since ${when(run.created)}`}
                     onOpen={open(run)}
                     act="Stop"
@@ -148,7 +149,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 {waiting.map((run) => (
                   <ActivityLine
                     key={run.id}
-                    name={nameOf(run)}
+                    name={runTitle(run)}
                     when={failed.run(run) ?? 'waiting'}
                     onOpen={open(run)}
                     act="Remove"
@@ -258,11 +259,6 @@ function nameOfPreparation({ options }: Preparation): string {
   const [data] = [options.file_d].flat() as (string | { file: string })[];
   const file = typeof data === 'string' ? data : data.file;
   return `Prepare ${file.split('/').pop()}`;
-}
-
-// How a run is called: by its fit and its number
-function nameOf({ setup, number }: Run): string {
-  return `${setup}, run ${number}`;
 }
 
 // What opens a run (null: one of no fit of the open project)

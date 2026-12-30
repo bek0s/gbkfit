@@ -2,12 +2,8 @@
 // comparison, of all of them or of the one shown, and of the comparisons
 // of the project, which take that run in; each opens.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  comparedRuns,
-  comparisonOf,
-  datasetNames,
-  useComparisons,
-} from '@/entities/comparison/comparison';
+import { comparedRuns, comparisonOf, useComparisons } from '@/entities/comparison/comparison';
+import { datasetNames } from '@/entities/run/datasets';
 import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import { go } from '@/entities/location/place';

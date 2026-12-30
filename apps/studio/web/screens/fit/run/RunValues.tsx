@@ -4,7 +4,7 @@
 // or solved says so. Under them, what is derived of them: by the recipe,
 // and of the mass of the galaxies. A search finds them by title or name.
 import { UNMOVED_NOTE } from '@/entities/fit/limits';
-import type { FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/run/fitRun';
 import { symbolOf } from '@/entities/galaxy/massScales';
 import { errorsOf, errorsText, valueText } from '@/entities/run/result';
 import { valueTitle } from '@/entities/run/values';

@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import { useLibrary } from '@/entities/library/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRecipeChanges } from '@/entities/run/queries';
-import { hasResult, isGoing, nameInSentence } from '@/entities/run/states';
+import { nameInSentence } from '@/entities/run/names';
+import { hasResult, isGoing } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
 import { changeTexts, type ChangeTexts } from './changes';
 

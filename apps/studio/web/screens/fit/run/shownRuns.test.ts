@@ -2,11 +2,11 @@
 import { expect, test } from 'vitest';
 import { shownRuns, type RunFit } from './shownRuns';
 
-const run = (key: string, value: number | null, converged = true): RunFit => ({
+const run = (key: string, value: number | null, isCompared = true): RunFit => ({
   key,
   value,
   chi2: value === null ? null : value.toFixed(2),
-  converged,
+  isCompared,
 });
 
 test('the newest, and the lowest', () => {
@@ -19,9 +19,9 @@ test('the newest, and the lowest', () => {
   expect(shownRuns(runs, 5, null, null).shown).toEqual(['5', '4', '3', '2', '1']);
 });
 
-test('the lowest is of those that converged, if any did', () => {
+test('the lowest is of those that are compared', () => {
   expect(shownRuns([run('1', 1, false), run('2', 2), run('3', 3)], 3, null, null).lowest).toBe('2');
-  expect(shownRuns([run('1', 1, false), run('2', 2, false)], 3, null, null).lowest).toBe('1');
+  expect(shownRuns([run('1', 1, false)], 3, null, null).lowest).toBeNull();
 });
 
 test('runs alike have no lowest', () => {

@@ -5,7 +5,7 @@
 // its model.
 import { upperFirst } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import type { FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/run/fitRun';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';
 import { meritOf, progressText } from '@/entities/run/progress';

@@ -7,7 +7,9 @@
 // its file last changed. A click on the head of a column sorts by it, as
 // the page remembers; each opens from its row.
 import { useMemo } from 'react';
-import { comparedRuns, datasetNames, runTitle } from '@/entities/comparison/comparison';
+import { comparedRuns } from '@/entities/comparison/comparison';
+import { datasetNames } from '@/entities/run/datasets';
+import { runTitle } from '@/entities/run/names';
 import { useProjectPath } from '@/entities/location/place';
 import { usePiece } from '@/entities/piece/queries';
 import { inWorkspace } from '@/entities/project/paths';
@@ -81,7 +83,7 @@ function ComparisonRow({
   const datasets = datasetNames(found).join(', ');
   // (the best, if its results can be compared)
   const [first, second] = rankedByBic(found);
-  const best = first ? runTitle(first.run.setup, first.run.number) : null;
+  const best = first ? runTitle(first.run) : null;
   const next = second ? second.bic - first.bic : null;
   const none = <NoValue reading={piece.isPending || known === undefined} />;
   const time = timeOf(modified);

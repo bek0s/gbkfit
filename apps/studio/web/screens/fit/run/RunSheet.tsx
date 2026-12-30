@@ -7,7 +7,7 @@ import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
 import { useEvaluation } from '@/entities/evaluation/queries';
 import { inPlace, valueGroups, type Group } from '@/entities/fit/groups';
-import type { FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/run/fitRun';
 import { useDefs } from '@/entities/library/queries';
 import { progressText } from '@/entities/run/progress';
 import { useCurvesOfGalaxies } from '@/entities/run/queries';

@@ -1,5 +1,4 @@
-// What a run is, as people read it: its name, its state as a word and a
-// sign, its result in a few numbers, and what is wrong with it.
+// What a run is, as people read it: its state as a word and a sign, its result in a few numbers, and what is wrong with it.
 import { upperFirst } from '@mantine/hooks';
 import type {
   AnyRun,
@@ -41,14 +40,6 @@ export function warningsOfFit({ warnings }: { warnings: FitWarning[] }): FitWarn
 export function hasConverged({ warnings }: FittedRun): boolean {
   return !warnings.some(({ kind }) => kind === 'not_converged');
 }
-
-/** A run among those of its fit (e.g. 'Run 2'). */
-export function nameOf({ number }: Pick<AnyRun, 'number'>): string {
-  return `Run ${number}`;
-}
-
-/** The same within a sentence (e.g. 'run 2'). */
-export const nameInSentence = (run: Pick<AnyRun, 'number'>) => nameOf(run).toLowerCase();
 
 // The word and the sign of each state, and how it looks (see RunSign.module.css)
 const SIGNS: Record<AnyRun['state'], [word: string, sign: string, look: string]> = {
