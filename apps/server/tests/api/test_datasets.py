@@ -1,4 +1,7 @@
-"""The routes of the datasets of projects: checked and drawn."""
+"""
+The routes of the datasets of projects: thumbnails, checks and
+descriptions.
+"""
 
 import pathlib
 
@@ -32,8 +35,9 @@ from builders import write_data
 
 
 def test_a_dataset_is_drawn_small(client, root):
-    # An image of 6 x 5 pixels of ones: drawn whole within 8 pixels,
-    # and in 3 x 3 within 4, each pixel the mean of those it covers
+    # The image has 6 x 5 pixels with the value 1. With at most 8 pixels
+    # a side it is drawn whole. With at most 4 it has 3 x 3 pixels, each
+    # the mean of the pixels that it covers.
     def thumbnail(dataset, **size):
         header, arrays = read_arrays(client.post(
             '/api/v1/renders/dataset-thumbnail', json=dict(
@@ -46,7 +50,8 @@ def test_a_dataset_is_drawn_small(client, root):
     header, values = thumbnail('map', size=4)
     assert values.shape == (3, 3)
     assert header['pixel_ratio'] == pytest.approx(1)
-    # Of pixels of 2 x 1 arcsec, which it says to keep their shape
+    # The pixels are 2 x 1 arcsec. The ratio is needed to draw them in
+    # their shape.
     header, _ = thumbnail(dict(
         type='pixel_brightness', data='data/map.fits', step=[2, 1]))
     assert header['pixel_ratio'] == pytest.approx(0.5)
@@ -55,7 +60,7 @@ def test_a_dataset_is_drawn_small(client, root):
 
 
 def one_of_each_type():
-    """A small dataset of each type of the library."""
+    """Return a small dataset of each type of the library."""
     def data(*shape):
         return Data(np.ones(shape), error=np.ones(shape))
     axis = SpectralAxis(step=10)
@@ -121,8 +126,9 @@ def test_a_dataset_is_drawn_again_only_once_its_file_changes(
 
 
 def test_the_datasets_of_a_project_are_checked(client, root):
-    # The array that each option names, as its dataset reads it, and
-    # what is wrong with it; again once a file has changed
+    # A check gives, for each option that names a file, the array that
+    # the dataset reads and its problems. The datasets are checked again
+    # when a file changes.
     def checks():
         while True:
             answer = client.get(
@@ -158,7 +164,7 @@ def test_the_datasets_of_a_project_are_checked(client, root):
     ).json()['arrays']
     assert file['array'] == array
     dataset = pieces.read(client, 'datasets', 'maps').json()['content']
-    # As it is described, also while it is edited
+    # A check equals the description that is shown during edits
     assert found['maps'] == dict(dataset='maps') | described(
         client, 'dataset', dataset)
     files = {tuple(file['option']): file for file in found['maps']['files']}
@@ -168,7 +174,7 @@ def test_the_datasets_of_a_project_are_checked(client, root):
     assert files['moment0', 'error']['array']['shape'] == [4, 4]
     assert files['moment1', 'data']['problem'] == 'no array 5 in it'
     assert 'no.fits' in files['moment1', 'mask']['problem']
-    # The file that was missing comes
+    # The missing file is added
     fits.writeto(data / 'no.fits', np.ones((5, 6)))
     files = checks()['maps']['files']
     assert files[-1]['array']['shape'] == [5, 6]
@@ -176,7 +182,7 @@ def test_the_datasets_of_a_project_are_checked(client, root):
 
 def test_the_grid_that_a_dataset_states_is_not_missing_in_its_files(
         client, root):
-    # A header of the types of its axes alone
+    # The header has only the types of the axes
     header = fits.Header(dict(CTYPE1='RA---TAN', CTYPE2='DEC--TAN'))
     fits.writeto(
         pathlib.Path(root, 'study/data/map.fits'), np.ones((5, 6)), header)
@@ -193,8 +199,9 @@ def test_the_grid_that_a_dataset_states_is_not_missing_in_its_files(
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):
-    # From their headers: errors of another shape than their data, at
-    # the option of their file; files relative to the project
+    # Only the headers are read. The errors have another shape than the
+    # data, which is a problem of the option for the errors. The paths
+    # are relative to the project.
     for name, shape in dict(data=(4, 5), error=(5, 6)).items():
         fits.writeto(
             pathlib.Path(root, f'study/data/{name}.fits'),
@@ -210,7 +217,8 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
 
 def test_the_files_of_a_dataset_can_be_anywhere(
         client, root, tmp_path_factory, monkeypatch):
-    # As on the command line: on another disk, or in the home folder
+    # As on the command line, a file can be on another disk or in the
+    # home folder
     disk = tmp_path_factory.mktemp('disk')
     monkeypatch.setenv('HOME', str(disk))
     write_data(root)
@@ -238,7 +246,7 @@ def test_the_files_of_a_dataset_can_be_anywhere(
                 project='study', dataset='far')))
         return arrays['values'].mean()
     assert light() == 1
-    # What reads the file by its path does too
+    # The routes that read a file by its path accept it too
     assert client.post('/api/v1/descriptions/data-file', json=dict(
         file=outside)).json()['file'] == outside
     header = client.get(f'/api/v1/data-headers/{outside}').json()['cards']
@@ -247,11 +255,12 @@ def test_the_files_of_a_dataset_can_be_anywhere(
     assert client.post('/api/v1/views', json=dict(
         of=source, views=[dict(view='planes', kinds=['data'])])
     ).status_code == 200
-    # A change of it is seen
+    # A change of the file is noticed
     fits.writeto(outside, np.full((4, 4), 2.0), overwrite=True)
     assert light() == 2
     assert checked()['far']['array']['shape'] == [4, 4]
-    # It is not of the workspace: only a copy of it is
+    # The file is outside the workspace, so it cannot be deleted, but it
+    # can be copied into the project
     assert client.delete(
         f'/api/v1/data-files/{outside}').status_code == 422
     assert client.post('/api/v1/data-files', json=dict(
@@ -288,8 +297,8 @@ def test_what_is_no_file_of_data_says_nothing_of_its_content(
 
 
 def test_a_dataset_is_described_as_it_reads_its_files(client, root):
-    # Its channels by the rest and the convention that it gives, which
-    # the header lacks
+    # The channels have velocities with the rest frequency and the
+    # convention of the dataset. The header has neither.
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CTYPE3='FREQ', CUNIT3='GHz',
         CRPIX1=1, CRPIX2=1, CRPIX3=1, CRVAL1=0, CRVAL2=0, CRVAL3=1.4,
@@ -310,7 +319,7 @@ def test_a_dataset_is_described_as_it_reads_its_files(client, root):
 
 
 def test_the_values_of_a_dataset_are_checked(client, root):
-    # A continuum, the same in every channel, on a part of the field
+    # A continuum, equal in all channels, in a part of the field
     cube = np.random.default_rng(1).normal(0, 0.1, (40, 20, 20))
     cube[:, 5:15, 5:15] += 1
     fits.writeto(
@@ -343,10 +352,10 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
     assert given['sampling']['size'] == [6, 5]
     assert given['sampling']['step'] == pytest.approx([1, 1])
     assert given['psf'] is None and 'no beam' in given['psf_problem']
-    # The kind of observations of such data, by default
+    # Without a type the observation gets the type that fits the data
     assert given == sampling().json()
     assert given['type'] == 'pixel_brightness'
-    # A beam in the header: the Gaussian of it
+    # If the header has a beam, the PSF is the Gaussian of this beam
     with fits.open(pathlib.Path(root, 'study/data/map.fits'), 'update') \
             as hdus:
         hdus[0].header.update(BMAJ=3 / 3600, BMIN=2 / 3600, BPA=20)
@@ -354,6 +363,7 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
     assert given['psf'] == dict(
         type='gauss', bmaj=pytest.approx(3), bmin=pytest.approx(2),
         bpa=pytest.approx(20))
-    # Data of another kind, or none, are refused
+    # A type that does not fit the data is refused, and so is a dataset
+    # that does not exist
     assert sampling('map', type='pixel_spectra').status_code == 422
     assert sampling('none', type='pixel_brightness').status_code == 404

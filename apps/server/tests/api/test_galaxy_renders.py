@@ -1,6 +1,6 @@
 """
-The routes that draw galaxies through ideal observations: their maps,
-their curves, their masses and their light in 3d.
+The routes that draw galaxies through ideal observations: maps, curves,
+masses, extra outputs, and the light in 3D.
 """
 
 import copy
@@ -16,19 +16,19 @@ from builders import RENDERED
 
 
 def drawn(client, galaxy, **more):
-    """What is said of the maps of a galaxy, and these by name."""
+    """Return the header and the maps of a galaxy."""
     return read_arrays(rendered(client, 'galaxy-maps', galaxy, **more))
 
 
 def light_of(maps, *components):
-    """The light of components together, of the maps of a galaxy."""
+    """Return the sum of the light of some components."""
     return sum(maps[f'{name}/surface_brightness'] for name in components)
 
 
 def drawn_curves(client, galaxy, **values):
     """
-    The curves of a galaxy at values of its parameters; the values of
-    each, by what it is of.
+    Return the curves of a galaxy, and the values of each curve by
+    family, component and direction.
     """
     response = rendered(client, 'galaxy-curves', galaxy, values=values)
     assert response.status_code == 200, response.text
@@ -39,8 +39,8 @@ def drawn_curves(client, galaxy, **values):
 
 
 def test_dust_dims_a_galaxy_in_its_band(client):
-    # Of an extinction law, stars of a continuum are dimmed at V, or in
-    # the first of their bands: less in the infrared
+    # Dust dims stars in the first of their bands, or in V if they have
+    # no bands. It dims them less in the infrared.
     shape = dict(
         loose=False, tilted=False, rnodes=[0, 2, 4, 6, 8],
         rptraits=dict(type='exponential'),
@@ -81,9 +81,9 @@ def test_a_galaxy_gives_the_scales_of_its_halos(client):
 
 
 def test_a_galaxy_gives_the_masses_that_follow_its_components(client):
-    # Of gas of a density 5 exp(-R / 2) (R in arcsec, to 8) in the units
-    # of the data, 1e6 Msun/kpc^2 for each: within its last ring, its
-    # largest radius
+    # The gas has the density 5 exp(-R / 2) in the units of the data,
+    # with R in arcsec and a last ring at 8. One unit is 1e6 Msun/kpc^2.
+    # The mass counts up to the last ring.
     galaxy = dict(
         components=[dict(
             type='line_thin_disk', name='gas', loose=False, tilted=False,
@@ -111,7 +111,7 @@ def test_a_galaxy_gives_the_masses_that_follow_its_components(client):
 
 
 def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
-    # Its rotation curve is fitted; it emits no light
+    # A galaxy whose rotation curve is fitted. It emits no light.
     galaxy = dict(distance=dict(type='parameter'), mass=[dict(
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))])
@@ -119,7 +119,7 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     assert {p['name'] for p in info['parameters']} == {
         'distance', 'mass_disk_log_m', 'mass_disk_rd'}
     assert info['problems'] == [] and info['is_whole']
-    # Its curves, those of its mass, to 30 kpc; no maps
+    # The curves of the mass reach 30 kpc. There are no maps.
     values = dict(distance=10, mass_disk_log_m=10, mass_disk_rd=3)
     header, maps = drawn(client, galaxy, values=values, size=64)
     assert maps == {} and header['maps'] == header['extras'] == []
@@ -129,16 +129,15 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     kpc = 10e3 * np.pi / 648000
     assert np.isclose(curves['radii'][-1] * kpc, 30)
     assert max(by_name['vcirc', None, None]) > 50
-    # Its light, in 3d, is nothing to see
+    # There is no light to draw in 3D
     response = rendered(client, 'galaxy-volume', galaxy, size=32)
     assert response.status_code == 422
     assert 'no component that emits light' in response.text
 
 
 def test_a_render_takes_keys_that_select_elements(client):
-    # A warp whose inner rings are tied to another disk (keys with
-    # slices and ties, as in parameter files), the elements of a vector
-    # each given once
+    # The keys can have slices and ties, as in parameter files. Here the
+    # inner rings of a warp are tied to another disk.
     warped = copy.deepcopy(RENDERED)
     warped['components'][0]['tilted'] = True
     _, sliced = drawn(client, warped, values={
@@ -164,9 +163,10 @@ def test_a_galaxy_is_rendered_as_it_is_built(client):
         for quantity, unit in own.items()}
     assert 'stars/velocity' not in maps
     assert maps['surface_brightness'].shape == (64, 64)
-    # The field holds the largest radius (10 arcsec, with a margin)
+    # The field has a margin around the largest radius of 10 arcsec
     assert header['size'] * header['pixel_scale'] > 20
-    # Its light is that of both disks, and it rotates about its centre
+    # The total light is the sum of both disks, and the rotation is
+    # symmetric about the centre
     np.testing.assert_allclose(
         maps['surface_brightness'], light_of(maps, 'gas', 'stars'),
         rtol=1e-5)
@@ -174,14 +174,14 @@ def test_a_galaxy_is_rendered_as_it_is_built(client):
     assert np.nanmax(velocity) > 50
     np.testing.assert_allclose(
         np.nanmax(velocity), -np.nanmin(velocity), rtol=0.05)
-    # Its curves: the rotation and the dispersion of the gas disk
+    # The gas disk has curves of its rotation and its dispersion
     curves, by_name = drawn_curves(client, RENDERED, **values)
     rotation = by_name['rotation', 'gas', None]
     assert len(rotation) == len(curves['radii']) and rotation[-1] > 100
     assert curves['problems'] == []
 
 
-# A rotating spheroid of stars in a band
+# A rotating spheroid of stars, seen in a band
 BULGE = dict(
     type='continuum_spheroid', name='bulge', profile=dict(type='sersic'),
     rmax=6, rnodes=[0, 6], vptraits=dict(type='uniform', direction='tan'),
@@ -194,8 +194,9 @@ BULGE = dict(
      'component0')])
 def test_moving_stars_are_rendered_with_their_velocities(
         client, galaxy, name):
-    # Of a cube of the velocities of the stars, LOSVD; beside gas and
-    # still stars, or alone, without a name
+    # The velocities of stars come from a cube of their velocity
+    # distribution (LOSVD). The spheroid is drawn beside gas and stars
+    # without velocities, or alone and without a name.
     prefix = '' if name == 'component0' else f'{name}_'
     _, maps = drawn(
         client, galaxy, values={
@@ -214,7 +215,7 @@ def test_moving_stars_are_rendered_with_their_velocities(
 
 
 def test_a_galaxy_of_a_named_line_is_rendered(client):
-    # Its cube at the rest of the line, given as text
+    # The name of the line gives the rest frequency of the cube
     gas = dict(RENDERED['components'][0], lines='hi21')
     _, maps = drawn(
         client, dict(components=[gas]), values=dict(gas_vpt_vt=200),
@@ -223,8 +224,8 @@ def test_a_galaxy_of_a_named_line_is_rendered(client):
 
 
 def test_the_curves_of_a_disk_are_along_each_direction(client):
-    # Its speeds along each direction it has traits along, and its
-    # density
+    # A disk has a curve of its speed for each direction of its velocity
+    # traits, and a curve of its density
     gas = dict(RENDERED['components'][0], vptraits=[
         dict(type='arctan', direction='tan'),
         dict(type='uniform', direction='rad')])
@@ -242,7 +243,7 @@ def test_the_curves_of_a_disk_are_along_each_direction(client):
     assert radial == pytest.approx([-8] * len(drawn['radii']))
     assert curves['speed', 'gas', 'tan'] == pytest.approx(
         curves['rotation', 'gas', None])
-    # And its position angle and inclination
+    # The position angle and the inclination are curves too
     incl = curves['orientation', 'gas', 'incl']
     assert incl == pytest.approx([incl[0]] * len(incl))
 
@@ -260,7 +261,8 @@ def test_the_contract_says_what_every_curve_is(client):
 
 
 def test_a_galaxy_is_rendered_in_3d(client):
-    # Face-on: its light is thickest at its plane, along z
+    # Seen face-on, the light is concentrated in the plane of the disk,
+    # along z
     thick = dict(
         RENDERED['components'][0], type='line_thick_disk',
         rhtraits=dict(type='sech2', zmax=4))
@@ -275,7 +277,8 @@ def test_a_galaxy_is_rendered_in_3d(client):
 
 
 def test_a_dusty_galaxy_is_rendered_as_its_dust_dims_it(client):
-    # Edge-on, the dust hides the light behind it, most in the middle
+    # Seen edge-on, the dust hides the light behind it, most of all in
+    # the middle
     disk = dict(rnodes=dict(max=10, sep=2),
                 rptraits=dict(type='exponential'),
                 rhtraits=dict(type='sech2', zmax=4))
@@ -313,8 +316,8 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
 
 
 def test_an_extra_output_with_depth_is_projected_as_the_maps_are(client):
-    # Of two disks of gas that dust dims: light is summed along the line
-    # of sight, and velocities and dispersions are means
+    # Two disks of gas behind dust. Light is summed along the line of
+    # sight. Velocities and dispersions are means.
     thick = dict(rhtraits=dict(type='sech2', zmax=4))
     gas = RENDERED['components'][0] | thick | dict(
         type='line_thick_disk', lines=['halpha'])
@@ -360,20 +363,20 @@ def test_a_galaxy_is_rendered_face_on_and_edge_on(client):
     _, face_on = drawn(
         client, RENDERED, values=dict(gas_vpt_vt=200), view='face-on',
         size=64)
-    # No motion along the line of sight, and its motion in the plane of
-    # the sky (x, y)
+    # Seen face-on, the gas moves in the plane of the sky and not along
+    # the line of sight
     assert np.nanmax(np.abs(face_on['velocity'])) < 1e-3
     assert np.nanmax(np.hypot(face_on['velocity_x'], face_on['velocity_y'])) > 100
     _, edge_on = drawn(client, RENDERED, view='edge-on', size=64)
-    # A thin disk edge-on has no light
+    # A thin disk seen edge-on has no light
     assert np.all(edge_on['gas/surface_brightness'] == 0)
 
 
 def test_a_warped_disk_keeps_its_warp_face_on_and_edge_on(client):
-    # The galaxy turns as a whole, by its inner ring: its outer rings,
-    # tilted from it, stay tilted (light edge-on, motion along the line
-    # of sight face-on), and its volume is that of the sky turned
-    # face-on
+    # The view turns the galaxy as a whole, so that its inner ring is
+    # face-on or edge-on. The outer rings stay tilted relative to the
+    # inner ring. Edge-on they still have light, and face-on they still
+    # move along the line of sight.
     warped = copy.deepcopy(RENDERED)
     warped['components'][0]['tilted'] = True
     properties = dict(
@@ -388,8 +391,8 @@ def test_a_warped_disk_keeps_its_warp_face_on_and_edge_on(client):
 
 
 def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
-    # Its maps, its light in 3d and its extra outputs are those of one
-    # at the origin, and so is its cube
+    # The maps, the light in 3D, the extra outputs and the cube are the
+    # same as for a galaxy at the origin
     thick = dict(
         RENDERED['components'][0], type='line_thick_disk',
         rhtraits=dict(type='sech2', zmax=4))
@@ -421,8 +424,9 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
 
 
 def test_a_galaxy_by_its_name_has_the_values_it_is_saved_with(client):
-    # Its systemic velocity is free, at the start of a fit; the position
-    # angle, from north through east, is of the side that recedes
+    # The systemic velocity is a free parameter, whose value is the
+    # start of a fit. The position angle is measured from north through
+    # east to the receding side.
     disk = dict(components=[
         {k: v for k, v in RENDERED['components'][0].items() if k != 'name'}])
     assert pieces.create(client, 'galaxies', 'spun', disk, dict(
@@ -430,8 +434,9 @@ def test_a_galaxy_by_its_name_has_the_values_it_is_saved_with(client):
         rpt_s=2, vpt_vt=100)).status_code == 201
 
     def receding(**values):
-        # Its systemic velocity, and where on the sky its light recedes:
-        # x is to the west, y to the north
+        # Return the systemic velocity and the direction on the sky in
+        # which the receding light lies. x is to the west and y to the
+        # north.
         view, maps = drawn(client, 'spun', values=values, size=64)
         y, x = np.mgrid[:64, :64] - 31.5
         fast = np.nan_to_num(
@@ -439,15 +444,16 @@ def test_a_galaxy_by_its_name_has_the_values_it_is_saved_with(client):
         return view['systemic_velocity'], np.degrees(np.arctan2(
             -(fast * x).sum(), (fast * y).sum())) % 360
     assert receding() == pytest.approx((513, 226), abs=2)
-    # Those that are given win, each for its own parameter
+    # A given value replaces only the saved value of the same parameter
     assert receding(posa=30) == pytest.approx((513, 30), abs=2)
-    # Its curves too
+    # The curves use the saved values too
     _, curves = drawn_curves(client, 'spun')
     assert set(curves['orientation', None, 'posa']) == {226}
 
 
 def test_a_render_gives_the_systemic_velocity(client):
-    # Of the gas: stars alone, of no velocities, have none
+    # The gas gives the systemic velocity. Stars without velocities have
+    # none.
     header, _ = drawn(client, RENDERED, values=dict(gas_vsys=30))
     assert header['systemic_velocity'] == 30
     header, _ = drawn(client, dict(components=RENDERED['components'][1:]))
@@ -455,8 +461,8 @@ def test_a_render_gives_the_systemic_velocity(client):
 
 
 def test_a_galaxy_is_rendered_over_a_field_given(client):
-    # A field 40 arcsec wide about (100, 0): the disk at the origin is
-    # out of it, and one at (100, 0) is in the middle
+    # The field is 40 arcsec wide and centred at (100, 0). A disk at the
+    # origin lies outside it, and a disk at (100, 0) in its middle.
     header, maps = drawn(
         client, RENDERED, size=32, field_width=40, centre=[100, 0])
     assert header['pixel_scale'] == pytest.approx(40 / 32)

@@ -1,6 +1,6 @@
 """
-The routes of the files of data of projects: described, imported, sent,
-prepared and deleted.
+The routes of the data files of projects: folders, descriptions,
+headers, imports, uploads, and deletion.
 """
 
 import pathlib
@@ -15,13 +15,15 @@ from builders import SKY_REFERENCES
 
 
 def description(client, file, **request):
-    """Return the answer to what is asked of a file of the project."""
+    """Return the response to a description of a file of the project."""
     return client.post('/api/v1/descriptions/data-file', json=dict(
         file=f'study/data/{file}', **request))
 
 
 def arrays_of(client, file, spectral=None, **reading):
-    """Return the arrays of a file of the project, read so."""
+    """
+    Return the arrays of a file of the project, read with these options.
+    """
     return description(client, file, reading=reading | dict(
         spectral=spectral or {})).json()['arrays']
 
@@ -52,7 +54,7 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert [axis['ctype'] for axis in array['axes']] == [
         'VRAD', 'DEC--TAN', 'RA---TAN']
     assert array['pixel_scale'] == pytest.approx([1, 1])
-    # The unit of its axis, m/s, as every unit is written
+    # Units have one form, e.g. 'm s-1' for m/s
     assert array['spectral']['unit'] == 'm s-1'
     assert array['velocities']['width'] == pytest.approx(10)
     assert array['beam'] == pytest.approx(dict(bmaj=3, bmin=2, bpa=30))
@@ -60,13 +62,13 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert array['problems'] == []
     assert description(client, '../setups/disk.yaml').status_code == 422
     assert description(client, 'none.fits').status_code == 404
-    # The header as it is in the file, of each HDU
+    # The cards of an HDU are given as they are in the file
     cards = client.get('/api/v1/data-headers/study/data/cube.fits').json()['cards']
     assert any(card.startswith("BUNIT   = 'Jy/beam") for card in cards)
     assert client.get(
         '/api/v1/data-headers/study/data/cube.fits?array=3').status_code == 404
-    # Of velocities of no convention, the size of its pixels on the sky
-    # alone, until one is given
+    # The axis has velocities without a convention. Until a convention
+    # is given, only the size of the pixels on the sky is known.
     header['CTYPE3'] = 'VELO-HEL'
     fits.writeto(
         pathlib.Path(root, 'study/data/velo.fits'),
@@ -78,11 +80,13 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     (array,) = arrays_of(client, 'velo.fits', dict(convention='radio'))
     assert array['sky']['pixel_scale'] == array['pixel_scale']
     assert array['velocities']['width'] == pytest.approx(10)
-    # The library says which conventions it takes, at the option
+    # A convention that the library does not accept is a problem of the
+    # option
     (array,) = arrays_of(client, 'velo.fits', dict(convention='relativistic'))
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'convention']]
-    # A medium given against the one the header states, at its option
+    # The given medium contradicts the header, which is a problem of the
+    # option
     header['CTYPE3'] = 'VOPT'
     header['AIRORVAC'] = 'vac'
     fits.writeto(
@@ -125,8 +129,8 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     fits.writeto(
         pathlib.Path(root, 'study/data/ifu.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    # Without a rest, the size of its pixels on the sky alone, and the
-    # problem of its axis
+    # Without a rest wavelength the axis has a problem, and only the
+    # size of the pixels on the sky is known
     (array,) = arrays_of(client, 'ifu.fits')
     assert array['pixel_scale'] == pytest.approx([0.2, 0.2])
     assert array['problems'] == [dict(
@@ -139,8 +143,8 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
         value=pytest.approx(6562.8), unit='Angstrom')
     assert array['velocities']['width'] == pytest.approx(
         299792.458 * 1.25 / 6562.8, rel=1e-3)
-    # An axis of a type FITS does not define, as CALIFA writes: what it
-    # is is said, never taken from its name
+    # CALIFA writes a type of axis that FITS does not define. The type
+    # must then be given. It is never guessed from the name.
     header['CTYPE3'] = 'WAVELENGTH'
     fits.writeto(
         pathlib.Path(root, 'study/data/califa.fits'),
@@ -157,7 +161,7 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
         299792.458 * 1.25 / 6562.8, rel=1e-3)
     assert description(client, 'califa.fits', reading=dict(
         spectral=dict(kind='WAVELENGTH'))).status_code == 422
-    # The rest of a header, as a radio cube of velocities states it
+    # The header can give the rest frequency, e.g. of a radio cube
     radio = fits.Header(dict(
         CTYPE1='RA---SIN', CDELT1=-2 / 3600, CUNIT1='deg',
         CTYPE2='DEC--SIN', CDELT2=2 / 3600, CUNIT2='deg',
@@ -172,8 +176,8 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
 
 
 def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
-    # By default, the first with data: here the extension after an
-    # empty primary HDU
+    # Without an HDU the first one with data is used, here the extension
+    # after an empty primary HDU
     fits.HDUList([
         fits.PrimaryHDU(), fits.ImageHDU(
             np.zeros((2, 2), np.float32), fits.Header(dict(BUNIT='K')),
@@ -189,8 +193,9 @@ def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
     assert cards(array='ERR').status_code == 404
     assert client.get('/api/v1/data-headers/../outside.fits').status_code in (
         400, 404)
-    # A header is read wherever its file is, but only what is in the
-    # workspace is deleted
+    # A header can be read from a file outside the workspace, so the
+    # missing file is not found. Only files of the workspace can be
+    # deleted, so the path is refused.
     out = '/api/v1/data-{}/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
     assert client.get(out.format('headers')).status_code == 404
     assert client.delete(out.format('files')).status_code == 422
@@ -198,7 +203,7 @@ def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
 
 def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(
         client, root):
-    # A BUNIT that is not a unit, as LVHIS writes it, and no CRPIXn
+    # The BUNIT of LVHIS is not a valid unit, and CRPIXn is missing
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CRVAL1=10, CDELT1=-1 / 3600, CUNIT1='deg',
         CTYPE2='DEC--TAN', CRVAL2=-30, CDELT2=1 / 3600, CUNIT2='deg',
@@ -225,7 +230,8 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
     folder = pathlib.Path(root, 'study/data')
     for name in ('used.fits', 'free.fits', 'prep_free.fits'):
         fits.writeto(folder / name, np.ones((3, 4), np.float32))
-    # One names the copy prepared of a file, not the file
+    # The second dataset uses the prepared copy of free.fits, not
+    # free.fits itself
     for name, file in (('image', 'used.fits'), ('copy', 'prep_free.fits')):
         pieces.create(
             client, 'datasets', name,
@@ -238,7 +244,7 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
     assert not (folder / 'free.fits').exists()
     assert client.delete(
         '/api/v1/data-files/study/data/free.fits').status_code == 404
-    # Only files of data of the folder data of a project
+    # Only data files in the folder data/ of a project can be deleted
     assert client.delete(
         '/api/v1/data-files/study/datasets/image.yaml').status_code == 422
 
@@ -256,8 +262,9 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert pathlib.Path(root, 'study/data/cube.fits').read_bytes() \
         == (survey / 'cube.fits').read_bytes()
-    # The same file again is the copy it has; another of its name gets
-    # a number, and a file of the project stays where it is
+    # A file that was imported before is not copied again. Another file
+    # with the same name gets a number. A file of the project stays
+    # where it is.
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert imported('survey/other/cube.fits') == 'study/data/cube-2.fits'
     assert imported('study/data/cube-2.fits') == 'study/data/cube-2.fits'
@@ -277,8 +284,8 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
 
 def test_one_map_of_an_array_of_several_is_described_and_viewed(
         client, root):
-    # Maps of three lines in one array, named by the header, as MaNGA
-    # writes them
+    # One array with the maps of three lines, which the header names, as
+    # in files of MaNGA
     values = np.arange(36, dtype=np.float32).reshape(3, 3, 4)
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
@@ -289,7 +296,7 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
     [array] = arrays_of(client, 'lines.fits')
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
     assert array['shape'] == [3, 3, 4] and array['problems']
-    # One of them: a map
+    # With `plane` one of the maps is read
     [array] = arrays_of(client, 'lines.fits', plane=1)
     assert array['shape'] == [3, 4] and array['problems'] == []
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
@@ -298,7 +305,7 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
             client, dict(kind='data-file', file=path, reading=dict(
                 plane=plane)), dict(view='planes'))
         np.testing.assert_array_equal(arrays['0/data'], values[plane])
-    # A dataset of it
+    # A dataset can use one of the maps
     def in_dataset(plane):
         said = described(client, 'dataset', dict(
             type='pixel_moments', moment1=dict(
@@ -306,6 +313,7 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
         [file] = said['files']
         return said['problems'], file['array']
     assert in_dataset(1) == ([], array)
-    # Of one that is not there, it is all of them, which is a problem
+    # If the plane does not exist, the whole array is described, with a
+    # problem
     _, whole = in_dataset(7)
     assert whole['shape'] == [3, 3, 4] and whole['problems']

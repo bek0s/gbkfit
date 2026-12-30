@@ -1,6 +1,6 @@
 """
-The pieces that the routes describe and draw: each by its name or by its
-options, in one way.
+Every route that describes or draws a piece accepts either the name of
+the piece or its options, with the same result.
 """
 
 import pytest
@@ -9,7 +9,7 @@ import pieces
 from builders import RENDERED, write_data
 
 
-# A piece of each folder, and what is asked of it
+# A piece of each folder, and the routes that use it
 PIECES = {
     'galaxies': (RENDERED, [
         'descriptions/galaxy', 'descriptions/galaxy-values',
@@ -37,7 +37,7 @@ PIECES = {
         dict(type='pixel_brightness', data='data/map.fits'),
         ['descriptions/dataset', 'descriptions/dataset-values'])}
 
-# What a route needs beside the piece
+# What a route needs besides the piece
 MORE = {'renders/lens': dict(values=dict(
     sie_theta_e=1, sie_q=1, sie_posa=0, sie_xpos=0, sie_ypos=0))}
 

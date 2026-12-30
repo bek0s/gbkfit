@@ -1,4 +1,6 @@
-"""The routes of the runs of projects, and of their recipes."""
+"""
+The routes of the runs of projects, and of the changes of their recipes.
+"""
 
 import json
 import pathlib
@@ -28,7 +30,10 @@ SETUP = dict(kind='setup', project='study', setup='disk')
 
 
 def compared(client, of, since):
-    """Ask what changed in a recipe since another, each a run or not."""
+    """
+    Ask for the changes of a recipe since another. A recipe is the id of
+    a run or the subject of the request.
+    """
     return client.post('/api/v1/recipe-changes', json={
         name: dict(kind='run', run_id=recipe)
         if isinstance(recipe, str) else recipe
@@ -36,12 +41,12 @@ def compared(client, of, since):
 
 
 def changes(client, of, since):
-    """Return what changed in a recipe since another."""
+    """Return the changes of a recipe since another."""
     return compared(client, of, since).json()['changes']
 
 
 def turn(client, posa):
-    """Give the galaxy of the setup of the project another angle."""
+    """Change the position angle of the galaxy of the setup."""
     disk = pieces.read(client, 'galaxies', 'disk').json()
     pieces.write(
         client, 'galaxies', 'disk', disk['content'],
@@ -51,7 +56,7 @@ def turn(client, posa):
 @pytest.mark.usefixtures('fittable')
 def test_a_recipe_says_what_changed_since_a_run_that_waits(
         root, token):
-    # One starts before it; neither has written a file yet
+    # Run a starts and run b waits. Neither has written a file.
     server = Server(root, HeldExecutor(), renders=RendersHere(root))
     with TestClient(
             create_app(server, token, {}),
@@ -67,8 +72,8 @@ def test_a_recipe_says_what_changed_since_a_run_that_waits(
 
 
 def test_a_recipe_says_what_changed_since_a_run(client, root):
-    # Nothing as it ran; then a value of a piece that it names; the same
-    # of a later run
+    # The recipe has not changed at first. Then a value in a piece
+    # changes. A later run has the same change.
     first = write_run_of(root, 'disk', 1)
     assert changes(client, SETUP, first) == []
     turn(client, 31)
@@ -96,14 +101,16 @@ def test_a_recipe_that_cannot_be_read_is_not_compared(client, root, setup):
 
 
 def runs_of(client, project='study'):
-    """Return the runs of a project, by their folders."""
+    """Return the runs of a project by their id."""
     answer = client.get('/api/v1/runs', params=dict(project=project))
     assert answer.status_code == 200, answer.json()
     return {run['id']: run for run in answer.json()['runs']}
 
 
 def start(client, request_id='one', **given):
-    """Ask for a run of the setup of the project; return the answer."""
+    """
+    Ask for a run of the setup of the project, and return the response.
+    """
     return client.post('/api/v1/runs', json=dict(
         request_id=request_id, project='study', setup='disk') | given)
 
@@ -131,7 +138,8 @@ def test_a_run_has_its_name_as_it_is_asked_for(client):
 
 @pytest.mark.usefixtures('fittable')
 def test_a_setup_with_errors_is_not_run(client):
-    # Without a run, with all that is wrong with it, each at its option
+    # No run is made. All problems are reported, each at the path of its
+    # option.
     setup = pieces.read(client, 'setups', 'disk').json()['content']
     for content, paths, places in (
             (setup | dict(
@@ -150,7 +158,7 @@ def test_a_setup_with_errors_is_not_run(client):
                 place + problem['message']
                 for place, problem in zip(places, problems, strict=True))
         assert runs_of(client) == {}
-    # As it is asked for again once it is right
+    # The same request id can be used again after a refusal
     pieces.write(client, 'setups', 'disk', setup)
     assert start(client).status_code == 201
 
@@ -173,7 +181,7 @@ def test_a_run_that_is_not_there_is_not_found(client, root):
         answer = ask('study/runs/thin/disk/77')
         assert answer.status_code == 404
         assert answer.json()['detail'] == 'thin/disk, run 77 does not exist'
-        # Not of the form of a run
+        # This path does not have the form of a run
         assert ask('study/runs/thin/disk').status_code == 404
 
 
@@ -181,15 +189,15 @@ def test_the_list_says_what_each_run_is(client, root):
     write_data(root)
     write_run(root, 'disk/1', datasets=['datasets/map.yaml', None])
     pathlib.Path(root, 'study/runs/disk/2').mkdir()
-    # Not a run: its name is not a number
+    # This folder is not a run, because its name is not a number
     pathlib.Path(root, 'study/runs/disk/old').mkdir()
     broken = write_run(root, 'thin/disk/1') / 'gbkfit.json'
     broken.write_text('{')
     write_run(root, 'discs/joint/2', datasets=[
         None, 'datasets/map.yaml', 'setups/disk.yaml'])
     joint, first, second, third = runs_of(client).values()
-    # Of a joint fit: of an observation without data, a dataset of the
-    # project, and one in place
+    # A joint fit of three observations: without data, with a dataset of
+    # the project, and with a dataset that is given by its options
     assert joint['datasets'] == [
         dict(observation_index=1, name='map'),
         dict(observation_index=2, name=None)]
@@ -207,7 +215,8 @@ def test_the_list_says_what_each_run_is(client, root):
 
 
 def test_runs_of_the_same_data_say_so(client, root):
-    # One dataset alone is the same as a list of it
+    # A single dataset and a list with only this dataset are the same
+    # data
     data = dict(type='pixel_brightness', data='data/map.fits')
     for number, changes in enumerate((
             dict(datasets=data), dict(datasets=[data]),
@@ -235,7 +244,7 @@ def test_a_run_is_deleted_and_leaves_its_comparisons(client, root):
     assert client.delete('/api/v1/runs/study/runs/disk/2').status_code == 204
     assert first.exists() and not second.exists()
     assert compared_runs(client) == ['runs/disk/1']
-    # The last one goes with the folder of the runs of its setup
+    # The folder of the runs of a setup is deleted with its last run
     assert client.delete('/api/v1/runs/study/runs/disk/1').status_code == 204
     assert not first.parent.exists() and compared_runs(client) == []
 
@@ -246,8 +255,9 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
 
     run = write_run(root, 'disk/1')
     study = pathlib.Path(root, 'study')
-    # A numbered folder of files of the user, one elsewhere, and what is
-    # above or in a run
+    # A folder with a number that has files of the user, a folder
+    # outside runs/, the folder above the runs, and a folder inside a
+    # run are not deleted
     notes = study / 'runs/disk/2/notes.txt'
     elsewhere = study / 'data/3/notes.txt'
     for path in (notes, elsewhere):
@@ -258,10 +268,10 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
                  'study/runs/disk/1/fit', 'study/runs/disk/9', '../out'):
         assert delete(path).status_code in (404, 422), path
     assert run.exists() and notes.exists() and elsewhere.exists()
-    # One that failed before it wrote anything is an empty folder
+    # A run that failed before it wrote a file is an empty folder
     (study / 'runs/disk/3').mkdir()
     assert delete('study/runs/disk/3').status_code == 204
-    # Not one that runs
+    # A run that is not finished cannot be deleted
     with gbkfit.outputs.create(str(study / 'runs/disk/4'), 'fit'):
         response = delete('study/runs/disk/4')
     assert response.status_code == 409
@@ -272,7 +282,8 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
 def test_a_setup_is_renamed_with_its_runs(client, root):
     write_run(root, 'disk/1')
     write_run(root, 'disk/3')
-    # (of another setup, below it)
+    # A run of another setup, whose name begins with the name of the
+    # first
     other = write_run(root, 'disk/thick/1')
     pieces.create(
         client, 'comparisons', 'both',
@@ -285,7 +296,7 @@ def test_a_setup_is_renamed_with_its_runs(client, root):
     assert compared_runs(client) == [
         'runs/old/thin/disk/3', 'runs/disk/thick/1']
     assert other.exists()
-    # Its files lead to the project from its new folder too
+    # The files in the new folder still lead to the project
     study = pathlib.Path(root, 'study')
     run = study / 'runs/old/thin/disk/3'
     for path in ('config.yaml', 'fit/best.yaml'):
@@ -298,7 +309,7 @@ def test_a_setup_is_renamed_with_its_runs(client, root):
 def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
         client, root):
     write_run(root, 'disk/1')
-    # (kept from a setup deleted before)
+    # These runs are left from a setup that was deleted
     write_run(root, 'thick/1')
     response = pieces.rename(client, 'setups', 'disk', 'thick')
     assert response.json()['type'] == 'exists'
@@ -310,7 +321,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
         assert 'disk, run 2 is waiting or running' in response.json()['detail']
         assert pieces.delete(
             client, 'setups', 'disk', with_runs=True).status_code == 409
-    # As it was
+    # Nothing has changed
     info = client.get('/api/v1/projects/study').json()
     assert names_in(info, 'setups') == ['disk'] and len(runs_of(client)) == 3
 
@@ -326,7 +337,7 @@ def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
                 server.workspace, 'study', 'setups', 'disk', 'new', ANY)
         assert asked.result().json()['detail'] == "no setup 'disk'"
     assert not pathlib.Path(root, 'study/runs/disk').exists()
-    # Nor is what has one that waits or starts renamed
+    # A setup with a waiting or starting run cannot be renamed either
     write_fit(pathlib.Path(root, 'study/runs/new/1')).close('interrupted')
     assert client.post(
         '/api/v1/runs/study/runs/new/1/resume').status_code == 200
@@ -341,7 +352,7 @@ def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root):
     content = pieces.read(client, 'setups', 'disk').json()['content']
     assert pieces.delete(client, 'setups', 'disk').status_code == 204
     assert len(runs_of(client)) == 1
-    # A setup made anew of its name has them again
+    # A new setup with the same name gets the old runs
     pieces.create(client, 'setups', 'disk', content)
     assert pieces.delete(client, 'setups', 'disk', with_runs=True) \
         .status_code == 204

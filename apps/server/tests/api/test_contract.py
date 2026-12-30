@@ -1,4 +1,6 @@
-"""The contract of the API (openapi.json), which clients are made of."""
+"""
+The contract of the API (openapi.json), from which clients are made.
+"""
 
 import json
 import pathlib
@@ -12,7 +14,8 @@ CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
 
 
 def test_the_contract_is_that_of_the_api():
-    # Python -m gbkfit_server.api > openapi.json writes it
+    # This command writes the file: python -m gbkfit_server.api >
+    # openapi.json
     assert json.loads(CONTRACT.read_text()) == openapi()
 
 
@@ -31,7 +34,8 @@ def test_an_operation_is_called_by_a_verb_and_is_of_a_subject():
 
 
 def test_the_contract_says_what_each_body_is_as_openapi_does():
-    # In a schema: OpenAPI 3.1 has no other place for it
+    # The body must be described by a schema. In OpenAPI 3.1 anything
+    # beside the schema is ignored.
     contract = openapi()
     names = contract['components']['schemas']
     assert 'ServerEvent' in names

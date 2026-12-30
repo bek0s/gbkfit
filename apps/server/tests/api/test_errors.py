@@ -1,4 +1,4 @@
-"""The responses to the errors of the requests (see api/errors.py)."""
+"""The responses to requests with errors (see api/errors.py)."""
 
 import errno
 import pathlib
@@ -17,7 +17,9 @@ VALUES = '/api/v1/descriptions/galaxy-values'
 
 @pytest.fixture
 def quiet(client):
-    """The client, which gets the answer of an error that is raised."""
+    """
+    A client that returns the response if the server raises an error.
+    """
     return TestClient(
         client.app, headers=client.headers, raise_server_exceptions=False)
 
@@ -50,7 +52,8 @@ def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
     def paths(of):
         answer = client.post('/api/v1/evaluations', json=dict(of=of))
         return [problem['path'] for problem in answer.json()['problems']]
-    # Without the kind that was tried, which the request does not have
+    # The paths leave out the kind of the subject, because the request
+    # has no such key
     galaxy = dict(kind='galaxy', project='study', content='disk')
     assert paths(galaxy | dict(size='wide', more=1)) == [
         ['of', 'size'], ['of', 'more']]
@@ -87,7 +90,7 @@ def test_a_request_of_no_route_is_answered_as_the_others(client):
     assert (response.status_code, response.json()['type']) \
         == (405, 'method-not-allowed')
     assert 'GET' in response.headers['allow'].split(', ')
-    # All those of the path, which are of several routes
+    # The allowed methods come from all routes with this path
     response = client.post('/api/v1/pieces/galaxies/disk')
     assert response.status_code == 405
     assert {'DELETE', 'GET', 'PATCH', 'PUT'} <= set(
@@ -130,8 +133,8 @@ def test_what_the_machine_cannot_do_now_is_unavailable(
 
 def test_a_mistake_of_the_code_is_answered_and_raised(
         client, quiet, monkeypatch):
-    # It is not a mistake of the request; once it is answered, it is
-    # raised for the web server, which logs it with its traceback
+    # The request is not at fault. After the response the error is
+    # raised, so that the web server logs its traceback.
     def fail(*args):
         raise TypeError("a mistake of the code")
 

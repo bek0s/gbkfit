@@ -15,8 +15,8 @@ from gbkfit_server.preferences import (
 
 async def follow(app, token, told):
     """
-    Follow the stream of an app until it ends, putting its events in a
-    queue as they come.
+    Follow the stream of an app until it ends, and put each event in the
+    queue `told`.
     """
     async def receive():
         await asyncio.Event().wait()

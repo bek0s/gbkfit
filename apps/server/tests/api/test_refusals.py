@@ -1,8 +1,9 @@
 """
-Why requests are refused, by one rule for all operations: what one is
-about is not there (not-found), or is at work (in-use); what its options
-name is not there (invalid, with its path); its project is of an older
-version (other-format).
+The errors for requests that cannot be done, the same for all routes. If
+the subject of the request does not exist, the error is not-found. If
+the options name something that does not exist, it is invalid, with the
+path of the option. If the project has an older format, it is
+other-format. If the subject is at work, it is in-use.
 """
 
 import pathlib
@@ -26,7 +27,7 @@ ANY = {'if-match': '*'}
 
 
 def of_project(name):
-    """Yield the requests that name a project alone, or write in it."""
+    """Yield the requests that name only a project or write to it."""
     new = dict(kind='template', project=name, folder='psfs', name='new')
     yield 'get', f'/projects/{name}', None
     yield 'get', f'/pieces?project={name}&folder=psfs', None
@@ -40,7 +41,7 @@ def of_project(name):
 
 
 def of_pieces(project, name):
-    """Yield the requests of the pieces of a project, all of a name."""
+    """Yield the requests for the pieces with a name in a project."""
     piece = dict(project=project, content=name)
     data = dict(project=project, dataset=name)
     yield 'get', f'/pieces/galaxies/{name}?project={project}', None
@@ -63,7 +64,7 @@ def of_pieces(project, name):
 
 
 def of_setup(project, name):
-    """Yield the requests that work with a setup of a project."""
+    """Yield the requests that use a setup of a project."""
     recipe = dict(kind='setup', project=project, setup=name)
     yield 'post', '/runs', dict(request_id='a', project=project, setup=name)
     yield 'get', f'/exports/{name}?project={project}', None
@@ -76,7 +77,7 @@ def of_setup(project, name):
 
 
 def of_model(run_id):
-    """Yield the requests of a run that evaluate its model."""
+    """Yield the requests that evaluate the model of a run."""
     model = dict(kind='run', run_id=run_id)
     yield 'get', f'/runs/{quote(run_id, safe="")}/light', None
     yield 'get', f'/runs/{quote(run_id, safe="")}/curves', None
@@ -86,7 +87,7 @@ def of_model(run_id):
 
 
 def of_run(run_id):
-    """Yield the other requests of a run."""
+    """Yield the other requests for a run."""
     path = f'/runs/{quote(run_id, safe="")}'
     for what in ('', '/progress', '/log', '/recipe', '/posterior'):
         yield 'get', path + what, None
@@ -96,7 +97,7 @@ def of_run(run_id):
 
 
 def of_file(name):
-    """Yield the requests of a file of data."""
+    """Yield the requests for a data file."""
     yield 'get', f'/data-headers/{quote(name, safe="")}', None
     yield 'delete', f'/data-files/{quote(name, safe="")}', None
     yield 'post', '/descriptions/data-file', dict(file=name)
@@ -107,8 +108,8 @@ def of_file(name):
 
 def check(client, requests, type_, path=None):
     """
-    Check that requests are refused with an error of a type, whose first
-    problem has a path, if it is given.
+    Check that all requests are refused with an error of a type. With
+    `path` the first problem of the error must have this path.
     """
     for method, route, body in requests:
         response = client.request(

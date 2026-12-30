@@ -1,6 +1,6 @@
 """
-The app of the API: its token, its pages, and what works in its event
-loop.
+The app of the API: the token, the pages of the server, and what must
+run in its event loop.
 """
 
 import asyncio
@@ -35,7 +35,8 @@ def test_the_server_says_which_it_is_and_which_folder_it_serves(
     assert (said['name'], said['pages']) == ('gbkfit-server', [])
     assert said['workspace'] == dict(
         path=root, name=pathlib.Path(root).name, is_project=False)
-    # The same as long as it runs, and another once it is started again
+    # `instance` stays the same while a server runs, and differs for the
+    # next server
     again = Server(root, LocalExecutor(), renders=RendersHere(root))
     assert server.identity(()).instance == said['instance']
     assert again.identity(()).instance != said['instance']
@@ -57,8 +58,8 @@ def test_an_answer_without_content_is_of_no_type(client):
 
 def requests_of_projects():
     """
-    Yield the path and a request of each route whose request names the
-    project it works in: one that does not exist.
+    Yield a path and a request for each route whose request names a
+    project. The project 'gone' does not exist.
     """
     given = dict(
         project='gone', family='psf', path='study/params/disk.yaml',
@@ -103,8 +104,8 @@ def test_what_a_project_that_is_gone_had_is_not_found(client):
 
 
 def test_the_renders_are_stopped_in_the_loop(server, client, monkeypatch):
-    # That of the server, in which they render: what they keep is not
-    # for other threads
+    # The renders belong to the event loop of the server, so no other
+    # thread may stop them
     loops = []
     monkeypatch.setattr(server.renders, 'stop', lambda id_: loops.append(
         asyncio.get_running_loop()))
@@ -122,7 +123,7 @@ def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):
     monkeypatch.setattr(server.renders, 'render', render)
 
     async def main():
-        # The request, and then the end of its connection
+        # The client sends the request and then disconnects
         body = json.dumps(dict(project='study', content={})).encode()
         received = [
             dict(type='http.request', body=body), dict(type='http.disconnect')]

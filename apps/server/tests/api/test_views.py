@@ -1,4 +1,4 @@
-"""The route of the views of files of data and of datasets."""
+"""The route of the views of data files and of datasets."""
 
 import pathlib
 
@@ -10,7 +10,7 @@ from answers import read_arrays, viewed
 from builders import SKY_REFERENCES, age, write_cube
 
 
-# Channels of 10 km/s, from 0
+# The channels are 10 km/s wide and start at 0
 CHANNELS = dict(
     CTYPE3='VRAD', CRVAL3=0, CDELT3=10000, CRPIX3=1, CUNIT3='m/s')
 
@@ -18,25 +18,25 @@ WHOLE = dict(kind='field')
 
 
 def file(path, **reading):
-    """A file of the project to look at, read so."""
+    """Return the subject of a data file of the project."""
     return dict(kind='data-file', file=f'study/{path}', reading=reading)
 
 
 def dataset(**options):
-    """A dataset of a cube of the project to look at."""
+    """Return the subject of a dataset of a cube."""
     return dict(
         kind='dataset', project='study',
         dataset=dict(type='pixel_spectra') | options)
 
 
 def moments(*maps, **options):
-    """A view of moment maps."""
+    """Return a view of moment maps."""
     return dict(
         view='moments', maps=maps or ['moment0', 'moment1'], **options)
 
 
 def test_the_views_of_a_call_are_answered_in_their_order(client, root):
-    # A line of flux 1 at 20 km/s, in a cube with an axis of Stokes
+    # The cube has a line with a flux of 1 at 20 km/s, and a Stokes axis
     values = np.zeros((1, 5, 3, 4), np.float32)
     values[0, 2] = 1
     pathlib.Path(root, 'study/data').mkdir(exist_ok=True)
@@ -102,9 +102,10 @@ def test_the_sum_of_a_file_of_errors_is_the_error_of_the_sum(
 
 def test_every_view_of_a_file_reads_its_spectral_axis_as_given(
         client, root):
-    # A line in the second channel of a cube of frequencies that rise:
-    # seen in GHz as they are; of a rest, in velocities, its channels
-    # turned to increase, in every view alike
+    # The cube has a line in the second channel. Its frequencies
+    # increase and are shown in GHz. With a rest frequency they become
+    # velocities, and all views have the channels in the order of
+    # increasing velocity.
     rest = 1420.405752e6
     values = np.zeros((5, 3, 4))
     values[1] = 1
@@ -132,19 +133,20 @@ def test_every_view_of_a_file_reads_its_spectral_axis_as_given(
 
 
 @pytest.mark.parametrize('cards, reading, expected', [
-    # Logarithmic wavelengths: with a rest, velocities
+    # Logarithmic wavelengths, which become velocities with a rest
+    # wavelength
     (dict(CTYPE3='WAVE-LOG', CRVAL3=6564.61e-10, CRPIX3=3,
           CDELT3=1.5e-10, CUNIT3='m'), {}, ('wavelength', 'um', None)),
     (dict(CTYPE3='WAVE-LOG', CRVAL3=6564.61e-10, CRPIX3=3,
           CDELT3=1.5e-10, CUNIT3='m'), dict(rest='6564.61 Angstrom'),
      ('velocity', 'km s-1', 299792.458 * 1.5 / 6564.61)),
-    # Velocities without a unit: in m/s, as FITS reads them, or in the
-    # one given
+    # Velocities without a unit are in m/s, as FITS says, unless a unit
+    # is given
     (dict(CTYPE3='VRAD', CRVAL3=0, CRPIX3=1, CDELT3=10), {},
      ('velocity', 'km s-1', 0.01)),
     (dict(CTYPE3='VRAD', CRVAL3=0, CRPIX3=1, CDELT3=10), dict(unit='km/s'),
      ('velocity', 'km s-1', 10)),
-    # Without a type, as given
+    # The type of the axis is given, because the header has none
     (dict(CRVAL3=0, CRPIX3=1, CDELT3=10),
      dict(kind='radio_velocity', unit='km/s'), ('velocity', 'km s-1', 10))])
 def test_the_spectral_axis_of_a_file_is_what_its_header_or_reading_says(
@@ -185,8 +187,7 @@ def test_a_file_that_cannot_be_read_so_is_refused(client, root):
 
 
 def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
-    # A moment map, with an axis of length 1, as other codes write
-    # them
+    # Other codes write a moment map with a third axis of length 1
     values = np.arange(12).reshape(1, 3, 4)
     path = write_cube(
         root, 'map.fits', values, CTYPE3='VRAD', CDELT3=1000, CUNIT3='m/s')
@@ -198,7 +199,8 @@ def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
 
 def test_a_file_that_changes_is_read_again(client, root):
     path = write_cube(root, 'cube.fits', np.ones((5, 3, 4)), **CHANNELS)
-    # One that is read as it is written can be half of it
+    # The file is made to look old. A file that was written just now can
+    # be incomplete, so its values are not kept.
     age(pathlib.Path(root, 'study', path))
     asked = dict(
         of=file(path), views=[dict(view='spectra', region=WHOLE)])
@@ -218,9 +220,9 @@ def test_a_file_that_changes_is_read_again(client, root):
 
 def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
         client, root):
-    # Noise of 1; an artefact of 30 at 10 km/s in a block of pixels; and
-    # a galaxy of 2, too faint for seeds of 5, in another, that turns
-    # about 50 km/s: from 30 to 70 km/s
+    # The noise is 1. One block of pixels has an artefact of 30 at 10
+    # km/s. Another has a galaxy of 2 that rotates between 30 and 70
+    # km/s. The galaxy is too faint for a threshold of 5.
     values = np.random.default_rng(1).normal(0, 1, (11, 12, 12))
     artefact, galaxy = np.zeros((2, 12, 12), bool)
     artefact[1:4, 1:4] = galaxy[6:11, 6:11] = True
@@ -240,8 +242,8 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
                 dataset=dict(type='pixel_spectra', data=cube, error=1)
                 | options), moments(**view))
         return answer, *(arrays[x['array']] for x in answer['maps'])
-    # The signal is the artefact; that of the mask of the light, the
-    # galaxy, whatever its signal-to-noise ratio
+    # The mask of the signal finds only the artefact. The mask of the
+    # dataset selects the galaxy, even though the galaxy is faint.
     answer, flux, _ = measured({})
     assert (answer['mask'], answer['noise']) == ('signal', 'given')
     np.testing.assert_array_equal(np.isfinite(flux), artefact)
@@ -249,24 +251,26 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
     assert answer['mask'] == 'data'
     np.testing.assert_array_equal(np.isfinite(flux), galaxy)
     assert np.nanmedian(velocity) == pytest.approx(50, abs=3)
-    # The noise is that of its errors: of 10, nothing is above 5
+    # The noise comes from the errors of the dataset. With errors of 10
+    # nothing is above the threshold of 5.
     _, flux, _ = measured(dict(error=10))
     assert np.isnan(flux).all()
-    # Of values cut to the brightest, none is negative to measure the
-    # noise from: those kept are the signal
+    # The data have only their brightest values, and no negative ones to
+    # measure the noise from. All values that are left count as signal.
     answer, flux, _ = measured(dict(data=cut, error=None))
     assert answer['mask'] == 'data'
     np.testing.assert_array_equal(np.isfinite(flux), artefact)
-    # Of the channels chosen, without those of the artefact
+    # The chosen channels do not have the artefact
     answer, _, velocity = measured({}, seed_snr=0, channels=[4, 6])
     assert answer['channels'] == [4, 6]
     assert np.nanmedian(velocity[galaxy]) == pytest.approx(50, abs=3)
 
 
 def test_the_mask_of_some_channels_is_that_of_all_of_them(client, root):
-    # A galaxy in channels 5 to 9, and in channels 0 and 1 a few voxels
-    # as bright, too few beside those of the galaxy to be signal: also
-    # where they are asked for without it
+    # The galaxy is in channels 5 to 9. Channels 0 and 1 have a few
+    # voxels that are as bright, but too few to count as signal beside
+    # the galaxy. This also holds for channels 0 to 4, where the galaxy
+    # is missing.
     values = np.zeros((11, 12, 12))
     values[5:10, 6:11, 6:11] = values[:2, 1:3, 1:3] = 30
     of = dataset(
@@ -280,7 +284,7 @@ def test_the_mask_of_some_channels_is_that_of_all_of_them(client, root):
 
 def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
         client, root):
-    # Masked, or of an error of 0
+    # One pixel is masked, and another has an error of 0
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
         CDELT2=1 / 3600) | SKY_REFERENCES)
@@ -301,6 +305,6 @@ def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
     left_out = np.zeros((3, 4), bool)
     left_out[0, 1] = left_out[2, 3] = True
     np.testing.assert_array_equal(np.isnan(arrays['0/data']), left_out)
-    # In the unit the fit has them in, not in that of their file
+    # The unit is the one that the fit uses, not the unit of the file
     assert seen['planes'][0]['unit'] == 'km s-1'
     assert other['problem'] == "no item 'moment0', only moment1"

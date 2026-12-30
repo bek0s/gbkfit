@@ -21,18 +21,20 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert {'xpos', 'ypos', 'vsys', 'posa', 'incl', 'vpt_vt'} <= set(names)
     vsys = next(p for p in info['parameters'] if p['name'] == 'vsys')
     assert vsys['unit'] == 'km s-1' and vsys['size'] == 1
-    # Each with the option that makes it (see Galaxy.param_owners)
+    # The owner is the option that makes the parameter (see
+    # Galaxy.param_owners)
     owners = {p['name']: p['owner'] for p in info['parameters']}
     assert owners['vsys'] == ['components', 0]
     assert owners['vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert info['problems'] == []
-    # And its valid range, with the ends it leaves out
+    # The valid range excludes the end at 0
     rpt_s = next(p for p in info['parameters'] if p['name'] == 'rpt_s')
     assert rpt_s['valid_range'] == dict(
         min=0, max=None, is_min_exclusive=True, is_max_exclusive=False)
-    # The length of an arcsec at a distance of no parameters: from the
-    # redshift, in the default cosmology (of a galaxy drawn alone); a
-    # broken galaxy keeps it
+    # If the distance follows from the redshift, the length of an arcsec
+    # is known without parameters. A galaxy that is not part of a setup
+    # uses the default cosmology. The length is also known if a
+    # component has a problem.
     assert info['kpc_per_arcsec'] is None
     cosmological = dict(
         components=[disk], distance=dict(type='cosmological'), redshift=0.01)
@@ -42,11 +44,12 @@ def test_the_parameters_of_a_galaxy_are_described(client):
             dict(disk, name='stars', rnodes=[1, 2, 4])])):
         info = described(client, 'galaxy', galaxy)
         assert info['kpc_per_arcsec'] == pytest.approx(scale)
-    # A galaxy of a band, seen in an image; one with problems
+    # A galaxy that is seen in a band
     band = dict(
         disk, type='continuum_thin_disk', vptraits=None, dptraits=None)
     assert described(client, 'galaxy', dict(components=[band]))['parameters']
-    # A thick disk, which needs a line of sight with a depth axis
+    # A thick disk, whose model needs a depth axis along the line of
+    # sight
     thick = dict(
         disk, type='line_thick_disk', rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=6))
@@ -73,24 +76,24 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
               dict(type='traced_disk', name='gas', component='gas')])
     whole = described(client, 'galaxy', galaxy)
     assert whole['problems'] == []
-    # A part of the mass that follows no component: the galaxy is not
-    # made, but its other parts are, each on its own, with the same
-    # names and the paths of their options in the whole galaxy
+    # A part of the mass names a component that does not exist. All
+    # other parts keep their parameters, with the same names and owners.
     broken = dict(galaxy, mass=[galaxy['mass'][0], dict(
         galaxy['mass'][1], component='nowhere')])
     info = described(client, 'galaxy', broken)
     assert [p['path'][:2] for p in info['problems']] == [['mass', 1]]
     assert info['parameters'] == [
         p for p in whole['parameters'] if p['owner'] != ['mass', 1]]
-    # A component with a problem: the other one, the distance and the
-    # halo
+    # A component has a problem. The other component, the distance and
+    # the halo keep their parameters.
     bad = dict(disk, name='stars', rnodes=[1, 2, 4])
     info = described(client, 'galaxy', dict(galaxy, components=[
             galaxy['components'][0], bad]))
     owners = {p['name']: p['owner'] for p in info['parameters']}
     assert owners['gas_vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert owners['mass_halo_c'] == ['mass', 0]
-    # Each with its name within the component or the part of the mass
+    # `key` is the name of a parameter within its component or its part
+    # of the mass
     keys = {p['name']: p['key'] for p in info['parameters']}
     assert keys['gas_vpt_vt'] == 'vpt_vt'
     assert keys['mass_halo_c'] == 'c'
@@ -100,9 +103,10 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
 
 
 def test_a_galaxy_with_two_problems_in_its_mass_keeps_its_distance(client):
-    # Only the problem of the halo is told; that of the traced disk is
-    # found when it is made with its component. The bulge needs the
-    # mass, so the distance is made with the mass that works.
+    # Only the problem of the halo is reported. The problem of the
+    # traced disk is found when the disk is made with its component. The
+    # bulge needs the mass, so the distance is made with the parts of
+    # the mass that work.
     disk = dict(
         type='line_thin_disk', name='gas', rnodes=[0, 2, 4],
         rptraits=dict(type='exponential'),
@@ -130,7 +134,7 @@ def test_a_galaxy_with_two_problems_in_its_mass_keeps_its_distance(client):
 
 
 def test_a_galaxy_is_checked_at_the_values_of_its_parameters(client):
-    # A Gaussian layer of a dispersion of 4 arcsec, cut at 4
+    # A Gaussian layer that is cut at 4 arcsec
     galaxy = dict(components=[dict(
         type='line_thick_disk', rnodes=[0, 5, 10],
         rptraits=[dict(type='exponential')],
@@ -147,13 +151,13 @@ def test_a_galaxy_is_checked_at_the_values_of_its_parameters(client):
     assert problem['path'] == ['components', 0, 'rhtraits', 0, 'zmax']
     assert problem['message'] == (
         'the largest height cuts 32% of the density · raise it to 11 arcsec')
-    # Values that are not valid are those of others to say
+    # An invalid value is reported elsewhere
     assert problems(rht_s='wide') == []
 
 
 def test_a_galaxy_says_which_components_its_mass_moves(client):
-    # Not a disk of a rotation of its own, whatever holds its thickness;
-    # none is known of a galaxy that is not whole
+    # A disk with its own rotation is not moved by the mass. If the
+    # galaxy has an error, the moved components are not known.
     def disk(name, **velocity):
         return dict(
             type='line_thin_disk', name=name, loose=False, tilted=False,
@@ -173,8 +177,8 @@ def test_a_galaxy_says_which_components_its_mass_moves(client):
 
 def test_a_galaxy_may_name_a_driver_and_the_lines_of_the_setups(
         client, root):
-    # The setups of the project declare the line; one places it on a
-    # driver
+    # A setup of the project declares the line mgii2796. The galaxy uses
+    # this line and names a driver.
     pathlib.Path(root, 'study/setups').mkdir(exist_ok=True)
     pathlib.Path(root, 'study/setups/mg.yaml').write_text(
         "lines: {mgii2796: 2796.35 Angstrom}\n", encoding='utf-8')

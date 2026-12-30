@@ -13,8 +13,9 @@ from builders import RENDERED, write_data
 
 
 def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
-    # As edited: a layer in place after the params piece of the galaxy
-    # replaces its inclination; a parameter no layer gives has none
+    # The edited setup has a layer with the inclination after the params
+    # piece of the galaxy. The parameter gets its value from the last
+    # layer that has it. A parameter without a value has no layer.
     content = pieces.read(client, 'setups', 'disk').json()['content']
     content['params'] = ['disk', dict(properties=dict(incl=60))]
     info = described(client, 'setup', content, setup='disk')
@@ -26,8 +27,8 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert by_name['incl']['properties'] == dict(incl=60)
     assert by_name['incl']['item'] == '' and by_name['incl']['unit'] == 'deg'
     assert by_name['rpt_s']['layer'] == 'params/disk.yaml'
-    # Each with its valid range and period, and the option of the setup
-    # that makes it: the component of its galaxy
+    # Each parameter has a valid range, a period, and an owner: here the
+    # component of the galaxy
     assert by_name['incl']['valid_range'] == dict(
         min=None, max=None, is_min_exclusive=False,
         is_max_exclusive=False)
@@ -39,8 +40,9 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
 
 
 def test_a_parameter_is_of_the_item_that_makes_it(client):
-    # Whatever other item its name begins with: that of the disk b of
-    # the galaxy a is a_b_incl
+    # The name of a parameter can begin with the names of several items.
+    # a_b_incl belongs to the disk b of the galaxy a, and not to the
+    # galaxy a_b.
     def galaxy(name, *disks):
         return dict(name=name, components=[
             RENDERED['components'][0] | dict(name=disk) for disk in disks])
@@ -55,7 +57,8 @@ def test_a_parameter_is_of_the_item_that_makes_it(client):
 
 
 def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
-    # A cube from 155 to 445 km/s, 40 by 20 arcsec about the origin
+    # The cube covers 155 to 445 km/s, and 40 x 20 arcsec around the
+    # origin
     galaxy = copy.deepcopy(RENDERED)
     del galaxy['components'][1]
     cube = dict(
@@ -81,9 +84,9 @@ def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
 
 def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
         client, root, setup):
-    # Of an observation with a flux scale, with or without data (not of
-    # one without data where another has some); the setup is then
-    # fitted with that solve, which the library reads
+    # The flux scale can be solved for an observation with a flux scale.
+    # If other observations have data, one without data is left out. The
+    # setup can then be fitted with the suggested option.
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
     observation = pieces.read(client, 'observations', 'image').json()['content']
@@ -113,7 +116,8 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
 
 def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
         client, setup):
-    # The value, or 1% of its range where that is larger
+    # The step is a fraction of the value, or of 1% of the range if this
+    # is larger
     content = pieces.read(client, 'setups', 'disk').json()['content']
     content['params'].append(dict(properties=dict(
         incl=dict(value=50, min=20, max=80),
@@ -126,8 +130,7 @@ def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
 
 
 def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
-    # A fit without data was a warning alone, and Run started one
-    # that failed: no fitter, then no data, then it can be fitted
+    # The reasons come in order: no fitter, no data, and then none
     def problem(content):
         return described(client, 'setup', content, setup='disk')['fit_problem']
 
@@ -142,8 +145,8 @@ def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
 
 def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
         client, root, setup):
-    # The data win: the grid of the data of 6 x 5 pixels of 1 arcsec;
-    # an image, without channels
+    # The grid comes from the data: 6 x 5 pixels of 1 arcsec. An image
+    # has no channels.
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
     content['datasets'] = ['map']
@@ -155,9 +158,8 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
 
 def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
         client, root, setup):
-    # As its fits count them: the errors of the dataset; without errors,
-    # each value counts with an error of 1 in its unit, which the
-    # library warns of
+    # The errors come from the dataset. Without errors every value has
+    # an error of 1 in its unit, with a warning from the library.
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
 
@@ -193,7 +195,8 @@ def test_a_setup_says_what_its_layers_have_beside_its_parameters(
 
 
 def test_a_setup_is_described_as_it_is_saved(client, setup):
-    # By its name alone; one that is not there is said to be missing
+    # A setup can be described by its name alone. If it does not exist,
+    # the error says so.
     content = pieces.read(client, 'setups', 'disk').json()['content']
     asked = dict(project='study', setup='disk')
     saved = client.post('/api/v1/descriptions/setup', json=asked)
@@ -204,8 +207,8 @@ def test_a_setup_is_described_as_it_is_saved(client, setup):
 
 
 def test_the_setups_of_a_project_are_checked(client, root, setup):
-    # Each as its description says it; those of files that have not
-    # changed once only
+    # The checks have the problems of the descriptions. A setup is
+    # checked again only if its files have changed.
     def checks():
         while True:
             answer = client.get(
@@ -228,8 +231,8 @@ def test_the_setups_of_a_project_are_checked(client, root, setup):
     assert found['fit'] == dict(problems=[], fit_problem=None)
     assert 'needs a fitter' in found['disk']['fit_problem']
     assert 'nowhere' in found['lost']['problems'][0]['message']
-    # A piece that one names is changed, and one that was not there
-    # comes
+    # A piece that a setup names is changed, and a missing one is
+    # created
     galaxy = pieces.read(client, 'galaxies', 'disk').json()['content']
     pieces.create(client, 'galaxies', 'nowhere', galaxy, values={})
     assert checks()['lost'] == found['disk']

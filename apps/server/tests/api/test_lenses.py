@@ -11,7 +11,8 @@ import pieces
 from answers import described, read_arrays, rendered
 
 
-# A lens of an SIE and a shear, its strengths quoted for a source at 1.5
+# A lens with an SIE and a shear. Their strengths are quoted for a
+# source at redshift 1.5.
 LENS = dict(name='lens', redshift=0.5, source_redshift=1.5, pieces=[
     dict(type='sie'), dict(type='shear')])
 VALUES = dict(
@@ -20,8 +21,8 @@ VALUES = dict(
 
 
 def test_the_parameters_of_a_lens_are_described(client):
-    # By the names of the lens: of each piece, by its name; each with
-    # its piece; a lens with a problem has none
+    # Each parameter has the piece of the lens that owns it. Its key is
+    # its name within this piece.
     info = described(client, 'lens', LENS)
     owners = {p['name']: (p['owner'], p['key']) for p in info['parameters']}
     assert owners['sie_theta_e'] == (['pieces', 0], 'theta_e')
@@ -30,13 +31,13 @@ def test_the_parameters_of_a_lens_are_described(client):
     info = described(client, 'lens', LENS | dict(source_redshift=None))
     assert info['parameters'] == []
     assert info['problems'][0]['path'] == ['source_redshift']
-    # Each problem at its path, of several at once too
+    # Several problems are reported together, each at its path
     lens = {key: value for key, value in LENS.items()
             if key not in ('name', 'redshift')}
     info = described(client, 'lens', lens)
     assert [(p['path'], p['severity']) for p in info['problems']] == [
         (['name'], 'error'), (['redshift'], 'error')]
-    # A name the library refuses, at its piece
+    # A name that the library does not accept is a problem of the piece
     lens = LENS | dict(pieces=[dict(type='sie', name='main lens')])
     info = described(client, 'lens', lens)
     assert [p['path'] for p in info['problems']] == [['pieces', 0]]
@@ -44,8 +45,9 @@ def test_the_parameters_of_a_lens_are_described(client):
 
 
 def test_the_field_of_a_lens_is_fitted_to_it(client):
-    # About the middle of the centres of its pieces, round; one of no
-    # Einstein radius, of 4 arcsec; a field given is kept
+    # The centre of the field is the middle of the centres of the
+    # pieces, and its half-width is a round number. Without an Einstein
+    # radius the field is 4 arcsec wide. A given field is used as it is.
     def view(lens, values, **field):
         view, _ = read_arrays(rendered(
             client, 'lens', lens, values=values, size=32, **field))
@@ -64,8 +66,9 @@ def test_the_field_of_a_lens_is_fitted_to_it(client):
 
 
 def test_a_lens_is_drawn_without_its_hidden_pieces(client):
-    # As if they deflected nothing, the lens still the whole of it: its
-    # source_redshift, which only its hidden shear takes, is no problem
+    # Hidden pieces deflect nothing, but the lens is still checked as a
+    # whole. Only the hidden shear uses the source_redshift of the lens,
+    # and that is not a problem.
     lens = LENS | dict(pieces=[
         dict(type='sie', source_redshift=3.0), dict(type='shear')])
 
@@ -83,8 +86,8 @@ def test_a_lens_is_drawn_without_its_hidden_pieces(client):
 
 
 def test_a_lens_is_drawn_without_the_masses_of_galaxies(client):
-    # Which their setups lay out: drawn as if they bent nothing, and
-    # said to be left out
+    # The mass of a galaxy is only known in a setup. The lens is drawn
+    # without it, and the response says so.
     def view(pieces):
         return read_arrays(rendered(
             client, 'lens', LENS | dict(pieces=pieces), values=VALUES,
@@ -97,10 +100,10 @@ def test_a_lens_is_drawn_without_the_masses_of_galaxies(client):
 
 
 def test_a_lens_is_drawn_for_one_source(client):
-    # That of the lens, each piece scaled to it from its own: an SIE
-    # quoted for a farther source makes a smaller ring for the nearer
-    # source of the lens; of the first quoted piece, if the lens has
-    # none
+    # The source is that of the lens. The strength of each piece is
+    # scaled to it, so an SIE quoted for a more distant source gives a
+    # smaller ring. If the lens names no source, the first piece with a
+    # source gives it.
     def ring(lens):
         view, _ = read_arrays(rendered(
             client, 'lens', lens, values=VALUES, size=96))
@@ -116,17 +119,16 @@ def test_a_lens_is_drawn_for_one_source(client):
 
 
 def test_a_lens_shows_its_critical_curves_and_caustics(client):
-    # Of a singular isothermal sphere: the Einstein ring, of the
-    # Einstein radius, whose caustic is a point at its centre; the field
-    # of the view fitted to it: 2.5 Einstein radii, rounded up to
-    # 8 arcsec across
+    # The critical curve of a singular isothermal sphere is its Einstein
+    # ring, and its caustic is a point at the centre. The half-width of
+    # the field is 2.5 Einstein radii, rounded up to 4 arcsec.
     view, deflection = read_arrays(rendered(
         client, 'lens', LENS, values=VALUES, size=96))
     assert view['half_width'] == 4
     assert view['centre'] == [0, 0]
     assert view['source_redshift'] == 1.5
     assert deflection['alpha_y'].shape == (96, 96)
-    # At its top right, it points away from its centre: y is up
+    # The deflection points away from the centre, and y is up
     assert deflection['alpha_x'][-1, -1] > 0
     assert deflection['alpha_y'][-1, -1] > 0
     assert deflection['alpha_y'][0, -1] < 0
@@ -139,8 +141,8 @@ def test_a_lens_shows_its_critical_curves_and_caustics(client):
 
 
 def test_a_lens_of_maps_is_drawn_from_the_files_of_its_project(client, root):
-    # Those of a sheet that halves the distances, on pixels of 0.5
-    # arcsec about the origin
+    # The maps describe a sheet of mass that halves all distances from
+    # the origin. Their pixels are 0.5 arcsec wide.
     y, x = np.mgrid[-20:21, -20:21] * 0.5
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CRPIX1=21, CRPIX2=21,
@@ -160,8 +162,8 @@ def test_a_lens_of_maps_is_drawn_from_the_files_of_its_project(client, root):
 
 
 def test_a_lens_by_its_name_has_the_values_it_is_saved_with(client):
-    # The ring of a lens is as large as its Einstein radius, about its
-    # centre; what it is saved without has its default
+    # The ring has the saved Einstein radius and the saved centre.
+    # Parameters that were not saved have their defaults.
     pieces.create(client, 'lenses', 'ring', LENS, dict(
         sie_theta_e=2.5, sie_q=1, sie_xpos=3, sie_ypos=-1))
 

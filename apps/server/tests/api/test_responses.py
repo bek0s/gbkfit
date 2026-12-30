@@ -1,4 +1,7 @@
-"""The routes that describe and draw PSFs and LSFs."""
+"""
+The routes that describe and draw PSFs and LSFs, and those that check
+noises and fitters.
+"""
 
 import os
 
@@ -10,13 +13,13 @@ from answers import described, read_arrays, rendered
 
 
 def drawn_psf(client, options, **more):
-    """What is said of a PSF drawn, and its values."""
+    """Return the header and the values of a drawn PSF."""
     header, arrays = read_arrays(rendered(client, 'psf', options, **more))
     return header, arrays['values']
 
 
 def drawn_lsf(client, options, **more):
-    """An LSF, drawn."""
+    """Return a drawn LSF."""
     response = rendered(client, 'lsf', options, **more)
     assert response.status_code == 200, response.text
     return response.json()
@@ -31,11 +34,11 @@ def test_a_psf_is_drawn_with_its_widths(client, root):
     assert header['width'] == dict(
         fwhm_major=pytest.approx(fwhm), fwhm_minor=pytest.approx(fwhm),
         position_angle=None)
-    # On the pixels of data
+    # The PSF is drawn on the pixels of data
     header, values = drawn_psf(
         client, dict(type='gauss', sigma=1.0), pixel_scale=[0.5, 0.5])
     assert header['pixel_scale'] == [0.5, 0.5] and len(values) < 100
-    # Of an image of the project, relative to it
+    # The path of the image is relative to the project
     os.makedirs(os.path.join(root, 'study/data'), exist_ok=True)
     y, x = np.mgrid[-10:11, -10:11]
     fits.writeto(os.path.join(root, 'study/data/psf.fits'),
@@ -64,23 +67,25 @@ def test_an_lsf_is_drawn_with_its_width(client):
     assert lsf['unit'] == 'km s-1'
     assert lsf['fwhm'] == pytest.approx(
         10 * 2 * np.sqrt(2 * np.log(2)), rel=1e-3)
-    # A Hanning smoothing, of the channels it is drawn on: of the data
+    # The width of a Hanning smoothing depends on the channels of the
+    # data
     lsf = drawn_lsf(client, dict(type='convolution', lsfs=[
         dict(type='gauss', sigma=kms), dict(type='hanning')]),
         channel_width=10)
     assert lsf['channel_width'] == 10
-    # A width in Angstrom spans km/s by the rest of a line, given
+    # The rest wavelength converts a width in Angstrom to km/s
     angstrom = dict(type='gauss', fwhm='2.5 Angstrom')
     lsf = drawn_lsf(client, angstrom, rest='6562.8 Angstrom')
     assert lsf['fwhm'] == pytest.approx(299792.458 * 2.5 / 6562.8, rel=1e-3)
-    # Or on channels of its own unit, of no rest
+    # Channels in the unit of the width need no rest wavelength
     lsf = drawn_lsf(client, angstrom, unit='Angstrom')
     assert lsf['unit'] == 'Angstrom'
     assert lsf['fwhm'] == pytest.approx(2.5, rel=1e-3)
     pixels = dict(type='gauss', fwhm='2 pix')
     assert drawn_lsf(client, pixels, unit='pix')['fwhm'] \
         == pytest.approx(2, rel=1e-3)
-    # In pixels, of the channels of the data, drawn on finer ones
+    # A width in pixels refers to the channels of the data. The LSF is
+    # drawn on finer channels.
     lsf = drawn_lsf(client, pixels, data_channel_width=20)
     assert lsf['channel_width'] < 20
     assert lsf['fwhm'] == pytest.approx(40, rel=1e-3)
@@ -106,13 +111,13 @@ def test_an_lsf_is_not_drawn_on_channels_that_do_not_go_with_it(
 
 
 @pytest.mark.parametrize('options, major, minor, angle, precision', [
-    # Those that it is given by
+    # The options give the widths
     (dict(type='gauss', bmaj=85.8, bmin=60.83, bpa=5.74),
      85.8, 60.83, 5.74, 1e-9),
     (dict(type='moffat', fwhm=3, beta=2.5, ratio=0.6, posa=200),
      3, 1.8, 20, 1e-9),
-    # Measured, of one given by none: two Gaussians one after the other,
-    # whose variances add up
+    # The widths are measured, because the options do not give them. The
+    # variances of two convolved Gaussians add up.
     (dict(type='convolution', psfs=[
         dict(type='gauss', bmaj=4, bmin=3, bpa=20), dict(type='gauss', fwhm=3)
      ]), 5, 18 ** 0.5, 20, 0.05)])
@@ -128,7 +133,7 @@ def test_a_psf_is_described(client):
     info = described(client, 'psf', dict(type='gauss', sigma=1.5))
     assert info['problems'] == [] and info['width_problem'] is None
     assert info['width']['fwhm_major'] == pytest.approx(3.5322, abs=1e-4)
-    # One with an error has none
+    # A PSF with an error has no width
     info = described(client, 'psf', dict(type='gauss', sigma=-2))
     [problem] = info['problems']
     assert (problem['severity'], problem['path']) == ('error', ['sigma'])
@@ -137,10 +142,10 @@ def test_a_psf_is_described(client):
 
 
 def test_an_lsf_is_described(client):
-    # With the units of its widths, which tell what it needs to be drawn
-    # (a rest, of Angstrom; the width of the channels, of the Hanning
-    # smoothing's channels), and its width on an axis of velocities, or
-    # why it cannot be known; none of one with an error
+    # `units` tells what an LSF needs to be drawn: a rest wavelength for
+    # a width in Angstrom, the width of the channels for a Hanning
+    # smoothing. The width is given for velocities. If it cannot be
+    # known, the reason is given. An LSF with an error has neither.
     info = described(client, 'lsf', dict(type='gauss', fwhm='15 km/s'))
     assert info['units'] == [dict(unit='km s-1', kind='velocity')]
     assert info['fwhm'] == dict(

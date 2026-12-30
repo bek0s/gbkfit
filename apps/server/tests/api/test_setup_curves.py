@@ -14,12 +14,12 @@ from builders import write_pair
 
 
 def run_curves(client, run_id, **asked):
-    """The answer of the curves of a run."""
+    """Return the response with the curves of a run."""
     return client.get(f'/api/v1/runs/{quote(run_id)}/curves', params=asked)
 
 
 def the(family, curves):
-    """The one curve of a family, of an answer of curves."""
+    """Return the only curve of a family."""
     [curve] = [
         curve for curve in curves.json()['curves']
         if curve['family'] == family]
@@ -38,11 +38,12 @@ def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
 
 
 def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
-    # Of a disk rotating at 100 km/s at its best fit, of samples of 90
-    # to 110 km/s: its rotation at the best fit far out, within its
-    # bands; of a sampler, of a nested one, whose first samples, at 140
-    # km/s, have next to no weight, and of least squares; a run without
-    # samples has none
+    # The disk rotates at 100 km/s in the best fit, and at 90 to 110
+    # km/s in the samples. The rotation curve is that of the best fit,
+    # and its bands come from the samples: a posterior, a weighted
+    # posterior of a nested sampler, or Laplace samples of a
+    # least-squares fit. The first 40 weighted samples, at 140 km/s,
+    # have almost no weight. A run without samples has no bands.
     from astropy.table import Table
 
     config = dict(
@@ -88,9 +89,9 @@ def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
 
 
 def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
-    # With the scales of its mass, which have no errors; whatever its
-    # fitter; none of a galaxy that it does not have. It is loaded once
-    # for all its values
+    # The curves come with the scales of the mass, without errors. The
+    # fitter of the setup does not matter. A galaxy that does not exist
+    # is refused. The setup is loaded only once for several values.
     loaded, describe = [], SetupSource.describe
     monkeypatch.setattr(
         SetupSource, 'describe',
@@ -129,12 +130,13 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
 
 
 def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
-    # Of a halo of 150 km/s and a concentration of 10 at the best fit:
-    # of a posterior (whose first samples have next to no weight), the
-    # median, and its 16th to 84th percentiles; of refits or of Laplace
-    # samples, the best fit and half of these; a sample that the halo
-    # does not take is left out, and what no free parameter changes has
-    # no errors
+    # The halo has a velocity of 150 km/s and a concentration of 10 in
+    # the best fit. For a posterior the value of a scale is the median,
+    # and the errors reach to the 16th and the 84th percentile. For
+    # refits and Laplace samples the value is that of the best fit, and
+    # the error is half the distance between these percentiles. A sample
+    # that the halo does not accept is left out. A scale that depends on
+    # no free parameter has no errors.
     from astropy.table import Table
 
     config = dict(

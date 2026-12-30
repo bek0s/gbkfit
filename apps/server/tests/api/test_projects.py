@@ -1,4 +1,7 @@
-"""The routes of the workspace, its projects and their files of text."""
+"""
+The routes of the projects of the workspace, their notes and their
+migration.
+"""
 
 import os
 import pathlib
@@ -30,9 +33,8 @@ def paths(client):
 
 
 def test_a_project_gives_the_links_of_its_pieces(client):
-    # Each piece or setup that names a piece, and whether that is
-    # missing: the setup names its galaxy, observation and params; once
-    # a piece is deleted, its name stays, missing
+    # A link leads from a piece to a piece that it names. After the
+    # target is deleted, the link stays and is marked as missing.
     def link(folder, name, missing=False):
         return dict(
             source=dict(folder='setups', name='disk'),
@@ -47,9 +49,8 @@ def test_a_project_gives_the_links_of_its_pieces(client):
 
 def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
         client, root):
-    # A setup pairs its observations with datasets of the project by
-    # position, in its section datasets: the setup names them, and
-    # follows them as they are renamed
+    # The setup names the dataset in its section `datasets`, so the link
+    # and the name follow a renamed dataset
     write_data(root)
     content = pieces.read(client, 'setups', 'disk').json()['content']
     pieces.write(client, 'setups', 'disk', content | dict(datasets=['map']))
@@ -63,7 +64,9 @@ def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
 
 
 def write_notes(client, text, based_on='*', project='study'):
-    """Write the notes of a project, based on those of a revision."""
+    """
+    Write the notes of a project if they have the revision `based_on`.
+    """
     return client.put(
         f'/api/v1/notes/{project}', json=dict(text=text),
         headers={'if-match': based_on})
@@ -82,8 +85,9 @@ def test_the_notes_of_a_project_are_written_over_those_that_were_read(
     assert first.headers['etag'] == again.headers['etag'] \
         == f'"{first.json()["revision"]}"'
     assert file.read_text(encoding='utf-8') == '# Notes, é\n'
-    # Another has written them since: they stay, unless a change is for
-    # whatever is there; the same text again is no change
+    # Another client has written the notes since. A change that is based
+    # on the old revision is refused, unless the text is the same. A
+    # change for any revision is accepted.
     assert write_notes(client, 'mine', based_on).json()['type'] == 'changed'
     assert write_notes(client, '# Notes, é\n', based_on).status_code == 200
     assert file.read_text(encoding='utf-8') == '# Notes, é\n'
@@ -129,14 +133,16 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     assert files(pathlib.Path(root, 'study_old')) == before
     assert not client.get('/api/v1/projects/study').json()['is_older']
     assert not problems('study')
-    # Its copy is a project as it was, and is never written over
+    # The copy is the project in its old format. Later copies do not
+    # replace it.
     assert paths(client) == ['study', 'study_old']
     assert client.get('/api/v1/projects/study_old').json()['is_older']
     assert migrated().json()['type'] == 'wrong-state'
     make_older(root)
     assert migrated().json()['backup'] == 'study_old_2'
     assert files(pathlib.Path(root, 'study_old')) == before
-    # A workspace that is a project has its copy beside it too
+    # If the workspace itself is the project, the copy is beside the
+    # workspace
     make_older(root)
     assert migrate_project(Workspace(str(study)), '.').backup \
         == str(study.with_name('study_old_3'))
@@ -176,7 +182,7 @@ def test_a_project_that_cannot_be_updated_is_left_as_it_was(client, root):
     assert response.status_code == 422
     assert 'broken.yaml' in response.json()['detail']
     assert client.get('/api/v1/projects/study').json()['is_older']
-    # (without a copy of it: it is as it was)
+    # No copy is left behind
     assert os.listdir(root) == ['study']
 
 
@@ -189,7 +195,7 @@ def test_projects_are_renamed_and_deleted(client, root):
     assert names_in(response.json(), 'galaxies') == ['disk']
     assert paths(client) == ['studies/ngc1313']
     client.post('/api/v1/projects', json=dict(path='other'))
-    # The workspace is no project by a path that is none
+    # These paths do not name a new project
     for path in ('', '.', 'a/', 'other/..'):
         assert client.post('/api/v1/projects', json=dict(
             path=path)).status_code == 422, path
@@ -202,7 +208,7 @@ def test_projects_are_renamed_and_deleted(client, root):
             path=path)).json()['type'] == refused, path
     assert client.patch('/api/v1/projects/nothing', json=dict(
         path='x')).status_code == 404
-    # A workspace that is a project stays
+    # A project that is the workspace cannot be deleted or renamed
     inner = Workspace(os.path.join(root, 'studies/ngc1313'))
     with pytest.raises(Invalid):
         delete_project(inner, '.')
@@ -214,14 +220,15 @@ def test_projects_are_renamed_and_deleted(client, root):
 
 
 def test_a_project_is_found_under_any_name_that_it_can_have(client):
-    # Also under those of the folders of a project
+    # A project can have the name of a folder that projects themselves
+    # have, e.g. data or runs
     for path in ('data', 'runs/first'):
         client.post(
             '/api/v1/projects', json=dict(path=path)).raise_for_status()
     client.patch('/api/v1/projects/study', json=dict(
         path='runs/data')).raise_for_status()
     assert paths(client) == ['data', 'runs/data', 'runs/first']
-    # One in a folder that is not searched would not be found
+    # The server does not look for projects in these folders
     for path in ('.lvhis', 'lvhis/.old/one', 'node_modules/one'):
         for ask, project in (
                 (client.post, ''), (client.patch, '/data')):
@@ -233,8 +240,9 @@ def test_a_project_is_found_under_any_name_that_it_can_have(client):
 
 
 def test_a_link_to_a_project_is_a_project(client, root, tmp_path_factory):
-    # One on another disk; not one that leads to any other folder, or to
-    # a project of the workspace, which has its name
+    # Only the first link counts as a project: it leads to a project on
+    # another disk. The others lead to a folder that is not a project,
+    # to the workspace, and to a project that is already listed.
     disk = tmp_path_factory.mktemp('disk')
     shutil.copytree(os.path.join(root, 'study'), disk / 'ngc')
     links = dict(
@@ -245,7 +253,7 @@ def test_a_link_to_a_project_is_a_project(client, root, tmp_path_factory):
     assert paths(client) == ['far', 'study']
     assert names_in(
         client.get('/api/v1/projects/far').json(), 'galaxies') == ['disk']
-    # The link moves, and is deleted; the project stays where it is
+    # Renaming and deleting change the link and not the project
     client.patch('/api/v1/projects/far', json=dict(
         path='nearby/ngc')).raise_for_status()
     assert paths(client) == ['nearby/ngc', 'study']
@@ -255,7 +263,8 @@ def test_a_link_to_a_project_is_a_project(client, root, tmp_path_factory):
 
 
 def test_a_workspace_that_is_a_project_is_named_by_a_dot(root, token):
-    # Which many clients drop from a path, also if it is sent as %2E
+    # Many clients remove a dot from a path, even in the form %2E, so an
+    # empty name works too
     server = Server(os.path.join(root, 'study'), LocalExecutor())
     with TestClient(
             create_app(server, token, {}),

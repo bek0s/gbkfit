@@ -1,6 +1,6 @@
 """
-What the routes say of a run: its result, its light, its log, its
-samples.
+The routes that give the parts of a run: its result, light, log,
+progress and samples.
 """
 
 import json
@@ -31,7 +31,7 @@ HEAD = '2026-12-28 21:21:06,615:Main(3):Thread(4):{}:gbkfit.fit:fit:50:{}\n'
 
 
 def get(client, run_id=RUN, what='', **query):
-    """Return an answer of the routes of a run."""
+    """Return the response of a route of a run."""
     return client.get(f'/api/v1/runs/{run_id}{what}', params=query)
 
 
@@ -45,9 +45,9 @@ def detail(client, run_id=RUN):
 @pytest.fixture
 def rings(root):
     """
-    A run of the setup of the project whose disk is tilted: with a
-    position angle for each of its 8 rings, one of which is free; its
-    fit is written as it ends.
+    A run of the setup of the project, with its result. The disk is
+    tilted, so each of its 8 rings has a position angle, and one of them
+    is free.
     """
     file = pathlib.Path(root, 'study/galaxies/disk.yaml')
     galaxy = yaml.load(file)
@@ -85,13 +85,14 @@ def test_a_value_says_what_it_is_of(client, rings):
     assert (first['value'], first['error']['below']) == (25, 2)
     assert (first['start'], first['limits']) == (20, dict(min=0, max=360))
     assert (second['state'], second['error']) == ('fixed', None)
-    # Of no ring
+    # This parameter does not belong to a ring
     assert values['rpt_s']['radius'] is None
     assert seen['result']['statistics']['npoints'] == 100
 
 
 def test_a_result_is_there_without_the_data_of_its_fit(client, rings):
-    # The library cannot set it up: it says no title, and no ring
+    # Without the data the library cannot make the parameters, so the
+    # values have no titles and no radii
     config = yaml.load(rings / 'config.yaml')
     yaml.dump(config | dict(datasets=dict(
         type='pixel_brightness', data='data/gone.fits')),
@@ -129,13 +130,15 @@ def test_the_best_fit_of_a_run_is_a_setup_of_its_project(client, root):
         if value['name'] == 'incl']
     assert recipe['params']['properties']['incl']['value'] \
         == pytest.approx(incl['value'])
-    # It can be fitted as it is, from its start
+    # The setup of the best fit can be fitted without changes
     pieces.create(client, 'setups', 'on', recipe)
     info = client.post('/api/v1/descriptions/setup', json=dict(
         project='study', setup='on')).json()
     assert info['fit_problem'] is None
     assert [p for p in info['problems'] if p['severity'] == 'error'] == []
-    # Also of a run whose files were named from elsewhere
+    # The run names its files relative to another folder. In the setup a
+    # file of the project has its path in the project, and any other
+    # file its absolute path.
     file = pathlib.Path(root, RUN, 'fit/restart.yaml')
     config = yaml.load(file)
     data, there = pathlib.Path(root, 'study/data/map.fits'), \
@@ -152,7 +155,8 @@ def test_the_best_fit_of_a_run_is_a_setup_of_its_project(client, root):
 
 @pytest.mark.usefixtures('fittable')
 def test_a_run_that_waits_has_its_recipe(root, token):
-    # It has written nothing yet; nor has the one that starts before it
+    # Neither the waiting run nor the one that starts first has written
+    # a file
     with TestClient(
             create_app(Server(
                 root, HeldExecutor(), renders=RendersHere(root)), token, {}),
@@ -232,7 +236,7 @@ def test_a_log_is_read_as_it_grows(client, root):
             HEAD.format('INFO', 'result:') + 'chi2: 12\n' + '  incl',
             encoding='utf-8')
         writer.record('logs/gbkfit.log', 'log', 'log')
-        # A line that is half written waits
+        # A line that is not complete is not returned yet
         first = get(client, what='/log').json()
         [line] = first['lines']
         assert line == dict(
@@ -242,7 +246,7 @@ def test_a_log_is_read_as_it_grows(client, root):
         with file.open('a', encoding='utf-8') as log:
             log.write(': 40\n' + HEAD.format('WARNING', 'slow') + '\n')
         second = get(client, what='/log', after=first['end']).json()
-        # The rest of the message of before, and the next
+        # The rest of the previous message, and the next line
         assert [(line['time'], line['level'], line['message'])
                 for line in second['lines']] == [
             (None, '', '  incl: 40'),
@@ -252,7 +256,7 @@ def test_a_log_is_read_as_it_grows(client, root):
     whole = get(client, what='/log').json()
     assert whole['end'] == second['end'] == file.stat().st_size
     assert whole['lines'][0]['message'] == 'result:\nchi2: 12\n  incl: 40'
-    # Of one that ended, also what was cut short
+    # After the run has ended, an incomplete line is returned too
     with file.open('a', encoding='utf-8') as log:
         log.write('Killed')
     assert get(client, what='/log').json()['lines'][-1]['message'] \
@@ -266,7 +270,7 @@ def test_the_progress_of_a_fit_is_told_since_it_started(client, root):
         is_final=False) for nevals in (1, 2))
 
     def written(point, **best):
-        """A report as the library writes it."""
+        """Return a report of the progress as the library writes it."""
         report = point | dict(final=point['is_final'], best=best)
         del report['is_final']
         return json.dumps(report)
@@ -287,10 +291,12 @@ def test_the_samples_of_a_posterior_are_of_equal_weights(client, rings):
             xpos=[0.0] * 4, **{'posa[0]': [1.0, 2.0, 3.0, 4.0]},
             weight=[0.1, 6.0, 0.2, 1.7])))
     header, arrays = read_arrays(get(client, what='/posterior'))
-    # Of the free elements, in the precision of the fit
+    # Only the free elements have samples. The samples keep the
+    # precision of the fit.
     assert (header['names'], header['nsamples']) == (['posa[0]'], 4)
     assert arrays['samples'].dtype == np.float64
-    # One of much weight comes many times, and one of little not
+    # A sample with a large weight is repeated, and one with a small
+    # weight can be left out
     assert arrays['samples'].tolist() == [[2, 2, 2, 4]]
 
 

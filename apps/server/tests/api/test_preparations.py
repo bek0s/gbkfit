@@ -1,4 +1,4 @@
-"""The preparations of files of data for a project."""
+"""The routes that prepare data files for a project."""
 
 import errno
 import os
@@ -22,7 +22,7 @@ CUBE = fits.Header(dict(IMAGE) | dict(
 
 
 def options_of(**given):
-    """The options of a task of prep, all that a client gives."""
+    """Return all options of a preparation that a client gives."""
     return dict(
         file_e=None, file_m=None, roi_spat=None, clip_min=None,
         clip_max=None, ccl_lcount=None, ccl_pcount=None, ccl_lratio=None,
@@ -32,19 +32,21 @@ def options_of(**given):
 
 @pytest.fixture
 def folder(root):
-    """The folder of the data of the project."""
+    """Return the data folder of the project."""
     return pathlib.Path(root, 'study/data')
 
 
 def record_of(client, file):
-    """Return how the server says that a file was prepared."""
+    """Return the record of the preparation of a file."""
     return client.post('/api/v1/descriptions/data-file', json=dict(
         file=file)).json()['preparation']
 
 
 @pytest.fixture
 def prepare(client, server):
-    """What prepares files over HTTP, and returns how that ended."""
+    """
+    A function that prepares files and returns the ended preparation.
+    """
     def prepare(task, options, **more):
         response = client.post('/api/v1/preparations', json=dict(
             request_id=str(len(server.preparations.all())), project='study',
@@ -70,7 +72,7 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
         file_d='study/data/image.fits', roi_spat=[1, 3, 0, 3]),
         is_preview=True)
     assert done.state == 'complete' and done.is_preview
-    # Its files stay apart, out of the listing of the folder
+    # The files of a preview are in a hidden folder, which is not listed
     [files] = done.files
     assert files.data.startswith('study/data/.prep-')
     assert fits.getdata(pathlib.Path(root, files.data)).shape == (3, 2)
@@ -83,7 +85,7 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
         data='study/data/prep_image.fits', error=None, mask=None,
         footprint=None)]
     assert not pathlib.Path(root, files.data).exists()
-    # Kept once
+    # A preview can be kept only once
     refused = client.post(f'/api/v1/preparations/{done.id}/keep')
     assert refused.json()['type'] == 'wrong-state'
     assert client.get(f'/api/v1/preparations/{done.id}').json() == kept
@@ -95,7 +97,7 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
     assert 'output_dir' not in record['options']
     assert record['files'] == kept['files']
     assert record_of(client, 'study/data/image.fits') is None
-    # The record follows the project as it moves
+    # The paths in the record follow the project when it is renamed
     client.patch('/api/v1/projects/study', json=dict(path='moved'))
     record = record_of(client, 'moved/data/prep_image.fits')
     assert record['options']['file_d'] == 'moved/data/image.fits'
@@ -103,7 +105,7 @@ def test_a_preview_is_kept_and_its_preparation_recorded(
 
 @pytest.fixture
 def preview(folder, prepare):
-    """A preview of two files, not kept yet."""
+    """A preview with two files that is not kept yet."""
     fits.HDUList([fits.PrimaryHDU(np.ones((3, 4), np.float32), IMAGE),
                   fits.ImageHDU(np.ones((3, 4), np.float32), name='ERR')
                   ]).writeto(folder / 'image.fits')
@@ -119,7 +121,7 @@ def test_a_preview_that_could_not_be_kept_can_be_kept_again(
     replace, kept = os.replace, []
 
     def full(source, target):
-        # The disk has room for the first file only
+        # The disk has space for the first file only
         if str(target).endswith('.fits'):
             kept.append(target)
             if len(kept) > 1:
@@ -137,7 +139,7 @@ def test_a_preview_that_could_not_be_kept_can_be_kept_again(
     assert sorted(os.listdir(folder)) == [
         'image.fits', 'prep_image.fits', 'prep_image.json',
         'prep_image_error.fits']
-    # What is written into one is not in the other
+    # The kept file is not a hard link to the file of the preview
     assert os.stat(folder / 'prep_image.fits').st_nlink == 1
 
 
@@ -151,7 +153,7 @@ def test_a_preview_goes_with_its_project(client, root, preview):
     assert pathlib.Path(root, files['data']).exists()
     [files] = client.post(f'{path}/keep').json()['files']
     assert files['data'] == 'moved/data/prep_image.fits'
-    # Also once it is kept
+    # The paths of a kept preview follow the project as well
     client.patch('/api/v1/projects/moved', json=dict(path='again'))
     assert client.get(path).json()['files'][0]['data'] \
         == 'again/data/prep_image.fits'
@@ -198,14 +200,15 @@ def test_a_cube_is_prepared_into_the_project(client, folder, prepare):
         error='study/data/prep_cube_error.fits', mask=None, footprint=None)
     prepared = fits.getdata(folder / 'prep_cube.fits')
     assert np.isnan(prepared[0]).all() and (prepared[2] == 1).all()
-    # Prepared again, the same files are kept; others are numbered
+    # The same preparation gives the same files. Another preparation
+    # gets a number.
     assert files_of(0).data == 'study/data/prep_cube.fits'
     assert files_of(None).data == 'study/data/prep_cube-2.fits'
     assert sorted(os.listdir(folder)) == [
         'cube.fits', 'prep_cube-2.fits', 'prep_cube-2.json',
         'prep_cube.fits', 'prep_cube.json', 'prep_cube_error-2.fits',
         'prep_cube_error.fits']
-    # How each was prepared is recorded
+    # Each preparation has its own record
     record = record_of(client, 'study/data/prep_cube-2.fits')
     assert record['options']['clip_min'] is None
     assert record['options']['file_e'] == dict(
@@ -214,7 +217,8 @@ def test_a_cube_is_prepared_into_the_project(client, folder, prepare):
         data='study/data/prep_cube-2.fits',
         error='study/data/prep_cube_error-2.fits', mask=None,
         footprint=None)]
-    # Its record goes with it, and names no file in use
+    # The record is deleted with the file, and does not count as a use
+    # of the original file
     assert client.delete(
         '/api/v1/data-files/study/data/prep_cube-2.fits').status_code == 204
     assert not (folder / 'prep_cube-2.json').exists()
@@ -259,15 +263,15 @@ def test_moment_maps_are_prepared_with_one_mask(client, folder, prepare):
         record = record_of(client, f'study/data/{name}')
         assert record['files'] == [
             files.model_dump() for files in done.files]
-    # A pixel left out of one map, as NaN or out of its range, is left
-    # out of all
+    # A pixel that is missing or out of range in one map is removed from
+    # all maps
     prepared = fits.getdata(folder / 'prep_mom0.fits')
     assert np.isnan(prepared[0, 0]) and np.isnan(prepared[3, 4])
     assert np.isfinite(prepared).sum() == 18
 
 
 def test_what_is_wrong_with_a_preparation_is_said(client, folder, prepare):
-    # An option that is not valid, before it starts
+    # An invalid option is refused before the preparation starts
     def refused(**given):
         response = client.post('/api/v1/preparations', json=dict(
             request_id='one', project='study', task='prep_pixel_brightness')
@@ -276,14 +280,15 @@ def test_what_is_wrong_with_a_preparation_is_said(client, folder, prepare):
         return response.json()['detail']
     assert "no file '../out.fits'" in refused(
         options=dict(file_d='../out.fits'))
-    # Of moment maps, a list
+    # The files of moment maps must be a list
     assert refused(
         task='prep_pixel_moments',
         options=dict(file_d='study/data/mom0.fits')).startswith(
             'file_d: must be of type Sequence')
     assert refused(options=dict(file_d='study/data/none.fits')) \
         == "file_d: no file 'study/data/none.fits'"
-    # What only its task finds, in its words
+    # A problem that only the task finds is reported when the
+    # preparation has failed
     (folder / 'text.fits').write_text('no image', encoding='utf-8')
     done = prepare('prep_pixel_brightness', options_of(
         file_d='study/data/text.fits'))
