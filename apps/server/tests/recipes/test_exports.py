@@ -1,4 +1,4 @@
-"""The recipes of fits, as files that run on another computer."""
+"""Recipes that are exported to run on another computer."""
 
 import io
 import pathlib
@@ -21,8 +21,8 @@ yaml = ruamel.yaml.YAML(typ='safe')
 @pytest.fixture
 def fitted(root, setup):
     """
-    The setup of the project with data: a map in the project, and its
-    errors in a file of the same name elsewhere.
+    The setup of the project with data. The map is in the project. Its
+    errors are in a file with the same name outside the project.
     """
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CUNIT1='deg', CRVAL1=10.0,
@@ -48,13 +48,13 @@ def fitted(root, setup):
 
 
 def chi2_of(filename):
-    """The chi-square of a setup file at the starts of its fit."""
+    """Return the chi-square of a setup file at its start values."""
     setup = gbkfit.setup.load(str(filename))
     return setup.objective().chi2(setup.params().evaluate())
 
 
 def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
-    # Its name with a space is one word there
+    # A file name with a space must be one word for the shell
     path = pathlib.Path(root, fitted)
     named = path.rename(path.with_name('rings as barolo.yaml'))
     recipe = export_recipe(Workspace(root), 'study', named.stem)
@@ -67,7 +67,7 @@ def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
 def test_a_recipe_has_the_files_it_names(root, fitted):
     recipe = export_recipe(Workspace(root), 'study', 'disk')
     assert recipe.name == 'disk'
-    # Two files of one name, one of them named twice
+    # Two files have the same name, and one of them is used twice
     assert [(file.name, file.path) for file in recipe.files] == [
         ('data/map.fits', f'{root}/study/data/map.fits'),
         ('data/2/map.fits', f'{root}/errors/map.fits')]

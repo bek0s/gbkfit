@@ -1,4 +1,4 @@
-"""Tests of what changed between two recipes of a fit."""
+"""The changes between two recipes of a fit."""
 
 import copy
 
@@ -20,8 +20,8 @@ RECIPE = dict(
 
 def changed(change):
     """
-    The changes of the recipe that a function makes to a copy, as the
-    answer has them: the path, the owners, and the values.
+    Return the changes that a function makes to a copy of the recipe.
+    Each has a path, the owners, and the values before and after.
     """
     after = copy.deepcopy(RECIPE)
     change(after)
@@ -31,7 +31,7 @@ def changed(change):
 
 
 def option(value):
-    """The value of an option that is there."""
+    """Return an option that has a value, as it is in the changes."""
     return dict(value=value)
 
 
@@ -75,7 +75,7 @@ def test_a_piece_more_or_less_is_one_change():
 
 
 def test_an_option_that_is_null_is_as_one_that_is_absent():
-    # Of one that differs, it is told which of the two it is
+    # A change still says whether the option is null or absent
     def change(recipe):
         recipe['fitter'] |= dict(moves=None, nsteps=None)
     assert changed(change) == [
