@@ -1,8 +1,7 @@
-// The parts of a fitter that its own screen (see FitterScreen) and the
-// recipe of a fit (see RecipeTab) share: its row, with the menu of the
-// fitters of the library, by family (each with what it is), and the options
-// of a fitter of a type, a row each, by the schema of its type (see
-// OptionRows), those seldom set shown as asked.
+// The rows of a fitter, for the screen of a fitter (see FitterScreen) and for the recipe of a fit
+// (see RecipeTab): the row that chooses its type, from a menu with the fitters of the library by
+// family, and a row for each option of the type (see OptionRows). Options that are rarely set are
+// hidden at first.
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
 import {
@@ -26,9 +25,9 @@ import { useOptionsScope } from './context';
 import { OptionRows } from './OptionRow';
 import { readingOf } from './reading';
 
-// The options of a fitter as a fit (or a fitter that runs another) gives
-// it: written there, or, by its name, of the project (undefined: not read
-// yet; null: none)
+// The options of the fitter of a fit, or of the fitter inside a multistart. The fitter is given by
+// its options or by the name of a piece. Undefined until the piece is read; null if there is no
+// fitter.
 export function useFitterOptions(project: string, fitter: unknown): Options | null | undefined {
   const piece = usePiece(project, 'fitters', typeof fitter === 'string' ? fitter : null).data;
   if (isObject(fitter)) return fitter;
@@ -36,13 +35,15 @@ export function useFitterOptions(project: string, fitter: unknown): Options | nu
   return piece?.content;
 }
 
-// What a fitter takes of a free parameter besides its value, its limits
-// and its prior (see the library's FreeElement): numbers of its own (e.g.
-// the step of the differences of least squares), each with its title,
-// what it is, and the one that the fitter gives those without (null: it
-// does what 'unset' says, if it does; see the library's config_unset);
-// and whether one without a prior has one all the same, the
-// uniform one between its limits (of a sampler)
+// What a fitter uses of a free parameter besides its value, its limits and its prior (see
+// FreeElement in the library).
+//
+// `numbers` are the options that are numbers, e.g. the step of the finite differences of least
+// squares. `given` is the value that the fitter uses if the option is not set. It is null if the
+// fitter does something else, which `unset` then says (see config_unset in the library).
+//
+// `samples` says whether the fitter is a sampler. A sampler gives a parameter without a prior a
+// uniform prior between its limits.
 export interface FreeOptions {
   numbers: {
     key: string;
@@ -54,11 +55,11 @@ export interface FreeOptions {
   samples: boolean;
 }
 
-// (the options of a free parameter that every fitter takes)
+// The options of a free parameter that every fitter uses
 const COMMON = ['value', 'min', 'max', 'prior'];
 
-// What the fitter of a fit takes of a free parameter (of one that runs
-// another, e.g. a multistart, what that other takes)
+// What the fitter of a fit uses of a free parameter. For a fitter that runs another one, e.g. a
+// multistart, it is what the inner fitter uses.
 export function useFreeOptions(
   project: string,
   fitter: unknown,
@@ -88,10 +89,8 @@ export function useFreeOptions(
   };
 }
 
-// The entries of a menu of the types of fitters of the library: under the
-// title of each family (in the order of the kinds), each by its title,
-// with what it is; the current one marked. Another type keeps the options
-// of the options given that it has too (see retyped).
+// The entries of the menu of fitter types, in groups by family, each with a description. A change
+// of the type keeps the options that the new type has too (see retyped).
 function fitterTypeEntries(
   kinds: FitterKind[],
   types: TypeChoice[],
@@ -117,16 +116,16 @@ function fitterTypeEntries(
   return entries;
 }
 
-// The row of a fitter: which it is, by its name if it is one of the project, or by its type,
-// with the menu of what it can be: the others given, e.g. those of the project, then the
-// types of the library
+// The row of a fitter. It shows the name of the fitter, if this is a piece of the project, or its
+// type. The menu has the entries in `others`, e.g. the fitters of the project, and then the types
+// of the library.
 export function FitterRow({
   options,
   name = null,
   others = [],
   onChange,
 }: {
-  // null: there is no fitter
+  // Null if there is no fitter
   options: Options | null;
   name?: string | null;
   others?: MenuEntry[];
@@ -136,7 +135,8 @@ export function FitterRow({
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   const types = typesOf(defs, 'fitter');
   const type = types.find(({ value }) => value === options?.type);
-  // One of the project is not changed here: another type starts anew
+  // A fitter of the project is not changed here. If the user chooses a type, a new fitter starts
+  // without its options.
   const own = name === null ? options : null;
   const isNone = name === null && options === null;
   return (
@@ -158,9 +158,8 @@ export function FitterRow({
   );
 }
 
-// The options of the fitters seldom set (which are shown as asked; what
-// they are is the library's): what stops them, how they step and report,
-// and the numerics of their errors
+// The options that are rarely set, by their names in the library: stopping criteria, step and
+// report settings, and the numerics of the errors. They are hidden until the user asks for them.
 const SELDOM = new Set([
   'ftol',
   'xtol',
@@ -195,10 +194,9 @@ const SELDOM = new Set([
   'verbose',
 ]);
 
-// The options of a fitter of the options given, a row each, in the order
-// of the schema of its type (its type aside), and those of its errors
-// after them; those seldom set under a line that shows them; none of a
-// type the library has not
+// The rows of the options of a fitter, in the order of the schema, followed by the options of its
+// errors. The type has its own row (see FitterRow). A line shows and hides the options that are
+// rarely set. A type that the library does not have has no rows.
 export function FitterOptionRows({
   options,
   path,
@@ -211,8 +209,8 @@ export function FitterOptionRows({
   const { defs } = useOptionsScope();
   const member = memberOf(defs, 'fitter', options.type);
   if (!member) return null;
-  // Its options, and those of its groups, e.g. of its uncertainty, which is no
-  // more than a caption of a few of them
+  // The options in a group, e.g. those of the uncertainty, have their rows here too. The title of
+  // the group is only a caption over them.
   const properties = propertiesOf(member);
   const groupOf = (key: string): Schema | null => {
     const reading = readingOf(properties[key], undefined, defs);
@@ -274,9 +272,8 @@ export function FitterOptionRows({
   );
 }
 
-// The options a fitter gives, in a few words: each by its title, with its
-// value if it is a number, a word or a switch (e.g. 'Walkers 64 · Steps
-// 20000'); in the order of the schema of its type
+// The options of a fitter in a few words, e.g. 'Walkers 64 · Steps 20000', in the order of the
+// schema. Only numbers, words and switches show their values.
 export function fitterOptionsText(defs: Defs | undefined, options: Options): string {
   const member = memberOf(defs, 'fitter', options.type);
   const properties = propertiesOf(member);

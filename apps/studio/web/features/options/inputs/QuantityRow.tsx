@@ -7,8 +7,8 @@ import { OptionLine } from '../OptionLine';
 import { SPEED, SPEEDS } from '../sliders';
 import { NumberSlider } from './NumberSlider';
 
-// A quantity: its number in the box, with a slider of a velocity in a sheet that
-// has them, and its unit, a menu after the title
+// The row of a number with a unit. The menu after the title chooses the unit. A velocity also has a
+// slider, if the sheet has sliders.
 export function QuantityRow({
   option,
   reading: { units },

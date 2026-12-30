@@ -11,14 +11,14 @@ import type { Choice } from '../reading';
 import { ListItemRows, RemoveItem } from './ListItemRows';
 import { MemberForm } from './MemberForm';
 
-// A member of a family, e.g. a weight function: its type, a menu, with the
-// choices beside the types, and its options under it (see MemberForm)
+// The rows of a member of a family, e.g. a weight function: the menu of its type, which also has
+// the choices that are not types, and its options (see MemberForm)
 export const MemberRows = ({
   reading: { family, choices },
   ...rest
 }: InputProps<'member'> & HasRows) => <Member family={family} choices={choices} {...rest} />;
 
-// A list of members
+// The rows of a list of members
 export function MembersRows({
   reading: { family },
   Rows,
@@ -54,7 +54,7 @@ function Member({
   option: Option;
   value: unknown;
   onChange: (value: unknown) => void;
-  // At the end of its row, e.g. what removes it from its list
+  // Shown at the end of the row of the type, e.g. the button that removes the member from its list
   end?: ReactNode;
 }) {
   const { defs } = useOptionsScope();

@@ -4,7 +4,7 @@ import { TextInput } from '@/shared/ui/field/TextInput';
 import type { InputProps } from '../option';
 import styles from './MeasureInput.module.css';
 
-// A value, or values, and any unit, e.g. the radii of profiles
+// The input of a number or a list of numbers with any unit, e.g. the radii of profiles
 export function MeasureInput({
   option: { title },
   value,

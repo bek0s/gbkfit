@@ -9,9 +9,8 @@ import { AxesInput } from './AxesInput';
 import { NumberOption } from './NumberOption';
 import { NumbersInput } from './NumbersInput';
 
-// One of a few choices, or numbers of its own, e.g. an extent that spans the
-// galaxies: a menu while it is a choice, and the boxes of its numbers, with the
-// menu beside them, while it is not
+// The row of an option that is a choice or numbers, e.g. an extent that can be 'spans the galaxies'
+// or a length. A choice is shown as a menu. Numbers are shown in boxes, with the menu beside them.
 export function ChoiceOrNumbersRow({
   option,
   reading: { choices, numbers },
@@ -21,8 +20,8 @@ export function ChoiceOrNumbersRow({
   const { title, about, fallback, isRequired } = option;
   const isNumbers = typeof value === 'number' || Array.isArray(value);
   const isGiven = value !== undefined && value !== null;
-  // The choice that numbers were asked for in place of, before one is typed (null: they
-  // were not), until another is made
+  // The user chose 'A value of its own', but has not typed a number yet. `of` is the choice before
+  // that. The state ends if another choice is made, e.g. by an undo.
   const [asked, setAsked] = useState<{ of: unknown } | null>(null);
   const isAnother = isGiven && !isNumbers && value !== asked?.of;
   const isOwn = isNumbers || (asked !== null && !isAnother);
@@ -60,7 +59,7 @@ export function ChoiceOrNumbersRow({
         }
       />
     );
-  // The default is a choice, which no box of a number says
+  // The default is a choice, so the boxes of the numbers do not show it.
   const set = { option: { ...option, fallback: undefined }, value, onChange };
   return (
     <OptionLine

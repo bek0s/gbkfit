@@ -5,18 +5,20 @@ import { Boxes, BoxPair, LinkButton } from '@/shared/ui/field/Boxes';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import type { InputProps } from '../option';
 
-// The pairs of the sky whose x and y are linked, one value typed setting both:
-// the number and the size of pixels, a field of view; not those of coordinates,
-// e.g. a reference pixel
+// Pairs of the sky that usually have equal x and y: the number of pixels, their size, and the field
+// of view. The boxes of these pairs can be linked. Coordinates, e.g. a reference pixel, are not
+// linked.
 const LINKED = ['size', 'step', 'fov'];
 
-// A number for each of a few axes, a box each, set as it is left. One typed
-// while none is given is that of every box; one cleared takes its default, and
-// the option goes if it has none, or if all are then at theirs. While something
-// else gives the option, the first box alone says so.
-// The two of a pair can be linked: one typed then sets both. The link is not
-// saved: it is there as they are equal or not given, and goes as they come to
-// differ, e.g. copied from a dataset.
+// A box for each of a few axes. A number is set when the user leaves its box.
+//
+// If no number is given, the first one that the user types is set for all axes. A box that is
+// emptied takes its default. The option is removed if it has no default, or if all numbers are the
+// defaults. If something else provides the option, e.g. the data, only the first box says so.
+//
+// The two boxes of a pair can be linked: a number typed in one then sets both. The link is not
+// saved. It is on at first if the numbers are equal or not given, and goes off when they differ,
+// e.g. after a copy from a dataset.
 export function AxesInput({
   option: { name, title, fallback, source },
   reading: { takes, count, hasOneForAll },

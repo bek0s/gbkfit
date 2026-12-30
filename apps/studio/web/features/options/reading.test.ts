@@ -39,7 +39,7 @@ describe('an option is read', () => {
   it('as a choice, or a choice or numbers', () => {
     const choice = { enum: ['fast', 'exact'] };
     expect(kindOf(choice)).toBe('choice');
-    // One that is not among them is said in its menu
+    // The menu shows a value that is not one of the choices.
     expect(kindOf(choice, 'slow')).toBe('choice');
     expect(kindOf({ anyOf: [choice, NUMBER] }, 3)).toBe('choiceOrNumbers');
   });

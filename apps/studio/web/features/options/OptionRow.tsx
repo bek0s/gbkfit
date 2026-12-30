@@ -1,6 +1,6 @@
-// An option of a piece as a row of its sheet, of what the library's schema says
-// it is: one part of inputs/ for each kind. An option set to its default is left
-// out of the configuration.
+// The row of an option in the sheet of a piece. The schema of the library decides the kind of
+// control, and each kind has a file in inputs/. If the user sets an option to its default, the
+// option is removed from the configuration.
 import type { ReactNode } from 'react';
 import { propertiesOf, resolveRef, type Schema } from '@/entities/library/schema';
 import { isObject, withKey, type Path } from '@/shared/lib/options';
@@ -37,18 +37,22 @@ export function OptionRow({
   ...said
 }: {
   name: string;
-  // What its schema says of it
+  // The schema of the option
   node: Schema;
-  // (undefined: not given)
+  // Undefined if the option is not given
   value: unknown;
   onChange: (value: unknown) => void;
   path: Path;
-  // Its title, if not that of its schema, and what is under it
+  // title: Used in place of the title in the schema.
+  // note: Shown under the title.
   title?: string;
   note?: ReactNode;
-  // What names it among the problems, if not its title
+  // The name of the option in the list of problems; by default its title
   problemLabel?: string;
-  // Of names: what none of them means, and those there are to choose from
+  // For an option that takes names.
+  //
+  // none: What the option means without names, e.g. 'all'.
+  // known: The names to choose from.
   names?: { none: string; known?: string[] };
 }) {
   const { defs, fromData, hasSliders } = useOptionsScope();
@@ -96,8 +100,8 @@ export function OptionRow({
     case 'group': {
       const [only, ...others] = Object.keys(propertiesOf(reading.node));
       if (others.length > 0) return <GroupRows {...set} reading={reading} Rows={OptionRows} />;
-      // A group of one option is that option, by the title of the group, e.g. a UV
-      // coverage by its file
+      // A group with only one option is shown as this option, with the title of the group, e.g. a
+      // UV coverage as the row of its file.
       const own = isObject(value) ? value : {};
       return (
         <OptionRow
@@ -125,7 +129,8 @@ export function OptionRow({
   }
 }
 
-// Options of an object, a row each, those of the keys given or all of its schema
+// The rows of the options of an object, for the given keys, or for all keys of its schema except
+// the type
 export function OptionRows({ node, keys, value, onChange, path }: RowsProps) {
   const properties = propertiesOf(resolveRef(node, useOptionsScope().defs));
   return (keys ?? Object.keys(properties).filter((key) => key !== 'type'))
@@ -142,5 +147,6 @@ export function OptionRows({ node, keys, value, onChange, path }: RowsProps) {
     ));
 }
 
-// The options of a member of a family that has a sheet or a section of its own
+// The options of a member of a family, without the row of its type. For a member that has a sheet
+// or a section of its own.
 export const MemberOptions = (props: MemberProps) => <MemberForm {...props} Rows={OptionRows} />;

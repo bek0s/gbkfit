@@ -2,9 +2,11 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import type { InputProps } from '../option';
 
-// Names: typed, apart by commas or spaces, or, of those known, a menu in which
-// each is in or out. `none` is what none of them means: by default, all, but of
-// an option whose default is a list without any.
+// The input of a list of names. The user types the names, separated by commas or spaces. If the
+// possible names are known, a menu turns each on or off.
+//
+// none: What the option means without names. By default this is 'all', or 'none' if the default of
+// the option is an empty list.
 export function NamesInput({
   option: { title, about, fallback },
   value,

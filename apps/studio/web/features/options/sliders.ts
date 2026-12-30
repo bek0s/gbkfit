@@ -1,10 +1,10 @@
-// The sliders of numbers, in a sheet whose picture follows them, e.g. that of a
-// PSF.
+// The spans of the sliders of numbers. A sheet has sliders if its picture follows its values, e.g.
+// that of a PSF.
 import { rangeOfNumber, type Schema } from '@/entities/library/schema';
 import { roundBelow } from '@/shared/lib/numbers';
 
-// From min to max by step: of a logarithmic one, the step is that of the
-// logarithm of the value, so that each is the same fraction of it
+// The ends and the step of a slider. For a logarithmic slider, the step is a step of log10 of the
+// value, so each step is the same fraction of the value.
 export interface SliderSpan {
   min: number;
   max: number;
@@ -12,24 +12,24 @@ export interface SliderSpan {
   isLog?: boolean;
 }
 
-// About 2% of the value: 400 steps over the 4 decades of a width
+// A step of about 2%, which gives 400 steps over the 4 decades of a width
 const LOG_STEP = 0.01;
 
-// The widths in velocity, e.g. of an LSF, and their unit
+// The unit and the slider of widths in velocity, e.g. of an LSF
 export const SPEED = 'km/s';
 export const SPEEDS: SliderSpan = { min: 0.1, max: 1000, step: LOG_STEP, isLog: true };
 
-// The widths on the sky, from a fine seeing to the beam of a single dish (arcsec)
+// The slider of widths on the sky (arcsec), from a sharp seeing to the beam of a single dish
 const WIDTHS: SliderSpan = { min: 0.01, max: 100, step: LOG_STEP, isLog: true };
 
 const ANGLES: SliderSpan = { min: 0, max: 180, step: 1 };
 
-// The slopes of the wings of a profile, of a Moffat above 1
+// The sliders of the slope of the wings of a profile. The slope of a Moffat must be above 1.
 const SLOPES: SliderSpan = { min: 0.2, max: 8, step: 0.05 };
 const STEEP_SLOPES: SliderSpan = { min: 1.05, max: 10, step: 0.05 };
 
-// The slider of an option that is a number, by its range, its unit or its name:
-// null of one that has no ends of its own and is none of the above
+// The slider of a number, chosen by its valid range, then by its unit or its name; null if none of
+// these gives a span
 export function sliderOf(name: string, node: Schema, number: Schema): SliderSpan | null {
   const {
     min,

@@ -22,17 +22,18 @@ export interface MemberProps {
   value: Options;
   onChange: (value: Options) => void;
   path: Path;
-  // Its options that have their place elsewhere, e.g. the name of a piece
+  // The options that are shown elsewhere, e.g. the name of a piece
   apart?: string[];
-  // The titles of options whose own would not say here what they are of
+  // Titles in place of those in the schema, for options whose own title is not clear here
   titles?: Record<string, string>;
 }
 
-// The options of a member of a family, a row each: the form of its type, if it
-// has several, e.g. a Gaussian by its dispersion, by its FWHM or by the axes of
-// a beam, and its options. The options that a form requires say which it is (see
-// formsOf): of a type of several forms, those that have no value are null, so
-// that the form stays as it was chosen.
+// The rows of a member of a family: the menu of the forms of its type, if there are several, and
+// its options. A Gaussian, for example, is given by its dispersion, by its FWHM or by the axes of a
+// beam.
+//
+// The required options that are present tell which form a member has (see formsOf). A required
+// option without a value is set to null, so that the chosen form stays.
 export function MemberForm({
   family,
   value,
@@ -55,9 +56,9 @@ export function MemberForm({
   const others = forms.filter((each) => each !== form);
   const isHere = (key: string) => key !== 'type' && !apart.includes(key);
   const keys = Object.keys(properties).filter(isHere);
-  // The option that makes this form, and those that make another one, e.g. the
-  // error map of a noise, in the form of an RMS: they have a row once they are
-  // given, and until then their problems are at the one that makes this form
+  // A form is chosen by the options that it requires. An option that another form requires has no
+  // row here until it has a value, e.g. the error map of a noise in the form with an RMS. The
+  // problems of such an option are shown at the option that chooses the present form.
   const maker = keys.find((key) => !others.some((each) => key in propertiesOf(each)));
   const elsewhere = keys.filter(
     (key) =>
@@ -135,10 +136,9 @@ export function MemberForm({
 
 const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
 
-// The options of a member in another form of its type: those that the form has
-// too, but those that made the old one, e.g. the error map of a noise, which one
-// of an RMS can take too; and of those it requires, the others as the library
-// starts them, or without a value
+// Change a member to another form of its type. The options that the new form has too are kept,
+// except those that chose the old form. The noise with an RMS, for example, also accepts an error
+// map, but this must go. The other required options start as in the library, or without a value.
 function inForm(form: Schema, value: Options, old: Schema): Options {
   const made = needs(old).filter((key) => !needs(form).includes(key));
   const kept = Object.keys(propertiesOf(form)).filter((key) => key in value && !made.includes(key));

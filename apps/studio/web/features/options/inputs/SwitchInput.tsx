@@ -6,7 +6,7 @@ const STATES = [
   { isOn: true, title: 'On' },
 ];
 
-// On or off; without a default, it is off
+// The input of an option that is on or off. Without a value and a default, it is off.
 export function SwitchInput({
   option: { title, about, fallback, source },
   value,

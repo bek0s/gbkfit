@@ -2,10 +2,11 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useOptionsScope } from '../context';
 import type { InputProps } from '../option';
 
-// The names of parts of the piece or of pieces of the project that an option
-// gives, one or several: a menu of those there are, each chosen, or in or out. A
-// name given that is not among them stays in it, as missing. `none` is what none
-// of them means.
+// The menu of an option that names parts of this piece or pieces of the project. It chooses one
+// name, or turns each name on or off. A name in the configuration that does not exist stays in the
+// menu, marked as missing.
+//
+// none: What the option means without names.
 export function ReferenceMenu({
   option: { title, isRequired },
   reading: { to, takesOne, takesSeveral },

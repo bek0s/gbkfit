@@ -15,9 +15,9 @@ import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import type { InputProps } from '../option';
 import styles from './FileInput.module.css';
 
-// A file of the project, by its path in it, or the file and its array (its HDU):
-// where it comes from, the workspace or the computer, and of a file of several
-// arrays, which
+// The input of an option that is a file of the project, given by its path, or by its path and its
+// HDU. The user can take another file from the workspace or from this computer. For a file with
+// several arrays, a menu chooses the array.
 export function FileInput({ value, onChange }: Pick<InputProps<'file'>, 'value' | 'onChange'>) {
   const project = useProjectPath();
   const { file, hdu } = isObject(value) ? value : { file: value, hdu: undefined };

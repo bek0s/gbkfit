@@ -8,15 +8,16 @@ import type { Option } from '../option';
 import { OptionGroup } from '../OptionLine';
 
 export interface ListItem {
-  // As an option, titled by what it is and its number in the list, e.g. 'PSF 1'
+  // The item as an option. Its title has its number in the list, e.g. 'PSF 1'.
   option: Option;
   value: Options;
   onChange: (value: unknown) => void;
   onRemove: () => void;
 }
 
-// The items of a list of options, or the one that is alone, which the library
-// names without a number, under the title of the list; and what adds one
+// The items of an option that is a list, under its title, and the button that adds an item. The
+// configuration can also give one item without a list. The library then names it without a number,
+// and so does its row.
 export function ListItemRows({
   option,
   value,
@@ -27,7 +28,7 @@ export function ListItemRows({
   option: Option;
   value: unknown;
   onChange: (value: unknown) => void;
-  // What a new one starts as
+  // Return the options of a new item
   start: () => Options;
   children: (item: ListItem) => ReactNode;
 }) {
@@ -63,7 +64,7 @@ export function ListItemRows({
   );
 }
 
-// What removes an item, at the end of its row
+// The button at the end of the row of an item that removes the item
 export const RemoveItem = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <IconButton size="row" title="Remove it" label={`Remove ${inSentence(label)}`} onClick={onClick}>
     <RemoveSign />

@@ -8,9 +8,9 @@ import { useOptionsScope } from '../context';
 import type { InputProps } from '../option';
 import { KeptValue } from './KeptValue';
 
-// A piece of the project in place of a member of a family, e.g. the PSF that the
-// noise is correlated by: its name, which can be another, or a member here
-// instead
+// The input of an option that names a piece of the project in place of a member of a family, e.g.
+// the PSF that correlates a noise. The user can choose another piece, or give the options here
+// instead.
 export function PieceInput({
   reading: { family },
   value,

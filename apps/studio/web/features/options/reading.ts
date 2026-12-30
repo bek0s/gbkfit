@@ -1,9 +1,8 @@
-// What an option of the library's schema is, as its row shows it: read of its
-// node and of the value it has. An option can take values of several forms,
-// e.g. a number or a table; its row is of the form that its value has, or,
-// while it has none, of the simplest one. A value of no form that a row can
-// edit is kept as it is, but a text where a number goes is shown in the box of
-// the number, marked.
+// The kind of row that an option needs, read from its schema and its value.
+//
+// An option can take several forms, e.g. a number or a table. The row has the form of the present
+// value, or the simplest form if there is no value. If no row can edit the value, the value is
+// shown and kept. A text in place of a number is shown in the box of the number, and marked.
 import {
   choicesOf,
   membersOf,
@@ -19,39 +18,40 @@ export interface Choice {
   title: string;
 }
 
-// Numbers, which the nodes say the bounds of
+// Numbers. `takes` has the schemas with their bounds.
 type Numbers =
-  // One; also given in a list of one, e.g. along a slit
+  // One number. isListed: The configuration can also give it as a list with one item, e.g. along a
+  // slit.
   | { kind: 'number'; takes: Schema[]; isListed: boolean }
-  // One for each of a few axes; one for all of them, if it can be
+  // One number for each of a few axes. hasOneForAll: A single number can stand for all axes.
   | { kind: 'axes'; takes: Schema[]; count: number; hasOneForAll: boolean }
-  // Any number of them
+  // A list with any number of numbers
   | { kind: 'numbers'; takes: Schema[] };
 
 export type Reading =
   | Numbers
   | { kind: 'choice'; choices: Choice[] }
-  // One of a few choices, or numbers of its own
+  // A choice from a list, or numbers
   | { kind: 'choiceOrNumbers'; choices: Choice[]; numbers: Numbers }
   | { kind: 'switch' }
-  // A number with its unit in one text; the units it takes, by their kind
+  // A text with a number and its unit. units: The units that the option takes, by their kind.
   | { kind: 'quantity'; units: Record<string, string[]> }
-  // A number, or numbers, and any unit
+  // A number or a list of numbers, with any unit
   | { kind: 'measure' }
   | { kind: 'text' }
   | { kind: 'file' }
-  // Names, typed
+  // Names that the user types
   | { kind: 'names' }
-  // The name of a part of the piece, or of a piece of the project, or several
+  // The name of a part of this piece, or of a piece of the project. takesOne, takesSeveral: Whether
+  // the option takes a single name, and a list of names.
   | { kind: 'references'; to: string; takesOne: boolean; takesSeveral: boolean }
-  // Options of its own, or a list of such
+  // An object with options of its own, or a list of such objects
   | { kind: 'group'; node: Schema }
   | { kind: 'groups'; node: Schema }
-  // A member of a family, of a type, or one of a few choices beside them; or a
-  // list of members
+  // A member of a family, with its type and options, or one of a few choices; or a list of members
   | { kind: 'member'; family: string; choices: Choice[] }
   | { kind: 'members'; family: string }
-  // A piece of the project, by its name, in place of a member
+  // The name of a piece of the project, in place of a member of the family
   | { kind: 'piece'; family: string }
   | { kind: 'kept' };
 
@@ -78,26 +78,27 @@ export function readingOf(node: Schema, value: unknown, defs: Defs): Reading {
   const read = candidates.find((reading) =>
     isNone ? reading.kind !== 'piece' : holds(reading, value),
   );
-  // A text where a number goes, e.g. 'abc', is wrong: the box of the number says so
+  // A text in place of a number, e.g. 'abc', is an error. The box of the number shows it and marks
+  // it.
   const isPlain = !isObject(value) && !Array.isArray(value);
   const number = isPlain ? candidates.find(({ kind }) => kind === 'number') : undefined;
   return read ?? number ?? { kind: 'kept' };
 }
 
-// Whether an option must be given
+// Whether the option must be given
 export function isRequired(node: Schema): boolean {
   const forms = node.anyOf as Schema[] | undefined;
   return node.default === undefined && !forms?.some((form) => form.type === 'null');
 }
 
-// One of the forms of the values of an option, its references followed, and the
-// family it is a member of, or its items, if they are of one
+// One form of the values of an option, with its reference resolved. family: The family that the
+// value, or each item of a list, is a member of; null if there is none.
 interface Form {
   node: Schema;
   family: string | null;
 }
 
-// The forms of an option but none, choices of choices flattened
+// The forms of an option, without null. Nested choices of forms are flattened.
 function formsIn(node: Schema, defs: Defs): Form[] {
   const resolved = resolveRef(node, defs);
   if (Array.isArray(resolved.anyOf))
@@ -106,7 +107,8 @@ function formsIn(node: Schema, defs: Defs): Form[] {
   return [{ node: resolved, family: familyOf(isList(resolved) ? itemsOf(resolved) : node, defs) }];
 }
 
-// The family that a node refers to: a definition whose members are of types
+// The family that a schema refers to: a definition whose members have types. Null if it is no
+// family.
 function familyOf(node: Schema, defs: Defs): string | null {
   const name = typeof node.$ref === 'string' ? node.$ref.replace('#/$defs/', '') : null;
   return name !== null &&
@@ -126,7 +128,7 @@ const simplestFirst = (forms: Form[]) => {
   return forms.toSorted((a, b) => rank(a) - rank(b));
 };
 
-// What some forms are together (undefined: they have no row together)
+// The kind of row for several forms together; undefined if no row fits them all
 function readAs(forms: Form[], defs: Defs): Reading | undefined {
   const nodes = forms.map((form) => form.node);
   if (nodes.length === 0) return undefined;
@@ -150,7 +152,7 @@ function readAs(forms: Form[], defs: Defs): Reading | undefined {
   return nodes.length === 1 ? plainOf(nodes[0]) : undefined;
 }
 
-// Numbers, as one or a few axes take them, or as a list
+// The kind of numbers that the forms take together: one number, one for each axis, or a list
 function numbersOf(nodes: Schema[]): Numbers | undefined {
   const lists = nodes.filter((node) => isList(node) && isNumeric(itemsOf(node)));
   const single = nodes.filter(isNumeric);
@@ -165,16 +167,16 @@ function numbersOf(nodes: Schema[]): Numbers | undefined {
     : { kind: 'numbers', takes };
 }
 
-// The most numbers that have a box each
+// With more axes than this, the numbers are typed as a list
 const MOST_AXES = 4;
 
-// A number, or of several types of which one is a number, e.g. a level that can
-// be a map
+// Whether a form is a number, or can be one. The level of a noise, for example, can be a number or
+// a map.
 const isNumeric = ({ type }: Schema) =>
   type === 'number' || type === 'integer' || (Array.isArray(type) && type.includes('number'));
 
-// The options of a group of which there can be a list, and maybe one alone, e.g.
-// the exposures of a slitless spectrograph
+// The object with options that a list repeats, e.g. an exposure of a slitless spectrograph. The
+// option can also give one such object without a list.
 function groupOf(nodes: Schema[], defs: Defs): Schema | undefined {
   const list = nodes.find(isList);
   const group = list && resolveRef(itemsOf(list), defs);
@@ -194,7 +196,7 @@ function textOf(nodes: Schema[]): Reading {
     : { kind: 'text' };
 }
 
-// A form that is alone
+// The kind of row for a single form that is no choice, number or member
 function plainOf(node: Schema): Reading | undefined {
   if (node.type === 'boolean') return { kind: 'switch' };
   if (isList(node) && itemsOf(node).type === 'string') return { kind: 'names' };
@@ -204,7 +206,7 @@ function plainOf(node: Schema): Reading | undefined {
     : { kind: 'group', node };
 }
 
-// Whether a value is one that a row of a reading can show
+// Whether the row of a reading can show the value
 function holds(reading: Reading, value: unknown): boolean {
   const are = (test: (each: unknown) => boolean) => Array.isArray(value) && value.every(test);
   const isNumber = (each: unknown) => typeof each === 'number';

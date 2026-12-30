@@ -7,9 +7,9 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useOptionsScope } from './context';
 import { MemberOptions } from './OptionRow';
 
-// The options of a piece that is a member of a family, e.g. a PSF, in its sheet:
-// its type, and what that takes. Another type keeps the options that it has too,
-// and starts the others as the library does.
+// The rows of a piece that is a member of a family, e.g. a PSF: the row of its type, and the
+// options of this type. If the type changes, the options that the new type has too stay, and the
+// others start as in the library.
 export function PieceOptions({
   family,
   typeTitle,
@@ -17,7 +17,7 @@ export function PieceOptions({
   onChange,
 }: {
   family: string;
-  // Of its type, e.g. the shape of a PSF
+  // The title of the row of the type, e.g. 'Shape' for a PSF
   typeTitle: string;
   value: Options;
   onChange: (value: Options) => void;

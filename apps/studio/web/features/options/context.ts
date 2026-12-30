@@ -1,24 +1,24 @@
-// What the rows of the options of a sheet share, given once by the sheet.
+// What all rows of options in a sheet share. The sheet provides it.
 import { createContext, useContext } from 'react';
 import type { Defs } from '@/entities/library/schema';
 
 export interface OptionsScope {
-  // The library's schema
+  // The schema of the library
   defs: Defs;
-  // The pieces of the project that options can name, by their folder
+  // The names of the pieces of the project, by folder, for options that name a piece
   pieces: Record<string, string[]>;
-  // The names of the parts of the piece that its options can name, by what they
-  // name, e.g. the components of a galaxy, which a disk follows
+  // The names of the parts of the piece itself, by kind, for options that name a part, e.g. the
+  // component that a traced disk follows
   parts?: Record<string, string[]>;
-  // What a number that is not given reads as, e.g. 'auto' of the options of a
-  // galaxy, which the library then works out
+  // The text in the box of a number that is not given, e.g. 'auto' for a galaxy, where the library
+  // then works out the value
   emptyNumber?: string;
-  // The options of the piece that the data of a fit give while they are not
+  // The options that the data of a fit provide while the piece does not give them
   fromData?: string[];
-  // The units that a quantity starts in, before the first that it takes, e.g.
-  // that of the channels of an observation
+  // The units that a new quantity starts with, if the option takes one of them. By default it
+  // starts with the first unit that the option takes.
   units?: string[];
-  // Whether its numbers have sliders too, where they can (see sliderOf)
+  // Whether numbers have a slider where this makes sense (see sliderOf)
   hasSliders?: boolean;
 }
 

@@ -1,7 +1,6 @@
-// The bands of images: a band is a name and its effective wavelength, at
-// which dust of an extinction law dims the light in it. Each image of the
-// project gives its own (in what its observation traces); a component
-// that emits in some bands only names them, from those of the images.
+// The bands of images. A band has a name and an effective wavelength, which the dimming by dust
+// depends on. The observation of an image gives its band. A component that emits only in some bands
+// names them, and the names come from the images of the project.
 import { propertiesOf, resolveRef, type Schema } from '@/entities/library/schema';
 import { useProjectPath } from '@/entities/location/pageLocation';
 import { usePiecesOf } from '@/entities/piece/queries';
@@ -18,7 +17,7 @@ interface Band {
   wavelength: string;
 }
 
-// The bands of the images of a project, each name once
+// The bands of all images of a project, one for each name
 export function useProjectBands(project: string): Band[] {
   const observations = useProject(project).data?.names.observations ?? [];
   const pieceOf = usePiecesOf(project, 'observations');
@@ -37,10 +36,11 @@ export function useProjectBands(project: string): Band[] {
   return [...bands.values()];
 }
 
-// The rows of the band of what an observation traces: its name, and its
-// wavelength once it is named, that of the band of the name of another
-// image if there is one, else the one that it had by its name before. One
-// given by its name alone is of the section bands of a setup.
+// The rows of the band of an image: its name and its wavelength.
+//
+// The row of the wavelength appears once the band has a name. If another image has a band of this
+// name, its wavelength is used. A band that is given only by its name is defined in the section
+// `bands` of a setup.
 export function BandRows({
   node,
   value,

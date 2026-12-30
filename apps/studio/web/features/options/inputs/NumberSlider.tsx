@@ -1,9 +1,9 @@
 import { Slider } from '@/shared/ui/field/Slider';
 import type { SliderSpan } from '../sliders';
 
-// The slider of a number. A logarithmic one moves along the logarithm of the
-// value, and gives it to 3 significant digits. The knob is at the start while
-// there is no value, and at an end for one beyond it.
+// The slider of a number. A logarithmic slider moves along the logarithm of the value, and rounds
+// the value to 3 significant digits. The knob is at the start if there is no value, and at an end
+// if the value is outside the span.
 export function NumberSlider({
   span: { min, max, step, isLog = false },
   label,

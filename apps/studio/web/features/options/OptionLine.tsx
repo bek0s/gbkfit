@@ -1,5 +1,5 @@
-// The row of an option: its title, what it is and its unit, and the control that
-// sets it; the home of its problems.
+// The row of one option: its title, description and unit, and the control that sets it. The
+// problems of the option are shown here.
 import type { ReactNode } from 'react';
 import { Row, RowGroup, RowLabel } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -14,7 +14,7 @@ export const OptionLine = ({
   option: Option;
   unit?: ReactNode;
   control: ReactNode;
-  // What is under its row, e.g. the options of its value
+  // Shown under the row, e.g. the options of the chosen value
   children?: ReactNode;
 }) => (
   <ProblemField path={option.path} label={option.problemLabel}>
@@ -29,7 +29,7 @@ export const OptionLine = ({
   </ProblemField>
 );
 
-// One that is a group of rows, under its title
+// A group of rows under a title, for an option that holds other options
 export const OptionGroup = ({ option, children }: { option: Option; children: ReactNode }) => (
   <ProblemField path={option.path} label={option.problemLabel}>
     <RowLabel label={option.title} about={option.about} note={option.note} />

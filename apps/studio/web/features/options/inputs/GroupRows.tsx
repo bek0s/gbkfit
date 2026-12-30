@@ -4,7 +4,7 @@ import type { HasRows, InputProps } from '../option';
 import { OptionGroup, OptionLine } from '../OptionLine';
 import { ListItemRows, RemoveItem } from './ListItemRows';
 
-// Options of its own, e.g. the depth axis, a row each under its title
+// The rows of an option that is an object, e.g. a depth axis, under its title
 export const GroupRows = ({
   option,
   reading: { node },
@@ -22,7 +22,7 @@ export const GroupRows = ({
   </OptionGroup>
 );
 
-// A list of such options, e.g. the exposures of a slitless spectrograph
+// The rows of a list of such objects, e.g. the exposures of a slitless spectrograph
 export const GroupsRows = ({
   reading: { node },
   Rows,

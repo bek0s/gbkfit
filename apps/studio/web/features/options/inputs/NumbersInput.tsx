@@ -3,7 +3,7 @@ import { ListInput } from '@/shared/ui/field/ListInput';
 import { useOptionsScope } from '../context';
 import type { InputProps } from '../option';
 
-// Any number of numbers, typed as a list
+// The input of a list of numbers, which the user types in one field
 export function NumbersInput({
   option: { title, source },
   reading: { takes },

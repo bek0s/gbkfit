@@ -1,5 +1,5 @@
-// An option as its row shows it: what the library's schema says of it, and what
-// is said of it where it is shown.
+// An option as its row shows it: the facts from the schema of the library, and the texts from the
+// place where the row is.
 import type { ComponentType, ReactNode } from 'react';
 import { optionAbout, optionTitle, type Schema } from '@/entities/library/schema';
 import type { Options, Path } from '@/shared/lib/options';
@@ -7,36 +7,37 @@ import { unitText } from '@/shared/lib/units';
 import { isRequired, type Reading, type ReadingKind } from './reading';
 
 export interface Option {
-  // Its key in the configuration (an item of a list: its number), its title, and
-  // what it is
+  // name: The key in the configuration, or the number of an item in a list.
+  // title, about: The title and the description.
   name: string;
   title: string;
   about?: string;
   unit?: string;
   path: Path;
-  // What names it among the problems
+  // The name of the option in the list of problems
   problemLabel: string;
-  // Under its title, e.g. what its value makes
+  // Shown under the title, e.g. a result of the value
   note?: ReactNode;
   isRequired: boolean;
-  // What it is while it is not given, and what is done then, where 'none' would
-  // not say it
+  // fallback: The value that the library uses if the option is not given.
+  // unset: What the library does then, if 'none' would not say it.
   fallback: unknown;
   unset?: string;
-  // What gives it while it is not given, e.g. the data of a fit
+  // What provides the option while it is not given, e.g. 'From the data'
   source?: string;
 }
 
-// What the part of a row that sets a value of a reading takes
+// The props of a control that sets an option, for one kind of reading
 export interface InputProps<K extends ReadingKind> {
   option: Option;
   reading: Extract<Reading, { kind: K }>;
   value: unknown;
-  // (undefined: not given, its default)
+  // Undefined removes the option, which then has its default.
   onChange: (value: unknown) => void;
 }
 
-// The rows of the options of an object: of the keys given, or of all of its schema
+// The props of the rows of the options of an object. Without `keys`, all options of its schema have
+// a row.
 export interface RowsProps {
   node: Schema;
   keys?: string[];
@@ -45,16 +46,17 @@ export interface RowsProps {
   path: Path;
 }
 
-// What draws them, given to the part of an option that holds others
+// The component that draws the rows of options inside this option. It is passed as a prop, because
+// the two files would else import each other.
 export interface HasRows {
   Rows: ComponentType<RowsProps>;
 }
 
-// What an option that the data of a fit give reads as
+// The text of an option that the data of a fit provide
 export const FROM_DATA = 'From the data';
 
-// The kinds whose box says that the data give it, as wide as its column; of the
-// others, the line under the title does
+// The kinds of options with room for this text in their control. For the other kinds, the text is
+// under the title.
 const SAID_IN_BOX: ReadingKind[] = ['choice', 'switch', 'number', 'axes', 'numbers', 'quantity'];
 
 export function optionOf({
@@ -76,7 +78,7 @@ export function optionOf({
   title?: string;
   note?: ReactNode;
   problemLabel?: string;
-  // The options of the piece that the data give
+  // The options that the data of a fit provide
   fromData?: string[];
 }): Option {
   const forms = (node.anyOf ?? []) as Schema[];
@@ -85,8 +87,7 @@ export function optionOf({
   const unit = own('unit');
   const unset = typeof node.unset === 'string' ? node.unset : undefined;
   const source = !isGiven && fromData.includes(String(path[0])) ? FROM_DATA : undefined;
-  // The line of what is done without it keeps its room, so that the row keeps its
-  // height
+  // The line stays, but empty, once the option is given. So the height of the row does not change.
   const without = unset === undefined ? undefined : isGiven ? '\u00a0' : unset;
   return {
     name,

@@ -1,8 +1,8 @@
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import type { InputProps } from '../option';
 
-// One of a few values: a menu, in which its default says that it is one. Another value
-// shows as it is saved, marked.
+// The menu of an option with a few values. The entry of the default says that it is the default. A
+// saved value that is not in the menu is shown and marked.
 export function ChoiceInput({
   option: { title, about, fallback, isRequired, source },
   reading: { choices },
@@ -15,7 +15,7 @@ export function ChoiceInput({
   const text = isGiven
     ? (current?.title ?? String(value))
     : (source ?? byDefault?.title ?? 'By default');
-  // While none is given, the default among the choices is the one marked
+  // Without a value, the entry of the default is marked, if the default is one of the choices.
   const offersNone = !isRequired && (isGiven || source !== undefined || byDefault === undefined);
   const marked = isGiven || source ? value : fallback;
   return (

@@ -6,8 +6,8 @@ import type { InputProps } from '../option';
 import type { SliderSpan } from '../sliders';
 import { NumberSlider } from './NumberSlider';
 
-// A number, in a box that says what it is while it is not given, and its slider,
-// if it has one
+// The box of a number, with a slider if `slider` is given. An empty box says what the library uses
+// if the option is not given.
 export function NumberOption({
   option: { title, fallback, isRequired, unset, source },
   reading: { takes },
