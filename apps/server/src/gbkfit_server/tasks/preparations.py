@@ -1,7 +1,7 @@
 """
-The preparations of files of data for the projects (see
-gbkfit.tasks.prep), each in a process, one at a time: they are short,
-and do not wait for the fits, which run for hours.
+The preparations of files of data for projects (see gbkfit.tasks.prep).
+They run one at a time, each in a process of its own. They do not wait
+for the fits, which can run for hours.
 """
 
 import asyncio
@@ -61,50 +61,64 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
+
 class PreparationRequest(Model):
-    """Files of data to prepare for a project, into its folder data."""
+    """
+    A request to prepare files of data for a project. The files go into
+    the folder `data` of the project.
+    """
     request_id: str
     """
-    Made by the client: sent twice, they are prepared once. It is known
-    as long as the server runs; with another request it is refused.
+    An id that the client makes. If the same request arrives twice, the
+    files are prepared once. A different request with the same id is
+    refused. The server forgets the ids when it ends.
     """
     project: str
     task: PreparationTask
     options: Options
     """
-    Of the task (see `preparation_options` of `/library`); files in the
-    workspace.
+    The options of the task (see `preparation_options` of `/library`).
+    Paths of files are relative to the workspace.
     """
     is_preview: bool = False
-    """The files stay apart, to be looked at, until they are kept."""
+    """
+    Whether to prepare a preview: its files are not in the folder `data`
+    until the client keeps them.
+    """
 
 
 class Preparation(Model):
-    """Files of data that are prepared for a project."""
+    """A preparation of files of data for a project."""
     id: str
     order: int
-    """Raised as it changes."""
+    """A number that grows each time the preparation changes."""
     project: str
     task: PreparationTask
     options: Options
     is_preview: bool
-    """Its files wait to be kept, and go as those of newer ones end."""
+    """
+    Whether the preparation is a preview that was not kept yet. The
+    files of old previews are removed as newer previews end.
+    """
     state: Literal['queued', 'running', 'complete', 'failed', 'cancelled']
     files: tuple[PreparedFiles, ...]
-    """One for each map; none before it ends, and of a preview gone."""
+    """
+    The prepared files, one item for each map. Empty until the
+    preparation is complete, and again after a preview was removed.
+    """
     created: Time
     started: Time | None
-    """null: not yet."""
+    """null if the preparation has not started."""
     ended: Time | None
-    """null: not yet."""
+    """null if the preparation has not ended."""
     problem: str | None
-    """Why it failed; null: it did not."""
+    """Why the preparation failed; null if it did not fail."""
     log_end: str
-    """The last lines of what it wrote."""
+    """The last lines that the process wrote."""
 
 
 class PreparationChanged(Model):
-    """A preparation began, changed its state, or was kept."""
+    """A preparation is new, changed, or was kept."""
     type: Literal['preparation'] = 'preparation'
     preparation: Preparation
 
@@ -112,9 +126,20 @@ class PreparationChanged(Model):
 @dataclasses.dataclass(eq=False)
 class _Work:
     """
-    A preparation as it is known, its job, its task, and the files that
-    this wrote and that are to be kept (in its folder, by the options of
-    prep; see gbkfit.tasks.prep.PreparedFiles; None: none).
+    A preparation, with what does it.
+
+    Attributes
+    ----------
+    known : Preparation
+        The preparation as the clients were last told of it.
+    job : Job
+        The job, which waits for a turn.
+    execution : Execution
+        The task of the library.
+    written : PreparedFiles or None
+        The files of a preview that can still be kept, with paths
+        relative to the folder of the preparation. None if there are
+        none.
     """
     known: Preparation
     job: Job
@@ -123,28 +148,31 @@ class _Work:
 
     @property
     def is_going(self) -> bool:
-        """Whether it waits or runs."""
+        """Whether the preparation waits or runs."""
         return self.known.state in ('queued', 'running')
 
 
 class Preparations:
     """
-    The preparations of the server. As the server ends, those that wait
-    or run are cancelled; as the block of this ends, the previews not
-    kept are removed.
+    The preparations of the server.
+
+    When the server ends, it cancels the preparations that wait or run.
+    At the end of the block of this context manager, the previews that
+    were not kept are removed.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace.
     executor : Executor
-        What runs the tasks.
+        The executor that runs the tasks.
     events : Publisher
-        Where they are told (see PreparationChanged).
+        Where the events are published (see PreparationChanged).
     jobs : Jobs
-        What is at work in the projects.
+        The jobs of the server.
     previews : int
-        The most previews that are kept of a project.
+        How many previews of a project can exist. When a new one ends,
+        the oldest ones above this number are removed.
     """
 
     def __init__(
@@ -158,7 +186,8 @@ class Preparations:
         self._works: dict[str, _Work] = {}
         self._asked = KnownRequests[PreparationRequest, _Work](self._start)
         self._turns = asyncio.Semaphore()
-        # Held while files are kept: they are not kept twice
+        # Held while files are kept, so that two requests do not keep
+        # the same files twice
         self._keeping = asyncio.Lock()
 
     def all(self) -> tuple[Preparation, ...]:
@@ -172,29 +201,30 @@ class Preparations:
         Raises
         ------
         NotFound
-            If there is none of the id.
+            If there is no preparation with the id.
         """
         return self._work(preparation_id).known
 
     async def start(self, request: PreparationRequest) -> Preparation:
         """
-        Prepare files as soon as those asked for before are.
+        Prepare files, after the preparations that were asked for
+        before.
 
         Raises
         ------
         NotFound
             If the project does not exist.
         OtherFormat
-            If it is of an older version.
+            If the project is of an older version of the format.
         Invalid
-            If an option is not one of the task, or not valid; or if
-            another request had the id of this one.
+            If an option is not valid, or if a different request had the
+            same request_id.
         """
         work = await self._asked.work_of(request)
         return work.known
 
     async def _start(self, request: PreparationRequest) -> _Work:
-        """Make the work of a request (see start), and let it wait."""
+        """Make a preparation, and let it wait for its turn."""
         work = await asyncio.to_thread(self._make, request)
         self._works[work.known.id] = work
         self._change(work)
@@ -202,7 +232,7 @@ class Preparations:
         return work
 
     def _make(self, request: PreparationRequest) -> _Work:
-        """Make the work of a request (see start), as a job."""
+        """Make a preparation: its folder, its job and its task."""
         workspace, id_ = self._workspace, uuid.uuid4().hex[:12]
         with workspace.writing(request.project):
             project = workspace.open_project(request.project)
@@ -233,7 +263,7 @@ class Preparations:
         Raises
         ------
         NotFound
-            If there is none of the id.
+            If there is no preparation with the id.
         """
         work = self._work(preparation_id)
         work.execution.stop()
@@ -243,17 +273,19 @@ class Preparations:
 
     async def keep(self, preparation_id: str) -> Preparation:
         """
-        Keep the files of a preview in the folder data of its project
-        (see keep_prepared); it is then a preparation like the others.
+        Put the files of a preview into the folder `data` of the project
+        (see keep_prepared). The preparation is then no longer a
+        preview.
 
         Raises
         ------
         NotFound
-            If there is none of the id.
+            If there is no preparation with the id.
         InUse
-            If it waits or runs.
+            If the preparation waits or runs.
         WrongState
-            If it is not a preview whose files are there.
+            If the preparation is not a preview, or if its files were
+            removed.
         """
         work = self._work(preparation_id)
         if work.is_going:
@@ -274,7 +306,10 @@ class Preparations:
         return work.known
 
     def follow(self, change: ProjectChange) -> None:
-        """Have the preparations of a project move, or go, with it."""
+        """
+        Update the preparations of a project after a change of the
+        project: new paths if it was moved, no files if it was deleted.
+        """
         def moved(file: str) -> str:
             return change.project + file.removeprefix(str(change.moved_from))
 
@@ -291,7 +326,8 @@ class Preparations:
                 self._change(work, files=())
 
     async def __aenter__(self) -> Preparations:
-        # In the event loop: nobody is served yet
+        # This can block the event loop, because the server does not
+        # answer clients yet
         for project in self._workspace.projects():
             remove_folders_left(self._workspace.path(project))
         return self
@@ -301,13 +337,20 @@ class Preparations:
             self._remove(work)
 
     def _work(self, preparation_id: str) -> _Work:
-        """Return the preparation of an id; raise NotFound."""
+        """
+        Return the preparation of an id.
+
+        Raises
+        ------
+        NotFound
+            If there is none.
+        """
         if preparation_id not in self._works:
             raise NotFound(f"no preparation '{preparation_id}'")
         return self._works[preparation_id]
 
     async def _run(self, preparation_id: str) -> None:
-        """Do a preparation to its end, whatever happens."""
+        """Do a preparation to its end, also if the task fails."""
         work = self._work(preparation_id)
         self._change(work, state='running', started=now())
         ended = await work.execution.run()
@@ -333,9 +376,9 @@ class Preparations:
             self, work: _Work, result: gbkfit.tasks.prep.PreparedFiles
     ) -> tuple[PreparedFiles, ...]:
         """
-        Return the files that a task wrote (as it returned them): of a
-        preview, where they are to be kept, else in the folder data of
-        the project.
+        Return the files that a task wrote. Those of a preview stay in
+        the folder of the preparation. Other files are put into the
+        folder `data` of the project.
         """
         folder = self._folder(work)
         written = with_files(
@@ -351,9 +394,9 @@ class Preparations:
             self, work: _Work, written: gbkfit.tasks.prep.PreparedFiles
     ) -> tuple[PreparedFiles, ...]:
         """
-        Keep the files of the folder of a preparation, with the record
-        of how they were made, in the folder data of the project (see
-        keep_prepared), and return them there.
+        Put the files of a preparation into the folder `data` of the
+        project, with the record of how they were made (see
+        keep_prepared). Return the files as they are there.
         """
         folder = self._folder(work)
         files = with_files(
@@ -363,18 +406,19 @@ class Preparations:
             keep_prepared, self._workspace, files, str(folder.parent)))
 
     def _folder(self, work: _Work) -> Path:
-        """Return the folder that a preparation writes in."""
+        """Return the folder of a preparation."""
         return preparation_folder(
             self._workspace.path(work.known.project), work.known.id)
 
     def _remove(self, work: _Work) -> None:
-        """Remove the folder of a preparation, with its files there."""
+        """Remove the folder of a preparation, with its files."""
         remove_folder(self._folder(work))
         work.written = None
 
     def _prune_previews(self, project: str) -> None:
         """
-        Remove the files of the previews of a project but the newest.
+        Remove the files of the oldest previews of a project, if there
+        are more than allowed.
         """
         previews = [
             work for work in self._works.values()
@@ -388,15 +432,15 @@ class Preparations:
             state: Literal['complete', 'failed', 'cancelled'], **more: Any
     ) -> None:
         """
-        End a preparation in a state; only the files of a preview are
-        still to be kept.
+        Give a preparation its last state. Remove its folder, unless it
+        has a preview that can still be kept.
         """
         if work.written is None:
             self._remove(work)
         self._change(work, state=state, ended=now(), **more)
 
     def _change(self, work: _Work, **changes: Any) -> None:
-        """Change what is known of a preparation, and tell it."""
+        """Change fields of a preparation, and publish an event."""
         work.known = work.known.model_copy(
             update=changes | dict(order=self._events.count()))
         self._events.publish(PreparationChanged(preparation=work.known))
@@ -407,19 +451,19 @@ def _checked(
         options: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Return the options of a task as it takes them, each checked against
-    the annotation of its option (the task fails otherwise only where it
-    uses it): the files of data that they name (a path, or that and
-    where the data are in it, {file, hdu}; see DataFile) absolute.
+    Check the options of a task against the types of its arguments, and
+    return them with absolute paths of files. Without this check, the
+    task would fail only where it uses a wrong option.
 
     Raises
     ------
     Invalid
-        If an option is not of its type, or names a file that does not
+        If an option has a wrong type, or names a file that does not
         exist.
     """
     types = option_types(gbkfit.tasks.task_function(task))
-    # An option that the task does not take is the error of the task
+    # An option that the task does not have is passed on, because the
+    # task itself refuses it
     return {
         key: _checked_option(workspace, key, value, types[key])
         if key in types else value
@@ -428,7 +472,7 @@ def _checked(
 
 def _checked_option(
         workspace: Workspace, key: str, value: Any, type_: Any) -> Any:
-    """Return an option of an annotation (see _checked)."""
+    """Check one option against its type (see _checked)."""
     try:
         files = [
             leaf.value for leaf in config_leaves(value, type_)
@@ -450,7 +494,7 @@ def _checked_option(
 
 
 def _files_of(request: PreparationRequest) -> list[str]:
-    """Return the files that the options name."""
+    """Return the files that the options of a request name."""
     types = option_types(gbkfit.tasks.task_function(request.task))
     return [
         leaf.value for key, value in request.options.items()

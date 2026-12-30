@@ -1,7 +1,6 @@
 """
-What is at work in the projects (see Jobs): the runs and the
-preparations of data that this server does, and the runs that others
-started.
+The work that is going on in the projects (see Jobs): the runs and the
+preparations of this server, and the runs that others started.
 """
 
 import asyncio
@@ -29,7 +28,7 @@ type _Kind = Literal['run', 'preparation']
 
 
 class _AtWork(NamedTuple):
-    """What is at work: its kind and its name (see Job)."""
+    """A run or a preparation that is going on (see Job)."""
     kind: _Kind
     name: str
 
@@ -37,21 +36,21 @@ class _AtWork(NamedTuple):
 @dataclasses.dataclass(frozen=True, eq=False)
 class Job:
     """
-    A run or a preparation that this server does in its turn.
+    A run or a preparation that this server does when its turn comes.
 
     Attributes
     ----------
     kind : {'run', 'preparation'}
     name : str
-        What tells it from others of its kind, for people.
+        The name of the run for people, or the id of the preparation.
     uses : tuple of str
-        The folder that it writes in, and the files that it needs
-        (absolute).
+        The absolute paths of the folder that the job writes in and of
+        the files that it reads.
     do : Callable
-        What does it, to its end, whatever happens.
+        The function that does the job to its end. It raises no error.
     stop : Callable
-        What stops it as the server ends: it is dropped, or it ends
-        soon.
+        The function that stops the job when the server ends. A job that
+        waits is dropped; a job that has begun ends soon after.
     """
     kind: _Kind
     name: str
@@ -62,13 +61,18 @@ class Job:
 
 class Jobs:
     """
-    What is at work in the projects of a workspace. A project, a setup,
-    a run or a file of data is changed as a whole (moved, deleted or
-    migrated) only while nothing is at work there (see idle), and a job
-    of it starts only while nothing changes it (see add). As the block
-    of this ends, the jobs are stopped, and it waits for their end.
-    Another server on the same folder sees of these the runs that are
-    going, and not what waits or is prepared.
+    The jobs of the server.
+
+    A project, a setup, a run or a file of data can be moved, deleted or
+    migrated only while no job uses it (see idle). A new job is added
+    under the lock of its project, and so not during such a change (see
+    add).
+
+    At the end of the block of this context manager, all jobs are
+    stopped, and the block waits until they have ended.
+
+    Another server on the same workspace does not see the jobs of this
+    server. It sees only the runs that are running, by their files.
 
     Parameters
     ----------
@@ -78,35 +82,38 @@ class Jobs:
 
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
-        # Each with its task (None: it has not begun), from the threads
-        # that add them, and the event loop, which does the rest
+        # The asyncio task of each job; None if the job has not begun.
+        # Any thread can add a job; all the rest happens in the event
+        # loop
         self._tasks: dict[Job, asyncio.Task[None] | None] = {}
 
     async def __aenter__(self) -> Jobs:
         return self
 
     async def __aexit__(self, *_: object) -> None:
-        # Another can begin until the last request is answered
+        # Again and again, because a job can still begin until the last
+        # request is answered
         while tasks := {
                 job: task for job, task in list(self._tasks.items())
                 if task is not None}:
-            # Those that wait first: they do not get the turns of others
+            # The last job first: a job that waits must not get the turn
+            # of a job that was stopped before it
             for job in reversed(tasks):
                 await job.stop()
             await asyncio.wait(tasks.values())
 
     def add(self, job: Job) -> None:
         """
-        Add a job, which is to begin next (see begin). Any thread that
-        writes in its project adds it (see Workspace.writing): from then
-        on the project is not idle.
+        Add a job, before it begins (see begin). From then on, the
+        project is not idle. The caller must hold the lock of the
+        project (see Workspace.writing), and can be in any thread.
         """
         self._tasks[job] = None
 
     def begin(self, job: Job, turns: asyncio.Semaphore) -> None:
         """
-        Do a job that was added, once there is a turn for it: as soon as
-        those that wait for one before it have theirs.
+        Do a job that was added, as soon as the semaphore gives it a
+        turn. Turns are given in the order in which jobs begin.
         """
         async def do() -> None:
             async with turns:
@@ -119,21 +126,27 @@ class Jobs:
         task.add_done_callback(end)
 
     def drop(self, job: Job) -> None:
-        """Drop a job that waits for its turn: it is never done."""
+        """Drop a job that waits for its turn. It is never done."""
         if (task := self._tasks.pop(job, None)) is not None:
             task.cancel()
 
     @contextlib.contextmanager
     def idle(self, relative: str) -> Generator[None]:
         """
-        In the block, change a project, a setup with its runs, a run or
-        a file of data, by its path in the workspace: nothing is at work
-        there, nor starts meanwhile.
+        Make sure that no job or run uses something in the workspace,
+        and keep it so in the block.
+
+        Parameters
+        ----------
+        relative : str
+            The path of the project, setup, run or file of data that is
+            to be changed, in the workspace.
 
         Raises
         ------
         InUse
-            If something is, whoever started it: it waits or is running.
+            If a job uses it, or if a run in it is running, whoever
+            started the run.
         """
         path = self._workspace.path(relative)
         with self._workspace.locked(path) as project:
@@ -150,8 +163,9 @@ class Jobs:
 def _running_in(
         project: gbkfit.project.Project, path: str) -> set[_AtWork]:
     """
-    Return the runs that say that they are running, whoever started
-    them: of a project, of a setup (its file), or the one of a folder.
+    Return the running runs in a path of a project, whoever started
+    them. The path is that of the project, of the file of a setup, or of
+    the folder of a run.
     """
     piece = project.piece_ref(path)
     setup = piece.name if piece is not None and piece.folder == 'setups' \
@@ -163,16 +177,17 @@ def _running_in(
 
 
 def _is_running(path: str) -> bool:
-    """Return whether the run in a folder says that it is running."""
+    """Return whether the run in a folder is running, by its files."""
     try:
         return gbkfit.outputs.open(path).state == 'running'
     except ValueError:
-        # Without a manifest: it is one of the jobs, or it has ended
+        # Without a manifest, the run is not running, or it is a job of
+        # this server, which idle looks at itself
         return False
 
 
 def _message(relative: str, at_work: set[_AtWork]) -> str:
-    """Return what is at work somewhere, for people."""
+    """Return the message of InUse, which names the work going on."""
     counts = collections.Counter(kind for kind, _ in at_work)
     if counts == dict(run=1):
         [(_, name)] = at_work

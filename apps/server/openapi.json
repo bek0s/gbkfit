@@ -9490,7 +9490,7 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as it changes."
+            "description": "A number that grows each time the preparation changes."
           },
           "project": {
             "type": "string",
@@ -9505,7 +9505,7 @@
           "is_preview": {
             "type": "boolean",
             "title": "Is Preview",
-            "description": "Its files wait to be kept, and go as those of newer ones end."
+            "description": "Whether the preparation is a preview that was not kept yet. The\nfiles of old previews are removed as newer previews end."
           },
           "state": {
             "type": "string",
@@ -9524,7 +9524,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "One for each map; none before it ends, and of a preview gone."
+            "description": "The prepared files, one item for each map. Empty until the\npreparation is complete, and again after a preview was removed."
           },
           "created": {
             "$ref": "#/components/schemas/Time"
@@ -9538,7 +9538,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not yet."
+            "description": "null if the preparation has not started."
           },
           "ended": {
             "anyOf": [
@@ -9549,7 +9549,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not yet."
+            "description": "null if the preparation has not ended."
           },
           "problem": {
             "anyOf": [
@@ -9561,12 +9561,12 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it failed; null: it did not."
+            "description": "Why the preparation failed; null if it did not fail."
           },
           "log_end": {
             "type": "string",
             "title": "Log End",
-            "description": "The last lines of what it wrote."
+            "description": "The last lines that the process wrote."
           }
         },
         "type": "object",
@@ -9586,7 +9586,7 @@
           "log_end"
         ],
         "title": "Preparation",
-        "description": "Files of data that are prepared for a project."
+        "description": "A preparation of files of data for a project."
       },
       "PreparationChanged": {
         "properties": {
@@ -9606,7 +9606,7 @@
           "preparation"
         ],
         "title": "PreparationChanged",
-        "description": "A preparation began, changed its state, or was kept."
+        "description": "A preparation is new, changed, or was kept."
       },
       "PreparationRecord": {
         "properties": {
@@ -9645,7 +9645,7 @@
           "request_id": {
             "type": "string",
             "title": "Request Id",
-            "description": "Made by the client: sent twice, they are prepared once. It is known\nas long as the server runs; with another request it is refused."
+            "description": "An id that the client makes. If the same request arrives twice, the\nfiles are prepared once. A different request with the same id is\nrefused. The server forgets the ids when it ends."
           },
           "project": {
             "type": "string",
@@ -9656,12 +9656,12 @@
           },
           "options": {
             "$ref": "#/components/schemas/Options",
-            "description": "Of the task (see `preparation_options` of `/library`); files in the\nworkspace."
+            "description": "The options of the task (see `preparation_options` of `/library`).\nPaths of files are relative to the workspace."
           },
           "is_preview": {
             "type": "boolean",
             "title": "Is Preview",
-            "description": "The files stay apart, to be looked at, until they are kept.",
+            "description": "Whether to prepare a preview: its files are not in the folder `data`\nuntil the client keeps them.",
             "default": false
           }
         },
@@ -9674,7 +9674,7 @@
           "options"
         ],
         "title": "PreparationRequest",
-        "description": "Files of data to prepare for a project, into its folder data."
+        "description": "A request to prepare files of data for a project. The files go into\nthe folder `data` of the project."
       },
       "PreparationTask": {
         "type": "string",

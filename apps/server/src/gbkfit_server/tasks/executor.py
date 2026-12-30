@@ -1,7 +1,7 @@
 """
-The executors of the runs and the preparations: they start the tasks of
-the library (see gbkfit.tasks) in processes of their own, on this
-machine (LocalExecutor) or elsewhere (e.g. a cluster, later).
+The executors, which start the tasks of the library (see gbkfit.tasks)
+in processes of their own. LocalExecutor starts them on this machine.
+Another executor could start them elsewhere, e.g. on a cluster.
 """
 
 import asyncio
@@ -30,52 +30,62 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-# What a task writes before a mistake of what it was given
+# What a task writes before the message of an error of the user
 _MISTAKE = 'error: '
 
 
 class Process(Protocol):
-    """The process of a task, which an executor started."""
+    """The process of a task."""
 
     async def wait(self) -> int:
-        """Wait for it to end; return its exit status."""
+        """Wait until the process ends, and return its exit status."""
         ...
 
     def interrupt(self) -> None:
         """
-        Interrupt it as Ctrl-C does (e.g. a fit ends with its best).
+        Interrupt the process, as Ctrl-C does. A fit, for example, then
+        ends with its best solution so far.
         """
 
     def output(self) -> str:
-        """Return the end of its output (its log)."""
+        """Return the last lines that the process wrote."""
         ...
 
     def result(self) -> Any:
         """
-        Return what the task returned (as JSON, see gbkfit.tasks), once
-        it ended; None if it failed.
+        Return the result of the task once the process has ended, as
+        values of JSON (see gbkfit.tasks). Return None if the task
+        failed.
         """
 
 
 class Executor(Protocol):
-    """What starts the processes of the tasks."""
+    """An object that starts the processes of tasks."""
 
     @property
     def capacity(self) -> int:
-        """The number of tasks it runs at once."""
+        """How many tasks can run at once."""
         ...
 
     async def start(
             self, task: str, options: Mapping[str, Any], cwd: str
     ) -> Process:
-        """Start a task with its options, in a folder."""
+        """Start a task with its options, in the folder cwd."""
         ...
 
 
 class Ended(NamedTuple):
     """
-    How a task ended: why it failed (None: it did not), the last lines
-    of what it wrote, and what it returned.
+    How a task ended.
+
+    Attributes
+    ----------
+    problem : str or None
+        Why the task failed; None if it did not fail.
+    log_end : str
+        The last lines that the process wrote.
+    result
+        The result of the task (see Process.result).
     """
     problem: str | None
     log_end: str
@@ -84,24 +94,24 @@ class Ended(NamedTuple):
 
 class Execution:
     """
-    A task that an executor runs, which can be stopped at any time, also
-    before it has a process.
+    One execution of a task. It can be stopped at any time, also before
+    it has a process.
 
     Parameters
     ----------
     executor : Executor
-        What runs it.
+        The executor that starts the process.
     task : str
-        The task (see gbkfit.tasks).
+        The name of the task (see gbkfit.tasks).
     options : Mapping
-        Its options.
+        The options of the task.
     cwd : str
-        The folder it runs in.
+        The working directory of the process.
 
     Attributes
     ----------
     is_stopped : bool
-        Whether it was asked to stop.
+        Whether the execution was asked to stop.
     """
 
     def __init__(
@@ -114,15 +124,16 @@ class Execution:
 
     def stop(self) -> None:
         """
-        Interrupt it as Ctrl-C does, or as soon as it has a process;
-        once: at a second Ctrl-C a fit ends without its best so far.
+        Interrupt the process, as Ctrl-C does, or as soon as there is a
+        process. A second call does nothing: a second Ctrl-C would end a
+        fit without its best solution.
         """
         if self._process is not None and not self.is_stopped:
             self._process.interrupt()
         self.is_stopped = True
 
     async def run(self) -> Ended:
-        """Run it to its end, also if it cannot start."""
+        """Run the task to its end, and return how it ended."""
         try:
             process = await self._executor.start(*self._given)
         except OSError as e:
@@ -142,10 +153,9 @@ class Execution:
 
 def _reason_of(log: str) -> str:
     """
-    Return why a task failed, of the end of its log: what it says of
-    each mistake of what it was given (see
-    gbkfit.tasks.exit_on_user_errors), or else its last line, which is
-    that of a traceback.
+    Return why a task failed, from the end of its log: the messages of
+    all errors of the user (see gbkfit.tasks.exit_on_user_errors), or
+    else the last line, which is the error of a traceback.
     """
     lines = [line for line in log.splitlines() if line.strip()]
     mistakes = [
@@ -156,8 +166,8 @@ def _reason_of(log: str) -> str:
 
 def _killed(number: int) -> str:
     """
-    Return what is known of a process that a signal of a number ended,
-    which itself says nothing.
+    Return why a process ended that was killed by a signal, from the
+    number of the signal. Such a process writes nothing itself.
     """
     name = signal.Signals(number).name
     if name == 'SIGKILL':
@@ -167,8 +177,8 @@ def _killed(number: int) -> str:
 
 class LocalProcess:
     """
-    The process of a task on this machine (see LocalExecutor), and the
-    file it writes what the task returns to (removed as it ends).
+    The process of a task on this machine (see LocalExecutor). The task
+    writes its result to a file, which is removed when the process ends.
     """
 
     def __init__(self, process: ModuleProcess, result_file: str):
@@ -182,13 +192,13 @@ class LocalProcess:
         return status
 
     def _take_result(self) -> Any:
-        """Read what the task returned, and remove its file."""
+        """Read the result of the task, and remove the file."""
         file = Path(self._result_file)
         try:
             text = file.read_text(encoding='utf-8')
         finally:
             file.unlink()
-        # Empty if the task failed
+        # The file is empty if the task failed
         return json.loads(text) if text else None
 
     def interrupt(self) -> None:
@@ -203,14 +213,14 @@ class LocalProcess:
 
 class LocalExecutor:
     """
-    Run tasks on this machine (python -m gbkfit.tasks), a number of them
-    at once, each on the devices that its configuration names
-    (see devices).
+    An executor that runs tasks on this machine, with
+    `python -m gbkfit.tasks`. A task uses the devices that its own
+    configuration names.
 
     Parameters
     ----------
     capacity : int
-        The number of tasks at once.
+        How many tasks can run at once.
     """
 
     def __init__(self, capacity: int = 1):
@@ -223,7 +233,7 @@ class LocalExecutor:
     async def start(
             self, task: str, options: Mapping[str, Any], cwd: str
     ) -> LocalProcess:
-        # Where the task writes what it returns (see LocalProcess)
+        # The file for the result of the task (see LocalProcess)
         fd, result_file = tempfile.mkstemp(
             prefix='gbkfit-task-', suffix='.json')
         os.close(fd)
@@ -233,7 +243,7 @@ class LocalExecutor:
         except OSError:
             os.remove(result_file)
             raise
-        # Closed once the task has read all of it
+        # The end of the input tells the task that it has all options
         process.stdin.write(json.dumps(options).encode())
         process.stdin.close()
         return LocalProcess(process, result_file)
