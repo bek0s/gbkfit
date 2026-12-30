@@ -32,11 +32,6 @@ from gbkfit_server.drawing.slices import (
     GalaxySlicesRequest,
     slices_task,
 )
-from gbkfit_server.drawing.volume import (
-    GalaxyVolume,
-    GalaxyVolumeRequest,
-    volume_task,
-)
 from gbkfit_server.evaluation.setup_curves import (
     SetupCurves,
     SetupCurvesRequest,
@@ -120,16 +115,6 @@ async def render_galaxy_slices(
     seen face-on.
     """
     return await _arrays(*await server.renders.render(slices_task(body), gone))
-
-
-@router.post(
-    '/renders/galaxy-volume', response_class=ArraysResponse,
-    responses=arrays_of(GalaxyVolume))
-async def render_galaxy_volume(
-        server: ServerDep, body: GalaxyVolumeRequest, gone: GoneDep
-) -> ArraysResponse:
-    """Draw the light of a galaxy in 3D, seen face-on."""
-    return await _arrays(*await server.renders.render(volume_task(body), gone))
 
 
 @router.post(

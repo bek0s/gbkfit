@@ -1,15 +1,4 @@
 @layer screens {
-  .note {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    margin: 0;
-    padding: 20px;
-    color: var(--muted);
-    font: var(--text-body);
-    text-align: center;
-  }
   .arrows line,
   .halo line {
     stroke: var(--ink);

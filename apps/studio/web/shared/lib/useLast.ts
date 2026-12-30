@@ -9,6 +9,18 @@ export function useLast<T>(value: T | undefined): T | undefined {
   return last.current;
 }
 
+// The value that changed last, of several that stand for the same thing. If two change at once, it
+// is the later one in the list.
+export function useNewest<T>(values: (T | undefined)[]): T | undefined {
+  const before = useRef<(T | undefined)[]>([]);
+  const newest = useRef<T | undefined>(undefined);
+  values.forEach((value, i) => {
+    if (value !== undefined && value !== before.current[i]) newest.current = value;
+  });
+  before.current = values;
+  return newest.current;
+}
+
 // How long an error must last before it is shown (ms). A number that is half typed, e.g. the 4 of
 // 460, can be an error for a moment.
 const LASTING_MS = 500;

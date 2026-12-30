@@ -21,6 +21,8 @@ const NOTICED_MS = 1000;
 const QUICK_MS = 500;
 
 export type LiveQueryResult<Data> = UseQueryResult<Data> & {
+  /** Whether a newer question than the one that was asked last waits for its turn. */
+  isBehind: boolean;
   /** Whether the shown answer has been out of date for so long that the user notices. */
   isLate: boolean;
 };
@@ -77,5 +79,5 @@ export function useLiveQuery<Answer, Data, Key extends QueryKey>(
     };
   }, [asked, isFetching]);
 
-  return { ...query, isLate: isLate && (isBehind || isPending || isPlaceholderData) };
+  return { ...query, isBehind, isLate: isLate && (isBehind || isPending || isPlaceholderData) };
 }

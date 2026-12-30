@@ -43,7 +43,7 @@ export function colourAt(stops: Rgb[], fraction: number): Rgb {
 }
 
 // The colours of a ramp at even steps, as the bytes of pixels
-export function tableOf(stops: Rgb[], levels: number): Uint32Array {
+function tableOf(stops: Rgb[], levels: number): Uint32Array {
   return Uint32Array.from({ length: levels }, (_, k) => packed(colourAt(stops, k / (levels - 1))));
 }
 
@@ -74,11 +74,15 @@ export function setColourMap(change: Partial<ColourChoice>): void {
   setPreference('colour-map', { ...preference('colour-map', isChoice, UNCHOSEN), ...change });
 }
 
+// Whether a choice is the colour map of the theme as it is. A map that no longer exists stands for
+// it too.
+export const isOfTheme = ({ map, inverted }: ColourChoice): boolean =>
+  !(map in colourMaps) && !inverted;
+
 const themeStops = (tokens: Scheme, ramp: 'seq' | 'div'): Rgb[] =>
   Array.from({ length: STEPS }, (_, i) => rgb(tokens[`${ramp}${i}` as keyof Scheme]));
 
-// The colours of the chosen colour map. The colour map of the theme takes the place of a map that
-// no longer exists.
+// The colours of the chosen colour map
 export function stopsOf({ map, inverted }: ColourChoice, tokens: Scheme): Rgb[] {
   const stops = map in colourMaps ? colourMaps[map].colours.map(rgb) : themeStops(tokens, 'seq');
   return inverted ? stops.reverse() : stops;

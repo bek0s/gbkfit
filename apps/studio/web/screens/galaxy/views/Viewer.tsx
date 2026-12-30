@@ -29,6 +29,7 @@ import { shownMapOf, type ShownQuantity } from './shownMap';
 import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
 import { ViewMap } from './ViewMap';
+import { ViewNote } from './ViewNote';
 
 // About this many arrows fit across the window. An arrow is at most as long as the space between
 // two of them.
@@ -138,12 +139,11 @@ export function RenderMap({
     >
       {arrows && shown && <Arrows galaxy={shown} component={isolated} />}
       {map && !map.any && (
-        <p
-          className={styles.note}
+        <ViewNote
           title={quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'}
         >
           No {quantity} here
-        </p>
+        </ViewNote>
       )}
       {why && shown && <ViewError message={why} />}
     </ViewMap>

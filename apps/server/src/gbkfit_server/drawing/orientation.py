@@ -6,7 +6,6 @@ as on the sky, or it is turned as a whole to be face-on or edge-on.
 from typing import Any
 
 import numpy as np
-import scipy.ndimage
 
 from gbkfit.model import Galaxy, plane_frame
 from gbkfit.params import ParamValues
@@ -16,7 +15,6 @@ from gbkfit_server.workspace.subjects import GalaxyView
 __all__ = [
     'ORIENTATIONS',
     'oriented_values',
-    'turned_cube',
     'view_turn'
 ]
 
@@ -104,43 +102,3 @@ def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         tilted, np.arctan2(normal[..., 1], normal[..., 0]),
         np.arctan2(-frames[..., 0, 0], frames[..., 0, 1])))
     return posa, incl
-
-
-def turned_cube(
-        cube: np.ndarray,
-        coords: Any,
-        turn: np.ndarray | None,
-        centre: np.ndarray
-) -> np.ndarray:
-    """
-    Return a cube that is rotated about a centre, on the same grid. The
-    values are interpolated linearly, and are 0 outside the cube.
-
-    Parameters
-    ----------
-    cube : ndarray
-        The values of the voxels (z, y, x).
-    coords : Coords
-        The coordinates of the grid, with the size of the voxels and the
-        reference pixel of each axis.
-    turn : ndarray or None
-        The rotation (see view_turn). If it is None, the cube itself is
-        returned.
-    centre : ndarray
-        The centre of the rotation (x, y, z), in arcsec.
-    """
-    if turn is None:
-        return cube
-    step = np.asarray(coords.step[:3], dtype=float)
-    rpix = np.asarray(coords.rpix[:3], dtype=float)
-    shape = cube.shape[::-1]
-    # The positions of the voxels (x, y, z) relative to the centre
-    axes = [(np.arange(n) - rpix[a]) * step[a] - centre[a]
-            for a, n in enumerate(shape)]
-    x, y, z = np.meshgrid(*axes, indexing='ij')
-    turned = np.stack((x, y, z), axis=-1) @ turn
-    source = [
-        (turned[..., a] + centre[a]) / step[a] + rpix[a] for a in range(3)]
-    return scipy.ndimage.map_coordinates(
-        cube, [source[2].T, source[1].T, source[0].T], order=1,
-        mode='constant', cval=0.0, prefilter=False)

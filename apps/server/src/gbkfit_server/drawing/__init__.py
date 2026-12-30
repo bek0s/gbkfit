@@ -3,7 +3,7 @@ The drawings of a galaxy, for its editor:
 
 - its curves, which are functions of the radius (see curves)
 - its maps (see maps)
-- its light in 3d (see light_in_3d, and volume)
+- its light in 3d (see light_in_3d)
 - slices through its light (see slices)
 - any other output of the library (see extra)
 

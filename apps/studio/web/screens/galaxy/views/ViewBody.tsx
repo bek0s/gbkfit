@@ -8,6 +8,7 @@ import { entryOf, shownOf, type Content } from './content';
 import { useGalaxyViews } from './context';
 import { ExtraView } from './ExtraView';
 import { KeptView } from './KeptView';
+import { LightView } from './light3d/LightView';
 import { PaneScope } from './paneTools';
 import { Profiles } from './Profiles';
 import { PVView } from './PVView';
@@ -16,7 +17,6 @@ import { SlicesView } from './SlicesView';
 import styles from './ViewBody.module.css';
 import { FLAT } from './viewEntries';
 import { RenderMap } from './Viewer';
-import { VolumeView } from './VolumeView';
 
 export function ViewBody({ params, api }: IDockviewPanelProps<{ view: Content }>) {
   const { seenBy } = useGalaxyViews();
@@ -88,7 +88,7 @@ function Drawn({ content }: { content: Content }) {
     case 'slices':
       return <SlicesView />;
     case '3d':
-      return <VolumeView />;
+      return <LightView />;
     case 'pv':
       return <PVView axis={content.axis} />;
     case 'extra':

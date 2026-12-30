@@ -1,6 +1,7 @@
 """
 The routes that draw galaxies through ideal observations: maps, curves,
-masses, extra outputs, and the light in 3D.
+masses, and extra outputs. The light in 3D and its slices are in
+test_galaxy_light.py.
 """
 
 import copy
@@ -132,7 +133,7 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     assert np.isclose(curves['radii'][-1] * kpc, 30)
     assert max(by_name['vcirc', None, None]) > 50
     # There is no light to draw in 3D
-    for kind in ('light', 'slices', 'volume'):
+    for kind in ('light', 'slices'):
         response = rendered(client, f'galaxy-{kind}', galaxy, size=32)
         assert response.status_code == 422
         assert 'no component that emits light' in response.text
@@ -264,22 +265,6 @@ def test_the_contract_says_what_every_curve_is(client):
         line.split('`')[1] for line in table.splitlines()[2:]}
 
 
-def test_a_galaxy_is_rendered_in_3d(client):
-    # Seen face-on, the light is concentrated in the plane of the disk,
-    # along z
-    thick = dict(
-        RENDERED['components'][0], type='line_thick_disk',
-        rhtraits=dict(type='sech2', zmax=4))
-    header, arrays = read_arrays(rendered(
-        client, 'galaxy-volume', dict(components=[thick]),
-        values=dict(gas_vpt_vt=200), size=24))
-    light = arrays['light']
-    assert light.ndim == 3 and light.shape[1:] == (24, 24)
-    profile = light.sum(axis=(1, 2))
-    assert abs(int(profile.argmax()) - header['plane']) <= 1
-    assert header['depth_scale'] > 0 and header['pixel_scale'] > 0
-
-
 def test_a_dusty_galaxy_is_rendered_as_its_dust_dims_it(client):
     # Seen edge-on, the dust hides the light behind it, most of all in
     # the middle
@@ -330,8 +315,6 @@ def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
         galaxy = RENDERED | name
         header, maps = drawn(client, galaxy, **of)
         _, turned = drawn(client, galaxy, view='face-on', **of)
-        _, volume = read_arrays(rendered(
-            client, 'galaxy-volume', galaxy, **of))
         _, light = read_arrays(rendered(client, 'galaxy-light', galaxy, **of))
         _, slices = read_arrays(rendered(
             client, 'galaxy-slices', galaxy, **of))
@@ -342,7 +325,7 @@ def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
             ids=velocity['ids'], **of))
         return [
             (name, array)
-            for arrays in (maps, turned, volume, light, slices, extra)
+            for arrays in (maps, turned, light, slices, extra)
             for name, array in arrays.items()]
     plain = arrays_of({})
     named = arrays_of(dict(name='north'))
@@ -427,7 +410,7 @@ def test_a_warped_disk_keeps_its_warp_face_on_and_edge_on(client):
 
 
 def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
-    # The maps, the light in 3D, the extra outputs and the cube are the
+    # The maps, the slices, the extra outputs and the cube are the
     # same as for a galaxy at the origin
     thick = dict(
         RENDERED['components'][0], type='line_thick_disk',
@@ -442,7 +425,7 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
         views = [maps['surface_brightness'], maps['velocity']]
         velocity = next(x for x in header['extras'] if x['name'] == 'vdata')
         for view, more in (
-                ('volume', {}),
+                ('slices', {}),
                 ('extra', dict(name='vdata', ids=velocity['ids']))):
             header, arrays = read_arrays(rendered(
                 client, f'galaxy-{view}', galaxy, **of, **more))

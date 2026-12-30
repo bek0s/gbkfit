@@ -1,5 +1,5 @@
-// The library's description of a galaxy, and what the server draws of it: its maps, its curves, its
-// light in 3D and in slices, and the extra outputs of the library.
+// The library's description of a galaxy, and what the server draws of it: its maps, its curves,
+// slices of its light, and the extra outputs of the library. Its light in 3D is in lightIn3d.ts.
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame, type Header } from '@/shared/api/client';
 import type {
@@ -11,10 +11,8 @@ import type {
   GalaxyMapsRequest,
   GalaxyModel,
   GalaxySlicesRequest,
-  GalaxyVolumeRequest,
   GalaxyExtra as SentExtra,
   GalaxySlices as SentSlices,
-  GalaxyVolume as SentVolume,
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 import { useLiveQuery } from '@/shared/api/live';
@@ -60,23 +58,6 @@ export const galaxyMapOf = (
   component: string | null = null,
 ): Float32Array | undefined =>
   maps.find((map) => map.quantity === quantity && map.component === component)?.values;
-
-/**
- * The light of a galaxy seen face-on, as a cube with the axes z, y, x, where z is the axis of the
- * galaxy.
- */
-export interface GalaxyVolume extends SentVolume {
-  values: Float32Array;
-  shape: number[];
-}
-
-export const useGalaxyVolume = (asked: GalaxyVolumeRequest | null) =>
-  useLiveQuery({ ...draftQuery('/renders/galaxy-volume', asked), select: volumeOf });
-
-const volumeOf = (drawn: Frame<SentVolume>): GalaxyVolume => ({
-  ...drawn.header,
-  ...arrayIn(drawn, 'light'),
-});
 
 /** Slices through the light of a galaxy, parallel to its plane, from the plane upwards. */
 export interface GalaxySlices extends Omit<SentSlices, keyof Header | 'heights'> {

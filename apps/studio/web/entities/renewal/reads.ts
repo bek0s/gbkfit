@@ -47,7 +47,6 @@ const BY_DRAFT: Record<DraftPath, Folders> = {
   '/renders/galaxy-light': NONE,
   '/renders/galaxy-maps': NONE,
   '/renders/galaxy-slices': NONE,
-  '/renders/galaxy-volume': NONE,
   '/renders/lens': NONE,
   '/renders/lsf': NONE,
   '/renders/psf': NONE,
