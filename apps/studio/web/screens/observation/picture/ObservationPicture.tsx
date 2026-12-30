@@ -107,7 +107,6 @@ export function ObservationPicture({
     quantity,
     line,
     inRegions,
-    spectra,
   });
   const { cube, kind, isLacking } = observedMap;
   const lastMap = useLast(observedMap.map);

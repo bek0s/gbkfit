@@ -4,18 +4,13 @@ import { pixelsOf } from '@/entities/evaluation/items';
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import { useView, type Evaluated } from '@/entities/evaluation/queries';
 import { drawnKindOf } from '@/entities/observation/kinds';
-import {
-  finerFrame,
-  momentsOfRegions,
-  onPixels,
-  type InRegions,
-} from '@/entities/observation/regions';
+import { finerFrame, onPixels, type InRegions } from '@/entities/observation/regions';
 import type { EvaluatedItem, MomentName } from '@/shared/api/contract';
 import { skyFrameOf } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import type { SeenQuantity } from './quantities';
 import type { SkyMap } from './skyMap';
-import { itemOf, useValues, type Spectra } from './useObservedSpectra';
+import { itemOf, useValues } from './useObservedSpectra';
 
 const MOMENT_OF: Record<SeenQuantity, MomentName> = {
   intensity: 'moment0',
@@ -49,31 +44,31 @@ export function useObservedMap({
   quantity,
   line,
   inRegions,
-  spectra,
 }: {
   observed: Evaluated | undefined;
   isNoisy: boolean;
   quantity: SeenQuantity;
   line: string | null;
   inRegions: InRegions | null;
-  spectra: Spectra | undefined;
 }): ObservedMap {
   const hasNoise = isNoisy && observed?.items.some(({ kinds }) => kinds.includes('mock')) === true;
   const kind = hasNoise ? 'mock' : 'model';
   const drawnKind = drawnKindOf(observed?.observation_type);
   const isOfItems = drawnKind?.measures === 'moments';
   const isOfRegions = drawnKind?.at === 'regions';
-  const spectraItem = drawnKind?.measures === 'spectra' ? itemOf(observed, 'spectra') : undefined;
-  // The item that the map comes from. Only one of the three is defined.
-  const cube = drawnKind?.at === 'pixels' ? spectraItem : undefined;
-  const inSpectra = isOfRegions ? spectraItem : undefined;
+  // The spectra whose moments the map shows. The picture of a slit has no map.
+  const spectra =
+    drawnKind?.measures === 'spectra' && drawnKind.at !== 'slit'
+      ? itemOf(observed, 'spectra')
+      : undefined;
+  // The one array that the map shows, if the observation has no spectra
   const item = isOfItems
     ? itemOf(observed, MOMENT_OF[quantity])
     : drawnKind?.measures === 'brightness' && quantity === 'intensity'
       ? itemOf(observed, 'brightness')
       : undefined;
 
-  const moments = useView((cube && observed) ?? null, {
+  const moments = useView((spectra && observed) ?? null, {
     view: 'moments',
     item: 'spectra',
     kinds: [kind],
@@ -82,23 +77,19 @@ export function useObservedMap({
     line: lineShown(observed?.lines ?? [], line),
     channels: null,
   });
-  const ofCube = moments.isPlaceholderData ? undefined : moments.data?.of[kind];
+  const ofSpectra = moments.isPlaceholderData ? undefined : moments.data?.of[kind];
   const light = isOfItems ? itemOf(observed, 'moment0') : undefined;
   const itemValues = useValues(observed, item, kind);
   const lightValues = useValues(observed, light, kind);
 
   const map = useMemo((): SkyMap | undefined => {
-    const source = cube ?? item ?? inSpectra;
+    const source = spectra ?? item;
     const frame = skyFrameOf(observed?.sky ?? null);
     if (!source || !frame) return undefined;
     // The values of the map, and the light at the same pixels or regions
-    const read = (): [Float32Array | undefined, Float32Array | undefined] => {
-      if (cube) return [ofCube?.get(MOMENT_OF[quantity]), ofCube?.get('moment0')];
-      if (item) return [itemValues, lightValues];
-      const maps = spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);
-      return [maps?.[quantity], maps?.intensity];
-    };
-    const [values, brightness] = read();
+    const [values, brightness] = spectra
+      ? [ofSpectra?.get(MOMENT_OF[quantity]), ofSpectra?.get('moment0')]
+      : [itemValues, lightValues];
     if (!values) return undefined;
 
     const isLight = quantity === 'intensity';
@@ -121,30 +112,31 @@ export function useObservedMap({
     }
     if (!inRegions) return undefined;
     const [nx, ny] = inRegions.pixels;
+    // Spectra without a signal have no light
+    const inEach =
+      spectra && isLight ? shown.map((light) => (Number.isNaN(light) ? 0 : light)) : shown;
     return {
-      values: onPixels(shown, inRegions.region),
+      values: onPixels(inEach, inRegions.region),
       nx,
       ny,
       frame: finerFrame(frame, inRegions.finer),
       ...about,
     };
   }, [
-    cube,
+    spectra,
     item,
-    inSpectra,
     isOfRegions,
-    ofCube,
+    ofSpectra,
     itemValues,
     lightValues,
     quantity,
     observed,
     hasNoise,
     inRegions,
-    spectra,
   ]);
   return {
     map,
-    cube,
+    cube: drawnKind?.at === 'pixels' ? spectra : undefined,
     kind,
     isPending: moments.isFetching,
     isLacking: isOfItems && item === undefined,

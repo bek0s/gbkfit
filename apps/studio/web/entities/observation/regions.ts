@@ -50,54 +50,6 @@ export function regionLines(
   return outlineOf(region, pixels[0], one, at, finer > 1);
 }
 
-type RegionMaps = Record<'intensity' | 'velocity' | 'dispersion', Float32Array>;
-
-// The intensity, the mean velocity and the dispersion of each region, from its spectrum. `spectra`
-// has a row of regions for each channel, and `velocities` are those of the channels (km/s). With
-// `floors` only the channels above the floor of the region count.
-export function momentsOfRegions(
-  spectra: Float32Array,
-  velocities: number[],
-  floors: Float32Array | null,
-): RegionMaps {
-  const nregions = spectra.length / velocities.length;
-  const width = velocities.length > 1 ? Math.abs(velocities[1] - velocities[0]) : 1;
-  const of = () => new Float32Array(nregions).fill(NaN);
-  const maps: RegionMaps = { intensity: of(), velocity: of(), dispersion: of() };
-  for (let r = 0; r < nregions; r++) {
-    let [light, first, second] = [0, 0, 0];
-    velocities.forEach((v, c) => {
-      const value = spectra[c * nregions + r];
-      if (!Number.isFinite(value) || (floors && value < floors[r])) return;
-      light += value;
-      first += value * v;
-      second += value * v * v;
-    });
-    maps.intensity[r] = light * width;
-    if (light <= 0) continue;
-    const mean = first / light;
-    maps.velocity[r] = mean;
-    maps.dispersion[r] = Math.sqrt(Math.max(0, second / light - mean * mean));
-  }
-  return maps;
-}
-
-// The dispersion of the noise of each region, from the difference between its spectra with and
-// without noise
-export function noiseOfRegions(
-  noisy: Float32Array,
-  model: Float32Array,
-  nregions: number,
-): Float32Array {
-  const nchannels = model.length / nregions;
-  return Float32Array.from({ length: nregions }, (_, r) => {
-    let sum = 0;
-    for (let c = 0; c < nchannels; c++)
-      sum += (noisy[c * nregions + r] - model[c * nregions + r]) ** 2;
-    return Math.sqrt(sum / nchannels);
-  });
-}
-
 // The values of the regions as a map. A pixel in no region is NaN.
 export function onPixels(values: Float32Array, region: ArrayLike<number>): Float32Array {
   return Float32Array.from(region, (one) => (one < 0 ? NaN : (values[one] ?? NaN)));
