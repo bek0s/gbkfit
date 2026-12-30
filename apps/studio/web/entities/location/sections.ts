@@ -1,10 +1,7 @@
 import { SCREEN_FOLDERS, type ScreenFolder } from '@/entities/project/pieceKinds';
 
-// The sections of the Studio, as its rail shows them: the home of the
-// project; the pieces it is built of, the data side first (datasets, the
-// observations of them) and then the models (galaxies, lenses); the fits of
-// the ones to the others; and the comparisons of the fits. Each but home has
-// an overview, the screen of all its pieces.
+// The sections of the Studio, in the order of the rail. Every section except the home has an
+// overview of all its pieces.
 export const SECTIONS = {
   home: 'Home',
   data: 'Datasets',
@@ -21,7 +18,7 @@ export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 
 export const isSection = (key: string): key is SectionKey => Object.hasOwn(SECTIONS, key);
 
-/** The section of the pieces of each folder. */
+/** The section for the pieces of each folder. */
 export const SECTION_OF: Record<ScreenFolder, SectionKey> = {
   datasets: 'data',
   observations: 'observations',
@@ -35,6 +32,6 @@ export const SECTION_OF: Record<ScreenFolder, SectionKey> = {
   comparisons: 'compare',
 };
 
-/** The folders of a section: its overview lists the pieces of each, those of the first at first. */
+/** The folders of a section. The overview of the section starts with the first one. */
 export const foldersOf = (section: SectionKey): ScreenFolder[] =>
   SCREEN_FOLDERS.filter((folder) => SECTION_OF[folder] === section);

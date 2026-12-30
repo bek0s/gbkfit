@@ -65,7 +65,7 @@ test('a piece renamed is remembered by its new name, and found by its old one', 
   expect(memory.places.study).toEqual({ galaxies: BULGE, fit: { ...FIT, name: 'co2' } });
   const piece: PieceId = { folder: 'setups', name: 'co' };
   expect(pieceNow(memory, 'study', piece, ['hi', 'co2'])).toBe('co2');
-  // (of a piece of another folder, or project, it says nothing)
+  // Nothing is known about a piece of another folder or of another project
   expect(pieceNow(memory, 'study', { ...piece, folder: 'galaxies' }, ['co2'])).toBe(null);
   expect(pieceNow(memory, 'other', piece, ['co2'])).toBe(null);
 });
@@ -118,7 +118,7 @@ test('a name is followed through its renames', () => {
     { last: 'a', now: NOTHING },
   ).now;
   expect(projectNow(memory, 'a', ['c', 'd'])).toBe('c');
-  // (a new one of an old name is itself)
+  // A new project under an old name is found under this name
   expect(projectNow(memory, 'b', ['b', 'c'])).toBe('b');
   expect(projectNow(withProjectMoved(memory, 'c', 'a'), 'b', ['d'])).toBe(null);
   expect(projectNow(memory, 'd', ['c'])).toBe(null);

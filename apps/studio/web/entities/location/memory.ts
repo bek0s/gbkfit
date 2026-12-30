@@ -1,28 +1,26 @@
-// What the page remembers of the projects of the workspace: the one open,
-// the projects and the pieces of each opened last, where each section was
-// left, and what was renamed since, so that an address of an old name still
-// leads to it. Kept in the browser (see memoryStore.ts); each change here
-// gives the memory that follows from it.
+// What the page remembers about the projects: the open project, the recent projects and pieces, the
+// last screen of each section, and what was renamed, so that an address with an old name still
+// works. The browser stores it (see memoryStore.ts). The functions here take a memory and return
+// the changed one.
 import type { PieceId } from '@/entities/project/pieceKinds';
 import { sameScreen, sectionOf, type Screen } from './navigation';
 import type { SectionKey } from './sections';
 
-// Something opened, and when (ISO 8601)
+// Something that was opened, and the time (ISO 8601)
 type Opened<T> = T & { at: string };
 
-// Each old name, with the next
+// Old names, each with the name that came next
 type Names = Record<string, string>;
 
 export interface Memory {
-  // The path of the project open last (null: it was closed)
+  // The path of the project that was open last; null if the user closed it
   project: string | null;
-  // The projects, and the pieces of each, opened last, the latest first
+  // The projects, and the pieces of each project, that were opened, the latest first
   projects: Opened<{ path: string }>[];
   pieces: Record<string, Opened<{ screen: Screen }>[]>;
-  // Where each section of a project was left: its screen shown last (a piece
-  // of it, or its overview)
+  // The last screen of each section of a project. It is a piece or the overview.
   places: Record<string, Partial<Record<SectionKey, Screen>>>;
-  // The projects renamed, and the pieces of each by their folder
+  // The renamed projects, and for each project its renamed pieces by their folder
   renames: { projects: Names; pieces: Record<string, Record<string, Names>> };
 }
 
@@ -34,16 +32,15 @@ export const NOTHING: Memory = {
   renames: { projects: {}, pieces: {} },
 };
 
-// How many of what was opened last a list shows (the search has them all)
+// How many recent projects or pieces a list shows. The search shows all of them.
 export const RECENT = 5;
 
-// How many projects, and pieces of each, are remembered as opened: more than
-// are shown at first, so that others take the place of those taken off
+// How many projects, and how many pieces of each, are remembered. This is more than a list shows,
+// so that a list stays full when the user removes entries.
 const REMEMBERED = 40;
 
-// A project shown is the latest of those opened, a piece shown the latest of
-// its own, and a piece or an overview shown is where its section is left
-// (at: when)
+// The memory after a screen is shown. The project and the piece move to the front of the recent
+// ones, and the section will open at this screen again. `at` is the time.
 export function withShown(
   memory: Memory,
   { project, screen }: { project: string | null; screen: Screen },
@@ -72,24 +69,25 @@ export function withShown(
   return next;
 }
 
-// A project taken off those opened last
+// Remove a project from the recent ones
 export function withoutProject(memory: Memory, path: string): Memory {
   return { ...memory, projects: memory.projects.filter((each) => each.path !== path) };
 }
 
-// Only the projects that the workspace has are among those opened last
+// Remove the recent projects that the workspace does not have any more
 export function withProjectsOf(memory: Memory, paths: string[]): Memory {
   if (memory.projects.every(({ path }) => paths.includes(path))) return memory;
   return { ...memory, projects: memory.projects.filter(({ path }) => paths.includes(path)) };
 }
 
-// A piece of a project taken off those opened last
+// Remove a piece from the recent ones
 export function withPieceForgotten(memory: Memory, project: string, screen: Screen): Memory {
   const others = (memory.pieces[project] ?? []).filter((each) => !sameScreen(each.screen, screen));
   return { ...memory, pieces: { ...memory.pieces, [project]: others } };
 }
 
-// A project renamed (to: its new path) or deleted (null)
+// The memory after a project was renamed or deleted. `to` is the new path, or null if it was
+// deleted.
 export function withProjectMoved(memory: Memory, path: string, to: string | null): Memory {
   const moved = <T>({ [path]: own, ...others }: Record<string, T>): Record<string, T> =>
     to === null || own === undefined ? others : { ...others, [to]: own };
@@ -108,7 +106,7 @@ export function withProjectMoved(memory: Memory, path: string, to: string | null
   };
 }
 
-// A piece of a project renamed (to: its new name) or deleted (null)
+// The memory after a piece was renamed or deleted. `to` is the new name, or null if it was deleted.
 export function withPieceMoved(
   memory: Memory,
   project: string,
@@ -144,8 +142,8 @@ export function withPieceMoved(
   };
 }
 
-// A screen once a piece is renamed, with the run it shows (null: it was the
-// screen of the piece, which is deleted)
+// The screen after a piece was renamed or deleted. A renamed piece keeps its screen, with the shown
+// run. The result is null if the screen showed the deleted piece.
 export function screenMoved(
   screen: Screen,
   { folder, name }: PieceId,
@@ -155,13 +153,13 @@ export function screenMoved(
   return to === null ? null : { ...screen, name: to };
 }
 
-// The path that a project no longer among those of the workspace has now, if
-// it was renamed (null: it was not, or is gone)
+// The present path of a project that the workspace does not have under its old path. null if it was
+// not renamed, or if it is gone.
 export function projectNow(memory: Memory, path: string, paths: string[]): string | null {
   return nameNow(path, memory.renames.projects, paths);
 }
 
-// The same of the name of a piece, among those of its folder
+// The present name of a piece, in the same way
 export function pieceNow(
   memory: Memory,
   project: string,
@@ -171,7 +169,7 @@ export function pieceNow(
   return nameNow(name, memory.renames.pieces[project]?.[folder] ?? {}, names);
 }
 
-// (one name can be renamed to another and back)
+// A name can be changed and changed back, so the chain of names can be a loop
 function nameNow(name: string, renames: Names, names: string[]): string | null {
   const seen = new Set<string>();
   let now: string | undefined = name;

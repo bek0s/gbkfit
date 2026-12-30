@@ -1,20 +1,19 @@
-// The screens of the stage, and their addresses, of the project they are
-// of and of the screen (#project/<project>/ and then home,
-// piece/<folder>/<name>, new-dataset or section/<key>; of a fit
-// that shows a run, .../run/<number>), so that the browser's back,
-// forward, reload and bookmarks keep both.
+// The screens and their addresses. An address holds the project and the screen, so that the
+// browser's back button, reload and bookmarks work. It starts with #project/<project>/, followed by
+// home, new-dataset, section/<key> or block/<folder>/<name>. A fit that shows a run ends with
+// /run/<number>.
 import { hasScreen, type ScreenFolder } from '@/entities/project/pieceKinds';
 import { foldersOf, isSection, SECTION_OF, type SectionKey } from './sections';
 
 export type Screen =
   | { kind: 'home' }
-  // The overview of a section: of all the pieces of a folder of it (none:
-  // of its first)
+  // The overview of a section, with all pieces of one of its folders. Without a folder it is the
+  // first one.
   | { kind: 'section'; key: SectionKey; folder?: ScreenFolder }
-  // A piece; of a fit, with the run it shows, by its number (none: the
-  // next one)
+  // A piece. A fit can also have the number of the shown run. Without a number the fit shows the
+  // next run.
   | { kind: 'piece'; folder: ScreenFolder; name: string; run?: number }
-  // A dataset being added
+  // A dataset that is being added
   | { kind: 'new-dataset' };
 
 // The overview that lists the pieces of a folder
@@ -23,7 +22,7 @@ export function overviewOf(folder: ScreenFolder): Screen {
   return foldersOf(key)[0] === folder ? { kind: 'section', key } : { kind: 'section', key, folder };
 }
 
-// The section of a screen
+// The section that a screen belongs to
 export function sectionOf(screen: Screen): SectionKey {
   switch (screen.kind) {
     case 'home':
@@ -37,7 +36,7 @@ export function sectionOf(screen: Screen): SectionKey {
   }
 }
 
-// The address of a screen of a project (null: with none open)
+// The address of a screen; the project is null if none is open
 export function address(project: string | null, screen: Screen): string {
   return `#${project === null ? '' : `project/${encodeURIComponent(project)}/`}${screenAddress(screen)}`;
 }
@@ -50,8 +49,8 @@ function screenAddress(screen: Screen): string {
   return screen.kind;
 }
 
-// The project and the screen of an address; no project (null) of one that
-// does not say it, and the home of one that is not of a screen
+// The project and the screen of an address. The project is null if the address has none. An address
+// that is not valid leads to the home screen.
 export function parseAddress(hash: string): { project: string | null; screen: Screen } {
   const parts = hash.replace(/^#/, '').split('/');
   if (parts[0] === 'project' && parts.length > 1)
@@ -75,7 +74,7 @@ function parseScreen([kind, ...rest]: string[]): Screen {
   return { kind: 'home' };
 }
 
-// Whether two screens are one, whatever the run they show
+// Whether two screens are the same, apart from the shown run
 export function sameScreen(a: Screen, b: Screen): boolean {
   const whole = (screen: Screen) =>
     screenAddress(screen.kind === 'piece' ? { ...screen, run: undefined } : screen);

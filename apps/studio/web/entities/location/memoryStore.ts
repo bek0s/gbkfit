@@ -1,6 +1,5 @@
-// What the page remembers of the projects (see memory.ts), as the parts of
-// the page share it, and as this browser keeps it: of the workspace that the
-// server serves, each part under a key of its own.
+// The memory of the page about the projects (see memory.ts), shared by all parts of the page and
+// stored in the browser. Each part of it has its own key, for the workspace that the server serves.
 import { ofWorkspace } from '@/shared/api/workspace';
 import { recall, remember } from '@/shared/lib/remember';
 import { createStore, useStore } from '@/shared/lib/store';
@@ -17,7 +16,7 @@ const PARTS = Object.keys(KEYS) as (keyof Memory)[];
 
 const memory = createStore(NOTHING);
 
-// Read it, once the workspace is known (see api/workspace.ts)
+// Read the memory from the browser. The workspace must be known (see api/workspace.ts).
 export function recallMemory(): void {
   const parts = PARTS.map((part) => [part, recall(ofWorkspace(KEYS[part]), NOTHING[part])]);
   memory.set(Object.fromEntries(parts) as Memory);
