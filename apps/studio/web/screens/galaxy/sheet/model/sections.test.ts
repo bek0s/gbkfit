@@ -45,11 +45,12 @@ const types = {
   spheroid: typeOf('orbit_spheroid', ['profile', 'kinematics']),
 } as unknown as ComponentTypes;
 
-const paramsOf = (...names: string[]) => names.map((name) => ({ name, owner: PATH }) as Param);
+const paramsOf = (component: string, ...keys: string[]) =>
+  keys.map((key) => ({ name: `${component}_${key}`, key, owner: PATH }) as Param);
 const optionsIn = (parts: { option: string }[]) => parts.map(({ option }) => option);
 
 test('the rings of a disk go with their options, its frame with those of its centre', () => {
-  const params = paramsOf('disk_xpos', 'disk_incl', 'disk_flux');
+  const params = paramsOf('disk', 'xpos', 'incl', 'flux');
   const { geometry, traits, light, physics } = sectionsOf({ type: 'disk' }, PATH, {
     defs,
     types,
@@ -74,7 +75,7 @@ test('without a frame, the options of its centre go with the rings', () => {
 });
 
 test('the nodes of a spheroid are a setting, and its other parameters of its motion', () => {
-  const params = paramsOf('bulge_xpos', 'bulge_beta');
+  const params = paramsOf('bulge', 'xpos', 'beta');
   const { geometry, light, physics } = sectionsOf({ type: 'spheroid' }, PATH, {
     defs,
     types,

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { LensParameter } from '@/shared/api/contract';
+import type { Param } from '@/entities/parameter/param';
 import {
   withPiece,
   withPieceAdded,
@@ -10,7 +10,7 @@ import {
 import { paramsByPiece } from './params';
 
 const param = (name: string, key: string, owner: number) =>
-  ({ name, key, owner: ['pieces', owner], default: null }) as unknown as LensParameter;
+  ({ name, key, owner: ['pieces', owner], default: null }) as unknown as Param;
 
 const lens = {
   options: { redshift: 0.5, pieces: [{ type: 'sie' }, { type: 'shear', name: 'outer' }] },

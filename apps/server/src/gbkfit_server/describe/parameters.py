@@ -29,6 +29,13 @@ class ValidRange(Model):
 class Parameter(Model):
     """A parameter of a galaxy, a lens or a setup."""
     name: str
+    key: str
+    """
+    The name of the parameter within the part that makes it: 'vsys' for
+    `disk_vsys` of the component `disk`, 'log_m' for `mass_halo_log_m`
+    of the part `halo` of the mass, 'theta_e' for `main_theta_e` of the
+    piece `main` of a lens.
+    """
     title: str | None
     description: str | None
     size: int
@@ -44,16 +51,28 @@ class Parameter(Model):
 
 
 def parameter_of(
-        name: str, description: ParamDesc, owner: Sequence[str | int]
+        name: str, key: str, description: ParamDesc,
+        owner: Sequence[str | int]
 ) -> Parameter:
     """
-    Return a parameter by its name, of its description by the library
-    and the option that makes it.
+    Return a parameter as the server describes it.
+
+    Parameters
+    ----------
+    name : str
+        The name of the parameter.
+    key : str
+        The name of the parameter within the part that makes it.
+    description : ParamDesc
+        The description of the parameter by the library.
+    owner : Sequence
+        The option that makes the parameter.
     """
     valid, unit = description.valid_range(), description.unit()
     return Parameter(
-        name=name, title=description.title(), description=description.desc(),
-        size=description.size(), default=description.default(),
+        name=name, key=key, title=description.title(),
+        description=description.desc(), size=description.size(),
+        default=description.default(),
         unit=None if unit is None else format_unit(unit),
         valid_range=ValidRange(
             min=valid.min if math.isfinite(valid.min) else None,

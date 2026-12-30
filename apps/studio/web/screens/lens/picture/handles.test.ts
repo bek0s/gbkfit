@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import type { LensParameter } from '@/shared/api/contract';
+import type { Param } from '@/entities/parameter/param';
 import { dotOf, handlesOf } from './handles';
 
 const valued = (piece: string, values: Record<string, number | undefined>) =>
   Object.entries(values).map(([key, value]) => ({
-    param: { key, name: `${piece}_${key}` } as LensParameter,
+    param: { key, name: `${piece}_${key}` } as Param,
     value,
   }));
 

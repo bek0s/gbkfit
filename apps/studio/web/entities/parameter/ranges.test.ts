@@ -19,6 +19,9 @@ test('the ranges of sliders stay within the valid ranges', () => {
   expect([posa.min, posa.max]).toEqual([0, 360]);
   const logm = sliderReach(param('mass_halo_log_m', [], 1, { default: 12 }), 20);
   expect([logm.min, logm.max]).toEqual([9, 15]);
+  // A systemic velocity is of either sign
+  const vsys = sliderReach(param('disk_vsys', [], 1, { key: 'vsys', unit: KMS }), 20);
+  expect([vsys.min, vsys.max]).toEqual([-500, 500]);
   // An end the range leaves out, a step in
   const positive = { ...whole, min: 0, is_min_exclusive: true };
   const s = sliderReach(param('s', [], 1, { valid_range: positive, default: 5 }), 20);

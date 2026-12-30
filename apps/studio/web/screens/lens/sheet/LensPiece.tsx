@@ -9,11 +9,11 @@ import {
   typeOf,
   type Defs,
 } from '@/entities/library/schema';
+import type { Param } from '@/entities/parameter/param';
 import { propertyText } from '@/entities/parameter/text';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
 import { SettingRow } from '@/features/parameters/SettingRow';
-import type { LensParameter } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 import { withKey, type Options } from '@/shared/lib/options';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
@@ -54,8 +54,8 @@ export function LensPiece({
   // The library's schema; undefined: not read yet
   defs: Defs | undefined;
   // Its parameters, those of all the pieces, and the properties of these
-  own: LensParameter[];
-  params: LensParameter[];
+  own: Param[];
+  params: Param[];
   properties: Options;
   // How far the picture reaches from the origin (arcsec)
   field: number;
@@ -63,7 +63,7 @@ export function LensPiece({
   lensSource: unknown;
   view: PiecesView;
   onChange: (piece: Options) => void;
-  onSet: (param: LensParameter, property: unknown) => void;
+  onSet: (param: Param, property: unknown) => void;
   onRename: (name: string) => void;
   onDuplicate: () => void;
   onRemove: () => void;
@@ -222,6 +222,6 @@ function typeText(defs: Defs | undefined, piece: Options): string {
   return `${type}, ${typeof piece.galaxy === 'string' ? piece.galaxy : 'none chosen'}`;
 }
 
-const titleOfParam = ({ title, key }: LensParameter) => title ?? key;
+const titleOfParam = ({ title, key }: Param) => title ?? key;
 
 const redshiftText = (redshift: number) => significant(redshift, 6);

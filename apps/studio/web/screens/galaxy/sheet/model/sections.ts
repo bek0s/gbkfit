@@ -52,9 +52,6 @@ export interface Sections {
   };
 }
 
-// Whether a parameter is of a key of its component, e.g. 'disk_posa' of 'posa'
-export const isOfKey = ({ name }: Param, key: string) => name === key || name.endsWith(`_${key}`);
-
 export function sectionsOf(
   component: Options,
   path: Path,
@@ -73,7 +70,7 @@ export function sectionsOf(
   // Its own parameters, but those of its frame, are of its motion, or of its light,
   // e.g. the flux of a point
   const own = ownedBy(params, path, true);
-  const frame = own.filter((param) => FRAME_PARAMS.some((key) => isOfKey(param, key)));
+  const frame = own.filter(({ key }) => FRAME_PARAMS.includes(key));
   const others = own.filter((param) => !frame.includes(param));
   // Of a shape with options of motion, e.g. a spheroid of orbits, they are of that
   const isMoved = pick(MOTION_OPTIONS).length > 0;

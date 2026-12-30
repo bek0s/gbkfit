@@ -7,6 +7,7 @@ export const whole = { min: null, max: null, is_min_exclusive: false, is_max_exc
 
 export const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
   name,
+  key: name,
   title: null,
   description: null,
   size,

@@ -7,10 +7,10 @@ import {
 } from '@/entities/lens/edits';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { typesOf } from '@/entities/library/schema';
+import type { Param } from '@/entities/parameter/param';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
 import { PartsBlock } from '@/features/parts/PartsBlock';
-import type { LensParameter } from '@/shared/api/contract';
 import { pieceColour } from '@/shared/design/palette';
 import { freeName } from '@/shared/lib/freeName';
 import { withKey, type Options } from '@/shared/lib/options';
@@ -36,9 +36,9 @@ export function PiecesBlock({
   options: Options;
   properties: Options;
   // The parameters of each piece, by its name
-  byPiece: Map<string, LensParameter[]>;
+  byPiece: Map<string, Param[]>;
   // Those of all the pieces
-  params: LensParameter[];
+  params: Param[];
   view: PiecesView;
   // How far the picture reaches from the origin (arcsec)
   field: number;

@@ -1,14 +1,18 @@
-"""What makes each parameter of a setup."""
+"""The part that makes a parameter, and the name it has there."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
+from gbkfit.lensing import Lens
+from gbkfit.model import Galaxy
 from gbkfit.observation import ObservationGroup
 from gbkfit_server.model import OptionPath
 
 
 __all__ = [
     'ParameterOwner',
+    'galaxy_parameter_keys',
+    'lens_parameter_keys',
     'parameter_owners'
 ]
 
@@ -25,9 +29,43 @@ class ParameterOwner(NamedTuple):
     option : OptionPath
         The option of the setup that makes it (e.g. ('galaxies', 0,
         'components', 1)); () if it is of none.
+    key : str
+        The name of the parameter within this option (see Parameter).
     """
     item: str
     option: OptionPath
+    key: str
+
+
+def galaxy_parameter_keys(galaxy: Galaxy) -> dict[str, str]:
+    """
+    Return the key of each parameter of a galaxy, by the name of the
+    parameter (see Parameter). It includes the parameters that place the
+    mass on the sky (see Galaxy.sky_pdescs). The key of a parameter of
+    no component and no part of the mass is its whole name.
+    """
+    names = galaxy.pdescs() | galaxy.sky_pdescs()
+    mass = galaxy.mass_model()
+    parts = (
+        *map(galaxy.component_param_names, range(len(galaxy.components()))),
+        *(() if mass is None else mass.mappings()))
+    return {name: name for name in names} | _keys_of(parts)
+
+
+def lens_parameter_keys(lens: Lens) -> dict[str, str]:
+    """
+    Return the key of each parameter of a lens, by the name of the
+    parameter (see Parameter).
+    """
+    return _keys_of(lens.mappings())
+
+
+def _keys_of(parts: Iterable[Mapping[str, str]]) -> dict[str, str]:
+    """
+    Return the key of each parameter of several parts, by the name of
+    the parameter, from the names of each part by their keys.
+    """
+    return {name: key for part in parts for key, name in part.items()}
 
 
 def parameter_owners(
@@ -38,22 +76,54 @@ def parameter_owners(
     of its galaxies, lenses and observations.
     """
     owners = {}
-    for section, makers, mappings in (
-            ('galaxies', group.galaxies(), group.mappings()),
-            ('lenses', group.lenses(), group.lens_mappings())):
-        for index, (maker, mapping) in enumerate(
-                zip(makers, mappings, strict=True)):
-            own = maker.param_owners()
-            for name, parameter in mapping.items():
-                owners[parameter] = ParameterOwner(
-                    maker.name() or '', (section, index, *own.get(name, ())))
+    for index, (galaxy, mapping) in enumerate(
+            zip(group.galaxies(), group.mappings(), strict=True)):
+        owners |= _owners_in(
+            ('galaxies', index), galaxy, galaxy_parameter_keys(galaxy),
+            mapping)
+    for index, (lens, mapping) in enumerate(
+            zip(group.lenses(), group.lens_mappings(), strict=True)):
+        owners |= _owners_in(
+            ('lenses', index), lens, lens_parameter_keys(lens), mapping)
     # The rest is of the observations, whose names it begins with, the
     # longest that fits
     observations = sorted(
         filter(None, (each.name() for each in group.observations())),
         key=len, reverse=True)
+    for name in names:
+        if name in owners:
+            continue
+        observation = next(
+            (each for each in observations if name.startswith(f'{each}_')),
+            '')
+        owners[name] = ParameterOwner(
+            observation, (), name.removeprefix(f'{observation}_'))
+    return {name: owners[name] for name in names}
+
+
+def _owners_in(
+        item: OptionPath, maker: Galaxy | Lens, keys: Mapping[str, str],
+        mapping: Mapping[str, str]
+) -> dict[str, ParameterOwner]:
+    """
+    Return what makes each parameter of one galaxy or lens of a setup,
+    by the name of the parameter in the setup.
+
+    Parameters
+    ----------
+    item : OptionPath
+        The path of the galaxy or of the lens in the setup.
+    maker : Galaxy or Lens
+        The galaxy or the lens.
+    keys : Mapping
+        The keys of its parameters, by their names in the galaxy or the
+        lens.
+    mapping : Mapping
+        The names of its parameters in the setup, by their names in the
+        galaxy or the lens.
+    """
+    options = maker.param_owners()
     return {
-        name: owners.get(name) or ParameterOwner(
-            next((observation for observation in observations
-                  if name.startswith(f'{observation}_')), ''), ())
-        for name in names}
+        parameter: ParameterOwner(
+            maker.name() or '', (*item, *options.get(name, ())), keys[name])
+        for name, parameter in mapping.items()}

@@ -17,7 +17,6 @@ import { inSentence, significant, singularOf } from '@/shared/lib/format';
 import { asList, isObject, type Options } from '@/shared/lib/options';
 import { lengthText } from '@/shared/lib/sky';
 import type { GalaxySheetScope } from '../context';
-import { isOfKey } from './sections';
 
 // What says that nothing of an item is set
 export const BY_DEFAULT = 'by default';
@@ -119,7 +118,7 @@ export function optionsWords(defs: Defs, family: string, value: Options, keys: s
 // point, where it is
 export function frameWords(galaxy: GalaxySheetScope, params: Param[]): string {
   const words = (key: string, text: (value: string) => string) => {
-    const param = params.find((each) => isOfKey(each, key));
+    const param = params.find((each) => each.key === key);
     const value = param && knownText(param, galaxy);
     return value ? [text(value)] : [];
   };

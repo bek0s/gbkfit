@@ -1,8 +1,7 @@
 // The edits of the pieces of a lens, with the properties of their parameters, which are
 // named after them. The library gives the parameters of a piece.
-import { keyName } from '@/entities/parameter/param';
+import { keyName, type Param } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
-import type { LensParameter } from '@/shared/api/contract';
 import { freeName } from '@/shared/lib/freeName';
 import type { Options } from '@/shared/lib/options';
 import { paramName } from './params';
@@ -36,7 +35,7 @@ export function withPieceRenamed(
   { options, properties }: ValuedLens,
   from: string,
   to: string,
-  params: LensParameter[],
+  params: Param[],
 ): ValuedLens {
   const names = new Map(params.map(({ name, key }) => [name, paramName(to, key)]));
   const renamed = (name: string) => names.get(name) ?? name;
@@ -59,7 +58,7 @@ export function withPieceCopied(
   { options, properties }: ValuedLens,
   name: string,
   copy: string,
-  params: LensParameter[],
+  params: Param[],
 ): ValuedLens {
   const given = params.filter((param) => properties[param.name] !== undefined);
   return {
@@ -81,7 +80,7 @@ export function withPieceCopied(
 export function withoutPiece(
   { options, properties }: ValuedLens,
   name: string,
-  params: LensParameter[],
+  params: Param[],
 ): ValuedLens {
   const gone = new Set(params.map((param) => param.name));
   return {

@@ -182,9 +182,10 @@ def _parameters(
         keys = [
             key for key in properties
             if key.split('[', 1)[0].strip() == name]
-        item, option = owners[name]
+        owner = owners[name]
         parameters.append(SetupParameter(
-            **dict(parameter_of(name, desc, option)), item=item,
+            **dict(parameter_of(name, owner.key, desc, owner.option)),
+            item=owner.item,
             properties={key: properties[key] for key in keys},
             layer=next(
                 (sources[key] for key in keys if key in sources), None),

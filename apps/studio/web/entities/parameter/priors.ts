@@ -5,9 +5,9 @@ import type { Param } from './param';
 // is never negative, and no angle
 export function priorFits(
   type: string,
-  param: Pick<Param, 'title' | 'unit' | 'valid_range'>,
+  param: Pick<Param, 'key' | 'unit' | 'valid_range'>,
 ): boolean {
-  if (type === 'sine') return param.title === 'Inclination';
+  if (type === 'sine') return param.key === 'incl';
   if (['log_uniform', 'half_gauss', 'half_cauchy'].includes(type))
     return param.unit !== 'deg' && (param.valid_range.min ?? -1) >= 0;
   return true;

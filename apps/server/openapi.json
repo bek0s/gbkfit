@@ -7221,7 +7221,7 @@
           },
           "parameters": {
             "items": {
-              "$ref": "#/components/schemas/LensParameter"
+              "$ref": "#/components/schemas/Parameter"
             },
             "type": "array",
             "title": "Parameters",
@@ -7235,95 +7235,6 @@
         ],
         "title": "LensDescription",
         "description": "What the library says of a lens."
-      },
-      "LensParameter": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size",
-            "description": "Its number of elements."
-          },
-          "default": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default",
-            "description": "Of each element; null: none."
-          },
-          "unit": {
-            "$ref": "#/components/schemas/Unit"
-          },
-          "valid_range": {
-            "$ref": "#/components/schemas/ValidRange"
-          },
-          "period": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period",
-            "description": "null: its values do not repeat."
-          },
-          "owner": {
-            "$ref": "#/components/schemas/OptionPath",
-            "description": "The option that makes it."
-          },
-          "key": {
-            "type": "string",
-            "title": "Key",
-            "description": "Its name in its piece (e.g. theta_e of main_theta_e)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "title",
-          "description",
-          "size",
-          "default",
-          "unit",
-          "valid_range",
-          "period",
-          "owner",
-          "key"
-        ],
-        "title": "LensParameter",
-        "description": "A parameter of a lens; its owner is its piece."
       },
       "LensRequest": {
         "properties": {
@@ -8772,6 +8683,11 @@
             "type": "string",
             "title": "Name"
           },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The name of the parameter within the part that makes it: 'vsys' for\n`disk_vsys` of the component `disk`, 'log_m' for `mass_halo_log_m`\nof the part `halo` of the mass, 'theta_e' for `main_theta_e` of the\npiece `main` of a lens."
+          },
           "title": {
             "anyOf": [
               {
@@ -8837,6 +8753,7 @@
         "type": "object",
         "required": [
           "name",
+          "key",
           "title",
           "description",
           "size",
@@ -11821,6 +11738,11 @@
             "type": "string",
             "title": "Name"
           },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The name of the parameter within the part that makes it: 'vsys' for\n`disk_vsys` of the component `disk`, 'log_m' for `mass_halo_log_m`\nof the part `halo` of the mass, 'theta_e' for `main_theta_e` of the\npiece `main` of a lens."
+          },
           "title": {
             "anyOf": [
               {
@@ -11930,6 +11852,7 @@
         "type": "object",
         "required": [
           "name",
+          "key",
           "title",
           "description",
           "size",

@@ -1,4 +1,4 @@
-import type { LensParameter } from '@/shared/api/contract';
+import type { Param } from '@/entities/parameter/param';
 
 const KEYS = ['xpos', 'ypos', 'posa', 'q', 'theta_e', 'gamma'] as const;
 export type HandleKey = (typeof KEYS)[number];
@@ -14,7 +14,7 @@ export interface Handles {
 }
 
 interface Valued {
-  param: LensParameter;
+  param: Param;
   // undefined: not known
   value: number | undefined;
 }

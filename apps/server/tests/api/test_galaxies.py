@@ -90,6 +90,11 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
     owners = {p['name']: p['owner'] for p in info['parameters']}
     assert owners['gas_vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert owners['mass_halo_c'] == ['mass', 0]
+    # Each with its name within the component or the part of the mass
+    keys = {p['name']: p['key'] for p in info['parameters']}
+    assert keys['gas_vpt_vt'] == 'vpt_vt'
+    assert keys['mass_halo_c'] == 'c'
+    assert keys['distance'] == 'distance'
     assert 'distance' in owners
     assert not any(name.startswith('stars_') for name in owners)
 

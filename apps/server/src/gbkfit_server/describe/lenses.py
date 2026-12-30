@@ -9,26 +9,20 @@ from gbkfit_server.workspace.drafts import Draft
 from gbkfit_server.workspace.named_pieces import draft_options
 from gbkfit_server.workspace.workspace import Workspace
 
+from .owners import lens_parameter_keys
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
 
 
 __all__ = [
     'LensDescription',
-    'LensParameter',
     'describe_lens'
 ]
 
 
-class LensParameter(Parameter):
-    """A parameter of a lens; its owner is its piece."""
-    key: str
-    """Its name in its piece (e.g. theta_e of main_theta_e)."""
-
-
 class LensDescription(Problems):
     """What the library says of a lens."""
-    parameters: tuple[LensParameter, ...]
+    parameters: tuple[Parameter, ...]
     """In the order of the library; none, if it has an error."""
 
 
@@ -43,12 +37,7 @@ def describe_lens(workspace: Workspace, draft: Draft) -> LensDescription:
     lens = description.lens
     if lens is None:
         return LensDescription(problems=problems, parameters=())
-    owners = lens.param_owners()
-    keys = {
-        name: key for names in lens.mappings()
-        for key, name in names.items()}
+    keys, owners = lens_parameter_keys(lens), lens.param_owners()
     return LensDescription(problems=problems, parameters=tuple(
-        LensParameter(
-            **dict(parameter_of(name, description, owners[name])),
-            key=keys[name])
+        parameter_of(name, keys[name], description, owners[name])
         for name, description in lens.pdescs().items()))

@@ -22,6 +22,7 @@ from gbkfit_server.workspace.named_pieces import draft_options, given_values
 from gbkfit_server.workspace.setup_lines import setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
+from .owners import galaxy_parameter_keys
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
 
@@ -98,9 +99,9 @@ def galaxy_value_problems(
 
 def _parameters(galaxy: Galaxy) -> list[Parameter]:
     """Return the parameters of a galaxy, in its order."""
-    owners = galaxy.param_owners()
+    keys, owners = galaxy_parameter_keys(galaxy), galaxy.param_owners()
     return [
-        parameter_of(name, description, owners.get(name, ()))
+        parameter_of(name, keys[name], description, owners[name])
         for name, description in galaxy.pdescs().items()]
 
 

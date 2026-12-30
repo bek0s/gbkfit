@@ -15,31 +15,20 @@ export function ownedBy(params: Param[], option: Path, exact = false): Param[] {
   );
 }
 
-// The name of a parameter in the part that owns it, without the prefixes of its component,
-// its trait or its part of the mass: 'vt' of 'disk_vpt2_vt', 'log_m' of 'mass_halo_log_m'
-export function shortName(param: Param, options: Options, siblings: Param[]): string {
-  const { name, owner } = param;
-  const [section, index, list] = owner;
-  if (section === 'gravity') return withoutPrefix(name, 'gravity');
-  if (section === 'mass') {
-    const mass = nameAt(options.mass, index);
-    return withoutPrefix(name, mass && `mass_${mass}`);
-  }
-  if (section !== 'components') return name;
-  const rest = withoutPrefix(name, nameAt(options.components, index));
+// The name of a parameter of a galaxy, without the prefixes of its component, its trait or
+// its part of the mass: 'vt' of 'disk_vpt2_vt', 'log_m' of 'mass_halo_log_m'
+export function shortName({ key, owner }: Param, options: Options, siblings: Param[]): string {
+  const [section, , list] = owner;
+  if (section === 'gravity') return withoutPrefix(key, 'gravity');
   // Of a line or a band, its ratio: 'nii6583 ratio'
-  if (list === 'lines' || list === 'bands') return rest.replace(/_ratio$/, ' ratio');
-  if (owner.length <= 3) return rest;
+  if (list === 'lines' || list === 'bands') return key.replace(/_ratio$/, ' ratio');
+  // Of no trait
+  if (owner.length <= 3) return key;
   // The prefix of a trait is that of all its parameters, where it has several; else its
   // kind and its place, or its kind and its name
-  const own = commonPrefix(ownedBy(siblings, owner, true).map((p) => p.name));
-  if (own !== '' && name.startsWith(own) && name.length > own.length) return name.slice(own.length);
-  return withoutPrefix(rest.replace(/^[a-z]+\d*_/, ''), nameOf(getAt(options, owner)));
-}
-
-// The name of an option at an index of a list, or of the only one of a section without a list
-function nameAt(section: unknown, index: Path[number]): string | null {
-  return nameOf([section].flat()[Number(index)]);
+  const own = commonPrefix(ownedBy(siblings, owner, true).map((p) => p.key));
+  if (own !== '' && key.length > own.length) return key.slice(own.length);
+  return withoutPrefix(key.replace(/^[a-z]+\d*_/, ''), nameOf(getAt(options, owner)));
 }
 
 function nameOf(option: unknown): string | null {

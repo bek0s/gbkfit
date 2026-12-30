@@ -75,13 +75,13 @@ def fitted_parameters(
     velocities = _sky_velocities(group)
     parameters = {}
     for name, desc in pdescs.items():
-        item, owner = owners[name]
+        owner = owners[name]
         unit = desc.unit()
         size = None if desc.is_scalar() else desc.size()
         parameters[name] = FittedParameter(
-            desc.title(), item, owner, size,
+            desc.title(), owner.item, owner.option, size,
             None if unit is None else format_unit(unit), desc.period(),
-            _radii_of(group, owner, size), name in velocities)
+            _radii_of(group, owner.option, size), name in velocities)
     return parameters
 
 
