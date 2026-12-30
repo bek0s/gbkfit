@@ -466,10 +466,12 @@ class Spheroid(Component, abc.ABC):
     ) -> NativeComponentPlan:
         setup = light_setup(
             self.light(), target, emits, redshift, self.opacity_lines())
+        # Only the lines of a cube see its motion
+        motion = self.motion() if setup.nlines else None
         return NativeComponentPlan(
             target.driver,
             SpheroidPlan(
-                self, target.driver, setup.nlines, target.dtype,
+                self, target.driver, setup.nlines, target.dtype, motion,
                 setup.opacity_rows),
             setup, opacity_ratios)
 
@@ -1047,7 +1049,7 @@ class SpheroidPlan(BufferedPlan):
     The evaluation of a Spheroid on a driver and dtype: its native
     description, and the values of its geometric parameters, of the
     terms of its profile and their function (and table or pieces, if
-    any), and of the motion of its kinematics, if any
+    any), and of the motion of its stars, if it evaluates it
     (see SpheroidMotion), in one buffer (see BufferedPlan), written at
     each evaluation: those of its density on a grid with a depth axis,
     and those of its projection on a grid without one.
@@ -1055,18 +1057,19 @@ class SpheroidPlan(BufferedPlan):
 
     def __init__(
             self, spheroid: Spheroid, driver: Driver, nlines: int,
-            dtype: np.dtype, opacity_rows: Sequence[int] | None = None
+            dtype: np.dtype, motion: SpheroidMotion | None = None,
+            opacity_rows: Sequence[int] | None = None
     ):
         """
         nlines is the number of the lines it adds to spectral cubes (0
-        without them; see the native GridArgs::lines), and opacity_rows
-        the row of the line of each trait of its line opacity, if any,
-        among them (-1 for a line it does not evaluate; see LightSetup).
+        without them; see the native GridArgs::lines), which need the
+        motion of its stars. opacity_rows is the row of the line of each
+        trait of its line opacity, if any, among them (-1 for a line it
+        does not evaluate; see LightSetup).
         """
         # The groups of the buffer: those of the density, those of the
         # motion, if any, and those of its line opacity, if any
         profile = spheroid.profile()
-        motion = spheroid.motion()
         opacity = spheroid.opacity_traits()
         density = dict.fromkeys(GEOMETRY_PDESCS, 1) \
             | dict(terms=3 * profile.nterms(), function=2)
@@ -1088,6 +1091,7 @@ class SpheroidPlan(BufferedPlan):
             **(native_traits(driver, dtype, opacity, buffer, opacity_rows)
                if opacity is not None else {}))
         self._spheroid = spheroid
+        self._motion = motion
 
     def evaluate(
             self,
@@ -1105,7 +1109,7 @@ class SpheroidPlan(BufferedPlan):
         # step 0, see NativeGrid
         projected = grid['spat_step'][2] == 0
         self._write_params(params, projected, lines, state)
-        moves = self._spheroid.moves()
+        moves = self._motion is not None
         self._evaluate_native(
             lambda *native: self._backend.spheroid_evaluate(
                 self._native_spheroid, *native, projected=projected),
@@ -1124,8 +1128,8 @@ class SpheroidPlan(BufferedPlan):
         sphere without kinematics has posa and incl 0), the terms of the
         profile, or of its projection, their function and table (or its
         pieces), the values of the lines, if given, and those of the
-        motion of its kinematics, if any (with its state), and copy them
-        to the device at once.
+        motion of its stars, if it evaluates it (with its state), and
+        copy them to the device at once.
         """
         buffer = self._buffer
         spheroid = self._spheroid
@@ -1144,8 +1148,8 @@ class SpheroidPlan(BufferedPlan):
         if profile.npieces():
             buffer.host('pieces')[:] = profile.pieces(params)
         self._write_lines(lines)
-        if (motion := spheroid.motion()) is not None:
-            motion.write(buffer, params, state)
+        if self._motion is not None:
+            self._motion.write(buffer, params, state)
         if (opacity := spheroid.opacity_traits()) is not None:
             opacity.fill(buffer, dict(params))
         buffer.copy_to_device()
@@ -1163,8 +1167,7 @@ class TraitSpheroidPlan(SpheroidPlan):
             self, spheroid: TraitSpheroid, motion: TraitsMotion,
             driver: Driver, dtype: np.dtype
     ):
-        super().__init__(spheroid, driver, 0, dtype)
-        self._motion = motion
+        super().__init__(spheroid, driver, 0, dtype, motion)
 
     def evaluate_polar_traits(
             self,

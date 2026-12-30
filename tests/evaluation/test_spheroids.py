@@ -20,13 +20,16 @@ import scipy.special
 
 from gbkfit.config import ConfigError
 from gbkfit.constants import G
-from gbkfit.grid import Coords, SpectralAxis
+from gbkfit.grid import Coords, SpectralAxis, make_grid
 from gbkfit.io import write_data
 from gbkfit.model import (
-    Additive, MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
-    ContinuumSpheroid, component_parser, galaxy_parser)
+    Additive, ContinuumSpheroid, ContinuumTracer, DepthAxis, MassSpheroid,
+    ProfileNodewise, ProfileSersic, ShapeFlattened, View, _component_plans,
+    component_parser, galaxy_parser)
+from gbkfit.model.components.plan import SceneTarget
 from gbkfit.model.mass.spherical import (
     NodewiseSigma, sersic_b, sersic_tables)
+from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
 from gbkfit.params import ModelEvaluationError
 
 
@@ -1385,6 +1388,26 @@ def test_an_image_sees_the_stars_of_a_spheroid(driver, evaluate_cases):
     flux = data[0]['brightness'].data.sum() * STEP ** 2
     within = scipy.special.erf(64 * STEP / 2 / (np.sqrt(2) * S)) ** 2
     assert flux == pytest.approx(2 * np.pi * S ** 2 * within, rel=1e-3)
+
+
+def test_an_image_takes_no_motion_of_a_spheroid(driver):
+    # On voxels too, its plan evaluates the light without the Jeans
+    # tables, which only a spectral cube needs. The Gaussian of stars
+    # has the surface brightness 1 at its centre
+    grid = _component_plans._native_grid(
+        make_grid((32, 32)), IMAGE_SPECTRAL_AXIS, DepthAxis(40, 2, -39))
+    plan = component_parser.load(JEANS_SPHEROID).plan(
+        SceneTarget(
+            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype('float64'),
+            View(False, ContinuumTracer()), None, None),
+        True, None, 0.0)
+    image = driver.mem_alloc_d((32, 32), 'float64')
+    driver.mem_fill(image, 0)
+    params = {
+        name.removeprefix('stars_'): value
+        for name, value in JEANS_PROPERTIES.items()}
+    plan.evaluate_emission(params, grid, dict(image=image), None, state=None)
+    assert driver.mem_copy_d2h(image).max() == pytest.approx(1, abs=0.01)
 
 
 # A round Gaussian of stars of the kinematics of traits: a uniform
