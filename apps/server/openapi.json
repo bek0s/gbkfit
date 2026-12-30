@@ -6422,6 +6422,18 @@
             "type": "array",
             "title": "Mass Scales",
             "description": "In the order of the components of the mass."
+          },
+          "kpc_per_arcsec": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpc Per Arcsec",
+            "description": "The length of an arcsec at the galaxy (kpc), at the values of its\nparameters; null if the galaxy has no distance."
           }
         },
         "type": "object",
@@ -6429,7 +6441,8 @@
           "problems",
           "radii",
           "curves",
-          "mass_scales"
+          "mass_scales",
+          "kpc_per_arcsec"
         ],
         "title": "GalaxyCurves",
         "description": "The curves of a galaxy. The problems are about the curves that\ncannot be drawn."
@@ -11523,6 +11536,18 @@
             "title": "Mass Scales",
             "description": "In the order of the components of the mass."
           },
+          "kpc_per_arcsec": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpc Per Arcsec",
+            "description": "The length of an arcsec at the galaxy (kpc), at the values of its\nparameters; null if the galaxy has no distance."
+          },
           "nsamples": {
             "type": "integer",
             "title": "Nsamples",
@@ -11535,6 +11560,7 @@
           "radii",
           "curves",
           "mass_scales",
+          "kpc_per_arcsec",
           "nsamples"
         ],
         "title": "SetupCurves",

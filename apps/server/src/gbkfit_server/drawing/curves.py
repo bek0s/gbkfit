@@ -119,6 +119,11 @@ class GalaxyCurves(Problems):
     curves: tuple[Curve, ...]
     mass_scales: tuple[MassScale, ...]
     """In the order of the components of the mass."""
+    kpc_per_arcsec: float | None
+    """
+    The length of an arcsec at the galaxy (kpc), at the values of its
+    parameters; null if the galaxy has no distance.
+    """
 
 
 class CurveOf(NamedTuple):
@@ -147,10 +152,14 @@ class DrawnCurves(NamedTuple):
         the function is not defined there.
     problems : tuple of Problem
         The problems of the curves that cannot be drawn.
+    kpc_per_arcsec : float or None
+        The length of an arcsec at the galaxy (kpc); None if the galaxy
+        has no distance.
     """
     radii: np.ndarray
     values: dict[CurveOf, np.ndarray]
     problems: tuple[Problem, ...]
+    kpc_per_arcsec: float | None
 
     def curves(
             self, bands: Mapping[CurveOf, Band] | None = None
@@ -186,7 +195,8 @@ def _draw_curves(context: RenderContext, asked: GalaxyModel) -> GalaxyCurves:
     return GalaxyCurves(
         problems=drawn.problems, radii=tuple(drawn.radii.tolist()),
         curves=drawn.curves(),
-        mass_scales=tuple(mass_scales_of(galaxy, values, reach)))
+        mass_scales=tuple(mass_scales_of(galaxy, values, reach)),
+        kpc_per_arcsec=drawn.kpc_per_arcsec)
 
 
 def mass_scales_of(
@@ -299,7 +309,8 @@ def curves_of(
                     curves[CurveOf(family, component, direction)] = drawn
         except MISTAKES as e:
             problems.append(_problem(f"{name}: {message_of(e)}"))
-    return DrawnCurves(radii, curves, tuple(problems))
+    return DrawnCurves(
+        radii, curves, tuple(problems), None if kpc is None else float(kpc))
 
 
 def _along(

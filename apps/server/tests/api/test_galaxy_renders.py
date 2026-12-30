@@ -126,7 +126,9 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     curves, by_name = drawn_curves(client, galaxy, **values)
     assert {('vcirc', None, None), ('vcirc', 'disk', None),
             ('mass', None, None)} <= set(by_name)
+    # They come with the length of an arcsec at the distance
     kpc = 10e3 * np.pi / 648000
+    assert np.isclose(curves['kpc_per_arcsec'], kpc)
     assert np.isclose(curves['radii'][-1] * kpc, 30)
     assert max(by_name['vcirc', None, None]) > 50
     # There is no light to draw in 3D
@@ -179,6 +181,7 @@ def test_a_galaxy_is_rendered_as_it_is_built(client):
     rotation = by_name['rotation', 'gas', None]
     assert len(rotation) == len(curves['radii']) and rotation[-1] > 100
     assert curves['problems'] == []
+    assert curves['kpc_per_arcsec'] is None
 
 
 # A rotating spheroid of stars, seen in a band

@@ -216,7 +216,7 @@ class _FittedGalaxy(NamedTuple):
             mass_scales=tuple(
                 scales if samples is None
                 else self._with_errors(scales, samples)),
-            nsamples=nsamples)
+            kpc_per_arcsec=drawn.kpc_per_arcsec, nsamples=nsamples)
 
     def _own(self, values: Mapping[str, Any]) -> dict[str, Any]:
         """Return the values of the galaxy, by their names in it."""
