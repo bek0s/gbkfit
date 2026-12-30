@@ -299,7 +299,13 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
                 plane=plane)), dict(view='planes'))
         np.testing.assert_array_equal(arrays['0/data'], values[plane])
     # A dataset of it
-    assert described(client, 'dataset', dict(
-        type='pixel_moments', moment1=dict(
-            data=dict(file='data/lines.fits', plane=1),
-            error=1))) == dict(problems=[])
+    def in_dataset(plane):
+        said = described(client, 'dataset', dict(
+            type='pixel_moments', moment1=dict(
+                data=dict(file='data/lines.fits', plane=plane), error=1)))
+        [file] = said['files']
+        return said['problems'], file['array']
+    assert in_dataset(1) == ([], array)
+    # Of one that is not there, it is all of them, which is a problem
+    _, whole = in_dataset(7)
+    assert whole['shape'] == [3, 3, 4] and whole['problems']

@@ -15,6 +15,7 @@ from gbkfit_server.describe.dataset_sampling import (
     DatasetSampling,
     DatasetSamplingRequest,
 )
+from gbkfit_server.describe.datasets import DatasetDescription
 from gbkfit_server.describe.galaxies import GalaxyDescription
 from gbkfit_server.describe.instruments import LSFDescription, PSFDescription
 from gbkfit_server.describe.lenses import LensDescription
@@ -119,10 +120,11 @@ def describe_setup(server: ServerDep, body: SetupDraft) -> SetupDescription:
 
 
 @router.post('/descriptions/dataset')
-def describe_dataset(server: ServerDep, body: Draft) -> Problems:
+def describe_dataset(server: ServerDep, body: Draft) -> DatasetDescription:
     """
-    Return the problems of the files of a dataset, from their headers
-    alone (e.g. errors of another shape than their data).
+    Describe a dataset from the headers of its files: what each has, as
+    the dataset reads it, and what is wrong with them together (e.g.
+    errors of another shape than their data).
     """
     return server.descriptions.dataset(body)
 

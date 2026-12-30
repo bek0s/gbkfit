@@ -252,7 +252,7 @@
           "descriptions"
         ],
         "summary": "Describe Dataset",
-        "description": "Return the problems of the files of a dataset, from their headers\nalone (e.g. errors of another shape than their data).",
+        "description": "Describe a dataset from the headers of its files: what each has, as\nthe dataset reads it, and what is wrong with them together (e.g.\nerrors of another shape than their data).",
         "operationId": "describe_dataset",
         "requestBody": {
           "content": {
@@ -270,7 +270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problems"
+                  "$ref": "#/components/schemas/DatasetDescription"
                 }
               }
             }
@@ -4546,10 +4546,6 @@
             "type": "array",
             "title": "Problems"
           },
-          "dataset": {
-            "type": "string",
-            "title": "Dataset"
-          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/DatasetFile"
@@ -4557,16 +4553,20 @@
             "type": "array",
             "title": "Files",
             "description": "In the order of its options."
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
           }
         },
         "type": "object",
         "required": [
           "problems",
-          "dataset",
-          "files"
+          "files",
+          "dataset"
         ],
         "title": "DatasetCheck",
-        "description": "What a dataset is, as it is saved. Its problems are those of how its\nfiles fit together; those of each array are its own."
+        "description": "What a dataset is, as it is saved."
       },
       "DatasetChecks": {
         "properties": {
@@ -4591,6 +4591,32 @@
         ],
         "title": "DatasetChecks",
         "description": "The datasets of a project, checked."
+      },
+      "DatasetDescription": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetFile"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "In the order of its options."
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "files"
+        ],
+        "title": "DatasetDescription",
+        "description": "What the library says of a dataset, from the headers of its files.\nIts problems are those of how the files fit together; those of each\narray are its own."
       },
       "DatasetFile": {
         "properties": {

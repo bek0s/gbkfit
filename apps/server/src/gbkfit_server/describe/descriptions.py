@@ -29,7 +29,11 @@ from .dataset_sampling import (
     DatasetSamplingRequest,
     dataset_sampling,
 )
-from .datasets import dataset_problems, dataset_value_problems
+from .datasets import (
+    DatasetDescription,
+    dataset_value_problems,
+    describe_dataset,
+)
 from .galaxies import GalaxyDescription, describe_galaxy, galaxy_value_problems
 from .instruments import (
     LSFDescription,
@@ -140,9 +144,9 @@ class Descriptions:
             file = str(piece_file(project, 'setups', draft.setup))
         return describe_setup(file, draft.content)
 
-    def dataset(self, draft: Draft) -> Problems:
-        """Return the problems of the files of a dataset."""
-        return dataset_problems(self._workspace, draft)
+    def dataset(self, draft: Draft) -> DatasetDescription:
+        """Describe a dataset."""
+        return describe_dataset(self._workspace, draft)
 
     def dataset_values(self, draft: Draft) -> Problems:
         """Return the problems of the values of a dataset."""

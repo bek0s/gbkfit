@@ -1,13 +1,9 @@
 // The pixels or the channels that a block of the project gives a response to be
 // drawn on, as the model draws it there.
 import { kept, restIn } from '@/entities/dataset/arrays';
-import { useDataFile } from '@/entities/dataset/files';
-import { kindOfType } from '@/entities/dataset/kinds';
-import { draftOfDataset } from '@/entities/dataset/options';
-import { useKindInfo } from '@/entities/dataset/useKindInfo';
+import { useDatasetDescription } from '@/entities/dataset/queries';
 import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
-import type { DopplerConvention, Medium, Reading, SpectralKind } from '@/shared/api/contract';
 import { objectAt, textAt } from '@/shared/lib/options';
 import { GRID_WORDS, type Family, type GridSource, type Step } from './drawnOn';
 
@@ -42,8 +38,9 @@ function useObservationGrid(project: string, family: Family, name: string | null
   const options = piece.data?.content;
   const described = useObservationDescription(options ? { project, content: options } : null);
   if (name === null) return NO_GRID;
-  if (piece.isLoading || described.isLoading) return reading(name);
+  if (piece.isLoading) return reading(name);
   if (options === undefined) return { ...NO_GRID, problem: `Cannot read ${name}` };
+  if (!described.isCurrent) return reading(name);
   const { field = null, channels = null } = described.data?.sampling ?? {};
   const step: Step =
     family === 'psf' ? field && field.pixel_scale : channels && [Math.abs(channels.width)];
@@ -60,46 +57,34 @@ function useObservationGrid(project: string, family: Family, name: string | null
   };
 }
 
-// Of a dataset: those that the header of the file of its data gives, read as the
-// dataset reads it; of moment maps, those of its first map
+// Of a dataset: those that the header of its data gives; of moment maps, that of its
+// first map
 function useDatasetGrid(project: string, family: Family, name: string | null): Grid {
   const piece = usePiece(project, 'datasets', name);
-  const dataset = piece.data?.content;
-  const kind = useKindInfo(kindOfType(dataset?.type));
-  const data =
-    kind && dataset
-      ? Object.values(draftOfDataset(kind, dataset, project).items)[0]?.files.data
-      : undefined;
-  const spectral = objectAt(dataset ?? {}, 'spectral');
-  const given = (option: string) => textAt(spectral, option) ?? undefined;
-  const as: Reading = {
-    spectral: {
-      rest: given('rest'),
-      convention: given('convention') as DopplerConvention | undefined,
-      kind: given('kind') as SpectralKind | undefined,
-      unit: given('unit'),
-      medium: given('medium') as Medium | undefined,
-    },
-  };
-  const file = useDataFile(data?.file ?? null, as);
+  const options = piece.data?.content;
+  const described = useDatasetDescription(options ? { project, content: options } : null);
   if (name === null) return NO_GRID;
-  if (piece.isLoading || file.isLoading) return reading(name);
-  const arrays = file.data?.arrays ?? [];
-  const array =
-    arrays.find((each) => each.name === data?.array || each.index === data?.array) ?? arrays.at(0);
+  if (piece.isLoading) return reading(name);
+  if (options === undefined) return { ...NO_GRID, problem: `Cannot read ${name}` };
+  if (!described.isCurrent) return reading(name);
+  const file = described.data?.files.find(({ option }) => option.at(-1) === 'data');
+  const array = file?.array;
+  const unread = described.error?.message ?? file?.problem;
   const { pixel_scale: pixels = null, velocities = null } = array ?? {};
   const step: Step =
     family === 'psf' ? pixels && pixels.map(Math.abs) : velocities && [Math.abs(velocities.width)];
-  const isFlat = family === 'lsf' && array !== undefined && kept(array).length < 3;
+  const isFlat = family === 'lsf' && array && kept(array).length < 3;
   return {
     step,
-    rest: (array && restIn(array)) ?? given('rest') ?? null,
+    rest: (array && restIn(array)) ?? textAt(objectAt(options, 'spectral'), 'rest'),
     isPending: false,
     problem:
       step !== null
         ? null
-        : isFlat
-          ? `${name} has no spectral axis`
-          : `The header of ${name} gives no ${GRID_WORDS[family].parts}${array?.is_velocity_ambiguous ? ' (its velocities: radio or optical?)' : ''}`,
+        : unread
+          ? `${name}: ${unread}`
+          : isFlat
+            ? `${name} has no spectral axis`
+            : `The header of ${name} gives no ${GRID_WORDS[family].parts}${array?.is_velocity_ambiguous ? ' (its velocities: radio or optical?)' : ''}`,
   };
 }

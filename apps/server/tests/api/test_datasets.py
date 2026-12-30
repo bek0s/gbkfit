@@ -158,8 +158,9 @@ def test_the_datasets_of_a_project_are_checked(client, root):
     ).json()['arrays']
     assert file['array'] == array
     dataset = pieces.read(client, 'datasets', 'maps').json()['content']
-    assert found['maps']['problems'] == described(
-        client, 'dataset', dataset)['problems']
+    # As it is described, also while it is edited
+    assert found['maps'] == dict(dataset='maps') | described(
+        client, 'dataset', dataset)
     files = {tuple(file['option']): file for file in found['maps']['files']}
     flux = files['moment0', 'data']
     assert (flux['array']['name'], flux['array']['unit']) == ('FLUX', 'Jy')
@@ -282,6 +283,30 @@ def test_what_is_no_file_of_data_says_nothing_of_its_content(
         assert client.request(
             method, f'/api/v1/{path}', json=body,
             headers=dict(authorization='')).status_code == 401
+    (read,) = described(client, 'dataset', dataset)['files']
+    assert read['array'] is None and name in read['problem']
+
+
+def test_a_dataset_is_described_as_it_reads_its_files(client, root):
+    # Its channels by the rest and the convention that it gives, which
+    # the header lacks
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CTYPE3='FREQ', CUNIT3='GHz',
+        CRPIX1=1, CRPIX2=1, CRPIX3=1, CRVAL1=0, CRVAL2=0, CRVAL3=1.4,
+        CDELT1=-1 / 3600, CDELT2=1 / 3600, CDELT3=-0.01))
+    fits.writeto(
+        pathlib.Path(root, 'study/data/cube.fits'), np.ones((3, 5, 6)), header)
+
+    def array(**spectral):
+        (file,) = described(client, 'dataset', dict(
+            type='pixel_spectra', data='data/cube.fits', **spectral))['files']
+        return file['array']
+    assert array()['velocities'] is None
+    read = array(spectral=dict(rest='1.42 GHz', convention='radio'))
+    assert read['pixel_scale'] == pytest.approx([1, 1])
+    assert read['velocities']['width'] == pytest.approx(2111.2, rel=1e-3)
+    assert read['spectral']['rest'] == dict(
+        value=pytest.approx(1.42), unit='GHz')
 
 
 def test_the_values_of_a_dataset_are_checked(client, root):
