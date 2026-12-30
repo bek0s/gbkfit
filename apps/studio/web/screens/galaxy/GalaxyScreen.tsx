@@ -5,8 +5,7 @@
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+S saves.
 import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
-import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
-import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
 import {
   useGalaxyCurves,
   useGalaxyValuesDescription,
@@ -70,6 +69,9 @@ export function GalaxyScreen({ name }: { name: string }) {
   );
   const curves = useLastAnswer(useGalaxyCurves(pictured ?? null));
   const masses = (curves.error ? undefined : curves.data?.mass_scales) ?? [];
+  // The length of an arcsec at the galaxy. The curves have it at the values of the
+  // parameters. Until they are drawn, the options alone give it.
+  const kpcPerArcsec = curves.data?.kpc_per_arcsec ?? draft.kpcPerArcsec;
   const names = components.map((c, i) => componentName(c, i));
   const open = useOpenParts('galaxy', name, names[0]);
 
@@ -81,15 +83,15 @@ export function GalaxyScreen({ name }: { name: string }) {
   const problems = useMemo(() => [...draft.problems, ...ofValues], [draft.problems, ofValues]);
 
   // The half-width of the field, in arcsec. The sliders of lengths and positions reach this far.
-  const radii = components.flatMap((c) =>
-    typeof c.rmax === 'number' ? [c.rmax] : ringRadii(c.rnodes).slice(-1),
+  const radii = components.flatMap((c, i) =>
+    typeof c.rmax === 'number' ? [c.rmax] : (draft.nodeRadii[i]?.slice(-1) ?? []),
   );
   const field = Math.max(...radii, 0) * MARGIN || 20;
 
   // The profiles mark the rings of the component that was unfolded last
   const last = open.keys.filter((key) => names.includes(key)).at(-1);
-  const ringed = drawnComponents.find((c, i) => componentName(c, i) === last);
-  const rings = ringed ? ringRadii(ringed.rnodes) : null;
+  const ringed = drawnComponents.findIndex((c, i) => componentName(c, i) === last);
+  const rings = draft.nodeRadii[ringed] ?? null;
 
   return (
     <ProblemsProvider problems={problems}>
@@ -107,6 +109,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                 draft={draft}
                 field={field}
                 masses={masses}
+                kpcPerArcsec={kpcPerArcsec}
                 open={open}
                 isolated={isolated}
                 onIsolate={setIsolated}
@@ -125,7 +128,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                 mass={drawnParts.mass}
                 isolated={isolated}
                 onShowAll={() => setIsolated(null)}
-                kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
+                kpcPerArcsec={kpcPerArcsec}
                 rings={rings}
               />
             }

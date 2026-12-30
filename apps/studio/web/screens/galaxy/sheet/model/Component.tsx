@@ -57,7 +57,12 @@ export function Component({
           kind="component"
           name={name}
           type={typeWords(defs, 'component', component.type)}
-          about={componentWords(galaxy, component, partsOfType(defs, types, component.type))}
+          about={componentWords(
+            galaxy,
+            component,
+            draft.nodeRadii[index] ?? null,
+            partsOfType(defs, types, component.type),
+          )}
           open={isOpen}
           onFold={(line) => folds.toggle(name, line)}
           onRename={rename}

@@ -1,14 +1,7 @@
 import { expect, test } from 'vitest';
 import { resultValue } from '@/entities/run/testValues';
 import type { Path } from '@/shared/lib/options';
-import {
-  asParam,
-  paramCountsText,
-  groupsOf,
-  radiiOf,
-  valueGroups,
-  type SetupParam,
-} from './groups';
+import { asParam, paramCountsText, groupsOf, valueGroups, type SetupParam } from './groups';
 
 const param = (name: string, owner: Path, more: Partial<SetupParam> = {}) =>
   ({ name, owner, item: '', size: 1, properties: {}, ...more }) as SetupParam;
@@ -63,14 +56,6 @@ test('the values of a run without a title are in no group', () => {
   const groups = valueGroups(values, { galaxies: [west] }, undefined);
   expect(groups.map(({ title, params }) => [title, params.length])).toEqual([['gas', 1]]);
   expect(valueGroups(values, null, undefined)).toEqual([]);
-});
-
-test('a parameter has the radii of the rings that it has a value for each of', () => {
-  const ofGas = (size: number) => param('gas_vel', ['galaxies', 0, 'components', 0], { size });
-  expect(radiiOf(ofGas(3), [west])).toEqual([0, 5, 10]);
-  expect(radiiOf(ofGas(1), [west])).toBeNull();
-  expect(radiiOf(ofGas(4), [west])).toBeNull();
-  expect(radiiOf(param('distance', ['galaxies', 0, 'distance'], { size: 3 }), [west])).toBeNull();
 });
 
 test('a parameter of a galaxy is owned as in the galaxy alone', () => {

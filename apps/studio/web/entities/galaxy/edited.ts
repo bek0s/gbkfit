@@ -10,16 +10,14 @@
 // that undo and redo return to.
 import type { Param, Properties } from '@/entities/parameter/param';
 import { transition, type OwnerMap } from '@/entities/parameter/transition';
-import { getAt, type Options } from '@/shared/lib/options';
-import { ringRadii, withOpacitiesInStep } from './components';
+import type { Options } from '@/shared/lib/options';
+import { withOpacitiesInStep } from './components';
 import { inTurn } from './moves';
 
-// The library's description of the options of a galaxy: its parameters, and the length of 1 arcsec
-// (kpc). The length is null if the distance has a parameter of its own.
+// The options of a galaxy, and their parameters as the library describes them
 export interface GalaxyDescription {
   options: Options;
   params: Param[];
-  kpcPerArcsec: number | null;
 }
 
 export interface EditedGalaxy {
@@ -63,17 +61,12 @@ export function withDescription(
 ): EditedGalaxy {
   const { options, properties, described, moves } = galaxy;
   if (description.options !== options || isInStep(galaxy)) return galaxy;
-  const radiiOf = (options: Options) => (component: number) =>
-    ringRadii(getAt(options, ['components', component, 'rnodes']));
   return {
     options,
     properties:
       described === null
         ? properties
-        : transition(properties, described.params, description.params, inTurn(moves), {
-            before: radiiOf(described.options),
-            after: radiiOf(options),
-          }),
+        : transition(properties, described.params, description.params, inTurn(moves)),
     described: description,
     moves: [],
   };

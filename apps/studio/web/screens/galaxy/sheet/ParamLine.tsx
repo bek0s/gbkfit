@@ -1,4 +1,3 @@
-import { ringsOf } from '@/entities/galaxy/components';
 import { shortName } from '@/entities/parameter/owners';
 import type { Param } from '@/entities/parameter/param';
 import { settingOf, withValues } from '@/entities/parameter/setting';
@@ -42,7 +41,7 @@ export function ParamLine({
       <ValuesRow
         {...row}
         values={setting.values}
-        rings={ringsOf(options, param.owner)}
+        rings={param.radii}
         open={open}
         onOpen={onOpen}
         onValues={(values) => set(withValues(properties[param.name], param, values))}

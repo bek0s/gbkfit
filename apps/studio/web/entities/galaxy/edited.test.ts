@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Param } from '@/entities/parameter/param';
 import { asList, getAt, setAt, type Options, type Path } from '@/shared/lib/options';
-import { ringRadii } from './components';
 import { isInStep, withChange, withDescription, type EditedGalaxy } from './edited';
 import { withoutPart } from './modelParts';
 import { withoutTrait, withTrait } from './traits';
@@ -9,6 +8,7 @@ import { withoutTrait, withTrait } from './traits';
 // A simple stand-in for the library's description of a galaxy. Each velocity trait has one
 // parameter, and each component has a parameter with a value for each ring.
 function describe(options: Options) {
+  const radiiOf = ({ rnodes }: Options) => (rnodes as number[] | undefined) ?? null;
   const params = asList(options.components).flatMap((component, c) => [
     ...asList(component.vptraits).map((_, t) => ({
       name: `${String(component.name)}_v${t + 1}`,
@@ -17,11 +17,12 @@ function describe(options: Options) {
     })),
     {
       name: `${String(component.name)}_posa`,
-      size: Math.max(ringRadii(component.rnodes).length, 1),
+      size: radiiOf(component)?.length ?? 1,
+      radii: radiiOf(component),
       owner: ['components', c],
     },
   ]) as Param[];
-  return { options, params, kpcPerArcsec: null };
+  return { options, params };
 }
 
 const described = (galaxy: EditedGalaxy) => withDescription(galaxy, describe(galaxy.options));

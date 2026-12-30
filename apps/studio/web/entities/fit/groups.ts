@@ -1,7 +1,7 @@
 // The parameters of a fit in groups, as the sheets list them, and the number of free parameters. A
 // group has the parameters of a component of a galaxy, of a part of its mass, of a piece of a lens,
 // or of an observation.
-import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { titled, type Defs } from '@/entities/library/schema';
 import type { Param } from '@/entities/parameter/param';
@@ -128,17 +128,6 @@ function groupOf(
     };
   }
   return { key: `i/${param.item}`, title: param.item || 'other', sub: '' };
-}
-
-// The radii of the rings to which the values of a parameter belong; null if the parameter does not
-// have one value for each ring
-export function radiiOf(
-  { owner: [section, galaxy, part, component], size }: SetupParam,
-  galaxies: (Options | null)[],
-): number[] | null {
-  if (section !== 'galaxies' || part !== 'components') return null;
-  const radii = ringRadii(componentsOf(galaxies[Number(galaxy)] ?? {})[Number(component)]?.rnodes);
-  return size > 1 && radii.length === size ? radii : null;
 }
 
 // A parameter of a fit in the form of a parameter of its galaxy, with the owner relative to the

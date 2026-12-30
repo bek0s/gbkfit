@@ -1,6 +1,6 @@
-// Reads the components of a galaxy from its options: their names, their lines and their rings. The
-// options are changed by paths (see Path).
-import { asList, getAt, isObject, type Options, type Path } from '@/shared/lib/options';
+// Reads the components of a galaxy from its options: their names and their lines. The options are
+// changed by paths (see Path).
+import { asList, isObject, type Options } from '@/shared/lib/options';
 
 // The components of a galaxy
 export function componentsOf(options: Options): Options[] {
@@ -53,30 +53,4 @@ export function withOpacitiesInStep(options: Options): Options {
   return changed
     ? { ...options, components: Array.isArray(options.components) ? next : next[0] }
     : options;
-}
-
-// The radii of rings, given in one of the forms of the library's Nodes: a list of radii, a number
-// `len` of radii from 0 to `max`, or a radius every `sep` from 0 to the first one at or beyond
-// `max`
-export function ringRadii(value: unknown): number[] {
-  if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
-  if (!isObject(value)) return [];
-  const max = Number(value.max);
-  const sep = Number(value.sep);
-  const len = Number(value.len);
-  if (!(max > 0)) return [];
-  if (sep > 0 && sep <= max) {
-    const n = Math.ceil(max / sep - 1e-9);
-    return Array.from({ length: n + 1 }, (_, i) => i * sep);
-  }
-  if (len >= 2) return Array.from({ length: len }, (_, i) => (i * max) / (len - 1));
-  return [];
-}
-
-// The radii of the rings of the component that owns something, e.g. a parameter with a value for
-// each ring; null if the owner has no rings or is not in a component
-export function ringsOf(options: Options, owner: Path): number[] | null {
-  if (owner[0] !== 'components' || typeof owner[1] !== 'number') return null;
-  const radii = ringRadii(getAt(options, ['components', owner[1], 'rnodes']));
-  return radii.length > 0 ? radii : null;
 }

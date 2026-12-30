@@ -1,5 +1,5 @@
 // Short texts that describe a galaxy, for the lines of its sections and of their items
-import { lineList, lineName, ringRadii } from '@/entities/galaxy/components';
+import { lineList, lineName } from '@/entities/galaxy/components';
 import { familyOfOption, type PartInfo } from '@/entities/galaxy/parts';
 import { asHeights } from '@/entities/galaxy/traits';
 import {
@@ -42,15 +42,14 @@ export function keysOf(title: string, keys: string[]): string | null {
 export function componentWords(
   { defs, kpcPerArcsec }: GalaxySheetScope,
   component: Options,
+  radii: number[] | null,
   parts: PartInfo[],
 ): string {
   const names = lineList(component.lines ?? component.bands).map(lineName);
   const has = ({ option, family }: PartInfo) =>
     family !== null && asList(component[option]).length > 0;
   return [
-    ...(ringRadii(component.rnodes).length > 0
-      ? [`Radii: ${ringsWords(component.rnodes, kpcPerArcsec)}`]
-      : []),
+    ...(radii ? [`Radii: ${ringsWords(radii, kpcPerArcsec)}`] : []),
     ...(names.length > 0
       ? [`${component.bands === undefined ? 'Lines' : 'Bands'}: ${names.join(', ')}`]
       : []),
@@ -132,9 +131,7 @@ export function frameWords(galaxy: GalaxySheetScope, params: Param[]): string {
 
 // The summary of the radii of rings: how many there are, and the first and the last. The last is
 // given in kpc too if the scale is known.
-export function ringsWords(value: unknown, kpcPerArcsec: number | null): string {
-  const radii = ringRadii(value);
-  if (radii.length === 0) return 'none';
+export function ringsWords(radii: number[], kpcPerArcsec: number | null): string {
   const [first, last] = [radii[0], radii[radii.length - 1]];
   const reach = kpcPerArcsec === null ? '' : ` (${lengthText(last * kpcPerArcsec, 3)})`;
   return `${radii.length}, from ${significant(first, 4)} to ${significant(last, 4)}″${reach}`;

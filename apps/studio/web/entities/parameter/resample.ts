@@ -2,16 +2,29 @@
 // disk.
 import { isObject } from '@/shared/lib/options';
 
+// The places of the elements of a list, e.g. the radii of rings; null if they are not known
+type Radii = number[] | null;
+
 // Resample a list of numbers by linear interpolation. Beyond the ends the first and the last number
-// are used. `from` and `to` are the places of the old and of the new values, e.g. the radii of the
-// rings. Without them the values are evenly spaced.
-export function resample(values: number[], size: number, from?: number[], to?: number[]): number[] {
+// are used. `from` and `to` are the places of the old and of the new values. Without them the
+// values are evenly spaced.
+export function resample(
+  values: number[],
+  size: number,
+  from: Radii = null,
+  to: Radii = null,
+): number[] {
   return resampled(values, size, from, to, (a, b, t) => a + t * (b - a));
 }
 
 // The property of a parameter for another number of elements. Lists of values and '*' lists are
 // resampled. For a single element, the first item of each list is used.
-export function resized(property: unknown, size: number, from?: number[], to?: number[]): unknown {
+export function resized(
+  property: unknown,
+  size: number,
+  from: Radii = null,
+  to: Radii = null,
+): unknown {
   const fit = (list: unknown[]): unknown[] => {
     if (list.length === size) return list;
     return list.every((v) => typeof v === 'number')
@@ -33,8 +46,8 @@ export function resized(property: unknown, size: number, from?: number[], to?: n
 function resampled<T>(
   items: T[],
   size: number,
-  from: number[] | undefined,
-  to: number[] | undefined,
+  from: Radii,
+  to: Radii,
   between: (a: T, b: T, t: number) => T,
 ): T[] {
   const n = items.length;

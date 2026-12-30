@@ -11,20 +11,16 @@ import { withTiesRenamed } from './ties';
 // when the first velocity trait is removed, the second one becomes the first.
 export type OwnerMap = (owner: Path) => Path | null;
 
-// The radii of the rings of a component
-type Radii = (component: number) => number[];
-
 // The properties after the parameters have changed. `before` and `after` are the parameters in the
 // previous and in the new description. A parameter that has moved is renamed, also in expressions.
 // The properties of a parameter that is gone are removed. A property of another size is resampled,
-// by the radii of the rings if they are known before and after. A key that belonged to no parameter
-// is kept.
+// by the radii of its elements if they are known before and after. A key that belonged to no
+// parameter is kept.
 export function transition(
   properties: Properties,
   before: Param[],
   after: Param[],
   moved: OwnerMap | null,
-  radii: { before: Radii; after: Radii },
 ): Properties {
   const known = byName(before);
   const now = moved ? movedParams(before, after, moved) : byName(after);
@@ -40,9 +36,7 @@ export function transition(
       if (!(key in result)) result[key] = property;
     } else if (param !== undefined) {
       result[param.name + key.slice(name.length)] =
-        param.size === old.size
-          ? property
-          : resized(property, param.size, ringsOf(old, radii.before), ringsOf(param, radii.after));
+        param.size === old.size ? property : resized(property, param.size, old.radii, param.radii);
     }
   }
   return result;
@@ -76,14 +70,6 @@ function movedParams(before: Param[], after: Param[], moved: OwnerMap): Map<stri
     if (next) now.set(param.name, next);
   }
   return now;
-}
-
-// The radii that belong to the elements of a parameter; undefined if the elements are not rings
-function ringsOf({ owner, size }: Param, radii: Radii): number[] | undefined {
-  const [section, component] = owner;
-  if (section !== 'components' || typeof component !== 'number') return undefined;
-  const rings = radii(component);
-  return rings.length === size ? rings : undefined;
 }
 
 // The parameters of a galaxy when the library can only describe some of its parts, because the

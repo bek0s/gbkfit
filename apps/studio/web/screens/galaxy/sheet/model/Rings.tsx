@@ -1,6 +1,5 @@
 // The radii at which a component is defined on its midplane: its rings, its shells, or the nodes of
 // a spheroid
-import { ringRadii } from '@/entities/galaxy/components';
 import { memberOf, requiredOf } from '@/entities/library/schema';
 import { inSentence } from '@/shared/lib/format';
 import { roundNear } from '@/shared/lib/numbers';
@@ -35,10 +34,11 @@ export function Rings({
   title: string;
   options: string[];
 }) {
-  const { defs, set, kpcPerArcsec } = useGalaxySheet();
+  const { defs, draft, set, kpcPerArcsec } = useGalaxySheet();
   const show = useShowItem();
   const nodes = [...path, option];
   const value = component[option] ?? undefined;
+  const radii = draft.nodeRadii[path[1] as number] ?? null;
   const unit = inSentence(title);
   const isRequired = requiredOf(memberOf(defs, 'component', component.type)).includes(option);
   const add = () => {
@@ -52,7 +52,11 @@ export function Rings({
       keys={option}
       path={nodes}
       summary={
-        value === undefined ? 'at 0 and its largest radius' : ringsWords(value, kpcPerArcsec)
+        value === undefined
+          ? 'at 0 and its largest radius'
+          : radii
+            ? ringsWords(radii, kpcPerArcsec)
+            : ''
       }
       add={value === undefined && !isRequired && <AddButton what={unit} onClick={add} />}
     >
@@ -60,6 +64,7 @@ export function Rings({
         <Radii
           unit={unit}
           value={value}
+          radii={radii ?? []}
           onChange={(next) => set(nodes, next)}
           onRemove={isRequired ? undefined : () => set(nodes, undefined)}
         />
@@ -92,16 +97,18 @@ const isCount = (value: number) => Number.isInteger(value) && value >= 2;
 function Radii({
   unit,
   value,
+  radii,
   onChange,
   onRemove,
 }: {
   unit: string;
   value: unknown;
+  // The radii that the value gives; empty if the value is not valid
+  radii: number[];
   onChange: (value: unknown) => void;
   onRemove?: () => void;
 }) {
   const form = formOf(value);
-  const radii = ringRadii(value);
   const max = radii.at(-1) ?? 16;
   const options = isObject(value) ? value : {};
   const toForm = (next: Form) => {

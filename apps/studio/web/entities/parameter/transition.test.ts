@@ -8,10 +8,12 @@ test('the properties follow the parameters of the galaxy', () => {
   const before = [
     param('d_vpt_vt', vpt(0)),
     param('d_vpt2_vt', vpt(1)),
-    param('d_posa', ['components', 0], 3),
+    param('d_posa', ['components', 0], 3, { radii: [0, 1, 2] }),
   ];
-  const after = [param('d_vpt_vt', vpt(0)), param('d_posa', ['components', 0], 5)];
-  const radii = { before: () => [0, 1, 2], after: () => [0, 0.5, 1, 1.5, 2] };
+  const after = [
+    param('d_vpt_vt', vpt(0)),
+    param('d_posa', ['components', 0], 5, { radii: [0, 0.5, 1, 1.5, 2] }),
+  ];
   const properties = {
     d_vpt_vt: 100,
     d_vpt2_vt: { value: 50, min: 0 },
@@ -25,13 +27,13 @@ test('the properties follow the parameters of the galaxy', () => {
         ? null
         : [...owner.slice(0, 3), (owner[3] as number) - 1]
       : owner;
-  expect(transition(properties, before, after, moved, radii)).toEqual({
+  expect(transition(properties, before, after, moved)).toEqual({
     d_vpt_vt: { value: 50, min: 0 },
     d_posa: [0, 5, 10, 15, 20],
     other: 3,
   });
   // Without a map the parameters are matched by their names. Parameters that are gone are removed.
-  expect(transition(properties, before, after, null, radii)).toEqual({
+  expect(transition(properties, before, after, null)).toEqual({
     d_vpt_vt: 100,
     d_posa: [0, 5, 10, 15, 20],
     other: 3,
@@ -43,7 +45,6 @@ test('the properties follow the parameters of the galaxy', () => {
       before,
       [param('d_posa', ['components', 0])],
       null,
-      radii,
     ),
   ).toEqual({
     d_posa: { value: 1, min: 0 },
@@ -83,9 +84,8 @@ test('a component renamed keeps its values, each at its place, and the ties to t
   const disk: Path = ['components', 0];
   const before = [param('disk_posa', disk), param('disk_incl', disk)];
   const after = [param('gas_posa', disk), param('gas_incl', disk)];
-  const radii = { before: () => [], after: () => [] };
   const properties = { disk_incl: 30, 'disk_posa[0]': 5, h_m: '2 * disk_incl + h_c' };
-  expect(transition(properties, before, after, (owner) => owner, radii)).toEqual({
+  expect(transition(properties, before, after, (owner) => owner)).toEqual({
     gas_incl: 30,
     'gas_posa[0]': 5,
     h_m: '2 * gas_incl + h_c',
@@ -95,8 +95,7 @@ test('a component renamed keeps its values, each at its place, and the ties to t
 test('the only trait of a component keeps its values as it becomes one of a list', () => {
   const before = [param('d_vpt_vt', ['components', 0, 'vptraits'])];
   const after = [param('d_vpt_vt', ['components', 0, 'vptraits', 0])];
-  const radii = { before: () => [], after: () => [] };
-  expect(transition({ d_vpt_vt: 100 }, before, after, (owner) => owner, radii)).toEqual({
+  expect(transition({ d_vpt_vt: 100 }, before, after, (owner) => owner)).toEqual({
     d_vpt_vt: 100,
   });
 });

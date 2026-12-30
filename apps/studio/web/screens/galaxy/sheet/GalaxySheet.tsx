@@ -1,5 +1,4 @@
 import { partsOf } from '@/entities/galaxy/colours';
-import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
 import { useLibrary } from '@/entities/library/queries';
 import type { OwnerMap } from '@/entities/parameter/transition';
 import { setAt, type Path } from '@/shared/lib/options';
@@ -17,8 +16,11 @@ export function GalaxySheet({
   draft,
   field,
   masses,
+  kpcPerArcsec,
   ...model
-}: Pick<GalaxySheetScope, 'project' | 'field' | 'masses'> & { draft: GalaxyDraft } & ModelProps) {
+}: Pick<GalaxySheetScope, 'project' | 'field' | 'masses' | 'kpcPerArcsec'> & {
+  draft: GalaxyDraft;
+} & ModelProps) {
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
   const types = useLibrary().data?.component_types;
   const { defs, params } = draft;
@@ -39,7 +41,7 @@ export function GalaxySheet({
       },
       masses,
       field,
-      kpcPerArcsec: kpcPerArcsecOf({ params, properties, kpcPerArcsec: draft.kpcPerArcsec }),
+      kpcPerArcsec,
       set: (path: Path, value: unknown, moved?: OwnerMap) =>
         draft.edit(({ options }) => ({ options: setAt(options, path, value), moved })),
     };

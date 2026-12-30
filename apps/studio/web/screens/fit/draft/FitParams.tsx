@@ -13,7 +13,7 @@
 // it. / goes to the search.
 import clsx from 'clsx';
 import { useRef, useState } from 'react';
-import { asParam, groupsOf, radiiOf, type SetupParam } from '@/entities/fit/groups';
+import { asParam, groupsOf, type SetupParam } from '@/entities/fit/groups';
 import {
   layeredPieces,
   leftoverKeys,
@@ -203,7 +203,7 @@ export function FitParams({
                       property={properties[p.name]}
                       path={pathOf(p)}
                       field={reach ?? FIELD}
-                      radii={radiiOf(p, galaxies)}
+                      radii={p.radii}
                       takes={takes}
                       defs={defs}
                       from={

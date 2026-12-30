@@ -33,6 +33,7 @@ export interface DescribedGalaxy extends GalaxyDescription {
 }
 
 const NO_PROBLEMS: Problem[] = [];
+const NO_RADII: (number[] | null)[] = [];
 
 const describedOf = (galaxy: EditedGalaxy | undefined): DescribedGalaxy | undefined =>
   galaxy?.described && isInStep(galaxy)
@@ -52,7 +53,6 @@ export function useGalaxyDraft(project: string, name: string) {
   const description = useGalaxyDescription(settled ? { project, content: settled } : null);
   const { isCurrent, problems } = description;
   const params = useMemo(() => description.data?.parameters ?? [], [description.data]);
-  const kpcPerArcsec = description.data?.kpc_per_arcsec ?? null;
   // Whether the library could make the galaxy. A galaxy without components has no parameters, so it
   // counts as made if there is no error.
   const isWhole = description.data?.is_whole ?? true;
@@ -60,8 +60,8 @@ export function useGalaxyDraft(project: string, name: string) {
   const isValid = isCurrent && isMade;
   useEffect(() => {
     if (isValid && settled !== undefined && settled === options)
-      fill((galaxy) => withDescription(galaxy, { options: settled, params, kpcPerArcsec }));
-  }, [isValid, settled, options, params, kpcPerArcsec, fill]);
+      fill((galaxy) => withDescription(galaxy, { options: settled, params }));
+  }, [isValid, settled, options, params, fill]);
 
   // The galaxy to draw is the last one with a description. It is older than the draft just after an
   // edit of the options, and as long as the library cannot make the galaxy.
@@ -101,7 +101,10 @@ export function useGalaxyDraft(project: string, name: string) {
     problems: isCurrent ? problems : NO_PROBLEMS,
     // The length of an arcsec at the galaxy, in kpc. Null if the galaxy has no distance, or if its
     // distance has a parameter.
-    kpcPerArcsec,
+    kpcPerArcsec: description.data?.kpc_per_arcsec ?? null,
+    // The radii of the nodes of each component, e.g. of the rings of a disk. Null for a component
+    // without nodes.
+    nodeRadii: description.data?.node_radii ?? NO_RADII,
     // The components that the mass moves, by index. Null if this is not known: the galaxy could not
     // be made as a whole, or its description is still to come.
     movedByMass: isValid ? (description.data?.moved_by_mass ?? null) : null,
