@@ -64,6 +64,10 @@ export function LensScreen({ name }: { name: string }) {
     hidden: piecesView.hidden,
   });
   const { view, reach } = drawing;
+  const allProblems = useMemo(
+    () => [...problems, ...drawing.problems],
+    [problems, drawing.problems],
+  );
 
   // The picture has handles for the selected piece, and a dot at the centre of each other piece
   // that is shown
@@ -93,7 +97,7 @@ export function LensScreen({ name }: { name: string }) {
     }));
   };
   return (
-    <ProblemsProvider problems={problems}>
+    <ProblemsProvider problems={allProblems}>
       <ScreenFrame>
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
         <ScreenState

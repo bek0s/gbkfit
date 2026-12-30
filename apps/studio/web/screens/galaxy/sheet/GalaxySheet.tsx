@@ -1,9 +1,11 @@
+import { useCallback } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { useLibrary } from '@/entities/library/queries';
 import type { OwnerMap } from '@/entities/parameter/transition';
 import { setAt, type Path } from '@/shared/lib/options';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
+import { useProblemReveal } from '@/shared/ui/state/ProblemsProvider';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { GalaxySheetContext, type GalaxySheetScope } from './context';
@@ -22,6 +24,9 @@ export function GalaxySheet({
   draft: GalaxyDraft;
 } & ModelProps) {
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
+  useProblemReveal(
+    useCallback((at) => setTab(at.includes('properties') ? 'params' : 'model'), [setTab]),
+  );
   const types = useLibrary().data?.component_types;
   const { defs, params } = draft;
   const { options = {}, properties = {} } = draft.value ?? {};

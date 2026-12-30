@@ -1,8 +1,9 @@
 import { shortName } from '@/entities/parameter/owners';
-import type { Param } from '@/entities/parameter/param';
+import { valuePath, type Param } from '@/entities/parameter/param';
 import { settingOf, withValues } from '@/entities/parameter/setting';
 import { SettingRow } from '@/features/parameters/SettingRow';
 import { withKey } from '@/shared/lib/options';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from './context';
 import { ValuesRow } from './ValuesRow';
 
@@ -36,17 +37,21 @@ export function ParamLine({
     field: Math.min(sheet.field, limit),
     current,
   };
-  if ('values' in setting && param.size !== 1)
-    return (
-      <ValuesRow
-        {...row}
-        values={setting.values}
-        rings={param.radii}
-        open={open}
-        onOpen={onOpen}
-        onValues={(values) => set(withValues(properties[param.name], param, values))}
-        onText={set}
-      />
-    );
-  return <SettingRow {...row} params={params} properties={properties} onSet={set} />;
+  return (
+    <ProblemField path={valuePath(param)} label={row.title}>
+      {'values' in setting && param.size !== 1 ? (
+        <ValuesRow
+          {...row}
+          values={setting.values}
+          rings={param.radii}
+          open={open}
+          onOpen={onOpen}
+          onValues={(values) => set(withValues(properties[param.name], param, values))}
+          onText={set}
+        />
+      ) : (
+        <SettingRow {...row} params={params} properties={properties} onSet={set} />
+      )}
+    </ProblemField>
+  );
 }

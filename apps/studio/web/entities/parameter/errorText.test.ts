@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { ApiError } from '@/shared/api/client';
 import type { Problem } from '@/shared/api/contract';
-import { errorText } from './errorText';
+import { errorText, valueProblems } from './errorText';
 
 const PARAMS = [
   { name: 'disk_ypos', title: 'Centre (y)' },
@@ -39,4 +39,23 @@ test('what is of no parameter known is said as the server says it', () => {
   expect(errorText(refused([['properties', 'other'], 'no']), PARAMS)).toBe('as the server says it');
   expect(errorText(refused([['components', 0], 'no']), PARAMS)).toBe('as the server says it');
   expect(errorText(new Error('no answer'), PARAMS)).toBe('no answer');
+});
+
+test('the problems of values have the paths of their rows', () => {
+  const error = refused(
+    [['properties', 'gas_posa[0:3]'], 'no value'],
+    [['components', 0, 'rmax'], 'too small'],
+  );
+  const owned = [{ name: 'gas_posa', owner: ['components', 1] }];
+  const path = ['components', 1, 'properties', 'gas_posa'];
+  expect(valueProblems(error, owned)).toEqual([{ severity: 'error', path, message: 'no value' }]);
+  expect(valueProblems(new Error('no answer'), owned)).toEqual([]);
+  expect(valueProblems(null, owned)).toEqual([]);
+});
+
+test('the problem of a value without a parameter keeps its path', () => {
+  const path = ['properties', 'other'];
+  expect(valueProblems(refused([path, 'no']), [])).toEqual([
+    { severity: 'error', path, message: 'no' },
+  ]);
 });

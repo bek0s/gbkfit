@@ -7,6 +7,11 @@
   .part {
     border-top: 1px solid var(--line);
   }
+  /* The line that a ProblemField shows at the side of a head. A head reaches the edge of the sheet, so
+     the line is inside the head. */
+  .part > [data-severity]::before {
+    left: 0;
+  }
 
   .head {
     display: grid;

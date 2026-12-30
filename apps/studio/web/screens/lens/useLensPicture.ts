@@ -3,7 +3,8 @@ import type { Source } from '@/entities/lens/deflection';
 import type { DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDrawing, type LensDrawing } from '@/entities/lens/queries';
-import { errorText } from '@/entities/parameter/errorText';
+import { errorText, valueProblems } from '@/entities/parameter/errorText';
+import type { Param } from '@/entities/parameter/param';
 import type { Point } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { nextField } from '@/shared/lib/sky';
@@ -18,6 +19,8 @@ interface Frame {
   half: number;
   centre: Point;
 }
+
+const NO_PARAMS: Param[] = [];
 
 // How far the picture reaches before the server has fitted the field (arcsec)
 const REACH = 3;
@@ -77,7 +80,8 @@ export function useLensPicture({
   // The last drawing stays until the next one arrives, and while the lens cannot be drawn
   const { data: last, error } = useLastAnswer(drawing);
   const view = useLast(bare ?? (shown ? last : undefined));
-  const parameters = useLast(described?.parameters) ?? [];
+  const parameters = useLast(described?.parameters) ?? NO_PARAMS;
+  const problems = useMemo(() => valueProblems(error, parameters), [error, parameters]);
 
   // Keeps the fitted field, and moves the source into the new source plane if it is outside
   const fitted = frame === null && drawing.data ? drawing.data : null;
@@ -108,6 +112,8 @@ export function useLensPicture({
   return {
     view,
     note: note(),
+    // The values with which the lens cannot be drawn
+    problems,
     isLate: shown !== null && drawing.isLate,
     source,
     setSource,

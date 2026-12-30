@@ -15,6 +15,7 @@ import { partColour } from '@/shared/design/palette';
 import { freeName } from '@/shared/lib/freeName';
 import { withKey, type Options } from '@/shared/lib/options';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
+import { useProblemReveal } from '@/shared/ui/state/ProblemsProvider';
 import type { LensDraft } from '../useLensDraft';
 import type { PiecesView } from '../usePiecesView';
 import { LensPiece } from './LensPiece';
@@ -47,6 +48,9 @@ export function PiecesSection({
   const pieces = piecesOf(options);
   const names = pieces.map(pieceName);
   const paramsOf = (name: string) => byPiece.get(name) ?? [];
+  useProblemReveal(([list, i]) => {
+    if (list === 'pieces' && typeof i === 'number' && i < names.length) view.open.show(names[i]);
+  });
   const add = (type: string) => {
     edit((now) => ({ ...now, options: withPieceAdded(now.options, type).options }));
     view.show(withPieceAdded(options, type).name);

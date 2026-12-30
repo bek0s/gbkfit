@@ -12,6 +12,7 @@ import {
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
 import { useProjectPath } from '@/entities/location/pageLocation';
+import { valueProblems } from '@/entities/parameter/errorText';
 import { forRender } from '@/entities/parameter/setting';
 import { useProject } from '@/entities/project/queries';
 import { useOpenParts } from '@/features/parts/useOpenParts';
@@ -75,12 +76,16 @@ export function GalaxyScreen({ name }: { name: string }) {
   const names = components.map((c, i) => componentName(c, i));
   const open = useOpenParts('galaxy', name, names[0]);
 
-  // The problems of the options, and those that appear only at the values of the parameters
+  // The problems of the options, those that appear only at the values of the parameters, and the
+  // values with which the galaxy cannot be drawn
   const settled = useSettled(drawn && drawnProperties, 300);
   const { problems: ofValues } = useGalaxyValuesDescription(
     drawn && settled ? { project, content: drawn.options, values: settled } : null,
   );
-  const problems = useMemo(() => [...draft.problems, ...ofValues], [draft.problems, ofValues]);
+  const problems = useMemo(
+    () => [...draft.problems, ...ofValues, ...valueProblems(curves.error, draft.params)],
+    [draft.problems, draft.params, ofValues, curves.error],
+  );
 
   // The half-width of the field, in arcsec. The sliders of lengths and positions reach this far.
   const radii = components.flatMap((c, i) =>

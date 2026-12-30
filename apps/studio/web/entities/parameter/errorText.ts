@@ -1,6 +1,7 @@
 import { ApiError } from '@/shared/api/client';
 import type { Path } from '@/shared/lib/options';
-import { keyName, type Param } from './param';
+import type { Problem } from '@/shared/lib/problems';
+import { keyName, valuePath, type Param } from './param';
 
 type Named = Pick<Param, 'name' | 'title'>;
 
@@ -17,6 +18,22 @@ export function errorText(error: Error, params: readonly Named[]): string {
   return texts.length > 0 && texts.every((text) => text !== undefined)
     ? texts.join('; ')
     : error.message;
+}
+
+// The problems that an error of the server has with the values of a galaxy or a lens. The path of
+// each is that of the row of the parameter (see valuePath).
+export function valueProblems(
+  error: Error | null,
+  params: readonly Pick<Param, 'name' | 'owner'>[],
+): Problem[] {
+  const problems = error instanceof ApiError ? error.info.problems : [];
+  return problems
+    .filter(({ path }) => path[0] === 'properties')
+    .map((problem) => {
+      const name = parameterAt(problem.path);
+      const param = params.find((each) => each.name === name);
+      return param ? { ...problem, path: valuePath(param) } : problem;
+    });
 }
 
 // The parameter that a path leads to; null if it leads to none. In the path the name follows

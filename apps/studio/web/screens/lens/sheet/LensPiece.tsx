@@ -9,7 +9,7 @@ import {
   typeOf,
   type Defs,
 } from '@/entities/library/schema';
-import type { Param } from '@/entities/parameter/param';
+import { valuePath, type Param } from '@/entities/parameter/param';
 import { propertyText } from '@/entities/parameter/text';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
@@ -115,15 +115,16 @@ export function LensPiece({
           )}
           {piece.type === 'mass' && <Note small>Its parameters are those of its galaxy</Note>}
           {own.map((param) => (
-            <SettingRow
-              key={param.name}
-              param={param}
-              title={titleOfParam(param)}
-              params={params}
-              properties={properties}
-              field={field}
-              onSet={(property) => onSet(param, property)}
-            />
+            <ProblemField key={param.name} path={valuePath(param)} label={titleOfParam(param)}>
+              <SettingRow
+                param={param}
+                title={titleOfParam(param)}
+                params={params}
+                properties={properties}
+                field={field}
+                onSet={(property) => onSet(param, property)}
+              />
+            </ProblemField>
           ))}
           {canBeQuoted(defs, String(piece.type)) && (
             <SourceRow
