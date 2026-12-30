@@ -1,8 +1,8 @@
-// The properties of the data of a dataset, as GBKFIT reads them (from the
-// arrays and their headers): of their grid (the dataset is on the pixels
-// of the data of its first item), their shape, pixels, spectral axis and
-// beam, and the axes it leaves out; and the unit and the noise of each
-// item. (The header itself, as it is in the file: see HeaderView.)
+// The properties of the data of a dataset, as GBKFIT reads them from the arrays and their headers.
+// The shape, the pixels, the spectral axis, the beam and the axes that are left out are those of
+// the first item, because the dataset uses its pixels. The unit and the noise are shown for each
+// item. HeaderView shows the header itself.
+//
 import { Fragment } from 'react';
 import { kept, keptAxes } from '@/entities/dataset/arrays';
 import { slotName } from '@/entities/dataset/kinds';
@@ -16,8 +16,8 @@ import { Note } from '@/shared/ui/state/Note';
 import styles from './Properties.module.css';
 import { restText, useAxisChoices } from './Spectral';
 
-// Of a dataset as it is given (see Resolved), after the title of its kind,
-// if the sheet does not say it elsewhere
+// `kindTitle` is the title of the kind of the dataset, for a sheet that does not show the kind
+// elsewhere.
 export function DataProperties({
   resolved,
   kindTitle,
@@ -30,8 +30,8 @@ export function DataProperties({
     const array = (arrays[slot.key] ?? NO_ARRAYS).found.data;
     return array ? [{ title: slotName(slot), array }] : [];
   });
-  // (what the values of the spectral axis are said to be, where its own
-  // type does not say)
+  // The kind of the spectral axis that the user chose, for a header whose type does not give the
+  // kind
   const said = useAxisChoices('kind').find(
     ({ value }) => kind === 'cube' && value === draft.spectral.kind,
   );
@@ -101,7 +101,7 @@ export function DataProperties({
   );
 }
 
-// The velocities of the channels, from the lowest
+// The range of the velocities of the channels, from the lowest velocity
 function rangeText({ first, last }: NonNullable<DataArray['velocities']>): string {
   return `${grouped(Math.min(first, last))} to ${grouped(Math.max(first, last))} km/s`;
 }

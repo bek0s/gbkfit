@@ -1,9 +1,8 @@
-// The view of a dataset: its cube (see CubeViewer) or its maps (see
-// MapsViewer), as large as the screen allows, or what stops them from
-// showing (no data yet, data being read, data of the wrong kind); or the
-// header of its data, as it is in the file (see HeaderView). The edits of
-// a new dataset show over its data: the crop outlined, a handle at each of
-// its corners, and the values left out blank.
+// The view of a dataset. It shows the cube (see CubeViewer), the maps (see MapsViewer), or the
+// headers of the data (see HeaderView). If there are no data to show, it gives the reason.
+//
+// The edits are drawn over the data. The crop is an outline with a handle at each corner, and the
+// values that are left out are blank.
 import { useMemo, useRef, type ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
 import { ROLES, type DatasetItem } from '@/entities/dataset/item';
@@ -51,18 +50,18 @@ export function DatasetViewer({
   tools,
 }: {
   resolved: Resolved;
-  // The dataset as it stands, whose maps are of its values as a fit has
-  // them (null: it has an error, or is being read; of its files, then)
+  // The dataset, whose maps are made of the same values as in a fit. null if the dataset has an
+  // error or is still being read. The maps are then made of all values in the files.
   dataset: DatasetSource | null;
-  // The edits to show over the data (none: the data as they are)
+  // The edits that are drawn over the data; null to show the data without edits
   edits: PrepEdits | null;
-  // Sets their crop on the map (none: it is not set here)
+  // Takes the crop that the user drags on the map; undefined if the crop cannot be dragged
   onCrop?: (crop: Region) => void;
   selection: Selection;
   onSelection: (selection: Selection) => void;
-  // The key of the map shown first, of several (none: the first)
+  // The key of the map that is shown first; by default the first map
   start?: string;
-  // What the tools begin with (e.g. original or prepared)
+  // The first tools of the bar, e.g. the choice between the original and the prepared files
   tools?: ReactNode;
 }) {
   const { kind, slots, draft, arrays } = resolved;
@@ -76,7 +75,7 @@ export function DatasetViewer({
     );
   });
   const shape = shown.length > 0 ? kept(arrays[shown[0].key].found.data!) : null;
-  // (maps of another shape than the first are not shown)
+  // Only the maps with the shape of the first map are shown
   const fitting = shown.filter(
     (slot) => kept(arrays[slot.key].found.data!).join() === shape?.join(),
   );
@@ -85,7 +84,7 @@ export function DatasetViewer({
     fitting.map((slot) => slot.key),
     edits,
   );
-  // (the header of the data of each item read)
+  // The data of each item whose file has been read, for their headers
   const sources: HeaderSource[] = slots.flatMap((slot) => {
     const data = arrays[slot.key]?.found.data;
     const file = draft.items[slot.key].files.data?.file;
@@ -150,8 +149,9 @@ export function DatasetViewer({
   );
 }
 
-// The arrays of an item to look at: its data, and its errors and mask of
-// files (once described), read so (null: as their headers say)
+// The arrays of an item that the view can show: the data, and the errors and the mask if they come
+// from files. An array is left out until its file is described. `reading` says how the files are
+// read; null to read them as their headers say.
 function layersOf(item: DatasetItem, arrays: Arrays, reading: Reading | null): Layer[] {
   return ROLES.flatMap(({ role, title }) => {
     const chosen = item.files[role];
@@ -170,10 +170,10 @@ function layersOf(item: DatasetItem, arrays: Arrays, reading: Reading | null): L
   });
 }
 
-// The pixels of maps that the edits leave out of every map (1), as far as
-// the page sees them before prep: those without a value in a map, or out
-// of the range of the values kept of a map (null: no edits, or a map not
-// read yet)
+// The pixels that the edits leave out of all maps, marked with 1. A pixel is left out if one of the
+// maps has no value there, or a value outside the range to keep. The page cannot show outliers and
+// small regions, which only the preparation finds. null if there are no edits, or until all maps
+// are read.
 function useLeftOut(
   { kind, draft, arrays }: Resolved,
   keys: string[],
@@ -201,12 +201,11 @@ function useLeftOut(
       });
     });
     return out;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the keys are those of the values
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the values change with the keys
   }, [edits, values]);
 }
 
-// The same array as at the last render while its items are the same (for
-// the dependencies of a memo)
+// The array of the last render as long as its items are the same, for the dependencies of a memo
 function useSame<T>(items: T[]): T[] {
   const last = useRef(items);
   if (items.length !== last.current.length || items.some((item, i) => item !== last.current[i]))
@@ -214,11 +213,11 @@ function useSame<T>(items: T[]): T[] {
   return last.current;
 }
 
-// The pixels of an array on the sky, as its map has them
+// The position of the pixels of an array on the sky, for the axes of its map
 const frameOn = (array: DataArray | undefined) =>
   frameOf(array?.sky?.pixel_scale, array?.sky?.reference_pixel);
 
-// What the view shows without data to look at
+// Shown if there are no data to show, with the reason
 function NoData({ resolved }: { resolved: Resolved }) {
   const { kind, slots, draft, arrays } = resolved;
   const chosen = slots.find((slot) => draft.items[slot.key].files.data !== undefined);

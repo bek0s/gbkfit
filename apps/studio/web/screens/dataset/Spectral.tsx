@@ -1,10 +1,10 @@
-// The spectral axis of a cube, in its sheet: a row for each of its options
-// (its type, its unit, the convention of its velocities, and the line that
-// is 0 km/s, at the redshift of the galaxy). Each shows what the header
-// says, or a field, once the library finds a problem of that option (see
-// the server's DataArray) or one is given; a row with a problem is
-// marked, and says it on hover (see ProblemsProvider). No rule is the
-// page's: the library describes the file again with each option given.
+// The section of the spectral axis of a cube. Its options are the kind of the axis, the unit, the
+// convention of the velocities, and the line that is 0 km/s, with the redshift of the galaxy.
+//
+// The user only sets what the header leaves open. An option has a field if the library finds a
+// problem with it (see the server's DataArray), or if it is already set. Otherwise the kind and the
+// unit are shown as in the header, and the other options are not shown. The library describes the
+// file again after each change, so the page has no rules of its own.
 import type { ReactNode } from 'react';
 import { keptAxes } from '@/entities/dataset/arrays';
 import type { Resolved } from '@/entities/dataset/resolved';
@@ -30,13 +30,13 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { RowName } from './RowName';
 import styles from './Spectral.module.css';
 
-// The problem of an array at an option (e.g. 'spectral.unit'), if any
+// The problem of an array with an option, e.g. 'spectral.unit'; null if there is none
 function problemAt(problems: Problem[], option: string): Problem | null {
   return problems.find((problem) => problem.path.join('.') === option) ?? null;
 }
 
-// Whether a cube has anything for the user to say of its spectral axis: a
-// problem of it, or an option of it given
+// Whether the sheet needs the section of the spectral axis, because the library finds a problem
+// with the axis, or because an option is set
 export function hasSpectralChoices({ kind, draft, arrays }: Resolved): boolean {
   const data = arrays.cube?.found.data;
   if (kind !== 'cube' || data === undefined) return false;
@@ -63,26 +63,28 @@ export function SpectralFields({
   const spectrum = spectralQuantityOf(data);
   const kinds = useAxisChoices('kind');
   const conventions = useAxisChoices('convention');
-  // (the unit of the line: one of those of the axis, or the one given)
+  // The units for the rest of the line. A unit from a saved dataset can be one that the list does
+  // not have.
   const listed = spectrum ? LINE_UNITS[spectrum] : [];
   const units =
     spectral.unit === '' || listed.includes(spectral.unit) ? listed : [...listed, spectral.unit];
   const unit = spectral.unit || units[0];
-  // (the lines of the catalogue, in the units and the medium of the axis,
-  // the one whose rest is typed, and their velocities from it)
+  // The lines of the catalogue, in the units and the medium of the axis
   const medium = data?.spectral?.medium ?? null;
   const lines = useLines(spectrum ? { units, medium } : null).data ?? [];
   const restsIn = (unit: string) => catalogueRests(lines, unit);
   const rests = restsIn(unit);
   const chosen = catalogueLineOf(rests, spectral.line);
   const line = Number(spectral.line);
+  // The lines again, with their velocities relative to the typed rest
   const velocities =
     useLines(spectrum && line > 0 ? { near: `${spectral.line} ${unit}`, medium } : null).data ?? [];
   if (data === undefined) return null;
-  // (the axis as its header writes it)
+  // The spectral axis as in the header
   const axis = keptAxes(data).at(2);
   const set = (changed: Partial<Spectral>) => onChange?.(changed);
-  // (another unit keeps a line of the catalogue, in that unit)
+  // A line of the catalogue stays chosen when the unit changes. Its rest is then given in the new
+  // unit.
   const setUnit = (unit: string) => {
     const kept = chosen === null ? undefined : restsIn(unit).find(({ name }) => name === chosen);
     set({ unit, line: kept ? kept.rest : spectral.line });
@@ -98,7 +100,7 @@ export function SpectralFields({
   const others = othersNear(rests, velocities, chosen, line);
   const titleIn = (choices: AxisChoice[], given: string | null) =>
     choices.find(({ value }) => value === given)?.title ?? given;
-  // (an axis of a known quantity takes its units alone)
+  // If the quantity of the axis is known, the menu has only the units of this quantity
   const quantity = data.spectral?.quantity ?? null;
   const axisUnits = AXIS_UNITS.filter((group) => quantity === null || group.quantity === quantity);
   return (
@@ -107,7 +109,7 @@ export function SpectralFields({
         {!(kindProblem || spectral.kind) ? (
           axis?.ctype
         ) : onChange ? (
-          // (the line of an axis of another kind is another number)
+          // The rest of the line is cleared, because it depends on the kind of the axis
           <Select
             label="What the values of the spectral axis are"
             options={optionsOf(kinds)}
@@ -214,7 +216,7 @@ export function SpectralFields({
               ) : (
                 spectral.redshift
               )}
-              {/* (the rest that is 0 km/s, at the redshift) */}
+              {/* The rest of the line, shifted by the redshift */}
               {rest && <span className={styles.result}>0 km/s = {restText(rest)}</span>}
             </Row>
           )}
@@ -224,9 +226,9 @@ export function SpectralFields({
   );
 }
 
-// A row of the axis: its label, and its value or field ('–' of none); the
-// field of the problems of its option (none: a row of no option); a note
-// (e.g. the lines near the one chosen) on hover of its label
+// A row of the section, with a label, and a value or a field. A row with an `option` shows the
+// problems of the option. The `note` is the tooltip of the label, e.g. the lines near the chosen
+// line.
 function Row({
   label,
   option,
@@ -259,8 +261,7 @@ function Row({
 const optionsOf = (choices: AxisChoice[]) =>
   choices.map(({ value, title }) => ({ value, label: title }));
 
-// The choices of an option of a spectral axis in the library (e.g. its
-// kinds, or the conventions of its velocities), each with its title
+// The choices for an option of a spectral axis, with their titles, from the schema of the library
 export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
   const defs = useDefs();
   const node = (defs?.SpectralAxis?.properties as Record<string, Schema> | undefined)?.[option];
@@ -269,18 +270,19 @@ export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
   return choices.map(({ value, title }) => ({ value: String(value), title }));
 }
 
-// The units a spectral axis can be given, by what its values are (those of
-// an axis of a known quantity say what it spans in each, see axisRange)
+// The units that the user can choose for a spectral axis, by the quantity of the axis. If the
+// quantity is known, the menu shows the range of the axis in each unit (see axisRange).
 const AXIS_UNITS = [
   { quantity: 'velocity', title: 'Velocities', units: ['km/s', 'm/s'] },
   { quantity: 'wavelength', title: 'Wavelengths', units: LINE_UNITS.wavelength },
   { quantity: 'frequency', title: 'Frequencies', units: LINE_UNITS.frequency },
 ];
 
-// The lines of the catalogue near the line chosen (within NEAR km/s of it,
-// as the velocities of the axis read them: optical of wavelengths, radio
-// of frequencies; see useLines), but it, nearest first
+// The greatest distance of a line that counts as near (km/s)
 const NEAR = 2500;
+
+// The lines of the catalogue near the chosen line, without the chosen line. The nearest line comes
+// first. The velocities are optical for wavelengths, and radio for frequencies (see useLines).
 
 function othersNear(
   rests: { name: string; rest: string }[],
@@ -300,7 +302,7 @@ function othersNear(
     .slice(0, 4);
 }
 
-// A rest as said to the user: to 7 digits, in the symbols of its unit
+// The text of a rest for the user, with 7 digits and the symbol of the unit
 export function restText(rest: string): string {
   const [value, unit] = rest.split(' ');
   return `${significant(Number(value), 7)} ${unitText(unit)}`;

@@ -19,7 +19,7 @@ import { FileRow, type Sources } from './FileRow';
 import { dataOf, readFileOf, type OtherMap, type ReadFile } from './itemData';
 import { ReadSummary } from './ReadSummary';
 
-// The data of an item
+// The row of the data of an item
 export function DataRow({
   project,
   itemKey,
@@ -32,15 +32,15 @@ export function DataRow({
 }: ItemRowProps & {
   // The other maps of the dataset that have data
   others: OtherMap[];
-  // Whether they are asked for, as nothing of the dataset is given
+  // Whether the row asks for data, because the dataset has no files yet
   isNeeded: boolean;
 }) {
   const path = [itemKey, 'data'];
   const unitPath = [itemKey, 'unit'];
   const file = readFileOf('data', item, arrays);
   const setFile = (next: FileArray | undefined) => onEdit?.((now) => withFile(now, 'data', next));
-  // The array is on the image that the one before it was on, or else on that of another
-  // map, e.g. of the same line
+  // If the new array has the same images as the array before it, the same plane stays chosen.
+  // Otherwise the plane of another map with the same images is used, e.g. for the same line.
   const setArray = (array: DataArray) => {
     const own = dataOf(item, arrays);
     const like =
@@ -88,9 +88,9 @@ export function DataRow({
   );
 }
 
-// Where the data come from, their array of several, and their unit while it is needed:
-// one is given, or the library finds a problem of it. That of their header is then the
-// placeholder of its field.
+// The lines of the data. They have the source, the array and the plane if there are several, and a
+// field for the unit. The field is only shown if the user has given a unit, or if the library finds
+// a problem with the unit. Its placeholder is the unit in the header.
 function DataLines({
   path,
   unitPath,
@@ -168,7 +168,7 @@ function DataLines({
   );
 }
 
-// The files of the other maps, one of which can hold them all, as entries of a menu
+// The entries of a menu with the files of the other maps, because one file can contain all maps
 function otherFiles(
   others: OtherMap[],
   current: string | undefined,

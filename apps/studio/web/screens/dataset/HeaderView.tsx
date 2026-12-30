@@ -1,6 +1,6 @@
-// The header of the data of an item, as it is in its file (the cards of
-// its array, an HDU, in mono), in the room of the pictures: of the item
-// chosen, if there are several (by its title), its file and HDU over it.
+// The header of the data of an item, shown in place of the picture. The cards are shown as they are
+// in the file. If there are several items, a menu chooses one. The bar above the cards has the name
+// of the file and the number of the HDU.
 import { useState } from 'react';
 import { useDataHeader } from '@/entities/dataset/files';
 import { Select } from '@/shared/ui/field/Select';

@@ -1,6 +1,6 @@
 @layer screens {
-  /* The names of the rows of the sheet are as wide in every part of it, so that their
-     values start at one edge */
+  /* The width of the names of the rows. It is the same in every section of the sheet, so that the
+     values are aligned. */
   .screen {
     --named: 76px;
   }

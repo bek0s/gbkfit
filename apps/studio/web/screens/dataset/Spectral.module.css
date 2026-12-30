@@ -1,5 +1,5 @@
 @layer screens {
-  /* A row for each option of the axis, a value or a field */
+  /* The row of an option of the axis, with its value or a field */
   .row {
     display: grid;
     grid-template-columns: var(--named) minmax(0, 1fr);

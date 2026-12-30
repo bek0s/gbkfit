@@ -1,5 +1,5 @@
 @layer screens {
-  /* The name of a part of the edits, over its rows, which can have a button */
+  /* The heading of a group of edits, which can have a button */
   .part {
     display: flex;
     align-items: center;

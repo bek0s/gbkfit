@@ -5,9 +5,9 @@ import { Part, PartBody, PartHead } from '@/shared/ui/sheet/Part';
 import { useSeverityWithin } from '@/shared/ui/state/ProblemsProvider';
 import type { OtherMap } from './itemData';
 
-// A map of a dataset of maps, a piece that folds to a line with the array or the file
-// of its data. Folded, it is marked by the worst of the problems of its rows, which
-// unfold it as they are shown.
+// A map of a dataset of moment maps, as a part that folds to one line. The line has the array or
+// the file of the data, and a sign for the worst problem of the rows. The part unfolds when the
+// user follows a problem to one of its rows.
 export function MapPart({
   id,
   colour,

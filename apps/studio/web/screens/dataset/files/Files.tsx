@@ -1,9 +1,9 @@
-// The files of a dataset, a section of its sheet: for each item, the cube, the image or
-// each of the maps, its data, their errors and its mask, a row each, and the footprint
-// of the dataset. A row says what it reads, a line a fact: where it comes from, its
-// array of several, and how it is read. Each fact is set where it is said: by the menu
-// that its text opens, or by a small control in the line. The project keeps a copy of
-// each file.
+// The section of the files of a dataset. Each item has a row for its data, its errors and its mask,
+// and the dataset has a row for its footprint.
+//
+// The lines of a row show the file, the array if the file has several, and how the array is read.
+// The user changes each of these where it is shown, with the menu that the text opens, or with a
+// small control in the line. The project keeps a copy of each file.
 import { presentSlots } from '@/entities/dataset/draft';
 import { isEmpty, type FileArray, type DatasetItem } from '@/entities/dataset/item';
 import { slotName, type ItemSlot } from '@/entities/dataset/kinds';
@@ -33,12 +33,13 @@ export function Files({
 }: {
   project: string;
   resolved: Resolved;
-  // What edits an item, adds a map and takes one out; none: they are only read
+  // Edit an item, add a map and remove a map; undefined if the files are only read
   onItem?: (key: string, edit: (item: DatasetItem) => DatasetItem) => void;
   onAdd?: (key: string) => void;
   onRemove?: (key: string) => void;
   onFootprint?: (file: FileArray | undefined) => void;
-  // What changes the edits of the data, which the errors of a cube can come from
+  // Changes the edits. The menu of the errors needs it, because the errors of a cube can come from
+  // its noise.
   onEdits?: (changed: Partial<PrepEdits>) => void;
 }) {
   const { kind, draft, arrays } = resolved;

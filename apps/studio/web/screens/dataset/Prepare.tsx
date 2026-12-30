@@ -1,10 +1,13 @@
-// The edits that prep makes to the files of a new dataset (see
-// gbkfit.tasks.prep), in its sheet: crop them (typed, or to the selection
-// on the map and the spectrum), make the errors of a cube from its noise,
-// leave out values (out of a range, or outliers) and then all but the
-// largest regions of the pixels left, crop to the pixels left, and pad.
-// The originals stay in the project; the dataset is of the prepared
-// copies. Of moment maps, a pixel left out of one map is left out of all.
+// The form of the edits that a preparation makes to the files of a dataset (see gbkfit.tasks.prep).
+// In the order of the form, the edits are:
+//
+// - Crop the data to typed pixels and channels, or to the selection on the map and the spectrum.
+// - Make errors from the noise of a cube, or from noise that is added.
+// - Leave out values outside a range, outliers, and small regions of the remaining pixels.
+// - Crop the data to the remaining pixels, and pad them.
+//
+// The original files stay in the project, and the dataset uses the prepared copies. A pixel that is
+// left out of one moment map is left out of all maps.
 import { Fragment, type ReactNode } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import { slotName, type ItemSlot } from '@/entities/dataset/kinds';
@@ -40,8 +43,7 @@ export function PrepareForm({
 }: {
   resolved: Resolved;
   onEdits: (changed: Partial<PrepEdits>) => void;
-  // Crops to the selection on the map and the spectrum (none: nothing
-  // selected)
+  // Crops to the selection on the map and the spectrum; undefined if nothing is selected
   onCropToSelection?: () => void;
 }) {
   const { kind, slots, draft, arrays } = resolved;
@@ -57,8 +59,8 @@ export function PrepareForm({
       values: { ...edits.values, [key]: { ...(edits.values[key] ?? NO_VALUE_EDITS), ...changed } },
     });
   const item = draft.items[slots[0].key];
-  // (of data without errors: errors from their noise, of a cube; or noise
-  // added, e.g. to a simulation without noise, which is then the errors)
+  // Errors are only made for data without errors. They come from the noise of a cube, or from noise
+  // that is added, e.g. to a simulation without noise.
   const withoutErrors = item.files.error === undefined && item.errorValue === null;
   const cube = kind === 'cube' ? item.files.data : undefined;
   const valuesOf = (slot: ItemSlot) => (
@@ -120,7 +122,7 @@ export function PrepareForm({
           <Row
             label="Add noise of"
             unit={unitText(first.unit)}
-            // (as it is left: the seed is asked for once it is given)
+            // With `settled`, the field of the seed appears only when the user leaves this field
             control={
               <NumberField
                 value={edits.added}
@@ -215,9 +217,9 @@ export function PrepareForm({
   );
 }
 
-// The values of an item that are kept: those of a range, typed or dragged
-// (in units of the noise of the header, if it says one, or over the range
-// of the values of its map), and those that are not outliers
+// The edits of the values of an item: the range of values to keep, with fields and a slider, and
+// the threshold for outliers. The slider is in units of the noise if the header of a cube gives the
+// noise. For a map, it covers the range of the values.
 function ValueRows({
   name,
   unit,
@@ -313,14 +315,14 @@ function ValueRows({
   );
 }
 
-// An end of a range dragged, as it would be typed (blank: open), to some
-// digits, in a unit
+// The text for an end of a range that was dragged, in the unit of the fields. `unit` is the size of
+// the unit of the slider. The text is empty if the end is open.
 function typed(at: number | null, digits: number, unit = 1): string {
   return at === null ? '' : significant(at * unit, digits);
 }
 
-// A range of pixels or channels: its first and last (from 0, inclusive),
-// made whole numbers within the axis as the fields are left
+// The row for a range of pixels or channels. The first and the last are both included, and count
+// from 0. When the user leaves a field, the numbers become whole numbers within the axis.
 function CropRow({
   title,
   unit,
@@ -366,14 +368,14 @@ function CropRow({
   );
 }
 
-// The range of the values of a map (null: they do not differ)
+// The lowest and the highest value of a map; null if there are no two different values
 function valueRange(values: Float32Array | undefined): [number, number] | null {
   const extent = extentOf(values ?? []);
   return extent && extent[0] < extent[1] ? extent : null;
 }
 
-// What a range of channels spans along the spectral axis (e.g. in km/s),
-// from the total spectrum of the cube (that of its view), read so
+// The range of the channels on the spectral axis, e.g. in km/s. The axis comes from the total
+// spectrum of the cube, which the view of the cube also needs.
 function ChannelSpan({ cube, channels }: { cube: DataFileSource; channels: [number, number] }) {
   const { data } = useView(ofData(cube), {
     view: 'spectra',
@@ -391,8 +393,8 @@ function ChannelSpan({ cube, channels }: { cube: DataFileSource; channels: [numb
   );
 }
 
-// The range of the values of each map of a dataset of maps (by key), for
-// the sliders of the values kept
+// The range of the values of each map, by the key of its item, for the sliders. A cube has no such
+// range.
 function useMapRanges({
   kind,
   slots,

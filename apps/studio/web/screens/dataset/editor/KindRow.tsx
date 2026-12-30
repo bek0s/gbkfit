@@ -4,8 +4,9 @@ import { typesOf } from '@/entities/library/schema';
 import { Select } from '@/shared/ui/field/Select';
 import styles from './KindRow.module.css';
 
-// What kind of data a new dataset is of: those of the library, in its order, the ones that
-// have no screen yet apart. Another starts its files anew.
+// The row for the kind of a new dataset. The menu has all kinds of the library, in the order of the
+// library. The kinds that the Studio cannot make come last, and cannot be chosen. Another kind
+// starts a new draft.
 export function KindRow({
   kind,
   onChange,

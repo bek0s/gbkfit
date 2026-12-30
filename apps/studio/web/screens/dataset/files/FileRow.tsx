@@ -7,12 +7,12 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { RowName } from '../RowName';
 import styles from './FileRow.module.css';
 
-// The ways to give a file: of the workspace, or of this computer
+// The ways to give a file, which comes from the workspace or from this computer
 export type Sources = Pick<FileSource, 'fromWorkspace' | 'fromComputer'>;
 
-// A row of the files of a dataset: its name, the lines of what it reads and, if
-// something is given, what removes it. It is the field of the problems of its path. The
-// progress of the copy of a file that is chosen is said under it.
+// A row of the files of a dataset. It has the name, the lines with what the row reads, and a button
+// that removes it. The row shows the problems of its path. The progress of the copy of a chosen
+// file is shown below the lines.
 export function FileRow({
   title,
   of,
@@ -24,15 +24,16 @@ export function FileRow({
   children,
 }: {
   title: string;
-  // The map it is of, of several, which its problems name
+  // The name of the map, for the labels of the problems and the dialog; undefined if the dataset is
+  // not one of moment maps
   of?: string;
   path: Path;
   catches?: Path;
   project: string;
-  // Takes the file chosen, by its path in the workspace; none: the row is only read
+  // Takes the path of the copy of the chosen file; undefined if the row is only read
   onFile?: (file: string) => void;
   onRemove?: () => void;
-  // Its lines, given the ways to give a file; null: only read
+  // Returns the lines. `sources` is null if the row is only read.
   children: (sources: Sources | null) => ReactNode;
 }) {
   const role = title.toLowerCase();

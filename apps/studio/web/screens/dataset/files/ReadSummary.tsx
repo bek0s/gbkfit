@@ -4,10 +4,9 @@ import type { Path } from '@/shared/lib/options';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import type { ReadFile } from './itemData';
 
-// What a row reads, as text, where it is only read: its file, its array and its plane,
-// where there are several, and how it is read. The file, or its array if that is shown,
-// is marked by the problems of the path of the row, and how it is read by those of its
-// option.
+// The line of a row that is only read. It has the file, the array and the plane if there are
+// several, and the option that says how the file is read. The problems of the row mark the array,
+// or the file if no array is shown. The problems of the option mark the option.
 export function ReadSummary({
   path,
   file: { chosen, inFile, found },
@@ -18,11 +17,11 @@ export function ReadSummary({
 }: {
   path: Path;
   file: ReadFile;
-  // How it is read, and the path of the option that says it
+  // The value of the option as text, and the path of the option
   fact?: string;
   factPath?: Path;
-  // In the place of that, while the option has a problem and says nothing: what the
-  // header says, e.g. a unit that is not one, or else what is asked for, e.g. 'unit?'
+  // Shown if the option has a problem and no value: the value in the header, e.g. an invalid unit,
+  // or otherwise a question, e.g. 'unit?'
   headerFact?: string;
   asked?: string;
 }) {

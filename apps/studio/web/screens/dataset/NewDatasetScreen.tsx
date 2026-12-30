@@ -20,8 +20,9 @@ import { useCommit } from './editor/useCommit';
 import { useEditor } from './editor/useEditor';
 import styles from './NewDatasetScreen.module.css';
 
-// A new dataset: its kind, its files and, once it has data, what is read from their
-// header, and the edits of them. It is added once it has no error.
+// The screen of a new dataset. The user chooses the kind and the files. Once there are data, the
+// sheet also has the properties from the headers and the edits. The dataset can be saved when it
+// has no error.
 export function NewDatasetScreen() {
   const project = useProjectPath();
   const taken = useProject(project).data?.names.datasets ?? [];
@@ -30,14 +31,14 @@ export function NewDatasetScreen() {
   const create = useCreatePiece(project);
   const copying = useCopyConfig(editor.options);
 
-  // It is named after the file of the data until the user types a name
+  // The name comes from the first data file until the user types a name
   const [typed, setTyped] = useState<string | null>(null);
   const firstFile = editor.resolved.slots
     .map((slot) => editor.state.draft.items[slot.key].files.data?.file)
     .find((file) => file !== undefined);
   const nameOfFile = useMemo(
     () => (firstFile === undefined ? '' : freeName(datasetNameOf(firstFile), taken)),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names taken change as this one is added
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `taken` has this name after the save
     [firstFile],
   );
   const shownName = typed ?? nameOfFile;

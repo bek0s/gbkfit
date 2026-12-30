@@ -4,7 +4,7 @@ import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import styles from './DatasetFrame.module.css';
 
-// The frame of each screen of a dataset, with its problems
+// The frame of the screens of a dataset. It gives the problems of the dataset to the fields.
 export const DatasetFrame = ({
   problems,
   children,

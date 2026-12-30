@@ -13,12 +13,13 @@ import type { Spectral } from '@/entities/dataset/spectralAxis';
 import { useHistory } from '@/features/drafts/useHistory';
 import { isSame } from '@/shared/lib/same';
 
-// A draft of a kind as the user edits it, with its history. Each edit is one of the draft as it
-// is by then: a file that was being copied comes into what was edited since.
+// The draft of a dataset with its kind and its history. Each function changes the latest draft. A
+// file whose copy takes a while is therefore added to the draft with all edits that were made in
+// the meantime.
 export interface DraftState {
   kind: DatasetKind;
   draft: DatasetDraft;
-  // Another kind: a new draft of it
+  // Starts a new draft if the kind is another one
   setKind: (kind: DatasetKind) => void;
   addItem: (key: string) => void;
   editItem: (key: string, edit: (item: DatasetItem) => DatasetItem) => void;
@@ -26,8 +27,8 @@ export interface DraftState {
   setSpectral: (changed: Partial<Spectral>) => void;
   setEdits: (changed: Partial<PrepEdits>) => void;
   setFootprint: (footprint: FileArray | undefined) => void;
-  // What was said of the files before, of the new ones too (see useKeptOver): no step of the
-  // history
+  // Sets the spectral axis and the edits that were set for the files before (see useKeptOver). This
+  // is not a step of the history.
   keepOver: (said: Pick<DatasetDraft, 'spectral' | 'edits'>) => void;
   undo: () => void;
   redo: () => void;

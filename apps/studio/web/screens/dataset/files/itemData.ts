@@ -2,8 +2,8 @@ import type { FileArray, DatasetItem, Role } from '@/entities/dataset/item';
 import { NO_ARRAYS, type Arrays } from '@/entities/dataset/resolved';
 import type { DataArray } from '@/shared/api/contract';
 
-// What a row reads: the array chosen of a file, every array of that file, and the one
-// found, of those
+// The file that a row reads: the choice of the user, all arrays in the file, and the chosen array
+// among them
 export interface ReadFile {
   chosen: FileArray | undefined;
   inFile: DataArray[] | undefined;
@@ -16,13 +16,13 @@ export const readFileOf = (role: Role, item: DatasetItem, { inFile, found }: Arr
   found: found[role],
 });
 
-// The data of an item, as what goes with them sees them: their errors, their mask, the
-// footprint, and the other maps
+// The data of an item, for the menus of its errors and its mask, of the footprint, and of the other
+// maps
 export interface ItemData {
   file: string | undefined;
-  // Every array of the file
+  // All arrays in the file
   arrays: DataArray[];
-  // Theirs, and which of its images, of several
+  // The array of the data, and the number of its image if it has several
   array: DataArray | undefined;
   plane: number | undefined;
 }
@@ -39,5 +39,5 @@ export function dataOf(
   };
 }
 
-// Those of another map of the dataset
+// The data of another map of the dataset
 export type OtherMap = ItemData & { name: string };

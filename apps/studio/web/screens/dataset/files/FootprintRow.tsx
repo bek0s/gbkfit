@@ -6,8 +6,8 @@ import { dataOf } from './itemData';
 
 const PATH = ['footprint'];
 
-// The footprint of a dataset, one for all its items, which goes with the data of the
-// first
+// The row of the footprint of a dataset, which all items share. The menu offers the arrays of the
+// data file of the first item.
 export function FootprintRow({
   project,
   resolved: { slots, draft, arrays, footprint },
@@ -15,7 +15,7 @@ export function FootprintRow({
 }: {
   project: string;
   resolved: Resolved;
-  // none: it is only read
+  // Takes the file; undefined if the row is only read
   onFile?: (file: FileArray | undefined) => void;
 }) {
   const first = slots[0]?.key;

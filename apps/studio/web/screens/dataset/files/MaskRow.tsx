@@ -7,7 +7,7 @@ import type { ItemRowProps } from './DatasetItemRows';
 import { FileRow } from './FileRow';
 import { dataOf, readFileOf } from './itemData';
 
-// The mask of an item, and what it marks where it is not 0
+// The row of the mask of an item, with the meaning of the pixels that are not 0
 export function MaskRow({ project, itemKey, mapName, item, arrays, onEdit }: ItemRowProps) {
   const path = [itemKey, 'mask'];
   const file = readFileOf('mask', item, arrays);

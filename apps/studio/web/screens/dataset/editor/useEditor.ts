@@ -21,18 +21,19 @@ export type PreviewStatus = 'none' | 'running' | 'ready' | 'stale' | 'failed' | 
 
 export interface Editor {
   state: DraftState;
-  // The draft with the arrays of its files
+  // The draft with the descriptions of its files
   resolved: Resolved;
-  // Its options as a dataset
+  // The options of the dataset of the draft
   options: Options;
-  // Those of the draft
+  // The problems of the draft
   problems: Problem[];
-  // Whether it waits for a header
+  // Whether the description of a file is still being read
   isReading: boolean;
-  // What prepares its files; null: it needs nothing, or it has an error
+  // The request that prepares the files. null if no preparation is needed, if the draft has an
+  // error, or if a file is still being read.
   request: PrepRequest | null;
-  // The files prepared to be looked at, and why those of the draft as it is could not be, which
-  // Save may still do
+  // The files that were prepared for a look. The problems say why the preparation of the present
+  // draft failed. Save is still possible, and prepares the files again.
   preview: ReturnType<typeof usePreparing> & {
     status: PreviewStatus;
     resolved: Resolved | null;
@@ -40,7 +41,7 @@ export interface Editor {
   };
 }
 
-// The draft of a dataset that is edited, new or of the project
+// The state of the editor of a dataset, which is new or from the project
 export function useEditor(
   project: string,
   startKind: DatasetKind,
@@ -66,7 +67,7 @@ export function useEditor(
     if (preview.running) return 'running';
     if (isFailed) return 'failed';
     if (made === null) return 'none';
-    // The server keeps them only for a while
+    // The server deletes the files of a preview after a while
     if (files === null) return 'gone';
     return request && preview.isOf(request) ? 'ready' : 'stale';
   };

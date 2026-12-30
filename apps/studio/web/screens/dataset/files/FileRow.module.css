@@ -1,5 +1,5 @@
 @layer screens {
-  /* What a row is, the lines of what it reads, and what removes it */
+  /* The name of the row, its lines, and the button that removes the file */
   .row {
     padding: 4px 0;
   }

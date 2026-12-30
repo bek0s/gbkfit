@@ -12,31 +12,32 @@ import type { Editing } from './editing';
 import type { Editor } from './useEditor';
 import { usePreparing } from './usePreparing';
 
-// Where the edits go on that were made while it was saved; null: none were
+// Returns the start of the next edit if the draft was edited during the save; null if it was not
 type Later = () => Editing | null;
 
 interface Actions {
-  // Writes the dataset; whether the project has it now under the name of the editor
+  // Writes the dataset. The result is true if the dataset now has the name that the editor shows.
   write: (content: Options, isPrepared: boolean, later: Later) => Promise<boolean>;
-  // Once it does
+  // Called after a write with the result true
   onSaved: (saved: DatasetDraft, later: Later) => void;
 }
 
-// A save, all of it as it is when Save is pressed: its files can take a while to be made
+// The state at the time when Save is pressed. The user can go on editing while the files are
+// prepared.
 interface Pressed extends Actions {
   resolved: Resolved;
 }
 
-// Saves the dataset of an editor: of its files as they are, of the copies of its preview,
-// which are then kept, if that is of the edits as they are, or else of copies that prep
-// makes now
+// Saves the dataset of an editor. Without edits, the dataset uses the files as they are. With
+// edits, it uses the copies of the preview if the preview has the present edits, and the server
+// then keeps these copies. Otherwise a preparation writes the copies first.
 export function useCommit(
   project: string,
   { state, resolved, request, preview }: Editor,
   actions: Actions,
 ) {
   const keep = useKeepPreparation();
-  // Of the data of the save, whatever they are now
+  // The preparation belongs to the save, so a change of the data in the editor does not drop it
   const preparing = usePreparing(project, null);
   const [isWriting, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function useCommit(
     }
   };
 
-  // The save that waits for its files (null: none does)
+  // The save that waits for the prepared files; null if there is none
   const waiting = useRef<Pressed | null>(null);
   const { preparation } = preparing;
   useEffect(() => {
@@ -79,7 +80,7 @@ export function useCommit(
     else if (preview.status === 'ready' && preview.preparation)
       keep.mutate(preview.preparation.id, { onSuccess: ({ files }) => finish(pressed, files) });
     else {
-      // The files that a preview could not make are tried again
+      // Save tries again after a failed preview, so the failure is cleared
       if (preview.status === 'failed') preview.forget();
       waiting.current = pressed;
       preparing.prepare(request, false);
@@ -91,9 +92,10 @@ export function useCommit(
   return {
     commit,
     isBusy: isPreparing || isWriting,
-    // What it does now, in words
+    // The present step of the save, as text; null if there is no save
     phase: isPreparing ? 'Preparing the files…' : isWriting ? 'Saving…' : null,
-    // Why the last save failed, which no field can fix, but another try can
+    // The reason why the last save failed. It has no path, because no field can fix it. The user
+    // can only try again.
     problems:
       failed === null ? [] : [{ severity: 'error', path: [], message: failed } satisfies Problem],
   };

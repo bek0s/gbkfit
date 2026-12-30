@@ -25,11 +25,11 @@ import { KindRow } from './KindRow';
 import { PreviewBar } from './PreviewBar';
 import type { Editor } from './useEditor';
 
-// The files that the picture shows: the originals, or the ones prepared
+// The files that the picture shows: the original files or the prepared files
 type Shown = 'original' | 'prepared';
 
-// The body of the screen of a dataset that is edited: its data, and a sheet with its
-// files, what is read from their header, and the edits of the data
+// The body of the screen of a new or an edited dataset. The picture shows the data. The sheet has
+// the files, the properties from the headers, the spectral axis and the edits.
 export function DatasetEditor({
   project,
   editor,
@@ -42,11 +42,11 @@ export function DatasetEditor({
   const { state, resolved, preview } = editor;
   const { kind, draft } = state;
   const title = useDatasetTitle(KINDS[kind].type);
-  // Of maps, the one whose files were set last, which shows as they are read
+  // The key of the item whose files were changed last. The view starts with its map.
   const [lastSet, setLastSet] = useState<string>();
   const [selections, select] = useSelections(dataKey(draft));
 
-  // A preview shows as it is ready
+  // When a new preview is ready, the picture shows the prepared files
   const { resolved: prepared } = preview;
   const previewId = prepared && preview.preparation?.id;
   const [chosen, setChosen] = useStateOf<Shown>(previewId, 'prepared');
@@ -167,8 +167,9 @@ export function DatasetEditor({
   );
 }
 
-// What is selected on the original data and on the prepared, whose pixels differ, e.g. as
-// they are cropped; nothing once the files are others
+// The selection on the original data and the selection on the prepared data. They are separate,
+// because the pixels differ, e.g. after a crop. Both are cleared when the data come from another
+// file.
 function useSelections(files: string) {
   const none: Record<Shown, Selection> = { original: NO_SELECTION, prepared: NO_SELECTION };
   const [made, setMade] = useState({ files, selections: none });

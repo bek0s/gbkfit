@@ -1,8 +1,9 @@
-// How a dataset of the project was made, in its sheet: of its files as
-// they are, or of copies that prep made (as the server recorded it): from
-// which original files, with which edits, and when. The originals stay in
-// the project, so that the dataset can be prepared again from them (Edit);
-// they can be deleted, once it is confirmed.
+// The section of the sheet that says how a dataset was made. The dataset uses original files, or
+// copies that a preparation wrote. For copies, the section shows the time of the preparation, the
+// original files and the edits, from the record that the server has kept.
+//
+// The original files stay in the project, so that the dataset can be prepared from them again. The
+// user can delete them, and has to confirm this.
 import { useState } from 'react';
 import { editsInWords } from '@/entities/dataset/editsInWords';
 import { useDataFiles, useDeleteDataFile } from '@/entities/dataset/files';
@@ -26,7 +27,7 @@ export function MadeFrom({
   project: string;
   info: KindInfo;
   dataset: Record<string, unknown>;
-  // How its files were prepared (null: they were not)
+  // The record of the preparation of the files; null if they were not prepared
   record: PreparationRecord | null;
 }) {
   const originals = record ? originalsOf(record) : [];
@@ -34,8 +35,7 @@ export function MadeFrom({
   const remove = useDeleteDataFile();
   const [confirming, setConfirming] = useState(false);
   const kinds = useAxisChoices('kind');
-  // (no record of a preparation: its files as they are; nothing is read
-  // from their names)
+  // Files without a record count as original files, even if their names look like those of copies
   if (record === null) return <p className={styles.made}>Original files</p>;
   const lines = editsInWords(info, draftOfPreparation(info, dataset, record, project), kinds);
   const present = originals.filter((path) => !known(path).error);

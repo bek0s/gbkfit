@@ -4,7 +4,7 @@
     border-bottom: 1px solid var(--line);
     --named: 56px;
   }
-  /* The footprint, under them */
+  /* The row of the footprint, below the maps */
   .maps + * {
     margin-top: 6px;
   }

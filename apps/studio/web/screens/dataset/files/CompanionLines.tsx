@@ -18,40 +18,42 @@ import type { Sources } from './FileRow';
 import type { ItemData, ReadFile } from './itemData';
 import { ReadSummary } from './ReadSummary';
 
-// How a companion is read, e.g. what the errors are
+// The option that says how a companion is read, e.g. whether the errors are σ or σ²
 interface Reading {
   path: Path;
-  // As text, and what is asked for while it is needed and not said
+  // For a row that is only read: the value of the option as text, and the question that is shown if
+  // the value is needed but missing
   fact?: string;
   asked?: string;
   control: ReactNode;
-  // Of the control
+  // The label of the control
   label?: string;
 }
 
 export interface CompanionProps {
-  // What it is to the data, e.g. 'errors', in the names of its menus
+  // The name of the companion for the labels of its menus, e.g. 'errors'
   name: string;
   path: Path;
   file: ReadFile;
   data: ItemData;
-  // null: it is only read
+  // The ways to give a file; null if the row is only read
   sources: Sources | null;
   onFile: (file: FileArray) => void;
   onPlane: (plane: number) => void;
-  // Where it can come from, if not only from a file (see companionEntries)
+  // The entries of the menu of the source, if the companion can also come from something other than
+  // a file (see companionEntries)
   entries?: MenuEntry[];
-  // Where it comes from without a file, in words
+  // The text for a source that is not a file, e.g. 'The noise added'
   source?: string;
   reading?: Reading;
-  // Beside the control of how it is read, and under all its lines
+  // Shown beside the control of the option, and below all lines
   beside?: ReactNode;
   children?: ReactNode;
 }
 
-// What goes with the data, their errors, their mask or the footprint: where it comes
-// from, its array of several, and how it is read. It can come from an array of the file
-// of the data.
+// The lines of a companion of the data, which is the errors, the mask or the footprint. The lines
+// have the source, the array and the plane if there are several, and the option that says how the
+// companion is read. The source can be another array of the data file.
 export function CompanionLines({
   name,
   path,
@@ -128,8 +130,8 @@ export function CompanionLines({
   );
 }
 
-// Where a companion can come from: a file, or an array of the file of the data, which,
-// as there can be many, are last; and the ways of its own, before and after the files
+// The entries of the menu of the source of a companion. `before` and `after` are entries around
+// those for a file. The arrays of the data file come last, because there can be many.
 export function companionEntries({
   file: { chosen, found },
   data,
@@ -161,5 +163,5 @@ export function companionEntries({
 export const originLabel = (name: string) =>
   `Where the ${name} come${name.endsWith('s') ? '' : 's'} from`;
 
-// The array that the data have, which nothing else can
+// The array of the data, which no companion can use
 const takenBy = ({ array }: ItemData) => array && { array, by: 'the data' };

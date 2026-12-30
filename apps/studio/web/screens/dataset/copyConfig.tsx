@@ -1,7 +1,6 @@
-// Copies the options of a dataset to the clipboard, as the project writes
-// its piece (the YAML a configuration of the command line takes): the entry
-// of a menu that does, and what says that it did, for a moment, in the bar
-// at the foot.
+// The menu entry that copies the options of a dataset to the clipboard, and the text that then
+// appears in the status bar for a moment. The options are copied as the YAML of the file of the
+// piece, which a configuration for the command line can contain.
 import { useState, type ReactNode } from 'react';
 import { usePieceText } from '@/entities/piece/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';

@@ -1,9 +1,9 @@
-// A dataset of the project, to look at or to edit: a view of its data, as large as the
-// screen allows, and a sheet at its side, with its files, what GBKFIT reads from their
-// header, how it was made, and what uses it.
+// The screen of a dataset of the project. The picture shows the data. The sheet has the files, the
+// properties that GBKFIT reads from the headers, how the dataset was made, and the pieces that use
+// it. Edit opens the editor in place of this screen.
 //
-// Without edits of the data, a dataset reads its files as they are; with edits, copies
-// that prep writes into the project, of the originals, which stay.
+// A dataset without edits uses the original files. If the data are edited, a preparation writes
+// edited copies into the project, and the dataset uses the copies. The original files stay.
 import { useEffect, useMemo, useState } from 'react';
 import { NO_DRAFT } from '@/entities/dataset/draft';
 import { useDataFiles } from '@/entities/dataset/files';
@@ -79,8 +79,9 @@ export function DatasetScreen({ name }: { name: string }) {
         onDone={() => setEditing(null)}
       />
     );
-  // One that prep made is edited from its originals and the edits that made it, if the
-  // originals are there; any other from its files
+  // The editor of a prepared dataset starts with the original files and the edits of the
+  // preparation. If an original file is gone, or if there was no preparation, it starts with the
+  // files of the dataset.
   const edit = () => {
     if (!info || !options) return;
     const canRedo = record && originals.every((original) => !known(original).error);

@@ -1,14 +1,7 @@
-// The datasets of the project at a glance, the screen of the section
-// before any dataset is opened: one row each (a click opens it; its menu,
-// at its end or of a right click, renames or deletes it), with a small
-// picture of it, what it is (its kind), its pixels and channels and their
-// size, its beam, the unit of its values (of each map of moments, if
-// theirs differ), whether its files are copies that prep edited, and when
-// its file last changed; a sign after its name says the worst of its
-// problems (see problemsOf), all of them on hover; a long name or unit is
-// cut (all of it on hover). A click on the head of a column sorts by it,
-// as the page remembers: a pair of numbers (the pixels, their size, the
-// beam) by the area it spans.
+// The overview of the datasets of the project: a table with a row for each dataset (see PieceRow).
+// A row has a small picture, the kind, the pixels and the channels, the beam, the unit of the
+// values, whether the files are edited copies, and the time of the last change. A column with a
+// pair of numbers, e.g. the beam, sorts by the area.
 import { useInViewport } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { kept } from '@/entities/dataset/arrays';
@@ -44,8 +37,8 @@ import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
-// The columns, by the key of the value of a row that sorts by each, and
-// what that value is
+// The columns of the table. `key` is the value of a row that the column sorts by, and `by`
+// describes this value in the tooltip.
 const COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Dataset', by: 'name' },
   { key: 'kind', title: 'Kind', by: 'kind' },
@@ -58,7 +51,7 @@ const COLUMNS: TableColumn[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
-// The longest unit shown whole (characters)
+// A longer unit is cut (characters)
 const UNIT_CAP = 20;
 
 export function DatasetsOverview() {
@@ -96,7 +89,7 @@ function DatasetRow({
 }: {
   project: string;
   piece: ListedPiece;
-  // When its file last changed (ISO 8601; null: not known)
+  // The time of the last change of the file (ISO 8601); null if it is not known
   modified: string | null;
 } & TableRow) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
@@ -107,14 +100,14 @@ function DatasetRow({
     () => (info && options ? draftOfDataset(info, options, project) : undefined),
     [info, options, project],
   );
-  // (undefined: not read yet, or of a kind with no screen)
+  // undefined until the dataset is read, or if its kind has no screen
   const dataset = useMemo(
     () => info && draft && checkedDataset(info, draft, check),
     [info, draft, check],
   );
   const items = Object.keys(draft?.items ?? {});
   const maps = kind === 'moments' ? items.length : null;
-  // (of a dataset of several maps, the first)
+  // The data of the first item, whose pixels the whole dataset has
   const array = dataset?.arrays[items[0]]?.found.data;
   const problems = [...unread, ...(error ? [failureOf(error)] : []), ...(dataset?.problems ?? [])];
   const reading =
@@ -122,8 +115,7 @@ function DatasetRow({
     (options === undefined ||
       (kind !== undefined && (dataset === undefined || isReading(dataset))));
   const none = <NoValue reading={reading} />;
-  // (the unit of the values: of each map, as given or as its header says,
-  // where they differ)
+  // The unit of the data of each item: the unit that the user chose, or the unit in the header
   const units = dataset
     ? dataset.slots.flatMap((slot) => {
         const given = dataset.draft.items[slot.key].unit;
@@ -132,7 +124,7 @@ function DatasetRow({
       })
     : [];
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
-  // (what the row sorts by)
+  // The values that the table sorts by
   const kindTitle = useDatasetTitle(options?.type);
   const unit = perMap ? 'per map' : (units[0]?.unit ?? null);
   const [nx, ny, nchannels] = array ? kept(array) : [];
@@ -157,7 +149,7 @@ function DatasetRow({
     [name, kindTitle, pixels, pixelSize, channelCount, beamSize, unit, prepared, time],
   );
   useReportRow(name, row, onValues);
-  // (one with an error has no picture; of the others, those on the screen)
+  // Only a row on the screen asks for its picture. A dataset with an error has no picture.
   const isPictured = inViewport && array !== undefined && !hasError(problems);
   return (
     <PieceRow
@@ -201,31 +193,29 @@ function DatasetRow({
   );
 }
 
-// The side of the square of the area of a pixel on the sky (arcsec; the
-// geometric mean of its sides), what the column of their size sorts by
-// (null: none known)
+// The size of a pixel (arcsec) by which the table sorts, which is the geometric mean of its sides;
+// null if it is not known
 function pixelSide({ pixel_scale: scale }: DataArray): number | null {
   return scale && Math.sqrt(Math.abs(scale[0] * scale[1]));
 }
 
-// The FWHM of the round beam of the area of the beam (arcsec; the
-// geometric mean of its axes), what the column of the beam sorts by
-// (null: none, or one per channel)
+// The size of the beam (arcsec) by which the table sorts, which is the geometric mean of its axes;
+// null if there is no beam, or if each channel has its own
 function beamSide({ beam }: DataArray): number | null {
   return beam && Math.sqrt(beam.bmaj * beam.bmin);
 }
 
 const pixelSizeText = ([x, y]: number[]): string => widthsText(Math.abs(x), Math.abs(y));
 
-// The channels of a cube, and their width, if their velocities are known
-// (null: it has none)
+// The number of channels of a cube, with their width if their velocities are known; null if there
+// are no channels
 function channels(array: DataArray): string | null {
   const count = kept(array).at(2);
   return count === undefined ? null : channelsText(count, array.velocities?.width);
 }
 
-// The beam of the data (FWHM, arcsec): its axes, or that it changes from
-// channel to channel (null: its header gives none)
+// The FWHM of the beam (arcsec) along its two axes, or the words 'per channel' if each channel has
+// its own beam; null if the header gives no beam
 function beam({ beam, channel_beams: beams }: DataArray): string | null {
   if (beams.length > 0) return 'per channel';
   return beam && widthsText(beam.bmaj, beam.bmin);

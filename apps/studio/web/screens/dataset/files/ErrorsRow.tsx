@@ -28,7 +28,7 @@ import type { ItemRowProps } from './DatasetItemRows';
 import { FileRow } from './FileRow';
 import { dataOf, readFileOf } from './itemData';
 
-// What the preparation of a dataset makes its errors from; null: it does not
+// How the preparation makes the errors; null if it makes none
 type MadeFrom = ReturnType<typeof errorsMadeFrom>;
 
 const MADE_FROM = {
@@ -36,8 +36,8 @@ const MADE_FROM = {
   added: 'The noise added',
 };
 
-// The errors of the data of an item: a file, one value for all of them, or, of a cube,
-// made from its noise as it is prepared
+// The row of the errors of an item. The errors come from a file, or are one value for all pixels.
+// The preparation can also make them, from the noise of a cube or from added noise.
 export function ErrorsRow({
   project,
   itemKey,
@@ -49,10 +49,10 @@ export function ErrorsRow({
   onMade,
   onEdit,
 }: ItemRowProps & {
-  // That of the dataset
+  // The kind of the dataset
   kind: DatasetKind;
   made: MadeFrom;
-  // Makes them from the noise, or not
+  // Sets whether the errors are made from the noise
   onMade?: (isFromNoise: boolean) => void;
 }) {
   const path = [itemKey, 'error'];
@@ -160,15 +160,17 @@ export function ErrorsRow({
   );
 }
 
-// A file of errors, and what is said of its unit, which is that of the data
+// The lines of a file of errors. If the header has no unit, the errors are read in the unit of the
+// data, and a note says so. If the library cannot use the unit in the header, a button sets the
+// unit of the data for the errors.
 function ErrorLines({
   unit,
   onUnit,
   ...companion
 }: CompanionProps & {
-  // That of the data, in words
+  // The unit of the data, as text
   unit: string;
-  // Reads them in it, whatever their header says
+  // Reads the errors in the unit of the data, whatever their header says
   onUnit: () => void;
 }) {
   const { found } = companion.file;
@@ -205,7 +207,7 @@ function ErrorLines({
   );
 }
 
-// One error for all the values, typed in its line
+// The lines for one error for all values, with a field
 function ValueLines({
   path,
   value,
@@ -241,7 +243,7 @@ function ValueLines({
   );
 }
 
-// The same, only read
+// The line for one error for all values, in a row that is only read
 function ValueSummary({ path, value, unit }: { path: Path; value: string; unit: string }) {
   const severity = useProblemsAt(path, true);
   return <FileSummary name={value || '–'} fact={unit} marks={{ name: severity }} />;

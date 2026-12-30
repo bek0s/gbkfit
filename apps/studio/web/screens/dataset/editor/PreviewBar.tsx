@@ -11,7 +11,8 @@ const STATUS: Record<PreviewStatus, string> = {
   gone: 'Preview removed',
 };
 
-// The foot of the edits of the data: the preview of the files that they make
+// The line below the edits. It has the status of the preview, and the button that prepares the
+// files or shows them.
 export function PreviewBar({
   editor: { request, preview },
   onShow,

@@ -7,21 +7,21 @@ import { ErrorsRow } from './ErrorsRow';
 import type { OtherMap } from './itemData';
 import { MaskRow } from './MaskRow';
 
-// What each row of an item takes
+// The props that all rows of an item have
 export interface ItemRowProps {
   project: string;
-  // The key of its slot, which the paths of its problems start with
+  // The key of the slot of the item, with which the paths of its problems start
   itemKey: string;
-  // What it is called, of a dataset of maps
+  // The name of the map; undefined if the dataset is not one of moment maps
   mapName: string | undefined;
   item: DatasetItem;
   arrays: Arrays;
-  // Edits it as it is by then; none: it is only read
+  // Takes a function that changes the latest item; undefined if the row is only read
   onEdit: ((edit: (item: DatasetItem) => DatasetItem) => void) | undefined;
 }
 
-// What an item of a dataset, its cube, its image or one of its maps, is read from: its
-// data, their errors and their mask, a row each
+// The rows of an item of a dataset, which is a cube, a flux map or a moment map. The data, the
+// errors and the mask have a row each.
 export function DatasetItemRows({
   project,
   resolved,
@@ -36,10 +36,10 @@ export function DatasetItemRows({
   slot: ItemSlot;
   // The other maps of the dataset that have data
   others?: OtherMap[];
-  // Whether its data are asked for, as nothing of the dataset is given
+  // Whether the row asks for data, because the dataset has no files yet
   isNeeded: boolean;
   onEdit?: (edit: (item: DatasetItem) => DatasetItem) => void;
-  // Has the errors of a cube made from its noise, or not
+  // Sets whether the errors of a cube are made from its noise
   onMade?: (isFromNoise: boolean) => void;
 }) {
   const { kind, draft, arrays } = resolved;
