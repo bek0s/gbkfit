@@ -1,14 +1,14 @@
 """
-The themes of the Studio, each in two schemes (dark and light), made
-from a few choices each (CHOICES: the tint of its greys, the hue of its
-accent, the colour map of its maps, the hue its colours of things told
-apart start from); and the colour maps that can be chosen for maps
-(MAPS). Lightness is not chosen but solved, to targets (TARGETS), on
-every surface a colour is shown on, so that every theme, in either
-scheme, reads alike: the same weight of text, accent and states, as
-legible by night as by day. Each scheme is the tokens of palette.ts
-(Scheme, in web/shared/design), which become the CSS variables of the
-page.
+Make the themes of the Studio from a few choices each (see CHOICES), and
+the colour maps that a user can choose for maps (see MAPS).
+
+A theme has a dark and a light scheme. A scheme is the colours of the
+tokens in palette.ts (web/shared/design), which become CSS variables of
+the page.
+
+The lightness of a colour is not a choice. It is computed to reach a
+target (see TARGETS) on every surface where the colour is shown. All
+themes are then equally legible, by night and by day.
 """
 
 import itertools
@@ -36,16 +36,16 @@ __all__ = [
 ]
 
 
-# The steps of the ramps of the maps (seq0 to seq16, div0 to div16),
-# which the Studio draws between: enough that its ramps are those of the
-# maps
+# The number of colours of a ramp (seq0 to seq16, div0 to div16). The
+# Studio interpolates between them. With 17 colours the result cannot be
+# told from the original colour map.
 STEPS = 17
 
-# The colour maps that can be chosen for maps (of Matplotlib, of
-# Crameri's Scientific colour maps, and of cmocean: each perceptually
-# uniform, its lightness rising steadily, so that it reads alike with
-# colour blindness and in grey), by their names in Matplotlib, and their
-# titles
+# The colour maps that a user can choose for maps: the names in
+# Matplotlib and the titles. They come from Matplotlib, from Crameri's
+# Scientific colour maps (cmc) and from cmocean (cmo). All are
+# perceptually uniform. Their lightness rises steadily, so they also
+# read well with colour blindness and in grey.
 MAPS = {
     'grey': 'Grey', 'viridis': 'Viridis', 'cividis': 'Cividis',
     'inferno': 'Inferno', 'magma': 'Magma', 'cmo.amp': 'Amp',
@@ -54,42 +54,49 @@ MAPS = {
     'cmc.oslo': 'Oslo',
 }
 
-# The diverging colour maps, blue below the middle and red above it as
-# the light of what comes nearer and goes away is, in every theme: about
-# a dark middle by night (Crameri's berlin), about a light one by day
-# (vik)
+# The diverging colour map of each scheme. Both are blue below the
+# middle and red above it, as light is blueshifted when a source
+# approaches and redshifted when it recedes. The middle of berlin is
+# dark, and the middle of vik is light.
 DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 
-# The choices of the themes, the first the default; for each: its tint
-# of the greys in each scheme (a hue and a chroma: a tint shows more on
-# light greys than on dark ones); how much lighter its dark surfaces are
-# than those of every theme (lift: e.g. a charcoal rather than a night);
-# its accent, of a hue and chroma, its lightness solved unless given
-# (e.g. white, or black), and by day its fills bright, with dark text on
-# them (fill='bright', e.g. amber, which is dark by day as text or a
-# mark), or deep, with white text; its states (ok, warn, err: a hue and
-# a chroma), and its targets, if not those of every theme (e.g. to keep
-# its accent apart from its states); the colour map of its maps, or one
-# for each scheme (of MAPS: by night from dark to light, by day from
-# light to dark, the low values fading into the page, by day from a near
-# white); the hue its colours of things told apart start from; and the
-# hue of its lines (of the roles of the components, see LINE_HUE), if
-# not that of every theme (e.g. away from a blue accent). (The accent
-# opposite the tint of the greys stands out most, e.g. amber on blue
-# greys; near it, it is calmer, e.g. cyan on sea greys.)
+# The choices of each theme. The first theme is the default.
+#
+# - tint: the hue and the chroma of the greys, for each scheme. The
+#   light scheme needs less, because a tint shows more on light greys.
+# - lift: how much lighter the dark surfaces are than in the other
+#   themes.
+# - accent: the hue and the chroma of the accent. Its lightness is
+#   computed, unless `lightness` gives it. With fill='bright' the fills
+#   of the light scheme are bright and have dark text, e.g. for amber.
+#   Otherwise they are deep and have white text.
+# - ok, warn, err: the hue and the chroma of a state, if not from
+#   STATES.
+# - targets: the targets that differ from TARGETS, e.g. to keep the
+#   accent apart from the states.
+# - map: the colour map of the theme (see MAPS), or one for each scheme.
+#   It goes from dark to light by night, and from light to dark by day,
+#   so that low values fade into the page.
+# - hue: the hue of the first of the colours that tell things apart.
+# - line: the hue of the role of lines, if not LINE_HUE, e.g. to keep it
+#   apart from a blue accent.
+#
+# An accent with a hue opposite to the tint of the greys stands out,
+# e.g. amber on blue greys. An accent with a hue near the tint is
+# calmer, e.g. cyan on sea greys.
 CHOICES: list[dict[str, Any]] = [
-    # Plain greys, white or black: colour only for states and data;
-    # white by night, black by day; inferno, by day amp
+    # Plain greys. The accent is white by night and black by day, so
+    # only states and data have a colour.
     dict(
         id='graphite', label='Graphite',
         tint=dict(dark=(260, 0.004), light=(260, 0.002)),
         accent=dict(hue=(262, 0.006), lightness=dict(dark=0.93, light=0.22)),
         targets={'warn': dict(dark=8), 'ok': dict(light=5)},
         map=dict(dark='inferno', light='cmo.amp'), hue=250),
-    # Blue greys, amber; by day its fills the amber of the night, with
-    # dark text, its marks a deeper amber and its text an ochre; its
-    # warning a yellow, deeper by day, away from the amber; inferno, by
-    # day amp
+    # Blue greys with amber. The fills are the same amber by day and by
+    # night, with dark text. By day the marks are a deeper amber and the
+    # text is ochre. The warning is a yellow, to be apart from the
+    # amber.
     dict(
         id='amber', label='Amber',
         tint=dict(dark=(255, 0.022), light=(255, 0.009)),
@@ -99,10 +106,10 @@ CHOICES: list[dict[str, Any]] = [
             'accent-text': dict(light=8.5), 'err': dict(dark=4.6),
             'warn-fill': dict(light=6.5)},
         map=dict(dark='inferno', light='cmo.amp'), hue=80),
-    # Warm greys: a charcoal by night, ivory by day; terracotta, its
-    # warning a gold and its error a crimson red, away from it; by night
-    # its fills standing out from its lighter greys; turbid, a map of
-    # sediment, by day bilbao
+    # Warm greys with terracotta: charcoal by night, ivory by day. The
+    # warning is gold and the error crimson, to be apart from the
+    # terracotta. The dark surfaces are lighter than in the other
+    # themes, so the dark fills have higher targets.
     dict(
         id='clay', label='Clay',
         tint=dict(dark=(95, 0.006), light=(95, 0.012)), lift=0.07,
@@ -116,13 +123,13 @@ CHOICES: list[dict[str, Any]] = [
             'err-fill': dict(dark=5.5, light=5.5),
             'sel': dict(dark=8.5), 'sel-hover': dict(dark=11.5)},
         map=dict(dark='cmo.turbid', light='cmc.bilbao'), hue=40),
-    # Violet greys, lavender; magma, by day acton
+    # Violet greys with lavender
     dict(
         id='nebula', label='Nebula',
         tint=dict(dark=(290, 0.03), light=(290, 0.012)),
         accent=dict(hue=(288, 0.16)),
         map=dict(dark='magma', light='cmc.acton'), hue=290, line=225),
-    # Sea greys, cyan; ice
+    # Sea greys with cyan
     dict(
         id='glacier', label='Glacier',
         tint=dict(dark=(225, 0.026), light=(225, 0.0105)),
@@ -130,12 +137,13 @@ CHOICES: list[dict[str, Any]] = [
         map='cmo.ice', hue=215, line=315),
 ]
 
-# The lightness of the surfaces, the same in every theme (but for the
-# lift of its dark ones): the window, where the pictures are, white by
-# day and near black by night, as the maps fade into it; the bars and
-# the panels one step from it, alike, so that they read as one frame
-# about the work; the fields and what is raised apart from the panels,
-# and what is pointed at (panel2) further from the window than they are
+# The lightness of the surfaces, the same in every theme except for the
+# lift of the dark ones. The window (bg), behind the pictures, is white
+# by day and nearly black by night, because the maps fade into it. The
+# bars and the panels have the same lightness, one step from the window,
+# so that they look like one frame. The fields and raised controls
+# differ from the panels. A hovered row (panel2) is further from the
+# window than a panel.
 SURFACES = dict(
     dark=dict(
         bg=0.17, field=0.24, panel=0.21, panel2=0.267, raise_=0.24,
@@ -144,25 +152,29 @@ SURFACES = dict(
         bg=1.0, field=1.0, panel=0.976, panel2=0.944, raise_=1.0,
         line=0.91, line2=0.82))
 
-# The targets the lightness of the colours is solved to, on the surface
-# least in contrast with them (of the window, the fields, the panels,
-# what is raised, and a selection): text by its difference in lightness
-# from them (OKLab: the same steps by night and by day), the quietest by
-# WCAG (at least 4.5:1, its floor for text), as the accent and the
-# states are as text; the accent as a fill or a mark by WCAG (by night
-# on the surfaces, as its text; by day, the lightest that white text
-# reads on, which stands out from the surfaces by more than 3:1, WCAG's
-# floor for marks: a fill any lighter carries neither white nor dark
-# text at 4.5:1; or, if its fills are bright, its fills the least light
-# that dark text reads on well, accent-fill, which its text and shape
-# show rather than its contrast with the surfaces, and its marks apart
-# from the surfaces by 3:1 and a little, accent-mark); the fills of the
-# states, by night the least light that dark text reads on, by day the
-# lightest that white text reads on; and a selection, by its difference
-# from the panel (and as hovered). The accent and states are set apart
-# in lightness too, not by hue alone, so that they stay apart with
-# colour blindness: by night the error the least light and the warning
-# the most, by day the other way round.
+# The targets for the lightness of the colours. The surfaces are the
+# window, the fields, the panels, raised controls and a selection. A
+# target that concerns the surfaces is met on all of them.
+#
+# - fg, fg2: the difference in lightness from the surfaces (OKLab).
+# - muted, accent-text, ok, warn, err: the contrast with the surfaces
+#   (WCAG). The minimum of WCAG for text is 4.5.
+# - accent: the contrast of the accent, as a mark and as a fill. By
+#   night it is the contrast with the surfaces. By day it is the
+#   contrast of white text on the accent. The contrast with the surfaces
+#   is then more than 3, the minimum of WCAG for marks.
+# - accent-fill, accent-mark: used by day in place of accent if the
+#   fills are bright. The first is the contrast of dark text on the
+#   fill, the second the contrast of a mark with the surfaces.
+# - ok-fill, warn-fill, err-fill: the contrast of the text on the fill,
+#   which is dark by night and white by day.
+# - sel, sel-hover: the difference of a selection from the panel, at
+#   rest and hovered.
+#
+# The states have different targets, so that they also differ in
+# lightness and stay apart with colour blindness. As text, the warning
+# is the lightest in both schemes, and the error is the darkest by
+# night.
 TARGETS: dict[str, Any] = {
     'fg': 0.62, 'fg2': 0.52, 'muted': 4.6,
     'accent': dict(dark=6, light=4.6),
@@ -178,30 +190,26 @@ TARGETS: dict[str, Any] = {
     'sel': dict(dark=9.5, light=8), 'sel-hover': dict(dark=12.5, light=11),
 }
 
-# The hues of the states, the same in every theme, as they are read
-# everywhere: an error red, a warning yellow, success green (towards
-# teal, the further from the two with colour blindness); of a theme
-# whose accent is near one of them, a red or a yellow a step away from
-# it
+# The hue and the chroma of the states: red for an error, yellow for a
+# warning, green for success. The green tends to teal, which is easier
+# to tell from red and yellow with colour blindness. A theme with an
+# accent near one of these hues chooses its own (see CHOICES).
 STATES = dict(ok=(160, 0.14), warn=(80, 0.15), err=(22, 0.18))
 
-# The colours of the roles of the components (what their light is:
-# lines, a continuum, or dust; their tags), as text on every surface:
-# lines a hue (a line is of one colour), of the given chroma and the hue
-# of the theme (line, away from its accent and its states), by default
-# LINE_HUE; a continuum, light of every colour, the quieter text (fg2);
-# dust, which dims the light, a warm grey
+# The colours of the roles of the components, for their tags. Lines have
+# a hue, because a line has one colour. A continuum has light of all
+# colours, and gets the grey of the second text (fg2). Dust dims the
+# light, and gets a warm grey.
 LINE_HUE = 240
 LINE_CHROMA = 0.13
 DUST = (60, 0.02)
 
-# How far the low end of the map of a theme is from its window (see
-# difference): a step that shows, as that of the panels does
+# The least difference between the low end of the map of a theme and the
+# window, so that the edge of the map can be seen
 MAP_FROM_WINDOW = 4.0
 
-# The text on a fill: dark on a light one, white on a dark one, past
-# about the luminance at which white and the dark text are alike in
-# contrast on it, so that the text put on a fill is the more legible
+# The luminance of a fill above which its text is dark. White and dark
+# text have about the same contrast on a fill of this luminance.
 DARK_ON = 0.21
 
 Meets = Callable[[str, str], bool]
@@ -212,9 +220,8 @@ def _text_on(fill: str, dark: str) -> str:
 
 
 def _hovered(fill: str) -> str:
-    # A fill as hovered: a step further from the text on it, lighter
-    # under dark text, darker under white, so that its text stands out
-    # the more
+    # The colour of a hovered fill: lighter under dark text and darker
+    # under white text, so that the contrast of the text rises
     light, chroma, hue = lch(fill)
     step = 0.05 if luminance(fill) > DARK_ON else -0.05
     return oklch(min(0.985, max(0.05, light + step)), chroma, hue)
@@ -222,9 +229,8 @@ def _hovered(fill: str) -> str:
 
 def _fit(kind: str, hue: tuple[float, float], surfaces: list[str],
          meets: Meets) -> str:
-    # The colour of a hue at the lightness at which it first meets a
-    # test on every surface: the least light by night, the least dark by
-    # day
+    # The colour of a hue (hue, chroma) that meets a condition on every
+    # surface: the darkest one by night, the lightest one by day
     h, c = hue
     test = lambda light: all(meets(oklch(light, c, h), s) for s in surfaces)  # noqa: E731
     light = solve(0.35, 0.99, test) if kind == 'dark' else solve(0.75, 0.08, test)
@@ -243,9 +249,10 @@ def _by_lightness(target: float) -> Meets:
 def _sampled(
         name: str, rising: bool | None = None, start: float = 0.0
 ) -> list[str]:
-    # A colour map of Matplotlib (or the grey of the Studio, from black
-    # to white) in steps, from a fraction of it (start) to its end; a
-    # sequential one from dark to light (rising), or from light to dark
+    # The colours of a colour map at equal steps, from the fraction
+    # `start` to the end. `rising` puts a sequential map in order: True
+    # from dark to light, False from light to dark. The Studio has its
+    # own grey, from black to white.
     def colour(fraction: float) -> str:
         if name == 'grey':
             return mix('#000000', '#ffffff', fraction)
@@ -261,15 +268,15 @@ def _sampled(
 
 def maps() -> dict[str, dict[str, Any]]:
     """
-    Return the colour maps that can be chosen for maps, by their names:
-    their titles, and their colours, from dark to light.
+    Return the colour maps that a user can choose for maps, by name.
+    Each has a title and its colours, from dark to light.
     """
     return {name.split('.')[-1]: dict(title=title, colours=_sampled(name, True))
             for name, title in MAPS.items()}
 
 
 def _surfaces(choices: dict[str, Any], kind: str) -> dict[str, str]:
-    # The surfaces of a scheme, of its tint
+    # The colours of the surfaces of a scheme
     hue, chroma = choices['tint'][kind]
     lift = _lift(choices, kind)
     return {name.rstrip('_'): oklch(light + lift, chroma, hue)
@@ -283,9 +290,9 @@ def _lift(choices: dict[str, Any], kind: str) -> float:
 def _categories(
         choices: dict[str, Any], kind: str, order: Sequence[int]
 ) -> list[str]:
-    # The colours of things told apart, in an order: six hues 60 degrees
-    # apart from that of the theme, within the band of lightness in
-    # which a mark reads on the panel, at two lightnesses by turns
+    # The six colours that tell things apart. Their hues are 60 degrees
+    # apart, starting from the hue of the theme. Two lightnesses
+    # alternate, both in the range where a mark reads well on the panel.
     lift = min(_lift(choices, kind), 0.1)
     high, low, chroma = (0.655, 0.535 + lift, 0.16) if kind == 'dark' \
         else (0.62, 0.49, 0.16)
@@ -294,12 +301,12 @@ def _categories(
 
 
 def _category_order(choices: dict[str, Any]) -> tuple[int, ...]:
-    # The order of the hues of the categories, the same in both schemes
-    # (a thing keeps its hue from day to night): that of the theme
-    # first, the others so that neighbours, in the order and round it,
-    # are the most apart in the worse scheme: the least of their chroma,
-    # their contrast with the panel, and their differences from their
-    # neighbours, over the floors of the audit
+    # The order of the six hues in which neighbours differ most. Both
+    # schemes use the same order, so that a thing keeps its hue by day
+    # and by night. The hue of the theme comes first. The score of an
+    # order is its worst value in both schemes, of the chroma, the
+    # contrast with the panel, and the differences between neighbours.
+    # Each is divided by the value it should reach.
     panels = {kind: _surfaces(choices, kind)['panel']
               for kind in ('dark', 'light')}
 
@@ -329,8 +336,8 @@ def _scheme(
         return choices.get('targets', {}).get(name, {}).get(
             kind, TARGETS[name][kind])
 
-    # The accent, as a mark and as a fill, and a selection of its fill
-    # over a panel, as much from it as its target, and as hovered
+    # The accent as a mark and as a fill. A selection is the fill with
+    # the opacity that gives the target difference from the panel.
     accent_hue = choices['accent']['hue']
     given = choices['accent'].get('lightness')
     dark_text = oklch(0.2, 0.03, accent_hue[0])
@@ -355,9 +362,8 @@ def _scheme(
     sel, sel_hover = opacity('sel'), opacity('sel-hover')
     surfaces = [*plain, over(panel, accent_fill, sel)]
 
-    # The text, of the tint but less, as legible as its target on every
-    # surface; the accent as text, the accent itself if it is as
-    # legible
+    # The text has a weaker tint than the surfaces. The accent as text
+    # is the accent itself if it is legible enough.
     def text(meets):
         return _fit(kind, (hue, chroma * 0.6), surfaces, meets)
 
@@ -376,10 +382,8 @@ def _scheme(
 
     ok_fill, warn_fill, err_fill = fill('ok'), fill('warn'), fill('err')
 
-    # The ramps: the colour map of the theme, by night from dark to
-    # light, by day from light to dark, from where it leaves the window,
-    # so that a map is seen as far as it goes; and the diverging one of
-    # the scheme
+    # The sequential ramp is the colour map of the theme. It starts at
+    # the first colour that differs enough from the window.
     chosen = choices['map']
     name = chosen if isinstance(chosen, str) else chosen[kind]
     ramps = (_sampled(name, kind == 'dark', start)
@@ -415,8 +419,7 @@ def _scheme(
         'sel-hover': see_through(accent_fill, round(sel_hover, 3)),
         'shadow': 'rgba(0, 0, 0, .5)' if kind == 'dark'
         else see_through(oklch(0.25, chroma, hue), 0.2),
-        # The dimming and the hints are dark in both schemes: they lie
-        # over maps
+        # These lie on top of maps, so they are dark in both schemes
         'dim': see_through(dark_bg, 0.55),
         'hint-bg': see_through(dark_bg, 0.72),
         'hint-fg': '#ffffff',
@@ -432,9 +435,9 @@ def _scheme(
 
 
 def _shades(dark: str, light: str) -> list[str]:
-    # The ten shades of a colour that Mantine needs, from light to
-    # dark: that of the dark scheme the fifth, that of the light one the
-    # eighth
+    # The ten shades of a colour for Mantine, from light to dark. The
+    # fifth is the colour of the dark scheme, the eighth the colour of
+    # the light scheme (see primaryShade in theme.ts).
     return [
         mix('#ffffff', dark, 0.1), mix('#ffffff', dark, 0.22),
         mix('#ffffff', dark, 0.45), mix('#ffffff', dark, 0.72), dark,
@@ -444,9 +447,9 @@ def _shades(dark: str, light: str) -> list[str]:
 
 def build(choices: dict[str, Any]) -> dict[str, Any]:
     """
-    Return a theme of its choices: its name, its schemes, the greys of
-    its light scheme as Mantine's ten, and the shades of its accent and
-    error as Mantine's ten (see theme.ts there).
+    Return a theme made from its choices. For Mantine it also has ten
+    greys, made from the light scheme, and ten shades of the accent and
+    of the error (see theme.ts in web/shared/design).
     """
     order = _category_order(choices)
     dark, light = (

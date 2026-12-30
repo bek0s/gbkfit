@@ -1,12 +1,16 @@
 """
-The colours of the palette, as #rrggbb, on ColorAide: made from OKLCH
-(its lightness from 0 to 1, chroma, and hue in degrees: a space in which
-equal steps look equal), brought into sRGB by lessening their chroma as
-CSS does; mixed; and measured: their lightness (OKLab), the contrast of
-two (WCAG 2), their difference (OKLab, times 100: about 2 is the least
-seen, 15 or more told apart at a glance), and as those with colour
-blindness see them (Machado, Oliveira and Fernandes 2009, at full
-severity).
+Make, mix and measure colours with ColorAide. A colour is a text,
+'#rrggbb'.
+
+Colours are made in OKLCH, which has a lightness from 0 to 1, a chroma,
+and a hue in degrees. Equal steps in OKLCH look equal. A colour that
+sRGB cannot show gets less chroma, as in CSS.
+
+The measures are the lightness (OKLab), the contrast of two colours
+(WCAG 2), and the difference of two colours (OKLab, times 100). The
+smallest difference that can be seen is about 2, and one of 15 is clear
+at a glance. The difference can also be measured with colour blindness,
+as simulated by Machado, Oliveira and Fernandes (2009) at full severity.
 """
 
 import functools
@@ -33,7 +37,7 @@ __all__ = [
 
 @functools.cache
 def oklch(lightness_: float, chroma: float, hue: float) -> str:
-    """Return a colour of OKLCH, brought into sRGB by its chroma."""
+    """Return a colour of OKLCH, with less chroma if sRGB needs it."""
     colour = Color('oklch', [lightness_, chroma, hue])
     colour.fit('srgb', method='oklch-chroma')
     return colour.convert('srgb').to_string(hex=True)
@@ -41,31 +45,35 @@ def oklch(lightness_: float, chroma: float, hue: float) -> str:
 
 @functools.cache
 def lch(colour: str) -> tuple[float, float, float]:
-    """Return the lightness, chroma and hue of a colour (a grey: 0)."""
+    """
+    Return the lightness, chroma and hue of a colour. A grey has hue 0.
+    """
     lightness_, chroma, hue = Color(colour).convert('oklch').coords()
     return lightness_, chroma, 0.0 if math.isnan(hue) else hue
 
 
 def lightness(colour: str) -> float:
-    """Return the lightness of a colour (OKLab)."""
+    """Return the lightness of a colour in OKLab."""
     return lch(colour)[0]
 
 
 @functools.cache
 def mix(start: str, end: str, fraction: float) -> str:
-    """Return a colour a fraction of the way to another (in OKLab)."""
+    """
+    Return the colour at a fraction of the way between two (OKLab).
+    """
     mixed = Color(start).mix(end, fraction, space='oklab')
     return mixed.convert('srgb').to_string(hex=True)
 
 
 @functools.cache
 def over(base: str, colour: str, opacity: float) -> str:
-    """Return a colour laid over another with an opacity, as shown."""
+    """Return the colour that a transparent colour over a base gives."""
     return Color(base).mix(colour, opacity, space='srgb').to_string(hex=True)
 
 
 def see_through(colour: str, opacity: float) -> str:
-    """Return a colour with an opacity, as CSS (rgba)."""
+    """Return a colour with an opacity, as rgba() of CSS."""
     red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
     return f'rgba({red}, {green}, {blue}, {opacity:g})'
 
@@ -78,7 +86,7 @@ def luminance(colour: str) -> float:
 
 @functools.cache
 def contrast(first: str, second: str) -> float:
-    """Return the contrast of two colours (WCAG 2: from 1 to 21)."""
+    """Return the contrast of two colours (WCAG 2), from 1 to 21."""
     return Color(first).contrast(second)
 
 
@@ -96,8 +104,8 @@ def _seen(colour: str, blindness: str) -> Color:
 @functools.cache
 def blind_difference(first: str, second: str) -> float:
     """
-    Return the difference of two colours as those with red or green
-    colour blindness see them (the least of the two).
+    Return the difference of two colours with colour blindness: the
+    smaller of the differences with red and with green blindness.
     """
     return min(
         _seen(first, kind).delta_e(_seen(second, kind), method='ok') * 100
@@ -106,9 +114,9 @@ def blind_difference(first: str, second: str) -> float:
 
 def solve(start: float, end: float, meets: Callable[[float], bool]) -> float:
     """
-    Return the value, from one end of a range towards the other, at
-    which a test is first met, which it meets more the further it goes
-    (by halving); the far end if it is never met.
+    Return the first value on the way from `start` to `end` that meets a
+    condition, found by bisection. The condition must hold from that
+    value on to `end`. If it does not hold at `end`, return `end`.
     """
     if not meets(end):
         return end

@@ -1,39 +1,41 @@
 """
-The audit of the themes of the Studio (themes.json, however they were
-made): what every theme, in either scheme, is held to, measured
-(see colours). The floors:
+The audit of the themes of the Studio. It measures the colours of a
+theme in both schemes (see colours), and compares each measure with a
+floor or a ceiling:
 
-- text legible on every surface it is shown on (the window, the fields,
-  the panels, what is raised, a selection): apart from them in
-  lightness, the quietest at least 4.5:1 by WCAG, as the accent and the
-  states are as text, and the text on filled controls (WCAG's floor for
-  text); and none too sharp (light text on dark blurs at the highest
-  contrasts);
-- the accent and the states, as text and as fills, told apart at a
-  glance, and not alike with red or green colour blindness;
-- a selection seen on a panel, and apart from a hovered row;
-- the surfaces apart in steps that show, tinted little, and none
-  black;
-- the colours of the roles of the components (their tags): legible as
-  text, apart from the accent and the states (that of lines, a hue among
-  hues, the more), and from each other, with colour blindness too;
-- the colours of things told apart: in the band of lightness in which a
-  mark reads, of chroma enough to read as a colour, neighbours apart
-  (with colour blindness too), and at least 3:1 on the panel (WCAG's
-  floor for marks);
-- the ramps of the maps: the sequential one rising (or falling) in
-  lightness at every step, over most of the range, its colour changing
-  about evenly, and its low end apart from the window, so that a map is
-  seen as far as it goes; the diverging one about a grey middle, each
-  arm away from it steadily, the two alike in lightness. (The published
-  colour maps are even by the measure of their authors, CAM02-UCS: by
-  that of OKLab, the steps of their colour differ by up to about 2.6
-  times, and the arms of the diverging ones by up to about 0.09 in
-  lightness; the floors and ceilings below hold them, and catch a ramp
-  made badly.)
+- Text is legible on every surface: the window, the fields, the panels,
+  raised controls and a selection. The two main texts differ enough from
+  the surfaces in lightness. The quietest text, the accent and the
+  states as text, and the text on filled controls have a contrast of at
+  least 4.5:1, the minimum of WCAG for text. The main text also has a
+  highest contrast, because very light text on a dark background blurs.
+- The accent and the states differ from each other at a glance, as text
+  and as fills, and also with red or green colour blindness.
+- A selection can be seen on a panel, and differs from a hovered row.
+- The surfaces differ from each other in visible steps. They have little
+  colour, and no window is black.
+- The colours of the roles of components (their tags) are legible as
+  text. They differ from the accent, from the states and from each
+  other. The colour of lines must differ more than the others, because
+  it is a hue as well.
+- The colours that tell things apart, e.g. curves (cat1 to cat6), have a
+  lightness and a chroma at which a mark reads as a colour. Neighbours
+  differ from each other, also with colour blindness. Their contrast
+  with the panel is at least 3:1, the minimum of WCAG for marks.
+- The lightness of the sequential ramp rises or falls at every step and
+  spans most of the range. The colour changes about evenly. The low end
+  differs from the window, so that the edge of a map can be seen.
+- The diverging ramp has a grey middle. The lightness changes steadily
+  away from the middle, and by the same amount in both arms.
 
-And, as information, how the accent sits with the greys: the hues of the
-two, and how much more colourful the accent is.
+The published colour maps are even in CAM02-UCS, the colour space that
+their authors use. In OKLab, which is used here, their steps of colour
+differ by up to about 2.6 times, and the arms of the diverging maps by
+up to about 0.09 in lightness. The limits for the ramps allow this, and
+still catch a bad ramp.
+
+Two more findings have no limits: how far the hue of the accent is from
+the hue of the greys, and how many times more chroma it has.
 """
 
 import dataclasses
@@ -54,16 +56,16 @@ __all__ = [
 
 SURFACES = ('bg', 'field', 'panel', 'panel2', 'raise')
 
-# The accent and the states, as fills and as text; and the floors of
-# their pairs, at a glance and with colour blindness: clearly apart at a
-# glance (10 or more; the accent and the warning, which were confused at
-# first, and the warning and the error, 12 or more), and not alike with
-# colour blindness, colour being never the only sign of a state (it
-# shows with a sign, ! or a check, and words: WCAG 1.4.1), as in the
-# systems of design in use (e.g. Primer, Carbon). (A warm accent, e.g.
-# amber or terracotta, and a warning, amber or orange as is usual, are
-# alike to the colour blind however light either is: hence the low floor
-# of the two with colour blindness.)
+# The names of the accent and the states as fills, as marks and as text
+#
+# PAIRS has the floors of the difference of each pair: with normal
+# vision, and with colour blindness. A difference of 10 is clear at a
+# glance. The accent and the warning, and the warning and the error, are
+# easy to confuse, so their floor is 12. The floors with colour
+# blindness are low, because a colour is never the only sign of a state:
+# a state also has a sign and words (WCAG 1.4.1). The lowest are for a
+# warm accent, e.g. amber, which always looks like a warning to the
+# colour blind.
 ROLES = (
     dict(accent='accent-fill', ok='ok-fill', warn='warn-fill', err='err-fill'),
     dict(accent='accent', ok='ok-fill', warn='warn-fill', err='err-fill'),
@@ -76,18 +78,16 @@ PAIRS = (
     ('accent', 'err', 10, 3),
     ('accent', 'ok', 8, 2))
 
-# The roles of the components, whose colours are role-<name>: a hue for
-# lines, and greys apart from colours (by their chroma) for a continuum
-# and dust, hence their floor from the accent and the states, that of
-# the accent and success; apart from each other at a glance, and with
-# colour blindness as the colours of things told apart are, a tag
-# showing its role in words too
+# The roles of the components; their colours are the tokens role-<name>.
+# Lines have a hue, a continuum and dust have greys.
 ROLE_NAMES = ('line', 'continuum', 'dust')
 
 
 @dataclasses.dataclass
 class Finding:
-    """A measure of a theme in a scheme, and its floor or ceiling."""
+    """
+    A measure of a scheme of a theme, with its floor or its ceiling.
+    """
     theme: str
     scheme: str
     check: str
@@ -108,12 +108,12 @@ class Finding:
 
 
 def audit(theme: dict[str, Any]) -> list[Finding]:
-    """Return the findings of a theme, in both its schemes."""
+    """Return the findings of both schemes of a theme."""
     return [*_audit(theme, 'dark'), *_audit(theme, 'light')]
 
 
 def _selected(s: dict[str, str]) -> str:
-    # A selection as shown over a panel
+    # The colour of a selection on a panel
     red, green, blue, opacity = re.fullmatch(
         r'rgba\((\d+), (\d+), (\d+), ([\d.]+)\)', s['sel']).groups()
     colour = f'#{int(red):02x}{int(green):02x}{int(blue):02x}'
@@ -137,7 +137,6 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     def apart(colour):
         return least(lambda x: abs(lightness(colour) - lightness(x)))
 
-    # Text
     at('fg: lightness from the surfaces', apart(s['fg']), floor=0.61)
     at('fg2: lightness from the surfaces', apart(s['fg2']), floor=0.51)
     for name in ('muted', 'accent-text', 'ok', 'warn', 'err'):
@@ -145,15 +144,15 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
            least(lambda x: contrast(s[name], x)), floor=4.5)
     at('fg: WCAG on the window (not too sharp)',
        contrast(s['fg'], s['bg']), ceiling=16)
-    # The fills of the states, and the marks of the accent; not its
-    # fills, which their text and shape show, bright by day in some
-    # themes
+    # The fills of the states, and the accent as a mark. The fill of the
+    # accent is left out: in some themes it is bright by day, and is
+    # seen by its text and its shape.
     for name in ('accent', 'ok-fill', 'warn-fill', 'err-fill'):
         at(f'{name}: WCAG as a fill or mark on the surfaces',
            least(lambda x: contrast(s[name], x)), floor=3)
 
-    # The text on filled controls, at rest and as hovered (the text the
-    # same, the fill changed enough to show)
+    # The text on filled controls, at rest and hovered. The text stays
+    # the same, and the fill changes enough to be seen.
     at('text on the accent (a filled button)',
        contrast(s['on-accent'], s['accent-fill']), floor=4.5)
     at('text on the error (a filled button)',
@@ -169,12 +168,12 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     at('text on the warning (a badge)',
        contrast(s['on-warn'], s['warn-fill']), floor=4.5)
 
-    # The states read as colours (not as greys, nor as white)
+    # The states look like colours, not like greys
     at('states: least chroma', min(lch(s[name])[1] for name in (
         'ok', 'warn', 'err', 'ok-fill', 'warn-fill', 'err-fill')),
         floor=0.08)
 
-    # The accent and the states told apart, as fills and as text
+    # The accent and the states differ, as fills, as marks and as text
     for role in ROLES:
         for a, b, glance, blind in PAIRS:
             x, y = role[a], role[b]
@@ -183,13 +182,11 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
             at(f'{x} / {y}: difference, colour blind',
                blind_difference(s[x], s[y]), floor=blind)
 
-    # A selection
     at('selection: difference from the panel',
        difference(selected, s['panel']), floor=6)
     at('selection: difference from a hovered row',
        difference(selected, s['panel2']), floor=3)
 
-    # The surfaces
     def L(name):
         return lightness(s[name])
 
@@ -211,7 +208,6 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     else:
         at('panel not white (lightness)', L('panel'), ceiling=0.98)
 
-    # The colours of the roles of the components
     roles = {name: s[f'role-{name}'] for name in ROLE_NAMES}
     for name, colour in roles.items():
         at(f'role-{name}: WCAG as text on the surfaces',
@@ -226,7 +222,8 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
         at(f'role-{a} / role-{b}: difference, colour blind',
            blind_difference(roles[a], roles[b]), floor=6)
 
-    # The colours of things told apart (in their order, and round it)
+    # The colours that tell things apart. The last is a neighbour of the
+    # first, because the colours repeat.
     cats = [s[f'cat{i}'] for i in range(1, 7)]
     low, high = (0.48, 0.67) if kind == 'dark' else (0.43, 0.77)
     at('cats: least lightness', min(lightness(c) for c in cats), floor=low)
@@ -241,7 +238,7 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     at('cats: WCAG on the panel',
        min(contrast(c, s['panel']) for c in cats), floor=3)
 
-    # The ramps (seq0 to seqN, div0 to divN)
+    # The ramps: seq0, seq1, ... and div0, div1, ...
     def steps(prefix):
         return [s[name] for name in s if re.fullmatch(prefix + r'\d+', name)]
 
@@ -268,7 +265,7 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
         + [away[i + 1] - away[i] for i in range(middle, len(div) - 1)]),
         floor=0.015)
 
-    # How the accent sits with the greys (information)
+    # The accent beside the greys, for information
     _, accent_chroma, accent_hue = lch(s['accent'])
     _, panel_chroma, panel_hue = lch(s['panel'])
     findings.append(Finding(

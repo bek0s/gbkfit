@@ -1,7 +1,9 @@
 """
-Make the themes of the Studio, write them to the design of the page
-(web/shared/design/themes.json), and report their audit (python -m
-palette, in apps/studio; -v: every finding).
+Make the themes of the Studio, write them to
+web/shared/design/themes.json, and print the findings of the audit that
+fail. With -v all findings are printed.
+
+    python -m palette [-v] (in apps/studio)
 """
 
 import json
