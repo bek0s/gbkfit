@@ -127,35 +127,37 @@ def frames_of(rings):
 
 def pieces_of(disk, values):
     """
-    Return the light of the small pieces of a warped disk with ARMS, and
-    their positions on the sky (x, y and the line of sight).
+    Yield the light of the small pieces of a warped disk with ARMS, and
+    their positions on the sky (x, y and the line of sight), a layer of
+    the disk at a time: all at once would take gigabytes.
     """
     thick, displaced = 'rht_s' in values, 'zpt_a' in values
     radii = (np.arange(400) + 0.5) * 8 / 400
     theta = (np.arange(720) + 0.5) * 360 / 720
-    heights = (np.arange(24) + 0.5) * 0.25 - 3 if thick else np.zeros(1)
-    r, t, z = np.meshgrid(radii, theta, heights, indexing='ij')
+    r, t = np.meshgrid(radii, theta, indexing='ij')
     at = {
         name: np.interp(r, RNODES, value) for name, value in values.items()
         if name.startswith(('rpt', 'zpt')) and np.ndim(value)}
     light = r * (at['rpt_a'] + at['rpt2_a'] * np.cos(
         2 * np.radians(t - at['rpt2_p'])))
-    if thick:
-        light = light * np.exp(-0.5 * (z / values['rht_s']) ** 2)
-    if displaced:
-        z = z + at['zpt_a'] * np.cos(np.radians(t - at['zpt_p']))
+    midplane = at['zpt_a'] * np.cos(np.radians(t - at['zpt_p'])) \
+        if displaced else 0
     # The disk interpolates its angles at its rings
     rings = np.asarray(disk.subrnodes())
     posa, incl, xpos, ypos = (
         np.interp(r, rings, np.interp(
             rings, RNODES, np.broadcast_to(values[name], len(RNODES))))
         for name in ('posa', 'incl', 'xpos', 'ypos'))
-    plane = np.stack(
-        [r * np.cos(np.radians(t)), r * np.sin(np.radians(t)), z], axis=-1)
-    position = np.einsum(
-        '...ij,...i->...j', plane_frame(posa, incl), plane)
-    position += np.stack([xpos, ypos, np.zeros_like(xpos)], axis=-1)
-    return light.ravel(), position.reshape(-1, 3)
+    frames = plane_frame(posa, incl)
+    centres = np.stack([xpos, ypos, np.zeros_like(xpos)], axis=-1)
+    for height in (np.arange(24) + 0.5) * 0.25 - 3 if thick else [0]:
+        plane = np.stack([
+            r * np.cos(np.radians(t)), r * np.sin(np.radians(t)),
+            np.broadcast_to(height + midplane, r.shape)], axis=-1)
+        position = np.einsum('...ij,...i->...j', frames, plane) + centres
+        layer = np.exp(-0.5 * (height / values['rht_s']) ** 2) \
+            if thick else 1
+        yield (light * layer).ravel(), position.reshape(-1, 3)
 
 
 @pytest.mark.parametrize('seen', SIDES)
@@ -191,11 +193,12 @@ def test_a_warped_disk_with_arms_turns_as_a_rigid_body(driver, kind, seen):
     # sky, so it needs many points in each pixel
     image = image_of(
         driver, galaxy.turned(turn), values, 16 if kind == 'thin' else 1)
-    light, position = pieces_of(
-        galaxy.components()[0].density_disk(), values)
-    x, y, _ = turn.rotation @ position.T
     edges = (np.arange(SIZE + 1) - SIZE / 2) * STEP
-    truth = np.histogram2d(y, x, (edges, edges), weights=light)[0]
+    truth = np.zeros((SIZE, SIZE))
+    for light, position in pieces_of(
+            galaxy.components()[0].density_disk(), values):
+        x, y, _ = turn.rotation @ position.T
+        truth += np.histogram2d(y, x, (edges, edges), weights=light)[0]
     # The light in blocks of pixels, as a pixel has the light at its
     # centre, and the pieces have a size
     image, truth = (
