@@ -1,6 +1,6 @@
 """
-Views cut from cubes (see cut), wherever the cubes are from: what is
-said of each (see answers), with its arrays.
+Views are cut from cubes here (see cut). It makes no difference whether
+the cubes come from a file, a dataset or a model.
 """
 
 import dataclasses
@@ -67,14 +67,14 @@ __all__ = [
 ]
 
 
-# The moment maps that need a series fitted to every spectrum
+# The moment maps that need a fit of a series to every spectrum
 _FITTED = ('h3', 'h4')
 
-# The kinds whose signal is the mask of the views of an item: the first
-# of them that it has
+# The kinds that can give the mask of the views of an item. The first
+# kind that the item has is used.
 _MEASURED: tuple[ArrayKind, ...] = ('data', 'mock', 'model')
 
-# What is said of a view, or of several, and their arrays by their names
+# The answer to a view, or to several views, and the arrays by name
 type CutView = tuple[ViewAnswer, dict[str, np.ndarray]]
 type CutViews = tuple[tuple[ViewAnswer, ...], dict[str, np.ndarray]]
 
@@ -84,20 +84,21 @@ def cut(
         prefix: str = ''
 ) -> CutView:
     """
-    Return a view of cubes, and its arrays by their names.
+    Return a view of cubes, and its arrays by name. A view that cannot
+    be made is returned as a RefusedView.
 
     Parameters
     ----------
     cubes : Cubes
         The cubes.
     request : AnyView
-        The view. Of the kinds that it asks for, it has those that are
-        there.
+        The request for the view. Kinds that the cubes do not have are
+        left out of the view.
     masking : Cubes, optional
-        Those of the data whose signal is the mask of its moments or
-        profiles; the same by default.
+        The cubes with the data whose signal is the mask of moments or
+        profiles. By default they are the cubes of the view.
     prefix : str, optional
-        What the names of its arrays begin with.
+        The start of the names of the arrays.
     """
     try:
         seen = _Seen.of(cubes, request.item, request.kinds, prefix)
@@ -119,7 +120,10 @@ def cut(
 
 
 def joined(views: Iterable[CutView]) -> CutViews:
-    """Return views, whose arrays have names of their own, as one."""
+    """
+    Return the answers of several views, and all their arrays in one
+    dictionary. The names of the arrays must differ between the views.
+    """
     answers, arrays = [], {}
     for answer, own in views:
         answers.append(answer)
@@ -130,16 +134,17 @@ def joined(views: Iterable[CutView]) -> CutViews:
 @dataclasses.dataclass(frozen=True)
 class _Seen:
     """
-    What a view is of.
+    The cubes that a view shows.
 
     Attributes
     ----------
     cubes : Cubes
-        The cubes that it is cut from.
+        All cubes from which the view is cut.
     kinds : dict
-        The cubes of the kinds that it asks for and that are there.
+        The cubes of the item of the view, for each kind in the request
+        that the item has.
     prefix : str
-        What the names of its arrays begin with.
+        The start of the names of the arrays.
     """
     cubes: Cubes
     kinds: dict[ArrayKind, Cube]
@@ -151,12 +156,23 @@ class _Seen:
             prefix: str
     ) -> _Seen:
         """
-        Return what a view of an item and of some kinds is of.
+        Return the cubes that a view shows.
+
+        Parameters
+        ----------
+        cubes : Cubes
+            All cubes from which the view is cut.
+        item : str or None
+            The item of the view. None for the first item.
+        asked : Sequence of ArrayKind
+            The kinds in the request.
+        prefix : str
+            The start of the names of the arrays.
 
         Raises
         ------
         Invalid
-            If there is no such item, or none of the kinds.
+            If there is no such item, or if it has none of the kinds.
         """
         there = cubes.items[cubes.item_name(item)]
         kinds: dict[ArrayKind, Cube] = {
@@ -168,29 +184,30 @@ class _Seen:
 
     @property
     def shape(self) -> tuple[int, ...]:
-        """That of its cubes, all of one: (channels, ny, nx)."""
+        """The shape of each of the cubes: (channels, ny, nx)."""
         return next(iter(self.kinds.values())).values.shape
 
     @property
     def spectral_axis(self) -> SpectralAxis | None:
-        """That of its cubes, if it is known."""
+        """The spectral axis of the cubes; None if it is not known."""
         return next(iter(self.kinds.values())).spectral_axis
 
 
 class _Signal:
     """
-    The signal of the data of an item, which is the mask of views.
+    The signal of the data of an item. It is the mask for moments and
+    profiles.
 
     Parameters
     ----------
     cubes : Cubes
-        The cubes of the data; of those without data, a mock is as data,
-        or else the model itself.
+        The cubes with the data. If there are no data, the mock is used
+        in their place, or else the model.
     item : str or None
-        The item; the first by default.
+        The item. None for the first item.
     seed_snr : float
-        The signal-to-noise ratio of the seeds of the mask; 0: every
-        voxel is in it.
+        The signal-to-noise ratio of the seeds of the mask. With 0, all
+        voxels are in the mask.
     """
 
     def __init__(self, cubes: Cubes, item: str | None, seed_snr: float):
@@ -204,7 +221,10 @@ class _Signal:
 
     @property
     def key(self) -> Hashable:
-        """What it is, for what is measured with it."""
+        """
+        A key that identifies the mask, for the names of measurements
+        that use it.
+        """
         return self._data.measures.cube_id, self._seed_snr
 
     @property
@@ -217,15 +237,16 @@ class _Signal:
 
     @property
     def is_masked(self) -> bool:
-        """Whether some voxels can be out of the mask."""
+        """Whether the mask can leave out voxels."""
         return self._seed_snr > 0
 
     @property
     def is_alone(self) -> bool:
-        """Whether the data have nothing but their signal."""
+        """Whether the data have nothing but signal."""
         if self._data.has_regions:
-            # A few channels of a region can have no negative value, so
-            # that their noise is not told by the sign
+            # The check for negative values does not work here. The few
+            # channels of a region can all be positive although they
+            # have noise.
             return self._kind == 'model'
         return self._data.measures.get(
             'is_signal_alone',
@@ -233,28 +254,28 @@ class _Signal:
 
     @property
     def mask_kind(self) -> MaskKind:
-        """Which voxels are in the mask."""
+        """The kind of the mask (see MomentsView.mask)."""
         if self.is_alone:
             return 'none' if self._kind == 'model' else 'data'
         return 'signal' if self.is_masked else 'none'
 
     def is_of(self, cube: Cube) -> bool:
-        """Check whether it is the signal of a cube itself."""
+        """Return whether the signal is measured on this cube."""
         return cube is self._data
 
     @property
     def noise_is_given(self) -> bool:
-        """Whether the errors of the data are given, not measured."""
+        """Whether the data have errors, so that they give the noise."""
         return self._error is not None
 
     def mask(self, cube: Cube) -> np.ndarray:
         """
-        Return the voxels of a cube that are in the mask.
+        Return the mask for a cube: True for the voxels that are used.
 
         Raises
         ------
         Invalid
-            If the cube is not of the shape of the data.
+            If the cube does not have the shape of the data.
         """
         if not self.is_masked:
             return np.ones(cube.values.shape, bool)
@@ -265,9 +286,8 @@ class _Signal:
             if self.is_alone:
                 return np.isfinite(values)
             if self._data.has_regions:
-                # Two regions side by side in the array can be far apart
-                # on the sky: the signal does not grow from one to the
-                # other
+                # The mask does not grow, because two regions side by
+                # side in the array can be far apart on the sky
                 return values >= self._seed_snr * self.noise(cube)
             return grown_signal(values, self._seed_snr, self._errors)
 
@@ -275,29 +295,31 @@ class _Signal:
 
     def noise(self, cube: Cube) -> np.ndarray:
         """
-        Return the noise of the data at the voxels of a cube.
+        Return the noise of the data at each voxel of a cube. The noise
+        is given by the errors of the data, or else measured.
 
         Raises
         ------
         Invalid
-            If the cube is not of the shape of the data.
+            If the cube does not have the shape of the data.
         """
         self._check_shape(cube)
         if self._errors is not None:
             return self._errors
         if self._data.has_regions:
-            # Only evaluations have regions, and always with a model
+            # Only cubes of an evaluation have regions. They always
+            # include a model.
             assert self._model is not None
             return noise_of_spectra(self._data.values, self._model.values)
         return prep.noise_errors(self._data.values)
 
     @property
     def _errors(self) -> np.ndarray | None:
-        """The errors of the data, if they are given."""
+        """The errors of the data; None if there are none."""
         return None if self._error is None else self._error.values
 
     def _check_shape(self, cube: Cube) -> None:
-        """Check that a cube is of the shape of the data."""
+        """Check that a cube has the shape of the data."""
         expected, found = self._data.values.shape, cube.values.shape
         if found != expected:
             raise Invalid(
@@ -306,7 +328,7 @@ class _Signal:
 
 
 def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
-    """Return a channel of cubes."""
+    """Return the view of one channel of the cubes, or of the maps."""
     channel = request.channel
     nchannels = next(iter(seen.kinds.values())).planes.shape[0]
     if channel >= nchannels:
@@ -331,7 +353,7 @@ def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
 
 
 def _spectra(seen: _Seen, request: SpectraRequest) -> CutView:
-    """Return the spectra of a region of cubes."""
+    """Return the view of the spectra of a region."""
     region = request.region
     _, ny, nx = seen.shape
     match region:
@@ -358,7 +380,10 @@ def _spectra(seen: _Seen, request: SpectraRequest) -> CutView:
 
 
 def _profiles(seen: _Seen, signal: _Signal) -> CutView:
-    """Return the sums of cubes over the pixels of a signal."""
+    """
+    Return the view of the spectra that are summed over the pixels with
+    signal.
+    """
     footprint = signal.mask(next(iter(seen.kinds.values()))).any(axis=0)
     spectra = tuple(
         Spectrum(kind=kind, unit=cube.unit, values=series(
@@ -371,8 +396,8 @@ def _profiles(seen: _Seen, signal: _Signal) -> CutView:
 
 def _summed(cube: Cube, pixels: np.ndarray) -> np.ndarray:
     """
-    Return the sum of some pixels of a cube in each channel; of errors,
-    the error of that sum.
+    Return the sum of the given pixels in each channel. If the cube has
+    errors, return the error of this sum.
     """
     kind = cube.error_kind
     if kind is None:
@@ -382,9 +407,10 @@ def _summed(cube: Cube, pixels: np.ndarray) -> np.ndarray:
 
 def _moments(
         seen: _Seen, request: MomentsRequest, signal: _Signal) -> CutView:
-    """Return moment maps of cubes, of the voxels of a signal."""
+    """Return the view of the moment maps, with the signal as mask."""
     channels = _Channels.of(seen, request)
-    # Measured together, but for those that are fitted
+    # One method measures all moments together. The other one fits h3
+    # and h4.
     methods: set[MomentMethod] = {
         'gauss_hermite' if name in _FITTED else 'moments'
         for name in request.maps}
@@ -418,16 +444,18 @@ def _moments(
 @dataclasses.dataclass(frozen=True)
 class _Channels:
     """
-    The channels that moments are of.
+    The channels that the moments use.
 
     Attributes
     ----------
     line : str or None
-        The line that they are about, if there are several.
+        The name of the line that the moments belong to. None if no line
+        was asked for.
     part : slice
-        Which they are.
+        The channels.
     velocities : ndarray
-        Their velocities; of a line, as of its own rest (km/s).
+        The velocities of the channels, in km/s. For a line, they are
+        relative to the rest of the line.
     """
     line: str | None
     part: slice
@@ -436,12 +464,13 @@ class _Channels:
     @classmethod
     def of(cls, seen: _Seen, request: MomentsRequest) -> _Channels:
         """
-        Return the channels of the moments of cubes.
+        Return the channels for a request for moments.
 
         Raises
         ------
         Invalid
-            If they are not of velocities, or there are no such ones.
+            If the spectral axis does not have velocities, or if there
+            are no such channels or no such line.
         """
         axis = seen.spectral_axis
         if axis is None or axis.quantity != 'velocity':
@@ -458,7 +487,10 @@ class _Channels:
 
     @property
     def key(self) -> Hashable:
-        """What they are, for what is measured of them."""
+        """
+        A key that identifies the channels, for the names of
+        measurements that use them.
+        """
         return self.line, self.part.start, self.part.stop
 
 
@@ -467,8 +499,8 @@ def _moments_of(
         channels: _Channels, method: MomentMethod
 ) -> Mapping[str, np.ndarray]:
     """
-    Return the moment maps of a cube that a method measures, by their
-    names.
+    Return the moment maps of the cube of a kind, by name, for one of
+    the methods.
     """
     cube, part = seen.kinds[kind], channels.part
 
@@ -486,14 +518,17 @@ def _moments_of(
 
 def _is_compared(kind: ArrayKind, cube: Cube, signal: _Signal) -> bool:
     """
-    Check whether the moments of a cube are compared with those of the
-    data of a signal: those of a model of them.
+    Return whether the moments of a cube are made for a comparison with
+    the data that give the signal. This is so for a model, unless the
+    signal comes from the model itself.
     """
     return kind == 'model' and not signal.is_of(cube)
 
 
 def _moment_unit(name: MomentName, unit: Unit) -> Unit:
-    """Return the unit of a moment map of a cube of values of a unit."""
+    """
+    Return the unit of a moment map. `unit` is the unit of the cube.
+    """
     if name == 'moment0':
         return None if unit is None \
             else format_unit(parse_unit(f'{unit} {KMS}'))
@@ -501,7 +536,7 @@ def _moment_unit(name: MomentName, unit: Unit) -> Unit:
 
 
 def _pv(seen: _Seen, request: PVRequest) -> CutView:
-    """Return the position-velocity diagrams of cubes."""
+    """Return the view of the position-velocity diagrams."""
     diagrams, arrays, positions = [], {}, np.empty(0)
     for kind, cube in seen.kinds.items():
         nchannels, ny, nx = cube.values.shape

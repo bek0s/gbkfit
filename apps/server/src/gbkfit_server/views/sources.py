@@ -1,6 +1,6 @@
 """
-What can be looked at that is no model: an array of a file of data, and
-a dataset of a project.
+The sources of cubes that are not models: an array of a data file, and a
+dataset of a project.
 """
 
 import contextlib
@@ -42,8 +42,8 @@ __all__ = [
 ]
 
 
-# What the spectral axes of files are of, and the unit they are seen in,
-# by the first four letters of their types
+# The quantity of a spectral axis, and the unit in which the axis is
+# shown, by the first four letters of its type in the header
 _VELOCITY = 'velocity', KMS
 _WAVELENGTH = 'wavelength', 'um'
 _AXES = dict(
@@ -52,32 +52,34 @@ _AXES = dict(
 
 
 class DataFileSource(Model):
-    """An array of a file of data."""
+    """An array of a data file."""
     kind: Literal['data-file'] = 'data-file'
     file: str
-    """In the workspace."""
+    """The path of the file in the workspace."""
     array: int = Field(0, ge=0)
-    """Its index in the file (that of its HDU)."""
+    """The index of the array in the file, which is that of its HDU."""
     reading: Reading = Reading()
     error_kind: ErrorKind | None = None
     """
-    Of errors, what they are; the sum of its pixels is then the error of
-    their sum.
+    The kind of the errors, if the array has errors. A sum of pixels is
+    then the error of the sum. null if the array has no errors.
     """
 
     def read(self, workspace: Workspace) -> Cubes:
         """
-        Return the cube of the array: in the orientation of the model,
-        its spectral axis as a dataset of it reads it, but one of
-        wavelengths or frequencies as it is if no rest is given.
+        Read the array, in the orientation of the arrays of a model.
+
+        The spectral axis is read as in a dataset. A dataset needs a
+        rest for wavelengths and frequencies. If none is given here, the
+        axis keeps its wavelengths or frequencies.
 
         Raises
         ------
         NotFound
             If the file does not exist.
         Invalid
-            If the array cannot be read so, or is neither a cube nor a
-            map.
+            If the array cannot be read in this way, or if it is neither
+            a cube nor a map.
         """
         path = data_file(workspace, self.file)
         since, reading = time.time_ns(), self.reading
@@ -89,8 +91,8 @@ class DataFileSource(Model):
                 unit=reading.unit)
             unit = _unit_of(path, at, reading.unit)
         except ValueError as e:
-            # What the library says of the header or of the reading,
-            # each problem of several
+            # The library can find several problems in the header and in
+            # the reading. All of them are reported.
             problems = user_problems(e) or []
             raise Invalid('; '.join(
                 p.message.removeprefix(f"{path}: ") for p in problems)
@@ -113,16 +115,19 @@ class DataFileSource(Model):
 
 
 class DatasetSource(Model):
-    """A dataset as a fit has it: masked, in its units."""
+    """
+    A dataset. Its values are those that a fit uses, with the mask and
+    the units of the dataset.
+    """
     kind: Literal['dataset'] = 'dataset'
     project: str
     dataset: PieceOrOptions
 
     def read(self, workspace: Workspace) -> Cubes:
         """
-        Return the cubes of the items of the dataset: their values and
-        their errors, NaN where a value is left out (missing, masked, or
-        of an error that is not one).
+        Read the values and the errors of each item of the dataset. They
+        are NaN where a fit ignores the value, because the value is
+        missing or masked, or because its error is not valid.
 
         Raises
         ------
@@ -137,7 +142,7 @@ class DatasetSource(Model):
         for name, data in read.dataset.items():
             values, errors = data.data(), data.error()
             if np.iscomplexobj(values):
-                # Visibilities are in no pixels
+                # Visibilities have no pixels
                 continue
             unit = _unit_text(data.unit())
             axis = _axis_of_dataset(read.dataset) if values.ndim == 3 \
@@ -157,8 +162,9 @@ def _unit_of(
         stated: str | None
 ) -> Unit:
     """
-    Return the unit of the values of an array of a file: that stated, or
-    that of its header, as it writes it if it is not one.
+    Return the unit of the values of an array in a file. It is the unit
+    `stated` by the user, or else the unit in the header. A unit that
+    the library cannot read is returned as it is written in the header.
     """
     header = read_header(at)
     try:
@@ -168,7 +174,7 @@ def _unit_of(
 
 
 def _unit_text(unit: AnyUnit | None) -> Unit:
-    """Return a unit of the library as text, if it is known."""
+    """Return a unit of the library as text; None if it is None."""
     return None if unit is None else format_unit(unit)
 
 
@@ -176,14 +182,14 @@ def _axis_of_array(
         path: str, wcs: astropy.wcs.WCS | None, nchannels: int
 ) -> SpectralAxis | None:
     """
-    Return the spectral axis of the cube of a file, if its world
-    coordinates give one: of velocities, of one of logarithmic
-    wavelengths with a rest, as a dataset takes it.
+    Return the spectral axis of a cube in a file. An axis of logarithmic
+    wavelengths with a rest becomes an axis of velocities, as in a
+    dataset. Return None if the world coordinates give no such axis.
     """
     if wcs is None or wcs.wcs.spec < 0:
         return None
     with contextlib.suppress(ValueError):
-        # Without a rest, it stays one of wavelengths
+        # Without a rest, the axis keeps its wavelengths
         wcs = log_velocity_axis(path, wcs)[0]
     known = _AXES.get(str(wcs.wcs.ctype[wcs.wcs.spec])[:4])
     points = spectral_points(wcs, nchannels)
@@ -193,23 +199,29 @@ def _axis_of_array(
     try:
         values = points.to(unit).value
     except ValueError:
-        # Of a unit that is not one of what it is of
+        # The unit in the header does not fit the quantity of the axis
         return None
     return SpectralAxis(
         quantity=quantity, unit=unit, values=tuple(values.tolist()))
 
 
 def _scale_of_array(wcs: astropy.wcs.WCS | None) -> float | None:
-    """Return the size of the pixels of an array (arcsec), if known."""
+    """
+    Return the size of the pixels of an array, in arcsec. Return None if
+    the array has no coordinates on the sky.
+    """
     if wcs is None or not wcs.has_celestial:
         return None
-    # In degrees, the unit of the celestial axes of astropy
+    # The celestial axes of astropy are in degrees
     return 3600 * float(
         astropy.wcs.utils.proj_plane_pixel_scales(wcs.celestial)[0])
 
 
 def _axis_of_dataset(dataset: Dataset) -> SpectralAxis | None:
-    """Return the spectral axis of a dataset, if its grid has one."""
+    """
+    Return the spectral axis of a dataset. Return None if the dataset
+    has no grid, or a grid without a spectral axis.
+    """
     if not isinstance(dataset, DatasetGrid):
         return None
     grid = dataset.grid()
@@ -218,7 +230,10 @@ def _axis_of_dataset(dataset: Dataset) -> SpectralAxis | None:
 
 
 def _scale_of_dataset(dataset: Dataset) -> float | None:
-    """Return the size of the pixels of a dataset (arcsec), if any."""
+    """
+    Return the size of the pixels of a dataset, in arcsec. Return None
+    if the dataset has no pixels on the sky.
+    """
     if not isinstance(dataset, DatasetGrid):
         return None
     grid = dataset.grid()

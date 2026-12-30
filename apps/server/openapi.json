@@ -3806,7 +3806,7 @@
           "y1"
         ],
         "title": "Box",
-        "description": "The pixels between two corners, both in it."
+        "description": "A box of pixels, from x0 to x1 and from y0 to y1, all included. x\nand y count from 0."
       },
       "CardDriver": {
         "properties": {
@@ -4501,13 +4501,13 @@
           "file": {
             "type": "string",
             "title": "File",
-            "description": "In the workspace."
+            "description": "The path of the file in the workspace."
           },
           "array": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Array",
-            "description": "Its index in the file (that of its HDU).",
+            "description": "The index of the array in the file, which is that of its HDU.",
             "default": 0
           },
           "reading": {
@@ -4531,7 +4531,7 @@
               }
             ],
             "title": "Error Kind",
-            "description": "Of errors, what they are; the sum of its pixels is then the error of\ntheir sum."
+            "description": "The kind of the errors, if the array has errors. A sum of pixels is\nthen the error of the sum. null if the array has no errors."
           }
         },
         "additionalProperties": false,
@@ -4540,7 +4540,7 @@
           "file"
         ],
         "title": "DataFileSource",
-        "description": "An array of a file of data."
+        "description": "An array of a data file."
       },
       "DatasetCheck": {
         "properties": {
@@ -4767,7 +4767,7 @@
           "dataset"
         ],
         "title": "DatasetSource",
-        "description": "A dataset as a fit has it: masked, in its units."
+        "description": "A dataset. Its values are those that a fit uses, with the mask and\nthe units of the dataset."
       },
       "DatasetType": {
         "properties": {
@@ -5271,7 +5271,7 @@
           "revision": {
             "type": "string",
             "title": "Revision",
-            "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
+            "description": "A text that depends on what the views show and on the files that\nwere read for it. If the text differs from an earlier answer about\nthe same thing, a file has changed."
           },
           "views": {
             "items": {
@@ -7172,7 +7172,7 @@
               }
             ],
             "title": "Channel Width",
-            "description": "In the unit; null: of its own scale."
+            "description": "The width of the channels of the drawing, in `unit`; null for a\nwidth that suits the LSF."
           },
           "rest": {
             "anyOf": [
@@ -7184,12 +7184,12 @@
               }
             ],
             "title": "Rest",
-            "description": "That of the line it is drawn at, as text (e.g. '6562.8 Angstrom'),\nwhich widths of wavelength or frequency need; null: none."
+            "description": "The rest of the line, e.g. '6562.8 Angstrom'. It is needed if the\nchannels are velocities and the LSF has its width in wavelength or\nfrequency."
           },
           "unit": {
             "type": "string",
             "title": "Unit",
-            "description": "That of the channels: of velocities, or of its widths, or 'pix', of\nchannels of the data.",
+            "description": "The unit of the channels: a velocity, the unit of the widths of the\nLSF, or 'pix' for the channels of the data.",
             "default": "km s-1"
           },
           "data_channel_width": {
@@ -7202,7 +7202,7 @@
               }
             ],
             "title": "Data Channel Width",
-            "description": "That of the data, which widths in pixels and a Hanning smoothing are\nof, in the unit; null: they are those it is drawn on."
+            "description": "The width of the channels of the data, in `unit`. It is needed if\nthe LSF has widths in pixels or a Hanning smoothing. null if the\ndrawing has the channels of the data."
           }
         },
         "additionalProperties": false,
@@ -7222,11 +7222,12 @@
             },
             "type": "array",
             "title": "Values",
-            "description": "They sum to 1."
+            "description": "The values of the channels. Their sum is 1."
           },
           "channel_width": {
             "type": "number",
-            "title": "Channel Width"
+            "title": "Channel Width",
+            "description": "The width of the channels, in `unit`."
           },
           "fwhm": {
             "anyOf": [
@@ -7238,12 +7239,11 @@
               }
             ],
             "title": "Fwhm",
-            "description": "null: a point, or it has several peaks."
+            "description": "The full width at half maximum, in `unit`; null if the LSF is a\npoint, or has several peaks."
           },
           "unit": {
             "type": "string",
-            "title": "Unit",
-            "description": "Of the widths."
+            "title": "Unit"
           }
         },
         "type": "object",
@@ -7293,7 +7293,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
+            "description": "The values of the parameters. For a saved lens, parameters without a\nvalue here have their saved value, or else their default.",
             "default": {}
           },
           "size": {
@@ -7301,7 +7301,7 @@
             "maximum": 256.0,
             "minimum": 16.0,
             "title": "Size",
-            "description": "The points across the field.",
+            "description": "The number of points along each side of the field.",
             "default": 96
           },
           "half_width": {
@@ -7315,7 +7315,7 @@
               }
             ],
             "title": "Half Width",
-            "description": "Half the width of the field, arcsec; null: fitted to the lens."
+            "description": "Half of the width of the field, in arcsec; null for a field that\nsuits the lens."
           },
           "centre": {
             "anyOf": [
@@ -7326,7 +7326,7 @@
                 "type": "null"
               }
             ],
-            "description": "That of the field, arcsec; null: fitted to the lens."
+            "description": "The centre of the field, in arcsec; null for the middle of the\npieces of the lens."
           },
           "hidden": {
             "items": {
@@ -7334,7 +7334,7 @@
             },
             "type": "array",
             "title": "Hidden",
-            "description": "The pieces that bend nothing in the view, by index.",
+            "description": "The indices of the pieces of the lens that are hidden. They deflect\nnothing in the picture.",
             "default": []
           }
         },
@@ -7345,7 +7345,7 @@
           "content"
         ],
         "title": "LensRequest",
-        "description": "A lens to view."
+        "description": "A lens to draw."
       },
       "LensView": {
         "properties": {
@@ -7367,11 +7367,11 @@
           "half_width": {
             "type": "number",
             "title": "Half Width",
-            "description": "arcsec"
+            "description": "Half of the width of the field, in arcsec."
           },
           "centre": {
             "$ref": "#/components/schemas/Point",
-            "description": "arcsec"
+            "description": "The centre of the field, in arcsec."
           },
           "source_redshift": {
             "anyOf": [
@@ -7383,7 +7383,7 @@
               }
             ],
             "title": "Source Redshift",
-            "description": "That of the source it is of: that of the lens, or else of its first\nquoted piece; null: a source at D_ls / D_s = 1."
+            "description": "The redshift of the source for which the lens is drawn. It is the\nsource redshift of the lens, or else that of its first quoted piece.\nnull if the lens has neither; the source then has D_ls / D_s = 1."
           },
           "critical": {
             "items": {
@@ -7394,7 +7394,7 @@
             },
             "type": "array",
             "title": "Critical",
-            "description": "The lines of its critical curves, arcsec."
+            "description": "The points of each critical curve, in arcsec."
           },
           "caustics": {
             "items": {
@@ -7405,7 +7405,7 @@
             },
             "type": "array",
             "title": "Caustics",
-            "description": "Those of its caustics and its cuts, arcsec."
+            "description": "The points of each caustic and each cut, in arcsec."
           },
           "left_out": {
             "items": {
@@ -7413,7 +7413,7 @@
             },
             "type": "array",
             "title": "Left Out",
-            "description": "The pieces that the view leaves out: the masses of galaxies, which\nthe setups of these lay out."
+            "description": "The names of the pieces that are missing in the picture. These are\nmasses of galaxies, which are only known in a setup."
           }
         },
         "type": "object",
@@ -7428,7 +7428,7 @@
           "left_out"
         ],
         "title": "LensView",
-        "description": "What a lens makes of a source behind it: the arrays 'alpha_x' and\n'alpha_y', its deflection at the points of the field (arcsec;\nny, nx; y up)."
+        "description": "The picture of a lens. The arrays `alpha_x` and `alpha_y` have the\ndeflection at the points of the field, in arcsec. Their shape is\n(ny, nx), with y upwards."
       },
       "Library": {
         "properties": {
@@ -7873,7 +7873,7 @@
           "unit"
         ],
         "title": "MomentMap",
-        "description": "A map of a moment of the lines of a cube."
+        "description": "A map of one moment of a cube."
       },
       "MomentName": {
         "type": "string",
@@ -7899,7 +7899,7 @@
               }
             ],
             "title": "Item",
-            "description": "E.g. 'moment1'; null: the first."
+            "description": "The name of the item, e.g. 'moment1'; null for the first item."
           },
           "view": {
             "type": "string",
@@ -7913,7 +7913,7 @@
             },
             "type": "array",
             "title": "Kinds",
-            "description": "Those that are not there are left out.",
+            "description": "The kinds of cubes to measure. Kinds that the item does not have are\nleft out.",
             "default": [
               "data"
             ]
@@ -7925,13 +7925,13 @@
             "type": "array",
             "minItems": 1,
             "title": "Maps",
-            "description": "`h3` and `h4` need a fit of every spectrum."
+            "description": "The maps to measure. `h3` and `h4` are slower, because they need a\nfit to each spectrum."
           },
           "seed_snr": {
             "type": "number",
             "minimum": 0.0,
             "title": "Seed Snr",
-            "description": "The signal-to-noise ratio of the seeds of the mask of the signal; 0\ntakes every voxel. In the spectra of regions, the mask has the\nchannels with at least this ratio, and does not grow from them.",
+            "description": "The signal-to-noise ratio of the seeds of the mask. With 0, all\nvoxels are used. For the spectra of regions, the mask has the\nchannels with at least this ratio, and does not grow from them.",
             "default": 5
           },
           "line": {
@@ -7944,7 +7944,7 @@
               }
             ],
             "title": "Line",
-            "description": "That they are about; null: all the channels are of one."
+            "description": "The name of the line to measure, if the cube has several lines. null\nto choose the channels with `channels`."
           },
           "channels": {
             "anyOf": [
@@ -7966,7 +7966,7 @@
               }
             ],
             "title": "Channels",
-            "description": "The first and the last, from 0; null: all, or those of the line."
+            "description": "The first and the last channel to use, from 0. null for all\nchannels, or for the channels of `line`."
           },
           "mask_of": {
             "anyOf": [
@@ -7977,7 +7977,7 @@
                 "type": "null"
               }
             ],
-            "description": "What has the data whose signal is the mask; null: this. Without\ndata, a model is masked by its own signal."
+            "description": "The subject with the data whose signal is the mask; null for the\nsubject of the view itself. If there are no data, a model is masked\nby its own signal."
           }
         },
         "additionalProperties": false,
@@ -7986,7 +7986,7 @@
           "maps"
         ],
         "title": "MomentsRequest",
-        "description": "The moment maps of cubes of velocities, measured quickly."
+        "description": "A request for moment maps, which are measured quickly, for a look.\nThe cubes must have a spectral axis of velocities."
       },
       "MomentsView": {
         "properties": {
@@ -8005,11 +8005,12 @@
           },
           "mask": {
             "$ref": "#/components/schemas/MaskKind",
-            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all, e.g. of a\nmodel without data."
+            "description": "The voxels that the moments use. With `signal`, these are the voxels\nwith signal in the data. With `data`, these are all voxels with a\nvalue in the data, because the data have nothing but signal. With\n`none`, these are all voxels, e.g. for a model without data."
           },
           "seed_snr": {
             "type": "number",
-            "title": "Seed Snr"
+            "title": "Seed Snr",
+            "description": "The signal-to-noise ratio of the seeds of the mask, as it was asked\nfor."
           },
           "grown_to_snr": {
             "type": "number",
@@ -8030,7 +8031,7 @@
               }
             ],
             "title": "Noise",
-            "description": "How that of the data is known; null: it was not needed."
+            "description": "Whether the noise of the data is given by their errors, or was\nmeasured. null if the noise was not needed."
           },
           "line": {
             "anyOf": [
@@ -8041,7 +8042,8 @@
                 "type": "null"
               }
             ],
-            "title": "Line"
+            "title": "Line",
+            "description": "The name of the line that the moments belong to; null if no line was\nasked for."
           },
           "channels": {
             "prefixItems": [
@@ -8056,7 +8058,7 @@
             "maxItems": 2,
             "minItems": 2,
             "title": "Channels",
-            "description": "The first and the last, from 0."
+            "description": "The first and the last channel that the moments use, from 0."
           }
         },
         "type": "object",
@@ -8071,7 +8073,7 @@
           "channels"
         ],
         "title": "MomentsView",
-        "description": "Moment maps, and all that made them so."
+        "description": "Moment maps, with the choices that were made to measure them."
       },
       "NewFromContent": {
         "properties": {
@@ -8442,7 +8444,7 @@
                 "type": "null"
               }
             ],
-            "description": "The size of the pixels, arcsec; null: of its own scale."
+            "description": "The size of the pixels (x, y), in arcsec; null for a size that suits\nthe PSF."
           }
         },
         "additionalProperties": false,
@@ -8473,7 +8475,7 @@
           },
           "pixel_scale": {
             "$ref": "#/components/schemas/Point",
-            "description": "arcsec"
+            "description": "The size of the pixels (x, y), in arcsec."
           },
           "beam_area": {
             "anyOf": [
@@ -8485,7 +8487,7 @@
               }
             ],
             "title": "Beam Area",
-            "description": "The solid angle of its beam, arcsec^2; null: a point."
+            "description": "The solid angle of the beam, in arcsec^2; null if the PSF is a\npoint."
           },
           "fwhm": {
             "anyOf": [
@@ -8497,7 +8499,7 @@
               }
             ],
             "title": "Fwhm",
-            "description": "Of the round Gaussian of that area, arcsec; null: a point."
+            "description": "The full width at half maximum of a round beam with the same area,\nin arcsec; null if the PSF is a point."
           },
           "width": {
             "anyOf": [
@@ -8508,7 +8510,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: a point."
+            "description": "null if the PSF is a point."
           }
         },
         "type": "object",
@@ -8521,7 +8523,7 @@
           "width"
         ],
         "title": "PSFView",
-        "description": "A PSF drawn on pixels: the array 'values' (ny, nx; y up), which sums\nto 1."
+        "description": "A PSF drawn on pixels. The array `values` has the shape (ny, nx),\nwith y upwards, and its sum is 1."
       },
       "PSFWidth": {
         "properties": {
@@ -8565,7 +8567,7 @@
           "array": {
             "type": "string",
             "title": "Array",
-            "description": "Its name among the arrays; (channels, positions)."
+            "description": "The name of the array, whose shape is (channels, positions)."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -8592,7 +8594,7 @@
               }
             ],
             "title": "Item",
-            "description": "E.g. 'moment1'; null: the first."
+            "description": "The name of the item, e.g. 'moment1'; null for the first item."
           },
           "kinds": {
             "items": {
@@ -8600,7 +8602,7 @@
             },
             "type": "array",
             "title": "Kinds",
-            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "description": "The kinds of arrays to show. Kinds that the item does not have are\nleft out. A data file has only `data`.",
             "default": [
               "data"
             ]
@@ -8614,7 +8616,7 @@
           "position_angle": {
             "type": "number",
             "title": "Position Angle",
-            "description": "Degrees."
+            "description": "The position angle of the slit, in degrees."
           },
           "centre_pixel": {
             "anyOf": [
@@ -8625,13 +8627,13 @@
                 "type": "null"
               }
             ],
-            "description": "null: the middle of the cube."
+            "description": "The pixel (x, y) at the centre of the slit; null for the middle of\nthe cube."
           },
           "width": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Width",
-            "description": "Pixels.",
+            "description": "The width of the slit, in pixels.",
             "default": 1
           }
         },
@@ -8641,7 +8643,7 @@
           "position_angle"
         ],
         "title": "PVRequest",
-        "description": "A position-velocity diagram, along a slit."
+        "description": "A request for a position-velocity diagram along a slit."
       },
       "PVView": {
         "properties": {
@@ -8657,7 +8659,7 @@
             },
             "type": "array",
             "title": "Positions",
-            "description": "Pixels from the centre, positive towards the angle."
+            "description": "The positions along the slit, in pixels from its centre. They are\npositive in the direction of the position angle."
           },
           "pixel_scale": {
             "anyOf": [
@@ -8669,7 +8671,7 @@
               }
             ],
             "title": "Pixel Scale",
-            "description": "arcsec; null: not known."
+            "description": "The size of a pixel, in arcsec; null if it is not known."
           },
           "spectral_axis": {
             "anyOf": [
@@ -8680,7 +8682,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the axis is not known."
           },
           "diagrams": {
             "items": {
@@ -9156,7 +9158,7 @@
           "y"
         ],
         "title": "Pixel",
-        "description": "One pixel, counted from 0."
+        "description": "A pixel. x and y count from 0."
       },
       "Placement": {
         "properties": {
@@ -9275,7 +9277,7 @@
           "array": {
             "type": "string",
             "title": "Array",
-            "description": "Its name among the arrays; (ny, nx)."
+            "description": "The name of the array, whose shape is (ny, nx)."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -9300,7 +9302,7 @@
               }
             ],
             "title": "Display Range",
-            "description": "For the colours of the whole cube; null: none for its kind."
+            "description": "The range of the colours, which is the same for all channels of the\ncube. null for a kind that is not light, e.g. errors, or if the cube\nhas no value."
           },
           "data_range": {
             "anyOf": [
@@ -9322,7 +9324,7 @@
               }
             ],
             "title": "Data Range",
-            "description": "The least and the greatest of the cube; null: it has no value."
+            "description": "The lowest and the highest value of the cube; null if the cube has\nno value."
           }
         },
         "type": "object",
@@ -9348,7 +9350,7 @@
               }
             ],
             "title": "Item",
-            "description": "E.g. 'moment1'; null: the first."
+            "description": "The name of the item, e.g. 'moment1'; null for the first item."
           },
           "kinds": {
             "items": {
@@ -9356,7 +9358,7 @@
             },
             "type": "array",
             "title": "Kinds",
-            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "description": "The kinds of arrays to show. Kinds that the item does not have are\nleft out. A data file has only `data`.",
             "default": [
               "data"
             ]
@@ -9371,14 +9373,14 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Channel",
-            "description": "From 0.",
+            "description": "The index of the channel, from 0.",
             "default": 0
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PlanesRequest",
-        "description": "A channel of a cube, or a map."
+        "description": "A request for one channel of a cube, or for a map."
       },
       "PlanesView": {
         "properties": {
@@ -9391,7 +9393,7 @@
           "channel": {
             "type": "integer",
             "title": "Channel",
-            "description": "From 0."
+            "description": "The index of the channel, from 0."
           },
           "nchannels": {
             "type": "integer",
@@ -9406,7 +9408,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of the channel, along the spectral axis; null: not known."
+            "description": "The position of the channel on the spectral axis; null if the axis\nis not known."
           },
           "planes": {
             "items": {
@@ -9425,7 +9427,7 @@
           "planes"
         ],
         "title": "PlanesView",
-        "description": "The same channel of the cubes of an item, or its maps."
+        "description": "The maps of an item, or one channel of its cubes."
       },
       "Point": {
         "prefixItems": [
@@ -9873,7 +9875,7 @@
               }
             ],
             "title": "Item",
-            "description": "E.g. 'moment1'; null: the first."
+            "description": "The name of the item, e.g. 'moment1'; null for the first item."
           },
           "kinds": {
             "items": {
@@ -9881,7 +9883,7 @@
             },
             "type": "array",
             "title": "Kinds",
-            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "description": "The kinds of arrays to show. Kinds that the item does not have are\nleft out. A data file has only `data`.",
             "default": [
               "data"
             ]
@@ -9896,7 +9898,7 @@
             "type": "number",
             "minimum": 0.0,
             "title": "Seed Snr",
-            "description": "That of the seeds of the mask of the signal; 0: every voxel.",
+            "description": "The signal-to-noise ratio of the seeds of the mask. With 0, all\npixels are used.",
             "default": 5
           },
           "mask_of": {
@@ -9908,13 +9910,13 @@
                 "type": "null"
               }
             ],
-            "description": "What has the data whose signal is the mask; null: this."
+            "description": "The subject with the data whose signal is the mask; null for the\nsubject of the view itself."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ProfilesRequest",
-        "description": "The sums over the pixels where the data have signal."
+        "description": "A request for the sums of the spectra over the pixels where the data\nhave signal."
       },
       "ProfilesView": {
         "properties": {
@@ -9933,12 +9935,12 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the axis is not known."
           },
           "npixels": {
             "type": "integer",
             "title": "Npixels",
-            "description": "That the sums are over; their unit is that of a pixel."
+            "description": "The number of pixels with signal. A sum has the same unit as the\nvalue of a pixel."
           },
           "spectra": {
             "items": {
@@ -9956,7 +9958,7 @@
           "spectra"
         ],
         "title": "ProfilesView",
-        "description": "The spectra summed over the pixels where the data have signal."
+        "description": "The sums of the spectra over the pixels where the data have signal."
       },
       "ProgressChanged": {
         "properties": {
@@ -10576,7 +10578,7 @@
           "problem"
         ],
         "title": "RefusedView",
-        "description": "A view that cannot be made: the others of its call are."
+        "description": "A view that cannot be made. The other views of the request are not\naffected."
       },
       "Regions": {
         "properties": {
@@ -12208,7 +12210,7 @@
               }
             ],
             "title": "Item",
-            "description": "E.g. 'moment1'; null: the first."
+            "description": "The name of the item, e.g. 'moment1'; null for the first item."
           },
           "kinds": {
             "items": {
@@ -12216,7 +12218,7 @@
             },
             "type": "array",
             "title": "Kinds",
-            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "description": "The kinds of arrays to show. Kinds that the item does not have are\nleft out. A data file has only `data`.",
             "default": [
               "data"
             ]
@@ -12256,7 +12258,7 @@
           "region"
         ],
         "title": "SpectraRequest",
-        "description": "The spectrum of a pixel, or the sum over a region."
+        "description": "A request for the spectrum of a pixel, or for the sum of the spectra\nof a region."
       },
       "SpectraView": {
         "properties": {
@@ -12275,7 +12277,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not known."
+            "description": "null if the axis is not known."
           },
           "reduction": {
             "type": "string",
@@ -12288,7 +12290,7 @@
           "npixels": {
             "type": "integer",
             "title": "Npixels",
-            "description": "That a sum is over; its unit is that of a pixel."
+            "description": "The number of pixels in the region. A sum has the same unit as the\nvalue of a pixel."
           },
           "spectra": {
             "items": {
@@ -12307,7 +12309,7 @@
           "spectra"
         ],
         "title": "SpectraView",
-        "description": "The spectra of a pixel, or summed over a region."
+        "description": "The spectra of a pixel, or their sums over a region."
       },
       "SpectralAxis": {
         "properties": {
@@ -12576,7 +12578,7 @@
           "item": {
             "type": "string",
             "title": "Item",
-            "description": "The one of its data items that is drawn."
+            "description": "The name of the item of the dataset that is drawn."
           },
           "quantity": {
             "type": "string",
@@ -12585,12 +12587,12 @@
               "velocity"
             ],
             "title": "Quantity",
-            "description": "light: of a cube, summed over its channels; velocity: about its\nmedian."
+            "description": "The meaning of the values. With `light`, a cube is summed over its\nchannels. With `velocity`, the median velocity is subtracted."
           },
           "pixel_ratio": {
             "type": "number",
             "title": "Pixel Ratio",
-            "description": "The height of its pixels over their width, on the sky."
+            "description": "The height of a pixel divided by its width, both measured on the\nsky."
           }
         },
         "type": "object",
@@ -12602,7 +12604,7 @@
           "pixel_ratio"
         ],
         "title": "Thumbnail",
-        "description": "A dataset drawn small: the array 'values' (ny, nx)."
+        "description": "A small picture of a dataset. The array `values` has the shape\n(ny, nx)."
       },
       "ThumbnailRequest": {
         "properties": {
@@ -12618,7 +12620,7 @@
             "maximum": 256.0,
             "minimum": 2.0,
             "title": "Size",
-            "description": "The most pixels across.",
+            "description": "The largest number of pixels along a side of the picture.",
             "default": 64
           }
         },
@@ -12629,7 +12631,7 @@
           "dataset"
         ],
         "title": "ThumbnailRequest",
-        "description": "A dataset of a project to draw small."
+        "description": "A request for a small picture of a dataset."
       },
       "Time": {
         "type": "string",
@@ -12825,7 +12827,7 @@
           "revision": {
             "type": "string",
             "title": "Revision",
-            "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
+            "description": "A text that depends on what the views show and on the files that\nwere read for it. If the text differs from an earlier answer about\nthe same thing, a file has changed."
           },
           "views": {
             "items": {
@@ -12843,7 +12845,7 @@
           "views"
         ],
         "title": "Views",
-        "description": "The views asked for, in their order; the names of the arrays of the\nfirst begin with `0/`."
+        "description": "The answers to the views, in the order of the request. The names of\nthe arrays start with the index of the view: `0/` for the first."
       },
       "ViewsRequest": {
         "properties": {
@@ -12931,7 +12933,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "WholeField",
-        "description": "All the pixels."
+        "description": "All pixels."
       },
       "WidthUnit": {
         "properties": {

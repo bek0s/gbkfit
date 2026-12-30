@@ -1,6 +1,6 @@
 """
-The views that can be asked for of cubes (see ViewRequest): their
-channels, spectra, moments, profiles and position-velocity diagrams.
+The requests for views of cubes: channels, spectra, moments, profiles
+and position-velocity diagrams.
 """
 
 from typing import Annotated, Literal, Self, get_args
@@ -31,8 +31,8 @@ __all__ = [
 ]
 
 
-# The kinds of the arrays that hold light, whose moments can be measured
-# and whose colours have a range
+# The kinds of arrays with light. Only these arrays have moments and a
+# range for their colours.
 type LightKind = Literal['data', 'model', 'mock']
 
 LIGHT_KINDS: tuple[LightKind, ...] = get_args(LightKind.__value__)
@@ -43,36 +43,39 @@ type MomentName = Literal[
 
 
 class ViewRequest(Model):
-    """A view of the cubes of an item, one of each kind."""
+    """A request for a view of an item."""
     item: str | None = None
-    """E.g. 'moment1'; null: the first."""
+    """The name of the item, e.g. 'moment1'; null for the first item."""
 
 
 class ArraysRequest(ViewRequest):
-    """A view that can be of arrays of any kind."""
+    """A request for a view that can show arrays of any kind."""
     kinds: tuple[ArrayKind, ...] = ('data',)
     """
-    Those that are not there are left out; a file of data has `data`
-    alone.
+    The kinds of arrays to show. Kinds that the item does not have are
+    left out. A data file has only `data`.
     """
 
 
 class PlanesRequest(ArraysRequest):
-    """A channel of a cube, or a map."""
+    """A request for one channel of a cube, or for a map."""
     view: Literal['planes'] = 'planes'
     channel: int = Field(0, ge=0)
-    """From 0."""
+    """The index of the channel, from 0."""
 
 
 class Pixel(Model):
-    """One pixel, counted from 0."""
+    """A pixel. x and y count from 0."""
     kind: Literal['pixel'] = 'pixel'
     x: int
     y: int
 
 
 class Box(Model):
-    """The pixels between two corners, both in it."""
+    """
+    A box of pixels, from x0 to x1 and from y0 to y1, all included. x
+    and y count from 0.
+    """
     kind: Literal['box'] = 'box'
     x0: int
     x1: int
@@ -81,67 +84,96 @@ class Box(Model):
 
 
 class WholeField(Model):
-    """All the pixels."""
+    """All pixels."""
     kind: Literal['field'] = 'field'
 
 
 class SpectraRequest(ArraysRequest):
-    """The spectrum of a pixel, or the sum over a region."""
+    """
+    A request for the spectrum of a pixel, or for the sum of the spectra
+    of a region.
+    """
     view: Literal['spectra'] = 'spectra'
     region: Annotated[Pixel | Box | WholeField, Field(discriminator='kind')]
 
 
 class MomentsRequest(ViewRequest):
-    """The moment maps of cubes of velocities, measured quickly."""
+    """
+    A request for moment maps, which are measured quickly, for a look.
+    The cubes must have a spectral axis of velocities.
+    """
     view: Literal['moments'] = 'moments'
     kinds: tuple[LightKind, ...] = ('data',)
-    """Those that are not there are left out."""
+    """
+    The kinds of cubes to measure. Kinds that the item does not have are
+    left out.
+    """
     maps: tuple[MomentName, ...] = Field(min_length=1)
-    """`h3` and `h4` need a fit of every spectrum."""
+    """
+    The maps to measure. `h3` and `h4` are slower, because they need a
+    fit to each spectrum.
+    """
     seed_snr: float = Field(5, ge=0)
     """
-    The signal-to-noise ratio of the seeds of the mask of the signal; 0
-    takes every voxel. In the spectra of regions, the mask has the
+    The signal-to-noise ratio of the seeds of the mask. With 0, all
+    voxels are used. For the spectra of regions, the mask has the
     channels with at least this ratio, and does not grow from them.
     """
     line: str | None = None
-    """That they are about; null: all the channels are of one."""
+    """
+    The name of the line to measure, if the cube has several lines. null
+    to choose the channels with `channels`.
+    """
     channels: tuple[int, int] | None = None
     """
-    The first and the last, from 0; null: all, or those of the line.
+    The first and the last channel to use, from 0. null for all
+    channels, or for the channels of `line`.
     """
     mask_of: Subject | None = None
     """
-    What has the data whose signal is the mask; null: this. Without
-    data, a model is masked by its own signal.
+    The subject with the data whose signal is the mask; null for the
+    subject of the view itself. If there are no data, a model is masked
+    by its own signal.
     """
 
     @model_validator(mode='after')
     def _check_channels(self) -> Self:
-        """Check that the channels are not given twice."""
+        """Check that only one of `line` and `channels` is given."""
         if self.line is not None and self.channels is not None:
             raise ValueError("a line has its own channels: give one of them")
         return self
 
 
 class ProfilesRequest(ArraysRequest):
-    """The sums over the pixels where the data have signal."""
+    """
+    A request for the sums of the spectra over the pixels where the data
+    have signal.
+    """
     view: Literal['profiles'] = 'profiles'
     seed_snr: float = Field(5, ge=0)
-    """That of the seeds of the mask of the signal; 0: every voxel."""
+    """
+    The signal-to-noise ratio of the seeds of the mask. With 0, all
+    pixels are used.
+    """
     mask_of: Subject | None = None
-    """What has the data whose signal is the mask; null: this."""
+    """
+    The subject with the data whose signal is the mask; null for the
+    subject of the view itself.
+    """
 
 
 class PVRequest(ArraysRequest):
-    """A position-velocity diagram, along a slit."""
+    """A request for a position-velocity diagram along a slit."""
     view: Literal['pv'] = 'pv'
     position_angle: float
-    """Degrees."""
+    """The position angle of the slit, in degrees."""
     centre_pixel: Point | None = None
-    """null: the middle of the cube."""
+    """
+    The pixel (x, y) at the centre of the slit; null for the middle of
+    the cube.
+    """
     width: int = Field(1, ge=1)
-    """Pixels."""
+    """The width of the slit, in pixels."""
 
 
 type AnyView = Annotated[

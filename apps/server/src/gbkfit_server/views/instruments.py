@@ -1,6 +1,7 @@
 """
-The pictures of the responses of instruments: of a PSF on pixels, and of
-an LSF on channels, of their options as a piece of a project gives them.
+The pictures of the responses of an instrument: a PSF on pixels, and an
+LSF on channels. A response is a piece of a project, or options that are
+not saved.
 """
 
 import math
@@ -39,68 +40,86 @@ __all__ = [
 class PSFRequest(Draft):
     """A PSF to draw."""
     pixel_scale: Point | None = None
-    """The size of the pixels, arcsec; null: of its own scale."""
+    """
+    The size of the pixels (x, y), in arcsec; null for a size that suits
+    the PSF.
+    """
 
 
 class PSFView(Arrays):
     """
-    A PSF drawn on pixels: the array 'values' (ny, nx; y up), which sums
-    to 1.
+    A PSF drawn on pixels. The array `values` has the shape (ny, nx),
+    with y upwards, and its sum is 1.
     """
     pixel_scale: Point
-    """arcsec"""
+    """The size of the pixels (x, y), in arcsec."""
     beam_area: float | None
-    """The solid angle of its beam, arcsec^2; null: a point."""
+    """
+    The solid angle of the beam, in arcsec^2; null if the PSF is a
+    point.
+    """
     fwhm: float | None
-    """Of the round Gaussian of that area, arcsec; null: a point."""
+    """
+    The full width at half maximum of a round beam with the same area,
+    in arcsec; null if the PSF is a point.
+    """
     width: PSFWidth | None
-    """null: a point."""
+    """null if the PSF is a point."""
 
 
 class LSFRequest(Draft):
     """An LSF to draw."""
     channel_width: float | None = None
-    """In the unit; null: of its own scale."""
+    """
+    The width of the channels of the drawing, in `unit`; null for a
+    width that suits the LSF.
+    """
     rest: str | None = None
     """
-    That of the line it is drawn at, as text (e.g. '6562.8 Angstrom'),
-    which widths of wavelength or frequency need; null: none.
+    The rest of the line, e.g. '6562.8 Angstrom'. It is needed if the
+    channels are velocities and the LSF has its width in wavelength or
+    frequency.
     """
     unit: str = KMS
     """
-    That of the channels: of velocities, or of its widths, or 'pix', of
-    channels of the data.
+    The unit of the channels: a velocity, the unit of the widths of the
+    LSF, or 'pix' for the channels of the data.
     """
     data_channel_width: float | None = None
     """
-    That of the data, which widths in pixels and a Hanning smoothing are
-    of, in the unit; null: they are those it is drawn on.
+    The width of the channels of the data, in `unit`. It is needed if
+    the LSF has widths in pixels or a Hanning smoothing. null if the
+    drawing has the channels of the data.
     """
 
 
 class LSFView(Model):
     """An LSF drawn on channels."""
     values: tuple[float, ...]
-    """They sum to 1."""
+    """The values of the channels. Their sum is 1."""
     channel_width: float
+    """The width of the channels, in `unit`."""
     fwhm: float | None
-    """null: a point, or it has several peaks."""
+    """
+    The full width at half maximum, in `unit`; null if the LSF is a
+    point, or has several peaks.
+    """
     unit: str
-    """Of the widths."""
 
 
 def view_psf(
         workspace: Workspace, request: PSFRequest
 ) -> tuple[PSFView, dict[str, np.ndarray]]:
     """
-    Draw a PSF, and return what is said of it and its values.
+    Draw a PSF. Return its description and the array of its values.
 
     Raises
     ------
     NotFound
-        If the project does not exist.
+        If the project or the PSF does not exist.
     Invalid
-        If it is not a PSF, or it cannot be drawn.
+        If the options are not those of a PSF, or if the PSF cannot be
+        drawn (see draw_psf).
     """
     psf = _read(workspace, request, 'psfs', psf_parser)
     drawing = draw_psf(psf, request.pixel_scale)
@@ -108,7 +127,7 @@ def view_psf(
         area = psf.beam_area()
         beam = psf.beam()
         fwhm = math.sqrt(beam.bmaj * beam.bmin)
-    # A point has none
+    # The PSF is a point, which has no beam
     except ValueError:
         area, fwhm = None, None
     return PSFView(
@@ -123,9 +142,10 @@ def view_lsf(workspace: Workspace, request: LSFRequest) -> LSFView:
     Raises
     ------
     NotFound
-        If the project does not exist.
+        If the project or the LSF does not exist.
     Invalid
-        If it is not an LSF, or it cannot be drawn (see draw_lsf).
+        If the options are not those of an LSF, or if the LSF cannot be
+        drawn (see draw_lsf).
     """
     drawing = draw_lsf(
         _read(workspace, request, 'lsfs', lsf_parser), LSFChannels(
@@ -141,8 +161,19 @@ def _read(
         workspace: Workspace, draft: Draft, folder: str, parser: TypedParser
 ) -> Any:
     """
-    Return a response, a piece of a folder, of a family (its parser),
-    its files relative to its project.
+    Load a response of an instrument.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    draft : Draft
+        The response, by its name or its options. Its files are relative
+        to the folder of its project.
+    folder : str
+        The folder of the project for such responses, e.g. 'psfs'.
+    parser : TypedParser
+        The parser of the library for such responses.
 
     Raises
     ------

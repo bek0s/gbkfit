@@ -1,6 +1,6 @@
 """
-What a lens makes of a source behind it, to look at it: its deflection
-over a field of its plane, its critical curves and its caustics.
+The picture of a lens: its deflection over a field on the sky, its
+critical curves and its caustics.
 """
 
 import math
@@ -40,64 +40,75 @@ __all__ = [
 ]
 
 
-# The field a view of a lens is fitted to (see _fitted_half): its
-# half-width, of a lens of no Einstein radius (arcsec), and of one with,
-# in Einstein radii; and the round fields (their width, arcsec, times a
-# power of ten; the Studio zooms by them too)
+# For the size of the field that suits a lens (see _fitted_half). _FIELD
+# is the half-width for a lens without an Einstein radius, in arcsec.
+# For other lenses the half-width is given in Einstein radii. The width
+# is then rounded to one of _ROUND_FIELDS times a power of ten, in
+# arcsec. The zoom of the page has the same widths.
 _FIELD = 2.0
 _FIELD_IN_EINSTEIN_RADII = 2.5
 _ROUND_FIELDS = (1, 1.5, 2, 3, 4, 6, 8)
 
-# The rays the Einstein radius of a lens is found along
-# (see _einstein_radius): their number, and the distances along them
-# (arcsec)
+# For the search for the Einstein radius along rays from the centre of a
+# lens (see _einstein_radius): the number of rays, and the distances of
+# the points on each ray, in arcsec
 _RAYS = 16
 _RADII = np.geomspace(1e-3, 1e3, 241)
 
-# The pieces placed by a centre (see the module of the pieces)
+# The pieces of a lens that have a centre (see gbkfit.lensing.pieces)
 _CENTRED = (LensSIE, LensEPL, LensNFW)
 
 
 class LensRequest(Draft):
-    """A lens to view."""
+    """A lens to draw."""
     values: Options = {}
     """
-    Those of its parameters. The others have those that it is saved
-    with, if it is asked for by its name, or else their defaults.
+    The values of the parameters. For a saved lens, parameters without a
+    value here have their saved value, or else their default.
     """
     size: int = Field(96, ge=16, le=256)
-    """The points across the field."""
+    """The number of points along each side of the field."""
     half_width: float | None = Field(None, gt=0)
-    """Half the width of the field, arcsec; null: fitted to the lens."""
+    """
+    Half of the width of the field, in arcsec; null for a field that
+    suits the lens.
+    """
     centre: Point | None = None
-    """That of the field, arcsec; null: fitted to the lens."""
+    """
+    The centre of the field, in arcsec; null for the middle of the
+    pieces of the lens.
+    """
     hidden: tuple[int, ...] = ()
-    """The pieces that bend nothing in the view, by index."""
+    """
+    The indices of the pieces of the lens that are hidden. They deflect
+    nothing in the picture.
+    """
 
 
 class LensView(Arrays):
     """
-    What a lens makes of a source behind it: the arrays 'alpha_x' and
-    'alpha_y', its deflection at the points of the field (arcsec;
-    ny, nx; y up).
+    The picture of a lens. The arrays `alpha_x` and `alpha_y` have the
+    deflection at the points of the field, in arcsec. Their shape is
+    (ny, nx), with y upwards.
     """
     half_width: float
-    """arcsec"""
+    """Half of the width of the field, in arcsec."""
     centre: Point
-    """arcsec"""
+    """The centre of the field, in arcsec."""
     source_redshift: float | None
     """
-    That of the source it is of: that of the lens, or else of its first
-    quoted piece; null: a source at D_ls / D_s = 1.
+    The redshift of the source for which the lens is drawn. It is the
+    source redshift of the lens, or else that of its first quoted piece.
+    null if the lens has neither; the source then has D_ls / D_s = 1.
     """
     critical: tuple[tuple[Point, ...], ...]
-    """The lines of its critical curves, arcsec."""
+    """The points of each critical curve, in arcsec."""
     caustics: tuple[tuple[Point, ...], ...]
-    """Those of its caustics and its cuts, arcsec."""
+    """The points of each caustic and each cut, in arcsec."""
     left_out: tuple[str, ...]
     """
-    The pieces that the view leaves out: the masses of galaxies, which
-    the setups of these lay out.
+    The names of the pieces that are missing in the picture. These are
+    masses of galaxies, which are only known in a setup.
     """
 
 
@@ -105,9 +116,10 @@ def view_lens(
         workspace: Workspace, request: LensRequest
 ) -> tuple[LensView, dict[str, np.ndarray]]:
     """
-    Return what a lens makes of a source behind it, and its deflection.
-    Without the pieces hidden, it is still the whole of it: e.g. the
-    source of the view is that of all its pieces.
+    Return the picture of a lens, and the arrays of its deflection.
+
+    Hidden pieces deflect nothing, but still belong to the lens. For
+    example, they can still give the redshift of the source.
 
     Raises
     ------
@@ -125,7 +137,7 @@ def view_lens(
         values = param_values(made, given.properties)
     values = {
         name: float(np.ravel(values[name])[0]) for name in made.pdescs()}
-    # A piece hidden deflects nothing
+    # With a factor of 0, a hidden piece deflects nothing
     factors = [
         0.0 if i in hidden else factor for i, factor in enumerate(
             made.quoted_factors(made.redshift(), DEFAULT))]
@@ -138,8 +150,8 @@ def view_lens(
     view = 1.0 if source is None \
         else quoted_factor(made.redshift(), source, DEFAULT)
     driver = DriverHost()
-    # The masses of galaxies, which their setups lay out, are left
-    # out: they bend nothing here
+    # The masses of galaxies are only known in a setup, so they are left
+    # out here
     galaxies = {
         piece.galaxy(): _NoBending() for piece in made.pieces()
         if isinstance(piece, OfGalaxy)}
@@ -147,7 +159,8 @@ def view_lens(
     def deflection(
             x: np.ndarray, y: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
-        # At the source of the view: alpha-hat D_ls / D_s
+        # The deflection for the source of the picture is the deflection
+        # at D_ls / D_s = 1, multiplied by D_ls / D_s of the source
         ax, ay = made.deflection(
             SkyPoints(x, y, (0.0, 0.0)), values, factors, driver,
             galaxies)
@@ -158,7 +171,8 @@ def view_lens(
     axis_x = np.linspace(centre[0] - half, centre[0] + half, request.size)
     axis_y = np.linspace(centre[1] - half, centre[1] + half, request.size)
     x, y = np.meshgrid(axis_x, axis_y)
-    # E.g. deflection maps that do not cover the field are a mistake
+    # This can fail because of the request, e.g. if deflection maps do
+    # not cover the field
     with input_errors():
         ax, ay = deflection(x.ravel(), y.ravel())
     ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
@@ -166,7 +180,7 @@ def view_lens(
     def mapping(
             x: np.ndarray, y: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
-        # The lens equation: beta = theta - alpha
+        # The lens equation, beta = theta - alpha
         ax, ay = deflection(x, y)
         return x - ax, y - ay
 
@@ -185,8 +199,9 @@ def view_lens(
 
 class _NoBending:
     """
-    The bending of the light by a galaxy left out of a view of a lens
-    (whose piece is its mass; see GalaxyBending): none.
+    A galaxy that deflects nothing (see GalaxyBending in
+    gbkfit.lensing.pieces). It replaces a galaxy whose mass is a piece
+    of the lens.
     """
 
     def deflection(
@@ -199,9 +214,9 @@ def _fitted_centre(
         centres: Sequence[Point]
 ) -> Point:
     """
-    Return the centre of the field a view of a lens is fitted to: the
-    middle of the centres of its pieces (those placed by one), (0, 0) if
-    none has one (as a shear and a sheet).
+    Return the centre of a field that suits a lens, in arcsec. It is the
+    middle of the centres of the pieces, or (0, 0) if no piece has a
+    centre, e.g. in a lens with only a shear.
     """
     if not centres:
         return 0.0, 0.0
@@ -216,17 +231,26 @@ def _fitted_half(
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> float:
     """
-    Return the half-width of the field a view of a lens about a centre
-    is fitted to: a round field (see _ROUND_FIELDS) that holds its
-    Einstein radius times _FIELD_IN_EINSTEIN_RADII (or _FIELD, without
-    one) and the centres of its pieces (see _fitted_centre), and that
-    its deflection covers.
+    Return the half-width of a field that suits a lens, in arcsec.
+
+    The field shows the Einstein radius and the centres of all pieces.
+    Its width is a round number (see _ROUND_FIELDS). The field is
+    smaller if the deflection is not known everywhere in it.
+
+    Parameters
+    ----------
+    centres : Sequence of tuple of float
+        The centres of the pieces.
+    centre : tuple of float
+        The centre of the field.
+    deflection : Callable
+        The function that returns the deflection at points.
     """
     radius, reach = _einstein_radius(centre, deflection)
     half = _FIELD if radius is None else _FIELD_IN_EINSTEIN_RADII * radius
     for x, y in centres:
         half = max(half, 1.25 * math.hypot(x - centre[0], y - centre[1]))
-    # The field, whose corners are within the reach of the deflection
+    # The deflection must be known in the corners of the field
     largest = 2 * reach / math.sqrt(2)
     field = _round_field(2 * half, up=True)
     if field > largest:
@@ -240,12 +264,17 @@ def _einstein_radius(
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> tuple[float | None, float]:
     """
-    Return the Einstein radius of a lens about a centre, the largest
-    along the rays from it (where its deflection outwards falls short of
-    the distance, as at the ring of a round lens), None if it has none
-    (e.g. a shear, a sheet), and the reach of its deflection: the
-    distance it is known within (deflection maps cover a part of the
-    sky).
+    Return the Einstein radius of a lens and the reach of its
+    deflection, both in arcsec.
+
+    The Einstein radius is measured along rays from the centre. On each
+    ray, the outward deflection is larger than the distance close to the
+    centre, and smaller far away. The radius is the distance where this
+    changes, as at the ring of a round lens. The largest radius of all
+    rays is returned, or None if there is none, e.g. for a shear.
+
+    The reach is the distance up to which the deflection is known.
+    Deflection maps cover only a part of the sky.
     """
     angles = np.linspace(0, 2 * np.pi, _RAYS, endpoint=False)[:, None]
     radii = _RADII
@@ -256,14 +285,16 @@ def _einstein_radius(
             ax, ay = deflection(x.ravel(), y.ravel())
             break
         except ModelEvaluationError:
-            # Closer, by halves
+            # The deflection is not known at all points. Try again up to
+            # half of the distance.
             radii = radii[radii <= radii[-1] / 2]
             if len(radii) < 2:
                 return None, float(_RADII[0])
     outwards = (ax.reshape(x.shape) * np.cos(angles)
                 + ay.reshape(y.shape) * np.sin(angles))
-    # Along each ray, the distance past the last that the deflection
-    # reaches beyond, of the rays it falls short of in the end
+    # The radius on a ray is the first distance after the last point
+    # whose deflection is larger than its distance. A ray without such a
+    # point has no radius, and neither has a ray that ends with one.
     reaches = outwards > radii
     found = [
         radii[min(np.flatnonzero(ray)[-1] + 1, len(radii) - 1)]
@@ -273,8 +304,8 @@ def _einstein_radius(
 
 def _round_field(field: float, up: bool) -> float:
     """
-    Return the round field (see _ROUND_FIELDS) nearest a field, of those
-    not smaller (up) or not larger.
+    Return the width of a field, rounded to one of _ROUND_FIELDS times a
+    power of ten. The width is rounded up, or down if `up` is False.
     """
     power = 10.0 ** math.floor(math.log10(field))
     rounds = [r * power for r in (*_ROUND_FIELDS, 10)]
@@ -284,17 +315,16 @@ def _round_field(field: float, up: bool) -> float:
 
 
 def _points(line: np.ndarray) -> tuple[Point, ...]:
-    """Return the points of a line, rounded."""
+    """Return the points of a curve, rounded to 5 decimals."""
     return tuple(
         (round(x, 5), round(y, 5)) for x, y in line.tolist())
 
 
 def _view_source(lens: Lens) -> float | None:
     """
-    Return the redshift of the source a view of a lens is of: its own
-    source_redshift, or else that of its first quoted piece; None
-    without quoted pieces (a view at D_ls / D_s = 1). Each piece is
-    scaled to it from its own source.
+    Return the redshift of the source for which a lens is drawn (see
+    LensView.source_redshift). Return None if neither the lens nor a
+    piece has a source redshift.
     """
     if (source := lens.source_redshift()) is not None:
         return source

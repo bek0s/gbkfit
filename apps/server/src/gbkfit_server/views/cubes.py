@@ -1,6 +1,7 @@
 """
-What views are cut from (see cut): the cubes of one thing, e.g. of a
-file of data or of a model evaluated, each with what was measured of it.
+The cubes from which views are cut (see cut), e.g. the cubes of a data
+file or of a model. Each cube keeps the measurements that were made on
+it.
 """
 
 import concurrent.futures
@@ -43,20 +44,22 @@ type ArrayKind = Annotated[
 
 class Measures:
     """
-    What was measured of a cube (e.g. the mask of its signal), each once
-    as long as it is kept (see forget), also by several threads. They
-    stay in their process: a cube that is sent to another has none.
+    The measurements of a cube, e.g. the mask of its signal. Each is
+    made once, even if several threads ask for it at the same time, and
+    is then kept until it is forgotten (see forget). A cube that is sent
+    to another process loses its measurements.
 
     Attributes
     ----------
     cube_id : object
-        What tells the cube from any other, for what is measured of
-        another with it (e.g. by its mask).
+        An object that identifies the cube. It is part of the names of
+        measurements that are made on other cubes with this cube, e.g.
+        with its mask.
     """
 
     def __init__(self) -> None:
         self.cube_id = object()
-        # The first measured first
+        # The oldest measurement comes first
         self._found: dict[Hashable, concurrent.futures.Future[Any]] = {}
         self._lock = threading.Lock()
 
@@ -65,14 +68,14 @@ class Measures:
 
     def get[T](self, what: Hashable, measure: Callable[[], T]) -> T:
         """
-        Return what is measured of the cube.
+        Return a measurement of the cube, made once and then kept.
 
         Parameters
         ----------
         what : Hashable
-            What it is.
+            The name of the measurement.
         measure : Callable
-            What measures it.
+            The function that makes the measurement.
         """
         with self._lock:
             found = self._found.get(what)
@@ -93,8 +96,7 @@ class Measures:
 
     def forget(self) -> bool:
         """
-        Forget what was measured first, and return whether there was
-        anything to forget.
+        Forget the oldest measurement. Return whether there was one.
         """
         with self._lock:
             for what, found in self._found.items():
@@ -104,7 +106,7 @@ class Measures:
         return False
 
     def nbytes(self) -> int:
-        """Return the bytes of the arrays that were measured."""
+        """Return the number of bytes of the measured arrays."""
         with self._lock:
             return sum(
                 _nbytes(found.result()) for found in self._found.values()
@@ -112,7 +114,10 @@ class Measures:
 
 
 def _nbytes(value: Any) -> int:
-    """Return the bytes of an array, or of several by name."""
+    """
+    Return the number of bytes of an array, or of all arrays in a
+    mapping. Return 0 for other values.
+    """
     if isinstance(value, Mapping):
         return sum(map(_nbytes, value.values()))
     return value.nbytes if isinstance(value, np.ndarray) else 0
@@ -121,30 +126,34 @@ def _nbytes(value: Any) -> int:
 @dataclasses.dataclass(eq=False)
 class Cube:
     """
-    An array to look at, in the orientation of the model.
+    A cube, a map or another array from which views are cut. It has the
+    orientation of the arrays of a model.
 
     Attributes
     ----------
     array : ndarray
-        Its values, the last axis along x: a cube, or of fewer axes
-        (e.g. a map).
+        The values, with one to three axes. The last axis is x.
     unit : Unit
-        That of its values.
+        The unit of the values.
     spectral_axis : SpectralAxis or None
-        The coordinates of its channels, if they are known.
+        The coordinates of the channels. None if they are not known, or
+        if there are no channels.
     error_kind : ErrorKind or None
-        What its values are as errors, if they are.
+        The kind of errors that the values are, e.g. variances. None if
+        the values are not errors.
     record : Any
-        The value of the library that it is of, which can be written as
-        a file, if there is one (see gbkfit.outputs.write_fits).
+        The output of the library that has these values, for a FITS file
+        (see gbkfit.outputs.write_fits). None if the values cannot be
+        written as a file.
     cards : Mapping
-        Those of its beam in that file, if it has one.
+        The cards of the beam for the header of this file. Empty if
+        there is no beam.
     has_regions : bool
         Whether the last axis of the array counts regions of the sky,
-        not pixels: the array has the spectra of regions (channels,
-        regions), or a value for each region.
+        and not pixels. The array then has the spectra of the regions
+        (channels, regions), or a value for each region.
     measures : Measures
-        What was measured of it.
+        The measurements of the cube.
     """
     array: np.ndarray
     unit: Unit = None
@@ -183,21 +192,22 @@ class Cube:
 
 class Cubes:
     """
-    The cubes of one thing: of each of its items, one of each kind that
-    it has.
+    The cubes of a model, a dataset or a data file. Each item has one
+    cube for each of its kinds, e.g. data and errors.
 
     Parameters
     ----------
     of : str
-        What they are of, as it was asked for.
+        The model or the data, as they were asked for, in JSON.
     items : Mapping
-        The cubes, by their items and kinds.
+        The cubes, by item and kind.
     files : FileStates, optional
-        The files that they were made of, as they were then.
+        The files that the cubes were made from, as they were when they
+        were read.
     pixel_scale : float, optional
-        The size of their pixels, if it is known (arcsec).
+        The size of the pixels, in arcsec. None if it is not known.
     lines : tuple of CubeLine, optional
-        The lines in them, if they are known.
+        The lines in the cubes. Empty if they are not known.
 
     Attributes
     ----------
@@ -225,7 +235,8 @@ class Cubes:
     @property
     def revision(self) -> str:
         """
-        A word that changes with what they are of and with its files.
+        A text that is the same as long as the cubes are asked for in
+        the same way and no file has changed.
         """
         return hashlib.blake2b(
             repr((self.of, self.files.states)).encode(),
@@ -233,13 +244,18 @@ class Cubes:
 
     def item_name(self, asked: str | None) -> str:
         """
-        Return the name of an item that is asked for, the first by
-        default.
+        Return the name of an item, after a check that there is such an
+        item.
+
+        Parameters
+        ----------
+        asked : str or None
+            The name in the request. None for the first item.
 
         Raises
         ------
         Invalid
-            If there is no such item, or none at all.
+            If there is no item with this name, or no item at all.
         """
         if not self.items:
             raise Invalid("nothing to see in pixels or channels")
@@ -250,20 +266,20 @@ class Cubes:
 
     def forget_measure(self) -> bool:
         """
-        Forget something that was measured of them, and return whether
-        there was anything to forget.
+        Forget a measurement of one of the cubes. Return whether there
+        was one.
         """
         return any(cube.measures.forget() for cube in self._all())
 
     def nbytes(self) -> int:
         """
-        Return the bytes that they take, with what was measured of them.
+        Return the number of bytes of the cubes and their measurements.
         """
         return sum(
             cube.array.nbytes + cube.measures.nbytes()
             for cube in self._all())
 
     def _all(self) -> Iterator[Cube]:
-        """Yield every cube."""
+        """Yield the cubes of all items and kinds."""
         for kinds in self.items.values():
             yield from kinds.values()

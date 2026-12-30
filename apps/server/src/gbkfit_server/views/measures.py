@@ -1,7 +1,8 @@
 """
-What is measured of cubes to look at them, by the tools of the library
-(prep.signal_mask, moments.moment_maps): their signal, their quick
-moment maps, the sums of their pixels, and the range of their values.
+The measurements that views need: the signal of a cube, quick moment
+maps, sums of pixels, and ranges of values. The signal and the moments
+are measured with the library (see gbkfit.prep.signal_mask and
+gbkfit.moments.moment_maps).
 """
 
 import warnings
@@ -31,35 +32,36 @@ __all__ = [
 ]
 
 
-# The signal-to-noise ratio to which the mask of the moments grows from
-# its seeds, as a fraction of that of the seeds, and the smallest region
-# of the mask kept, as a fraction of the largest (see prep.signal_mask)
+# For the mask of the signal (see prep.signal_mask). GROW is the lowest
+# signal-to-noise ratio in the mask, as a fraction of the ratio of the
+# seeds. _REGIONS is the size of the smallest region that is kept, as a
+# fraction of the size of the largest region.
 GROW = 0.5
 _REGIONS = 0.1
 
-# The most of the voxels of the pixels and channels of data that a mask
-# of their light leaves (e.g. that of SoFiA), as a fraction; one that
-# leaves more (e.g. of bad pixels, or without outliers) is not one
-# (see is_signal_alone)
+# For is_signal_alone. If data were cut to their light, e.g. with a mask
+# from SoFiA, fewer than this fraction of the voxels have a value. Other
+# masks, e.g. of bad pixels or of outliers, leave more voxels.
 _LIGHT_FRACTION = 0.5
 
-# The values sampled for the range of the colours of a cube, and the
-# percentiles of the range: from the median (of the noise, in a cube of
-# lines; below it, the colour of the background), up to its brightest
+# For the range of the colours of a cube: about how many values are
+# sampled, and the percentiles at the ends of the range. The lower end
+# is the median. In a cube of lines this is the middle of the noise, so
+# all values below it have the colour of the background.
 _SAMPLES = 1_000_000
 _PERCENTILES = (50, 99.9)
 
-# How moments are measured (see gbkfit.moments.moment_maps)
+# The method that measures moments (see gbkfit.moments.moment_maps)
 type MomentMethod = Literal['moments', 'gauss_hermite']
 
 
 def sum_of(pixels: np.ndarray) -> np.ndarray:
     """
-    Return the sum of the values of some pixels in each channel, NaN
-    where none has a value.
+    Return the sum of the pixels in each channel. The sum is NaN for a
+    channel without values.
     """
-    # Channel by channel: a sum of all of a cube at once takes the
-    # memory of another
+    # Each channel is summed on its own, because numpy needs the memory
+    # of a second cube to sum all channels at once
     return np.array([
         np.nan if np.isnan(channel).all() else np.nansum(channel)
         for channel in pixels])
@@ -67,11 +69,22 @@ def sum_of(pixels: np.ndarray) -> np.ndarray:
 
 def error_of_sum(errors: np.ndarray, kind: ErrorKind) -> float:
     """
-    Return the error of the sum of the pixels of a channel, of their
-    errors of a kind (a power of their standard deviations), as
-    independent ones: the root of the sum of the squares of the standard
-    deviations. Those not known (NaN, or not above 0) are left out; NaN
-    where none is.
+    Return the error of the sum of the pixels of a channel. The errors
+    of the pixels count as independent, so their variances are added.
+
+    Parameters
+    ----------
+    errors : ndarray
+        The errors of the pixels. Errors that are NaN, 0 or negative are
+        left out.
+    kind : ErrorKind
+        The kind of the errors, e.g. variances.
+
+    Returns
+    -------
+    float
+        The error of the sum, of the same kind. NaN if no pixel has a
+        valid error.
     """
     power = dict(sigma=1, variance=2, inverse_variance=-2)[kind]
     known = errors[np.isfinite(errors) & (errors > 0)].astype(float)
@@ -84,18 +97,28 @@ def grown_signal(
         values: np.ndarray, snr: float, errors: np.ndarray | None = None
 ) -> np.ndarray:
     """
-    Return the voxels of a cube that are grown from seeds of a
-    signal-to-noise ratio (see prep.signal_mask), of their errors, if
-    given, or else of the noise measured from them.
+    Return the mask of the signal of a cube. The mask grows from seeds
+    of a high signal-to-noise ratio (see prep.signal_mask).
+
+    Parameters
+    ----------
+    values : ndarray
+        The values of the cube.
+    snr : float
+        The signal-to-noise ratio of the seeds.
+    errors : ndarray, optional
+        The errors of the values. By default, the noise is measured from
+        the values.
     """
     return prep.signal_mask(values, snr, GROW * snr, _REGIONS, errors)
 
 
 def noise_of_spectra(values: np.ndarray, model: np.ndarray) -> np.ndarray:
     """
-    Return the noise of each voxel of a cube, of which the model without
-    noise is known. The noise of a spectrum is the root mean square of
-    its differences from the model, the same in all channels.
+    Return the noise of each voxel of a cube, measured with a model that
+    has no noise. The noise of a spectrum is the root mean square of the
+    differences between the spectrum and the model, and is the same in
+    all channels.
     """
     difference = np.subtract(values, model, dtype=float)
     noise = np.sqrt(np.nanmean(np.square(difference), axis=0))
@@ -106,12 +129,15 @@ def is_signal_alone(
         values: np.ndarray, errors: np.ndarray | None = None
 ) -> bool:
     """
-    Check whether a cube of values (NaN where left out) has its signal
-    alone: its mask is that of its light, voxel by voxel (e.g. of
-    SoFiA), as it leaves out most of the voxels of the pixels and
-    channels that have any left; or, without errors, no value is
-    negative, of which the noise would be measured (e.g. cut to the
-    brightest, or a simulation without noise).
+    Return whether a cube has nothing but signal, so that its signal
+    needs no search. There are two such cases:
+
+    - Most voxels are NaN because the cube was cut to its light, e.g.
+      with a mask from SoFiA. Only the pixels and the channels that have
+      any value count here (see _LIGHT_FRACTION).
+    - The cube has no negative value, e.g. because it is a simulation
+      without noise. The noise cannot be measured then. This case only
+      matters if there are no errors.
     """
     left = np.isfinite(values)
     if errors is None and not (values < 0).any():
@@ -128,16 +154,31 @@ def moments_of(
         method: MomentMethod = 'moments'
 ) -> dict[str, np.ndarray]:
     """
-    Return the moment maps of a cube of values at velocities (km/s), by
-    name, of the voxels of a mask that have a value: measured as
-    moments, moment0 to moment2, skewness and excess_kurtosis; or of a
-    Gauss-Hermite series fitted to each spectrum (slower), h3 and h4
-    (see gbkfit.moments.moment_maps); NaN in the pixels with no such
-    voxel.
+    Return the moment maps of a cube, by name.
+
+    Parameters
+    ----------
+    values : ndarray
+        The values of the cube.
+    velocities : ndarray
+        The velocities of the channels, in km/s.
+    signal : ndarray
+        The mask: True for the voxels that are used. Voxels without a
+        value are never used.
+    method : MomentMethod, optional
+        With 'moments', the maps are moment0, moment1, moment2, skewness
+        and excess_kurtosis. With 'gauss_hermite', they are h3 and h4,
+        from a fit to each spectrum, which is slower (see
+        gbkfit.moments.moment_maps).
+
+    Returns
+    -------
+    dict of str to ndarray
+        The maps. They are NaN in pixels where no voxel is used.
     """
     signal = signal & np.isfinite(values)
-    # A voxel left out has no flux: a missing value (NaN) would mask the
-    # moments of its whole spectrum
+    # Voxels that are not used are set to 0. With a NaN, the moments of
+    # the whole spectrum would be NaN.
     maps = gbkfit.moments.moment_maps(
         np.where(signal, values, 0), velocities, orders=(0, 1, 2, 3, 4),
         method=method)
@@ -158,18 +199,35 @@ def model_moments_of(
         method: MomentMethod = 'moments'
 ) -> dict[str, np.ndarray]:
     """
-    Return the moment maps of a cube of values of a model (see
-    moments_of), to compare with those of its data: in the pixels where
-    the data have signal, of its voxels (the mask signal), and of those
-    where the model is brighter than the noise of the data (NaN where it
-    is not known). In the mask of the data alone, the light of a wrong
-    model would be cut to where that of the data is, and look like it.
-    Where the model has less light than the noise of these voxels, its
-    maps other than moment0 are NaN: they would be those of the mask.
+    Return the moment maps of a model, for a comparison with the maps of
+    the data (see moments_of).
+
+    The maps have the pixels where the data have signal. In these
+    pixels, they use the voxels with signal in the data, and also the
+    voxels where the model is brighter than the noise of the data. With
+    the signal of the data alone, a wrong model would be cut to the
+    voxels of the data, and would look like the data.
+
+    If a pixel of the model has less light than the noise of its voxels,
+    all maps except moment0 are NaN there. They would show the shape of
+    the mask, and not the model.
+
+    Parameters
+    ----------
+    values : ndarray
+        The values of the model.
+    velocities : ndarray
+        The velocities of the channels, in km/s.
+    signal : ndarray
+        The mask of the signal of the data.
+    noise : ndarray
+        The noise of the data at each voxel. NaN where it is not known.
+    method : MomentMethod, optional
+        The method of the moments.
     """
     known = noise[np.isfinite(noise)]
     if known.size:
-        # That of the voxels left out of the data is not known
+        # The noise is not known where the data have no value
         noise = np.where(np.isfinite(noise), noise, np.median(known))
     seen = signal.any(axis=0) & (signal | (values > noise))
     maps = moments_of(values, velocities, seen, method)
@@ -184,8 +242,15 @@ def channel_range(
         nchannels: int, channels: tuple[int, int] | None
 ) -> slice:
     """
-    Return the slice of a range of the channels of a cube (the first and
-    the last, inclusive; None: of all of them).
+    Return a range of channels as a slice.
+
+    Parameters
+    ----------
+    nchannels : int
+        The number of channels of the cube.
+    channels : tuple of int or None
+        The first and the last channel, both included. None for all
+        channels.
 
     Raises
     ------
@@ -201,8 +266,9 @@ def channel_range(
 
 def cube_range(values: np.ndarray) -> tuple[float, float] | None:
     """
-    Return the range of the values of a cube for colours: percentiles of
-    a sample of its finite values (None if it has none).
+    Return the range of the colours of a cube, from percentiles of a
+    sample of its finite values. Return None if the sample has no finite
+    value.
     """
     sample = values.ravel()[::max(1, values.size // _SAMPLES)]
     sample = sample[np.isfinite(sample)]
@@ -214,15 +280,16 @@ def cube_range(values: np.ndarray) -> tuple[float, float] | None:
 
 def cube_extent(values: np.ndarray) -> tuple[float, float] | None:
     """
-    Return the least and the greatest of the finite values of a cube
-    (None if it has none).
+    Return the lowest and the highest finite value of a cube. Return
+    None if the cube has no finite value.
     """
     with warnings.catch_warnings():
-        # Of no values: NaN
+        # A cube without values gives a warning and NaN
         warnings.simplefilter('ignore', RuntimeWarning)
         low, high = np.nanmin(values), np.nanmax(values)
     if not (np.isfinite(low) and np.isfinite(high)):
-        # No values, or infinities among them: of the finite ones
+        # The cube has infinities or no values. Finite values are
+        # selected only in this case, because this copies the cube.
         finite = values[np.isfinite(values)]
         if finite.size == 0:
             return None

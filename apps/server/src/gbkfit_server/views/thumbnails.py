@@ -1,6 +1,6 @@
 """
-A dataset drawn small, as a picture of what it is (e.g. in the recipe of
-a fit, beside what is compared with it).
+Small pictures of datasets, e.g. for the table of the datasets of a
+project.
 """
 
 import math
@@ -30,33 +30,39 @@ __all__ = [
 ]
 
 
-# How many thumbnails are kept: the latest used
+# How many thumbnails are kept. The least recently used are dropped.
 _KEPT = 1024
 
 
 class ThumbnailRequest(Model):
-    """A dataset of a project to draw small."""
+    """A request for a small picture of a dataset."""
     project: str
     dataset: PieceOrOptions
     size: int = Field(64, ge=2, le=256)
-    """The most pixels across."""
+    """The largest number of pixels along a side of the picture."""
 
 
 class Thumbnail(Arrays):
-    """A dataset drawn small: the array 'values' (ny, nx)."""
+    """
+    A small picture of a dataset. The array `values` has the shape
+    (ny, nx).
+    """
     item: str
-    """The one of its data items that is drawn."""
+    """The name of the item of the dataset that is drawn."""
     quantity: Literal['light', 'velocity']
     """
-    light: of a cube, summed over its channels; velocity: about its
-    median.
+    The meaning of the values. With `light`, a cube is summed over its
+    channels. With `velocity`, the median velocity is subtracted.
     """
     pixel_ratio: float
-    """The height of its pixels over their width, on the sky."""
+    """
+    The height of a pixel divided by its width, both measured on the
+    sky.
+    """
 
 
 class _Drawn(NamedTuple):
-    """A thumbnail, its values, and the files that it was drawn of."""
+    """A thumbnail, its values, and the files of its dataset."""
     header: Thumbnail
     values: np.ndarray
     files: FileStates
@@ -64,8 +70,8 @@ class _Drawn(NamedTuple):
 
 class Thumbnails:
     """
-    The datasets of the projects of a workspace, drawn small: each again
-    only once a file that it was drawn of has changed.
+    The thumbnails of the datasets of a workspace. They are kept in
+    memory, and drawn again only if a file of the dataset has changed.
 
     Parameters
     ----------
@@ -76,19 +82,20 @@ class Thumbnails:
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
         self._lock = threading.Lock()
-        # By what was asked for, in the order they were last used
+        # The thumbnails by their request, in JSON. The least recently
+        # used one comes first.
         self._drawn: OrderedDict[str, _Drawn] = OrderedDict()
 
     def of(
             self, request: ThumbnailRequest
     ) -> tuple[Thumbnail, dict[str, np.ndarray]]:
         """
-        Return a dataset drawn small, and its values.
+        Return the thumbnail of a dataset, and its values.
 
         Raises
         ------
         NotFound
-            If the project does not exist.
+            If the project or the dataset does not exist.
         Invalid
             If the dataset cannot be read, or has no picture (see
             has_picture).
@@ -114,19 +121,20 @@ class Thumbnails:
 
 def _draw(data: Dataset, size: int) -> tuple[Thumbnail, np.ndarray]:
     """
-    Draw a dataset small: of a cube, its light; of maps, its velocities,
-    if it has them, else its first map. Each pixel is the mean of those
-    that it covers.
+    Draw a thumbnail of a dataset, at most `size` pixels across. A cube
+    is summed over its channels. Of maps, the velocities are drawn if
+    there are any, or else the first map.
     """
     items = list(data.keys())
     item = 'moment1' if 'moment1' in items else items[0]
     values = data[item].data()
     quantity: Literal['light', 'velocity'] = 'light'
     with warnings.catch_warnings():
-        # Of pixels of no value: NaN, as meant
+        # Pixels without values give a warning and NaN, which is meant
         warnings.simplefilter('ignore', RuntimeWarning)
         if values.ndim == 3 and isinstance(data, DatasetGrid):
-            # The spectral axis of the grid, in numpy order
+            # The grid counts its axes from x, and numpy from the
+            # slowest axis
             axis = values.ndim - 1 - _spectral_axis(data)
             values = np.nansum(values, axis=axis) \
                 * np.where(np.isfinite(values).any(axis=axis), 1, np.nan)
@@ -142,7 +150,10 @@ def _draw(data: Dataset, size: int) -> tuple[Thumbnail, np.ndarray]:
 
 
 def _spectral_axis(cube: DatasetGrid) -> int:
-    """Return the spectral axis of the grid of a cube (FITS order)."""
+    """
+    Return the index of the spectral axis of the grid of a cube. The
+    axes are counted from x, as in FITS.
+    """
     axis = cube.grid().spectral_axis
     assert axis is not None
     return axis
@@ -150,8 +161,8 @@ def _spectral_axis(cube: DatasetGrid) -> int:
 
 def _shrunk(values: np.ndarray, size: int) -> np.ndarray:
     """
-    Return a map at most size pixels across: each pixel the mean of the
-    block of pixels it covers (NaN where none has a value).
+    Return a map that is at most `size` pixels across. Each pixel is the
+    mean of a block of pixels, or NaN if the block has no value.
     """
     factor = max(1, math.ceil(max(values.shape) / size))
     ny, nx = (math.ceil(n / factor) * factor for n in values.shape)

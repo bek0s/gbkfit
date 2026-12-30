@@ -1,6 +1,6 @@
 """
-What views answer (see cut): what is said of each, whose arrays follow
-(see gbkfit_server.arrays).
+The answers to views (see cut). An answer describes the view and its
+arrays. The values of the arrays follow it (see gbkfit_server.arrays).
 """
 
 from typing import Annotated, Literal
@@ -39,22 +39,32 @@ class Plane(Model):
     """A channel of a cube, or a map."""
     kind: ArrayKind
     array: str
-    """Its name among the arrays; (ny, nx)."""
+    """The name of the array, whose shape is (ny, nx)."""
     unit: Unit
     display_range: tuple[float, float] | None
-    """For the colours of the whole cube; null: none for its kind."""
+    """
+    The range of the colours, which is the same for all channels of the
+    cube. null for a kind that is not light, e.g. errors, or if the cube
+    has no value.
+    """
     data_range: tuple[float, float] | None
-    """The least and the greatest of the cube; null: it has no value."""
+    """
+    The lowest and the highest value of the cube; null if the cube has
+    no value.
+    """
 
 
 class PlanesView(Model):
-    """The same channel of the cubes of an item, or its maps."""
+    """The maps of an item, or one channel of its cubes."""
     view: Literal['planes'] = 'planes'
     channel: int
-    """From 0."""
+    """The index of the channel, from 0."""
     nchannels: int
     position: Quantity | None
-    """Of the channel, along the spectral axis; null: not known."""
+    """
+    The position of the channel on the spectral axis; null if the axis
+    is not known.
+    """
     planes: tuple[Plane, ...]
 
 
@@ -66,28 +76,36 @@ class Spectrum(Model):
 
 
 class SpectraView(Model):
-    """The spectra of a pixel, or summed over a region."""
+    """The spectra of a pixel, or their sums over a region."""
     view: Literal['spectra'] = 'spectra'
     spectral_axis: SpectralAxis | None
-    """null: not known."""
+    """null if the axis is not known."""
     reduction: Literal['pixel', 'sum']
     npixels: int
-    """That a sum is over; its unit is that of a pixel."""
+    """
+    The number of pixels in the region. A sum has the same unit as the
+    value of a pixel.
+    """
     spectra: tuple[Spectrum, ...]
 
 
 class ProfilesView(Model):
-    """The spectra summed over the pixels where the data have signal."""
+    """
+    The sums of the spectra over the pixels where the data have signal.
+    """
     view: Literal['profiles'] = 'profiles'
     spectral_axis: SpectralAxis | None
-    """null: not known."""
+    """null if the axis is not known."""
     npixels: int
-    """That the sums are over; their unit is that of a pixel."""
+    """
+    The number of pixels with signal. A sum has the same unit as the
+    value of a pixel.
+    """
     spectra: tuple[Spectrum, ...]
 
 
 class MomentMap(Model):
-    """A map of a moment of the lines of a cube."""
+    """A map of one moment of a cube."""
     kind: LightKind
     name: MomentName
     array: str
@@ -99,33 +117,47 @@ class MomentMap(Model):
 
 
 class MomentsView(Model):
-    """Moment maps, and all that made them so."""
+    """Moment maps, with the choices that were made to measure them."""
     view: Literal['moments'] = 'moments'
     maps: tuple[MomentMap, ...]
     mask: MaskKind
     """
-    The voxels they are of: grown from seeds of signal; all those with a
-    value in the data, which are their signal alone; or all, e.g. of a
-    model without data.
+    The voxels that the moments use. With `signal`, these are the voxels
+    with signal in the data. With `data`, these are all voxels with a
+    value in the data, because the data have nothing but signal. With
+    `none`, these are all voxels, e.g. for a model without data.
     """
     seed_snr: float
+    """
+    The signal-to-noise ratio of the seeds of the mask, as it was asked
+    for.
+    """
     grown_to_snr: float
     """
     The signal-to-noise ratio to which the mask grew from its seeds;
     `seed_snr` for regions, whose mask does not grow.
     """
     noise: Literal['given', 'measured'] | None
-    """How that of the data is known; null: it was not needed."""
+    """
+    Whether the noise of the data is given by their errors, or was
+    measured. null if the noise was not needed.
+    """
     line: str | None
+    """
+    The name of the line that the moments belong to; null if no line was
+    asked for.
+    """
     channels: tuple[int, int]
-    """The first and the last, from 0."""
+    """The first and the last channel that the moments use, from 0."""
 
 
 class PV(Model):
     """A position-velocity diagram of a cube."""
     kind: ArrayKind
     array: str
-    """Its name among the arrays; (channels, positions)."""
+    """
+    The name of the array, whose shape is (channels, positions).
+    """
     unit: Unit
 
 
@@ -133,16 +165,22 @@ class PVView(Model):
     """Position-velocity diagrams along one slit."""
     view: Literal['pv'] = 'pv'
     positions: tuple[float, ...]
-    """Pixels from the centre, positive towards the angle."""
+    """
+    The positions along the slit, in pixels from its centre. They are
+    positive in the direction of the position angle.
+    """
     pixel_scale: float | None
-    """arcsec; null: not known."""
+    """The size of a pixel, in arcsec; null if it is not known."""
     spectral_axis: SpectralAxis | None
-    """null: not known."""
+    """null if the axis is not known."""
     diagrams: tuple[PV, ...]
 
 
 class RefusedView(Model):
-    """A view that cannot be made: the others of its call are."""
+    """
+    A view that cannot be made. The other views of the request are not
+    affected.
+    """
     view: Literal['refused'] = 'refused'
     problem: str
 
@@ -154,12 +192,13 @@ type ViewAnswer = Annotated[
 
 class Views(Arrays):
     """
-    The views asked for, in their order; the names of the arrays of the
-    first begin with `0/`.
+    The answers to the views, in the order of the request. The names of
+    the arrays start with the index of the view: `0/` for the first.
     """
     revision: str
     """
-    Of what was asked for and the files read: another one than before,
-    and a file has changed.
+    A text that depends on what the views show and on the files that
+    were read for it. If the text differs from an earlier answer about
+    the same thing, a file has changed.
     """
     views: tuple[ViewAnswer, ...]
