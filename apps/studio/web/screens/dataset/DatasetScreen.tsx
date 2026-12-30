@@ -4,7 +4,7 @@
 //
 // A dataset without edits uses the original files. If the data are edited, a preparation writes
 // edited copies into the project, and the dataset uses the copies. The original files stay.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { NO_DRAFT } from '@/entities/dataset/draft';
 import { useDataFiles } from '@/entities/dataset/files';
 import { datasetKindOf } from '@/entities/dataset/kinds';
@@ -17,7 +17,7 @@ import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useResolved } from '@/entities/dataset/useResolved';
 import { useProjectPath } from '@/entities/location/pageLocation';
 import { usePiece } from '@/entities/piece/queries';
-import { forgetHandedOver, handedOver } from '@/features/drafts/handedOver';
+import { useHandedOver } from '@/features/drafts/handedOver';
 import { usePieceHead } from '@/features/pieces/PieceMenu';
 import { ScreenHead } from '@/features/pieces/ScreenHead';
 import { UsedBy } from '@/features/pieces/UsedBy';
@@ -63,10 +63,8 @@ export function DatasetScreen({ name }: { name: string }) {
   const originals = record ? originalsOf(record) : [];
   const known = useDataFiles(originals.map((file) => ({ file })));
 
-  const [editing, setEditing] = useState(() =>
-    handedOver<Editing>(project, { folder: 'datasets', name }),
-  );
-  useEffect(forgetHandedOver, []);
+  const handedOver = useHandedOver<Editing>(project, { folder: 'datasets', name });
+  const [editing, setEditing] = useState(handedOver);
   if (editing && info && piece.data)
     return (
       <EditDatasetScreen
