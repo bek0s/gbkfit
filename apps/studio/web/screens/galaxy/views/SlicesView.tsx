@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import type { GalaxyVolume } from '@/entities/galaxy/queries';
+import { type GalaxySlices, useGalaxySlices } from '@/entities/galaxy/queries';
 import { significant } from '@/shared/lib/format';
 import { frameAbout, lengthText } from '@/shared/lib/sky';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { SelectTools } from '@/shared/map/MapTools';
 import { useMapLook } from '@/shared/map/useMapLook';
@@ -9,35 +10,33 @@ import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
-import { slicesOf } from './slices';
 import styles from './SlicesView.module.css';
-import { useVolume } from './useVolume';
+
+// The number of pixels across a slice
+const PIXELS = 160;
 
 // The light in the plane of the galaxy and at two heights above it, with the same colours, to show
 // how the light falls off with height. The maps share their zoom and their selection.
-export const SlicesView = () => (
-  <KeptView answer={useVolume()}>{(volume) => <Slices volume={volume} />}</KeptView>
-);
+export function SlicesView() {
+  const { galaxy } = useGalaxyViews();
+  const answer = useLastAnswer(useGalaxySlices({ ...galaxy, size: PIXELS }));
+  return <KeptView answer={answer}>{(drawn) => <Slices drawn={drawn} />}</KeptView>;
+}
 
-const ORIGIN: [number, number] = [0, 0];
-
-function Slices({ volume }: { volume: GalaxyVolume }) {
-  const { whole, scale, zoomOf, kpcPerArcsec } = useGalaxyViews();
-  const { slices, light } = useMemo(() => {
-    const slices = slicesOf(volume);
+function Slices({ drawn: { slices, shape, pixel_scale, centre } }: { drawn: GalaxySlices }) {
+  const { scale, zoomOf, kpcPerArcsec } = useGalaxyViews();
+  const { drawn, light } = useMemo(() => {
     const light = lightOn(scale, Math.max(0, ...slices.map(({ values }) => peakOf(values))));
-    return { slices: slices.map((each) => ({ ...each, shown: each.values.map(light.on) })), light };
-  }, [volume, scale]);
-  const [, ny, nx] = volume.shape;
-  const centre = whole?.centre ?? ORIGIN;
-  const frame = useMemo(
-    () => frameAbout(centre, volume.pixel_scale, [nx, ny]),
-    [centre, volume.pixel_scale, nx, ny],
-  );
-  const look = useMapLook([ny, nx], frame, undefined, zoomOf('face-on'));
+    return { drawn: slices.map((each) => ({ ...each, shown: each.values.map(light.on) })), light };
+  }, [slices, scale]);
+  const frame = useMemo(() => {
+    const [ny, nx] = shape;
+    return frameAbout(centre, pixel_scale, [nx, ny]);
+  }, [centre, pixel_scale, shape]);
+  const look = useMapLook(shape, frame, undefined, zoomOf('face-on'));
   return (
     <div className={styles.slices}>
-      {slices.map(({ height, values, shown }, i) => {
+      {drawn.map(({ height, values, shown }, i) => {
         const at = `z = ${heightText(height, kpcPerArcsec)}`;
         return (
           <MapPanel

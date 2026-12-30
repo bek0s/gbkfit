@@ -1,5 +1,5 @@
 // The library's description of a galaxy, and what the server draws of it: its maps, its curves, its
-// light in 3D, and the extra outputs of the library.
+// light in 3D and in slices, and the extra outputs of the library.
 import { useDescribed } from '@/entities/piece/described';
 import { arrayIn, type Frame, type Header } from '@/shared/api/client';
 import type {
@@ -10,8 +10,10 @@ import type {
   GalaxyMaps,
   GalaxyMapsRequest,
   GalaxyModel,
+  GalaxySlicesRequest,
   GalaxyVolumeRequest,
   GalaxyExtra as SentExtra,
+  GalaxySlices as SentSlices,
   GalaxyVolume as SentVolume,
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
@@ -75,6 +77,32 @@ const volumeOf = (drawn: Frame<SentVolume>): GalaxyVolume => ({
   ...drawn.header,
   ...arrayIn(drawn, 'light'),
 });
+
+/** Slices through the light of a galaxy, parallel to its plane, from the plane upwards. */
+export interface GalaxySlices extends Omit<SentSlices, keyof Header | 'heights'> {
+  /** The height of each slice above the plane, in arcsec, and its light. */
+  slices: { height: number; values: Float32Array }[];
+  /** The number of pixels of a slice along y and along x. */
+  shape: [number, number];
+}
+
+export const useGalaxySlices = (asked: GalaxySlicesRequest | null) =>
+  useLiveQuery({ ...draftQuery('/renders/galaxy-slices', asked), select: slicesOf });
+
+const slicesOf = (drawn: Frame<SentSlices>): GalaxySlices => {
+  const { heights, pixel_scale, centre } = drawn.header;
+  const { values, shape } = arrayIn(drawn, 'slices');
+  const [, ny, nx] = shape;
+  return {
+    pixel_scale,
+    centre,
+    shape: [ny, nx],
+    slices: heights.map((height, i) => ({
+      height,
+      values: values.subarray(i * ny * nx, (i + 1) * ny * nx),
+    })),
+  };
+};
 
 /** An extra output of the library, with its values. */
 export interface GalaxyExtra extends SentExtra {
