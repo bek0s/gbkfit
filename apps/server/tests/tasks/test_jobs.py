@@ -16,7 +16,9 @@ from gbkfit_server.errors import InUse, NotFound
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
 from gbkfit_server.tasks.preparations import PreparationRequest
+from gbkfit_server.workspace.pieces import rename_piece
 from gbkfit_server.workspace.projects import rename_project
+from gbkfit_server.workspace.revisions import ANY
 
 from builders import write_cube
 from stand_ins import HeldExecutor, write_fit
@@ -97,16 +99,21 @@ def test_the_files_of_a_preparation_are_kept(root):
     asyncio.run(main())
 
 
-def test_a_setup_whose_project_moves_as_it_is_checked_is_not_found(
-        root, monkeypatch):
+@pytest.mark.parametrize(('move', 'said'), [
+    (lambda workspace: rename_project(workspace, 'study', 'moved'), 'study'),
+    (lambda workspace: rename_piece(
+        workspace, 'study', 'setups', 'disk', 'new', ANY),
+     "no setup 'disk'")])
+def test_a_setup_that_moves_as_it_is_checked_is_not_found(
+        root, monkeypatch, move, said):
     server = Server(root, HeldExecutor())
     describe = gbkfit.setup.describe
 
     def once_moved(*args, **options):
-        rename_project(server.workspace, 'study', 'moved')
+        move(server.workspace)
         return describe(*args, **options)
     monkeypatch.setattr(gbkfit.setup, 'describe', once_moved)
-    with pytest.raises(NotFound, match='study'):
+    with pytest.raises(NotFound, match=said):
         asyncio.run(server.control.start(A_RUN))
 
 

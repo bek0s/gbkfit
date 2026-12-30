@@ -204,9 +204,10 @@ class RunControl:
             errors = (Problem(
                 severity='error', path=(), message=check.fit_problem),)
         if errors:
-            # If the project moved during the check, its files are
-            # missing: NotFound is then the right answer
-            self._workspace.open_project(request.project)
+            # If the project or the setup was renamed during the check,
+            # files are missing: NotFound is then the right answer
+            setup_file(
+                self._workspace.open_project(request.project), request.setup)
             raise Invalid(
                 f"the setup '{request.setup}' cannot be fitted: "
                 + '; '.join(map(_text_of, errors)), errors)
