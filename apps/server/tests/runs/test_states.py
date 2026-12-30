@@ -1,6 +1,6 @@
 """
-Every state that a run can be in, how it comes to be in it, and what can
-be done with it there.
+The states of a run: how a run gets into each state, and what can be
+done with it there.
 """
 
 import asyncio
@@ -18,8 +18,8 @@ from waiting import until
 
 
 @pytest.mark.parametrize('stage, files, state, asked', [
-    # Where the server is with it, what its files say, its state, and
-    # that once it was asked to stop
+    # The stage of the run in the server, the state in its files, the
+    # state of the run, and its state after a request to stop it
     ('waits', None, 'queued', 'queued'),
     ('waits', 'paused', 'queued', 'queued'),
     ('waits', 'stopped', 'queued', 'queued'),
@@ -53,19 +53,19 @@ def test_a_run_is_in_one_state(stage, files, state, asked):
 
 
 # ---------------------------------------------------------------------
-# What brings a run of the setup 'disk' into each state: with its
-# server, the executor of this, and its folder
+# These functions bring a run of the setup 'disk' into each state. They
+# get the server, its executor, and the folder of the run.
 
 
 async def started(server, fits, folder):
-    """A run that this server started, whose process has."""
+    """Start a run, and wait for its process."""
     await server.control.start(StartRun(
         request_id='one', project='study', setup='disk'))
     await until(lambda: fits.processes)
 
 
 async def queued(server, fits, folder):
-    """One that waits behind another."""
+    """Make a run that waits behind another."""
     await server.control.start(StartRun(
         request_id='other', project='study', setup='disk'))
     await until(lambda: fits.processes)
@@ -79,13 +79,13 @@ async def running(server, fits, folder):
 
 
 async def running_least_squares(server, fits, folder):
-    """One whose fitter could not go on."""
+    """Make a running fit that cannot be resumed."""
     await started(server, fits, folder)
     fits.processes[-1].write('scipy.least_squares')
 
 
 async def stopping(server, fits, folder):
-    """One that takes its time to end."""
+    """Make a run that has not ended yet after a request to stop."""
     await running(server, fits, folder)
     await until(lambda: (folder / 'gbkfit.json').exists())
     fits.processes[-1].interrupt = lambda: None
@@ -99,13 +99,13 @@ async def elsewhere(server, fits, folder):
 
 
 async def dead(server, fits, folder):
-    """One whose process was killed, before the server began."""
+    """Make a run whose process was killed before the server started."""
     write_fit(folder)
     change_process(folder, id=ended_process())
 
 
 async def killed(server, fits, folder):
-    """The same, while the server lives."""
+    """Make a run whose process is killed while the server runs."""
     await running(server, fits, folder)
     await reaches(server, folder, 'running')
     fits.processes[-1].end(status=-9)
@@ -129,23 +129,23 @@ async def paused(server, fits, folder):
 
 
 async def least_squares(server, fits, folder):
-    """One that was stopped, whose log does not have what it needs."""
+    """Make a stopped run without the log that a resume needs."""
     write_fit(folder, 'scipy.least_squares').close('interrupted')
 
 
 async def broke(server, fits, folder):
-    """One that failed before it wrote anything."""
+    """Make a run that failed before it wrote a file."""
     await started(server, fits, folder)
     fits.processes[-1].end(status=1, words='error: no such driver')
 
 
 async def empty(server, fits, folder):
-    """The same, before the server began."""
+    """Make the empty folder of such a run, before the server starts."""
     folder.mkdir(parents=True)
 
 
 async def paused_queued(server, fits, folder):
-    """One that was paused, and waits to go on."""
+    """Make a paused run that waits for its turn to be resumed."""
     await paused(server, fits, folder)
     await server.control.start(StartRun(
         request_id='other', project='study', setup='disk'))
@@ -165,18 +165,22 @@ async def paused_running(server, fits, folder):
 
 
 async def paused_broke(server, fits, folder):
-    """One that was paused, and failed as it was to go on."""
+    """Make a paused run that failed when it was resumed."""
     await paused_starting(server, fits, folder)
     fits.processes[-1].end(status=1, words='error: no such driver')
 
 
 def name_of(folder):
-    """The name of a run: its folder in the workspace."""
+    """
+    Return the id of a run: the path of its folder in the workspace.
+    """
     return f'study/runs/disk/{folder.name}'
 
 
 async def state_now(server, folder):
-    """The state of a run in the list of its project; 'gone' if none."""
+    """
+    Return the state of a run in the list of the project, or 'gone'.
+    """
     runs = (await server.runs.follow('study')).runs
     return next(
         (run.state for run in runs if run.id == name_of(folder)), 'gone')
@@ -191,8 +195,9 @@ async def reaches(server, folder, state):
     raise AssertionError(f"it is {now}, not {state}")
 
 
-# How it comes to be, its state, and that which it reaches as it is
-# stopped, paused, gone on with and deleted: or the error of that
+# For each function above: the state of the run, and then the state
+# after it is stopped, paused, resumed or deleted, or the type of the
+# error
 TABLE = [
     (queued, 'queued', 'gone', 'gone', 'queued', 'in-use'),
     (started, 'starting', 'gone', 'gone', 'starting', 'in-use'),
@@ -247,8 +252,9 @@ def test_what_can_be_done_with_a_run(
                 assert error.value.type == expected
                 assert await state_now(server, folder) == state
             else:
-                # It can be asked for twice; but a second stop of one
-                # that is paused again ends its pause
+                # A second request does no harm. The exception is a run
+                # that is paused again: a second stop turns the pause
+                # into a stop.
                 await act()
                 if (ACTIONS[action], expected) != ('stop', 'paused') \
                         and expected != 'gone':

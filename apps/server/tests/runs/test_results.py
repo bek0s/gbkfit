@@ -1,4 +1,6 @@
-"""The value and the error that each quantity of a fit is quoted by."""
+"""
+The value and the error that are quoted for each quantity of a fit.
+"""
 
 import dataclasses
 import pathlib
@@ -18,8 +20,8 @@ from gbkfit_server.runs.results import (
 from fit_results import fit_result
 
 
-# The properties of the parameters of the fit of a disk: two that are
-# free, one tied to another and one fixed
+# The fit of a disk has two free parameters, one tied to another, and
+# one fixed
 PROPERTIES = dict(
     posa=dict(value=10, min=0, max=360), size=dict(value=1, min=0),
     height='size / 5', xpos=3)
@@ -36,7 +38,7 @@ def folder(tmp_path):
 
 def written(folder, **changes):
     """
-    Write the result of a fit with the library; return it as the library
+    Write the result of a fit with the library. Return it as the library
     reads it, and as the server gives it.
     """
     with gbkfit.outputs.create(str(folder), 'fit') as writer:
@@ -48,8 +50,8 @@ def written(folder, **changes):
 
 def of(solution=None, **changes):
     """
-    The values of the fit, by name, with changes of its result, and of
-    its solution.
+    Return the values of the fit by name. `changes` are changes of the
+    result, and `solution` has changes of its best solution.
     """
     given = FIT.info()
     best = given['solutions'][0] | (solution or {})
@@ -71,7 +73,8 @@ def test_a_least_squares_fit_is_quoted_by_its_covariance(folder):
 
 
 def test_a_sampler_is_quoted_by_the_median_and_68_percent(folder):
-    # Weighted, with angles on both sides of the north: 2 deg apart
+    # The samples have weights. The angles lie on both sides of north,
+    # up to 3 degrees apart.
     samples = np.array([
         [359, 4.0, 0.8, 3], [1, 4.5, 0.9, 3], [0, 5.0, 1.0, 3],
         [358, 9.0, 1.8, 3]])
@@ -89,7 +92,7 @@ def test_a_sampler_is_quoted_by_the_median_and_68_percent(folder):
     posa = result.values[0]
     assert posa.best_fit == 0.4 and posa.period == 360
     assert 0 < posa.error.below + posa.error.above < 3
-    # A value that is not free is that of the best solution
+    # A parameter that is not free has the value of the best solution
     assert (result.values[2].value, result.values[2].error) == (0.8, None)
 
 
@@ -111,7 +114,8 @@ def test_a_bootstrap_is_quoted_by_its_spread_about_the_best_fit(folder):
 
 
 def test_four_values_without_the_same_error_say_why():
-    # Not constrained, at its limit, tied and fixed
+    # One is not constrained, one is at its limit, one is tied and one
+    # is fixed
     values = of(
         warnings=[
             dict(kind='unconstrained', message='', elements=['posa']),
@@ -129,7 +133,7 @@ def test_four_values_without_the_same_error_say_why():
         size=('free', False, True, 'min', None),
         height=('tied', True, True, None, 'size / 5'),
         xpos=('fixed', True, True, None, None))
-    # Of a range with one limit
+    # The range has only a lower limit
     assert values['size'].limits == Limits(min=0, max=None)
     assert values['xpos'].limits is None and values['xpos'].start is None
 
@@ -150,8 +154,8 @@ def test_a_value_that_did_not_move_is_still_at_its_start():
         return [name for name in STD if values[name].is_unmoved]
 
     assert unmoved(posa=0.4, size=1) == ['posa']
-    # Near its start is not at it, and a fit where nothing moved is no
-    # fit of which one value did not
+    # A value near its start has moved. If no value has moved at all, no
+    # single one is marked.
     assert unmoved(posa=0.4001, size=1) == []
     assert unmoved(posa=0.4, size=4) == []
 
@@ -172,7 +176,8 @@ def test_the_elements_of_a_vector_have_each_their_setting():
 
 
 def test_an_offset_has_no_limits_of_its_value():
-    # The fit varies the offsets from the first; the value is the sum
+    # The fit varies the offsets from the first element, and a value is
+    # the sum
     values = of(
         params=dict(
             properties=dict(v=dict(value=1, min=-5, max=5)),
@@ -201,13 +206,14 @@ def test_a_result_of_an_older_version_says_what_it_kept():
         ('limits', "at a limit: size")]
     given = fit_result_of(result, {}, {}, has_start=True)
     assert given.values[1].at_limit == 'min'
-    # Its errors count every pixel
+    # The errors treat every pixel as independent
     assert not given.values[1].error.counts_beam
     assert given.beam_pixels is None
 
 
 def test_the_errors_of_a_posterior_are_too_small_with_a_beam(folder):
-    # A posterior counts each pixel; a covariance and a bootstrap do not
+    # A posterior treats every pixel as independent. A covariance and a
+    # bootstrap take the beam into account.
     samples = np.array([
         [359, 4.0, 0.8, 3], [1, 4.5, 0.9, 3], [0, 5.0, 1.0, 3]])
     sampled = Posterior(tuple(BEST), samples, None, False, dict(posa=360.0))
@@ -225,7 +231,8 @@ def test_the_errors_of_a_posterior_are_too_small_with_a_beam(folder):
 
 
 def test_the_errors_of_an_older_covariance_are_too_small_with_a_beam():
-    # Of a version that told the beam, but did not count it yet
+    # This version already stored the size of the beam, but did not use
+    # it for the errors
     def warned(result):
         said = fit_result_of(result, {}, {}, has_start=True).warnings
         assert said == warnings_of(result)
@@ -234,7 +241,7 @@ def test_the_errors_of_an_older_covariance_are_too_small_with_a_beam():
     assert warned(result) == []
     del result['solutions'][0]['covariance']['raw_std']
     assert warned(result) == ['small_errors']
-    # It has no errors that could be
+    # Without errors there is no warning about them
     result['solutions'][0]['covariance'] = None
     assert warned(result) == []
 

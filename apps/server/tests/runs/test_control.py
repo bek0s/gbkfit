@@ -1,4 +1,4 @@
-"""How runs are started, wait for their turn, and end."""
+"""The start of a run, its turn, and its end."""
 
 import asyncio
 import pathlib
@@ -37,12 +37,12 @@ def fits():
 
 
 def asked(name, setup='disk'):
-    """The request of a run, by its name."""
+    """Return the request for a run."""
     return StartRun(request_id=name, project='study', setup=setup)
 
 
 async def states(server):
-    """The states of the runs of the project, by their folders."""
+    """Return the state of each run of the project, by its id."""
     return {
         run.id: run.state for run in (await server.runs.follow('study')).runs}
 
@@ -57,7 +57,7 @@ async def reach(server, expected):
 
 
 def test_a_setup_is_run_into_its_runs(root):
-    # By the library, in a process of its own
+    # The library does the fit, in a process of its own
     async def main():
         server = Server(root, LocalExecutor(), limits=OFTEN)
         async with server.running():
@@ -88,7 +88,7 @@ def test_the_runs_run_in_the_order_they_were_asked_for(root, fits):
             fits.processes[0].end('complete')
             await reach(server, {
                 FIRST: 'complete', SECOND: 'starting', third: 'queued'})
-            # One that waits leaves its place to the next
+            # A waiting run that is stopped gives its turn to the next
             await server.control.stop(third)
             await server.control.start(asked('four'))
             await server.control.stop(SECOND)
@@ -111,7 +111,8 @@ def test_the_models_kept_make_room_for_a_run_that_starts(root, fits):
             for name in ('one', 'two'):
                 await server.control.start(asked(name))
             await reach(server, {FIRST: 'starting', SECOND: 'queued'})
-            # Before its process, and not before its turn
+            # The models are closed when it is the turn of the run, just
+            # before its process starts
             assert closed == [0]
             fits.processes[0].write()
             fits.processes[0].end('complete')
@@ -124,15 +125,17 @@ def test_a_run_asked_for_twice_is_run_once(root, fits):
     async def main():
         server = Server(root, fits, limits=OFTEN)
         async with server.running():
-            # Also before the first is answered
+            # The second request can come before the first is answered
             one, again = await asyncio.gather(
                 server.control.start(asked('one')),
                 server.control.start(asked('one')))
             other = await server.control.start(asked('other'))
-            # Of another setup it is a mistake of the client
+            # The same request_id for another setup is an error of the
+            # client
             with pytest.raises(Invalid, match="had the request_id 'one'"):
                 await server.control.start(asked('one', 'new'))
-            # One that was refused can be asked for again
+            # A refused request can be sent again with the same
+            # request_id
             with pytest.raises(NotFound, match="no setup 'new'"):
                 await server.control.start(asked('new', 'new'))
             shutil.copy(
@@ -147,7 +150,7 @@ def test_a_run_asked_for_twice_is_run_once(root, fits):
 
 def test_a_run_that_could_not_start_can_be_asked_for_again(
         root, fits, monkeypatch):
-    # Also if that was no mistake of the client
+    # This also holds for an error in the code of the server
     def fails(setup):
         raise KeyError('nothing')
 
@@ -210,7 +213,7 @@ def test_a_server_that_closes_stops_its_runs(root, fits):
             await reach(server, {
                 FIRST: 'running', SECOND: 'queued',
                 'study/runs/old/1': 'queued'})
-        # As another server finds them
+        # Another server sees the runs in these states
         return await states(Server(root, fits, limits=OFTEN))
 
     assert asyncio.run(main()) == {
@@ -232,9 +235,11 @@ def test_a_fit_says_why_it_failed(root, fits):
     async def main():
         server = Server(root, fits, limits=OFTEN)
         ends = [
-            # Killed, with a manifest that says it is running; before it
-            # has one, in the words of its process; and by an error of
-            # its log, whatever its process says
+            # Three failures. The first process is killed while its
+            # manifest says 'running'. The second ends before it has a
+            # manifest, so its output gives the reason. The third has an
+            # error in its log, which gives the reason whatever the
+            # output says.
             lambda fit: fit.end(status=-9),
             lambda fit: fit.end(status=1, words='reading\nerror: no data\n'),
             lambda fit: fit.fail('KeyError: 1')]
@@ -279,7 +284,8 @@ def test_the_name_of_a_run_deleted_is_used_again(root, fits):
         async with server.running():
             first = await server.control.start(asked('one'))
             await server.control.stop(FIRST)
-            # Stopped before it wrote anything: its number is free
+            # The run was stopped before it wrote a file, so its number
+            # is free
             await until(lambda: is_idle(server))
             second = await server.control.start(asked('two'))
             await until(lambda: len(fits.processes) == 2)
