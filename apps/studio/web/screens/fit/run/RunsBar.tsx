@@ -6,7 +6,7 @@
 import { useViewportSize } from '@mantine/hooks';
 import clsx from 'clsx';
 import { meritsOf } from '@/entities/run/merits';
-import { nameOf } from '@/entities/run/names';
+import { runLabel } from '@/entities/run/names';
 import { hasResult, isGoing, signOf } from '@/entities/run/states';
 import { StateSign } from '@/features/fits/RunSign';
 import type { AnyRun, FitProgress } from '@/shared/api/contract';
@@ -91,7 +91,7 @@ export function RunsBar({
         >
           {/* (its sign, unless it is done with nothing wrong) */}
           {run.state.state !== 'complete' && <StateSign {...run.state} />}
-          <b>{nameOf(run.entry)}</b>
+          <b>{runLabel(run.entry)}</b>
           <span>
             {textOf(run)}
             {'progress' in run.entry && percentOf(run.entry.progress)}
@@ -104,7 +104,7 @@ export function RunsBar({
           label="All runs"
           width={300}
           entries={runs.toReversed().map((run) => ({
-            label: nameOf(run.entry),
+            label: runLabel(run.entry),
             description: [
               textOf(run),
               isLowestSaid && run.key === lowest && 'lowest',

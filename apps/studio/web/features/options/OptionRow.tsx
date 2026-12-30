@@ -2,11 +2,10 @@
 // it is: one part of inputs/ for each kind. An option set to its default is left
 // out of the configuration.
 import type { ReactNode } from 'react';
-import { propertiesOf, resolve, type Schema } from '@/entities/library/schema';
+import { propertiesOf, resolveRef, type Schema } from '@/entities/library/schema';
 import { isObject, withKey, type Path } from '@/shared/lib/options';
 import { useOptionsScope } from './context';
 import { AxesInput } from './inputs/AxesInput';
-import { BlockInput } from './inputs/BlockInput';
 import { ChoiceInput } from './inputs/ChoiceInput';
 import { ChoiceOrNumbersRow } from './inputs/ChoiceOrNumbersRow';
 import { FileInput } from './inputs/FileInput';
@@ -18,6 +17,7 @@ import { MemberRows, MembersRows } from './inputs/MemberRows';
 import { NamesInput } from './inputs/NamesInput';
 import { NumberOption } from './inputs/NumberOption';
 import { NumbersInput } from './inputs/NumbersInput';
+import { PieceInput } from './inputs/PieceInput';
 import { QuantityRow } from './inputs/QuantityRow';
 import { ReferenceMenu } from './inputs/ReferenceMenu';
 import { SwitchInput } from './inputs/SwitchInput';
@@ -118,8 +118,8 @@ export function OptionRow({
       return <MemberRows {...set} reading={reading} Rows={OptionRows} />;
     case 'members':
       return <MembersRows {...set} reading={reading} Rows={OptionRows} />;
-    case 'block':
-      return <OptionLine option={option} control={<BlockInput {...given} reading={reading} />} />;
+    case 'piece':
+      return <OptionLine option={option} control={<PieceInput {...given} reading={reading} />} />;
     case 'kept':
       return <OptionLine option={option} control={<KeptValue {...given} />} />;
   }
@@ -127,7 +127,7 @@ export function OptionRow({
 
 // Options of an object, a row each, those of the keys given or all of its schema
 export function OptionRows({ node, keys, value, onChange, path }: RowsProps) {
-  const properties = propertiesOf(resolve(node, useOptionsScope().defs));
+  const properties = propertiesOf(resolveRef(node, useOptionsScope().defs));
   return (keys ?? Object.keys(properties).filter((key) => key !== 'type'))
     .filter((key) => key in properties)
     .map((key) => (

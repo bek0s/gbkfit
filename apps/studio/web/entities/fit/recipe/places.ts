@@ -1,16 +1,16 @@
 import type { Options } from '@/shared/lib/options';
-import type { Place } from '@/shared/lib/problems';
+import type { ProblemPlace } from '@/shared/lib/problems';
 import { datasetOf } from './datasets';
-import { IN_PLACE, itemLabel, itemsOf, type Section } from './items';
+import { IN_PLACE, itemLabel, itemsOf, type RecipeSection } from './items';
 
-const KINDS: [Section, string][] = [
+const KINDS: [RecipeSection, string][] = [
   ['galaxies', 'galaxy'],
   ['lenses', 'lens'],
   ['observations', 'observation'],
 ];
 
 // What the items of a fit and its datasets are called, by their paths
-export function placesOf(setup: Options): Place[] {
+export function placesOf(setup: Options): ProblemPlace[] {
   const items = KINDS.flatMap(([section, kind]) =>
     itemsOf(setup, section).map((item, i) => ({
       path: [section, i],

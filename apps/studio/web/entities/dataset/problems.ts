@@ -7,10 +7,10 @@
 import type { DataArray } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
 import { imagesOf, kept } from './arrays';
-import { isEmpty, type Item, type Role } from './item';
-import { KINDS, type Kind, type Slot } from './kinds';
+import { isEmpty, type DatasetItem, type Role } from './item';
+import { KINDS, type DatasetKind, type ItemSlot } from './kinds';
 import { errorsMadeFrom } from './preparation';
-import { hasEdits, rangeOf, typedIn } from './prepEdits';
+import { hasEdits, typedRangeOf, typedIn } from './prepEdits';
 import {
   arrayToChoose,
   errorKindOf,
@@ -20,10 +20,10 @@ import {
   type Arrays,
   type DraftArrays,
 } from './resolved';
-import { numberOf } from './typed';
+import { typedNumber } from './typed';
 
 // What the user is still to give is an error; what the library finds keeps its severity
-export function problemsOf(resolved: DraftArrays): Problem[] {
+export function draftProblems(resolved: DraftArrays): Problem[] {
   const ofHeaders = Object.entries(headerProblems(resolved)).flatMap(([key, problems]) =>
     problems.map(({ severity, path, message }): Problem => ({
       severity,
@@ -43,7 +43,7 @@ export function problemsOf(resolved: DraftArrays): Problem[] {
 // item has its data
 export function isWhole(resolved: DraftArrays): boolean {
   const { slots, draft, arrays } = resolved;
-  const hasData = ({ key }: Slot) => {
+  const hasData = ({ key }: ItemSlot) => {
     const { data } = draft.items[key].files;
     return data !== undefined && !planeToChoose(data, arrays[key]?.found.data);
   };
@@ -68,7 +68,7 @@ export function libraryProblems(draft: DraftArrays, found: readonly Problem[]): 
 
 // The path in the page of an option of a dataset: of a cube or a flux map, under the key of
 // its only item, but for the footprint, which is of the dataset
-function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
+function pagePath(kind: DatasetKind, path: Problem['path']): Problem['path'] {
   return kind === 'moments' || path.length === 0 || path[0] === 'footprint'
     ? path
     : [KINDS[kind].first[0], ...path];
@@ -93,7 +93,7 @@ function itemsProblems({ kind, slots, draft, arrays }: DraftArrays): Problem[] {
   );
 }
 
-function itemProblems(item: Item, arrays: Arrays): Pick<Problem, 'path' | 'message'>[] {
+function itemProblems(item: DatasetItem, arrays: Arrays): Pick<Problem, 'path' | 'message'>[] {
   const { data } = item.files;
   if (data === undefined) return [{ path: ['data'], message: 'missing' }];
   if (arrays.errors.data) {
@@ -119,7 +119,12 @@ function itemProblems(item: Item, arrays: Arrays): Pick<Problem, 'path' | 'messa
 }
 
 // What is still to be given of the file of the errors or the mask of an item
-function companionProblem(item: Item, arrays: Arrays, role: Exclude<Role, 'data'>, name: string) {
+function companionProblem(
+  item: DatasetItem,
+  arrays: Arrays,
+  role: Exclude<Role, 'data'>,
+  name: string,
+) {
   const file = item.files[role];
   const found = arrays.found[role];
   if (arrays.errors[role])
@@ -160,7 +165,7 @@ function editProblems(resolved: DraftArrays): Problem[] {
   const data = firstData(resolved);
   if (!data) return [];
   const keys = slots.map(({ key }) => key);
-  const wrong = typedIn(edits, keys).find((text) => Number.isNaN(numberOf(text)));
+  const wrong = typedIn(edits, keys).find((text) => Number.isNaN(typedNumber(text)));
   if (wrong !== undefined) return [error(['prepare'], `'${wrong}' not a number`)];
   const [nx, ny, nchannels] = kept(data);
   const axes = [
@@ -169,7 +174,7 @@ function editProblems(resolved: DraftArrays): Problem[] {
     ...(kind === 'cube' ? [{ name: 'channels', typed: edits.channels, size: nchannels }] : []),
   ];
   for (const { name, typed, size } of axes) {
-    const [first, last] = rangeOf(typed, size) ?? [0, size - 1];
+    const [first, last] = typedRangeOf(typed, size) ?? [0, size - 1];
     if (!(0 <= first && first <= last && last < size))
       return [error(['prepare'], `${name} ${first}–${last} outside 0–${size - 1}`)];
   }

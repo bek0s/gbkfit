@@ -1,11 +1,11 @@
 // The observations of the project at a glance, the screen of the section
-// before any of its blocks is opened: a tab for each kind of block of the
+// before any of its pieces is opened: a tab for each kind of piece of the
 // section (its observations, and the PSFs, LSFs and noise they can share
-// by name), each with how many there are, and a table of the blocks of the
-// tab shown (see BlockRow), which the page remembers. An observation has
+// by name), each with how many there are, and a table of the pieces of the
+// tab shown (see PieceRow), which the page remembers. An observation has
 // its kind, its pixels and channels (its own: the data a setup pairs it
 // with have theirs), and its PSF, LSF and noise in a few words, each with a
-// link to its block if it is shared; a shared part has its kind and its
+// link to its piece if it is shared; a shared part has its kind and its
 // size (the FWHM of a PSF or an LSF as the server draws it, the level of a
 // noise). A sign after a name says the worst of its problems, as the
 // library finds them (of an observation, alone), all of them on hover. A
@@ -16,25 +16,25 @@ import { titleOf, type Defs } from '@/entities/library/schema';
 import { noiseOf } from '@/entities/observation/noiseText';
 import { useNoiseDescription, useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
-import type { BlockFolder } from '@/entities/project/blockKinds';
+import type { ScreenFolder } from '@/entities/project/pieceKinds';
 import { overviewOf } from '@/entities/location/navigation';
-import { go, usePlace, useProjectPath } from '@/entities/location/place';
+import { go, usePageLocation, useProjectPath } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
 import {
-  BlockLink,
-  BlockRow,
-  BlockTable,
+  PieceLink,
+  PieceRow,
+  PieceTable,
   NoValue,
-  problemsOf,
+  rowProblems,
   TimeCell,
   timeOf,
   useReportRow,
   useRowDescribed,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
+} from '@/features/pieces/PieceTable';
 import { FROM_DATA } from '@/features/options/option';
 import type { LsfDescription, PsfDescription } from '@/shared/api/contract';
 import { isObject, objectAt, pairOf, type Options } from '@/shared/lib/options';
@@ -59,7 +59,7 @@ const TABS: { key: Folder; title: string; tip?: string }[] = [
   { key: 'noise', title: 'Noise', tip: 'Added to mock data' },
 ];
 
-const OBSERVATION_COLUMNS: Column[] = [
+const OBSERVATION_COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Observation', by: 'name' },
   { key: 'kind', title: 'Kind', by: 'kind' },
   { key: 'pixels', title: 'Pixels', by: 'the number of pixels', numeric: true },
@@ -72,13 +72,13 @@ const OBSERVATION_COLUMNS: Column[] = [
 
 // The columns of the shared parts of each kind: their size is the FWHM of
 // a PSF or an LSF, the level of a noise
-const PART_COLUMNS: Record<Exclude<Folder, 'observations'>, Column[]> = {
+const PART_COLUMNS: Record<Exclude<Folder, 'observations'>, TableColumn[]> = {
   psfs: partColumns('PSF', { title: 'Size', by: 'the FWHM of the PSF', isDescribed: true }),
   lsfs: partColumns('LSF', { title: 'Width', by: 'the FWHM of the LSF', isDescribed: true }),
   noise: partColumns('Noise', { title: 'Level', by: 'the level of the noise' }),
 };
 
-function partColumns(title: string, size: Omit<Column, 'key'>): Column[] {
+function partColumns(title: string, size: Omit<TableColumn, 'key'>): TableColumn[] {
   return [
     { key: 'name', title, by: 'name' },
     { key: 'kind', title: 'Kind', by: 'kind' },
@@ -89,7 +89,7 @@ function partColumns(title: string, size: Omit<Column, 'key'>): Column[] {
 
 export function ObservationsOverview() {
   const project = useProjectPath();
-  const { screen } = usePlace();
+  const { screen } = usePageLocation();
   const info = useProject(project).data;
   const pieces = info?.names ?? {};
   const defs = useDefs();
@@ -114,7 +114,7 @@ export function ObservationsOverview() {
         />
       </ViewBar>
       {folder === 'observations' ? (
-        <BlockTable
+        <PieceTable
           id="observations"
           columns={OBSERVATION_COLUMNS}
           names={names}
@@ -129,10 +129,10 @@ export function ObservationsOverview() {
               {...row}
             />
           )}
-        </BlockTable>
+        </PieceTable>
       ) : (
         // (one table of each kind: its order and its rows its own)
-        <BlockTable
+        <PieceTable
           key={folder}
           id={folder}
           columns={PART_COLUMNS[folder]}
@@ -143,7 +143,7 @@ export function ObservationsOverview() {
             const Row = PART_ROWS[folder];
             return <Row project={project} defs={defs} modified={modifiedOf(row.name)} {...row} />;
           }}
-        </BlockTable>
+        </PieceTable>
       )}
     </ScreenFrame>
   );
@@ -163,7 +163,7 @@ function ObservationRow({
   onValues,
 }: {
   project: string;
-  // The blocks of the project, by folder
+  // The pieces of the project, by folder
   pieces: Record<string, string[]>;
   defs: Defs | undefined;
   // When its file last changed (ISO 8601; null: not known)
@@ -172,7 +172,7 @@ function ObservationRow({
   const piece = usePiece(project, 'observations', name);
   const options = piece.data?.content;
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
-  // (the block of the project that a part names; null: none, or given in
+  // (the piece of the project that a part names; null: none, or given in
   // place)
   const named = (folder: string, value: unknown) =>
     typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
@@ -214,7 +214,7 @@ function ObservationRow({
     named('lsfs', instrument.lsf) !== null,
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
-  const problems = problemsOf(piece, described);
+  const problems = rowProblems(piece, described);
   // (a size that it has not: that of the data of a fit, or none)
   const unsized = (key: string) =>
     described.data?.from_data.includes(key) ? <Faint>{FROM_DATA}</Faint> : none;
@@ -236,7 +236,7 @@ function ObservationRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="observations"
@@ -268,12 +268,12 @@ function ObservationRow({
         text={noiseText ?? none}
       />
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }
 
 // A PSF, LSF or noise of an observation: what it is in a few words, and,
-// if it is shared, a link to its block
+// if it is shared, a link to its piece
 // (of one it names that the project does not have, the name alone)
 function PartCell({
   folder,
@@ -282,7 +282,7 @@ function PartCell({
   text,
   tip,
 }: {
-  folder: BlockFolder;
+  folder: ScreenFolder;
   value: unknown;
   exists: boolean;
   text: ReactNode;
@@ -292,7 +292,7 @@ function PartCell({
     <td title={tip ?? undefined}>
       <span className={styles.part}>
         {(typeof value !== 'string' || exists) && text}
-        {typeof value === 'string' && <BlockLink folder={folder} name={value} exists={exists} />}
+        {typeof value === 'string' && <PieceLink folder={folder} name={value} exists={exists} />}
       </span>
     </td>
   );
@@ -300,7 +300,7 @@ function PartCell({
 
 // A PSF or an LSF of an observation in a few words, its kind and its size
 // (e.g. 'Gaussian 3.53″'), of its options (of the project, if it has the
-// block it names, or in place); '…' while they are read, none if it has
+// piece it names, or in place); '…' while they are read, none if it has
 // none or they cannot be
 function partText(
   value: unknown,
@@ -420,18 +420,18 @@ function PartRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder={folder}
       name={name}
       focus={focus}
-      problems={problemsOf(piece, described)}
+      problems={rowProblems(piece, described)}
     >
       <td>{kindTitle ?? none}</td>
       <NumberCell title={size.error ?? undefined}>{size.text ?? none}</NumberCell>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }
 

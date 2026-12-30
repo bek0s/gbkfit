@@ -11,21 +11,21 @@
 // run of it on the server.
 import { useMemo, useState } from 'react';
 import { useSharedChanges } from '@/entities/fit/changedSince';
-import { inPlace } from '@/entities/fit/groups';
+import { modelsInPlace } from '@/entities/fit/groups';
 import { withFitterOf, withValuesOf } from '@/entities/fit/recipe/ofRun';
 import { deviceRefusal } from '@/entities/library/devices';
 import { useDevices } from '@/entities/library/queries';
-import { showRun, usePlace, useProjectPath } from '@/entities/location/place';
+import { showRun, usePageLocation, useProjectPath } from '@/entities/location/pageLocation';
 import { useFitRun } from '@/entities/run/fitRun';
 import { runFileName } from '@/entities/run/names';
 import { useRunsOf, useStartRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';
 import { valuesTable } from '@/entities/run/tables';
 import { freeValues } from '@/entities/run/values';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { useMake } from '@/features/blocks/NewBlock';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useFitterOptions } from '@/features/options/fitterOptions';
+import { useMake } from '@/features/pieces/NewPiece';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
 import type { AnyRun } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
@@ -46,8 +46,8 @@ const NO_RUNS: AnyRun[] = [];
 
 export function FitScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  const { screen } = usePlace();
-  const number = (screen.kind === 'block' ? screen.run : undefined) ?? null;
+  const { screen } = usePageLocation();
+  const number = (screen.kind === 'piece' ? screen.run : undefined) ?? null;
   const known = useRunsOf(project, name);
   const entries = known ?? NO_RUNS;
   const current = entries.find((entry) => entry.number === number) ?? null;
@@ -59,7 +59,7 @@ export function FitScreen({ name }: { name: string }) {
   const { draft, params } = setup;
   const { options } = draft;
   const deletable = current !== null && !isGoing(current) ? current : null;
-  const head = useBlockHead(project, 'setups', name, {
+  const head = usePieceHead(project, 'setups', name, {
     draft,
     more: deletable
       ? [{ label: `Delete run ${deletable.number}…`, onClick: () => setDeleting(deletable) }]
@@ -107,7 +107,7 @@ export function FitScreen({ name }: { name: string }) {
     : [];
   const ran: RunShown | null = run && {
     run,
-    galaxies: run.recipe ? inPlace(run.recipe, 'galaxies') : [],
+    galaxies: run.recipe ? modelsInPlace(run.recipe, 'galaxies') : [],
     free,
     name: runFileName(run.entry),
     texts: [

@@ -2,11 +2,9 @@
 // is drawn on it.
 import type { PsfDrawing } from '@/entities/response/queries';
 import { contourPath } from '@/shared/lib/contour';
-import type { Region } from '@/shared/map/pixels';
+import type { Pixel, Region } from '@/shared/map/pixels';
 import { ticks } from '@/shared/plot/ticks';
-import { SCALES, scaled, type Scale } from './scale';
-
-export type Pixel = [x: number, y: number];
+import { SCALES, scaled, type ResponseScale } from './scale';
 
 export interface PsfMap {
   // ny rows of nx, from the bottom: as drawn, and on the scale
@@ -24,7 +22,7 @@ export interface PsfMap {
 
 export function psfMapOf(
   { values, shape, pixel_scale: step }: Pick<PsfDrawing, 'values' | 'shape' | 'pixel_scale'>,
-  scale: Scale,
+  scale: ResponseScale,
 ): PsfMap {
   const [ny, nx] = shape;
   const flat = Array.from(values);
@@ -72,7 +70,7 @@ function regionOf(
 
 // The offset of a pixel from the centre along an axis in words, arcsec, to a
 // digit below the size of the pixels
-export function offsetText(pixel: number, centre: number, step: number): string {
+export function pixelOffsetText(pixel: number, centre: number, step: number): string {
   const offset = (pixel - centre) * step;
   const sign = offset > 0 ? '+' : offset < 0 ? '−' : '';
   const decimals = Math.max(0, 1 - Math.floor(Math.log10(Math.abs(step)) + 1e-9));

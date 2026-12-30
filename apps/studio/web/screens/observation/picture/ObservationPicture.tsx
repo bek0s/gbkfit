@@ -28,24 +28,24 @@ import { ColourBar } from '@/shared/map/ColourBar';
 import type { Pixel } from '@/shared/map/pixels';
 import { useStretch } from '@/shared/map/stretch';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { FigureTitle, type PictureNote } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { FieldTool, ToolBar } from '@/shared/ui/view/ToolBar';
 import { ViewTabs } from '@/shared/ui/view/ViewTabs';
-import { AboutGalaxy, AboutSeen, type Pair, type PictureNote } from './About';
-import { GalaxySection } from './GalaxySection';
+import { AboutGalaxy, AboutSeen, type FitPair } from './About';
+import { GalaxyPicker } from './GalaxyPicker';
 import { NoPicture, NothingToDraw } from './NoPicture';
 import styles from './ObservationPicture.module.css';
+import { ObservedSpectrum, type LsfShown } from './ObservedSpectrum';
 import { outlineOfRegion, outlinesOf } from './outlines';
-import { QUANTITIES, type Quantity } from './quantities';
-import { lightRange, mapRange, rangeOfBoth, type Range, type SkyMap } from './skyMap';
+import { QUANTITIES, type SeenQuantity } from './quantities';
+import { lightRange, mapRange, rangeOfBoth, type ColourRange, type SkyMap } from './skyMap';
 import { SkyPlane } from './SkyPlane';
 import { SlitPlane } from './SlitPlane';
-import { SpectrumFigure, type LsfShown } from './SpectrumFigure';
 import { useGalaxyMap } from './useGalaxyMap';
-import { widthOf, type Offset } from './useGalaxyShown';
+import { fieldWidthOf, type Offset } from './useGalaxyShown';
 import type { DrawnObservation } from './useObservationPicture';
-import { nameOf, type ObservedGalaxy } from './useObservedGalaxy';
+import { evaluatedName, type ObservedGalaxy } from './useObservedGalaxy';
 import { useObservedMap } from './useObservedMap';
 import { useObservedSpectra } from './useObservedSpectra';
 import type { Sampled } from './useSampled';
@@ -72,7 +72,7 @@ export function ObservationPicture({
   kindTitle: string;
   // Of one that takes its sampling from the data of a fit: the dataset it is drawn
   // on, and the fit that pairs them; or why it has none
-  pair: Pair | null;
+  pair: FitPair | null;
   unsampled: string | null;
   hasPsf: boolean;
   // As the server draws them; null: not drawn, e.g. hidden
@@ -88,10 +88,10 @@ export function ObservationPicture({
   // An image, of light alone
   const isImage = drawnKind?.measures === 'brightness';
   const { field, slit, inRegions } = sampled;
-  const fieldWidth = widthOf(field);
+  const fieldWidth = fieldWidthOf(field);
 
-  const [chosen, setChosen] = useState<Quantity>('velocity');
-  const quantity: Quantity = isImage ? 'intensity' : chosen;
+  const [chosen, setChosen] = useState<SeenQuantity>('velocity');
+  const quantity: SeenQuantity = isImage ? 'intensity' : chosen;
   const [line, setLine] = useState<string | null>(null);
   const [showPsf, setShowPsf] = useState(true);
   const [showPixels, setShowPixels] = useState(true);
@@ -300,14 +300,14 @@ export function ObservationPicture({
           )}
           {sharedRange === null && <MapBar map={galaxy.map} range={galaxyRange} />}
           {hasSpectra && (
-            <SpectrumFigure
+            <ObservedSpectrum
               spectrum={spectrum}
               unit={cube?.unit ?? spectra?.unit ?? ''}
               lsf={lsf}
               isStale={isStale}
             />
           )}
-          <GalaxySection
+          <GalaxyPicker
             project={project}
             shown={shown}
             galaxies={galaxies}
@@ -330,7 +330,7 @@ function homeOf(
   last: ObservedGalaxy['last'],
 ): Offset | null {
   if (picked === null) return field && [field.centre[0], field.centre[1]];
-  if (!last || nameOf(last) !== picked) return null;
+  if (!last || evaluatedName(last) !== picked) return null;
   const centre = last.placement?.centre;
   if (!centre) return null;
   const [dx, dy] = last.shift;
@@ -350,7 +350,7 @@ const MapBar = ({
   isWide = false,
 }: {
   map: SkyMap | undefined;
-  range: Range | null;
+  range: ColourRange | null;
   isWide?: boolean;
 }) => (
   <div className={styles.bar} data-wide={isWide || undefined}>

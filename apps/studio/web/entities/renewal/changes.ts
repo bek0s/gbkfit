@@ -2,7 +2,7 @@
 import type { PieceRef, Project } from '@/shared/api/contract';
 
 export interface ProjectChanges {
-  // Its blocks made or written since, and those gone (deleted, or renamed)
+  // Its pieces made or written since, and those gone (deleted, or renamed)
   written: PieceRef[];
   gone: PieceRef[];
 }

@@ -28,7 +28,7 @@ export interface Room {
 
 // A picture: of the data, of a model (by its index: also of a part alone),
 // or of its residuals
-export interface Slot {
+export interface PictureSlot {
   kind: 'data' | 'model' | 'residual';
   model: number;
 }
@@ -36,7 +36,7 @@ export interface Slot {
 // The place of a picture in the grid (its row and its column, from 1, and
 // how many columns it spans); each row of pictures has a row of colour bars
 // after it
-export interface Cell {
+export interface GridCell {
   row: number;
   column: number;
   span: number;
@@ -45,35 +45,40 @@ export interface Cell {
 export interface Arrangement {
   columns: number;
   // Of each slot, in their order
-  places: Cell[];
+  places: GridCell[];
   // Of the colour bar of the data and the models, and of that of the
   // residuals (null: without any)
-  bar: Cell;
-  residualBar: Cell | null;
+  bar: GridCell;
+  residualBar: GridCell | null;
   // Where a spectrum goes, and whether it is in a row of its own
-  spectrum: Cell;
+  spectrum: GridCell;
   alone: boolean;
 }
 
 // How pictures are laid out in their room, with the side of each (px)
 export interface Layout extends Arrangement {
-  slots: Slot[];
+  slots: PictureSlot[];
   side: number;
 }
 
-export function layoutIn(room: Room, slots: Slot[], several: boolean, rolls = false): Layout {
+export function layoutIn(
+  room: Room,
+  slots: PictureSlot[],
+  several: boolean,
+  rolls = false,
+): Layout {
   const { side, wide } = sideOf(room, slots, several, rolls);
   return { slots, side, ...arranged(slots, several, wide) };
 }
 
 // Where the pictures go (several: of several models, each of its own run);
 // wide: a row for all of one model
-export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrangement {
+export function arranged(slots: PictureSlot[], several: boolean, wide: boolean): Arrangement {
   const residuals = slots.filter(({ kind }) => kind === 'residual').length;
   const others = slots.length - residuals;
   if (several) {
     const columns = wide ? others : 2;
-    const places = slots.map(({ kind, model }): Cell => {
+    const places = slots.map(({ kind, model }): GridCell => {
       if (kind === 'data') return { row: 1, column: 1, span: 1 };
       const column = wide ? model + 2 : kind === 'model' ? 1 : 2;
       return { row: wide ? (kind === 'model' ? 1 : 3) : 2 * model + 3, column, span: 1 };
@@ -100,12 +105,16 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
   }
   // Two to a row: the bar of the data and the models under the last of
   // these, beside that of the residuals if they share its row
-  const place = (i: number): Cell => ({
+  const place = (i: number): GridCell => ({
     row: 2 * Math.floor(i / 2) + 1,
     column: (i % 2) + 1,
     span: 1,
   });
-  const under = ({ row, column }: Cell, span: number): Cell => ({ row: row + 1, column, span });
+  const under = ({ row, column }: GridCell, span: number): GridCell => ({
+    row: row + 1,
+    column,
+    span,
+  });
   const shared = residuals > 0 && others % 2 === 1;
   const alone = slots.length % 2 === 0;
   return {
@@ -128,7 +137,7 @@ export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrang
 // smaller than they are in the other views.
 export function sideOf(
   { width, height }: Room,
-  slots: Slot[],
+  slots: PictureSlot[],
   several: boolean,
   rolls = false,
 ): { side: number; wide: boolean } {

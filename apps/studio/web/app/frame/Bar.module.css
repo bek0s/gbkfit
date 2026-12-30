@@ -79,7 +79,7 @@
     color: var(--muted);
   }
 
-  /* What a block of the menu of a section is, in a word, quiet, and coloured
+  /* What a piece of the menu of a section is, in a word, quiet, and coloured
      only by how a run went. It is whole, and the name is cut, if need be. */
   .detail {
     flex: none;

@@ -1,7 +1,7 @@
 import { lineList, lineName } from '@/entities/galaxy/components';
 import type { PartInfo } from '@/entities/galaxy/parts';
 import { isObject, type Options, type Path } from '@/shared/lib/options';
-import { OnOffRow } from './Setting';
+import { OnOffRow } from './PartSetting';
 import { Traits } from './Traits';
 
 // The self-absorption of a component of lines (see the library's LineOpacity): on or

@@ -4,24 +4,24 @@
 // time, and the bar at the foot (what the server does, and what is under
 // the pointer). A screen that fails leaves the rest as it is.
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { blockNow } from '@/entities/location/memory';
+import { pieceNow } from '@/entities/location/memory';
 import { memoryNow } from '@/entities/location/memoryStore';
 import { overviewOf, type Screen } from '@/entities/location/navigation';
 import {
-  blockMoved,
+  pieceMoved,
   followProjects,
   go,
-  usePlace,
+  usePageLocation,
   useProjectPath,
-} from '@/entities/location/place';
-import { BLOCK_KINDS, type Block } from '@/entities/project/blockKinds';
+} from '@/entities/location/pageLocation';
+import { PIECE_KINDS, type PieceId } from '@/entities/project/pieceKinds';
 import { useProject, useProjects } from '@/entities/project/queries';
-import { NewBlockDialog } from '@/features/blocks/NewBlock';
 import { DraftQuestions } from '@/features/drafts/DraftQuestions';
+import { NewPieceDialog } from '@/features/pieces/NewPiece';
 import { Welcome } from '@/screens/home/Welcome';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { PlacesProvider } from '@/shared/ui/slots';
+import { SlotsProvider } from '@/shared/ui/slots';
 import { ErrorBoundary } from '@/shared/ui/state/ErrorBoundary';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import styles from './App.module.css';
@@ -31,11 +31,11 @@ import { Notices } from './frame/Notices';
 import { Rail } from './frame/Rail';
 import { SettingsDialog, useTabMark } from './frame/Settings';
 import { StatusBar } from './frame/StatusBar';
-import { BLOCK_SCREENS, NewDatasetScreen, SECTION_SCREENS } from './screens';
+import { PIECE_SCREENS, NewDatasetScreen, SECTION_SCREENS } from './screens';
 import { useStream } from './stream';
 
 export function App() {
-  const { project, screen, visit } = usePlace();
+  const { project, screen, visit } = usePageLocation();
   const projects = useProjects().data;
   const connection = useStream();
   const [settings, setSettings] = useState(false);
@@ -45,7 +45,7 @@ export function App() {
     if (projects) followProjects(projects);
   }, [projects, project]);
   return (
-    <PlacesProvider>
+    <SlotsProvider>
       <div className={styles.app}>
         <Bar />
         <Notices connection={connection} />
@@ -67,18 +67,18 @@ export function App() {
         <StatusBar connection={connection} />
         {project !== null && (
           <>
-            <NewBlockDialog project={project} />
+            <NewPieceDialog project={project} />
             <DraftQuestions project={project} />
           </>
         )}
         <GoTo onSettings={openSettings} />
         {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       </div>
-    </PlacesProvider>
+    </SlotsProvider>
   );
 }
 
-// The screen shown (made anew at each visit, see location/place)
+// The screen shown (made anew at each visit, see location/pageLocation)
 function ScreenView({ screen }: { screen: Screen }) {
   const info = useProject(useProjectPath());
   // (nothing until the project is read: a screen would say that it has
@@ -91,35 +91,35 @@ function ScreenView({ screen }: { screen: Screen }) {
       const Overview = SECTION_SCREENS[screen.key];
       return <Overview />;
     }
-    case 'block':
-      return <BlockView folder={screen.folder} name={screen.name} />;
+    case 'piece':
+      return <PieceView folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
       return <NewDatasetScreen />;
   }
 }
 
-// The screen of a block, or that the project has none of its name (e.g.
+// The screen of a piece, or that the project has none of its name (e.g.
 // from the address of one since deleted)
-function BlockView({ folder, name }: Block) {
+function PieceView({ folder, name }: PieceId) {
   const names = useProject(useProjectPath()).data?.names[folder];
-  // (found once, its screen stays, also while the block is renamed on it)
+  // (found once, its screen stays, also while the piece is renamed on it)
   const found = useRef(false);
   if (names?.includes(name)) found.current = true;
   if (names !== undefined && !found.current)
-    return <MissingBlock folder={folder} name={name} names={names} />;
-  const Screen = BLOCK_SCREENS[folder];
+    return <MissingPiece folder={folder} name={name} names={names} />;
+  const Screen = PIECE_SCREENS[folder];
   return <Screen name={name} />;
 }
 
-// A block that the project does not have: one renamed since opens by its
+// A piece that the project does not have: one renamed since opens by its
 // name now, one made since (elsewhere) once the project is read again
-function MissingBlock({ folder, name, names }: Block & { names: string[] }) {
-  const { one, many } = BLOCK_KINDS[folder];
+function MissingPiece({ folder, name, names }: PieceId & { names: string[] }) {
+  const { one, many } = PIECE_KINDS[folder];
   const project = useProjectPath();
   const { refetch } = useProject(project);
-  const now = blockNow(memoryNow(), project, { folder, name }, names);
+  const now = pieceNow(memoryNow(), project, { folder, name }, names);
   useEffect(() => {
-    if (now !== null) blockMoved(project, { folder, name }, now);
+    if (now !== null) pieceMoved(project, { folder, name }, now);
     else void refetch();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each name
   }, [now]);

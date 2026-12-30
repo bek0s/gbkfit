@@ -7,7 +7,7 @@ import { Fragment } from 'react';
 import { kept, keptAxes } from '@/entities/dataset/arrays';
 import { slotName } from '@/entities/dataset/kinds';
 import { isReading, NO_ARRAYS, type Resolved } from '@/entities/dataset/resolved';
-import { restOf, spectrumOf } from '@/entities/dataset/spectralAxis';
+import { restOf, spectralQuantityOf } from '@/entities/dataset/spectralAxis';
 import type { DataArray } from '@/shared/api/contract';
 import { grouped, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
@@ -40,7 +40,7 @@ export function DataProperties({
   if (array === undefined) return <Note>{isReading(resolved) ? 'Reading…' : '–'}</Note>;
   const leftOut = array.axes.filter((_, i) => array.shape[i] === 1);
   const [nx, ny, nz] = kept(array);
-  const rest = kind === 'cube' && spectrumOf(array) ? restOf(draft.spectral) : null;
+  const rest = kind === 'cube' && spectralQuantityOf(array) ? restOf(draft.spectral) : null;
   const { pixel_scale: scale, velocities } = array;
   const channels = [
     keptAxes(array).at(2)?.ctype || 'no type',

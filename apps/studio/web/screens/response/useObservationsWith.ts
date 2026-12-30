@@ -1,5 +1,5 @@
-import type { PieceFolder } from '@/entities/project/projectIndex';
 import { useProject, useReferences } from '@/entities/project/queries';
+import type { PieceFolder } from '@/shared/api/contract';
 
 // The observations of the project, those that name a response apart from the
 // others

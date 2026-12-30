@@ -26,7 +26,7 @@ import type {
   EvaluationRequest,
   ViewsRequest,
 } from '@/shared/api/contract';
-import { viewOf, type RequestOf, type View, type ViewName, type ViewRequest } from './views';
+import { viewOf, type RequestOf, type ViewData, type ViewName, type ViewRequest } from './views';
 
 export type Subject = EvaluationRequest['of'];
 type Source = ViewsRequest['of'];
@@ -137,7 +137,7 @@ export const viewQuery = <Name extends ViewName>(viewed: Viewed | null, view: Re
     queryFn:
       viewed === null
         ? skipToken
-        : async ({ client, signal }): Promise<View<Name>> => {
+        : async ({ client, signal }): Promise<ViewData<Name>> => {
             const { of, revision } = viewed;
             const { header, arrays } = await call('post', '/views', {
               body: { of, views: [view] },
@@ -168,8 +168,8 @@ export const useView = <Name extends ViewName>(viewed: Viewed | null, view: Requ
 export function useViews<Name extends ViewName>(
   asked: { viewed: Viewed; view: RequestOf<Name> }[],
   of: string,
-): { views: (View<Name> | undefined)[]; error: Error | null } {
-  const last = useRef<{ of: string; views: (View<Name> | undefined)[] } | null>(null);
+): { views: (ViewData<Name> | undefined)[]; error: Error | null } {
+  const last = useRef<{ of: string; views: (ViewData<Name> | undefined)[] } | null>(null);
   const results = useQueries({
     queries: asked.map(({ viewed, view }) => ({
       ...viewQuery<Name>(viewed, view),

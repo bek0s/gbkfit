@@ -26,14 +26,14 @@ const PRESENTATION = [
   'opacity',
 ];
 
-export interface Figure {
+export interface DrawnFigure {
   svg: SVGSVGElement;
   width: number;
   height: number;
 }
 
 // The figure of a view, on white and with a margin. The figure is as large as what is drawn in it.
-export function drawn(view: HTMLElement, fonts: PageFonts): Figure {
+export function drawn(view: HTMLElement, fonts: PageFonts): DrawnFigure {
   const origin = view.getBoundingClientRect();
   const parts: SVGElement[] = [];
   const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };

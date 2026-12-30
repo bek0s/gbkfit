@@ -14,7 +14,7 @@ import {
   catalogueRests,
   LINE_UNITS,
   restOf,
-  spectrumOf,
+  spectralQuantityOf,
   type AxisChoice,
   type Spectral,
 } from '@/entities/dataset/spectralAxis';
@@ -60,7 +60,7 @@ export function SpectralFields({
   const { draft, arrays } = resolved;
   const { spectral } = draft;
   const data = arrays.cube?.found.data;
-  const spectrum = spectrumOf(data);
+  const spectrum = spectralQuantityOf(data);
   const kinds = useAxisChoices('kind');
   const conventions = useAxisChoices('convention');
   // (the unit of the line: one of those of the axis, or the one given)

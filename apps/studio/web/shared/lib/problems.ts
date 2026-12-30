@@ -31,7 +31,10 @@ export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolea
 // The path of the field that shows a problem; null if no field does. The field whose path matches
 // the longest beginning of the problem's path is chosen. A field can also catch the problems of
 // another path, and then that path counts for the field too.
-export function homeOf(path: Path, homes: readonly Pick<Place, 'path' | 'catches'>[]): Path | null {
+export function homeOf(
+  path: Path,
+  homes: readonly Pick<ProblemPlace, 'path' | 'catches'>[],
+): Path | null {
   let best: Path | null = null;
   let length = -1;
   for (const home of homes)
@@ -46,7 +49,7 @@ export function homeOf(path: Path, homes: readonly Pick<Place, 'path' | 'catches
 // A place on a screen that can show problems, e.g. a field, or a galaxy of a fit. `label` is the
 // name of the place in the list of all problems. `catches` is a path whose problems show here if
 // they have no place of their own.
-export interface Place {
+export interface ProblemPlace {
   path: Path;
   label: string;
   catches?: Path;

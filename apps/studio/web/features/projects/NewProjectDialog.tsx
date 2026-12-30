@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { openProject } from '@/entities/location/place';
+import { openProject } from '@/entities/location/pageLocation';
 import { useCreateProject } from '@/entities/project/queries';
 import { TextField } from '@/shared/ui/field/TextField';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 
 // A new project: its folder in the workspace, made with the folders of its
-// blocks; it opens once made
+// pieces; it opens once made
 export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateProject();
   const [path, setPath] = useState('');

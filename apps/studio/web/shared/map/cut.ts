@@ -3,16 +3,16 @@ import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import type { Pixel } from './pixels';
 
 // The two ends of a cut
-export type Line = [from: Pixel, to: Pixel];
+export type CutLine = [from: Pixel, to: Pixel];
 
-export function middleOf([[x0, y0], [x1, y1]]: Line): Pixel {
+export function middleOf([[x0, y0], [x1, y1]]: CutLine): Pixel {
   return [(x0 + x1) / 2, (y0 + y1) / 2];
 }
 
 // The position angle of a cut on the sky, from its first end to its last (degrees from north to
 // east, 0 to 360). Without a frame the angle is the one in the pixels, from +y towards -x. The
 // server uses the angle in the pixels when it cuts a cube.
-export function angleOf([[x0, y0], [x1, y1]]: Line, frame: SkyFrame | null): number {
+export function angleOf([[x0, y0], [x1, y1]]: CutLine, frame: SkyFrame | null): number {
   const [sx, sy] = frame?.step ?? [1, 1];
   const angle = (Math.atan2(-(x1 - x0) * sx, (y1 - y0) * sy) * 180) / Math.PI + (frame?.rota ?? 0);
   return ((angle % 360) + 360) % 360;
@@ -27,7 +27,7 @@ function cutAt(
   centre: Pixel,
   pa: number,
   half: number,
-): Line {
+): CutLine {
   const [dx, dy] = directionOf(pa, frame);
   const pixels = half / skyAlong([dx, dy], frame);
   // The distance from the centre to the edge of the map, along one axis
@@ -52,7 +52,7 @@ export function cutThrough(
   pixel: Pixel | null,
   pa: number | null,
   fraction: number,
-): Line {
+): CutLine {
   const middle: Pixel = [(nx - 1) / 2, (ny - 1) / 2];
   const centre =
     pixel && pixel[0] >= 0 && pixel[1] >= 0 && pixel[0] <= nx - 1 && pixel[1] <= ny - 1
@@ -70,7 +70,12 @@ export function cutThrough(
 }
 
 // A cut that is turned about its middle to another position angle and keeps its length on the sky
-export function turned(shape: number[], frame: SkyFrame | null, line: Line, pa: number): Line {
+export function turned(
+  shape: number[],
+  frame: SkyFrame | null,
+  line: CutLine,
+  pa: number,
+): CutLine {
   const [[x0, y0], [x1, y1]] = line;
   return cutAt(shape, frame, middleOf(line), pa, skyAlong([x1 - x0, y1 - y0], frame) / 2);
 }
@@ -79,7 +84,7 @@ export function turned(shape: number[], frame: SkyFrame | null, line: Line, pa: 
 // pixel from the middle of the cut, in pixels. Pixels outside the map are left out.
 export function alongCut(
   [nx, ny]: number[],
-  [[x0, y0], [x1, y1]]: Line,
+  [[x0, y0], [x1, y1]]: CutLine,
 ): { t: number; x: number; y: number }[] {
   const length = Math.hypot(x1 - x0, y1 - y0);
   const steps = Math.max(1, Math.round(length));

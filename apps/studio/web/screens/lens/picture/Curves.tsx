@@ -1,6 +1,6 @@
 import { pathThrough } from '@/shared/plot/path';
 import styles from './Curves.module.css';
-import type { Place } from './Plane';
+import type { PlaneScale } from './Plane';
 
 // The critical curves or the caustics of a lens, each a line of positions, on a plane
 export const Curves = ({
@@ -11,7 +11,7 @@ export const Curves = ({
   lines: number[][][];
   // A token
   colour: string;
-  place: Place;
+  place: PlaneScale;
 }) => (
   <path
     className={styles.curve}

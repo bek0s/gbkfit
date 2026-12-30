@@ -2,7 +2,7 @@
 // peak, or the logarithm of it, which shows its wings. The library makes a
 // response sum to 1, to keep the light it spreads, which tells little of its
 // shape; a fraction of the peak reads at a glance, 0.5 at its FWHM.
-export type Scale = 'linear' | 'log';
+export type ResponseScale = 'linear' | 'log';
 
 // The lowest of the logarithms, where a value below it, or of 0, is too, e.g. one
 // beyond the extent that the response is drawn out to
@@ -22,7 +22,7 @@ interface ScaleKind {
   faintest: number;
 }
 
-export const SCALES: Record<Scale, ScaleKind> = {
+export const SCALES: Record<ResponseScale, ScaleKind> = {
   linear: {
     label: 'Linear',
     values: 'fraction of the peak',
@@ -41,14 +41,14 @@ export const SCALES: Record<Scale, ScaleKind> = {
   },
 };
 
-export function scaled(values: number[], peak: number, scale: Scale): number[] {
+export function scaled(values: number[], peak: number, scale: ResponseScale): number[] {
   if (!(peak > 0)) return values;
   if (scale === 'linear') return values.map((v) => v / peak);
   return values.map((v) => (v > 0 ? Math.max(FLOOR, Math.log10(v / peak)) : FLOOR));
 }
 
 // A value in words
-export function fractionText(value: number, peak: number, scale: Scale): string {
+export function fractionText(value: number, peak: number, scale: ResponseScale): string {
   const fraction = peak > 0 ? value / peak : 0;
   if (scale === 'linear') return `${fraction.toFixed(4)} of the peak`;
   return fraction > 10 ** FLOOR

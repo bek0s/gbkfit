@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { arranged, layoutIn, sideOf, spectrumHeight, type Slot } from './layout';
+import { arranged, layoutIn, sideOf, spectrumHeight, type PictureSlot } from './layout';
 
-const ONE: Slot[] = [
+const ONE: PictureSlot[] = [
   { kind: 'data', model: 0 },
   { kind: 'model', model: 0 },
   { kind: 'residual', model: 0 },
 ];
-const PART: Slot[] = [ONE[0], { kind: 'model', model: 1 }, ONE[1], ONE[2]];
-const TWO: Slot[] = [
+const PART: PictureSlot[] = [ONE[0], { kind: 'model', model: 1 }, ONE[1], ONE[2]];
+const TWO: PictureSlot[] = [
   ONE[0],
   ONE[1],
   { kind: 'model', model: 1 },
@@ -81,9 +81,9 @@ describe('the size of the maps', () => {
   });
 
   it('is not small for several models, which then do not all fit in the room', () => {
-    const slots: Slot[] = [
+    const slots: PictureSlot[] = [
       ONE[0],
-      ...[0, 1, 2].flatMap((model): Slot[] => [
+      ...[0, 1, 2].flatMap((model): PictureSlot[] => [
         { kind: 'model', model },
         { kind: 'residual', model },
       ]),

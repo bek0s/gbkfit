@@ -2,8 +2,8 @@
 // which dust of an extinction law dims the light in it. Each image of the
 // project gives its own (in what its observation traces); a component
 // that emits in some bands only names them, from those of the images.
-import { propertiesOf, resolve, type Schema } from '@/entities/library/schema';
-import { useProjectPath } from '@/entities/location/place';
+import { propertiesOf, resolveRef, type Schema } from '@/entities/library/schema';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { isObject } from '@/shared/lib/options';
@@ -55,7 +55,7 @@ export function BandRows({
   const ctx = useOptionsScope();
   const known = useProjectBands(useProjectPath());
   const form = ((node.anyOf ?? []) as Schema[])
-    .map((n) => resolve(n, ctx.defs))
+    .map((n) => resolveRef(n, ctx.defs))
     .find((n) => n.properties);
   const band = isObject(value) ? value : null;
   const name = band ? String(band.name ?? '') : typeof value === 'string' ? value : '';

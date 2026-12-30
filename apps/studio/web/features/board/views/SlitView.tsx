@@ -6,7 +6,7 @@ import { useSlitSpectra } from '../reads';
 import { modeOf } from '../residuals';
 import { captionOf } from '../slots';
 import type { ViewProps } from '../state';
-import { CutBlocks } from './CutBlocks';
+import { CutGroups } from './CutGroups';
 
 export function SlitView(props: ViewProps) {
   const { models, several, state, onState } = props;
@@ -28,7 +28,7 @@ export function SlitView(props: ViewProps) {
         caption={captionOf(models, several, state.contours ? { hasErrors } : null)}
       >
         {(room) => (
-          <CutBlocks
+          <CutGroups
             {...props}
             items={items}
             cuts={[{ key: 'slit', title: 'Along the slit', step }]}

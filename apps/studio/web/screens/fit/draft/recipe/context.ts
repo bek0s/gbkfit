@@ -13,8 +13,8 @@ export interface RecipeScope {
   isFixed: boolean;
   // The library's schema; undefined: not read yet
   defs: Defs | undefined;
-  // The blocks of the project, by their folder
-  blocks: Record<string, string[]>;
+  // The pieces of the project, by their folder
+  pieces: Record<string, string[]>;
   // The pieces that have values saved
   valued: Set<string>;
   params: SetupParam[];

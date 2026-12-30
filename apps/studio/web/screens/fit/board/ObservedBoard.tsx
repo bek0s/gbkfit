@@ -5,7 +5,7 @@ import { useDefs } from '@/entities/library/queries';
 import { titled } from '@/entities/library/schema';
 import { errorText } from '@/entities/parameter/errorText';
 import { Board, type OwnView } from '@/features/board/Board';
-import { kindOfType, type BoardModel } from '@/features/board/models';
+import { boardKindOfType, type BoardModel } from '@/features/board/models';
 import type { RunModel, SetupModel } from '@/shared/api/contract';
 import type { LiveQueryResult } from '@/shared/api/live';
 import { significant } from '@/shared/lib/format';
@@ -108,7 +108,7 @@ export function ObservedBoard({
   return (
     <Board
       label="The pictures"
-      kind={kindOfType(observations[index]?.type)}
+      kind={boardKindOfType(observations[index]?.type)}
       models={models}
       state={look.board}
       onState={look.onBoard}

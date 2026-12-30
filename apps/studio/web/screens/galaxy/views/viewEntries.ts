@@ -1,5 +1,5 @@
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { entryOf, extraContent, titleOf, type Content } from './content';
+import { entryOf, extraContent, viewTitleOf, type Content } from './content';
 import type { ViewsScope } from './context';
 
 // Why a flat galaxy is not drawn edge-on
@@ -16,7 +16,7 @@ export function viewEntries(
   const entry = (content: Content, description: string, disabled = false): MenuEntry => {
     const isCurrent = current !== null && entryOf(content) === entryOf(current);
     return {
-      label: titleOf(content),
+      label: viewTitleOf(content),
       description,
       current: isCurrent,
       disabled,

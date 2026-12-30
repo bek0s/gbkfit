@@ -15,7 +15,7 @@ export function AddButton({
   );
 }
 
-// What adds a piece to a block: a menu of what can be added
+// What adds a part to a section: a menu of what can be added
 export function AddMenu({
   label,
   entries,

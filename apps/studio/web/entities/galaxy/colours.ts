@@ -1,12 +1,12 @@
 // The colours of the parts of a galaxy, wherever they are drawn: on its
 // screen, and the curves of a fit of it.
-import { pieceColour } from '@/shared/design/palette';
+import { partColour } from '@/shared/design/palette';
 import { asList, type Options } from '@/shared/lib/options';
 import { componentName, componentsOf } from './components';
 
 // A component of a galaxy, or a part of its mass: its name and its colour
 // (a token)
-export interface Part {
+export interface ColouredPart {
   name: string;
   colour: string;
 }
@@ -29,20 +29,20 @@ function followedOf(item: Options): string | null {
 // each with its colour: a component, that of its place; a part of the
 // mass, that of the component it follows, else the colours after those of
 // the components, in turn
-export function partsOf(galaxy: Options): { components: Part[]; mass: Part[] } {
+export function partsOf(galaxy: Options): { components: ColouredPart[]; mass: ColouredPart[] } {
   const components = componentsOf(galaxy).map((component, i) => ({
     name: componentName(component, i),
-    colour: pieceColour(i),
+    colour: partColour(i),
   }));
   let next = components.length;
   const mass = asList(galaxy.mass).map((item) => ({
     name: String(item.name ?? ''),
-    colour: components.find(({ name }) => name === followedOf(item))?.colour ?? pieceColour(next++),
+    colour: components.find(({ name }) => name === followedOf(item))?.colour ?? partColour(next++),
   }));
   return { components, mass };
 }
 
 // The colours of parts, by their names
-export function coloursOf(parts: Part[]): Map<string, string> {
+export function coloursOf(parts: ColouredPart[]): Map<string, string> {
   return new Map(parts.map(({ name, colour }) => [name, colour]));
 }

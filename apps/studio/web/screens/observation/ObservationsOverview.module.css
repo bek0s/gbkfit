@@ -1,5 +1,5 @@
 @layer screens {
-  /* What a part is, then the link to its block */
+  /* What a part is, then the link to its piece */
   .part {
     display: inline-flex;
     align-items: center;

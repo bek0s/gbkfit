@@ -50,7 +50,7 @@ export function useDataFile(file: string | null, reading = AS_IT_SAYS) {
 
 // What is known of a file: its description (undefined: not read yet), or why
 // there is none, and whether that is of the reading asked for
-export interface Described {
+export interface DescribedFile {
   file?: DataFile;
   error?: string;
   current: boolean;
@@ -62,7 +62,7 @@ export interface Described {
 // of what was given before).
 export function useDataFiles(
   files: { file: string; reading?: Reading }[],
-): (file: string, reading?: Reading) => Described {
+): (file: string, reading?: Reading) => DescribedFile {
   const keyOf = (file: string, reading: Reading) => JSON.stringify([file, given(reading)]);
   const unique = new Map(
     files.map(({ file, reading = AS_IT_SAYS }) => [keyOf(file, reading), { file, reading }]),

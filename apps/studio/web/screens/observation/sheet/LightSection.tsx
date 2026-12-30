@@ -7,7 +7,7 @@ import { Row, RowGroup } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { MatchingRows } from './MatchingRows';
-import { PartPick, PartRows, type PartKind } from './Part';
+import { PartPick, PartRows, type PartKind } from './SharedPart';
 import { TracerRows } from './TracerRows';
 
 const NOISE: PartKind = {

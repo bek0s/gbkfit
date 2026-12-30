@@ -6,19 +6,19 @@
 // its corners, and the values left out blank.
 import { useMemo, useRef, type ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
-import { ROLES, type Item } from '@/entities/dataset/item';
+import { ROLES, type DatasetItem } from '@/entities/dataset/item';
 import { KINDS, slotName } from '@/entities/dataset/kinds';
 import {
   cropRegion,
   hasEdits,
   keptValues,
-  rangeOf,
-  type Edits,
+  typedRangeOf,
+  type PrepEdits,
 } from '@/entities/dataset/prepEdits';
 import {
   NO_ARRAYS,
   planeToChoose,
-  sourceOf,
+  arraySourceOf,
   type Arrays,
   type Resolved,
 } from '@/entities/dataset/resolved';
@@ -55,7 +55,7 @@ export function DatasetViewer({
   // them (null: it has an error, or is being read; of its files, then)
   dataset: DatasetSource | null;
   // The edits to show over the data (none: the data as they are)
-  edits: Edits | null;
+  edits: PrepEdits | null;
   // Sets their crop on the map (none: it is not set here)
   onCrop?: (crop: Region) => void;
   selection: Selection;
@@ -101,7 +101,7 @@ export function DatasetViewer({
   if (kind === 'cube') {
     const key = shown[0].key;
     const crop = edits && cropRegion(edits, shape);
-    const channels = edits && rangeOf(edits.channels, shape[2]);
+    const channels = edits && typedRangeOf(edits.channels, shape[2]);
     return (
       <CubeViewer
         key={`${draft.items[key].files.data!.file}:${arrays[key].found.data!.index}`}
@@ -152,7 +152,7 @@ export function DatasetViewer({
 
 // The arrays of an item to look at: its data, and its errors and mask of
 // files (once described), read so (null: as their headers say)
-function layersOf(item: Item, arrays: Arrays, reading: Reading | null): Layer[] {
+function layersOf(item: DatasetItem, arrays: Arrays, reading: Reading | null): Layer[] {
   return ROLES.flatMap(({ role, title }) => {
     const chosen = item.files[role];
     const array = arrays.found[role];
@@ -162,7 +162,7 @@ function layersOf(item: Item, arrays: Arrays, reading: Reading | null): Layer[] 
         key: role,
         title,
         unit: array.unit,
-        viewed: ofData(sourceOf(item, arrays, role, reading)),
+        viewed: ofData(arraySourceOf(item, arrays, role, reading)),
         item: null,
         kind: 'data',
       },
@@ -177,10 +177,12 @@ function layersOf(item: Item, arrays: Arrays, reading: Reading | null): Layer[] 
 function useLeftOut(
   { kind, draft, arrays }: Resolved,
   keys: string[],
-  edits: Edits | null,
+  edits: PrepEdits | null,
 ): Uint8Array | null {
   const maps =
-    kind === 'cube' ? [] : keys.map((key) => sourceOf(draft.items[key], arrays[key], 'data', null));
+    kind === 'cube'
+      ? []
+      : keys.map((key) => arraySourceOf(draft.items[key], arrays[key], 'data', null));
   const values = useSame(useMapsOfFiles(maps));
   return useMemo(() => {
     if (

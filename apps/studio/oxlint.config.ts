@@ -32,7 +32,7 @@ const FOLDERS = {
     'options',
     'projects',
     'drafts',
-    'blocks',
+    'pieces',
     'fits',
     'board',
   ],

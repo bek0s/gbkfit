@@ -24,7 +24,7 @@ const asGiven = (list: unknown[]) => (list.length < 2 ? list[0] : list);
 // The lines: by default one at the velocity of the spectral axis, whatever it is;
 // else lines of the catalogue, or of the configuration, which are kept as they are.
 // The density gives the flux of the first, and a ratio to it that of each other.
-export function Lines({ value, onChange }: EmissionProps) {
+export function EmissionLines({ value, onChange }: EmissionProps) {
   const catalogue = (useLines().data ?? []).map(({ name, rest }) => ({
     name,
     rest: `${significant(rest.value, 7)} ${unitText(rest.unit)}`,

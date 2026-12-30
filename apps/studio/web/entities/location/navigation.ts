@@ -1,24 +1,24 @@
 // The screens of the stage, and their addresses, of the project they are
 // of and of the screen (#project/<project>/ and then home,
-// block/<folder>/<name>, new-dataset or section/<key>; of a fit
+// piece/<folder>/<name>, new-dataset or section/<key>; of a fit
 // that shows a run, .../run/<number>), so that the browser's back,
 // forward, reload and bookmarks keep both.
-import { isBlockFolder, type BlockFolder } from '@/entities/project/blockKinds';
+import { hasScreen, type ScreenFolder } from '@/entities/project/pieceKinds';
 import { foldersOf, isSection, SECTION_OF, type SectionKey } from './sections';
 
 export type Screen =
   | { kind: 'home' }
-  // The overview of a section: of all the blocks of a folder of it (none:
+  // The overview of a section: of all the pieces of a folder of it (none:
   // of its first)
-  | { kind: 'section'; key: SectionKey; folder?: BlockFolder }
-  // A block; of a fit, with the run it shows, by its number (none: the
+  | { kind: 'section'; key: SectionKey; folder?: ScreenFolder }
+  // A piece; of a fit, with the run it shows, by its number (none: the
   // next one)
-  | { kind: 'block'; folder: BlockFolder; name: string; run?: number }
+  | { kind: 'piece'; folder: ScreenFolder; name: string; run?: number }
   // A dataset being added
   | { kind: 'new-dataset' };
 
-// The overview that lists the blocks of a folder
-export function overviewOf(folder: BlockFolder): Screen {
+// The overview that lists the pieces of a folder
+export function overviewOf(folder: ScreenFolder): Screen {
   const key = SECTION_OF[folder];
   return foldersOf(key)[0] === folder ? { kind: 'section', key } : { kind: 'section', key, folder };
 }
@@ -30,7 +30,7 @@ export function sectionOf(screen: Screen): SectionKey {
       return 'home';
     case 'section':
       return screen.key;
-    case 'block':
+    case 'piece':
       return SECTION_OF[screen.folder];
     case 'new-dataset':
       return 'data';
@@ -43,8 +43,8 @@ export function address(project: string | null, screen: Screen): string {
 }
 
 function screenAddress(screen: Screen): string {
-  if (screen.kind === 'block')
-    return `block/${screen.folder}/${encodeURIComponent(screen.name)}${screen.run === undefined ? '' : `/run/${screen.run}`}`;
+  if (screen.kind === 'piece')
+    return `piece/${screen.folder}/${encodeURIComponent(screen.name)}${screen.run === undefined ? '' : `/run/${screen.run}`}`;
   if (screen.kind === 'section')
     return `section/${screen.key}${screen.folder === undefined ? '' : `/${screen.folder}`}`;
   return screen.kind;
@@ -62,14 +62,14 @@ export function parseAddress(hash: string): { project: string | null; screen: Sc
 function parseScreen([kind, ...rest]: string[]): Screen {
   const [key, name, , run] = rest;
   if (kind === 'new-dataset') return { kind };
-  if (kind === 'block' && isBlockFolder(key)) {
+  if (kind === 'piece' && hasScreen(key)) {
     if (rest.length === 2) return { kind, folder: key, name: decodeURIComponent(name) };
     if (rest.length === 4 && rest[2] === 'run' && /^\d+$/.test(run))
       return { kind, folder: key, name: decodeURIComponent(name), run: Number(run) };
   }
   if (kind === 'section' && isSection(key)) {
     if (rest.length === 1) return { kind, key };
-    if (rest.length === 2 && isBlockFolder(name) && SECTION_OF[name] === key)
+    if (rest.length === 2 && hasScreen(name) && SECTION_OF[name] === key)
       return { kind, key, folder: name };
   }
   return { kind: 'home' };
@@ -78,6 +78,6 @@ function parseScreen([kind, ...rest]: string[]): Screen {
 // Whether two screens are one, whatever the run they show
 export function sameScreen(a: Screen, b: Screen): boolean {
   const whole = (screen: Screen) =>
-    screenAddress(screen.kind === 'block' ? { ...screen, run: undefined } : screen);
+    screenAddress(screen.kind === 'piece' ? { ...screen, run: undefined } : screen);
   return whole(a) === whole(b);
 }

@@ -1,5 +1,5 @@
 // Files that the browser saves on the user's computer.
-import { csvText, type Cell } from './csv';
+import { csvText, type CsvCell } from './csv';
 
 // Save a file that the page has made
 export function save(blob: Blob, name: string): void {
@@ -28,6 +28,6 @@ export function fileNameOf(...names: (string | null | undefined | false)[]): str
     .replace(/[^\w.-]+/g, '_');
 }
 
-export function saveCsv(rows: Cell[][], name: string): void {
+export function saveCsv(rows: CsvCell[][], name: string): void {
   save(new Blob([csvText(rows)], { type: 'text/csv' }), `${fileNameOf(name)}.csv`);
 }

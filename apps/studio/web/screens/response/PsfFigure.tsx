@@ -4,7 +4,7 @@ import { useLastAnswer } from '@/shared/lib/useLast';
 import { PictureBody } from '@/shared/ui/view/Picture';
 import { FigureName, Undrawn } from './FigureName';
 import { PsfPlot } from './PsfPlot';
-import type { Scale } from './scale';
+import type { ResponseScale } from './scale';
 
 // A PSF drawn by the server; while it cannot be, the last drawing of it, dimmed
 export function PsfFigure({
@@ -13,7 +13,7 @@ export function PsfFigure({
   problem,
 }: {
   asked: PsfRequest | null;
-  scale: Scale;
+  scale: ResponseScale;
   // What is wrong with what it is drawn on
   problem: string | null;
 }) {

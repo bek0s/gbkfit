@@ -1,6 +1,6 @@
 import { ChoiceBox } from '@/shared/ui/field/Select';
-import { Line } from './Lines';
-import { nameOf, type FitRowProps } from './row';
+import { OpenedLine } from './OpenedLines';
+import { paramTitle, type FitRowProps } from './row';
 
 const NONE = 'None: its own value';
 
@@ -9,16 +9,16 @@ const NONE = 'None: its own value';
 export function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
   const tie = setting.kind === 'tied' ? setting.expression.trim() : null;
   const choices = ties.flatMap(({ title, params }) =>
-    params.map((other) => ({ name: other.name, label: `${nameOf(other)}, ${title}` })),
+    params.map((other) => ({ name: other.name, label: `${paramTitle(other)}, ${title}` })),
   );
   const chosen = choices.find(({ name }) => name === tie);
   return (
-    <Line
+    <OpenedLine
       title="Tied to"
       about="It takes the value of another parameter, or of an expression, as the fit changes it"
     >
       <ChoiceBox
-        label={`What ${nameOf(param)} is tied to`}
+        label={`What ${paramTitle(param)} is tied to`}
         text={chosen?.label ?? tie ?? NONE}
         faint={tie === null}
         returnFocus={false}
@@ -37,6 +37,6 @@ export function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
           },
         ]}
       />
-    </Line>
+    </OpenedLine>
   );
 }

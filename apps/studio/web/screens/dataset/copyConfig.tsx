@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { usePieceText } from '@/entities/piece/queries';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 
 export function useCopyConfig(options: Record<string, unknown> | undefined): {
   entries: MenuEntry[];
@@ -27,6 +27,6 @@ export function useCopyConfig(options: Record<string, unknown> | undefined): {
   };
   return {
     entries: options ? [{ label: 'Copy config', onClick: () => void copy(options) }] : [],
-    said: said && <InPlace name="readout">{said}</InPlace>,
+    said: said && <InSlot name="readout">{said}</InSlot>,
   };
 }

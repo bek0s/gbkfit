@@ -5,8 +5,8 @@ import type { Defs } from '@/entities/library/schema';
 export interface OptionsScope {
   // The library's schema
   defs: Defs;
-  // The blocks of the project that options can name, by their folder
-  blocks: Record<string, string[]>;
+  // The pieces of the project that options can name, by their folder
+  pieces: Record<string, string[]>;
   // The names of the parts of the piece that its options can name, by what they
   // name, e.g. the components of a galaxy, which a disk follows
   parts?: Record<string, string[]>;

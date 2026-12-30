@@ -22,7 +22,7 @@ export interface MapKind {
 }
 
 // The range of the colours of the data and the models (null: not known yet)
-export function rangeOf({ key, maps }: MapKind, models: BoardModel[]) {
+export function mapRangeOf({ key, maps }: MapKind, models: BoardModel[]) {
   const base = maps.data ?? maps.models[0]?.model;
   if (!base) return null;
   const { placement } = subjectOf(models).evaluated;

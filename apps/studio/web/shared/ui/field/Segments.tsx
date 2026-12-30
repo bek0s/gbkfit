@@ -1,5 +1,5 @@
 import { SegmentedControl } from '@mantine/core';
-import type { Option } from './Select';
+import type { SelectOption } from './Select';
 import styles from './Segments.module.css';
 
 const CLASSES = {
@@ -21,7 +21,7 @@ export function Segments<T extends string>({
 }: {
   label: string;
   value: T | null;
-  options: readonly (Option<T> & { title?: string })[];
+  options: readonly (SelectOption<T> & { title?: string })[];
   onChange: (value: T) => void;
   // What a click on the one chosen does, e.g. lays a preset out anew
   onRepeat?: (value: T) => void;

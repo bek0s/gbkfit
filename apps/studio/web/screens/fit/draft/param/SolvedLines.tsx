@@ -1,7 +1,7 @@
 import { titleOf } from '@/entities/library/schema';
 import { ChoiceBox } from '@/shared/ui/field/Select';
-import { Line } from './Lines';
-import { nameOf, type FitRowProps } from './row';
+import { OpenedLine } from './OpenedLines';
+import { paramTitle, type FitRowProps } from './row';
 import { priorText } from './words';
 
 // What solved values are, to a fit
@@ -21,14 +21,14 @@ export function SolvedLines({ param, setting, defs, onSolved }: FitRowProps) {
   return (
     <>
       {isSolved && (
-        <Line title="Prior">
+        <OpenedLine title="Prior">
           <span>{prior()}</span>
-        </Line>
+        </OpenedLine>
       )}
       {param.solve && setting.kind !== 'tied' && (
-        <Line title="Solved" about={SOLVED_NOTE}>
+        <OpenedLine title="Solved" about={SOLVED_NOTE}>
           <ChoiceBox
-            label={`Whether ${nameOf(param)} is solved`}
+            label={`Whether ${paramTitle(param)} is solved`}
             text={choice(isSolved)}
             faint={!isSolved}
             entries={[true, false].map((isOn) => ({
@@ -37,7 +37,7 @@ export function SolvedLines({ param, setting, defs, onSolved }: FitRowProps) {
               onClick: () => isSolved !== isOn && onSolved(isOn),
             }))}
           />
-        </Line>
+        </OpenedLine>
       )}
     </>
   );

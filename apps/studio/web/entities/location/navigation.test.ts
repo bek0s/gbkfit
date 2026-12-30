@@ -5,8 +5,8 @@ const SCREENS: Screen[] = [
   { kind: 'home' },
   { kind: 'section', key: 'fit' },
   { kind: 'section', key: 'observations', folder: 'psfs' },
-  { kind: 'block', folder: 'observations', name: 'ngc1313/hi #2' },
-  { kind: 'block', folder: 'setups', name: 'hi/flat', run: 3 },
+  { kind: 'piece', folder: 'observations', name: 'ngc1313/hi #2' },
+  { kind: 'piece', folder: 'setups', name: 'hi/flat', run: 3 },
   { kind: 'new-dataset' },
 ];
 
@@ -18,9 +18,9 @@ test('every screen of a project has an address that leads back to both', () => {
 });
 
 test('an address without a project is of its screen alone', () => {
-  expect(parseAddress('#block/galaxies/ngc1313%2Fdisk')).toEqual({
+  expect(parseAddress('#piece/galaxies/ngc1313%2Fdisk')).toEqual({
     project: null,
-    screen: { kind: 'block', folder: 'galaxies', name: 'ngc1313/disk' },
+    screen: { kind: 'piece', folder: 'galaxies', name: 'ngc1313/disk' },
   });
 });
 
@@ -29,10 +29,10 @@ test('an address that is not of a screen is of the home', () => {
     '',
     '#',
     '#runs',
-    '#block/galaxies',
-    '#block/setups/disk/run/last',
-    '#block/params/disk',
-    '#block/toString/disk',
+    '#piece/galaxies',
+    '#piece/setups/disk/run/last',
+    '#piece/params/disk',
+    '#piece/toString/disk',
     '#section/fit/psfs',
     '#draft/observation-form',
   ]) {
@@ -42,7 +42,7 @@ test('an address that is not of a screen is of the home', () => {
 });
 
 test('the screen of a fit is the same whatever the run it shows', () => {
-  const fit: Screen = { kind: 'block', folder: 'setups', name: 'disk' };
+  const fit: Screen = { kind: 'piece', folder: 'setups', name: 'disk' };
   expect(sameScreen(fit, { ...fit, run: 2 })).toBe(true);
   expect(sameScreen(fit, { ...fit, name: 'other' })).toBe(false);
 });

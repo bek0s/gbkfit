@@ -10,12 +10,13 @@ import {
   sourceEntries,
 } from '@/features/data-files/FileEditor';
 import type { DataArray } from '@/shared/api/contract';
+import type { Path } from '@/shared/lib/options';
 import { InputBox } from '@/shared/ui/field/Box';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
-import { FileRow, type Path, type Sources } from './FileRow';
+import type { ItemRowProps } from './DatasetItemRows';
+import { FileRow, type Sources } from './FileRow';
 import { dataOf, readFileOf, type OtherMap, type ReadFile } from './itemData';
-import type { ItemRowProps } from './ItemRows';
 import { ReadSummary } from './ReadSummary';
 
 // The data of an item

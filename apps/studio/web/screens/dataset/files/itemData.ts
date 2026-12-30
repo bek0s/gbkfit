@@ -1,4 +1,4 @@
-import type { FileArray, Item, Role } from '@/entities/dataset/item';
+import type { FileArray, DatasetItem, Role } from '@/entities/dataset/item';
 import { NO_ARRAYS, type Arrays } from '@/entities/dataset/resolved';
 import type { DataArray } from '@/shared/api/contract';
 
@@ -10,7 +10,7 @@ export interface ReadFile {
   found: DataArray | undefined;
 }
 
-export const readFileOf = (role: Role, item: Item, { inFile, found }: Arrays): ReadFile => ({
+export const readFileOf = (role: Role, item: DatasetItem, { inFile, found }: Arrays): ReadFile => ({
   chosen: item.files[role],
   inFile: inFile[role],
   found: found[role],
@@ -27,7 +27,10 @@ export interface ItemData {
   plane: number | undefined;
 }
 
-export function dataOf(item: Item | undefined, { inFile, found }: Arrays = NO_ARRAYS): ItemData {
+export function dataOf(
+  item: DatasetItem | undefined,
+  { inFile, found }: Arrays = NO_ARRAYS,
+): ItemData {
   return {
     file: item?.files.data?.file,
     arrays: inFile.data ?? [],

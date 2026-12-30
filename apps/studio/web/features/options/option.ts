@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { optionAbout, optionTitle, type Schema } from '@/entities/library/schema';
 import type { Options, Path } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
-import { isRequired, type Kind, type Reading } from './reading';
+import { isRequired, type Reading, type ReadingKind } from './reading';
 
 export interface Option {
   // Its key in the configuration (an item of a list: its number), its title, and
@@ -28,7 +28,7 @@ export interface Option {
 }
 
 // What the part of a row that sets a value of a reading takes
-export interface InputProps<K extends Kind> {
+export interface InputProps<K extends ReadingKind> {
   option: Option;
   reading: Extract<Reading, { kind: K }>;
   value: unknown;
@@ -55,7 +55,7 @@ export const FROM_DATA = 'From the data';
 
 // The kinds whose box says that the data give it, as wide as its column; of the
 // others, the line under the title does
-const SAID_IN_BOX: Kind[] = ['choice', 'switch', 'number', 'axes', 'numbers', 'quantity'];
+const SAID_IN_BOX: ReadingKind[] = ['choice', 'switch', 'number', 'axes', 'numbers', 'quantity'];
 
 export function optionOf({
   name,

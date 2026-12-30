@@ -1,16 +1,9 @@
 import type { Placement } from '@/shared/api/contract';
 import { readable } from '@/shared/lib/format';
-import { BeforeError, Remark } from '@/shared/ui/view/FigureTitle';
-
-// Why the picture is not of the observation as it is
-export interface PictureNote {
-  text: string;
-  // Whether it is a mistake, not e.g. a drawing under way
-  isBad: boolean;
-}
+import { BeforeError, type PictureNote, Remark } from '@/shared/ui/view/FigureTitle';
 
 // A fit that pairs an observation with a dataset
-export interface Pair {
+export interface FitPair {
   setup: string;
   dataset: string;
 }
@@ -29,7 +22,7 @@ export function AboutSeen({
   // In words
   size: string;
   // Of an observation on the data of a fit
-  pair: Pair | null;
+  pair: FitPair | null;
 }) {
   if (note?.isBad && hasDrawing) return <BeforeError why={note.text} />;
   if (note)

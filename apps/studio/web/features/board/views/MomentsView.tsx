@@ -1,4 +1,4 @@
-// The moments of the cubes of an observation, for the eye only: a block of maps
+// The moments of the cubes of an observation, for the eye only: a group of maps
 // of each.
 import { useState } from 'react';
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
@@ -8,7 +8,7 @@ import { BoardBody } from '../BoardBody';
 import { useMomentMaps } from '../reads';
 import { captionOf } from '../slots';
 import type { ViewProps } from '../state';
-import { MapBlock, type MapHover } from './MapBlock';
+import { MapGroup, type MapHover } from './MapGroup';
 
 export function MomentsView(props: ViewProps) {
   const { models, several, marks, onMarks, field } = props;
@@ -26,7 +26,7 @@ export function MomentsView(props: ViewProps) {
       <BoardBody rolls failed={failed} caption={captionOf(models, several)}>
         {(room) =>
           kinds.map((kind, i) => (
-            <MapBlock
+            <MapGroup
               key={kind.key}
               {...props}
               kind={kind}

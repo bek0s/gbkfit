@@ -2,8 +2,8 @@
 // does (see ScreenHead).
 import { useRef } from 'react';
 import { isSame } from '@/shared/lib/same';
-import type { Draft } from './useDraft';
-import { useSaveBlock } from './useSaveBlock';
+import type { PieceDraft } from './useDraft';
+import { useSavePiece } from './useSavePiece';
 
 export interface Saving {
   dirty: boolean;
@@ -29,9 +29,12 @@ export interface Completion<T> {
   lackingOf: (value: T) => number;
 }
 
-export function useSaving<T>(draft: Draft<T>, completion: Completion<T> | null = null): Saving {
-  const { project, block, piece, value, isEdited, undo, redo, revert, canUndo, canRedo } = draft;
-  const saving = useSaveBlock(project, block, piece, !draft.isAsSaved);
+export function useSaving<T>(
+  draft: PieceDraft<T>,
+  completion: Completion<T> | null = null,
+): Saving {
+  const { project, id, piece, value, isEdited, undo, redo, revert, canUndo, canRedo } = draft;
+  const saving = useSavePiece(project, id, piece, !draft.isAsSaved);
   const lacking =
     completion !== null && value !== undefined && !isEdited ? completion.lackingOf(value) : 0;
   const shown = useRef(value);

@@ -8,7 +8,7 @@ import { savedText } from './saved';
 // The width of a menu that says what its choices are (px)
 const DESCRIBED = 300;
 
-export interface Option<T> {
+export interface SelectOption<T> {
   value: T;
   label: string;
   // What it is, under its label
@@ -34,7 +34,7 @@ export function Select<T extends string | number | boolean | null>({
   label: string;
   // None given: undefined or null
   value: unknown;
-  options: readonly (Option<T> | { section: string })[];
+  options: readonly (SelectOption<T> | { section: string })[];
   onChange: (value: T) => void;
   // What it says while none is chosen, unless none is a choice
   placeholder?: string;
@@ -47,7 +47,7 @@ export function Select<T extends string | number | boolean | null>({
   disabled?: boolean;
 }) {
   const chosen = options.find(
-    (option): option is Option<T> => 'value' in option && option.value === (value ?? null),
+    (option): option is SelectOption<T> => 'value' in option && option.value === (value ?? null),
   );
   const isNone = value === undefined || value === null;
   return (

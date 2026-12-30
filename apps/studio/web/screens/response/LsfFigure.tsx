@@ -9,7 +9,7 @@ import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { PictureBody } from '@/shared/ui/view/Picture';
 import { FigureName, Undrawn } from './FigureName';
 import styles from './LsfFigure.module.css';
-import { SCALES, scaled, type Scale } from './scale';
+import { SCALES, scaled, type ResponseScale } from './scale';
 
 // How an LSF is drawn
 export interface LsfDrawing {
@@ -34,7 +34,7 @@ export function LsfFigure({
   problem,
 }: {
   drawing: LsfDrawing;
-  scale: Scale;
+  scale: ResponseScale;
   // What is wrong with what it is drawn on
   problem: string | null;
 }) {
@@ -63,7 +63,7 @@ export function LsfFigure({
 
 // Its FWHM is marked where the server measured one: one narrower than a channel
 // has none
-function LsfPlot({ lsf, scale }: { lsf: LsfView; scale: Scale }) {
+function LsfPlot({ lsf, scale }: { lsf: LsfView; scale: ResponseScale }) {
   const { channel_width: step, fwhm } = lsf;
   const unit = unitText(lsf.unit);
   const { limits, half, faintest } = SCALES[scale];

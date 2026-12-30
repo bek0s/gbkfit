@@ -8,7 +8,7 @@ import type { Point } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { nextField } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
-import type { PictureNote } from './picture/LensPicture';
+import type { PictureNote } from '@/shared/ui/view/FigureTitle';
 
 // The points across the field that the lens is worked out at
 const SIZE = 96;

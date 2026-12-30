@@ -4,7 +4,7 @@ import type { PointerEvent } from 'react';
 import { within } from '@/shared/lib/numbers';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { isShortcut } from '@/shared/ui/hooks/keys';
-import type { Line } from './cut';
+import type { CutLine } from './cut';
 import styles from './Handles.module.css';
 import { BoxMark, Marks, OutOf } from './Marks';
 import { sizeOf, useMapPixels, type Pixel, type Region } from './pixels';
@@ -93,7 +93,7 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 // The two ends of a cut. The end that was pressed last can also be moved with the arrow keys.
-export function CutEnds({ line, onChange }: { line: Line; onChange: (line: Line) => void }) {
+export function CutEnds({ line, onChange }: { line: CutLine; onChange: (line: CutLine) => void }) {
   const {
     shape: [ny, nx],
   } = useMapPixels();
@@ -105,7 +105,7 @@ export function CutEnds({ line, onChange }: { line: Line; onChange: (line: Line)
   return line.map(([x, y], k) => {
     const style = styleAt(x + 0.5, y + 0.5);
     const move = (end: Pixel) => {
-      const next: Line = [...line];
+      const next: CutLine = [...line];
       next[k] = end;
       onChange(next);
     };

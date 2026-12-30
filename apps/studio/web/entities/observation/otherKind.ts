@@ -5,7 +5,7 @@ import {
   memberOf,
   membersOf,
   propertiesOf,
-  resolve,
+  resolveRef,
   typeOf,
   type Defs,
   type Schema,
@@ -119,7 +119,7 @@ function keptValue(value: unknown, from: Schema, to: Schema, defs: Defs): unknow
 function shape(node: unknown, defs: Defs, depth = 0): unknown {
   if (Array.isArray(node)) return node.map((item) => shape(item, defs, depth));
   if (!isObject(node) || depth > 12) return node;
-  const resolved = typeof node.$ref === 'string' ? resolve(node, defs) : node;
+  const resolved = typeof node.$ref === 'string' ? resolveRef(node, defs) : node;
   return Object.fromEntries(
     Object.entries(resolved)
       .filter(([key]) => !['title', 'description', 'examples', 'default'].includes(key))

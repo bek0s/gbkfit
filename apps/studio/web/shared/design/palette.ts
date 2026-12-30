@@ -91,10 +91,10 @@ export const THEMES = palette.themes as Theme[];
 // The colours of the parts of a model, in the order in which the parts get them. The first category
 // colour of a theme is close to the accent, which marks what is chosen, so it comes last and is
 // rarely used.
-const PIECE_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
+const PART_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
 
 // The token for the colour of the part with an index
-export const pieceColour = (i: number) => PIECE_COLOURS[i % PIECE_COLOURS.length];
+export const partColour = (i: number) => PART_COLOURS[i % PART_COLOURS.length];
 
 // The number of colours in a ramp of the maps
 export const STEPS = Object.keys(THEMES[0].dark).filter((name) => /^seq\d+$/.test(name)).length;

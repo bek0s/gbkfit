@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Draft } from './draft';
+import type { DatasetDraft } from './draft';
 import { EMPTY_ITEM } from './item';
-import type { Kind } from './kinds';
+import type { DatasetKind } from './kinds';
 import { draftOfPreparation, errorsMadeFrom, preparedOptions, prepRequest } from './preparation';
 import { NO_EDITS } from './prepEdits';
 import type { Resolved } from './resolved';
 import { NO_SPECTRAL } from './spectralAxis';
-import { array, KIND, resolve } from './testDraft';
+import { array, KIND, resolvedDraft } from './testDraft';
 
 describe('a draft prepared and edited again', () => {
   it('gives back the files and the edits of a cube', () => {
@@ -17,7 +17,7 @@ describe('a draft prepared and edited again', () => {
         { ...array(1, 'STAT', [40, 30, 20]), error_kind: 'variance' as const },
       ],
     };
-    const draft: Draft = {
+    const draft: DatasetDraft = {
       items: {
         cube: {
           files: {
@@ -48,7 +48,7 @@ describe('a draft prepared and edited again', () => {
         minify: true,
       },
     };
-    const request = prepRequest(resolve('cube', draft, files));
+    const request = prepRequest(resolvedDraft('cube', draft, files));
     expect(request.options).toMatchObject({
       roi_spat: [2, 31, 0, 30],
       roi_spec: [5, 15],
@@ -58,7 +58,7 @@ describe('a draft prepared and edited again', () => {
     });
     const [data, error] = ['p/data/prep_cube.fits', 'p/data/prep_cube_error.fits'];
     const made = [{ data, error, mask: null, footprint: null }];
-    const dataset = preparedOptions(resolve('cube', draft, files), made, 'p');
+    const dataset = preparedOptions(resolvedDraft('cube', draft, files), made, 'p');
     const again = draftOfPreparation(
       KIND.cube,
       dataset,
@@ -78,7 +78,7 @@ describe('a draft prepared and edited again', () => {
   it('finds each moment map in the lists of prep', () => {
     const map = (name: string) => [array(0, name, [10, 8])];
     const files = { 'data/m0.fits': map('M0'), 'data/m1.fits': map('M1') };
-    const draft: Draft = {
+    const draft: DatasetDraft = {
       items: {
         moment0: { ...EMPTY_ITEM, files: { data: { file: 'data/m0.fits' } } },
         moment1: { ...EMPTY_ITEM, files: { data: { file: 'data/m1.fits' } } },
@@ -86,7 +86,7 @@ describe('a draft prepared and edited again', () => {
       spectral: NO_SPECTRAL,
       edits: { ...NO_EDITS, values: { moment1: { below: '', above: '300', sigma: '' } } },
     };
-    const request = prepRequest(resolve('moments', draft, files));
+    const request = prepRequest(resolvedDraft('moments', draft, files));
     expect(request.options).toMatchObject({
       file_d: ['data/m0.fits', 'data/m1.fits'],
       clip_max: [null, 300],
@@ -98,7 +98,7 @@ describe('a draft prepared and edited again', () => {
       mask: null,
       footprint: null,
     }));
-    const dataset = preparedOptions(resolve('moments', draft, files), made, '.');
+    const dataset = preparedOptions(resolvedDraft('moments', draft, files), made, '.');
     expect(dataset).toEqual({
       type: 'pixel_moments',
       moment0: { data: 'data/prep_m0.fits' },
@@ -120,7 +120,7 @@ describe('the errors that prep makes', () => {
   const of = (
     edits: Partial<typeof NO_EDITS>,
     item: Partial<typeof EMPTY_ITEM> = {},
-    kind: Kind = 'cube',
+    kind: DatasetKind = 'cube',
   ) =>
     errorsMadeFrom({
       kind,

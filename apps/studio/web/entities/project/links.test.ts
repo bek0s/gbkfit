@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { areSeveral, usersOf } from './links';
 
-const block = (path: string) => {
+const piece = (path: string) => {
   const [folder, name] = path.split('/');
   return { folder, name };
 };
-const link = (source: string, target: string) => ({ source: block(source), target: block(target) });
+const link = (source: string, target: string) => ({ source: piece(source), target: piece(target) });
 
 const LINKS = [
   link('observations/cube', 'psfs/beam'),
@@ -18,21 +18,21 @@ const LINKS = [
   link('setups/three', 'observations/map'),
 ];
 
-it('the users of a block are what names it, and what names these', () => {
-  expect(usersOf([block('psfs/beam')], LINKS)).toEqual([
-    block('observations/cube'),
-    block('setups/one'),
-    block('setups/two'),
+it('the users of a piece are what names it, and what names these', () => {
+  expect(usersOf([piece('psfs/beam')], LINKS)).toEqual([
+    piece('observations/cube'),
+    piece('setups/one'),
+    piece('setups/two'),
   ]);
-  expect(usersOf([block('galaxies/disk'), block('params/disk')], LINKS)).toEqual([
-    block('setups/one'),
-    block('setups/two'),
+  expect(usersOf([piece('galaxies/disk'), piece('params/disk')], LINKS)).toEqual([
+    piece('setups/one'),
+    piece('setups/two'),
   ]);
-  expect(usersOf([block('setups/one')], LINKS)).toEqual([]);
+  expect(usersOf([piece('setups/one')], LINKS)).toEqual([]);
 });
 
-it('a block is shared by several of a kind', () => {
-  expect(areSeveral(usersOf([block('psfs/beam')], LINKS))).toBe(true);
-  expect(areSeveral(usersOf([block('psfs/wide')], LINKS))).toBe(false);
+it('a piece is shared by several of a kind', () => {
+  expect(areSeveral(usersOf([piece('psfs/beam')], LINKS))).toBe(true);
+  expect(areSeveral(usersOf([piece('psfs/wide')], LINKS))).toBe(false);
   expect(areSeveral([])).toBe(false);
 });

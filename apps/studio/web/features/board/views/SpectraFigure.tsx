@@ -9,7 +9,7 @@ import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import { isRead, type Compared } from '../compared';
-import { linesOf } from '../lines';
+import { modelLines } from '../lines';
 import { channelTextOf, type BoardModel } from '../models';
 import type { Spectrum } from '../reads';
 import { Readout } from '../Readout';
@@ -58,7 +58,7 @@ export function SpectraFigure({
             unit={axis ? unitText(axis.unit) : 'channel'}
             data={spectra.data ?? null}
             error={spectra.error}
-            lines={linesOf(models, (m) => spectra.models[m].model!)}
+            lines={modelLines(models, (m) => spectra.models[m].model!)}
             channel={channel}
             onPick={onPick}
             onHover={setHover}

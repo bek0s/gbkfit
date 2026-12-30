@@ -1,4 +1,4 @@
-// The options of a galaxy as plain data (as its block holds them): its
+// The options of a galaxy as plain data (as its piece holds them): its
 // components, and their names, lines and rings (read and changed by paths;
 // see Path).
 import { asList, getAt, isObject, type Options, type Path } from '@/shared/lib/options';

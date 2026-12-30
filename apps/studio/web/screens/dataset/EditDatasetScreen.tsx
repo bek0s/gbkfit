@@ -3,11 +3,11 @@ import { useDeleteDataFile } from '@/entities/dataset/files';
 import type { KindInfo } from '@/entities/dataset/kinds';
 import { draftOfDataset, savedAgain } from '@/entities/dataset/options';
 import { preparedFilesOf } from '@/entities/dataset/preparation';
-import { BarTitle } from '@/features/blocks/BarTitle';
-import { HeadMenu } from '@/features/blocks/BlockMenu';
-import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import type { SharedAnswer } from '@/features/drafts/questions';
-import { useSaveBlock } from '@/features/drafts/useSaveBlock';
+import { useSavePiece } from '@/features/drafts/useSavePiece';
+import { BarTitle } from '@/features/pieces/BarTitle';
+import { HeadMenu } from '@/features/pieces/PieceMenu';
+import { SaveButton, ScreenHead, UndoRedo } from '@/features/pieces/ScreenHead';
 import type { Piece, PreparationRecord } from '@/shared/api/contract';
 import { hasError } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
@@ -43,7 +43,7 @@ export function EditDatasetScreen({
   const editor = useEditor(project, info.kind, editing.shown);
   // The draft of what is saved
   const [draft, setDraft] = useState(editing.saved);
-  const saving = useSaveBlock(project, { folder: 'datasets', name }, saved, true);
+  const saving = useSavePiece(project, { folder: 'datasets', name }, saved, true);
   const remove = useDeleteDataFile();
   // Where it is to be saved, which is asked before its files are prepared
   const to = useRef<SharedAnswer>('all');

@@ -7,24 +7,24 @@
 // words of the setups (of:, use:) stay in the file (see entities/fit/recipe).
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { EditedPiece } from '@/features/drafts/useEditedPiece';
 import { OptionsContext } from '@/features/options/context';
 import type { SetupDescription } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { Button } from '@/shared/ui/button/Button';
-import { BootstrapBlock } from './BootstrapBlock';
+import { BootstrapSection } from './BootstrapSection';
 import { RecipeContext } from './context';
-import { DatasetsBlock } from './DatasetsBlock';
-import { FitterBlock } from './FitterBlock';
-import { ItemsBlock } from './ItemsBlock';
-import { LikelihoodBlock } from './LikelihoodBlock';
-import { ObservationsBlock } from './ObservationsBlock';
+import { DatasetsSection } from './DatasetsSection';
+import { FitterSection } from './FitterSection';
+import { LikelihoodSection } from './LikelihoodSection';
+import { ModelsSection } from './ModelsSection';
+import { ObservationsSection } from './ObservationsSection';
 import { Changed, RecipeHead } from './RecipeHead';
 
 export function RecipeTab({
   project,
   setup,
-  draft: { edit, defs, blocks },
+  draft: { edit, defs, pieces },
   params,
   description,
   valued,
@@ -34,7 +34,7 @@ export function RecipeTab({
 }: {
   project: string;
   setup: Options;
-  draft: EditedBlock;
+  draft: EditedPiece;
   params: SetupParam[];
   description: SetupDescription | undefined;
   // The pieces that have values saved
@@ -49,7 +49,7 @@ export function RecipeTab({
 }) {
   const isFixed = shared !== null;
   return (
-    <OptionsContext value={defs ? { defs, blocks } : null}>
+    <OptionsContext value={defs ? { defs, pieces } : null}>
       <RecipeContext
         value={{
           project,
@@ -57,7 +57,7 @@ export function RecipeTab({
           edit,
           isFixed,
           defs,
-          blocks,
+          pieces,
           valued,
           params,
           galaxies,
@@ -72,16 +72,16 @@ export function RecipeTab({
             {shared.changed.length > 0 && <Changed {...shared} />}
           </RecipeHead>
         )}
-        <DatasetsBlock />
-        <ItemsBlock section="galaxies" />
-        <ItemsBlock section="lenses" />
-        <ObservationsBlock />
-        <LikelihoodBlock />
+        <DatasetsSection />
+        <ModelsSection section="galaxies" />
+        <ModelsSection section="lenses" />
+        <ObservationsSection />
+        <LikelihoodSection />
         {shared && <RecipeHead title="Can differ between runs" />}
         {defs && (
           <>
-            <FitterBlock defs={defs} />
-            <BootstrapBlock defs={defs} />
+            <FitterSection defs={defs} />
+            <BootstrapSection defs={defs} />
           </>
         )}
       </RecipeContext>

@@ -1,12 +1,11 @@
-// What the page reads of the blocks of projects (their pieces and setups) and
+// What the page reads of the pieces of projects (their pieces and setups) and
 // changes of them (see also renewal/renew.ts: what a change makes old).
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { hasValues } from '@/entities/project/blockKinds';
-import type { PieceFolder } from '@/entities/project/projectIndex';
+import { hasValues } from '@/entities/project/pieceKinds';
 import { projectChanged } from '@/entities/project/queries';
 import { ANY, call } from '@/shared/api/client';
-import type { Options, Piece, PieceContent, PieceRef } from '@/shared/api/contract';
+import type { Options, Piece, PieceContent, PieceFolder, PieceRef } from '@/shared/api/contract';
 import { listedPieces, type ListedPiece } from './listed';
 
 /** Of a piece of a project, or of all of them. */
@@ -17,13 +16,13 @@ export const pieceKey = (project: string, ...of: [] | [PieceFolder, string | nul
 export const piecesKey = (project: string, ...of: [] | [PieceFolder]) =>
   ['pieces', project, ...of] as const;
 
-// A block of a project by its folder and name (null: none): its options, and
+// A piece of a project by its folder and name (null: none): its options, and
 // of a galaxy or a lens the values of its parameters
 export function usePiece(project: string, folder: PieceFolder, name: string | null) {
   return useQuery(pieceQuery(project, folder, name));
 }
 
-// Blocks of a folder of a project (as usePiece), in the order of the names
+// Pieces of a folder of a project (as usePiece), in the order of the names
 // given (undefined until read)
 export function usePieces(
   project: string,
@@ -47,7 +46,7 @@ export function pieceQuery(project: string, folder: PieceFolder, name: string | 
   };
 }
 
-// The blocks of a folder of a project, read together: each by its name
+// The pieces of a folder of a project, read together: each by its name
 export function usePiecesOf(project: string, folder: PieceFolder): (name: string) => ListedPiece {
   const { data, error } = useQuery({
     queryKey: piecesKey(project, folder),
@@ -75,9 +74,9 @@ export function usePieceText() {
   });
 }
 
-// Make a block of a project: of its options and the values of its parameters
+// Make a piece of a project: of its options and the values of its parameters
 // (none given: {}), or from the template of its folder
-export function useCreateBlock(project: string) {
+export function useCreatePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -105,9 +104,9 @@ export function useCreateBlock(project: string) {
   });
 }
 
-// Copy a block of a project under a new name; resolves to the copy, once the
+// Copy a piece of a project under a new name; resolves to the copy, once the
 // project has it
-export function useCopyBlock(project: string) {
+export function useCopyPiece(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ folder, name }: PieceRef) =>
@@ -116,9 +115,9 @@ export function useCopyBlock(project: string) {
   });
 }
 
-// Write a block of a project: the change of the one of a revision, or of
+// Write a piece of a project: the change of the one of a revision, or of
 // whatever it is now (ANY); resolves to it as written
-export function useUpdateBlock(project: string) {
+export function useUpdatePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -141,9 +140,9 @@ export function useUpdateBlock(project: string) {
   });
 }
 
-// Rename a block of a project, whatever it is now, and the blocks that name
+// Rename a piece of a project, whatever it is now, and the pieces that name
 // it with it; resolves once the project has it by its new name
-export function useRenameBlock(project: string) {
+export function useRenamePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ folder, name, to }: PieceRef & { to: string }) =>
@@ -160,9 +159,9 @@ export function useRenameBlock(project: string) {
   });
 }
 
-// Delete a block of a project, whatever it is now; a fit with its runs, or
+// Delete a piece of a project, whatever it is now; a fit with its runs, or
 // without them
-export function useDeleteBlock(project: string) {
+export function useDeletePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ folder, name, withRuns }: PieceRef & { withRuns: boolean }) => {

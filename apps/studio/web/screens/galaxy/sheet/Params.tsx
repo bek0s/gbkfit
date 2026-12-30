@@ -1,5 +1,5 @@
 // The parameters of a galaxy as one list, which the keyboard moves
-// through: each a row (see ParamLine), in blocks by what owns it (a part of
+// through: each a row (see ParamLine), in sections by what owns it (a part of
 // a component, the mass, the galaxy). A search finds them by title or name,
 // and filters keep those changed since the save, tied, or with a value per
 // ring.
@@ -21,7 +21,7 @@ import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { RowList, RowOfList } from '@/shared/ui/list/RowList';
-import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
+import { PlainSection, SectionHead } from '@/shared/ui/sheet/PlainSection';
 import { Note } from '@/shared/ui/state/Note';
 import { useGalaxySheet } from './context';
 import { ParamLine } from './ParamLine';
@@ -36,8 +36,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'ring', label: 'Per ring' },
 ];
 
-// The parameters of an owner, a block of the list
-interface Block {
+// The parameters of an owner, a section of the list
+interface OwnerSection {
   key: string;
   title: string;
   // (none: of no component)
@@ -45,14 +45,14 @@ interface Block {
   params: Param[];
 }
 
-// The block of a parameter: its component and the part of it (its frame,
+// The section of a parameter: its component and the part of it (its frame,
 // for those of the component itself), a part of the mass, or the galaxy
-function blockOf(
+function ownerSectionOf(
   param: Param,
   options: Options,
   colours: string[],
   titleOf: (component: Options, option: string) => string,
-): Omit<Block, 'params'> {
+): Omit<OwnerSection, 'params'> {
   const [section, index, option] = param.owner;
   if (section === 'components' && typeof index === 'number') {
     const component = componentsOf(options)[index] ?? {};
@@ -100,15 +100,15 @@ export function Params() {
   const found = params.filter((p) => isFound(`${p.title ?? ''} ${p.name}`));
   const shown = found.filter((p) => matches(p, filter));
   // (in the order of their first parameters, each with all of its own)
-  const byKey = new Map<string, Block>();
+  const byKey = new Map<string, OwnerSection>();
   for (const p of shown) {
-    const of = blockOf(p, options, colours.components, titleOf);
-    const block = byKey.get(of.key);
-    if (block) block.params.push(p);
+    const of = ownerSectionOf(p, options, colours.components, titleOf);
+    const section = byKey.get(of.key);
+    if (section) section.params.push(p);
     else byKey.set(of.key, { ...of, params: [p] });
   }
-  const blocks = [...byKey.values()];
-  const order = blocks.flatMap((block) => block.params.map((p) => p.name));
+  const sections = [...byKey.values()];
+  const order = sections.flatMap((section) => section.params.map((p) => p.name));
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
   const rows = useRowList(order, (event, name, typeIn) => {
     if (event.key === 'Escape' && opened !== null) {
@@ -124,8 +124,8 @@ export function Params() {
   });
 
   // (the part of the mass whose last parameter shown is one, by name)
-  const massAfter = (p: Param, inBlock: Param[]) =>
-    inBlock.at(-1) === p ? massOf(p, options) : null;
+  const massAfter = (p: Param, inPiece: Param[]) =>
+    inPiece.at(-1) === p ? massOf(p, options) : null;
 
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
@@ -142,7 +142,7 @@ export function Params() {
         />
       </Finder>
       <RowList label="The parameters" rows={rows}>
-        {blocks.length === 0 && (
+        {sections.length === 0 && (
           <Note small className={styles.none}>
             {params.length
               ? 'None found'
@@ -151,16 +151,16 @@ export function Params() {
                 : 'No parameters yet'}
           </Note>
         )}
-        {blocks.map((block) => (
-          <SheetBlock key={block.key}>
-            <SheetHead>
-              {block.colour && (
-                <i className={styles.dot} style={{ background: `var(--${block.colour})` }} />
+        {sections.map((section) => (
+          <PlainSection key={section.key}>
+            <SectionHead>
+              {section.colour && (
+                <i className={styles.dot} style={{ background: `var(--${section.colour})` }} />
               )}
-              {block.title}
-            </SheetHead>
-            {block.params.map((p) => {
-              const mass = massAfter(p, block.params);
+              {section.title}
+            </SectionHead>
+            {section.params.map((p) => {
+              const mass = massAfter(p, section.params);
               return (
                 <RowOfList key={p.name} name={p.name}>
                   <ParamLine
@@ -178,7 +178,7 @@ export function Params() {
                 </RowOfList>
               );
             })}
-          </SheetBlock>
+          </PlainSection>
         ))}
       </RowList>
     </>

@@ -10,7 +10,7 @@ import type {
 import { grouped, significant } from '@/shared/lib/format';
 import { isObject } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
-import { numberOf } from './typed';
+import { typedNumber } from './typed';
 
 export interface Spectral {
   // What the values of an axis are whose header gives it a type that FITS does not define,
@@ -54,7 +54,7 @@ export const LINE_UNITS: Record<Spectrum, string[]> = {
 
 // Whether the channels of an array are of wavelengths or of frequencies, which a rest makes
 // velocities, as the library reads them; null for velocities, or without an axis it can read
-export function spectrumOf(array: DataArray | undefined): Spectrum | null {
+export function spectralQuantityOf(array: DataArray | undefined): Spectrum | null {
   const quantity = array?.spectral?.quantity;
   return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
@@ -74,8 +74,8 @@ export function axisRange(values: DataArray['header_range'], unit: string): stri
 // The rest of an axis as GBKFIT takes it, as '6628.43 Angstrom': the line at its redshift,
 // null while no line is typed
 export function restOf(spectral: Spectral): string | null {
-  const line = numberOf(spectral.line);
-  const z = numberOf(spectral.redshift) ?? 0;
+  const line = typedNumber(spectral.line);
+  const z = typedNumber(spectral.redshift) ?? 0;
   if (line === null || !(line > 0) || !Number.isFinite(z) || !spectral.unit) return null;
   const isFrequency = LINE_UNITS.frequency.includes(spectral.unit);
   const rest = isFrequency ? line / (1 + z) : line * (1 + z);
@@ -98,7 +98,7 @@ export function catalogueRests(lines: LineRest[], unit: string): CatalogueRest[]
 
 // The line of the catalogue whose rest a typed one is, if any
 export function catalogueLineOf(rests: CatalogueRest[], line: string): string | null {
-  const value = numberOf(line);
+  const value = typedNumber(line);
   return rests.find(({ rest }) => Number(rest) === value)?.name ?? null;
 }
 
@@ -123,7 +123,7 @@ export function spectralOfOptions(options: unknown): Spectral {
 // channels of wavelengths or frequencies have a rest
 export function spectralOptions(spectral: Spectral, data: DataArray | undefined): SpectralReading {
   const { convention, kind, axisUnit, medium } = spectral;
-  const rest = spectrumOf(data) !== null ? restOf(spectral) : null;
+  const rest = spectralQuantityOf(data) !== null ? restOf(spectral) : null;
   return {
     ...(rest !== null && { rest }),
     ...(convention !== null && { convention }),

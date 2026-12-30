@@ -1,4 +1,4 @@
-// The screen of a fitter, a block of the project (fitters/<name>) that fits
+// The screen of a fitter, a piece of the project (fitters/<name>) that fits
 // name as their fitter (see the library's Fitter). Its sheet: its type, a
 // menu of the fitters of the library by family (each with what it is),
 // and its options, a row each, by the schema of its type (see OptionRows);
@@ -13,16 +13,16 @@ import { useFitterDescription } from '@/entities/fit/queries';
 import { useLibrary } from '@/entities/library/queries';
 import { retyped } from '@/entities/library/newItems';
 import { typesOf, type TypeChoice } from '@/entities/library/schema';
-import { useProjectPath } from '@/entities/location/place';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { UsedBy } from '@/features/blocks/UsedBy';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { useProjectPath } from '@/entities/location/pageLocation';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
+import { UsedBy } from '@/features/pieces/UsedBy';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import { OptionsContext } from '@/features/options/context';
 import { FitterOptionRows, FitterRow } from '@/features/options/fitterOptions';
 import type { FitterKind } from '@/shared/api/contract';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
-import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
+import { PlainSection } from '@/shared/ui/sheet/PlainSection';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -36,8 +36,8 @@ import styles from './FitterKinds.module.css';
 
 export function FitterScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  const edited = useEditedBlock(project, 'fitters', name);
-  const head = useBlockHead(project, 'fitters', name);
+  const edited = useEditedPiece(project, 'fitters', name);
+  const head = usePieceHead(project, 'fitters', name);
   const options = edited.options;
   const defs = edited.defs;
   // (its problems, as its options settle)
@@ -54,13 +54,13 @@ export function FitterScreen({ name }: { name: string }) {
         {options && defs && (
           <SheetLayout
             sheet={
-              <OptionsContext value={{ defs, blocks: edited.blocks }}>
+              <OptionsContext value={{ defs, pieces: edited.pieces }}>
                 <Sheet label="The fitter">
-                  <SheetBlock id="ft-type">
+                  <PlainSection id="ft-type">
                     <ProblemField path={[]} label="The fitter">
                       <FitterRow options={options} onChange={edited.set} />
                     </ProblemField>
-                  </SheetBlock>
+                  </PlainSection>
                   <Section id="ft-options" title="Options">
                     <FitterOptionRows options={options} path={[]} onChange={edited.set} />
                   </Section>

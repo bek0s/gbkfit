@@ -9,8 +9,8 @@ import type {
 } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { arrayRef, kept } from './arrays';
-import type { Draft } from './draft';
-import type { FileArray, Item } from './item';
+import type { DatasetDraft } from './draft';
+import type { FileArray, DatasetItem } from './item';
 import { KINDS, type KindInfo } from './kinds';
 import {
   dataFiles,
@@ -25,14 +25,14 @@ import {
   hasEdits,
   keptValues,
   NO_EDITS,
-  rangeOf,
-  type Edits,
-  type Range,
+  typedRangeOf,
+  type PrepEdits,
+  type TypedRange,
   type ValueEdits,
 } from './prepEdits';
 import { errorKindOf, maskKindOf, NO_ARRAYS, type Arrays, type Resolved } from './resolved';
 import { NO_SPECTRAL, spectralOfOptions, spectralOptions } from './spectralAxis';
-import { integerOf, numberOf } from './typed';
+import { integerOf, typedNumber } from './typed';
 
 // ---------------------------------------------------------------------------
 // What prep is asked for
@@ -77,7 +77,7 @@ export function prepRequest(resolved: Resolved): PrepRequest {
     roi_spat: region && [region[0], region[1] + 1, region[2], region[3] + 1],
     ccl_lcount: integerOf(edits.regions),
     ccl_pcount: integerOf(edits.pixels),
-    ccl_lratio: numberOf(edits.ratio),
+    ccl_lratio: typedNumber(edits.ratio),
     minify: edits.minify,
     nanpad: integerOf(edits.pad),
     dtype: 'float32',
@@ -88,14 +88,14 @@ export function prepRequest(resolved: Resolved): PrepRequest {
   );
   if (kind === 'moments') return { task, options: { ...common, ...listed(items) } };
   const [item] = items;
-  const added = item.file_e === null ? numberOf(edits.added) : null;
+  const added = item.file_e === null ? typedNumber(edits.added) : null;
   const options = {
     ...common,
     ...item,
     ...(added !== null && { add_noise: added, seed: integerOf(edits.seed) }),
   };
   if (kind === 'image') return { task, options };
-  const channels = rangeOf(edits.channels, shape[2]);
+  const channels = typedRangeOf(edits.channels, shape[2]);
   return {
     task,
     options: {
@@ -108,7 +108,7 @@ export function prepRequest(resolved: Resolved): PrepRequest {
 }
 
 // The options of prep of one item
-function itemRequest(item: Item, arrays: Arrays, edits: Edits, key: string) {
+function itemRequest(item: DatasetItem, arrays: Arrays, edits: PrepEdits, key: string) {
   const { found, inFile } = arrays;
   const [below, above] = keptValues(edits, key);
   const errors = item.errorValue === null ? item.files.error : undefined;
@@ -122,7 +122,7 @@ function itemRequest(item: Item, arrays: Arrays, edits: Edits, key: string) {
     unit: item.unit.trim() || null,
     clip_min: below,
     clip_max: above,
-    sclip_sigma: numberOf(edits.values[key]?.sigma ?? ''),
+    sclip_sigma: typedNumber(edits.values[key]?.sigma ?? ''),
   };
 }
 
@@ -196,9 +196,9 @@ const given = (options: Options): Options =>
 export function draftOfPrepared(
   { slots, draft }: Resolved,
   prepared: readonly PreparedFiles[],
-): Draft {
+): DatasetDraft {
   const fileOf = (path: string): FileArray => ({ file: path, array: 0 });
-  const items = slots.map(({ key }, i): [string, Item] => {
+  const items = slots.map(({ key }, i): [string, DatasetItem] => {
     const { data, error, mask } = prepared[i];
     const files = {
       data: fileOf(data),
@@ -227,10 +227,10 @@ export function draftOfPreparation(
   dataset: Options,
   record: PreparationRecord,
   project: string,
-): Draft {
+): DatasetDraft {
   const { options } = record;
   const saved = draftOfDataset(info, dataset, project);
-  const items: Draft['items'] = {};
+  const items: DatasetDraft['items'] = {};
   const values: Record<string, ValueEdits> = {};
   for (const [key, file] of Object.entries(dataFiles(info, dataset, project))) {
     // Its place in the lists that prep has of several items
@@ -270,8 +270,8 @@ export function draftOfPreparation(
 
 // An item of a record, given what it has of each option, and the item as its dataset has it,
 // which states the one value of its errors, and its unit where prep was not given one
-function itemOfRecord(ownOption: (name: string) => unknown, saved: Item): Item {
-  const files: Item['files'] = {};
+function itemOfRecord(ownOption: (name: string) => unknown, saved: DatasetItem): DatasetItem {
+  const files: DatasetItem['files'] = {};
   for (const [role, name] of [
     ['data', 'file_d'],
     ['error', 'file_e'],
@@ -293,7 +293,7 @@ function itemOfRecord(ownOption: (name: string) => unknown, saved: Item): Item {
 const textOf = (value: unknown): string => (typeof value === 'number' ? String(value) : '');
 
 // A range of prep, which ends before its end, as the first and the last are typed
-function rangeAt(value: unknown, from: number): Range {
+function rangeAt(value: unknown, from: number): TypedRange {
   const [first, end] = Array.isArray(value) ? value.slice(from, from + 2) : [];
   return typeof first === 'number' && typeof end === 'number'
     ? [String(first), String(end - 1)]

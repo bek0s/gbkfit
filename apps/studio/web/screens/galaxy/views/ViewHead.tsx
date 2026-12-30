@@ -7,8 +7,8 @@ import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
-import { formsOf, noteOf, shownOf, titleOf, type Content } from './content';
-import { useViews } from './context';
+import { viewFormsOf, noteOf, shownOf, viewTitleOf, type Content } from './content';
+import { useGalaxyViews } from './context';
 import { PaneToolsPlace } from './paneTools';
 import { keepLayout } from './useDock';
 import { viewEntries } from './viewEntries';
@@ -21,12 +21,12 @@ export function ViewHead({
   api,
   containerApi,
 }: IDockviewPanelHeaderProps<{ view: Content }>) {
-  const views = useViews();
+  const views = useGalaxyViews();
   const content = shownOf(params.view, views.seenBy);
   const isMaximized = api.isMaximized();
   const show = (next: Content) => {
     api.updateParameters({ view: next });
-    api.setTitle(titleOf(next));
+    api.setTitle(viewTitleOf(next));
     // What a view shows is kept with the arrangement, but is no change of it
     keepLayout(containerApi, views.layoutKey);
   };
@@ -38,7 +38,7 @@ export function ViewHead({
         entries={viewEntries(content, views, show)}
         target={
           <button type="button" className={styles.pick}>
-            {titleOf(content)}
+            {viewTitleOf(content)}
             <Caret />
           </button>
         }
@@ -68,7 +68,7 @@ const dragByRest = (event: PointerEvent) =>
 
 // The forms of what a view shows, side by side, or in a menu where the head is narrow
 function Forms({ content, onChange }: { content: Content; onChange: (next: Content) => void }) {
-  const forms = formsOf(content);
+  const forms = viewFormsOf(content);
   const current = forms.find((form) => isSame(form.content, content));
   if (current === undefined) return null;
   const label = 'What of it the view shows';

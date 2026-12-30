@@ -53,7 +53,7 @@ and ``npm run check`` sees to that (see ``oxlint.config.ts``)::
         options/      the rows of options, made from the schema of the library
         projects/     a new project, and one of an older GBKFIT
         drafts/       edits: undo and redo, and their saving
-        blocks/       the head, the menu and the tables of the blocks
+        pieces/       the head, the menu and the tables of the pieces
         fits/         the table of fits, with what runs each
         board/        data and models compared, picture by picture
       entities/   what the page knows of projects, galaxies, fits, ...:

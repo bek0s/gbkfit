@@ -18,7 +18,7 @@ export function errorText(error: Error, params: readonly Named[]): string {
     : error.message;
 }
 
-// The parameter that a path is of: what follows 'properties' in it is a key of a params block
+// The parameter that a path is of: what follows 'properties' in it is a key of a params piece
 function parameterAt(path: Path): string | null {
   const at = path.indexOf('properties');
   return at < 0 || at === path.length - 1 ? null : keyName(String(path[at + 1]));

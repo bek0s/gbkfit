@@ -3,9 +3,9 @@ import { withFile, withPlane } from '@/entities/dataset/itemFiles';
 import { maskKindOf } from '@/entities/dataset/resolved';
 import { Segments } from '@/shared/ui/field/Segments';
 import { CompanionLines } from './CompanionLines';
+import type { ItemRowProps } from './DatasetItemRows';
 import { FileRow } from './FileRow';
 import { dataOf, readFileOf } from './itemData';
-import type { ItemRowProps } from './ItemRows';
 
 // The mask of an item, and what it marks where it is not 0
 export function MaskRow({ project, itemKey, mapName, item, arrays, onEdit }: ItemRowProps) {

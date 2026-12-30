@@ -1,7 +1,7 @@
 // What of a galaxy is a member of a family, e.g. a trait, the profile of a halo or
 // the gravity: its type, its options and its parameters, a row each.
 import type { ReactNode } from 'react';
-import { inPlace } from '@/entities/galaxy/moves';
+import { unmoved } from '@/entities/galaxy/moves';
 import { retyped } from '@/entities/library/newItems';
 import { memberOf, typesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
@@ -66,7 +66,7 @@ export function TypeRow({
 }
 
 // What its type takes, the options first (nothing, while it is not given)
-export function MemberRows({
+export function PartMemberRows({
   family,
   path,
   limit,
@@ -87,7 +87,7 @@ export function MemberRows({
         family={family}
         path={path}
         value={value}
-        onChange={onChange ?? ((next) => set(path, next, inPlace))}
+        onChange={onChange ?? ((next) => set(path, next, unmoved))}
         {...shown}
       />
       <ParamRows params={ownedBy(params, path)} limit={limit} />
@@ -96,7 +96,7 @@ export function MemberRows({
 }
 
 // Options of a piece, or of the gravity, a row each: those of the keys given, or all
-export function PieceOptions({
+export function PartOptions({
   family,
   path,
   keys,
@@ -114,7 +114,7 @@ export function PieceOptions({
       keys={keys}
       path={path}
       value={value}
-      onChange={(next) => set(path, next, inPlace)}
+      onChange={(next) => set(path, next, unmoved)}
     />
   );
 }

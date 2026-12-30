@@ -9,7 +9,7 @@ import { curvesOf, drawnAs } from '@/entities/galaxy/curves';
 import { useRunCurves } from '@/entities/run/queries';
 import { Board, type OwnView } from '@/features/board/Board';
 import { changes, CurvesView, type CurvePlotted } from '@/features/board/views/CurvesView';
-import { kindOfType, type BoardModel } from '@/features/board/models';
+import { boardKindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState } from '@/features/board/state';
 import type { SetupCurves } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
@@ -22,7 +22,7 @@ import {
   type CompareResult,
   type Known,
 } from './results';
-import { MeritsTable, ValuesTable } from './tables';
+import { MeritsTable, ComparedValuesTable } from './tables';
 
 // (name: of the comparison, which its files are named after)
 export function CompareBoard({
@@ -54,7 +54,7 @@ export function CompareBoard({
     chi2: chi2On(k, dataset),
     evaluated: k.evaluation.data!,
   }));
-  const kind = kindOfType(typeOfDataset(every, dataset));
+  const kind = boardKindOfType(typeOfDataset(every, dataset));
   const isBusy = shown.some((k) => k.evaluation.isFetching);
   const own: OwnView[] = [
     {
@@ -70,7 +70,7 @@ export function CompareBoard({
     {
       value: 'values',
       label: 'Values',
-      content: <ValuesTable known={known} datasets={datasets} name={name} />,
+      content: <ComparedValuesTable known={known} datasets={datasets} name={name} />,
     },
   ];
   return (

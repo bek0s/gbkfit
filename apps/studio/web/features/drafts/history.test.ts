@@ -6,7 +6,7 @@ import {
   NO_HISTORY,
   redone,
   reverted,
-  settled,
+  withSaved,
   undone,
   withEdit,
   withFill,
@@ -112,19 +112,19 @@ test('what is filled in after an edit is undone with it, and goes on with its ge
 });
 
 test('a value saved is as saved, with what the save added, and its steps are still undone', () => {
-  const history = settled(edited(['a'], ['b']), 'b', 'b+');
+  const history = withSaved(edited(['a'], ['b']), 'b', 'b+');
   expect(history.shown).toBe('b+');
   expect(isAsSaved(history)).toBe(true);
   const back = undone(history, 'b+');
   expect(back).toMatchObject({ shown: 'a', future: ['b+'] });
   expect(isAsSaved(back)).toBe(false);
   // (an edit after the save is a step, also of the same gesture)
-  const next = withEdit(settled(edited(['a', 1, 0]), 'a', 'a'), 'a', 'b', { gesture: 1, at: 10 });
+  const next = withEdit(withSaved(edited(['a', 1, 0]), 'a', 'a'), 'a', 'b', { gesture: 1, at: 10 });
   expect(next.past).toEqual([SAVED, 'a']);
 });
 
 test('a value edited while it was saved stays as edited', () => {
-  const history = settled(edited(['a'], ['b']), 'a', 'a');
+  const history = withSaved(edited(['a'], ['b']), 'a', 'a');
   expect(history.shown).toBe('b');
   expect(isAsSaved(history)).toBe(false);
   expect(reverted(history).shown).toBe('a');

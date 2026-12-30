@@ -1,7 +1,7 @@
 // The fits of the project, and the fitters that they can share: a tab of each, which the
 // page remembers, with how many there are.
 import { overviewOf } from '@/entities/location/navigation';
-import { go, usePlace, useProjectPath } from '@/entities/location/place';
+import { go, usePageLocation, useProjectPath } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
 import { FitTable } from '@/features/fits/FitTable';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
@@ -19,7 +19,7 @@ const TABS: { key: Folder; title: string }[] = [
 
 export function FitsOverview() {
   const project = useProjectPath();
-  const { screen } = usePlace();
+  const { screen } = usePageLocation();
   const info = useProject(project).data;
   const names = info?.names ?? {};
   const tab =

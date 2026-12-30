@@ -1,5 +1,5 @@
 // The parameters of a galaxy as the library describes them, and their properties as a
-// params block holds them. A property sets the parameter of its key, which is its name, or
+// params piece holds them. A property sets the parameter of its key, which is its name, or
 // its name and a subscript, e.g. 'disk_posa[0]':
 // - a number fixes it, every element of a vector alike;
 // - a list gives each element its own;

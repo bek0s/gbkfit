@@ -11,7 +11,7 @@ import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import { LIGHT_SCALES } from './light';
 import type { Dock, Preset } from './useDock';
 import { viewEntries } from './viewEntries';
@@ -40,7 +40,7 @@ export function ViewsBar({
   // All the components again, not one alone
   onShowAll: () => void;
 }) {
-  const views = useViews();
+  const views = useGalaxyViews();
   const { whole, scale, observations, seenBy, isolated } = views;
   const seeBy = (observation: string | null) => {
     if (observation !== null) dock.showObserved();
@@ -110,7 +110,7 @@ const PIXELS = 384;
 
 // The field of the maps of all the views, out of the whole of them (see MapField)
 function FieldTools({ whole }: { whole: GalaxyPicture }) {
-  const zoom = useZoom(PIXELS, PIXELS, 1, useViews().zoomOf('sky'));
+  const zoom = useZoom(PIXELS, PIXELS, 1, useGalaxyViews().zoomOf('sky'));
   const pixelScale = (whole.pixel_scale * whole.size) / PIXELS;
   return (
     <MapField look={{ zoom, frame: frameAbout(whole.centre, pixelScale, [PIXELS, PIXELS]) }} />

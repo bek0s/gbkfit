@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Channels, SkyField } from '@/shared/api/contract';
 import { KMS } from '@/shared/lib/units';
-import { errorsText, gridText } from './words';
+import { dataErrorsText, gridText } from './words';
 
 describe('the grid of an observation', () => {
   const field: SkyField = {
@@ -44,11 +44,11 @@ describe('the errors of data', () => {
 
   it('are said of each item, of several', () => {
     const given = { item: 'flux', has_errors: true, unit: 'Jy', is_unit_noise: false };
-    expect(errorsText([given])).toBe('Of its dataset');
-    expect(errorsText([given, none])).toBe('flux: of its dataset, velocity: none: 1 km/s each');
+    expect(dataErrorsText([given])).toBe('Of its dataset');
+    expect(dataErrorsText([given, none])).toBe('flux: of its dataset, velocity: none: 1 km/s each');
   });
 
   it('are none where the noise is fitted', () => {
-    expect(errorsText([{ ...none, is_unit_noise: false }])).toBe('None: its noise is fitted');
+    expect(dataErrorsText([{ ...none, is_unit_noise: false }])).toBe('None: its noise is fitted');
   });
 });

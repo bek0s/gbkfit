@@ -8,10 +8,10 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
-import type { ProjectSummary } from '@/shared/api/contract';
+import type { PieceFolder, ProjectSummary } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
 import { inWorkspace } from './paths';
-import { indexOf, type PieceFolder } from './projectIndex';
+import { indexOf } from './projectIndex';
 
 export const projectsKey = ['projects'] as const;
 export const projectKey = (project: string) => ['project', project] as const;
@@ -48,7 +48,7 @@ export function useProject(path: string | null) {
   return useQuery({ ...projectQuery(path ?? ''), enabled: path !== null, select: indexOf });
 }
 
-// The blocks of a project that name one of its blocks (undefined: not known
+// The pieces of a project that name one of its pieces (undefined: not known
 // yet)
 export function useReferences(
   project: string,
@@ -59,9 +59,9 @@ export function useReferences(
   return index && referencesTo(index.links, { folder, name });
 }
 
-// The file of a block of a project by its folder and name: the one the
+// The file of a piece of a project by its folder and name: the one the
 // project lists (YAML or JSON), or the YAML file of a new one
-export function useBlockPath(project: string, folder: string, name: string): string {
+export function usePiecePath(project: string, folder: string, name: string): string {
   const listed = useProject(project).data?.pieceOf(folder, name)?.file;
   return listed ?? inWorkspace(`${folder}/${name}.yaml`, project);
 }

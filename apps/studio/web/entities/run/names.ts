@@ -4,10 +4,10 @@ import type { AnyRun } from '@/shared/api/contract';
 type Named = Pick<AnyRun, 'setup' | 'number'>;
 
 /** A run among those of its fit (e.g. 'Run 2'). */
-export const nameOf = ({ number }: Pick<AnyRun, 'number'>): string => `Run ${number}`;
+export const runLabel = ({ number }: Pick<AnyRun, 'number'>): string => `Run ${number}`;
 
 /** The same within a sentence (e.g. 'run 2'). */
-export const nameInSentence = (run: Pick<AnyRun, 'number'>) => nameOf(run).toLowerCase();
+export const nameInSentence = (run: Pick<AnyRun, 'number'>) => runLabel(run).toLowerCase();
 
 /** A run among those of all fits (e.g. 'disk, run 2'). */
 export const runTitle = (run: Named): string => `${run.setup}, ${nameInSentence(run)}`;

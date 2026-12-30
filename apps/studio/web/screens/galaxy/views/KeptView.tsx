@@ -7,7 +7,7 @@ import type { LastAnswer } from '@/shared/lib/useLast';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import styles from './KeptView.module.css';
 import { ViewError } from './ViewError';
 
@@ -18,7 +18,7 @@ export function KeptView<T>({
   answer: LastAnswer<T>;
   children: (data: T) => ReactNode;
 }) {
-  const { params } = useViews();
+  const { params } = useGalaxyViews();
   const why = error && errorText(error, params);
   if (data === undefined)
     return why ? (

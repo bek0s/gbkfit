@@ -43,7 +43,7 @@ export function regionName(pixel: [number, number], inRegions: InRegions): strin
 }
 
 // The lines about them, or about one (see outlineOf)
-export function linesOf(
+export function regionLines(
   { region, pixels, finer }: InRegions,
   one: number | null,
   at: (corner: [number, number]) => [number, number],

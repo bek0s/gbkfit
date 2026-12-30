@@ -7,7 +7,7 @@ import { readable, significant } from '@/shared/lib/format';
 import { skyText, type Beam, type SkyFrame } from '@/shared/lib/sky';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon } from '@/shared/ui/icons/icons';
-import { InPlace, useSelectionPlace } from '@/shared/ui/slots';
+import { InSlot, useSelectionSlot } from '@/shared/ui/slots';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { ColourBar } from './ColourBar';
 import { Crop } from './Handles';
@@ -101,7 +101,7 @@ export function MapPanel({
   const { stage, side } = useSquare(UNDER + (title ? OVER : 0) + (hasNumbers ? NUMBERS : 0));
   const stretching = useStretch(stretchKey);
   const [hover, setHover] = useState<Pixel | null>(null);
-  const [saysSelection, toFront] = useSelectionPlace(selection !== null);
+  const [saysSelection, toFront] = useSelectionSlot(selection !== null);
   return (
     <div
       className={styles.panel}
@@ -152,15 +152,15 @@ export function MapPanel({
         </figure>
       )}
       {map && selection !== null && saysSelection && (
-        <InPlace name="selection">
+        <InSlot name="selection">
           <span>{selectionText(selection, map, shape[1], isRender ? frame : null)}</span>
           <IconButton size="small" label="Clear the selection (Esc)" onClick={() => select(null)}>
             <ClearIcon />
           </IconButton>
-        </InPlace>
+        </InSlot>
       )}
       {hover !== null && (
-        <InPlace name="readout">
+        <InSlot name="readout">
           {[
             !isRender && `Pixel ${hover[0]}, ${hover[1]}`,
             frame && skyText(hover, frame),
@@ -168,7 +168,7 @@ export function MapPanel({
           ]
             .filter(Boolean)
             .join(' · ')}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

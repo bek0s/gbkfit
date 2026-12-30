@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Draft } from '@/entities/dataset/draft';
+import type { DatasetDraft } from '@/entities/dataset/draft';
 import { datasetOptions } from '@/entities/dataset/options';
 import { preparedOptions } from '@/entities/dataset/preparation';
 import { useKeepPreparation } from '@/entities/dataset/preparations';
@@ -19,7 +19,7 @@ interface Actions {
   // Writes the dataset; whether the project has it now under the name of the editor
   write: (content: Options, isPrepared: boolean, later: Later) => Promise<boolean>;
   // Once it does
-  onSaved: (saved: Draft, later: Later) => void;
+  onSaved: (saved: DatasetDraft, later: Later) => void;
 }
 
 // A save, all of it as it is when Save is pressed: its files can take a while to be made

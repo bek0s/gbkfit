@@ -6,13 +6,14 @@ import { readable } from '@/shared/lib/format';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapView } from '@/shared/map/MapView';
 import { Contour, Marks, PixelMark } from '@/shared/map/Marks';
+import type { Pixel } from '@/shared/map/pixels';
 import { useStretch } from '@/shared/map/stretch';
 import { CutPlot, type CutKind } from '@/shared/plot/CutPlot';
 import { useEscape } from '@/shared/ui/hooks/keys';
-import { InPlace } from '@/shared/ui/slots';
-import { offsetText, offsetTicks, psfMapOf, type Pixel, type PsfMap } from './psfMap';
+import { InSlot } from '@/shared/ui/slots';
+import { pixelOffsetText, offsetTicks, psfMapOf, type PsfMap } from './psfMap';
 import styles from './PsfPlot.module.css';
-import { fractionText, SCALES, scaled, type Scale } from './scale';
+import { fractionText, SCALES, scaled, type ResponseScale } from './scale';
 
 // The room about the map (px): of the cuts at its sides, at least and at most, of
 // the gap between them, and of what is under it, the numbers of its offsets and
@@ -29,7 +30,7 @@ interface Cut {
 // The map of a PSF, as large as its place allows, with its cuts along x, over it,
 // and along y, at its side: through its peak, through the pixel clicked, which
 // stays, and through the one under the pointer
-export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: Scale }) {
+export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: ResponseScale }) {
   const map = useMemo(() => psfMapOf(psf, scale), [psf, scale]);
   const { limits, numbers, half } = SCALES[scale];
   const {
@@ -140,10 +141,10 @@ export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: Scale }) {
         </div>
       )}
       {read !== null && (
-        <InPlace name="readout">
-          x {offsetText(read[0], cx, dx)} · y {offsetText(read[1], cy, dy)} ·{' '}
+        <InSlot name="readout">
+          x {pixelOffsetText(read[0], cx, dx)} · y {pixelOffsetText(read[1], cy, dy)} ·{' '}
           {fractionText(rowOf(read[1])[read[0]] ?? 0, peak, scale)}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 // The lenses of the project at a glance, the screen of the section before
-// any lens is opened: one row each (see BlockRow), with its pieces (their
+// any lens is opened: one row each (see PieceRow), with its pieces (their
 // kinds; their names on hover), its redshift and that of the source its
 // quoted strengths are of, how many parameters it has, and when its file
 // last changed; a sign after its name says the worst of its problems,
@@ -11,26 +11,26 @@ import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDescription } from '@/entities/lens/queries';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { usePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import {
-  BlockRow,
-  BlockTable,
+  PieceRow,
+  PieceTable,
   NoValue,
-  problemsOf,
+  rowProblems,
   TimeCell,
   timeOf,
   useReportRow,
   useRowDescribed,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
+} from '@/features/pieces/PieceTable';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
-const COLUMNS: Column[] = [
+const COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Lens', by: 'name' },
   { key: 'pieces', title: 'Pieces', by: 'pieces' },
   { key: 'redshift', title: 'Redshift', by: 'redshift', numeric: true },
@@ -51,7 +51,7 @@ export function LensesOverview() {
   const defs = useDefs();
   return (
     <ScreenFrame>
-      <BlockTable
+      <PieceTable
         id="lenses"
         columns={COLUMNS}
         names={info?.names.lenses ?? []}
@@ -65,7 +65,7 @@ export function LensesOverview() {
             {...row}
           />
         )}
-      </BlockTable>
+      </PieceTable>
     </ScreenFrame>
   );
 }
@@ -87,7 +87,7 @@ function LensRow({
     options && isDescribed ? { project, content: options } : null,
   );
   const params = described.isCurrent ? described.data?.parameters : undefined;
-  const problems = problemsOf(piece, described);
+  const problems = rowProblems(piece, described);
   const none = <NoValue reading={piece.isPending} />;
 
   const pieces = piecesOf(options ?? {});
@@ -110,7 +110,7 @@ function LensRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="lenses"
@@ -125,6 +125,6 @@ function LensRow({
         {params?.length ?? <NoValue reading={!piece.isError && !described.isError} />}
       </NumberCell>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }

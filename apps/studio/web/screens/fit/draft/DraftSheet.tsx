@@ -7,7 +7,7 @@ import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { reachOf } from '@/entities/observation/reach';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { EditedPiece } from '@/features/drafts/useEditedPiece';
 import type { SetupDescription } from '@/shared/api/contract';
 import type { Options } from '@/shared/lib/options';
 import { useRemembered } from '@/shared/lib/remember';
@@ -35,7 +35,7 @@ export function DraftSheet({
   // (of the fit)
   name: string;
   setup: Options;
-  draft: EditedBlock;
+  draft: EditedPiece;
   params: SetupParam[];
   // (as the library last described the recipe, and whether that is of the
   // recipe as it is)
@@ -50,7 +50,7 @@ export function DraftSheet({
   useProblemReveal(useCallback((at) => setTab(at[0] === 'params' ? 'params' : 'recipe'), [setTab]));
   // (the pieces that have values, params/<piece>, by the Studio's
   // convention)
-  const valued = new Set(draft.blocks.params ?? []);
+  const valued = new Set(draft.pieces.params ?? []);
   const galaxies = useItemOptions(project, setup, 'galaxies');
   return (
     <Sheet

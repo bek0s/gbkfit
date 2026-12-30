@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import type { Draft } from './draft';
+import type { DatasetDraft } from './draft';
 import { EMPTY_ITEM } from './item';
 import { datasetOptions } from './options';
 import { prepRequest } from './preparation';
 import { NO_EDITS } from './prepEdits';
-import { headerProblems, problemsOf } from './problems';
+import { draftProblems, headerProblems } from './problems';
 import { NO_SPECTRAL } from './spectralAxis';
-import { array, resolve } from './testDraft';
+import { array, resolvedDraft } from './testDraft';
 
 describe('a map that nothing is given of', () => {
   const files = { 'p/v.fits': [array(0, 'PRIMARY', [40, 30])] };
-  const draft = (moment1: Draft['items'][string]): Draft => ({
+  const draft = (moment1: DatasetDraft['items'][string]): DatasetDraft => ({
     items: { moment0: EMPTY_ITEM, moment1 },
     spectral: NO_SPECTRAL,
     edits: NO_EDITS,
   });
   it('is left out once another has something', () => {
-    const resolved = resolve(
+    const resolved = resolvedDraft(
       'moments',
       draft({ ...EMPTY_ITEM, files: { data: { file: 'p/v.fits' } } }),
       files,
     );
-    expect(problemsOf(resolved)).toEqual([]);
+    expect(draftProblems(resolved)).toEqual([]);
     expect(datasetOptions(resolved, 'p')).toEqual({
       type: 'pixel_moments',
       moment1: { data: { file: 'v.fits', hdu: 'PRIMARY' } },
@@ -29,19 +29,19 @@ describe('a map that nothing is given of', () => {
     expect(prepRequest(resolved).options).toMatchObject({ file_d: ['p/v.fits'] });
   });
   it('is one problem of them all while none has', () => {
-    expect(problemsOf(resolve('moments', draft(EMPTY_ITEM), files))).toEqual([
+    expect(draftProblems(resolvedDraft('moments', draft(EMPTY_ITEM), files))).toEqual([
       { severity: 'error', path: ['files'], message: 'no map has data' },
     ]);
   });
   it('needs its data once it has anything else', () => {
     expect(
-      problemsOf(resolve('moments', draft({ ...EMPTY_ITEM, errorValue: '2' }), files)),
+      draftProblems(resolvedDraft('moments', draft({ ...EMPTY_ITEM, errorValue: '2' }), files)),
     ).toEqual([{ severity: 'error', path: ['moment1', 'data'], message: 'missing' }]);
   });
 });
 
 describe('the spectral axis of a cube', () => {
-  const draft = (line: string): Draft => ({
+  const draft = (line: string): DatasetDraft => ({
     items: { cube: { ...EMPTY_ITEM, files: { data: { file: 'ifu.fits' } } } },
     spectral: { ...NO_SPECTRAL, line, unit: 'Angstrom' },
     edits: NO_EDITS,
@@ -59,21 +59,25 @@ describe('the spectral axis of a cube', () => {
   const unit = { 'ifu.fits': [{ ...ifu['ifu.fits'][0], problems: [other] }] };
 
   it('has the problems the library finds of the files, under their item', () => {
-    expect(problemsOf(resolve('cube', draft(''), missing))).toEqual([
+    expect(draftProblems(resolvedDraft('cube', draft(''), missing))).toEqual([
       { ...restMissing, path: ['cube', 'spectral', 'rest'] },
     ]);
-    expect(problemsOf(resolve('cube', draft(''), unit))).toEqual([
+    expect(draftProblems(resolvedDraft('cube', draft(''), unit))).toEqual([
       { ...other, path: ['cube', 'unit'] },
     ]);
     // None found: nothing of its own
-    expect(problemsOf(resolve('cube', draft('6562.8'), ifu))).toEqual([]);
+    expect(draftProblems(resolvedDraft('cube', draft('6562.8'), ifu))).toEqual([]);
   });
 
   it('judges the problems of a header once it is of what is given', () => {
     // The line typed, the header read again for it: not judged yet
-    expect(headerProblems(resolve('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual({});
-    expect(problemsOf(resolve('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual([]);
+    expect(headerProblems(resolvedDraft('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual(
+      {},
+    );
+    expect(draftProblems(resolvedDraft('cube', draft('6562.8'), missing, ['ifu.fits']))).toEqual(
+      [],
+    );
     // Read for it: its own
-    expect(headerProblems(resolve('cube', draft('6562.8'), unit))).toEqual({ cube: [other] });
+    expect(headerProblems(resolvedDraft('cube', draft('6562.8'), unit))).toEqual({ cube: [other] });
   });
 });

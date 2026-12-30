@@ -14,7 +14,7 @@ import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { titled, type Defs } from '@/entities/library/schema';
-import { go } from '@/entities/location/place';
+import { go } from '@/entities/location/pageLocation';
 import { inSentence } from '@/shared/lib/format';
 import { isObject, type Options } from '@/shared/lib/options';
 import { Note } from '@/shared/ui/state/Note';
@@ -105,7 +105,7 @@ export function SetupMap({
           }
           onOpen={
             item.piece !== null
-              ? () => go({ kind: 'block', folder: 'galaxies', name: item.piece! })
+              ? () => go({ kind: 'piece', folder: 'galaxies', name: item.piece! })
               : undefined
           }
         />
@@ -128,7 +128,7 @@ export function SetupMap({
                 }
                 onOpen={
                   item.piece !== null
-                    ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! })
+                    ? () => go({ kind: 'piece', folder: 'lenses', name: item.piece! })
                     : undefined
                 }
               />
@@ -147,7 +147,7 @@ export function SetupMap({
           sub={titleOf('observation', observations[o]?.type) || '…'}
           onOpen={
             item.piece !== null
-              ? () => go({ kind: 'block', folder: 'observations', name: item.piece! })
+              ? () => go({ kind: 'piece', folder: 'observations', name: item.piece! })
               : undefined
           }
         />
@@ -164,7 +164,7 @@ export function SetupMap({
             id={`d${o}`}
             title={dataset}
             sub="a dataset"
-            onOpen={() => go({ kind: 'block', folder: 'datasets', name: dataset })}
+            onOpen={() => go({ kind: 'piece', folder: 'datasets', name: dataset })}
           />
         ) : isObject(dataset) ? (
           <Box key={o} id={`d${o}`} title={IN_PLACE} sub="a dataset" />

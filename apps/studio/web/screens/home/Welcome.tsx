@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { projectName } from '@/entities/project/projects';
 import { RECENT, withoutProject } from '@/entities/location/memory';
 import { changeMemory, useMemory } from '@/entities/location/memoryStore';
-import { openProject, usePlace } from '@/entities/location/place';
+import { openProject, usePageLocation } from '@/entities/location/pageLocation';
 import { useProjects } from '@/entities/project/queries';
 import { search } from '@/entities/location/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
@@ -17,7 +17,7 @@ import { RecentLine } from './RecentLine';
 import styles from './Welcome.module.css';
 
 export function Welcome() {
-  const { missing } = usePlace();
+  const { missing } = usePageLocation();
   const recent = useMemory().projects;
   const all = useProjects().data ?? [];
   const [making, setMaking] = useState(false);

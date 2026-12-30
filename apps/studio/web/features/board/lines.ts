@@ -4,7 +4,7 @@ import type { ProfileLine } from '@/shared/plot/ProfilePlot';
 import type { BoardModel } from './models';
 
 // Of the values of each model, by its index
-export function linesOf(
+export function modelLines(
   models: BoardModel[],
   values: (model: number) => readonly Value[],
 ): ProfileLine[] {

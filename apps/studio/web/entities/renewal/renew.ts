@@ -5,11 +5,10 @@ import { dataFilesKey, dataHeadersKey } from '@/entities/dataset/files';
 import { isViewOfFiles } from '@/entities/evaluation/queries';
 import { checksKey } from '@/entities/piece/checks';
 import { pieceKey, piecesKey } from '@/entities/piece/queries';
-import { BLOCK_FOLDERS, hasValues } from '@/entities/project/blockKinds';
-import type { PieceFolder } from '@/entities/project/projectIndex';
+import { hasValues, SCREEN_FOLDERS } from '@/entities/project/pieceKinds';
 import { isIndex, notesKey } from '@/entities/project/queries';
 import { runsQuery } from '@/entities/run/queries';
-import type { Project } from '@/shared/api/contract';
+import type { PieceFolder, Project } from '@/shared/api/contract';
 import { changesOf } from './changes';
 import { DATA, isMadeOf } from './reads';
 
@@ -45,7 +44,7 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
   // The values of a galaxy or a lens are read with it
   for (const { folder, name } of changed)
     if (folder === 'params')
-      for (const owner of BLOCK_FOLDERS.filter(hasValues)) ask(pieceKey(project, owner, name));
+      for (const owner of SCREEN_FOLDERS.filter(hasValues)) ask(pieceKey(project, owner, name));
   // The runs of a fit renamed are of its new name
   if (gone.some(({ folder }) => folder === 'setups')) ask(runsQuery(project).queryKey);
 

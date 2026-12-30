@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './RecipeHead.module.css';
 
-// The head of a part of the recipe: what its blocks have in common, and what is done
+// The head of a part of the recipe: what its pieces have in common, and what is done
 // with them all
 export const RecipeHead = ({
   title,

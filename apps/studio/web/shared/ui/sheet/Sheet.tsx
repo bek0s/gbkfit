@@ -8,7 +8,7 @@ import { Empty } from '../state/Empty';
 import { Failure } from '../state/Note';
 import { Picture } from '../view/Picture';
 
-// The body of a screen that edits a block: its sheet, which holds its
+// The body of a screen that edits a piece: its sheet, which holds its
 // options, beside its picture, on the side that the user prefers. The two
 // swap in the page, not only on the screen, so that the keyboard and readers
 // of screens follow them. A button at the corner of the picture folds the

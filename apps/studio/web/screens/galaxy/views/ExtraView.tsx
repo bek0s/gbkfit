@@ -8,13 +8,13 @@ import { velocityRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import type { ExtraContent } from './content';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { ViewMap } from './ViewMap';
 
 // An extra output of the library: a map, or, of one with one axis, a curve
 export function ExtraView({ of: { name, ids } }: { of: ExtraContent }) {
-  const { galaxy } = useViews();
+  const { galaxy } = useGalaxyViews();
   const output = useLastAnswer(useGalaxyExtra({ ...galaxy, name, ids, view: 'sky', size: 128 }));
   return (
     <KeptView answer={output}>
@@ -43,7 +43,7 @@ function ExtraCurve({ extra: { output, values } }: { extra: GalaxyExtra }) {
 }
 
 function ExtraMap({ extra }: { extra: GalaxyExtra }) {
-  const { zoomOf, kpcPerArcsec } = useViews();
+  const { zoomOf, kpcPerArcsec } = useGalaxyViews();
   const { output, values } = extra;
   const [ny, nx] = extra.shape;
   const { quantity } = output;

@@ -1,7 +1,7 @@
-// What is asked as edits are saved (see useSaveBlock, useSaveNotes), each by
+// What is asked as edits are saved (see useSavePiece, useSaveNotes), each by
 // a dialog (see DraftQuestions).
-import type { Block } from '@/entities/project/blockKinds';
 import type { Reference } from '@/entities/project/links';
+import type { PieceId } from '@/entities/project/pieceKinds';
 import { createQuestion } from '@/shared/lib/question';
 
 // What to do with edits of what changed elsewhere since they started
@@ -16,16 +16,16 @@ export async function askToOverwrite(reload: () => Promise<void>): Promise<void>
   if (answer !== 'overwrite') throw new Error('Not saved: changed elsewhere');
 }
 
-// A block that is saved, what uses it, and whether the save changes the data
+// A piece that is saved, what uses it, and whether the save changes the data
 // or the model of their fits, which those with results then cannot run
 // again
-export interface SharedBlock extends Block {
+export interface SharedPiece extends PieceId {
   users: Reference[];
   locksRuns: boolean;
 }
 
-// (in all that use it, or as a new block)
+// (in all that use it, or as a new piece)
 export type SharedAnswer = 'all' | 'new';
 
-// Where to save the edits of a block that several others use
-export const sharedBlock = createQuestion<SharedBlock, SharedAnswer>();
+// Where to save the edits of a piece that several others use
+export const sharedPiece = createQuestion<SharedPiece, SharedAnswer>();

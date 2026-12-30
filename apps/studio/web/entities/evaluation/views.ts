@@ -37,7 +37,7 @@ export interface Seen {
   pv: PVDiagram;
 }
 
-export interface View<Name extends ViewName> {
+export interface ViewData<Name extends ViewName> {
   answer: Extract<ViewAnswer, { view: Name }>;
   // Those of the kinds asked for that are there
   of: Partial<Record<ArrayKind, Seen[Name]>>;
@@ -46,7 +46,7 @@ export interface View<Name extends ViewName> {
 type Arrays = ReadonlyMap<string, Float32Array>;
 
 const READ: {
-  [Name in ViewName]: (answer: View<Name>['answer'], arrays: Arrays) => View<Name>['of'];
+  [Name in ViewName]: (answer: ViewData<Name>['answer'], arrays: Arrays) => ViewData<Name>['of'];
 } = {
   planes: ({ planes }, arrays) =>
     byKind(planes, (plane) => ({ ...plane, values: arrays.get(plane.array)! })),
@@ -83,8 +83,8 @@ export function viewOf<Name extends ViewName>(
   name: Name,
   answer: ViewAnswer | undefined,
   arrays: Arrays,
-): View<Name> {
+): ViewData<Name> {
   if (answer?.view === 'refused') throw new Error(answer.problem);
-  const own = answer as View<Name>['answer'];
+  const own = answer as ViewData<Name>['answer'];
   return { answer: own, of: READ[name](own, arrays) };
 }

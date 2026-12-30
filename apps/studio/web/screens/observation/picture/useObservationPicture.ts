@@ -3,7 +3,7 @@ import { seesLines } from '@/entities/observation/testGalaxy';
 import type { Options } from '@/shared/lib/options';
 import { useLast } from '@/shared/lib/useLast';
 import { useGalaxyShown } from './useGalaxyShown';
-import { nameOf, useObservedGalaxy } from './useObservedGalaxy';
+import { evaluatedName, useObservedGalaxy } from './useObservedGalaxy';
 import { useSampled, type SampledObservation } from './useSampled';
 
 export type DrawnObservation = ReturnType<typeof useObservationPicture>;
@@ -37,7 +37,7 @@ export function useObservationPicture({
   });
   const { last, failed } = observed;
   const isWrong = couldDraw === false || failed !== null;
-  const isCurrent = !isWrong && last !== undefined && nameOf(last) === shown.galaxy?.label;
+  const isCurrent = !isWrong && last !== undefined && evaluatedName(last) === shown.galaxy?.label;
   return {
     options,
     sampled,

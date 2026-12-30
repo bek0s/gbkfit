@@ -11,8 +11,8 @@ import { paintRaster } from '@/shared/map/paint';
 import { MapPixelsContext, sizeOf, type MapPixels, type Pixel } from '@/shared/map/pixels';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
 import { useMapGestures } from '@/shared/map/useMapGestures';
-import { InPlace } from '@/shared/ui/slots';
-import type { Range, SkyMap } from './skyMap';
+import { InSlot } from '@/shared/ui/slots';
+import type { ColourRange, SkyMap } from './skyMap';
 import styles from './SkyPlane.module.css';
 
 // The device pixels across the canvas, at most
@@ -50,7 +50,7 @@ export function SkyPlane({
 }: {
   map: SkyMap | undefined;
   // That of its colours
-  range: Range | null;
+  range: ColourRange | null;
   // Of the field, arcsec
   width: number;
   psf?: Ellipse | null;
@@ -154,7 +154,7 @@ export function SkyPlane({
       )}
       {compass && <Compass rota={map?.frame.rota} />}
       {map && pointer && (
-        <InPlace name="readout">
+        <InSlot name="readout">
           {[
             nameOf?.(pointer),
             skyText(pointer, map.frame),
@@ -163,7 +163,7 @@ export function SkyPlane({
           ]
             .filter(Boolean)
             .join(' · ')}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

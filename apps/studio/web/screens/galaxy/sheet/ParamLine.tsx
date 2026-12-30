@@ -10,7 +10,7 @@ import { ValuesRow } from './ValuesRow';
 // A parameter of a galaxy as a row of its sheet, in the model and in the list of
 // the parameters: several values, e.g. one per ring, as ValuesRow says, and else as
 // SettingRow does. Whether a fit frees it, and its limits then, are set in the fit;
-// those that its params block gives are kept as its value changes.
+// those that its params piece gives are kept as its value changes.
 export function ParamLine({
   param,
   limit = Infinity,

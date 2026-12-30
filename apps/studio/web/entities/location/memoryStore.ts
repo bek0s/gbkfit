@@ -9,9 +9,9 @@ import { NOTHING, type Memory } from './memory';
 const KEYS: Record<keyof Memory, string> = {
   project: 'project',
   projects: 'opened-projects',
-  blocks: 'opened',
-  places: 'places',
-  renames: 'renames',
+  pieces: 'opened-pieces',
+  places: 'left-at',
+  renames: 'renamed',
 };
 const PARTS = Object.keys(KEYS) as (keyof Memory)[];
 

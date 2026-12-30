@@ -3,7 +3,7 @@ import type { Param } from '@/entities/parameter/param';
 import { asList, getAt, setAt, type Options, type Path } from '@/shared/lib/options';
 import { ringRadii } from './components';
 import { isInStep, withChange, withDescription, type EditedGalaxy } from './edited';
-import { withoutPiece } from './pieces';
+import { withoutPart } from './modelParts';
 import { withoutTrait, withTrait } from './traits';
 
 // What the library would say of a galaxy: a parameter of each trait of its
@@ -64,7 +64,7 @@ test('several edits before a description are carried over in turn', () => {
   const once = withChange(GALAXY, withoutTrait(GALAXY.options, PLACE, 0));
   expect(isInStep(once)).toBe(false);
   expect(once.properties).toBe(GALAXY.properties);
-  const twice = withChange(once, withoutPiece(once.options, 'components', 1));
+  const twice = withChange(once, withoutPart(once.options, 'components', 1));
   expect(described(twice).properties).toEqual({ a_v1: 2, a_posa: [0, 10] });
   // (and the first of them alone, as undo leads back to it)
   expect(described(once).properties).toEqual({ a_v1: 2, a_posa: [0, 10], b_posa: 5 });

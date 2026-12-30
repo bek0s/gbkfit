@@ -7,7 +7,7 @@
 import {
   choicesOf,
   membersOf,
-  resolve,
+  resolveRef,
   typeOf,
   type Defs,
   type Schema,
@@ -42,7 +42,7 @@ export type Reading =
   | { kind: 'file' }
   // Names, typed
   | { kind: 'names' }
-  // The name of a part of the piece, or of a block of the project, or several
+  // The name of a part of the piece, or of a piece of the project, or several
   | { kind: 'references'; to: string; takesOne: boolean; takesSeveral: boolean }
   // Options of its own, or a list of such
   | { kind: 'group'; node: Schema }
@@ -51,11 +51,11 @@ export type Reading =
   // list of members
   | { kind: 'member'; family: string; choices: Choice[] }
   | { kind: 'members'; family: string }
-  // A block of the project, by its name, in place of a member
-  | { kind: 'block'; family: string }
+  // A piece of the project, by its name, in place of a member
+  | { kind: 'piece'; family: string }
   | { kind: 'kept' };
 
-export type Kind = Reading['kind'];
+export type ReadingKind = Reading['kind'];
 
 export function readingOf(node: Schema, value: unknown, defs: Defs): Reading {
   const forms = formsIn(node, defs);
@@ -71,12 +71,12 @@ export function readingOf(node: Schema, value: unknown, defs: Defs): Reading {
   const family = forms.find((form) => form.family !== null && !isList(form.node))?.family;
   const candidates = [
     ...(whole ? [whole] : []),
-    ...(family ? [{ kind: 'block', family } as const] : []),
+    ...(family ? [{ kind: 'piece', family } as const] : []),
     ...simplestFirst(forms).flatMap((form) => readAs([form], defs) ?? []),
   ];
   const isNone = value === undefined || value === null;
   const read = candidates.find((reading) =>
-    isNone ? reading.kind !== 'block' : holds(reading, value),
+    isNone ? reading.kind !== 'piece' : holds(reading, value),
   );
   // A text where a number goes, e.g. 'abc', is wrong: the box of the number says so
   const isPlain = !isObject(value) && !Array.isArray(value);
@@ -99,7 +99,7 @@ interface Form {
 
 // The forms of an option but none, choices of choices flattened
 function formsIn(node: Schema, defs: Defs): Form[] {
-  const resolved = resolve(node, defs);
+  const resolved = resolveRef(node, defs);
   if (Array.isArray(resolved.anyOf))
     return (resolved.anyOf as Schema[]).flatMap((form) => formsIn(form, defs));
   if (resolved.type === 'null') return [];
@@ -177,7 +177,7 @@ const isNumeric = ({ type }: Schema) =>
 // the exposures of a slitless spectrograph
 function groupOf(nodes: Schema[], defs: Defs): Schema | undefined {
   const list = nodes.find(isList);
-  const group = list && resolve(itemsOf(list), defs);
+  const group = list && resolveRef(itemsOf(list), defs);
   const isSame = (node: Schema) => JSON.stringify(node) === JSON.stringify(group);
   return group && isGroup(group) && nodes.every((node) => node === list || isSame(node))
     ? group
@@ -225,7 +225,7 @@ function holds(reading: Reading, value: unknown): boolean {
       return typeof value === 'boolean';
     case 'quantity':
     case 'text':
-    case 'block':
+    case 'piece':
       return isText(value);
     case 'file':
       return isText(value) || isObject(value);

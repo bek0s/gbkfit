@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 import type { SkyFrame } from '@/shared/lib/sky';
-import { alongCut, angleOf, cutThrough, middleOf, turned, type Line } from './cut';
+import { alongCut, angleOf, cutThrough, middleOf, turned, type CutLine } from './cut';
 import type { Pixel } from './pixels';
 
 const SQUARE = [11, 11];
 const MIDDLE: Pixel = [5, 5];
 const EAST_LEFT: SkyFrame = { step: [-2, 2], rpix: MIDDLE, rota: 0 };
 
-const textOf = (line: Line) =>
+const textOf = (line: CutLine) =>
   line.map((end) => end.map((v) => Number(v.toFixed(6))).join(',')).join(' to ');
 
 test('the angle of a cut is from north to east, or on the pixels without a sky', () => {
@@ -39,7 +39,7 @@ test('a cut turned keeps its middle and its length', () => {
 });
 
 test('the pixels along a cut are those on the map, from its first end', () => {
-  const cut: Line = [
+  const cut: CutLine = [
     [-1, 2],
     [2, 2],
   ];

@@ -2,13 +2,13 @@
 // comparison, of all of them or of the one shown, and of the comparisons
 // of the project, which take that run in; each opens.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { comparedRuns, comparisonOf, useComparisons } from '@/entities/comparison/comparison';
+import { comparisonOf, runsOfComparison, useComparisons } from '@/entities/comparison/comparison';
 import { datasetNames } from '@/entities/run/datasets';
-import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
+import { pieceQuery, useUpdatePiece } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
-import { go } from '@/entities/location/place';
+import { go } from '@/entities/location/pageLocation';
 import { useRuns } from '@/entities/run/queries';
-import { useMake } from '@/features/blocks/NewBlock';
+import { useMake } from '@/features/pieces/NewPiece';
 import type { AnyRun } from '@/shared/api/contract';
 import { CompareIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
@@ -26,7 +26,7 @@ export function CompareRunsMenu({
 }) {
   const make = useMake();
   const client = useQueryClient();
-  const update = useUpdateBlock(project);
+  const update = useUpdatePiece(project);
   const comparisons = useComparisons(project);
   const fitted = useRuns(project) ?? [];
   const folderOf = (entry: AnyRun) => inProject(entry.id, project);
@@ -43,7 +43,7 @@ export function CompareRunsMenu({
     mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
       const query = pieceQuery(project, 'comparisons', name);
       const { content, revision } = await client.fetchQuery({ ...query, staleTime: 0 });
-      const now = comparedRuns(content);
+      const now = runsOfComparison(content);
       if (!now.includes(folder))
         await update.mutateAsync({
           folder: 'comparisons',
@@ -51,7 +51,7 @@ export function CompareRunsMenu({
           content: comparisonOf([...now, folder]),
           basedOn: revision,
         });
-      go({ kind: 'block', folder: 'comparisons', name });
+      go({ kind: 'piece', folder: 'comparisons', name });
     },
   });
   const compare = (entries: AnyRun[]) => () =>

@@ -13,11 +13,11 @@ export interface History<T> {
   readonly filled: T | null;
   // The gesture of the last edit, and when (null: what comes next is a step
   // of its own)
-  readonly last: Step | null;
+  readonly last: EditStep | null;
 }
 
 // An edit: of which gesture (see lib/gesture.ts), and when (ms)
-export interface Step {
+export interface EditStep {
   readonly gesture: number;
   readonly at: number;
 }
@@ -45,7 +45,7 @@ export function begunWith<T>(saved: T | undefined, edited: T | null): History<T>
 export const isAsSaved = <T>({ shown, filled }: History<T>): boolean =>
   shown === null || shown === filled;
 
-export function withEdit<T>(history: History<T>, saved: T, next: T, step: Step): History<T> {
+export function withEdit<T>(history: History<T>, saved: T, next: T, step: EditStep): History<T> {
   const { past, last } = history;
   const before = history.shown ?? saved;
   if (next === before) return history;
@@ -104,7 +104,7 @@ export function reverted<T>(history: History<T>): History<T> {
 
 // As a value is saved (written: with what the save added to it): that is
 // shown, as saved, unless the value was edited since
-export function settled<T>(history: History<T>, value: T, written: T): History<T> {
+export function withSaved<T>(history: History<T>, value: T, written: T): History<T> {
   const shown = (history.shown ?? value) === value ? written : history.shown;
   return { ...history, shown, filled: written, last: null };
 }

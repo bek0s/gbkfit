@@ -8,7 +8,7 @@ import { useOptionsScope } from '../context';
 import type { HasRows, InputProps, Option } from '../option';
 import { OptionLine } from '../OptionLine';
 import type { Choice } from '../reading';
-import { ItemRows, RemoveItem } from './ItemRows';
+import { ListItemRows, RemoveItem } from './ListItemRows';
 import { MemberForm } from './MemberForm';
 
 // A member of a family, e.g. a weight function: its type, a menu, with the
@@ -27,7 +27,7 @@ export function MembersRows({
   const { defs } = useOptionsScope();
   const [first] = typesOf(defs, family);
   return (
-    <ItemRows {...list} start={() => retyped(defs, family, {}, first.value)}>
+    <ListItemRows {...list} start={() => retyped(defs, family, {}, first.value)}>
       {({ onRemove, ...item }) => (
         <Member
           family={family}
@@ -36,7 +36,7 @@ export function MembersRows({
           {...item}
         />
       )}
-    </ItemRows>
+    </ListItemRows>
   );
 }
 

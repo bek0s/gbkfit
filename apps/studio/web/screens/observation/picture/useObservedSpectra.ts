@@ -59,7 +59,7 @@ export function useValues(
 }
 
 // One of them, by its place
-export function spectrumOf({ values, velocities }: Spectra, place: number): (number | null)[] {
+export function spectrumAt({ values, velocities }: Spectra, place: number): (number | null)[] {
   const n = values.length / velocities.length;
   return velocities.map((_, channel) => {
     const value = values[channel * n + place];

@@ -5,7 +5,7 @@ import { frameAbout, lengthText } from '@/shared/lib/sky';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { SelectTools } from '@/shared/map/MapTools';
 import { useMapLook } from '@/shared/map/useMapLook';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
@@ -23,7 +23,7 @@ export const SlicesView = () => (
 const ORIGIN: [number, number] = [0, 0];
 
 function Slices({ volume }: { volume: GalaxyVolume }) {
-  const { whole, scale, zoomOf, kpcPerArcsec } = useViews();
+  const { whole, scale, zoomOf, kpcPerArcsec } = useGalaxyViews();
   const { slices, light } = useMemo(() => {
     const slices = slicesOf(volume);
     const light = lightOn(scale, Math.max(0, ...slices.map(({ values }) => peakOf(values))));

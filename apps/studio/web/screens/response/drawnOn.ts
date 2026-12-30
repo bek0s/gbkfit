@@ -9,25 +9,25 @@ export const GRID_WORDS: Record<Family, { size: string; parts: string }> = {
 
 // The size of the pixels under a PSF, along x and y (arcsec), or the width of
 // the channels under an LSF, alone; null: the fine ones of its own scale
-export type Step = number[] | null;
+export type GridStep = number[] | null;
 
-export const pairOf = (step: Step): [number, number] | null =>
+export const stepPair = (step: GridStep): [number, number] | null =>
   step === null ? null : [step[0], step[1] ?? step[0]];
 
-export const widthOf = (step: Step): number | null => (step === null ? null : step[0]);
+export const stepWidth = (step: GridStep): number | null => (step === null ? null : step[0]);
 
-// A block of the project whose data it is drawn on
+// A piece of the project whose data it is drawn on
 export interface GridSource {
   source: 'dataset' | 'observation';
   name: string;
 }
 
 // What is chosen to draw it on: its own scale, a size as it is typed, which is
-// x alone of an LSF, or the data of a block
+// x alone of an LSF, or the data of a piece
 export type DrawnOn = { source: 'own' } | { source: 'typed'; x: string; y: string } | GridSource;
 
 // The size typed, null while it is not one
-export function typedStep(x: string, y: string, family: Family): Step {
+export function typedStep(x: string, y: string, family: Family): GridStep {
   const [a, b] = [Number(x), Number(y)];
   if (!(a > 0)) return null;
   if (family === 'lsf') return [a];

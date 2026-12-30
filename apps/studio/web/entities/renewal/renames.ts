@@ -3,9 +3,9 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { withProjectMoved } from '@/entities/location/memory';
 import { changeMemory } from '@/entities/location/memoryStore';
-import { blockMoved } from '@/entities/location/place';
+import { pieceMoved } from '@/entities/location/pageLocation';
 import { pieceKey, piecesKey } from '@/entities/piece/queries';
-import { hasValues, isBlockFolder } from '@/entities/project/blockKinds';
+import { hasValues, hasScreen } from '@/entities/project/pieceKinds';
 import { notesKey, projectChanged, projectKey, projectsKey } from '@/entities/project/queries';
 import { fitMoved } from '@/entities/run/queries';
 import { call } from '@/shared/api/client';
@@ -50,5 +50,5 @@ export function pieceRenamed(client: QueryClient, project: string, piece: Rename
 export function screenRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {
   const { folder, name, before } = piece;
   if (folder === 'setups') fitMoved(client, project, before, name);
-  if (isBlockFolder(folder)) blockMoved(project, { folder, name: before }, name);
+  if (hasScreen(folder)) pieceMoved(project, { folder, name: before }, name);
 }

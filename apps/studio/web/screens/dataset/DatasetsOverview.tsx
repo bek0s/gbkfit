@@ -13,28 +13,28 @@ import { useInViewport } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { kept } from '@/entities/dataset/arrays';
 import { checkedDataset } from '@/entities/dataset/checked';
-import { kindOfType, slotTitle } from '@/entities/dataset/kinds';
+import { datasetKindOf, itemSlotTitle } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
 import { DATASET_CHECKS } from '@/entities/dataset/queries';
 import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { useCheck } from '@/entities/piece/checks';
 import type { ListedPiece } from '@/entities/piece/listed';
 import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import {
-  BlockRow,
-  BlockTable,
+  PieceRow,
+  PieceTable,
   NoValue,
   TimeCell,
   timeOf,
   useReportRow,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
+} from '@/features/pieces/PieceTable';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { DataArray } from '@/shared/api/contract';
 import { failureOf, hasError } from '@/shared/lib/problems';
@@ -46,7 +46,7 @@ import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 
 // The columns, by the key of the value of a row that sorts by each, and
 // what that value is
-const COLUMNS: Column[] = [
+const COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Dataset', by: 'name' },
   { key: 'kind', title: 'Kind', by: 'kind' },
   { key: 'pixels', title: 'Pixels', by: 'the number of pixels', numeric: true },
@@ -67,7 +67,7 @@ export function DatasetsOverview() {
   const pieceOf = usePiecesOf(project, 'datasets');
   return (
     <ScreenFrame>
-      <BlockTable
+      <PieceTable
         id="datasets"
         columns={COLUMNS}
         names={info?.names.datasets ?? []}
@@ -81,7 +81,7 @@ export function DatasetsOverview() {
             {...row}
           />
         )}
-      </BlockTable>
+      </PieceTable>
     </ScreenFrame>
   );
 }
@@ -101,7 +101,7 @@ function DatasetRow({
 } & TableRow) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
   const { check, error } = useCheck(DATASET_CHECKS, project, name, inViewport);
-  const kind = kindOfType(options?.type);
+  const kind = datasetKindOf(options?.type);
   const info = useKindInfo(kind);
   const draft = useMemo(
     () => (info && options ? draftOfDataset(info, options, project) : undefined),
@@ -128,7 +128,7 @@ function DatasetRow({
     ? dataset.slots.flatMap((slot) => {
         const given = dataset.draft.items[slot.key].unit;
         const unit = unitText(given || dataset.arrays[slot.key]?.found.data?.unit);
-        return unit ? [{ map: slotTitle(slot), unit }] : [];
+        return unit ? [{ map: itemSlotTitle(slot), unit }] : [];
       })
     : [];
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
@@ -160,7 +160,7 @@ function DatasetRow({
   // (one with an error has no picture; of the others, those on the screen)
   const isPictured = inViewport && array !== undefined && !hasError(problems);
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="datasets"
@@ -197,7 +197,7 @@ function DatasetRow({
       </td>
       <td>{prepared === 'yes' ? 'yes' : <NoValue reading={reading && prepared === null} />}</td>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }
 

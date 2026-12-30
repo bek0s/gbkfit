@@ -6,7 +6,7 @@ import { BoardBody } from '@/features/board/BoardBody';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import type { ProgressPoint } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 import styles from './Live.module.css';
@@ -63,7 +63,7 @@ export function ProgressView({
         )}
       </BoardBody>
       {at && (
-        <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2!.toPrecision(7)}`}</InPlace>
+        <InSlot name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2!.toPrecision(7)}`}</InSlot>
       )}
     </>
   );

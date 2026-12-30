@@ -12,8 +12,8 @@ import { Select } from '@/shared/ui/field/Select';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';
-import { Item, ItemPart, useShowItem } from './Item';
-import { PieceOptions } from './Member';
+import { PartOptions } from './Member';
+import { ItemPart, PartItem, useShowItem } from './PartItem';
 import styles from './Rings.module.css';
 import { ringsWords } from './words';
 
@@ -46,7 +46,7 @@ export function Rings({
     show(option);
   };
   return (
-    <Item
+    <PartItem
       id={option}
       title={title}
       keys={option}
@@ -64,8 +64,8 @@ export function Rings({
           onRemove={isRequired ? undefined : () => set(nodes, undefined)}
         />
       )}
-      <PieceOptions family="component" path={path} keys={options} />
-    </Item>
+      <PartOptions family="component" path={path} keys={options} />
+    </PartItem>
   );
 }
 

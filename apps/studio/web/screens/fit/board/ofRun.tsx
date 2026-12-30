@@ -1,7 +1,7 @@
 import type { FitRun } from '@/entities/run/fitRun';
 import type { NamedValue } from '@/entities/run/values';
 import type { OwnView } from '@/features/board/Board';
-import type { Cell } from '@/shared/lib/csv';
+import type { CsvCell } from '@/shared/lib/csv';
 import type { Options } from '@/shared/lib/options';
 import { saveCsv } from '@/shared/lib/save';
 import { Empty } from '@/shared/ui/state/Empty';
@@ -23,7 +23,7 @@ export interface RunShown {
   name: string;
   texts: PictureText[];
   // Its table of values
-  table: () => Cell[][];
+  table: () => CsvCell[][];
 }
 
 export const hasBestFit = ({ result, bestFit }: FitRun) => result !== null && bestFit !== null;

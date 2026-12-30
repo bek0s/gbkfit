@@ -3,12 +3,12 @@
 // data and the sight of each observation.
 import { keyName } from '@/entities/parameter/param';
 import { withTiesRenamed } from '@/entities/parameter/ties';
-import { blockNameOf } from '@/entities/project/names';
+import { pieceNameOf } from '@/entities/project/names';
 import { freeName } from '@/shared/lib/freeName';
 import type { Options } from '@/shared/lib/options';
 import { withDataset, withDatasets } from './datasets';
 import { withDepthRenamed } from './depthOrder';
-import { itemsOf, itemValue, namesOfItems, type Item, type Section } from './items';
+import { itemsOf, itemValue, namesOfItems, type RecipeItem, type RecipeSection } from './items';
 import { ownProperties, withOwnProperty, withPieceLayers } from './layers';
 import { withoutSeen, withSeen, withSeenRenamed, withSeens } from './seen';
 
@@ -16,8 +16,8 @@ import { withoutSeen, withSeen, withSeenRenamed, withSeens } from './seen';
 // the pieces of the project with saved values.
 export function withItems(
   setup: Options,
-  section: Section,
-  items: Item[],
+  section: RecipeSection,
+  items: RecipeItem[],
   valued: Set<string>,
 ): Options {
   return withPieceLayers({ ...setup, [section]: items.map(itemValue) }, setup, valued);
@@ -38,17 +38,17 @@ export function withItemPlaced(
     withItems(to, section, [...itemsOf(to, section), { name, piece, options: null }], valued);
   if (section === 'galaxies' && items.length === 0) return add(setup, null);
   if (section === 'lenses' || items.length > 1 || items[0].name !== null)
-    return add(setup, freeName(blockNameOf(piece), namesOfItems(setup)));
-  const first = freeName(blockNameOf(items[0].piece ?? 'galaxy'), namesOfItems(setup));
+    return add(setup, freeName(pieceNameOf(piece), namesOfItems(setup)));
+  const first = freeName(pieceNameOf(items[0].piece ?? 'galaxy'), namesOfItems(setup));
   const named = withItemName(setup, section, 0, first, parameters, valued);
-  return add(named, freeName(blockNameOf(piece), namesOfItems(named)));
+  return add(named, freeName(pieceNameOf(piece), namesOfItems(named)));
 }
 
 // The setup with an item of a section given another name, or none, given the names of its
 // parameters before: their prefix is its name
 export function withItemName(
   setup: Options,
-  section: Section,
+  section: RecipeSection,
   index: number,
   name: string | null,
   parameters: string[],
@@ -73,7 +73,7 @@ export function withItemName(
 // The setup without an item of a section, given the names of its parameters
 export function withoutItem(
   setup: Options,
-  section: Section,
+  section: RecipeSection,
   index: number,
   parameters: string[],
   valued: Set<string>,

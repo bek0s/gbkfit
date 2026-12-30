@@ -11,7 +11,7 @@ import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { Failure } from '@/shared/ui/state/Note';
 import { Figure } from '@/shared/ui/view/Figure';
-import type { CubeSpectrum } from '../reads';
+import type { SpectrumOfCube } from '../reads';
 import type { ChannelTexts } from './channels';
 import type { SpectrumRange } from './SpectrumDisplay';
 import styles from './SpectrumFigure.module.css';
@@ -36,7 +36,7 @@ export function SpectrumFigure({
   about: string;
   // Undefined: no pixel is picked, or another is hovered
   onClearPixel?: () => void;
-  spectrum: CubeSpectrum | undefined;
+  spectrum: SpectrumOfCube | undefined;
   error: Error | null;
   texts: ChannelTexts;
   channel: number;

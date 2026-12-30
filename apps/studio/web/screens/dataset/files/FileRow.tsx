@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { FileLines } from '@/features/data-files/FileEditor';
 import { useFileSource, type FileSource } from '@/features/data-files/FileSources';
+import type { Path } from '@/shared/lib/options';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { RowName } from '../RowName';
 import styles from './FileRow.module.css';
-
-export type Path = (string | number)[];
 
 // The ways to give a file: of the workspace, or of this computer
 export type Sources = Pick<FileSource, 'fromWorkspace' | 'fromComputer'>;

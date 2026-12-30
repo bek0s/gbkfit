@@ -20,10 +20,10 @@ export interface TypeChoice {
 }
 
 // A node of the schema, its references followed
-export function resolve(node: Schema, defs: Defs): Schema {
+export function resolveRef(node: Schema, defs: Defs): Schema {
   const ref = node.$ref;
   if (typeof ref === 'string' && ref.startsWith('#/$defs/'))
-    return resolve(defs[ref.slice(8)] ?? {}, defs);
+    return resolveRef(defs[ref.slice(8)] ?? {}, defs);
   return node;
 }
 
@@ -31,7 +31,7 @@ export function resolve(node: Schema, defs: Defs): Schema {
 // each of a type (its const) and with the title of its type, in the order
 // of the schema
 export function membersOf(node: Schema, defs: Defs): Schema[] {
-  const resolved = resolve(node, defs);
+  const resolved = resolveRef(node, defs);
   const choices = resolved.oneOf as Schema[] | undefined;
   if (!choices) return typeOf(resolved) === undefined ? [] : [resolved];
   // (the forms of a member, e.g. a beam by its axes or by a file, have its
@@ -176,7 +176,7 @@ export function hasOption(member: Schema | undefined, key: string): boolean {
 // The forms of a schema node (but null), resolved
 export function formsOfNode(node: Schema, defs: Defs): Schema[] {
   const forms = Array.isArray(node.anyOf) ? (node.anyOf as Schema[]) : [node];
-  return forms.map((form) => resolve(form, defs)).filter((form) => form.type !== 'null');
+  return forms.map((form) => resolveRef(form, defs)).filter((form) => form.type !== 'null');
 }
 
 // The title of an option (the library's, else its key), and what it is,

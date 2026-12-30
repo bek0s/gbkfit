@@ -1,10 +1,10 @@
 // The datasets of a project as they are saved and as the server checked them, for a list.
 import type { DatasetCheck, DatasetFile } from '@/shared/api/contract';
 import type { Problem } from '@/shared/lib/problems';
-import { usedSlots, type Draft } from './draft';
-import { ROLES, type Item, type Role } from './item';
+import { usedSlots, type DatasetDraft } from './draft';
+import { ROLES, type DatasetItem, type Role } from './item';
 import type { KindInfo } from './kinds';
-import { isWhole, libraryProblems, problemsOf } from './problems';
+import { isWhole, libraryProblems, draftProblems } from './problems';
 import { isReading, NO_FOOTPRINT, type Arrays, type DraftArrays } from './resolved';
 
 interface CheckedDataset extends DraftArrays {
@@ -17,7 +17,7 @@ interface CheckedDataset extends DraftArrays {
 /** A dataset of the project, by the draft of it, with what its check found (if it has come). */
 export function checkedDataset(
   info: KindInfo,
-  draft: Draft,
+  draft: DatasetDraft,
   check: DatasetCheck | undefined,
 ): CheckedDataset {
   const files = new Map(check?.files.map((file) => [file.option.join('.'), file]));
@@ -39,7 +39,7 @@ export function checkedDataset(
     problems: isReading(dataset)
       ? []
       : [
-          ...problemsOf(dataset),
+          ...draftProblems(dataset),
           ...(isWhole(dataset) ? libraryProblems(dataset, check?.problems ?? []) : []),
         ],
     isPrepared: first === undefined ? false : files.get(optionOf(first, 'data'))?.is_prepared,
@@ -47,7 +47,7 @@ export function checkedDataset(
 }
 
 // The arrays of an item, of the files of its options
-function arraysIn(item: Item, fileOf: (role: Role) => DatasetFile | undefined): Arrays {
+function arraysIn(item: DatasetItem, fileOf: (role: Role) => DatasetFile | undefined): Arrays {
   const arrays: Arrays = { found: {}, inFile: {}, errors: {}, current: true };
   for (const { role } of ROLES) {
     if (item.files[role] === undefined) continue;

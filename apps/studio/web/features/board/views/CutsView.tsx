@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
-import { angleOf, cutThrough, middleOf, turned, type Line } from '@/shared/map/cut';
+import { angleOf, cutThrough, middleOf, turned, type CutLine } from '@/shared/map/cut';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
@@ -15,12 +15,12 @@ import { BoardBody } from '../BoardBody';
 import { ContoursTool } from '../ContoursTool';
 import type { Room } from '../layout';
 import { centreOf, cubeOf, subjectOf } from '../models';
-import { useCuts, useMomentMaps, type Slit } from '../reads';
+import { useCuts, useMomentMaps, type CutSlit } from '../reads';
 import { modeOf } from '../residuals';
 import { captionOf } from '../slots';
 import type { ViewProps } from '../state';
-import { CutBlocks, type ShownCut } from './CutBlocks';
-import { MapBlock, type MapHover } from './MapBlock';
+import { CutGroups, type ShownCut } from './CutGroups';
+import { MapGroup, type MapHover } from './MapGroup';
 
 // How far the ends of a cut are from its middle at first, of the map
 const REACH = 1 / 3;
@@ -42,9 +42,9 @@ export function CutsView(props: ViewProps) {
   // Without its axes on the field, the cut is drawn
   const how = axes ? marks.cut : 'drawn';
   const drawn = marks.drawn ?? cutThrough(shape, frame, centre, pa, REACH);
-  const draw = (line: Line) => onMarks({ drawn: line });
+  const draw = (line: CutLine) => onMarks({ drawn: line });
 
-  const cuts: (ShownCut & Slit)[] =
+  const cuts: (ShownCut & CutSlit)[] =
     how === 'axes' && axes
       ? [
           { key: 'major', title: 'Major axis', angle: axes.pa, isMajor: true },
@@ -126,7 +126,7 @@ export function CutsView(props: ViewProps) {
             {failed ? (
               <Failure>{failed}</Failure>
             ) : (
-              <CutBlocks
+              <CutGroups
                 {...props}
                 items={cubes}
                 cuts={cuts}
@@ -144,12 +144,12 @@ export function CutsView(props: ViewProps) {
 }
 
 // The angle of a slit on the pixels, and the size on the sky of a step along it
-function slitAlong(line: Line, frame: ViewProps['field']['frame']) {
+function slitAlong(line: CutLine, frame: ViewProps['field']['frame']) {
   const pa = angleOf(line, null);
   return { pa, step: frame && skyAlong(directionOf(pa, null), frame) };
 }
 
-const lengthOf = ([[x0, y0], [x1, y1]]: Line) => Math.hypot(x1 - x0, y1 - y0);
+const lengthOf = ([[x0, y0], [x1, y1]]: CutLine) => Math.hypot(x1 - x0, y1 - y0);
 
 function angleText(angle: number): string {
   return `${Math.round((((angle % 360) + 360) % 360) * 10) / 10}°`;
@@ -168,14 +168,14 @@ function LightMaps({
   ...props
 }: ViewProps & {
   room: Room;
-  line: Line;
-  onLine: (line: Line) => void;
+  line: CutLine;
+  onLine: (line: CutLine) => void;
 }) {
   const { kinds, failed } = useMomentMaps(props.models, props.marks.line);
   const [hover, setHover] = useState<MapHover>(null);
   if (failed) return <Failure>{failed}</Failure>;
   return (
-    <MapBlock
+    <MapGroup
       {...props}
       kind={kinds[0]}
       hasSky

@@ -1,4 +1,4 @@
-import { propertiesOf, resolve, type Defs, type Schema } from '@/entities/library/schema';
+import { propertiesOf, resolveRef, type Defs, type Schema } from '@/entities/library/schema';
 import { CHANNEL_KEYS } from '@/entities/observation/sections';
 import { useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
@@ -45,7 +45,7 @@ export function ChannelRows({
 
 // The schema of the axis, of an option that need not be given
 function axisOf(node: Schema, defs: Defs): Schema {
-  const whole = resolve(node, defs);
+  const whole = resolveRef(node, defs);
   const forms = (whole.anyOf as Schema[] | undefined) ?? [];
-  return forms.map((form) => resolve(form, defs)).find((form) => form.properties) ?? whole;
+  return forms.map((form) => resolveRef(form, defs)).find((form) => form.properties) ?? whole;
 }

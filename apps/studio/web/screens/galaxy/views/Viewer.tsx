@@ -8,7 +8,7 @@ import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo } from 'react';
 import { LEAST_LIGHT } from '@/entities/evaluation/light';
 import {
-  mapOf,
+  galaxyMapOf,
   useGalaxyMaps,
   type GalaxyPicture,
   type GalaxyToDraw,
@@ -25,8 +25,8 @@ import type { KeptZoom } from '@/shared/map/useZoom';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
-import type { Orientation, Quantity } from './content';
-import { useViews } from './context';
+import type { Orientation, ViewQuantity } from './content';
+import { useGalaxyViews } from './context';
 import { shownMapOf, type ShownQuantity } from './shownMap';
 import styles from './Viewer.module.css';
 import { ViewError } from './ViewError';
@@ -69,7 +69,7 @@ const SETTLE_MS = 350;
 interface RenderMapProps {
   galaxy: GalaxyToDraw;
   orientation: Orientation;
-  quantity: Quantity;
+  quantity: ViewQuantity;
   // The component shown alone, if any
   isolated: string | null;
   // The scale of its light
@@ -94,7 +94,7 @@ export function RenderMap({
   const side = Math.max(120, Math.min(width, height - 40));
   const key = JSON.stringify([galaxy, orientation]);
   const [settledKey] = useDebouncedValue(key, SETTLE_MS);
-  const { params, hasDepth } = useViews();
+  const { params, hasDepth } = useGalaxyViews();
   const size = renderSize(side || 400, hasDepth, settledKey !== key);
   const {
     data: shown,
@@ -163,9 +163,9 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
   // (the ids of its markers, its own: another view may show arrows too,
   // and a marker of a hidden one draws none)
   const marker = useId();
-  const vx = mapOf(galaxy, 'velocity_x', component);
-  const vy = mapOf(galaxy, 'velocity_y', component);
-  const light = mapOf(galaxy, 'surface_brightness', component);
+  const vx = galaxyMapOf(galaxy, 'velocity_x', component);
+  const vy = galaxyMapOf(galaxy, 'velocity_y', component);
+  const light = galaxyMapOf(galaxy, 'surface_brightness', component);
   const arrows = useMemo(() => {
     if (!vx || !vy || !light) return [];
     const n = galaxy.size;

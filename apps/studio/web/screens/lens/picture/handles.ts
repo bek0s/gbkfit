@@ -34,7 +34,7 @@ export function handlesOf(params: Valued[]): Handles | null {
 }
 
 // The centre of a piece that has one, which a dot marks while it is not selected
-export interface Dot {
+export interface CentreDot {
   piece: string;
   x: number;
   y: number;
@@ -42,7 +42,7 @@ export interface Dot {
   colour: string;
 }
 
-export function dotOf(piece: string, params: Valued[], colour: string): Dot | null {
+export function dotOf(piece: string, params: Valued[], colour: string): CentreDot | null {
   const { xpos: x, ypos: y } = handlesOf(params)?.values ?? {};
   return x === undefined || y === undefined ? null : { piece, x, y, colour };
 }

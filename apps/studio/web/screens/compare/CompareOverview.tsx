@@ -7,10 +7,10 @@
 // its file last changed. A click on the head of a column sorts by it, as
 // the page remembers; each opens from its row.
 import { useMemo } from 'react';
-import { comparedRuns } from '@/entities/comparison/comparison';
+import { runsOfComparison } from '@/entities/comparison/comparison';
 import { datasetNames } from '@/entities/run/datasets';
 import { runTitle } from '@/entities/run/names';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { usePiece } from '@/entities/piece/queries';
 import { inWorkspace } from '@/entities/project/paths';
 import { useProject } from '@/entities/project/queries';
@@ -18,23 +18,23 @@ import { rankedByBic } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
 import { warningsOfFit } from '@/entities/run/states';
 import {
-  BlockRow,
-  BlockTable,
+  PieceRow,
+  PieceTable,
   NoValue,
-  problemsOf,
+  rowProblems,
   TimeCell,
   timeOf,
   useReportRow,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
+} from '@/features/pieces/PieceTable';
 import { grouped } from '@/shared/lib/format';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { Warned } from './Warned';
 
-const COLUMNS: Column[] = [
+const COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Comparison', by: 'name' },
   { key: 'datasets', title: 'Datasets', by: 'its datasets' },
   { key: 'results', title: 'Results', by: 'the number of results', numeric: true },
@@ -48,7 +48,7 @@ export function CompareOverview() {
   const info = useProject(project).data;
   return (
     <ScreenFrame>
-      <BlockTable
+      <PieceTable
         id="comparisons"
         columns={COLUMNS}
         names={info?.names.comparisons ?? []}
@@ -61,7 +61,7 @@ export function CompareOverview() {
             {...row}
           />
         )}
-      </BlockTable>
+      </PieceTable>
     </ScreenFrame>
   );
 }
@@ -75,7 +75,7 @@ function ComparisonRow({
   onValues,
 }: { project: string; modified: string | null } & TableRow) {
   const piece = usePiece(project, 'comparisons', name);
-  const runs = comparedRuns(piece.data?.content);
+  const runs = runsOfComparison(piece.data?.content);
   const known = useRuns(project);
   const found = runs.flatMap(
     (run) => known?.find((one) => one.id === inWorkspace(run, project)) ?? [],
@@ -100,12 +100,12 @@ function ComparisonRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow
+    <PieceRow
       project={project}
       folder="comparisons"
       name={name}
       focus={focus}
-      problems={problemsOf(piece)}
+      problems={rowProblems(piece)}
     >
       <td>{datasets || none}</td>
       <NumberCell>{runs.length}</NumberCell>
@@ -120,6 +120,6 @@ function ComparisonRow({
       </td>
       <NumberCell>{next === null ? none : `+${grouped(next)}`}</NumberCell>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }

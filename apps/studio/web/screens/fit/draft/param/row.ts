@@ -45,14 +45,17 @@ export interface FitRowProps {
 
 // What each of its values has a box of, in the order of the columns
 export const COLUMNS = ['value', 'min', 'max'] as const;
-export type Column = (typeof COLUMNS)[number];
+export type ValueColumn = (typeof COLUMNS)[number];
 export type End = 'min' | 'max';
 
-export const nameOf = (param: Param): string => param.title ?? param.name;
+export const paramTitle = (param: Param): string => param.title ?? param.name;
 
-export const numberOf = (value: unknown): number | null =>
+export const numberOrNull = (value: unknown): number | null =>
   typeof value === 'number' ? value : null;
 
 // Its limits in the fit, those of its description where the fit gives none
 export const limitsInFit = (param: Param, property: unknown): [number | null, number | null] =>
-  limitsOf(param, [numberOf(freeOption(property, 'min')), numberOf(freeOption(property, 'max'))]);
+  limitsOf(param, [
+    numberOrNull(freeOption(property, 'min')),
+    numberOrNull(freeOption(property, 'max')),
+  ]);

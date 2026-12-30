@@ -4,7 +4,7 @@ import type { LensDrawing } from '@/entities/lens/queries';
 import { readable } from '@/shared/lib/format';
 import { onScale } from '@/shared/map/scale';
 import { Curves } from './Curves';
-import type { Dot, Handles } from './handles';
+import type { CentreDot, Handles } from './handles';
 import { HandleShapes } from './HandleShapes';
 import styles from './ImagePlane.module.css';
 import { COLOURS, CRITICAL, type Mode } from './modes';
@@ -28,7 +28,7 @@ export function ImagePlane({
   mode: Mode;
   hasCurves: boolean;
   handles: Handles | null;
-  dots: Dot[];
+  dots: CentreDot[];
   onPick: (piece: string) => void;
   onHandle: (name: string, value: number) => void;
 }) {

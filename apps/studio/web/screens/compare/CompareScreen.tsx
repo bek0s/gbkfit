@@ -11,20 +11,20 @@
 // pictures: the results against their data (see CompareBoard). Its edits
 // are written to its file when saved (also Ctrl+S).
 import { useMemo, useState } from 'react';
-import { comparedRuns, comparisonOf, resultColour } from '@/entities/comparison/comparison';
+import { runsOfComparison, comparisonOf, resultColour } from '@/entities/comparison/comparison';
 import { datasetNames, datasetsOf } from '@/entities/run/datasets';
 import { runFileName, runTitle, shortTitles } from '@/entities/run/names';
 import { useDefs } from '@/entities/library/queries';
 import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
-import { go, useProjectPath } from '@/entities/location/place';
+import { go, useProjectPath } from '@/entities/location/pageLocation';
 import { bicBehind } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf, warningsOfFit } from '@/entities/run/states';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { AnyRun } from '@/shared/api/contract';
 import { grouped, significant, when } from '@/shared/lib/format';
@@ -36,7 +36,7 @@ import { MoreIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
-import { Piece, PieceBlock, PieceHead } from '@/shared/ui/sheet/Piece';
+import { Part, PartsSection, PartHead } from '@/shared/ui/sheet/Part';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Empty } from '@/shared/ui/state/Empty';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -58,10 +58,10 @@ interface Result {
 
 export function CompareScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  const edited = useEditedBlock(project, 'comparisons', name);
-  const head = useBlockHead(project, 'comparisons', name);
+  const edited = useEditedPiece(project, 'comparisons', name);
+  const head = usePieceHead(project, 'comparisons', name);
   const defs = useDefs();
-  const runs = comparedRuns(edited.options);
+  const runs = runsOfComparison(edited.options);
   const known = useRuns(project);
   // (the results hidden from the pictures, by run: of the screen, not saved)
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -113,14 +113,14 @@ export function CompareScreen({ name }: { name: string }) {
           <SheetLayout
             sheet={
               <Sheet label="The comparison">
-                <DatasetsBlock
+                <ComparedDatasets
                   project={project}
                   datasets={datasets}
-                  pieces={edited.blocks.datasets ?? []}
+                  pieces={edited.pieces.datasets ?? []}
                   runs={found.map((r) => r.fitted)}
                   defs={defs}
                 />
-                <ResultsBlock
+                <ComparedResults
                   project={project}
                   results={results}
                   several={datasets.length > 1}
@@ -152,7 +152,7 @@ export function CompareScreen({ name }: { name: string }) {
 
 // The datasets that the results fitted: a picture of each, what it is, and
 // how many fitted it, if not all; each that is a piece of the project opens
-function DatasetsBlock({
+function ComparedDatasets({
   project,
   datasets,
   pieces,
@@ -166,7 +166,7 @@ function DatasetsBlock({
   defs: Defs | undefined;
 }) {
   return (
-    <PieceBlock title="Datasets" empty={datasets.length === 0}>
+    <PartsSection title="Datasets" empty={datasets.length === 0}>
       {datasets.map((name) => {
         const count = runs.filter((run) => datasetNames([run]).includes(name)).length;
         return (
@@ -180,7 +180,7 @@ function DatasetsBlock({
           />
         );
       })}
-    </PieceBlock>
+    </PartsSection>
   );
 }
 
@@ -199,10 +199,10 @@ function Dataset({
 }) {
   const type = usePiece(project, 'datasets', isPiece ? name : null).data?.content.type;
   const kind = typeof type === 'string' ? titled(defs, 'dataset', type).label : null;
-  const open = () => go({ kind: 'block', folder: 'datasets', name });
+  const open = () => go({ kind: 'piece', folder: 'datasets', name });
   return (
-    <Piece>
-      <PieceHead
+    <Part>
+      <PartHead
         kind="dataset"
         name={name}
         type={[kind, count].filter(Boolean).join(', ')}
@@ -226,13 +226,13 @@ function Dataset({
           )
         }
       />
-    </Piece>
+    </Part>
   );
 }
 
 // The results of the comparison, each in its colour (see the head of the
 // module), and what adds one
-function ResultsBlock({
+function ComparedResults({
   project,
   results,
   several,
@@ -280,7 +280,7 @@ function ResultsBlock({
       })),
   );
   return (
-    <PieceBlock
+    <PartsSection
       title="Results"
       empty={results.length === 0}
       add={
@@ -308,7 +308,7 @@ function ResultsBlock({
           />
         </ProblemField>
       ))}
-    </PieceBlock>
+    </PartsSection>
   );
 }
 
@@ -384,7 +384,7 @@ function ResultLine({
                 {
                   label: 'Open run',
                   onClick: () =>
-                    go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }),
+                    go({ kind: 'piece', folder: 'setups', name: run.setup, run: run.number }),
                 },
               ]
             : []),

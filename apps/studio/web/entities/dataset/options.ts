@@ -4,14 +4,14 @@ import { inProject, inWorkspace } from '@/entities/project/paths';
 import type { DataArray } from '@/shared/api/contract';
 import { isObject, type Options } from '@/shared/lib/options';
 import { arrayRef } from './arrays';
-import type { Draft } from './draft';
+import type { DatasetDraft } from './draft';
 import {
   ERROR_KINDS,
   MASK_KINDS,
   ROLES,
   type ErrorKind,
   type FileArray,
-  type Item,
+  type DatasetItem,
   type MaskKind,
 } from './item';
 import { KINDS, type KindInfo } from './kinds';
@@ -53,7 +53,7 @@ export function datasetOptions(resolved: Resolved, project: string): Options {
 
 // What the file of errors holds and what the mask marks are given where they are not what
 // the library takes them as
-function itemOptions(item: Item, arrays: Arrays, project: string): Options {
+function itemOptions(item: DatasetItem, arrays: Arrays, project: string): Options {
   const options: Options = {};
   for (const { role } of ROLES) {
     if (role === 'error' && item.errorValue !== null) {
@@ -136,13 +136,13 @@ export function savedAgain(
 // To a draft
 
 // The draft of a dataset of the project as it is, without edits
-export function draftOfDataset(info: KindInfo, options: Options, project: string): Draft {
+export function draftOfDataset(info: KindInfo, options: Options, project: string): DatasetDraft {
   const pathOf = (path: string) => inWorkspace(path, project);
   const given: [string, unknown][] =
     info.kind === 'moments'
       ? info.slots.map(({ key }) => [key, options[key]])
       : [[info.first[0], options]];
-  const items = given.flatMap(([key, item]): [string, Item][] =>
+  const items = given.flatMap(([key, item]): [string, DatasetItem][] =>
     isObject(item) ? [[key, itemOfOptions(item, pathOf)]] : [],
   );
   return {
@@ -153,8 +153,8 @@ export function draftOfDataset(info: KindInfo, options: Options, project: string
   };
 }
 
-function itemOfOptions(options: Options, pathOf: (path: string) => string): Item {
-  const files: Item['files'] = {};
+function itemOfOptions(options: Options, pathOf: (path: string) => string): DatasetItem {
+  const files: DatasetItem['files'] = {};
   for (const { role } of ROLES) {
     const file = fileArrayOf(options[role], pathOf);
     if (file !== undefined) files[role] = file;

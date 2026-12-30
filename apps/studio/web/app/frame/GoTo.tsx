@@ -1,8 +1,8 @@
-// Go to (Ctrl+K): finds a block of the project, a screen or something to
+// Go to (Ctrl+K): finds a piece of the project, a screen or something to
 // make by its name, under the titles of their groups; with nothing typed,
-// the blocks opened last first. Arrows choose, Enter goes. It finds in
+// the pieces opened last first. Arrows choose, Enter goes. It finds in
 // what its tag says, before what is typed: the section it was opened in
-// (its blocks and what makes them; the last line finds in all the
+// (its pieces and what makes them; the last line finds in all the
 // project), what was opened last, or the projects of the workspace. The ×
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
@@ -14,12 +14,12 @@ import { projectName } from '@/entities/project/projects';
 import { useProject, useProjects } from '@/entities/project/queries';
 import { SECTION_KEYS, SECTION_OF, SECTIONS } from '@/entities/location/sections';
 import { search, useSearched, type Searched } from '@/entities/location/search';
-import { BLOCK_FOLDERS, BLOCK_KINDS } from '@/entities/project/blockKinds';
+import { SCREEN_FOLDERS, PIECE_KINDS } from '@/entities/project/pieceKinds';
 import { useMemory } from '@/entities/location/memoryStore';
 import { sectionOf } from '@/entities/location/navigation';
-import { go, openProject, openSection, usePlace } from '@/entities/location/place';
-import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
-import { useStart } from '@/features/blocks/NewBlock';
+import { go, openProject, openSection, usePageLocation } from '@/entities/location/pageLocation';
+import { PIECE_ICONS, SECTION_ICONS } from '@/features/pieces/pieceIcons';
+import { useStart } from '@/features/pieces/NewPiece';
 import { inSentence, when } from '@/shared/lib/format';
 import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { useFocusBack } from '@/shared/ui/hooks/useFocusBack';
@@ -36,7 +36,7 @@ interface Found {
   note?: string;
   // What it is found by too, not shown (e.g. its type in its file)
   also?: string;
-  // The section it is of, or makes a block of (none: of all the Studio)
+  // The section it is of, or makes a piece of (none: of all the Studio)
   section?: Searched;
   run: () => void;
   // Whether Go to stays open as it runs (e.g. as it finds elsewhere)
@@ -49,7 +49,7 @@ const SHOWN = 40;
 
 // The button of the bar that opens it
 export function GoToButton() {
-  const { project, screen } = usePlace();
+  const { project, screen } = usePageLocation();
   const start = () => search(project === null ? 'projects' : tagOf(sectionOf(screen)));
   useControlKeys((key) => {
     if (key !== 'k') return false;
@@ -66,7 +66,7 @@ export function GoToButton() {
   );
 }
 
-// (a section that has blocks; home: all the project)
+// (a section that has pieces; home: all the project)
 const tagOf = (section: Searched): Searched => (section === 'home' ? 'all' : section);
 
 const titleOfTag = (tag: Searched): string =>
@@ -89,7 +89,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   const box = useFocusTrap();
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
-  const { project } = usePlace();
+  const { project } = usePageLocation();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(0);
   const query = text.trim().toLowerCase();
@@ -266,7 +266,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
 
 // All that is found under a tag, in the order it is shown
 function useFound(tag: Searched, onSettings: () => void): Found[] {
-  const { project } = usePlace();
+  const { project } = usePageLocation();
   const memory = useMemory();
   const start = useStart();
   const info = useProject(project).data;
@@ -287,13 +287,13 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         };
       });
     }
-    const opened = project === null ? [] : (memory.blocks[project] ?? []);
+    const opened = project === null ? [] : (memory.pieces[project] ?? []);
     const lately = opened.flatMap(({ screen, at }) =>
-      screen.kind === 'block' && (tag === 'recent' || tag === 'all' || sectionOf(screen) === tag)
+      screen.kind === 'piece' && (tag === 'recent' || tag === 'all' || sectionOf(screen) === tag)
         ? {
             key: `recent/${screen.folder}/${screen.name}`,
             group: tag === 'recent' ? undefined : 'Recent',
-            icon: BLOCK_ICONS[screen.folder],
+            icon: PIECE_ICONS[screen.folder],
             title: screen.name,
             note: when(at),
             run: () => go(screen),
@@ -301,8 +301,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         : [],
     );
     if (tag === 'recent') return lately;
-    const blocks = BLOCK_FOLDERS.flatMap((folder) => {
-      const { many } = BLOCK_KINDS[folder];
+    const pieces = SCREEN_FOLDERS.flatMap((folder) => {
+      const { many } = PIECE_KINDS[folder];
       const section = SECTION_OF[folder];
       const family = families?.find((each) => each.folder === folder)?.family;
       return (info?.names[folder] ?? []).map((name) => {
@@ -310,12 +310,12 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         return {
           key: `${folder}/${name}`,
           group: many,
-          icon: BLOCK_ICONS[folder],
+          icon: PIECE_ICONS[folder],
           title: name,
           note: type && family ? titleOf(defs, family, type) : undefined,
           also: type,
           section,
-          run: () => go({ kind: 'block', folder, name }),
+          run: () => go({ kind: 'piece', folder, name }),
         };
       });
     });
@@ -335,15 +335,15 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         run: onSettings,
       },
     ];
-    const makes = BLOCK_FOLDERS.map((folder) => ({
+    const makes = SCREEN_FOLDERS.map((folder) => ({
       key: `new/${folder}`,
       group: 'Make',
-      icon: BLOCK_ICONS[folder],
-      title: `New ${inSentence(BLOCK_KINDS[folder].one)}`,
+      icon: PIECE_ICONS[folder],
+      title: `New ${inSentence(PIECE_KINDS[folder].one)}`,
       section: SECTION_OF[folder],
       run: () => start(folder),
     }));
-    const found: Found[] = [...blocks, ...screens, ...makes];
+    const found: Found[] = [...pieces, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
   }, [tag, info, projects, defs, families, project, memory, start, onSettings]);
 }

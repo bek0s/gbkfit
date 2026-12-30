@@ -4,7 +4,7 @@ import { significant } from '@/shared/lib/format';
 import { Dot } from '@/shared/ui/text/Dot';
 import type { Compared } from './compared';
 import { levelsText } from './contours';
-import type { Slot } from './layout';
+import type { PictureSlot } from './layout';
 import type { BoardModel } from './models';
 import { rmsText, type ResidualMode } from './residuals';
 
@@ -16,7 +16,7 @@ const PARTS_FIRST = (a: BoardModel, b: BoardModel) =>
 export function slotsOf(
   models: BoardModel[],
   has: { data: boolean; residual: (model: number) => boolean },
-): Slot[] {
+): PictureSlot[] {
   const order = [...models.keys()].sort((a, b) => PARTS_FIRST(models[a], models[b]));
   return [
     ...(has.data ? [{ kind: 'data' as const, model: 0 }] : []),
@@ -28,13 +28,16 @@ export function slotsOf(
 }
 
 // What a picture shows of a comparison
-export function shownIn<T>({ data, models }: Compared<T>, { kind, model }: Slot): T | undefined {
+export function shownIn<T>(
+  { data, models }: Compared<T>,
+  { kind, model }: PictureSlot,
+): T | undefined {
   return kind === 'data' ? data : models[model]?.[kind];
 }
 
 // The title of a picture (several: that of a model has the mark of its colour)
-export function slotTitle(
-  { kind, model }: Slot,
+export function pictureTitle(
+  { kind, model }: PictureSlot,
   models: BoardModel[],
   several: boolean,
 ): ReactNode {
@@ -53,7 +56,7 @@ export function slotTitle(
 // What is said beside it: of a model, what it is (e.g. at the start values),
 // or of several, the reduced χ² of the data; of residuals, their rms
 export function slotAbout(
-  { kind, model }: Slot,
+  { kind, model }: PictureSlot,
   models: BoardModel[],
   several: boolean,
   mode: ResidualMode,
@@ -66,7 +69,7 @@ export function slotAbout(
 }
 
 // The same for who cannot see it
-export function slotLabel({ kind, model }: Slot, models: BoardModel[]): string {
+export function slotLabel({ kind, model }: PictureSlot, models: BoardModel[]): string {
   if (kind === 'data') return 'The data';
   return `${models[model].name}${kind === 'residual' ? ', the residual' : ''}`;
 }

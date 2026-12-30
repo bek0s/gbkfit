@@ -3,13 +3,13 @@
 // RenderPool; the runs of fits, whoever started them; and the preparations
 // of data), and what ended last; at its right the selection of a map and
 // what is under the pointer (put there by the picture they are on, see
-// InPlace). Previews of preparations that were not kept are left out.
+// InSlot). Previews of preparations that were not kept are left out.
 import { useInterval } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useStopPreparation } from '@/entities/dataset/preparations';
 import { useStopRender } from '@/entities/evaluation/queries';
-import { go, usePlace } from '@/entities/location/place';
+import { go, usePageLocation } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
 import { runTitle } from '@/entities/run/names';
 import { useStopRun } from '@/entities/run/queries';
@@ -19,7 +19,7 @@ import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/s
 import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
-import { Place } from '@/shared/ui/slots';
+import { Slot } from '@/shared/ui/slots';
 import { ENDED, type Connection } from '../snapshot';
 import styles from './StatusBar.module.css';
 
@@ -183,8 +183,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
           );
         }}
       </DropPanel>
-      <Place name="selection" className={styles.selection} />
-      <Place name="readout" className={styles.readout} />
+      <Slot name="selection" className={styles.selection} />
+      <Slot name="readout" className={styles.readout} />
     </footer>
   );
 }
@@ -263,10 +263,10 @@ function nameOfPreparation({ options }: Preparation): string {
 
 // What opens a run (null: one of no fit of the open project)
 function useRunOpener(): (run: Run) => (() => void) | null {
-  const { project } = usePlace();
+  const { project } = usePageLocation();
   const setups = useProject(project).data?.names.setups;
   return (run) =>
     run.project === project && setups?.includes(run.setup)
-      ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number })
+      ? () => go({ kind: 'piece', folder: 'setups', name: run.setup, run: run.number })
       : null;
 }

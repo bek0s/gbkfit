@@ -14,7 +14,7 @@ import { comparedTable } from '@/entities/run/tables';
 import { apart, comparedValues, type ComparedValue } from '@/entities/run/values';
 import { BoardBar } from '@/features/board/BoardBar';
 import { BoardBody } from '@/features/board/BoardBody';
-import type { Cell } from '@/shared/lib/csv';
+import type { CsvCell } from '@/shared/lib/csv';
 import { duration, grouped, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
@@ -122,7 +122,7 @@ function Tables({
   children,
 }: {
   name: string;
-  table: () => Cell[][];
+  table: () => CsvCell[][];
   children: ReactNode;
 }) {
   const asTable = () => saveCsv(table(), name);
@@ -144,7 +144,7 @@ interface Merit {
   title: string;
   isLate?: boolean;
   about?: string;
-  numbers: Cell[];
+  numbers: CsvCell[];
   text: (number: number, index: number) => ReactNode;
 }
 
@@ -156,7 +156,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
     ({ isLate, numbers }) => isLate || numbers.some((number) => number !== null),
   );
   const warnings = known.map((k) => k.fit && warningsOfFit(k.fit));
-  const table = (): Cell[][] => [
+  const table = (): CsvCell[][] => [
     ['result', ...merits.map(({ title }) => title), 'Ended'],
     ...results.map((result, i) => [
       result.name,
@@ -222,7 +222,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
 
 function meritsOf(known: Known[], datasets: string[]): Merit[] {
   const several = datasets.length > 1;
-  const of = (value: (k: Known) => number | null | undefined): Cell[] =>
+  const of = (value: (k: Known) => number | null | undefined): CsvCell[] =>
     known.map((k) => value(k) ?? null);
   const best = (value: 'chi2' | 'aic' | 'bic' | 'npoints') => of((k) => k.fit?.statistics[value]);
   // (of a joint fit, of all of its data)
@@ -269,7 +269,7 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
 // ---------------------------------------------------------------------------
 // The values
 
-export function ValuesTable({ known, datasets, name }: TableProps) {
+export function ComparedValuesTable({ known, datasets, name }: TableProps) {
   const values = comparedValues(known.map((k) => k.fit?.values ?? []));
   const several = datasets.length > 1;
   // (what the others are compared with: the best, if they can be compared,

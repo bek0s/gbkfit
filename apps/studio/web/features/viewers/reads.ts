@@ -61,7 +61,7 @@ export function useCubeMoment(
   };
 }
 
-export interface CubeSpectrum {
+export interface SpectrumOfCube {
   values: (number | null)[];
   // The coordinates of the channels, and their unit (null: not known)
   spectral: number[] | null;
@@ -74,7 +74,7 @@ export function useCubeSpectrum(
   layer: Layer,
   pixel: Pixel | null,
   selection: Region | null,
-): { spectrum?: CubeSpectrum; error: Error | null } {
+): { spectrum?: SpectrumOfCube; error: Error | null } {
   const { data, error } = useView(layer.viewed, {
     view: 'spectra',
     ...partOf(layer),

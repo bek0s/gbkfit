@@ -7,7 +7,7 @@ import {
   membersOf,
   optionTitle,
   propertiesOf,
-  resolve,
+  resolveRef,
   typeOf,
   type Defs,
   type Schema,
@@ -158,7 +158,7 @@ function walked(
 // What a node of the schema can be: its choices, with their references
 // followed (of a family, its members)
 function leavesOf(node: Schema, defs: Defs): Schema[] {
-  const resolved = resolve(node, defs);
+  const resolved = resolveRef(node, defs);
   if (Array.isArray(resolved.anyOf))
     return (resolved.anyOf as Schema[]).flatMap((choice) => leavesOf(choice, defs));
   const members = membersOf(resolved, defs);

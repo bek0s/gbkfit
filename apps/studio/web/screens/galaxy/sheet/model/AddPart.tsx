@@ -5,7 +5,7 @@ import type { Path } from '@/shared/lib/options';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { useGalaxySheet } from '../context';
-import { useShowItem } from './Item';
+import { useShowItem } from './PartItem';
 import { wordOf } from './words';
 
 // What adds a part that a component does not have, e.g. '+ Add selection', and

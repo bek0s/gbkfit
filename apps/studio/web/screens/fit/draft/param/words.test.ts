@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { endsText, priorText, settingText, unsetText } from './words';
+import { endsText, fitSettingText, priorText, unsetText } from './words';
 
 test('several values are said by their ends', () => {
   expect(endsText([])).toBe('none');
@@ -15,9 +15,9 @@ test('a value that is not set reads as its default, or as needed', () => {
 });
 
 test('a setting is said by what gives the value', () => {
-  expect(settingText({ kind: 'tied', expression: '2 * disk_incl' })).toBe('2 * disk_incl');
-  expect(settingText({ kind: 'fixed', values: [30] })).toBe('30');
-  expect(settingText({ kind: 'other' })).toBe('set in the file');
+  expect(fitSettingText({ kind: 'tied', expression: '2 * disk_incl' })).toBe('2 * disk_incl');
+  expect(fitSettingText({ kind: 'fixed', values: [30] })).toBe('30');
+  expect(fitSettingText({ kind: 'other' })).toBe('set in the file');
 });
 
 test('a prior is said with its options', () => {

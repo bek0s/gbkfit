@@ -21,7 +21,7 @@ export function unsetText(param: Param, property: unknown, isBad: boolean): stri
 }
 
 // What a setting gives a parameter
-export function settingText(setting: Setting): string {
+export function fitSettingText(setting: Setting): string {
   if (setting.kind === 'tied') return setting.expression;
   if (setting.kind === 'solved') return 'solved from the data';
   return 'values' in setting ? endsText(setting.values) : 'set in the file';

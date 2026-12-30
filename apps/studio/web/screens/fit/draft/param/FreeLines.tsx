@@ -14,8 +14,8 @@ import { isObject, withKey, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
-import { Line, Lines, NumberLine } from './Lines';
-import { limitsInFit, nameOf, type FitRowProps } from './row';
+import { OpenedLine, OpenedLines, NumberLine } from './OpenedLines';
+import { limitsInFit, paramTitle, type FitRowProps } from './row';
 
 // The other options of a free parameter, a line each, faint of a fixed one: its prior,
 // and the numbers that the fitter takes
@@ -23,7 +23,7 @@ export function FreeLines(props: FitRowProps) {
   const { param, setting, property, path, takes, onSet } = props;
   const isFree = setting.kind === 'free';
   return (
-    <Lines isOff={!isFree}>
+    <OpenedLines isOff={!isFree}>
       <PriorLines {...props} />
       {takes.numbers.map(({ key, title, about, given, unset }) => {
         const own = freeOption(property, key);
@@ -34,7 +34,7 @@ export function FreeLines(props: FitRowProps) {
             title={title}
             about={given === null && unset ? `${about}\nWithout one: ${unset}` : about}
             unset={given === null ? 'auto' : String(given)}
-            label={`${title}: ${nameOf(param)}`}
+            label={`${title}: ${paramTitle(param)}`}
             value={own}
             isDisabled={!isFree}
             onChange={(value) => onSet(withFreeOption(property, key, value))}
@@ -43,7 +43,7 @@ export function FreeLines(props: FitRowProps) {
           </NumberLine>
         );
       })}
-    </Lines>
+    </OpenedLines>
   );
 }
 
@@ -51,7 +51,7 @@ export function FreeLines(props: FitRowProps) {
 // numbers
 function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitRowProps) {
   const isFree = setting.kind === 'free';
-  const name = nameOf(param);
+  const name = paramTitle(param);
   const prior = freeOption(property, 'prior');
   const own = isObject(prior) ? prior : null;
   const type = own && String(own.type);
@@ -74,7 +74,7 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
   };
   return (
     <>
-      <Line title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
+      <OpenedLine title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
         <ChoiceBox
           label={`The prior of ${name}`}
           text={text()}
@@ -98,7 +98,7 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
               })),
           ]}
         />
-      </Line>
+      </OpenedLine>
       {own &&
         type !== null &&
         numbersOf(defs, type).map((key) => {

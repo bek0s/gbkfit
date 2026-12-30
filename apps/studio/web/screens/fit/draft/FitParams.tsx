@@ -20,7 +20,7 @@ import {
   layeredPieces,
   leftoverKeys,
   ownProperties,
-  sourceOf,
+  layerSource,
   withOwnProperty,
 } from '@/entities/fit/recipe/layers';
 import { wayBackOf } from '@/entities/fit/recipe/wayBack';
@@ -29,7 +29,7 @@ import { titled, type Defs } from '@/entities/library/schema';
 import { settingOf } from '@/entities/parameter/setting';
 import { tieChoices } from '@/entities/parameter/ties';
 import { usePieces } from '@/entities/piece/queries';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { EditedPiece } from '@/features/drafts/useEditedPiece';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/Finder';
 import { isObject, type Options, type Path } from '@/shared/lib/options';
@@ -39,10 +39,10 @@ import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { RowList, RowOfList } from '@/shared/ui/list/RowList';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
-import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
+import { nameInPiece, pieceOfParam, piecesOfSetup, useParamEdits } from './edits';
 import styles from './FitParams.module.css';
 import { FitRow } from './param/FitRow';
-import { priorText, settingText } from './param/words';
+import { priorText, fitSettingText } from './param/words';
 
 // How far the sliders of the lengths and positions of a fit that have no
 // limits go (arcsec) while no field of its observations is known: about the
@@ -71,7 +71,7 @@ export function FitParams({
   project: string;
   path: string;
   setup: Options;
-  draft: EditedBlock;
+  draft: EditedPiece;
   params: SetupParam[];
   // Whether they are those of the setup as it is, its pieces too (else as
   // it was before)
@@ -101,7 +101,7 @@ export function FitParams({
   const setupFile = path.slice(project.length + 1);
   const own = ownProperties(setup);
   const takes = useFreeOptions(project, setup.fitter, defs);
-  const pieces = piecesOf(setup);
+  const pieces = piecesOfSetup(setup);
   const layered = layeredPieces(setup);
   const before = useValuesBefore(
     project,
@@ -125,14 +125,14 @@ export function FitParams({
   // What the fit's own value of a parameter can go back to, and what does it
   // (null: to nothing)
   const takeOutOf = (param: SetupParam) => {
-    const piece = pieceOf(setup, param);
+    const piece = pieceOfParam(setup, param);
     const ofPiece = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
     const back = wayBackOf(param, own[param.name], ofPiece);
     if (back === null) return null;
     const { to, property } = back;
     return to === 'piece'
       ? {
-          text: `Use ${settingText(settingOf({ [param.name]: property }, param))} of ${piece}`,
+          text: `Use ${fitSettingText(settingOf({ [param.name]: property }, param))} of ${piece}`,
           onClick: () => edits.set(param, undefined),
         }
       : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, property) };
@@ -209,7 +209,9 @@ export function FitParams({
                       takes={takes}
                       defs={defs}
                       from={
-                        p.name in own ? 'this fit' : (sourceOf(p.layer, setupFile)?.label ?? null)
+                        p.name in own
+                          ? 'this fit'
+                          : (layerSource(p.layer, setupFile)?.label ?? null)
                       }
                       takeOut={takeOutOf(p)}
                       isOpen={opened === p.name}
@@ -319,7 +321,7 @@ function Leftovers({
       {keys.map((key) => (
         <p key={key} className={styles.written}>
           <span>{key}</span>
-          <span>{settingText(settingOf(properties, { name: key, default: null }))}</span>
+          <span>{fitSettingText(settingOf(properties, { name: key, default: null }))}</span>
           <Button kind="small" onClick={() => onRemove([key])}>
             Remove
           </Button>

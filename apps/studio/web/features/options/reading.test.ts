@@ -44,18 +44,18 @@ describe('an option is read', () => {
     expect(kindOf({ anyOf: [choice, NUMBER] }, 3)).toBe('choiceOrNumbers');
   });
 
-  it('as a member of a family, a list of them, or a block by its name', () => {
+  it('as a member of a family, a list of them, or a piece by its name', () => {
     const psf = { $ref: '#/$defs/psf' };
     expect(readingOf({ anyOf: [psf, NONE] }, undefined, defs)).toEqual({
       kind: 'member',
       family: 'psf',
       choices: [],
     });
-    expect(kindOf({ anyOf: [psf, NONE] }, 'beam')).toBe('block');
+    expect(kindOf({ anyOf: [psf, NONE] }, 'beam')).toBe('piece');
     expect(kindOf({ anyOf: [psf, listOf(psf)] }, { type: 'gauss' })).toBe('members');
     const named = { anyOf: [{ enum: ['instrument'] }, psf] };
     expect(kindOf(named, 'instrument')).toBe('member');
-    expect(kindOf(named, 'beam')).toBe('block');
+    expect(kindOf(named, 'beam')).toBe('piece');
   });
 
   it('as options of its own, or a list of such', () => {

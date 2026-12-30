@@ -77,7 +77,7 @@ export function withPieceCopied(
   };
 }
 
-export function withoutPiece(
+export function withoutLensPiece(
   { options, properties }: ValuedLens,
   name: string,
   params: Param[],

@@ -2,17 +2,24 @@
 // of them, and which are still to be.
 import type { DataArray, DataFileSource, PreparationRecord, Reading } from '@/shared/api/contract';
 import { imagesOf, kept } from './arrays';
-import type { Draft } from './draft';
-import type { Described } from './files';
-import { ROLES, type ErrorKind, type FileArray, type Item, type MaskKind, type Role } from './item';
-import type { Kind, Slot } from './kinds';
+import type { DatasetDraft } from './draft';
+import type { DescribedFile } from './files';
+import {
+  ROLES,
+  type ErrorKind,
+  type FileArray,
+  type DatasetItem,
+  type MaskKind,
+  type Role,
+} from './item';
+import type { DatasetKind, ItemSlot } from './kinds';
 
 // A draft and the arrays of its files
 export interface DraftArrays {
-  kind: Kind;
+  kind: DatasetKind;
   // Of the items its dataset is of; none until the library's schema is read
-  slots: Slot[];
-  draft: Draft;
+  slots: ItemSlot[];
+  draft: DatasetDraft;
   // Of each item, by its key
   arrays: Record<string, Arrays>;
   footprint: Footprint;
@@ -51,7 +58,11 @@ interface Footprint {
 export const NO_FOOTPRINT: Footprint = { inFile: [], current: true };
 
 // The arrays of an item, given what is known of a file by its path
-export function arraysOf(item: Item, known: (path: string) => Described, ndim: number): Arrays {
+export function arraysOf(
+  item: DatasetItem,
+  known: (path: string) => DescribedFile,
+  ndim: number,
+): Arrays {
   const arrays: Arrays = { found: {}, inFile: {}, errors: {}, current: true };
   for (const { role } of ROLES) {
     const chosen = item.files[role];
@@ -72,7 +83,7 @@ export function arraysOf(item: Item, known: (path: string) => Described, ndim: n
 
 export function footprintOf(
   chosen: FileArray | undefined,
-  known: (path: string) => Described,
+  known: (path: string) => DescribedFile,
 ): Footprint {
   if (chosen === undefined) return NO_FOOTPRINT;
   const { file, error, current } = known(chosen.file);
@@ -126,8 +137,8 @@ export function isReading({ slots, draft, arrays, footprint }: DraftArrays): boo
 }
 
 // An array of an item to look at, found in its file, read so; null: as its header says
-export function sourceOf(
-  item: Item,
+export function arraySourceOf(
+  item: DatasetItem,
   arrays: Arrays,
   role: Role,
   reading: Reading | null,
@@ -145,13 +156,13 @@ export function sourceOf(
 // What the file of errors holds: as chosen, or as its header states it, as the STAT of MUSE
 // does, variances, and the IVAR of MaNGA, inverse variances. Null if neither says: it is
 // never guessed, as from the name of the array.
-export function errorKindOf(item: Item, arrays: Arrays): ErrorKind | null {
+export function errorKindOf(item: DatasetItem, arrays: Arrays): ErrorKind | null {
   return item.errorKind ?? arrays.found.error?.error_kind ?? null;
 }
 
 // What the mask marks where it is not 0: as chosen, or as its header states it, as the flags
 // of MaNGA do, bad values; else valid values, as the library takes it
-export function maskKindOf(item: Item, arrays: Arrays): MaskKind {
+export function maskKindOf(item: DatasetItem, arrays: Arrays): MaskKind {
   return item.maskKind ?? arrays.found.mask?.mask_kind ?? 'valid';
 }
 

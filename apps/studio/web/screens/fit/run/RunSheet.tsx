@@ -6,7 +6,7 @@
 import { upperFirst } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useEvaluation } from '@/entities/evaluation/queries';
-import { inPlace, valueGroups, type Group } from '@/entities/fit/groups';
+import { modelsInPlace, valueGroups, type Group } from '@/entities/fit/groups';
 import type { FitRun } from '@/entities/run/fitRun';
 import { useDefs } from '@/entities/library/queries';
 import { progressText } from '@/entities/run/progress';
@@ -42,7 +42,7 @@ export interface RunResult {
 export function useRunResult(run: FitRun | null): RunResult {
   const defs = useDefs();
   const recipe = run?.recipe ?? null;
-  const galaxies = recipe ? inPlace(recipe, 'galaxies') : [];
+  const galaxies = recipe ? modelsInPlace(recipe, 'galaxies') : [];
   const curves = useCurvesOfGalaxies(
     run?.entry ?? null,
     run?.result && run.bestFit ? galaxies.length : 0,

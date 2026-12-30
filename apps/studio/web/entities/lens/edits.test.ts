@@ -5,7 +5,7 @@ import {
   withPieceAdded,
   withPieceCopied,
   withPieceRenamed,
-  withoutPiece,
+  withoutLensPiece,
 } from './edits';
 import { paramsByPiece } from './params';
 
@@ -50,7 +50,7 @@ test('the values of a piece move, are copied and go with it', () => {
     },
     properties: { sie_q: 0.8, outer_gamma: 0.05, sie_copy_q: 0.8 },
   });
-  expect(withoutPiece(lens, 'sie', ofSie)).toEqual({
+  expect(withoutLensPiece(lens, 'sie', ofSie)).toEqual({
     options: { redshift: 0.5, pieces: [{ type: 'shear', name: 'outer' }] },
     properties: { outer_gamma: 0.05 },
   });

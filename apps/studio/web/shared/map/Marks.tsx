@@ -1,7 +1,7 @@
 // The drawing over a map that holds its marks. The marks are placed in the pixels of the map. Their
 // lines have the same width on the page at every zoom.
 import type { ReactNode } from 'react';
-import type { Line } from './cut';
+import type { CutLine } from './cut';
 import styles from './Marks.module.css';
 import { sizeOf, useMapPixels, type Pixel, type Region } from './pixels';
 
@@ -76,7 +76,7 @@ export function Contour({ path, colour }: { path: string; colour?: string }) {
   );
 }
 
-export function LineMark({ line }: { line: Line }) {
+export function LineMark({ line }: { line: CutLine }) {
   const { shape } = useMapPixels();
   const [from, to] = line.map(([x, y]) => `${x + 0.5} ${shape[0] - y - 0.5}`);
   return <Contour path={`M${from}L${to}`} />;

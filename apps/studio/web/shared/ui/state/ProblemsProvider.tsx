@@ -25,12 +25,18 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { startsWith, type Path } from '@/shared/lib/options';
-import { homeOf, placeText, type Place, type Problem, type Severity } from '@/shared/lib/problems';
+import {
+  homeOf,
+  placeText,
+  type ProblemPlace,
+  type Problem,
+  type Severity,
+} from '@/shared/lib/problems';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
 // A field that fixes problems: its place, its element (to bring into view)
 // and the innermost fold around it
-interface Home extends Place {
+interface Home extends ProblemPlace {
   element: HTMLElement | null;
   fold: Fold | null;
 }
@@ -56,7 +62,7 @@ const Context = createContext<Registry | null>(null);
 
 const keyOf = (path: Path) => JSON.stringify(path);
 
-const NO_PLACES: Place[] = [];
+const NO_PLACES: ProblemPlace[] = [];
 
 // Errors first, then warnings, each in the order given
 function bySeverity(problems: readonly Problem[]): Problem[] {
@@ -73,7 +79,7 @@ export function ProblemsProvider({
   children,
 }: {
   problems: readonly Problem[];
-  places?: readonly Place[];
+  places?: readonly ProblemPlace[];
   children: ReactNode;
 }) {
   // The fields registered, by the key of their path; as they mount and go,
@@ -119,7 +125,7 @@ export function ProblemsProvider({
   );
   const placeOf = useCallback(
     (problem: Problem) => {
-      const named: Place[] = [...known.current.values(), ...places];
+      const named: ProblemPlace[] = [...known.current.values(), ...places];
       const path = homeOf(problem.path, named);
       return placeText(problem.path, named.find((place) => place.path === path) ?? null);
     },

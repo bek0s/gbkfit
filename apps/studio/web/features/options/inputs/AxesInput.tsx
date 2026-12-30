@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { withinBounds } from '@/entities/library/schema';
 import { significant } from '@/shared/lib/format';
-import { Boxes, LinkButton, Pair } from '@/shared/ui/field/Boxes';
+import { Boxes, BoxPair, LinkButton } from '@/shared/ui/field/Boxes';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import type { InputProps } from '../option';
 
@@ -68,7 +68,7 @@ export function AxesInput({
     return <Boxes single={isOne}>{Array.from({ length: count }, (_, k) => box(k))}</Boxes>;
   const both = `the x and y of ${title.toLowerCase()}`;
   return (
-    <Pair
+    <BoxPair
       single={isOne}
       between={
         canLink && (
@@ -87,6 +87,6 @@ export function AxesInput({
     >
       {box(0)}
       {box(1)}
-    </Pair>
+    </BoxPair>
   );
 }

@@ -23,7 +23,7 @@ const project: Project = {
   pairs: [],
 };
 
-test('the blocks of a project are found by their folder and name', () => {
+test('the pieces of a project are found by their folder and name', () => {
   const index = indexOf(project);
   // (in the order of the server, also of names that are numbers)
   expect(index.names.galaxies).toEqual(['10', '9']);

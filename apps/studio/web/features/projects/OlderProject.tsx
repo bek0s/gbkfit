@@ -1,6 +1,6 @@
 // A project made with an older GBKFIT, whose format this one updates:
 // nothing is saved in it before.
-import { usePlace } from '@/entities/location/place';
+import { usePageLocation } from '@/entities/location/pageLocation';
 import { projectName } from '@/entities/project/projects';
 import { useMigrateProject, useProject } from '@/entities/project/queries';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
@@ -11,7 +11,7 @@ export const UPDATE_FIRST = 'Update the project first';
 
 // Whether the open project was made with an older GBKFIT
 export function useOlder(): boolean {
-  return useProject(usePlace().project).data?.is_older ?? false;
+  return useProject(usePageLocation().project).data?.is_older ?? false;
 }
 
 // What updates a project made with an older GBKFIT, once it is confirmed

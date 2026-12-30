@@ -1,22 +1,22 @@
 // The dialogs of what is asked as a screen with edits is left (see
-// location/place), and as they are saved (see questions.ts).
-import { leaving } from '@/entities/location/place';
+// location/pageLocation), and as they are saved (see questions.ts).
+import { leaving } from '@/entities/location/pageLocation';
 import { useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
-import { changedElsewhere, sharedBlock } from './questions';
-import { SharedBlockDialog } from './SharedBlockDialog';
+import { changedElsewhere, sharedPiece } from './questions';
+import { SharedPieceDialog } from './SharedPieceDialog';
 
 export function DraftQuestions({ project }: { project: string }) {
   const left = useStore(leaving.asked);
   const changed = useStore(changedElsewhere.asked);
-  const shared = useStore(sharedBlock.asked);
+  const shared = useStore(sharedPiece.asked);
   return (
     <>
       {left && <LeaveDialog onAnswer={left.answer} />}
       {changed && <ChangedDialog onAnswer={changed.answer} />}
       {shared && (
-        <SharedBlockDialog project={project} block={shared.question} onAnswer={shared.answer} />
+        <SharedPieceDialog project={project} piece={shared.question} onAnswer={shared.answer} />
       )}
     </>
   );

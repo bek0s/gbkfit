@@ -19,7 +19,7 @@ import { withKey, type Options } from '@/shared/lib/options';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Piece, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
+import { Part, PartBody, PartHead } from '@/shared/ui/sheet/Part';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -71,13 +71,13 @@ export function LensPiece({
   const name = pieceName(piece);
   const isOpen = view.open.isOpen(name);
   const isHidden = view.hidden.has(name);
-  // Not while the blocks that they can name are being read
+  // Not while the pieces that they can name are being read
   const hasOptions = useContext(OptionsContext) !== null;
   const source = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
   return (
-    <Piece colour={colour}>
+    <Part colour={colour}>
       <ProblemField path={path} label={name}>
-        <PieceHead
+        <PartHead
           kind="piece"
           name={name}
           type={typeText(defs, piece)}
@@ -108,8 +108,10 @@ export function LensPiece({
         />
       </ProblemField>
       {isOpen && (
-        <PieceBody>
-          {hasOptions && <PieceOptions piece={piece} path={path} areNeeded onChange={onChange} />}
+        <PartBody>
+          {hasOptions && (
+            <LensPieceOptions piece={piece} path={path} areNeeded onChange={onChange} />
+          )}
           {piece.type === 'mass' && <Note small>Its parameters are those of its galaxy</Note>}
           {own.map((param) => (
             <SettingRow
@@ -130,11 +132,11 @@ export function LensPiece({
             />
           )}
           {hasOptions && (
-            <PieceOptions piece={piece} path={path} areNeeded={false} onChange={onChange} />
+            <LensPieceOptions piece={piece} path={path} areNeeded={false} onChange={onChange} />
           )}
-        </PieceBody>
+        </PartBody>
       )}
-    </Piece>
+    </Part>
   );
 }
 
@@ -144,7 +146,7 @@ const APART = ['type', 'name', 'source_redshift'];
 
 // The options of a piece that are not parameters: those it needs, e.g. the galaxy whose
 // mass it is, over its parameters, or the others, e.g. the orders of multipoles, under them
-function PieceOptions({
+function LensPieceOptions({
   piece,
   path,
   areNeeded,

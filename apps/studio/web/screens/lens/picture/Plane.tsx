@@ -8,13 +8,13 @@ import { setInk } from '@/shared/map/ink';
 import { paintRaster } from '@/shared/map/paint';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { ticks } from '@/shared/plot/ticks';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 import styles from './Plane.module.css';
 
 export type Position = [x: number, y: number];
 
 // Where things are on a plane as it is drawn, px from its top left corner
-export interface Place {
+export interface PlaneScale {
   width: number;
   x: (x: number) => number;
   y: (y: number) => number;
@@ -56,7 +56,7 @@ export function Plane({
   title?: string;
   // Takes the position of a press anywhere on it, and of the drag from there
   onDrag?: (position: Position) => void;
-  children: (place: Place) => ReactNode;
+  children: (place: PlaneScale) => ReactNode;
 }) {
   const [cx, cy] = view.centre;
   const { ref, width } = useElementSize();
@@ -74,7 +74,7 @@ export function Plane({
     setInk(canvas.current!, tokens);
   }, [map, ramp, tokens, half, cx, cy]);
 
-  const place: Place = {
+  const place: PlaneScale = {
     width,
     x: (x) => ((x - cx + half) / (2 * half)) * width,
     y: (y) => ((cy + half - y) / (2 * half)) * width,
@@ -132,9 +132,9 @@ export function Plane({
       <ScaleBar length={barLength(view.half_width)} half={half} />
       <Compass />
       {pointer && (
-        <InPlace name="readout">
+        <InSlot name="readout">
           ({fmt(pointer[0])}″, {fmt(pointer[1])}″){read && ` · ${read(...pointer)}`}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

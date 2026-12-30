@@ -19,7 +19,7 @@ interface Label {
 // other box takes the room that what is beside it leaves. What the row holds
 // across it, under both, is its children. One with a disclosure opens as it
 // is clicked, but on what takes a click of its own, e.g. its box. A heading
-// is a row that is a block of its sheet by itself.
+// is a row that is a section of its sheet by itself.
 export function Row({
   label,
   about,

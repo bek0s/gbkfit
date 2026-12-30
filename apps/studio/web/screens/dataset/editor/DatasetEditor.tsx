@@ -3,7 +3,7 @@ import { kept } from '@/entities/dataset/arrays';
 import { dataKey } from '@/entities/dataset/draft';
 import { KINDS } from '@/entities/dataset/kinds';
 import { datasetOptions } from '@/entities/dataset/options';
-import { hasEdits, NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
+import { hasEdits, NO_EDITS, type PrepEdits } from '@/entities/dataset/prepEdits';
 import { isReading } from '@/entities/dataset/resolved';
 import { useDatasetTitle } from '@/entities/dataset/useDatasetTitle';
 import { hasError } from '@/shared/lib/problems';
@@ -179,7 +179,7 @@ function useSelections(files: string) {
 }
 
 // The edits that crop the data to a region of their pixels
-const cropTo = ([x0, x1, y0, y1]: Region): Partial<Edits> => ({
+const cropTo = ([x0, x1, y0, y1]: Region): Partial<PrepEdits> => ({
   x: [String(x0), String(x1)],
   y: [String(y0), String(y1)],
 });

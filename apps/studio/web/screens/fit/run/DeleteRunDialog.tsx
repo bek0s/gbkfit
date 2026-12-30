@@ -1,6 +1,6 @@
 import { useComparing } from '@/entities/comparison/comparison';
 import { useDeleteRun } from '@/entities/run/queries';
-import { NamedList } from '@/features/blocks/BlockMenu';
+import { NamedList } from '@/features/pieces/PieceMenu';
 import type { AnyRun } from '@/shared/api/contract';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';

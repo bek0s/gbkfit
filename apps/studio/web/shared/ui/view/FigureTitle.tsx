@@ -47,6 +47,14 @@ export function Remark({
   );
 }
 
+// What a picture says if it does not show its subject as that is now, e.g. of a lens with an
+// error, beside the last drawing of it
+export interface PictureNote {
+  text: string;
+  // Whether something is wrong, not e.g. that the next drawing is on its way
+  isBad: boolean;
+}
+
 // The remark on a figure that stays as it was before an error
 export function BeforeError({ why }: { why: string }) {
   return (

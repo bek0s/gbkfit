@@ -2,7 +2,7 @@ import { isObject } from '@/shared/lib/options';
 import { RowGroup } from '@/shared/ui/sheet/Row';
 import type { HasRows, InputProps } from '../option';
 import { OptionGroup, OptionLine } from '../OptionLine';
-import { ItemRows, RemoveItem } from './ItemRows';
+import { ListItemRows, RemoveItem } from './ListItemRows';
 
 // Options of its own, e.g. the depth axis, a row each under its title
 export const GroupRows = ({
@@ -28,7 +28,7 @@ export const GroupsRows = ({
   Rows,
   ...list
 }: InputProps<'groups'> & HasRows) => (
-  <ItemRows {...list} start={() => ({})}>
+  <ListItemRows {...list} start={() => ({})}>
     {({ option, value, onChange, onRemove }) => (
       <OptionLine
         option={option}
@@ -39,5 +39,5 @@ export const GroupsRows = ({
         </RowGroup>
       </OptionLine>
     )}
-  </ItemRows>
+  </ListItemRows>
 );

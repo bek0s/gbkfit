@@ -1,6 +1,6 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDrawing } from '@/entities/response/queries';
 import type { Draft } from '@/shared/api/contract';
@@ -11,13 +11,13 @@ import { UnitMenu } from '@/shared/ui/field/UnitMenu';
 import { splitQuantity, useQuantity } from '@/shared/ui/field/useQuantity';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Row } from '@/shared/ui/sheet/Row';
-import { widthOf, type GridSource } from './drawnOn';
+import { stepWidth, type GridSource } from './drawnOn';
 import type { LsfUnits } from './lsfUnits';
 import { useGrid } from './useGrid';
 import { useObservationsWith } from './useObservationsWith';
 import { Widths } from './Widths';
 
-// The width of an LSF in km/s, as data take it, at what a block of the project
+// The width of an LSF in km/s, as data take it, at what a piece of the project
 // gives or at what is typed: the rest of a line, for widths of wavelength or
 // frequency, and the width of the channels, for those of channels. A calculator,
 // which changes nothing else.
@@ -49,7 +49,7 @@ export function InVelocity({
   const needsRest = units.rest !== null;
   const needsChannel = units.areOfChannels;
   const rest = needsRest ? (of ? grid.rest : (settledRest ?? null)) : null;
-  const channel = needsChannel ? (of ? widthOf(grid.step) : (settledChannel ?? null)) : null;
+  const channel = needsChannel ? (of ? stepWidth(grid.step) : (settledChannel ?? null)) : null;
   const isReady = (!needsRest || rest !== null) && (!needsChannel || channel !== null);
   const view = useLsfDrawing(
     lsf && isReady ? { ...lsf, rest, unit: KMS, data_channel_width: channel } : null,
@@ -126,7 +126,7 @@ export function InVelocity({
   );
 }
 
-// What gives them: what is typed, or a block of the project
+// What gives them: what is typed, or a piece of the project
 function SourceMenu({
   project,
   name,

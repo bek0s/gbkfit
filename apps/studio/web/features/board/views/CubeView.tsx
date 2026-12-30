@@ -15,17 +15,17 @@ import { Stepper } from '@/shared/ui/view/ToolBar';
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
 import { useBoardColours } from '../colours';
-import { Comparison } from '../Comparison';
+import { PictureGrid } from '../PictureGrid';
 import { contoursOf } from '../contours';
 import { ContoursTool } from '../ContoursTool';
 import { layoutIn, spectrumHeight } from '../layout';
-import { channelTextOf, cubeOf, placeText, subjectOf, type BoardModel } from '../models';
+import { channelTextOf, cubeOf, pixelPlaceText, subjectOf, type BoardModel } from '../models';
 import { useCubeChannel, useCubeSpectra } from '../reads';
 import { Readout } from '../Readout';
 import { hasResidual, modeOf } from '../residuals';
 import { captionOf, slotsOf } from '../slots';
 import type { ViewProps } from '../state';
-import { CubeSpectrum } from './CubeSpectrum';
+import { CubeSpectra } from './CubeSpectra';
 import { FieldSky } from './FieldSky';
 
 // The channel shown at first: the middle of the light of the data; without
@@ -96,7 +96,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
         {(room) => {
           const layout = layoutIn(room, slots, several);
           return (
-            <Comparison
+            <PictureGrid
               models={models}
               several={several}
               layout={layout}
@@ -110,7 +110,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                 onMode: hasResidual(first, 'sigma') ? (next) => onState({ mode: next }) : null,
               }}
               spectrum={
-                <CubeSpectrum
+                <CubeSpectra
                   models={models}
                   {...spectra}
                   pixel={pixel}
@@ -141,13 +141,13 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                   {isFirst && <FieldSky psf={models[0].evaluated.psf} frame={field.frame} />}
                 </MapFigure>
               )}
-            </Comparison>
+            </PictureGrid>
           );
         }}
       </BoardBody>
       {cursor && (
         <Readout
-          place={[placeText(cursor, field.frame), channelText]}
+          place={[pixelPlaceText(cursor, field.frame), channelText]}
           models={models}
           compared={planes}
           at={({ values }) => values[cursor[1] * nx + cursor[0]]}

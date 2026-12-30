@@ -7,26 +7,26 @@
 // copies. Of moment maps, a pixel left out of one map is left out of all.
 import { Fragment, type ReactNode } from 'react';
 import { kept } from '@/entities/dataset/arrays';
-import { slotName, type Slot } from '@/entities/dataset/kinds';
+import { slotName, type ItemSlot } from '@/entities/dataset/kinds';
 import {
   clampRange,
   keptValues,
   NO_VALUE_EDITS,
-  rangeOf,
-  type Edits,
-  type Range,
+  typedRangeOf,
+  type PrepEdits,
+  type TypedRange,
   type ValueEdits,
 } from '@/entities/dataset/prepEdits';
 import { errorsMadeFrom } from '@/entities/dataset/preparation';
 import { useMapsOfFiles } from '@/entities/dataset/queries';
-import { planeToChoose, sourceOf, type Resolved } from '@/entities/dataset/resolved';
+import { planeToChoose, arraySourceOf, type Resolved } from '@/entities/dataset/resolved';
 import { ofData, useView } from '@/entities/evaluation/queries';
 import type { DataFileSource } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
-import { Pair } from '@/shared/ui/field/Boxes';
+import { BoxPair } from '@/shared/ui/field/Boxes';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { RangeSlider } from '@/shared/ui/field/RangeSlider';
@@ -39,7 +39,7 @@ export function PrepareForm({
   onCropToSelection,
 }: {
   resolved: Resolved;
-  onEdits: (changed: Partial<Edits>) => void;
+  onEdits: (changed: Partial<PrepEdits>) => void;
   // Crops to the selection on the map and the spectrum (none: nothing
   // selected)
   onCropToSelection?: () => void;
@@ -61,7 +61,7 @@ export function PrepareForm({
   // added, e.g. to a simulation without noise, which is then the errors)
   const withoutErrors = item.files.error === undefined && item.errorValue === null;
   const cube = kind === 'cube' ? item.files.data : undefined;
-  const valuesOf = (slot: Slot) => (
+  const valuesOf = (slot: ItemSlot) => (
     <ValueRows
       name={slotName(slot)}
       unit={unitText(arrays[slot.key]?.found.data?.unit)}
@@ -95,8 +95,8 @@ export function PrepareForm({
           title="Channels"
           sub={
             <ChannelSpan
-              cube={sourceOf(item, arrays[slots[0].key], 'data', resolved.reading)}
-              channels={rangeOf(edits.channels, nz) ?? [0, nz - 1]}
+              cube={arraySourceOf(item, arrays[slots[0].key], 'data', resolved.reading)}
+              channels={typedRangeOf(edits.channels, nz) ?? [0, nz - 1]}
             />
           }
           range={edits.channels}
@@ -242,7 +242,7 @@ function ValueRows({
         unit={unit}
         about="Values out of this range are left out (blank: no limit); they show blank on the map"
         control={
-          <Pair between={<span className={styles.to}>to</span>}>
+          <BoxPair between={<span className={styles.to}>to</span>}>
             <NumberField
               value={edits.below}
               placeholder="−∞"
@@ -255,7 +255,7 @@ function ValueRows({
               label={`The greatest value kept of ${name}`}
               onChange={(above) => onChange({ above })}
             />
-          </Pair>
+          </BoxPair>
         }
       />
       {noise !== null ? (
@@ -332,9 +332,9 @@ function CropRow({
   title: string;
   unit?: string;
   sub?: ReactNode;
-  range: Range;
+  range: TypedRange;
   size: number;
-  onChange: (range: Range) => void;
+  onChange: (range: TypedRange) => void;
 }) {
   const settle = () => {
     const within = clampRange(range, size);
@@ -347,7 +347,7 @@ function CropRow({
       note={sub}
       onBlur={settle}
       control={
-        <Pair between={<span className={styles.to}>to</span>}>
+        <BoxPair between={<span className={styles.to}>to</span>}>
           <NumberField
             value={range[0]}
             placeholder="0"
@@ -360,7 +360,7 @@ function CropRow({
             label={`The last of ${title}`}
             onChange={(last) => onChange([range[0], last])}
           />
-        </Pair>
+        </BoxPair>
       }
     />
   );
@@ -407,7 +407,7 @@ function useMapRanges({
       ? []
       : found.filter((key) => !planeToChoose(draft.items[key].files.data, arrays[key].found.data));
   const values = useMapsOfFiles(
-    keys.map((key) => sourceOf(draft.items[key], arrays[key], 'data', null)),
+    keys.map((key) => arraySourceOf(draft.items[key], arrays[key], 'data', null)),
   );
   return Object.fromEntries(keys.map((key, i) => [key, valueRange(values[i])]));
 }

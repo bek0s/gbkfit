@@ -13,11 +13,11 @@ import {
 import type { EvaluatedItem, MomentName } from '@/shared/api/contract';
 import { skyFrameOf } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import type { Quantity } from './quantities';
+import type { SeenQuantity } from './quantities';
 import type { SkyMap } from './skyMap';
 import { itemOf, useValues, type Spectra } from './useObservedSpectra';
 
-const MOMENT_OF: Record<Quantity, MomentName> = {
+const MOMENT_OF: Record<SeenQuantity, MomentName> = {
   intensity: 'moment0',
   velocity: 'moment1',
   dispersion: 'moment2',
@@ -53,7 +53,7 @@ export function useObservedMap({
 }: {
   observed: Evaluated | undefined;
   isNoisy: boolean;
-  quantity: Quantity;
+  quantity: SeenQuantity;
   line: string | null;
   inRegions: InRegions | null;
   spectra: Spectra | undefined;

@@ -11,9 +11,10 @@ import {
   SourceButton,
   sourceEntries,
 } from '@/features/data-files/FileEditor';
+import type { Path } from '@/shared/lib/options';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
-import type { Path, Sources } from './FileRow';
+import type { Sources } from './FileRow';
 import type { ItemData, ReadFile } from './itemData';
 import { ReadSummary } from './ReadSummary';
 

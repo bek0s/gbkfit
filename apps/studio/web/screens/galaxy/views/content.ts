@@ -3,12 +3,12 @@ import type { ExtraOutput } from '@/shared/api/contract';
 import { PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
-export type Quantity = 'light' | 'velocity' | 'dispersion';
+export type ViewQuantity = 'light' | 'velocity' | 'dispersion';
 
 export type Content =
   // The galaxy through the observation chosen, as it records it
   | { kind: 'seen' }
-  | { kind: 'map'; orientation: Orientation; quantity: Quantity }
+  | { kind: 'map'; orientation: Orientation; quantity: ViewQuantity }
   | { kind: 'profiles'; quantity: ProfileQuantity }
   | { kind: 'mass' }
   | { kind: 'slices' }
@@ -52,7 +52,7 @@ const ORIENTATIONS: Record<Orientation, string> = {
   'edge-on': 'Edge-on',
 };
 
-export function titleOf(content: Content): string {
+export function viewTitleOf(content: Content): string {
   if (content.kind === 'map') return ORIENTATIONS[content.orientation];
   if (content.kind === 'extra') return content.title;
   return TITLES[content.kind];
@@ -79,7 +79,7 @@ export function noteOf(
   }
 }
 
-const QUANTITIES: { value: Quantity; label: string }[] = [
+const QUANTITIES: { value: ViewQuantity; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'velocity', label: 'Velocity' },
   { value: 'dispersion', label: 'Dispersion' },
@@ -87,7 +87,7 @@ const QUANTITIES: { value: Quantity; label: string }[] = [
 
 // What a view can show of the same without its menu, as the light, the velocity or the
 // dispersion of a map; none of what has one form
-export function formsOf(content: Content): { label: string; content: Content }[] {
+export function viewFormsOf(content: Content): { label: string; content: Content }[] {
   switch (content.kind) {
     case 'map':
       return QUANTITIES.map(({ value, label }) => ({

@@ -2,7 +2,7 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useOptionsScope } from '../context';
 import type { InputProps } from '../option';
 
-// The names of parts of the piece or of blocks of the project that an option
+// The names of parts of the piece or of pieces of the project that an option
 // gives, one or several: a menu of those there are, each chosen, or in or out. A
 // name given that is not among them stays in it, as missing. `none` is what none
 // of them means.
@@ -13,8 +13,8 @@ export function ReferenceMenu({
   none = 'None',
   onChange,
 }: InputProps<'references'> & { none?: string }) {
-  const { parts, blocks } = useOptionsScope();
-  const names = parts?.[to] ?? blocks[to] ?? [];
+  const { parts, pieces } = useOptionsScope();
+  const names = parts?.[to] ?? pieces[to] ?? [];
   const chosen = [value].flat().filter((name): name is string => typeof name === 'string');
   const set = (next: string[]) =>
     onChange(next.length === 0 ? undefined : takesOne && next.length === 1 ? next[0] : next);

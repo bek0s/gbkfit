@@ -1,7 +1,7 @@
 import { useChangeTexts } from '@/entities/fit/changedSince';
 import { nameInSentence } from '@/entities/run/names';
 import { signOf } from '@/entities/run/states';
-import { NoValue } from '@/features/blocks/BlockTable';
+import { NoValue } from '@/features/pieces/PieceTable';
 import type { AnyRun } from '@/shared/api/contract';
 import { duration, when } from '@/shared/lib/format';
 import { PenIcon } from '@/shared/ui/icons/icons';

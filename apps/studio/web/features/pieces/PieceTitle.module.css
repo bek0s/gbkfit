@@ -1,0 +1,59 @@
+@layer screens {
+  /* A click on the name of a piece renames it: it is framed as it is pointed
+     at, and an input is laid over the name typed, out of the flow, so that
+     only the name sizes the box, which keeps its place and size. A little
+     room past the name is for the caret. */
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 0 4px;
+    font: var(--text-name);
+  }
+  .box {
+    position: relative;
+    min-width: 0;
+    height: 28px;
+    line-height: 26px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    cursor: text;
+  }
+  .title:not([data-renaming]) .box:hover {
+    border-color: var(--line2);
+  }
+  .title[data-renaming] .box {
+    min-width: 60px;
+    border-color: var(--accent);
+    background: var(--field);
+  }
+  .text {
+    display: block;
+    padding: 0 8px;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .title[data-renaming] .text {
+    visibility: hidden;
+  }
+  .input {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    letter-spacing: inherit;
+    outline: none;
+  }
+  .error {
+    font: var(--text-label);
+  }
+}

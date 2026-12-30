@@ -1,8 +1,8 @@
-// What uses a block of a project: the blocks that name it, and those that
+// What uses a piece of a project: the pieces that name it, and those that
 // name one of these (of a PSF, the observations that have it, and the fits
 // of these).
 
-// A block as the server names it (e.g. also of the folder params)
+// A piece as the server names it (e.g. also of the folder params)
 export interface Reference {
   folder: string;
   name: string;
@@ -15,21 +15,21 @@ interface Link {
   target: Reference;
 }
 
-// The blocks that name a block, by the links of the project
-export const referencesTo = (links: Link[], block: Reference): Reference[] =>
-  links.flatMap(({ source, target }) => (isSame(target, block) ? [source] : []));
+// The pieces that name a piece, by the links of the project
+export const referencesTo = (links: Link[], piece: Reference): Reference[] =>
+  links.flatMap(({ source, target }) => (isSame(target, piece) ? [source] : []));
 
-// What uses any of some blocks (e.g. a galaxy and its params block), once
+// What uses any of some pieces (e.g. a galaxy and its params piece), once
 // each, by the links of the project (see the server's Project): the
 // nearest first
-export function usersOf(blocks: Reference[], links: Link[]): Reference[] {
+export function usersOf(pieces: Reference[], links: Link[]): Reference[] {
   const users: Reference[] = [];
-  for (let last = blocks; last.length > 0;) {
+  for (let last = pieces; last.length > 0;) {
     const next: Reference[] = [];
     for (const { source, target } of links) {
       if (
-        last.some((block) => isSame(block, target)) &&
-        ![...users, ...next].some((block) => isSame(block, source))
+        last.some((piece) => isSame(piece, target)) &&
+        ![...users, ...next].some((piece) => isSame(piece, source))
       )
         next.push(source);
     }
@@ -39,7 +39,7 @@ export function usersOf(blocks: Reference[], links: Link[]): Reference[] {
   return users;
 }
 
-// Whether several of a kind are among the users of a block (a PSF of one
+// Whether several of a kind are among the users of a piece (a PSF of one
 // observation, of one fit, is not shared)
 export function areSeveral(users: Reference[]): boolean {
   return new Set(users.map((user) => user.folder)).size < users.length;

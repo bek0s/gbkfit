@@ -5,13 +5,13 @@ import clsx from 'clsx';
 import { useState } from 'react';
 import { useNotes, useProject } from '@/entities/project/queries';
 import { search } from '@/entities/location/search';
-import type { BlockFolder } from '@/entities/project/blockKinds';
-import { RECENT, withoutBlock } from '@/entities/location/memory';
+import type { ScreenFolder } from '@/entities/project/pieceKinds';
+import { RECENT, withPieceForgotten } from '@/entities/location/memory';
 import { changeMemory, useMemory } from '@/entities/location/memoryStore';
-import { go, useProjectPath } from '@/entities/location/place';
-import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
-import { useStart } from '@/features/blocks/NewBlock';
-import { SaveButton } from '@/features/blocks/ScreenHead';
+import { go, useProjectPath } from '@/entities/location/pageLocation';
+import { PIECE_ICONS } from '@/features/pieces/pieceIcons';
+import { useStart } from '@/features/pieces/NewPiece';
+import { SaveButton } from '@/features/pieces/ScreenHead';
 import { useSaveNotes } from '@/features/drafts/useSaveNotes';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { FitTable } from '@/features/fits/FitTable';
@@ -61,8 +61,8 @@ export function Home() {
 function Steps() {
   const start = useStart();
   const info = useProject(useProjectPath()).data;
-  const has = (folder: BlockFolder) => (info?.names[folder] ?? []).length > 0;
-  const steps: { title: string; act: string; folder: BlockFolder; done: boolean }[] = [
+  const has = (folder: ScreenFolder) => (info?.names[folder] ?? []).length > 0;
+  const steps: { title: string; act: string; folder: ScreenFolder; done: boolean }[] = [
     { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
     {
       title: 'How it was observed',
@@ -92,28 +92,28 @@ function Steps() {
   );
 }
 
-// The blocks opened last, each of which can be taken off; the search has
+// The pieces opened last, each of which can be taken off; the search has
 // the others
 function Recent() {
   const project = useProjectPath();
-  const blocks = (useMemory().blocks[project] ?? []).flatMap(({ screen, at }) =>
-    screen.kind === 'block' ? [{ screen, at }] : [],
+  const pieces = (useMemory().pieces[project] ?? []).flatMap(({ screen, at }) =>
+    screen.kind === 'piece' ? [{ screen, at }] : [],
   );
   return (
     <section className={styles.part}>
       <h2>Recent</h2>
-      {blocks.length === 0 && <Note>None</Note>}
-      {blocks.slice(0, RECENT).map(({ screen, at }) => (
+      {pieces.length === 0 && <Note>None</Note>}
+      {pieces.slice(0, RECENT).map(({ screen, at }) => (
         <RecentLine
           key={`${screen.folder}/${screen.name}`}
-          icon={BLOCK_ICONS[screen.folder]}
+          icon={PIECE_ICONS[screen.folder]}
           name={screen.name}
           at={at}
           onOpen={() => go(screen)}
-          onRemove={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
+          onRemove={() => changeMemory((memory) => withPieceForgotten(memory, project, screen))}
         />
       ))}
-      {blocks.length > RECENT && <RecentLine name="More…" onOpen={() => search('recent')} />}
+      {pieces.length > RECENT && <RecentLine name="More…" onOpen={() => search('recent')} />}
     </section>
   );
 }

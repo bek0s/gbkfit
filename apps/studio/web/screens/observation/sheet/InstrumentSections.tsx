@@ -1,11 +1,11 @@
 import { objectAt, withKey, type Options } from '@/shared/lib/options';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
+import { PlainSection } from '@/shared/ui/sheet/PlainSection';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
-import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
-import { PartPick, PartRows, type PartKind } from './Part';
-import { beamText } from './widthText';
+import { PartPick, PartRows, type PartKind } from './SharedPart';
+import { primaryBeamText } from './widthText';
 
 const PARTS: PartKind[] = [
   {
@@ -82,13 +82,13 @@ export function InstrumentSections({
     );
     if (value == null && !part.isNeeded)
       return (
-        <SheetBlock key={key} id={`ob-${key}`}>
+        <PlainSection key={key} id={`ob-${key}`}>
           <ProblemField path={path} label={title}>
             <Row heading label={title} control={pick} />
           </ProblemField>
-        </SheetBlock>
+        </PlainSection>
       );
-    const width = key === 'primary_beam' ? beamText(value) : widths[key];
+    const width = key === 'primary_beam' ? primaryBeamText(value) : widths[key];
     return (
       <Section
         key={key}

@@ -1,16 +1,16 @@
-// A response of an instrument, a block of the project: a PSF, how it spreads the
+// A response of an instrument, a piece of the project: a PSF, how it spreads the
 // light of a point on the sky, or an LSF, along the spectrum. Its options have a
 // row each, with sliders, and it is drawn by the server as they change: at its
-// own scale, or on the pixels or channels of a size typed or of a block of the
+// own scale, or on the pixels or channels of a size typed or of a piece of the
 // project, as a fraction of its peak, linear or logarithmic. Under its options
-// are its resolution and the blocks that name it.
+// are its resolution and the pieces that name it.
 import { useState, type ReactNode } from 'react';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { UsedBy } from '@/features/blocks/UsedBy';
-import { BlockOptions } from '@/features/options/BlockOptions';
 import { OptionsContext } from '@/features/options/context';
+import { PieceOptions } from '@/features/options/PieceOptions';
 import { SPEED } from '@/features/options/sliders';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
+import { UsedBy } from '@/features/pieces/UsedBy';
 import type { Options } from '@/shared/lib/options';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Section } from '@/shared/ui/sheet/Section';
@@ -19,9 +19,9 @@ import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Picture } from '@/shared/ui/view/Picture';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolBar } from '@/shared/ui/view/ToolBar';
-import type { Step } from './drawnOn';
+import type { GridStep } from './drawnOn';
 import { DrawnOnTool } from './DrawnOnTool';
-import { SCALES, type Scale } from './scale';
+import { SCALES, type ResponseScale } from './scale';
 import type { EditedResponse } from './useResponse';
 
 const SCALE_OPTIONS = (['linear', 'log'] as const).map((value) => ({
@@ -40,16 +40,16 @@ export function ResponseScreen({
 }: {
   response: EditedResponse;
   // The size of the pixels or the channels it is drawn on, as the server drew it
-  used: Step;
+  used: GridStep;
   // That of the size
   unit: string;
-  figure: (options: Options, scale: Scale) => ReactNode;
+  figure: (options: Options, scale: ResponseScale) => ReactNode;
   resolution: (options: Options) => ReactNode;
 }) {
   const { family, project, folder, name, edited, drawn, problems } = response;
   const { options, defs } = edited;
-  const [scale, setScale] = useState<Scale>('linear');
-  const head = useBlockHead(project, folder, name);
+  const [scale, setScale] = useState<ResponseScale>('linear');
+  const head = usePieceHead(project, folder, name);
   const title = family.toUpperCase();
   return (
     <ProblemsProvider problems={problems}>
@@ -80,11 +80,11 @@ export function ResponseScreen({
             }
             sheet={
               <OptionsContext
-                value={{ defs, blocks: edited.blocks, units: [SPEED], hasSliders: true }}
+                value={{ defs, pieces: edited.pieces, units: [SPEED], hasSliders: true }}
               >
                 <Sheet label={`The ${title}`}>
                   <Section id={`${family}-options`} title={title}>
-                    <BlockOptions
+                    <PieceOptions
                       family={family}
                       typeTitle="Shape"
                       value={options}

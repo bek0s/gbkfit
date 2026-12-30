@@ -1,6 +1,6 @@
 import { arrayRef } from '@/entities/dataset/arrays';
 import { useDataFile } from '@/entities/dataset/files';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import {
   ArrayButton,

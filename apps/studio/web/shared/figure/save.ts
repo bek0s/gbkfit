@@ -5,7 +5,7 @@
 import { jsPDF } from 'jspdf';
 import { svg2pdf } from 'svg2pdf.js';
 import { save } from '@/shared/lib/save';
-import { drawn, type Figure } from './drawn';
+import { drawn, type DrawnFigure } from './drawn';
 import { pageFonts } from './fonts';
 import { onPaper } from './paper';
 
@@ -56,7 +56,7 @@ export async function savePdf(view: HTMLElement, name: string): Promise<void> {
   save(pdf.output('blob'), `${name}.pdf`);
 }
 
-async function figureOf(view: HTMLElement): Promise<Figure> {
+async function figureOf(view: HTMLElement): Promise<DrawnFigure> {
   const fonts = await pageFonts(view);
   return onPaper(view, () => drawn(view, fonts));
 }

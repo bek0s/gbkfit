@@ -11,7 +11,7 @@ interface NoteProps {
 }
 
 // What is said in the place of what is not there, or not yet (small: in a
-// sheet, under the heads of its blocks)
+// sheet, under the heads of its pieces)
 export function Note({
   inline,
   small,

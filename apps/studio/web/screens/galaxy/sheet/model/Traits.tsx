@@ -22,8 +22,8 @@ import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';
 import { AddTyped } from './AddPart';
 import { DirectionMark } from './DirectionMark';
-import { Item, ItemPart, useShowItem } from './Item';
-import { MemberRows, TypeRow } from './Member';
+import { PartMemberRows, TypeRow } from './Member';
+import { PartItem, ItemPart, useShowItem } from './PartItem';
 import { itemsWords, keysOf } from './words';
 
 // A list of traits, an item: the rows of each, with the height paired with it, or
@@ -53,7 +53,7 @@ export function Traits({ id, part, base }: { id: string; part: PartInfo; base: P
     show(id);
   };
   return (
-    <Item
+    <PartItem
       id={id}
       title={part.title}
       about={part.description}
@@ -85,7 +85,7 @@ export function Traits({ id, part, base }: { id: string; part: PartInfo; base: P
           <Height part={heights} place={place} index={0} title="Height of all" />
         </ItemPart>
       )}
-    </Item>
+    </PartItem>
   );
 }
 
@@ -151,7 +151,7 @@ export function Trait({
         end={onRemove && <RemoveButton label="Remove it" onClick={onRemove} />}
       />
       {part.directions && <DirectionRow part={part} path={path} taken={part.directions} />}
-      <MemberRows family={family} path={path} apart={part.directions ? ['direction'] : []} />
+      <PartMemberRows family={family} path={path} apart={part.directions ? ['direction'] : []} />
     </>
   );
 }
@@ -223,7 +223,7 @@ function Height({
         label={part.title}
         none={part.nullable ? 'Constant' : undefined}
       />
-      <MemberRows
+      <PartMemberRows
         family={part.family!}
         path={path}
         // Apart from the name of its trait, over it

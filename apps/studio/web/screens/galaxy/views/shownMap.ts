@@ -1,15 +1,15 @@
 // The values of a map of a galaxy as a view of it draws them, and what their colours span.
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
-import { mapOf, type GalaxyPicture } from '@/entities/galaxy/queries';
+import { galaxyMapOf, type GalaxyPicture } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { velocityRange } from '@/shared/map/range';
 import type { Scale } from '@/shared/map/scale';
-import type { Quantity } from './content';
+import type { ViewQuantity } from './content';
 import { lightOn } from './light';
 
 // What a map shows: a quantity, or, face-on, the speed in the plane
-export type ShownQuantity = Quantity | 'speed';
+export type ShownQuantity = ViewQuantity | 'speed';
 
 interface ShownMap {
   // The light on its scale, anything else as it is, and the range of its colours
@@ -41,8 +41,11 @@ export function shownMapOf(
 ): ShownMap {
   const raw =
     quantity === 'speed'
-      ? speedOf(mapOf(galaxy, 'velocity_x', component), mapOf(galaxy, 'velocity_y', component))
-      : mapOf(galaxy, QUANTITY_OF[quantity], component);
+      ? speedOf(
+          galaxyMapOf(galaxy, 'velocity_x', component),
+          galaxyMapOf(galaxy, 'velocity_y', component),
+        )
+      : galaxyMapOf(galaxy, QUANTITY_OF[quantity], component);
   const light =
     quantity === 'light' ? undefined : lightOf(galaxy, component, QUANTITY_OF[quantity]);
   const values = raw
@@ -78,12 +81,12 @@ function lightOf(
   component: string | null,
   quantity: GalaxyQuantity,
 ): Float32Array | undefined {
-  if (component !== null) return mapOf(galaxy, 'surface_brightness', component);
+  if (component !== null) return galaxyMapOf(galaxy, 'surface_brightness', component);
   const having = galaxy.maps.filter((map) => map.quantity === quantity && map.component !== null);
   if (having.length === 0) return undefined;
   const total = new Float32Array(galaxy.size ** 2);
   for (const map of having) {
-    const light = mapOf(galaxy, 'surface_brightness', map.component);
+    const light = galaxyMapOf(galaxy, 'surface_brightness', map.component);
     if (light) for (let i = 0; i < total.length; i++) total[i] += Math.abs(light[i]) || 0;
   }
   return total;

@@ -1,8 +1,8 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
-import { withMass } from '@/entities/galaxy/pieces';
+import { withMass } from '@/entities/galaxy/modelParts';
 import { titled, typesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
-import { PartsBlock } from '@/features/parts/PartsBlock';
+import { ModelParts } from '@/features/parts/ModelParts';
 import { asList } from '@/shared/lib/options';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
@@ -10,8 +10,8 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from '../context';
 import { massKey, useFolds } from './folds';
-import { MassPiece } from './MassPiece';
-import { PieceOptions, TypeRow } from './Member';
+import { MassPart } from './MassPart';
+import { PartOptions, TypeRow } from './Member';
 import { ParamRows } from './ParamRows';
 
 // The mass of a galaxy: its gravity, what it moves, and its parts
@@ -19,7 +19,7 @@ export function Mass() {
   const { options } = useGalaxySheet();
   const mass = asList(options.mass);
   return (
-    <PartsBlock
+    <ModelParts
       title="Mass"
       path={['mass']}
       what="part of the mass"
@@ -35,9 +35,9 @@ export function Mass() {
       }
     >
       {mass.map((item, i) => (
-        <MassPiece key={i} index={i} item={item} />
+        <MassPart key={i} index={i} item={item} />
       ))}
-    </PartsBlock>
+    </ModelParts>
   );
 }
 
@@ -82,7 +82,7 @@ function Gravity() {
           label="The gravity of the galaxy"
         />
         <ParamRows params={ownedBy(params, path)} />
-        <PieceOptions family="gravity" path={path} />
+        <PartOptions family="gravity" path={path} />
       </Rows>
     </ProblemField>
   );

@@ -2,7 +2,7 @@
 import { channelCoordinate, readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import type { Band } from '@/shared/plot/channels';
-import type { CubeSpectrum } from '../reads';
+import type { SpectrumOfCube } from '../reads';
 
 export interface ChannelTexts {
   // The coordinate of a channel, e.g. '1420 km/s' (undefined: not known)
@@ -13,7 +13,7 @@ export interface ChannelTexts {
   band: (band: Band) => string;
 }
 
-export function channelTexts(spectrum: CubeSpectrum | undefined): ChannelTexts {
+export function channelTexts(spectrum: SpectrumOfCube | undefined): ChannelTexts {
   const unit = unitText(spectrum?.unit);
   const at = (channel: number) =>
     spectrum?.spectral ? channelCoordinate(spectrum.spectral, channel) : undefined;

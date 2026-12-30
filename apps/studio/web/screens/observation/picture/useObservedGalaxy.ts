@@ -16,7 +16,7 @@ export interface ObservedGalaxy {
 }
 
 /** What a galaxy observed is called. */
-export const nameOf = ({ of }: Evaluated) => ('title' in of ? of.title : undefined);
+export const evaluatedName = ({ of }: Evaluated) => ('title' in of ? of.title : undefined);
 
 // The galaxy of the picture as the observation sees it, drawn by the server
 export function useObservedGalaxy({

@@ -1,5 +1,5 @@
 // The curves of a plot, and the scale for their values.
-import type { Cell } from '@/shared/lib/csv';
+import type { CsvCell } from '@/shared/lib/csv';
 import { extentOf, isKnown, type Value } from '@/shared/lib/series';
 import { ticks } from './ticks';
 
@@ -81,7 +81,7 @@ function logScale(values: Values): CurveScale | null {
 export function curvesTable(
   groups: { curves: Curve[]; unit: string }[],
   radius: (number | null)[],
-): Cell[][] {
+): CsvCell[][] {
   const columns = [
     { title: 'radius (arcsec)', values: radius },
     ...groups.flatMap(({ curves, unit }) => {

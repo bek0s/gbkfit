@@ -16,7 +16,7 @@ import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import { FreeBox } from './FreeBox';
 import { LimitInput } from './LimitInput';
-import { nameOf, numberOf, type Column, type FitRowProps } from './row';
+import { paramTitle, numberOrNull, type ValueColumn, type FitRowProps } from './row';
 import { unsetText } from './words';
 
 // The characters that the box of a value shows, at most
@@ -38,11 +38,11 @@ export function EachValue({ param, property, path, radii, onSet }: FitRowProps) 
   const cells = (i: number) => {
     const element = elements[i];
     const free = isObject(element) ? element : null;
-    const own = free ? (numberOf(free.value) ?? undefined) : (element as number);
+    const own = free ? (numberOrNull(free.value) ?? undefined) : (element as number);
     const isWrong = free
       ? isBad.value && isRefused(param, free, 'value')
       : isBadFixed && !isValid(element as number, param);
-    const name = `${nameOf(param)} ${radii ? `at ${significant(radii[i], 4)}″` : i + 1}`;
+    const name = `${paramTitle(param)} ${radii ? `at ${significant(radii[i], 4)}″` : i + 1}`;
     return (
       <>
         <NumberInput
@@ -82,11 +82,11 @@ export function EachValue({ param, property, path, radii, onSet }: FitRowProps) 
 
 // Whether a problem of an option of the free values can be about that of one of them: a
 // value out of its limits, or none; a limit needed, or on the wrong side of the other
-function isRefused(param: Param, element: Options, key: Column): boolean {
-  const [min, max] = limitsOf(param, [numberOf(element.min), numberOf(element.max)]);
+function isRefused(param: Param, element: Options, key: ValueColumn): boolean {
+  const [min, max] = limitsOf(param, [numberOrNull(element.min), numberOrNull(element.max)]);
   if (key !== 'value')
     return (key === 'min' ? min : max) === null || (min !== null && max !== null && min >= max);
-  const value = numberOf(element.value);
+  const value = numberOrNull(element.value);
   return (
     value === null || !isValid(value, param) || value < (min ?? value) || value > (max ?? value)
   );

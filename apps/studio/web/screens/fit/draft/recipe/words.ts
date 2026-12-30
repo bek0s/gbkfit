@@ -22,7 +22,7 @@ export function gridText({
 // Those of the dataset, or none: each value then counts with an error of 1 in its unit,
 // of which the library warns at the dataset, unless the fit fits the noise (errors: of
 // each data item of an observation)
-export function errorsText(errors: DataErrors[]): string {
+export function dataErrorsText(errors: DataErrors[]): string {
   const textOf = ({ has_errors: isGiven, unit, is_unit_noise: isOne }: DataErrors) => {
     if (isGiven) return 'Of its dataset';
     return isOne

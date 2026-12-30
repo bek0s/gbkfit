@@ -2,7 +2,7 @@
 // model names, by their folders, and the files of data. The page asks for most by their own
 // options, as they are edited: these read what they name alone.
 import { evaluatedBy, type Subject } from '@/entities/evaluation/queries';
-import type { PieceFolder } from '@/entities/project/projectIndex';
+import type { PieceFolder } from '@/shared/api/contract';
 import { isOfDraft, type DraftPath } from '@/shared/api/drafts';
 
 /** The files of data, which any options can name. */

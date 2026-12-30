@@ -5,7 +5,7 @@ import { startsWith, type Path } from '@/shared/lib/options';
 
 // Every path as it is: an edit that moves nothing, but can rename the
 // parameters (e.g. a component renamed)
-export const inPlace: OwnerMap = (owner) => owner;
+export const unmoved: OwnerMap = (owner) => owner;
 
 // An item of a list removed: it is gone, and those after it are one place back
 export function removedFrom(list: Path, index: number): OwnerMap {

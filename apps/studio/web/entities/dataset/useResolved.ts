@@ -1,10 +1,10 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo } from 'react';
 import type { Reading } from '@/shared/api/contract';
-import { usedSlots, type Draft } from './draft';
+import { usedSlots, type DatasetDraft } from './draft';
 import { useDataFiles } from './files';
-import type { Item } from './item';
-import { KINDS, type Kind } from './kinds';
+import type { DatasetItem } from './item';
+import { KINDS, type DatasetKind } from './kinds';
 import { arraysOf, footprintOf, type Resolved } from './resolved';
 import { restOf } from './spectralAxis';
 import { useKindInfo } from './useKindInfo';
@@ -14,7 +14,7 @@ const TYPED_MS = 600;
 
 // A draft with the arrays of its files, as the server describes them, and how the data of its
 // first item are read
-export function useResolved(kind: Kind, draft: Draft): Resolved {
+export function useResolved(kind: DatasetKind, draft: DatasetDraft): Resolved {
   const info = useKindInfo(kind);
   const { ndim } = KINDS[kind];
   const items = Object.entries(draft.items);
@@ -45,7 +45,7 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
 // How the files of a draft are read, where their headers leave it to the user: all with the
 // spectral axis of the draft, and those of an item with the unit given of its values. Of the
 // file of a map that holds several images, the first is read: its header is that of all.
-function useReadings(kind: Kind, { items, spectral }: Draft) {
+function useReadings(kind: DatasetKind, { items, spectral }: DatasetDraft) {
   const isCube = kind === 'cube';
   const plane = KINDS[kind].ndim === 2 ? 0 : null;
   const { convention, kind: axisKind, axisUnit, medium } = spectral;
@@ -78,10 +78,10 @@ function useReadings(kind: Kind, { items, spectral }: Draft) {
   return { shared, readingOf: (key: string): Reading => readings.get(key) ?? shared };
 }
 
-const dataFileOf = (item: Item) => item.files.data?.file ?? null;
+const dataFileOf = (item: DatasetItem) => item.files.data?.file ?? null;
 
 // The unit given of the values of each item, with the file it is of
-const unitsOf = (items: Draft['items']) =>
+const unitsOf = (items: DatasetDraft['items']) =>
   Object.fromEntries(
     Object.entries(items).map(([key, item]) => [
       key,

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
-import { mapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
+import { galaxyMapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { frameAbout } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
-import type { Quantity } from './quantities';
+import type { SeenQuantity } from './quantities';
 import type { SkyMap } from './skyMap';
 import type { DrawnGalaxy, Offset } from './useGalaxyShown';
 import type { Sampled } from './useSampled';
@@ -13,7 +13,7 @@ import type { Sampled } from './useSampled';
 const SIZE = 200;
 
 // Those of the maps of the server
-const QUANTITY_OF: Record<Quantity, GalaxyQuantity> = {
+const QUANTITY_OF: Record<SeenQuantity, GalaxyQuantity> = {
   intensity: 'surface_brightness',
   velocity: 'velocity',
   dispersion: 'dispersion',
@@ -38,7 +38,7 @@ export function useGalaxyMap({
   // Of the field as shown (arcsec)
   width: number;
   moved: Offset;
-  quantity: Quantity;
+  quantity: SeenQuantity;
 }): { map: SkyMap | undefined; isStale: boolean } {
   const [x, y] = field?.centre ?? [0, 0];
   const { data, isStale } = useLastAnswer(
@@ -57,13 +57,13 @@ export function useGalaxyMap({
     ),
   );
   const map = useMemo((): SkyMap | undefined => {
-    const values = data && mapOf(data, QUANTITY_OF[quantity]);
+    const values = data && galaxyMapOf(data, QUANTITY_OF[quantity]);
     if (!values) return undefined;
     const isLight = quantity === 'intensity';
     return {
       values: isLight
         ? values
-        : whereBright(values, mapOf(data, 'surface_brightness'), LEAST_LIGHT.observed),
+        : whereBright(values, galaxyMapOf(data, 'surface_brightness'), LEAST_LIGHT.observed),
       nx: data.size,
       ny: data.size,
       frame: frameAbout([x, y], data.pixel_scale, [data.size, data.size]),

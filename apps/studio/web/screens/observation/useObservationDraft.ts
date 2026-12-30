@@ -6,7 +6,7 @@ import { usePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useLsfDrawing } from '@/entities/response/queries';
 import { ellipseOf } from '@/entities/response/widths';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import type { Piece } from '@/shared/api/contract';
 import { isObject, objectAt, textAt, type Options } from '@/shared/lib/options';
 import { hasError } from '@/shared/lib/problems';
@@ -16,12 +16,12 @@ import { lsfText, psfText } from './sheet/widthText';
 // An observation as its screen edits it: its options, which are saved as a whole, the pieces
 // that it names, what the library says of it alone, and where it measures
 export function useObservationDraft(project: string, name: string) {
-  const edited = useEditedBlock(project, 'observations', name);
-  const { options, blocks } = edited;
+  const edited = useEditedPiece(project, 'observations', name);
+  const { options, pieces } = edited;
 
   // Its PSF, LSF and noise, of the project or given in place
   const named = (folder: string, value: unknown) =>
-    typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? value : null;
+    typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
   const instrument = options ? objectAt(options, 'instrument') : {};
   const psfPiece = usePiece(project, 'psfs', named('psfs', instrument.psf));
   const lsfPiece = usePiece(project, 'lsfs', named('lsfs', instrument.lsf));

@@ -26,11 +26,11 @@ export interface BoardModel {
 }
 
 // What the models are compared in
-export type Kind = 'cube' | 'regions' | 'slit' | 'maps';
+export type BoardKind = 'cube' | 'regions' | 'slit' | 'maps';
 
 // The kind by the type of the observation, known before it is evaluated; null if no view
 // draws the type
-export function kindOfType(type: string | null | undefined): Kind | null {
+export function boardKindOfType(type: string | null | undefined): BoardKind | null {
   const drawnKind = drawnKindOf(type);
   if (!drawnKind) return null;
   const { measures, at } = drawnKind;
@@ -39,8 +39,8 @@ export function kindOfType(type: string | null | undefined): Kind | null {
 }
 
 // Null: one that no view draws, e.g. of a moment of each aperture
-export function kindOf({ evaluated }: BoardModel): Kind | null {
-  const kind = kindOfType(evaluated.observation_type);
+export function boardKindOf({ evaluated }: BoardModel): BoardKind | null {
+  const kind = boardKindOfType(evaluated.observation_type);
   if (kind === 'regions' || kind === 'slit') return kind;
   if (evaluated.items.some(isCube)) return 'cube';
   return evaluated.items.some(isPlane) ? 'maps' : null;
@@ -52,9 +52,9 @@ export function cubeOf({ evaluated: { items } }: BoardModel): EvaluatedItem {
 }
 
 // The item that the maps of an observation are of the size of
-export function mapOf(model: BoardModel): EvaluatedItem {
+export function mapItemOf(model: BoardModel): EvaluatedItem {
   const { items } = model.evaluated;
-  return kindOf(model) === 'cube' ? cubeOf(model) : (items.find(isPlane) ?? items[0]);
+  return boardKindOf(model) === 'cube' ? cubeOf(model) : (items.find(isPlane) ?? items[0]);
 }
 
 // The model that a view is about (its axes, its systemic velocity): the
@@ -84,6 +84,6 @@ export const pixelText = ([x, y]: Pixel): string => `Pixel ${x}, ${y}`;
 
 // Where a pixel is, as a readout says it: its numbers, and on the sky, from the
 // pixel that the model measures positions from
-export function placeText(pixel: Pixel, frame: SkyFrame | null): string {
+export function pixelPlaceText(pixel: Pixel, frame: SkyFrame | null): string {
   return [pixelText(pixel), ...(frame ? [skyText(pixel, frame)] : [])].join(' · ');
 }

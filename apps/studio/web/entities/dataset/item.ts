@@ -34,7 +34,7 @@ export interface FileArray {
   plane?: number;
 }
 
-export interface Item {
+export interface DatasetItem {
   files: Partial<Record<Role, FileArray>>;
   // One error for all the values, as typed, instead of a file of errors
   errorValue: string | null;
@@ -46,7 +46,7 @@ export interface Item {
   unit: string;
 }
 
-export const EMPTY_ITEM: Item = {
+export const EMPTY_ITEM: DatasetItem = {
   files: {},
   errorValue: null,
   errorKind: null,
@@ -55,6 +55,6 @@ export const EMPTY_ITEM: Item = {
 };
 
 // Whether nothing is given of an item
-export function isEmpty({ files, errorValue }: Item): boolean {
+export function isEmpty({ files, errorValue }: DatasetItem): boolean {
   return Object.keys(files).length === 0 && errorValue === null;
 }

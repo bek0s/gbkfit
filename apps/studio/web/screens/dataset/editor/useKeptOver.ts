@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { sameAxes } from '@/entities/dataset/arrays';
-import { NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
+import { NO_EDITS, type PrepEdits } from '@/entities/dataset/prepEdits';
 import type { Resolved } from '@/entities/dataset/resolved';
 import { NO_SPECTRAL, type Spectral } from '@/entities/dataset/spectralAxis';
 import type { DataArray } from '@/shared/api/contract';
@@ -16,7 +16,9 @@ export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolve
   const source = JSON.stringify(
     items.map(([key, { files }]) => [key, files.data?.file ?? null, files.data?.array ?? null]),
   );
-  const last = useRef<{ source: string; array: DataArray; spectral: Spectral; edits: Edits }>(null);
+  const last = useRef<{ source: string; array: DataArray; spectral: Spectral; edits: PrepEdits }>(
+    null,
+  );
   useEffect(() => {
     if (!array) return;
     const before = last.current;

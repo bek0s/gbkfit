@@ -1,5 +1,5 @@
 // The galaxies of the project at a glance, the screen of the section
-// before any galaxy is opened: one row each (see BlockRow), with its
+// before any galaxy is opened: one row each (see PieceRow), with its
 // components (their kinds, in their colours of its screen; their names on
 // hover), the light they give (their light, as its screen says it),
 // its mass (its gravity and how many parts; the parts on hover), its
@@ -18,22 +18,22 @@ import { titled, type Defs } from '@/entities/library/schema';
 import type { Param, Properties } from '@/entities/parameter/param';
 import { settingText } from '@/entities/parameter/text';
 import { usePiece } from '@/entities/piece/queries';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { useProject } from '@/entities/project/queries';
 import {
-  BlockRow,
-  BlockTable,
+  PieceRow,
+  PieceTable,
   NoValue,
-  problemsOf,
+  rowProblems,
   TimeCell,
   timeOf,
   useReportRow,
   useRowDescribed,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
-import { pieceColour } from '@/shared/design/palette';
+} from '@/features/pieces/PieceTable';
+import { partColour } from '@/shared/design/palette';
 import { asList, isObject, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { NumberCell } from '@/shared/ui/table/Table';
@@ -42,7 +42,7 @@ import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import styles from './GalaxiesOverview.module.css';
 
-const COLUMNS: Column[] = [
+const COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Galaxy', by: 'name' },
   { key: 'components', title: 'Components', by: 'components' },
   { key: 'light', title: 'Light', by: 'light' },
@@ -65,7 +65,7 @@ export function GalaxiesOverview() {
   const defs = useDefs();
   return (
     <ScreenFrame>
-      <BlockTable
+      <PieceTable
         id="galaxies"
         columns={COLUMNS}
         names={info?.names.galaxies ?? []}
@@ -79,7 +79,7 @@ export function GalaxiesOverview() {
             {...row}
           />
         )}
-      </BlockTable>
+      </PieceTable>
     </ScreenFrame>
   );
 }
@@ -113,7 +113,7 @@ function GalaxyRow({
     options && isDescribed ? { project, content: options } : null,
   );
   const params = described.isCurrent ? described.data?.parameters : undefined;
-  const problems = problemsOf(piece, described);
+  const problems = rowProblems(piece, described);
   const none = <NoValue reading={piece.isPending} />;
   // (of what the library says: while it is to come; none if it failed)
   const later = <NoValue reading={!piece.isError && !described.isError} />;
@@ -150,7 +150,7 @@ function GalaxyRow({
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="galaxies"
@@ -163,7 +163,7 @@ function GalaxyRow({
           <span className={styles.parts}>
             {components.slice(0, PARTS_SHOWN).map((component, i) => (
               <span key={i} className={styles.part} title={componentName(component, i)}>
-                <span className={styles.dot} style={{ background: `var(--${pieceColour(i)})` }} />
+                <span className={styles.dot} style={{ background: `var(--${partColour(i)})` }} />
                 {kinds[i]}
               </span>
             ))}
@@ -208,7 +208,7 @@ function GalaxyRow({
       <NumberCell>{redshift ?? none}</NumberCell>
       <NumberCell>{params?.length ?? later}</NumberCell>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }
 

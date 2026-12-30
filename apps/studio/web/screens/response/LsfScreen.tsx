@@ -3,7 +3,7 @@ import { unitKinds } from '@/entities/library/schema';
 import { useLsfDrawing } from '@/entities/response/queries';
 import type { LsfRequest } from '@/shared/api/contract';
 import { KMS, unitText } from '@/shared/lib/units';
-import { widthOf } from './drawnOn';
+import { stepWidth } from './drawnOn';
 import { LsfFigure, type LsfDrawing } from './LsfFigure';
 import { LsfResolution } from './LsfResolution';
 import { NOT_KNOWN, unitsOf, type LsfUnits } from './lsfUnits';
@@ -38,7 +38,7 @@ export function LsfScreen({ name }: { name: string }) {
   );
 }
 
-// An LSF is drawn on the data of a block as the model draws it there, in km/s of
+// An LSF is drawn on the data of a piece as the model draws it there, in km/s of
 // the channels of the data at their rest, which its widths may need; or else by
 // itself, in the unit of its widths, which needs no rest.
 function drawingOf(
@@ -53,7 +53,7 @@ function drawingOf(
     draft && isKnown && hasAxis && !lacksRest
       ? {
           ...draft,
-          channel_width: widthOf(step),
+          channel_width: stepWidth(step),
           rest: of !== null && units.rest !== null ? grid.rest : null,
           unit,
           data_channel_width: null,

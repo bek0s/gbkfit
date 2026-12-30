@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { EMPTY_ITEM, type Item } from './item';
+import { type DatasetItem, EMPTY_ITEM } from './item';
 import { withErrorValue, withFile } from './itemFiles';
 
-const item: Item = {
+const item: DatasetItem = {
   files: { data: { file: 'cube.fits' }, error: { file: 'noise.fits' } },
   errorValue: null,
   errorKind: 'variance',

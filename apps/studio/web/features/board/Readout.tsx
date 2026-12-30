@@ -5,7 +5,7 @@
 // the data.
 import { short } from '@/shared/lib/format';
 import { isKnown, type Value } from '@/shared/lib/series';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 import type { Compared } from './compared';
 import type { BoardModel } from './models';
 import type { ResidualMode } from './residuals';
@@ -45,10 +45,10 @@ export function Readout<T>({
       : `${name} ${short(value)} · residual ${left}${over ? ` (${over})` : ''}`;
   };
   return (
-    <InPlace name="readout">
+    <InSlot name="readout">
       {[...place, compared.data !== undefined && dataText, ...models.map(modelText), unit]
         .filter(Boolean)
         .join(' · ')}
-    </InPlace>
+    </InSlot>
   );
 }

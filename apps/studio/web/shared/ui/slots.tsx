@@ -2,7 +2,7 @@
 // wherever it is in the page: in its bar the name of what it shows and
 // its actions, under the bar the lines on it, and in the bar of the foot
 // what is selected on a map and what is under the pointer. The frame has a
-// Place of each; what is put InPlace is drawn there, and stays part of the
+// Place of each; what is put InSlot is drawn there, and stays part of the
 // screen that puts it (its contexts, its events).
 import {
   createContext,
@@ -16,35 +16,35 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-type PlaceName = 'name' | 'actions' | 'notices' | 'selection' | 'readout';
-type Elements = Partial<Record<PlaceName, HTMLElement | null>>;
+type SlotName = 'name' | 'actions' | 'notices' | 'selection' | 'readout';
+type Elements = Partial<Record<SlotName, HTMLElement | null>>;
 
 // The maps on the page, the one last under the pointer first, each with
 // whether it has a selection
 type Maps = { id: string; selected: boolean }[];
 
-interface Places {
+interface Slots {
   elements: Elements;
-  set: (name: PlaceName, element: HTMLElement | null) => void;
+  set: (name: SlotName, element: HTMLElement | null) => void;
   maps: Maps;
   setMaps: (change: (maps: Maps) => Maps) => void;
 }
 
-const Context = createContext<Places | null>(null);
+const Context = createContext<Slots | null>(null);
 
-function usePlaces() {
-  const places = useContext(Context);
-  if (places === null) throw new Error('a place of the frame is used out of a PlacesProvider');
-  return places;
+function useSlots() {
+  const slots = useContext(Context);
+  if (slots === null) throw new Error('a slot of the frame is used out of a SlotsProvider');
+  return slots;
 }
 
-export function PlacesProvider({ children }: { children: ReactNode }) {
+export function SlotsProvider({ children }: { children: ReactNode }) {
   const [elements, setElements] = useState<Elements>({});
   const [maps, setMaps] = useState<Maps>([]);
   const value = useMemo(
     () => ({
       elements,
-      set: (name: PlaceName, element: HTMLElement | null) =>
+      set: (name: SlotName, element: HTMLElement | null) =>
         setElements((was) => (was[name] === element ? was : { ...was, [name]: element })),
       maps,
       setMaps,
@@ -54,24 +54,24 @@ export function PlacesProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export function Place({ name, className }: { name: PlaceName; className?: string }) {
-  const { set } = usePlaces();
+export function Slot({ name, className }: { name: SlotName; className?: string }) {
+  const { set } = useSlots();
   // The same each time, so that it is told of its element once
   const [tell] = useState(() => (element: HTMLElement | null) => set(name, element));
   return <div ref={tell} className={className} />;
 }
 
-export function InPlace({ name, children }: { name: PlaceName; children: ReactNode }) {
-  const element = usePlaces().elements[name];
+export function InSlot({ name, children }: { name: SlotName; children: ReactNode }) {
+  const element = useSlots().elements[name];
   return element ? createPortal(children, element) : null;
 }
 
 // Whether the selection of a map is the one that the bar of the foot shows,
 // of the maps on the page that have one (e.g. the views of a galaxy): that
 // of the map last under the pointer; and what a map calls as it is
-export function useSelectionPlace(selected: boolean): [boolean, () => void] {
+export function useSelectionSlot(selected: boolean): [boolean, () => void] {
   const id = useId();
-  const { maps, setMaps } = usePlaces();
+  const { maps, setMaps } = useSlots();
   useEffect(() => {
     setMaps((was) => [...was, { id, selected: false }]);
     return () => setMaps((was) => was.filter((map) => map.id !== id));

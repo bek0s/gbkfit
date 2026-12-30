@@ -1,19 +1,19 @@
-// A noise model, a block of the project (noise/<name>): the noise that
+// A noise model, a piece of the project (noise/<name>): the noise that
 // the mock data of the observations that name it take (see the library's
 // Noise). Its sheet: its type, then the rows of its options, as an
 // observation edits a noise of its own (see Instrument: the form of its
 // type, e.g. by an RMS or an error map, and what correlates it), each the
-// home of its problems, as the library finds them; and the blocks that
+// home of its problems, as the library finds them; and the pieces that
 // name it. Its picture is an example of it (see NoiseExample). Its edits
 // are written to its file when saved (also Ctrl+S).
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { useNoiseDescription } from '@/entities/observation/queries';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { UsedBy } from '@/features/blocks/UsedBy';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import { BlockOptions } from '@/features/options/BlockOptions';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import { OptionsContext } from '@/features/options/context';
+import { PieceOptions } from '@/features/options/PieceOptions';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
+import { UsedBy } from '@/features/pieces/UsedBy';
 import { hasError } from '@/shared/lib/problems';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { Section } from '@/shared/ui/sheet/Section';
@@ -24,8 +24,8 @@ import { NoiseExample } from './NoiseExample';
 
 export function NoiseScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  const edited = useEditedBlock(project, 'noise', name);
-  const head = useBlockHead(project, 'noise', name);
+  const edited = useEditedPiece(project, 'noise', name);
+  const head = usePieceHead(project, 'noise', name);
   const { options, defs } = edited;
   // (its problems, as its options settle)
   const settled = useSettled(options, 300);
@@ -41,10 +41,10 @@ export function NoiseScreen({ name }: { name: string }) {
         {options && defs && (
           <SheetLayout
             sheet={
-              <OptionsContext value={{ defs, blocks: edited.blocks }}>
+              <OptionsContext value={{ defs, pieces: edited.pieces }}>
                 <Sheet label="The noise model">
                   <Section id="noise-options" title="Noise model" note="in the unit of the data">
-                    <BlockOptions
+                    <PieceOptions
                       family="noise"
                       typeTitle="Kind"
                       value={options}

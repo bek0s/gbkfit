@@ -46,7 +46,7 @@
     }
   }
 
-  /* In the place of a block that the project does not have */
+  /* In the place of a piece that the project does not have */
   .missing {
     margin: auto;
     display: grid;

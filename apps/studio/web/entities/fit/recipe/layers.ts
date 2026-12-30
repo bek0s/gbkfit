@@ -135,7 +135,7 @@ export function leftoverKeys(setup: Options, params: { name: string }[]): string
 
 // What gives a parameter its properties, for people, from the file that the server names:
 // the fit itself, the values of a piece, or null for nothing
-export function sourceOf(
+export function layerSource(
   layer: string | null | undefined,
   setupFile: string,
 ): { label: string; own: boolean } | null {

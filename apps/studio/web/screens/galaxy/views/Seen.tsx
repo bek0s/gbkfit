@@ -28,7 +28,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Picture } from '@/shared/ui/view/Picture';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import styles from './Seen.module.css';
 import { ViewError } from './ViewError';
 
@@ -52,7 +52,7 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
       with_mock: false,
     }),
   );
-  const { params } = useViews();
+  const { params } = useGalaxyViews();
   const why = error && errorText(error, params);
   const problems = model?.problems ?? [];
   // (a galaxy out of the channels too has no light in the field it is moved

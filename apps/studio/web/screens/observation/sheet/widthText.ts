@@ -21,7 +21,7 @@ export function lsfText(fwhm: number | null, channel: number | null): string {
 }
 
 // That of a primary beam, as given
-export function beamText(value: unknown): string | null {
+export function primaryBeamText(value: unknown): string | null {
   return isObject(value) && typeof value.fwhm === 'number'
     ? `FWHM ${readable(value.fwhm, 3)}″`
     : null;

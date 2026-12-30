@@ -1,28 +1,28 @@
-// A draft of a block of the project: what a screen edits of it (its options;
+// A draft of a piece of the project: what a screen edits of it (its options;
 // of a galaxy or a lens, also the values of its parameters), as saved and as
 // edited, with a history.
 import { useEffect, useMemo, useState } from 'react';
 import { usePiece } from '@/entities/piece/queries';
-import type { Block } from '@/entities/project/blockKinds';
+import type { PieceId } from '@/entities/project/pieceKinds';
 import type { Piece, PieceContent } from '@/shared/api/contract';
 import { isSame } from '@/shared/lib/same';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { forgetHandedOver, handedOver } from './handedOver';
-import { useHistory, type Edits } from './useHistory';
+import { useHistory, type EditState } from './useHistory';
 
-// What is edited of a block, by what it has
+// What is edited of a piece, by what it has
 export interface DraftForm<T> {
   read: (piece: PieceContent) => T;
   write: (value: T) => PieceContent;
 }
 
-export interface Draft<T> extends Edits<T> {
+export interface PieceDraft<T> extends EditState<T> {
   project: string;
-  block: Block;
-  // The block as saved, and what is edited of it (undefined: not read)
+  id: PieceId;
+  // The piece as saved, and what is edited of it (undefined: not read)
   piece: Piece | undefined;
   saved: T | undefined;
-  // What the block has, of a value
+  // What the piece has, of a value
   write: (value: T) => PieceContent;
   // Whether it has edits not saved
   isEdited: boolean;
@@ -30,11 +30,11 @@ export interface Draft<T> extends Edits<T> {
   error: Error | null;
 }
 
-export function useDraft<T>(project: string, block: Block, form: DraftForm<T>): Draft<T> {
-  const { data: piece, error } = usePiece(project, block.folder, block.name);
+export function useDraft<T>(project: string, id: PieceId, form: DraftForm<T>): PieceDraft<T> {
+  const { data: piece, error } = usePiece(project, id.folder, id.name);
   const saved = useMemo(() => piece && form.read(piece), [piece, form]);
   const isAlike = (a: T, b: T) => isSame(form.write(a), form.write(b));
-  const [edited] = useState(() => handedOver<T>(project, block));
+  const [edited] = useState(() => handedOver<T>(project, id));
   useEffect(forgetHandedOver, []);
   const edits = useHistory(saved, isAlike, edited);
   const { value, isAsSaved, filled } = edits;
@@ -45,5 +45,5 @@ export function useDraft<T>(project: string, block: Block, form: DraftForm<T>): 
     !isAlike(value, saved) &&
     (filled === null || !isAlike(value, filled));
   useUnsaved(isEdited);
-  return { ...edits, project, block, piece, saved, write: form.write, isEdited, error };
+  return { ...edits, project, id, piece, saved, write: form.write, isEdited, error };
 }

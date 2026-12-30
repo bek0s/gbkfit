@@ -14,23 +14,16 @@ import { useEscape } from '@/shared/ui/hooks/keys';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
-import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { BeforeError, FigureTitle, type PictureNote } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { FieldTool, ToolBar } from '@/shared/ui/view/ToolBar';
 import { ViewTabs } from '@/shared/ui/view/ViewTabs';
-import type { Dot, Handles } from './handles';
+import type { CentreDot, Handles } from './handles';
 import { ImagePlane } from './ImagePlane';
 import styles from './LensPicture.module.css';
 import { CAUSTIC, COLOURS, CRITICAL, MODES, type Mode } from './modes';
 import { SourcePlane } from './SourcePlane';
 import { TestSource } from './TestSource';
-
-// What the picture says of what it shows, if that is not the lens as it is
-export interface PictureNote {
-  text: string;
-  // Whether it is a mistake, which leaves the last picture, dimmed
-  isBad: boolean;
-}
 
 export function LensPicture({
   view,
@@ -61,7 +54,7 @@ export function LensPicture({
   selected: string | null;
   handles: Handles | null;
   // The centres of the other pieces
-  dots: Dot[];
+  dots: CentreDot[];
   onPick: (piece: string) => void;
   onClearPick: () => void;
   // Sets a parameter, by its name

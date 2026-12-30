@@ -11,7 +11,7 @@ export const Boxes = ({ single, children }: { single?: boolean; children: ReactN
 );
 
 // Two boxes, and what is between them, e.g. a word
-export const Pair = ({
+export const BoxPair = ({
   between,
   single,
   children: [first, second],

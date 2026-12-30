@@ -5,7 +5,7 @@ import type { DockviewApi, DockviewReadyEvent } from 'dockview-react';
 import { useRef, useState } from 'react';
 import { preference, setPreference } from '@/shared/api/preferences';
 import { newId } from '@/shared/lib/ids';
-import { titleOf, type Content } from './content';
+import { viewTitleOf, type Content } from './content';
 
 // How many views a preset has
 export type Preset = '1' | '2' | '4';
@@ -124,7 +124,7 @@ function addView(api: DockviewApi, content: Content, place: Place | undefined): 
     id,
     component: 'view',
     params: { view: content },
-    title: titleOf(content),
+    title: viewTitleOf(content),
     ...(place && { position: { referencePanel: place.of, direction: place.side } }),
   });
   return id;

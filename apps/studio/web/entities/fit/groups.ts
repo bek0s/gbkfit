@@ -35,7 +35,7 @@ interface Models {
 
 // The options of the galaxies, or of the lenses, of the recipe of a run,
 // which has its pieces in place
-export function inPlace(recipe: Options, section: 'galaxies' | 'lenses'): Options[] {
+export function modelsInPlace(recipe: Options, section: 'galaxies' | 'lenses'): Options[] {
   return itemsOf(recipe, section).map(({ options }) => options ?? {});
 }
 
@@ -67,8 +67,8 @@ export function valueGroups(
 ): Group<ResultValue>[] {
   if (!recipe) return [];
   const models = {
-    galaxies: inPlace(recipe, 'galaxies'),
-    lenses: inPlace(recipe, 'lenses'),
+    galaxies: modelsInPlace(recipe, 'galaxies'),
+    lenses: modelsInPlace(recipe, 'lenses'),
   };
   return groupsOf(
     values.filter(({ title }) => title !== null),
@@ -154,7 +154,7 @@ export function asParam(param: SetupParam): Param {
 // settings (those set otherwise, e.g. by elements apart, in none); of the
 // free ones their values too, all of which are fitted, if some have several
 // (e.g. one per ring)
-export function countsText(
+export function paramCountsText(
   params: SetupParam[],
   settings: Setting[] = params.map((param) => settingOf(param.properties, param)),
 ): string {

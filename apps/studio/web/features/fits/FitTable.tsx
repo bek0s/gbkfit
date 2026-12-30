@@ -16,18 +16,18 @@ import { usePiecesOf } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRunsOf } from '@/entities/run/queries';
 import { meritsOf, type Merit, type Merits } from '@/entities/run/merits';
-import { nameInSentence, nameOf } from '@/entities/run/names';
+import { nameInSentence, runLabel } from '@/entities/run/names';
 import {
-  BlockLink,
-  BlockRow,
-  BlockTable,
+  PieceLink,
+  PieceRow,
+  PieceTable,
   NoValue,
   timeOf,
   useReportRow,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
+} from '@/features/pieces/PieceTable';
 import type { AnyRun } from '@/shared/api/contract';
 import { grouped, significant } from '@/shared/lib/format';
 import { isObject } from '@/shared/lib/options';
@@ -37,7 +37,7 @@ import { Cut } from '@/shared/ui/text/Cut';
 import { LatestRunCell } from './LatestRunCell';
 import { RunKeys } from './RunKeys';
 
-const FIT_COLUMNS: Column[] = [
+const FIT_COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Fit', by: 'name' },
   { key: 'galaxies', title: 'Galaxies', by: 'its galaxies' },
   { key: 'data', title: 'Datasets', by: 'the datasets it fits' },
@@ -53,7 +53,7 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
   const info = useProject(project).data;
   const pieceOf = usePiecesOf(project, 'setups');
   return (
-    <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
+    <PieceTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
       {(row) => (
         <FitRow
           project={project}
@@ -63,7 +63,7 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
           {...row}
         />
       )}
-    </BlockTable>
+    </PieceTable>
   );
 }
 
@@ -142,7 +142,7 @@ function FitRow({
   const none = <NoValue reading={setup === undefined && !hasError(problems)} />;
   const areRunsRead = known !== undefined;
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="setups"
@@ -163,7 +163,7 @@ function FitRow({
       <td>{data ? <Cut max={LIST_CAP} title={data} /> : none}</td>
       <td>
         {typeof fitter === 'string' ? (
-          <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} />
+          <PieceLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} />
         ) : (
           (fitterType ?? none)
         )}
@@ -181,7 +181,7 @@ function FitRow({
         <LowestMerit of="bic" {...merits} text={grouped} isRead={areRunsRead} />
       </NumberCell>
       <LatestRunCell project={project} name={name} latest={latest} isRead={areRunsRead} />
-    </BlockRow>
+    </PieceRow>
   );
 }
 
@@ -200,5 +200,5 @@ function LowestMerit({
     last === null || least.run === last || ofLast === null
       ? ''
       : `\nThe latest, ${nameInSentence(last)}: ${text(ofLast)}`;
-  return <span title={`${nameOf(least.run)}${note}`}>{text(least.value)}</span>;
+  return <span title={`${runLabel(least.run)}${note}`}>{text(least.value)}</span>;
 }

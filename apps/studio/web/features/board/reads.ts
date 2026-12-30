@@ -10,7 +10,7 @@ import {
 } from '@/entities/dataset/moments';
 import { isPlane } from '@/entities/evaluation/items';
 import { useViews, type Evaluated } from '@/entities/evaluation/queries';
-import type { PVDiagram, Seen, View, ViewName } from '@/entities/evaluation/views';
+import type { PVDiagram, Seen, ViewData, ViewName } from '@/entities/evaluation/views';
 import type { ArrayKind, EvaluatedItem } from '@/shared/api/contract';
 import type { Value } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
@@ -41,7 +41,7 @@ const kindsOf = (model: number, mode?: ResidualMode): ArrayKind[] => [
 
 // A view of each model, as what they compare
 function compared<Name extends ViewName, T>(
-  views: (View<Name> | undefined)[],
+  views: (ViewData<Name> | undefined)[],
   into: (seen: Seen[Name]) => T,
   mode?: ResidualMode,
 ): Compared<T> {
@@ -122,7 +122,7 @@ const maskOf = (ofData: BoardModel, model: BoardModel) =>
 
 // A slit across a cube: a pixel of it, its angle on the pixels, and how far it
 // reaches from the pixel (in pixels; null: to the edges of the cube)
-export interface Slit {
+export interface CutSlit {
   pa: number;
   centre: Pixel;
   reach: number | null;
@@ -131,7 +131,7 @@ export interface Slit {
 // The diagrams along slits across a cube, each of its reach
 export function useCuts(
   models: BoardModel[],
-  slits: Slit[],
+  slits: CutSlit[],
   mode: ResidualMode,
 ): { diagrams: Compared<PVDiagram>[]; failed?: string } {
   const { views, error } = useViews<'pv'>(

@@ -1,5 +1,5 @@
-import { dataKey, NO_DRAFT, type Draft } from '@/entities/dataset/draft';
-import type { Kind } from '@/entities/dataset/kinds';
+import { dataKey, NO_DRAFT, type DatasetDraft } from '@/entities/dataset/draft';
+import type { DatasetKind } from '@/entities/dataset/kinds';
 import { datasetOptions } from '@/entities/dataset/options';
 import {
   draftOfPrepared,
@@ -41,7 +41,11 @@ export interface Editor {
 }
 
 // The draft of a dataset that is edited, new or of the project
-export function useEditor(project: string, startKind: Kind, startDraft: Draft): Editor {
+export function useEditor(
+  project: string,
+  startKind: DatasetKind,
+  startDraft: DatasetDraft,
+): Editor {
   const state = useDraftState(startKind, startDraft);
   const resolved = useResolved(state.kind, state.draft);
   useKeptOver(state, resolved);

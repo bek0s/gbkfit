@@ -1,4 +1,4 @@
-import { namesOfPieces } from '@/entities/galaxy/pieces';
+import { namesOfParts } from '@/entities/galaxy/modelParts';
 import { OptionsContext } from '@/features/options/context';
 import type { OpenParts } from '@/features/parts/useOpenParts';
 import { useKeptInPlace } from '@/shared/ui/hooks/useKeptInPlace';
@@ -6,7 +6,7 @@ import { useGalaxySheet } from '../context';
 import type { Isolation } from './Component';
 import { Components } from './Components';
 import { FoldsContext, useModelFolds } from './folds';
-import { GalaxyBlock } from './GalaxyBlock';
+import { GalaxySection } from './GalaxySection';
 import { Mass } from './Mass';
 import styles from './Model.module.css';
 
@@ -24,13 +24,13 @@ export function Model({ name, open, ...isolation }: ModelProps) {
   const { project, options, defs } = useGalaxySheet();
   const { room, keep } = useKeptInPlace();
   const folds = useModelFolds({ project, name, open, keep });
-  // Its options name parts of itself, and no blocks of the project
-  const scope = { defs, blocks: {}, parts: namesOfPieces(options), emptyNumber: 'auto' };
+  // Its options name parts of itself, and no pieces of the project
+  const scope = { defs, pieces: {}, parts: namesOfParts(options), emptyNumber: 'auto' };
   return (
     <OptionsContext value={scope}>
       <FoldsContext value={folds}>
         <div className={styles.model}>
-          <GalaxyBlock />
+          <GalaxySection />
           <Mass />
           <Components {...isolation} />
           <div ref={room} aria-hidden />

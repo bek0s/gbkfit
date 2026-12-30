@@ -1,14 +1,14 @@
 import { elementsOf, propertyOf, withValue } from '@/entities/parameter/elements';
 import type { Param } from '@/entities/parameter/param';
 import { isObject } from '@/shared/lib/options';
-import type { Column } from './row';
+import type { ValueColumn } from './row';
 
 // The property of a parameter of several values with a column pasted, of its values or of
 // a limit of the free ones, with a number for each or none; or why it cannot take them
 export function withPasted(
   param: Param,
   property: unknown,
-  column: Column,
+  column: ValueColumn,
   numbers: (number | undefined)[],
 ): { property: unknown } | { refused: string } | null {
   const elements = elementsOf(property, param);

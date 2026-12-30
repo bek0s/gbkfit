@@ -1,7 +1,7 @@
 // Drafts for tests, resolved without a server.
 import type { DataArray } from '@/shared/api/contract';
-import { usedSlots, type Draft } from './draft';
-import { kindInfo, type Kind } from './kinds';
+import { usedSlots, type DatasetDraft } from './draft';
+import { kindInfo, type DatasetKind } from './kinds';
 import { arraysOf, NO_FOOTPRINT, type Resolved } from './resolved';
 
 // An array of a file as the server describes it, by its pixels along x and y and its
@@ -77,9 +77,9 @@ export const known =
   });
 
 // A draft resolved of files with these arrays
-export function resolve(
-  kind: Kind,
-  draft: Draft,
+export function resolvedDraft(
+  kind: DatasetKind,
+  draft: DatasetDraft,
   files: Record<string, DataArray[]>,
   stale: string[] = [],
 ): Resolved {

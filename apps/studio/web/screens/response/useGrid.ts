@@ -1,14 +1,14 @@
-// The pixels or the channels that a block of the project gives a response to be
+// The pixels or the channels that a piece of the project gives a response to be
 // drawn on, as the model draws it there.
 import { kept, restIn } from '@/entities/dataset/arrays';
 import { useDatasetDescription } from '@/entities/dataset/queries';
 import { useObservationDescription } from '@/entities/observation/queries';
 import { usePiece } from '@/entities/piece/queries';
 import { objectAt, textAt } from '@/shared/lib/options';
-import { GRID_WORDS, type Family, type GridSource, type Step } from './drawnOn';
+import { GRID_WORDS, type Family, type GridSource, type GridStep } from './drawnOn';
 
 export interface Grid {
-  step: Step;
+  step: GridStep;
   // The rest of its spectral axis, e.g. '6562.8 Angstrom'
   rest: string | null;
   isPending: boolean;
@@ -42,7 +42,7 @@ function useObservationGrid(project: string, family: Family, name: string | null
   if (options === undefined) return { ...NO_GRID, problem: `Cannot read ${name}` };
   if (!described.isCurrent) return reading(name);
   const { field = null, channels = null } = described.data?.sampling ?? {};
-  const step: Step =
+  const step: GridStep =
     family === 'psf' ? field && field.pixel_scale : channels && [Math.abs(channels.width)];
   return {
     step,
@@ -71,7 +71,7 @@ function useDatasetGrid(project: string, family: Family, name: string | null): G
   const array = file?.array;
   const unread = described.error?.message ?? file?.problem;
   const { pixel_scale: pixels = null, velocities = null } = array ?? {};
-  const step: Step =
+  const step: GridStep =
     family === 'psf' ? pixels && pixels.map(Math.abs) : velocities && [Math.abs(velocities.width)];
   const isFlat = family === 'lsf' && array && kept(array).length < 3;
   return {

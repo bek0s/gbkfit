@@ -1,6 +1,6 @@
-// What is given, e.g. the path of a file, as a name of a block that names of parameters can
+// What is given, e.g. the path of a file, as a name of a piece that names of parameters can
 // begin with: its last part, of letters, digits and _
-export function blockNameOf(like: string): string {
+export function pieceNameOf(like: string): string {
   const name = (like.split('/').pop() ?? like)
     .replace(/[^A-Za-z0-9_]/g, '_')
     .replace(/^(\d)/, '_$1');

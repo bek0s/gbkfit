@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { newDraft } from '@/entities/dataset/draft';
 import { datasetNameOf } from '@/entities/dataset/names';
-import { go, useProjectPath } from '@/entities/location/place';
-import { useCreateBlock } from '@/entities/piece/queries';
+import { go, useProjectPath } from '@/entities/location/pageLocation';
+import { useCreatePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
-import { HeadMenu } from '@/features/blocks/BlockMenu';
-import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { handOver } from '@/features/drafts/handedOver';
+import { HeadMenu } from '@/features/pieces/PieceMenu';
+import { SaveButton, ScreenHead, UndoRedo } from '@/features/pieces/ScreenHead';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { freeName } from '@/shared/lib/freeName';
 import { hasError, type Problem } from '@/shared/lib/problems';
@@ -27,7 +27,7 @@ export function NewDatasetScreen() {
   const taken = useProject(project).data?.names.datasets ?? [];
   const isOlder = useOlder();
   const editor = useEditor(project, 'cube', newDraft('cube'));
-  const create = useCreateBlock(project);
+  const create = useCreatePiece(project);
   const copying = useCopyConfig(editor.options);
 
   // It is named after the file of the data until the user types a name
@@ -43,16 +43,16 @@ export function NewDatasetScreen() {
   const shownName = typed ?? nameOfFile;
   const name = shownName.trim();
 
-  const block = { folder: 'datasets', name } as const;
+  const piece = { folder: 'datasets', name } as const;
   const commit = useCommit(project, editor, {
     write: async (content) => {
-      await create.mutateAsync({ ...block, content });
+      await create.mutateAsync({ ...piece, content });
       return true;
     },
     onSaved: (_, later) => {
       const edited = later();
-      if (edited !== null) handOver({ project, block, edited });
-      go({ kind: 'block', ...block }, true);
+      if (edited !== null) handOver({ project, piece, edited });
+      go({ kind: 'piece', ...piece }, true);
     },
   });
   const own = [...editor.problems, ...nameProblems(name, taken)];

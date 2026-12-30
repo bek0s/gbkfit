@@ -9,7 +9,7 @@ import { currentProperties, ownProperties, withOwnProperty } from '@/entities/fi
 import { withFreedom } from '@/entities/parameter/elements';
 import { settingOf, withValues, type Setting } from '@/entities/parameter/setting';
 import { tiedValues } from '@/entities/parameter/ties';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { EditedPiece } from '@/features/drafts/useEditedPiece';
 import type { Options } from '@/shared/lib/options';
 
 interface ParamEdits {
@@ -29,7 +29,7 @@ interface ParamEdits {
 
 export function useParamEdits(
   setup: Options,
-  draft: EditedBlock,
+  draft: EditedPiece,
   params: SetupParam[],
 ): ParamEdits {
   const own = ownProperties(setup);
@@ -101,12 +101,15 @@ export function useParamEdits(
 
 // The galaxies and the lenses of a fit that are pieces of the project, by
 // their names (each once)
-export function piecesOf(setup: Options): string[] {
+export function piecesOfSetup(setup: Options): string[] {
   return [...new Set(placed(setup).flatMap(({ piece }) => piece ?? []))];
 }
 
 // The piece of the galaxy (or lens) that a parameter is of (null: of none)
-export function pieceOf(setup: Options, { owner: [section, index] }: SetupParam): string | null {
+export function pieceOfParam(
+  setup: Options,
+  { owner: [section, index] }: SetupParam,
+): string | null {
   if (section !== 'galaxies' && section !== 'lenses') return null;
   return itemsOf(setup, section)[Number(index)]?.piece ?? null;
 }

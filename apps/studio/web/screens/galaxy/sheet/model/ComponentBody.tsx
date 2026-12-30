@@ -1,7 +1,7 @@
 // An unfolded component: its geometry, its traits, its light and its physics, each
 // of items that fold and of rows, where it has any (see sectionsOf).
 import { Children, type ReactNode } from 'react';
-import { inPlace } from '@/entities/galaxy/moves';
+import { unmoved } from '@/entities/galaxy/moves';
 import type { PartInfo } from '@/entities/galaxy/parts';
 import { memberOf, optionAbout, optionTitle, propertiesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
@@ -14,14 +14,14 @@ import { Row } from '@/shared/ui/sheet/Row';
 import { useGalaxySheet } from '../context';
 import { AddPart } from './AddPart';
 import styles from './ComponentBody.module.css';
-import { Bands, Lines } from './Emission';
-import { Adds, Item, ItemPart } from './Item';
-import { PieceOptions } from './Member';
+import { Bands, EmissionLines } from './Emission';
+import { PartOptions } from './Member';
 import { ParamRows } from './ParamRows';
+import { Adds, PartItem, ItemPart } from './PartItem';
+import { PartSetting } from './PartSetting';
 import { Rings } from './Rings';
 import { sectionsOf, type Sections } from './sections';
 import { SelfAbsorption } from './SelfAbsorption';
-import { Setting } from './Setting';
 import { Trait, Traits } from './Traits';
 import { BY_DEFAULT, frameWords, itemsWords, keysOf, optionsWords } from './words';
 
@@ -94,20 +94,20 @@ function Geometry({ component, path, has }: SectionProps<'geometry'>) {
       {!has.rings?.isPart && rings}
       {has.parts.map((part) =>
         part.family === null ? (
-          <Setting key={part.option} part={part} path={[...path, part.option]} />
+          <PartSetting key={part.option} part={part} path={[...path, part.option]} />
         ) : (
           <Shape key={part.option} component={component} path={path} part={part} />
         ),
       )}
       {has.others.length > 0 && (
-        <Item
+        <PartItem
           id="others"
           title="More options"
           keys={has.others.join(' · ')}
           summary={optionsWords(defs, 'component', component, has.others).join(', ') || BY_DEFAULT}
         >
-          <PieceOptions family="component" path={path} keys={has.others} />
-        </Item>
+          <PartOptions family="component" path={path} keys={has.others} />
+        </PartItem>
       )}
     </Section>
   );
@@ -129,7 +129,7 @@ function ExtentRow({ component, path, option }: ComponentProps & { option: strin
         kpcPerArcsec !== null &&
         `${significant(value * kpcPerArcsec, 3)} kpc`
       }
-      onChange={(next) => set(own, next, inPlace)}
+      onChange={(next) => set(own, next, unmoved)}
     />
   );
 }
@@ -137,7 +137,7 @@ function ExtentRow({ component, path, option }: ComponentProps & { option: strin
 function Frame({ path, has }: { path: Path; has: Sections['geometry'] }) {
   const galaxy = useGalaxySheet();
   return (
-    <Item
+    <PartItem
       id="frame"
       title="Frame"
       about="Its centre, orientation and systemic velocity, and its other parameters of its own"
@@ -145,8 +145,8 @@ function Frame({ path, has }: { path: Path; has: Sections['geometry'] }) {
       values={has.frame.map((param) => paramText(param, galaxy)).join(' · ')}
     >
       <ParamRows params={has.frame} />
-      <PieceOptions family="component" path={path} keys={has.frameOptions} />
-    </Item>
+      <PartOptions family="component" path={path} keys={has.frameOptions} />
+    </PartItem>
   );
 }
 
@@ -156,7 +156,7 @@ function Shape({ component, path, part }: ComponentProps & { part: PartInfo }) {
   const own = [...path, part.option];
   const isThere = isGiven(component, part);
   return (
-    <Item
+    <PartItem
       id={part.option}
       title={part.title}
       about={part.description}
@@ -174,7 +174,7 @@ function Shape({ component, path, part }: ComponentProps & { part: PartInfo }) {
           />
         </ItemPart>
       )}
-    </Item>
+    </PartItem>
   );
 }
 
@@ -232,7 +232,7 @@ function Light({
               />
             );
           default:
-            return <Setting key={part.option} part={part} path={own} />;
+            return <PartSetting key={part.option} part={part} path={own} />;
         }
       })}
     </Section>
@@ -259,7 +259,11 @@ function Emission({
         label={part.title}
         about={optionAbout(part, part.option)}
         control={
-          part.option === 'lines' ? <Lines {...given} /> : <Bands project={project} {...given} />
+          part.option === 'lines' ? (
+            <EmissionLines {...given} />
+          ) : (
+            <Bands project={project} {...given} />
+          )
         }
       />
       <ParamRows params={ownedBy(params, own)} />
@@ -284,7 +288,7 @@ function UnitRow({ component, path, option }: ComponentProps & { option: string 
           value={typeof value === 'string' ? value : ''}
           placeholder="of the data"
           label={title}
-          onChange={(text) => set([...path, option], text || undefined, inPlace)}
+          onChange={(text) => set([...path, option], text || undefined, unmoved)}
         />
       }
     />
@@ -297,7 +301,7 @@ function Physics({ component, path, has: { motion, parts, hasFluid } }: SectionP
     <Section title="Physics">
       {isMoving && <Motion component={component} path={path} has={motion} />}
       {parts.map((part) => (
-        <Setting key={part.option} part={part} path={[...path, part.option]} />
+        <PartSetting key={part.option} part={part} path={[...path, part.option]} />
       ))}
       {hasFluid && <FluidRow component={component} path={path} />}
     </Section>
@@ -316,7 +320,7 @@ function Motion({
     ...params,
   ];
   return (
-    <Item
+    <PartItem
       id="motion"
       title="Motion"
       about="How it moves (e.g. by the Jeans equations): the parameters and the options of its motion"
@@ -331,11 +335,11 @@ function Motion({
       values={all.map((param) => paramText(param, galaxy)).join(' · ')}
     >
       {parts.map((part) => (
-        <Setting key={part.option} part={part} path={[...path, part.option]} />
+        <PartSetting key={part.option} part={part} path={[...path, part.option]} />
       ))}
       <ParamRows params={params} />
-      <PieceOptions family="component" path={path} keys={options} />
-    </Item>
+      <PartOptions family="component" path={path} keys={options} />
+    </PartItem>
   );
 }
 
@@ -350,7 +354,7 @@ function FluidRow({ component, path }: ComponentProps) {
       value={component.fluid}
       path={own}
       names={{ none: 'The disks that follow it' }}
-      onChange={(next) => set(own, next, inPlace)}
+      onChange={(next) => set(own, next, unmoved)}
     />
   );
 }

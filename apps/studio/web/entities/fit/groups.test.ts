@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest';
 import { resultValue } from '@/entities/run/testValues';
 import type { Path } from '@/shared/lib/options';
-import { asParam, countsText, groupsOf, radiiOf, valueGroups, type SetupParam } from './groups';
+import {
+  asParam,
+  paramCountsText,
+  groupsOf,
+  radiiOf,
+  valueGroups,
+  type SetupParam,
+} from './groups';
 
 const param = (name: string, owner: Path, more: Partial<SetupParam> = {}) =>
   ({ name, owner, item: '', size: 1, properties: {}, ...more }) as SetupParam;
@@ -74,7 +81,7 @@ test('a parameter of a galaxy is owned as in the galaxy alone', () => {
 test('the counts tell the values that are fitted from the parameters', () => {
   const params = [param('a', []), param('rings', [], { size: 5 }), param('b', [])];
   const free = { kind: 'free', held: 0 } as const;
-  const text = (settings: object[]) => countsText(params, settings as never);
+  const text = (settings: object[]) => paramCountsText(params, settings as never);
   expect(text([free, { kind: 'fixed' }, { kind: 'fixed' }])).toBe('1 free, 2 fixed');
   expect(text([free, { ...free, held: 2 }, { kind: 'tied' }])).toBe(
     '4 free values (2 parameters), 0 fixed, 1 tied',

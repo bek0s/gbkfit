@@ -8,7 +8,7 @@ import { MapFigure } from '@/shared/map/MapFigure';
 import { BoxMark, Crosshair, Marks } from '@/shared/map/Marks';
 import type { Pixel } from '@/shared/map/pixels';
 import type { Stretching } from '@/shared/map/stretch';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 
 // The spectra along a slit, drawn as the cuts of the page of a fit are: the offset
 // along the slit across, the velocity up. A click picks a position, whose spectrum
@@ -65,7 +65,7 @@ export function SlitPlane({
         </Marks>
       </MapFigure>
       {hover && (
-        <InPlace name="readout">
+        <InSlot name="readout">
           {[
             `${readable(positions[hover[0]], 3)}″ along the slit`,
             `${readable(velocities[hover[1]], 4)} km/s`,
@@ -73,7 +73,7 @@ export function SlitPlane({
           ]
             .filter(Boolean)
             .join(' · ')}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

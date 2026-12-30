@@ -1,6 +1,6 @@
 // What the user would lose by leaving the screen: edits that are not saved, and typed numbers that
 // a field has refused (see ui/field/refused). Code that leaves the screen asks the user first (see
-// location/place). The browser asks too when the page is closed or loaded again.
+// location/pageLocation). The browser asks too when the page is closed or loaded again.
 import { useEffect, type RefObject } from 'react';
 import { createStore } from './store';
 

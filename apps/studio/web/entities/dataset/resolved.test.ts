@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Draft } from './draft';
+import type { DatasetDraft } from './draft';
 import { EMPTY_ITEM } from './item';
 import { NO_EDITS } from './prepEdits';
-import { problemsOf } from './problems';
+import { draftProblems } from './problems';
 import { footprintOf, isReading } from './resolved';
 import { NO_SPECTRAL } from './spectralAxis';
-import { array, known, resolve } from './testDraft';
+import { array, known, resolvedDraft } from './testDraft';
 
 describe('the array of a file of several', () => {
   const muse = {
@@ -16,8 +16,8 @@ describe('the array of a file of several', () => {
     ],
     'mask.fits': [array(0, 'PRIMARY', [8, 7, 6])],
   };
-  const cube = (files: Draft['items'][string]['files']) =>
-    resolve(
+  const cube = (files: DatasetDraft['items'][string]['files']) =>
+    resolvedDraft(
       'cube',
       { items: { cube: { ...EMPTY_ITEM, files } }, spectral: NO_SPECTRAL, edits: NO_EDITS },
       muse,
@@ -31,7 +31,7 @@ describe('the array of a file of several', () => {
       error: undefined,
       mask: undefined,
     });
-    expect(problemsOf(resolved)).toEqual([
+    expect(draftProblems(resolved)).toEqual([
       { severity: 'error', path: ['cube', 'error'], message: 'errors array not chosen' },
       { severity: 'error', path: ['cube', 'mask'], message: 'mask array not chosen' },
     ]);
@@ -49,7 +49,7 @@ describe('the array of a file of several', () => {
     const resolved = { ...cube({ data: { file: 'muse.fits' } }), footprint };
     resolved.draft.footprint = { file: 'muse.fits' };
     expect(isReading(resolved)).toBe(false);
-    expect(problemsOf(resolved)).toEqual([
+    expect(draftProblems(resolved)).toEqual([
       { severity: 'error', path: ['footprint'], message: 'footprint array not chosen' },
     ]);
   });

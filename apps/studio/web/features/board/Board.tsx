@@ -17,8 +17,8 @@ import { Picture } from '@/shared/ui/view/Picture';
 import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
 import { Alerts } from './Alerts';
 import styles from './Board.module.css';
-import { kindOf, mapOf, type BoardModel, type Kind } from './models';
-import { marksOf, type BoardState, type Marks, type View, type ViewProps } from './state';
+import { boardKindOf, mapItemOf, type BoardModel, type BoardKind } from './models';
+import { marksOf, type BoardState, type BoardMarks, type BoardView, type ViewProps } from './state';
 import { BoardTools } from './tools';
 import { useExports } from './useExports';
 import { CubeView } from './views/CubeView';
@@ -28,12 +28,12 @@ import { MomentsView } from './views/MomentsView';
 import { RegionsView } from './views/RegionsView';
 import { SlitView } from './views/SlitView';
 
-interface ObservationView extends ViewItem<View> {
+interface ObservationView extends ViewItem<BoardView> {
   Pictures: (props: ViewProps) => ReactNode;
 }
 
 // The views of each kind of observation
-const VIEWS: Record<Kind, ObservationView[]> = {
+const VIEWS: Record<BoardKind, ObservationView[]> = {
   cube: [
     { value: 'cube', label: 'Cube', Pictures: CubeView },
     { value: 'pv', label: 'PV', Pictures: CutsView },
@@ -46,7 +46,7 @@ const VIEWS: Record<Kind, ObservationView[]> = {
 
 // A view that the screen of a board gives, which draws its bar (see BoardBar)
 // and its body
-export interface OwnView extends ViewItem<View> {
+export interface OwnView extends ViewItem<BoardView> {
   content: ReactNode;
 }
 
@@ -71,7 +71,7 @@ export function Board({
 }: {
   label: string;
   // What the observation is, known before its models are (null: not known)
-  kind: Kind | null;
+  kind: BoardKind | null;
   models: BoardModel[];
   // Whether the models are of several runs, not one and a part of it
   several?: boolean;
@@ -98,7 +98,7 @@ export function Board({
   // What shows in place of the pictures without any (e.g. what failed)
   empty: ReactNode;
 }) {
-  const shownKind = models.length ? kindOf(models[0]) : kind;
+  const shownKind = models.length ? boardKindOf(models[0]) : kind;
   const views = useMemo(() => [...(shownKind ? VIEWS[shownKind] : []), ...own], [shownKind, own]);
   const view = views.find(({ value }) => value === state.view) ?? views[0];
   // Without a view, its last text, e.g. the log of a run that failed
@@ -106,7 +106,7 @@ export function Board({
     texts.find(({ key }) => key === state.text) ?? (views.length === 0 ? texts.at(-1) : undefined);
   const isOwn = view !== undefined && 'content' in view;
   const change = (next: Partial<BoardState>) => onState((s) => ({ ...s, ...next }));
-  const onMarks = (next: Partial<Marks>) =>
+  const onMarks = (next: Partial<BoardMarks>) =>
     onState((s) => ({ ...s, marks: { ...s.marks, [of]: { ...marksOf(s, of), ...next } } }));
   const pictures = useRef<HTMLDivElement>(null);
   const { entries, failed } = useExports({ name, view: view?.value, pictures, models });
@@ -178,7 +178,7 @@ function ObservationPictures({
   ...props
 }: Omit<ViewProps, 'field'> & Pick<ObservationView, 'Pictures'>) {
   const [first] = props.models;
-  const [nx, ny] = pixelsOf(mapOf(first));
+  const [nx, ny] = pixelsOf(mapItemOf(first));
   const frame = skyFrameOf(first.evaluated.sky);
   const zoom = useZoom(nx, ny, pixelRatio(frame), {
     view: props.marks.zoom,

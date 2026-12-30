@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offsetText, offsetTicks, psfMapOf } from './psfMap';
+import { offsetTicks, pixelOffsetText, psfMapOf } from './psfMap';
 
 // A map of 9 x 9 pixels of a size, dark but for its centre and the pixels given
 function drawn(pixel_scale: [number, number], bright: [x: number, y: number][] = []) {
@@ -29,9 +29,9 @@ describe('the map of a PSF', () => {
 
 describe('the offsets from the centre of a PSF', () => {
   it('are said with their sign, to a digit below the pixels', () => {
-    expect(offsetText(6, 4, 0.5)).toBe('+1.00″');
-    expect(offsetText(3, 4, 0.5)).toBe('−0.50″');
-    expect(offsetText(4, 4, 20)).toBe('0″');
+    expect(pixelOffsetText(6, 4, 0.5)).toBe('+1.00″');
+    expect(pixelOffsetText(3, 4, 0.5)).toBe('−0.50″');
+    expect(pixelOffsetText(4, 4, 20)).toBe('0″');
   });
 
   it('are round along the map, but for its end', () => {

@@ -45,7 +45,7 @@ export function useGalaxyShown(
   const [turned, setTurned] = useState<Partial<TestKnobs>>({});
   const [shift, setShift] = useState<Offset | null>(null);
   const [dx, dy] = shift ?? [0, 0];
-  const width = widthOf(field);
+  const width = fieldWidthOf(field);
   const start = useFirst(width === null ? undefined : startKnobs(width, slit?.position_angle));
   const knobs = useMemo(() => start && { ...start, ...turned }, [start, turned]) ?? null;
 
@@ -76,5 +76,5 @@ export function useGalaxyShown(
 }
 
 // The width of a field, arcsec
-export const widthOf = (field: Sampled['field']): number | null =>
+export const fieldWidthOf = (field: Sampled['field']): number | null =>
   field && Math.max(field.size[0], field.size[1]);

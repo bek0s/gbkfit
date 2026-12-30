@@ -1,23 +1,23 @@
 // The bar of the Studio, the same parts in the same places on every
 // screen: at the left the logo (home), the project, and the path to what
-// is shown: its section, and, of a block, a menu of those beside it, and
+// is shown: its section, and, of a piece, a menu of those beside it, and
 // its name (put there by its screen, see ScreenHead); in the middle back
 // and forward, Go to and New; at the right the actions of the screen.
 import type { ReactNode } from 'react';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
+import { PIECE_KINDS, type ScreenFolder } from '@/entities/project/pieceKinds';
 import { overviewOf, sectionOf } from '@/entities/location/navigation';
 import type { ProjectIndex } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { foldersOf, SECTIONS } from '@/entities/location/sections';
-import { go, usePlace, useProjectPath } from '@/entities/location/place';
+import { go, usePageLocation, useProjectPath } from '@/entities/location/pageLocation';
 import { useLatestStates } from '@/entities/run/queries';
 import { SIGNS } from '@/entities/run/states';
-import { BarTitle } from '@/features/blocks/BarTitle';
-import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
-import { NewMenu } from '@/features/blocks/NewBlock';
-import { Slash } from '@/features/blocks/ScreenHead';
+import { BarTitle } from '@/features/pieces/BarTitle';
+import { PIECE_ICONS } from '@/features/pieces/pieceIcons';
+import { NewMenu } from '@/features/pieces/NewPiece';
+import { Slash } from '@/features/pieces/ScreenHead';
 import type { AnyRun } from '@/shared/api/contract';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
@@ -27,13 +27,13 @@ import { BackIcon, ForwardIcon, Logo } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { Place } from '@/shared/ui/slots';
+import { Slot } from '@/shared/ui/slots';
 import styles from './Bar.module.css';
 import { GoToButton } from './GoTo';
 import { ProjectMenu } from './ProjectMenu';
 
 export function Bar() {
-  const { project, screen } = usePlace();
+  const { project, screen } = usePageLocation();
   const { hasBefore, hasAfter } = useEntries();
   return (
     <header className={styles.bar}>
@@ -51,7 +51,7 @@ export function Bar() {
         {project !== null && screen.kind !== 'home' && (
           <>
             <Slash />
-            {screen.kind === 'block' ? (
+            {screen.kind === 'piece' ? (
               <SiblingMenu folder={screen.folder} name={screen.name} />
             ) : screen.kind === 'new-dataset' ? (
               <SiblingMenu folder="datasets" />
@@ -60,7 +60,7 @@ export function Bar() {
             )}
           </>
         )}
-        <Place name="name" className={styles.name} />
+        <Slot name="name" className={styles.name} />
       </div>
       <div className={styles.middle}>
         {project !== null && (
@@ -80,30 +80,30 @@ export function Bar() {
         <GoToButton />
         {project !== null && <NewMenu />}
       </div>
-      <Place name="actions" className={styles.actions} />
+      <Slot name="actions" className={styles.actions} />
     </header>
   );
 }
 
 // The title of the overview shown (the comparisons, of Compare)
 function SectionTitle() {
-  const { screen } = usePlace();
+  const { screen } = usePageLocation();
   const section = sectionOf(screen);
   const folders = foldersOf(section);
   return (
-    <BarTitle>{folders.length === 1 ? BLOCK_KINDS[folders[0]].many : SECTIONS[section]}</BarTitle>
+    <BarTitle>{folders.length === 1 ? PIECE_KINDS[folders[0]].many : SECTIONS[section]}</BarTitle>
   );
 }
 
-// The blocks beside the one shown (none: a new one), to go to: all of them
+// The pieces beside the one shown (none: a new one), to go to: all of them
 // at a glance, then each, with what it is in a word
-function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
+function SiblingMenu({ folder, name }: { folder: ScreenFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
   const states = useLatestStates(project);
   const defs = useDefs();
   const family = useLibrary().data?.piece_folders.find((each) => each.folder === folder)?.family;
-  const { many } = BLOCK_KINDS[folder];
+  const { many } = PIECE_KINDS[folder];
   const names = info?.names[folder] ?? [];
   const entries: MenuEntry[] = [
     {
@@ -116,7 +116,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
       label: each,
       current: each === name,
       picture: info && detailOf(folder, each, info, defs, family, states[each]),
-      onClick: () => go({ kind: 'block', folder, name: each }),
+      onClick: () => go({ kind: 'piece', folder, name: each }),
     })),
   ];
   return (
@@ -126,7 +126,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
       width={340}
       target={
         <Button kind="bare" className={styles.section} title={many}>
-          {BLOCK_ICONS[folder]}
+          {PIECE_ICONS[folder]}
           <span>{many}</span>
           <Caret />
         </Button>
@@ -135,11 +135,11 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   );
 }
 
-// What a block of the menu is, in a word or two (none where its name says
+// What a piece of the menu is, in a word or two (none where its name says
 // enough): a member of a family (e.g. a PSF; see useLibrary) its
 // type, a fit how its latest run went
 function detailOf(
-  folder: BlockFolder,
+  folder: ScreenFolder,
   name: string,
   info: ProjectIndex,
   defs: Defs | undefined,

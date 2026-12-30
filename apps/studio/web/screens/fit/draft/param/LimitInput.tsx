@@ -5,7 +5,7 @@ import { limitsOf } from '@/entities/parameter/ranges';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './LimitInput.module.css';
-import { nameOf, numberOf, type End, type FitRowProps } from './row';
+import { paramTitle, numberOrNull, type End, type FitRowProps } from './row';
 
 // The characters that its box shows, at most
 const CHARS = 7;
@@ -26,7 +26,7 @@ export function LimitBox({
     <LimitInput
       param={param}
       own={freeOption(property, end)}
-      name={nameOf(param)}
+      name={paramTitle(param)}
       end={end}
       isBad={isBad}
       onChange={(value) => onSet(withFreeOption(property, end, value))}
@@ -66,7 +66,7 @@ export function LimitInput({
   return (
     <NumberInput
       className={clsx(styles.limit, isMin && styles.min)}
-      value={numberOf(own) ?? undefined}
+      value={numberOrNull(own) ?? undefined}
       label={`${isMin ? 'Min' : 'Max'} of ${name}`}
       placeholder={placeholder()}
       title={own === undefined && !isBad ? hint : undefined}

@@ -53,7 +53,7 @@ const ranges = new WeakMap<PVDiagram, [number, number]>();
 
 // From its median, that of the noise, to its brightest, as of a cube (see the
 // server's cube_range), kept with it
-export function rangeOf(pv: PVDiagram): [number, number] {
+export function diagramRange(pv: PVDiagram): [number, number] {
   const kept = ranges.get(pv);
   if (kept) return kept;
   const sorted = pv.values.filter(Number.isFinite).sort();

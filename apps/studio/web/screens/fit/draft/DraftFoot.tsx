@@ -2,7 +2,7 @@
 // frees, and the reduced χ² where it starts, beside that of the last run;
 // or, of one that cannot run, why; then where it runs, and Run.
 import type { SharedChanges } from '@/entities/fit/changedSince';
-import { countsText, type SetupParam } from '@/entities/fit/groups';
+import { paramCountsText, type SetupParam } from '@/entities/fit/groups';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { itemsOf } from '@/entities/fit/recipe/items';
 import { useRunsOf } from '@/entities/run/queries';
@@ -66,7 +66,7 @@ export function DraftFoot({
     <FitFoot
       lines={
         <>
-          {params.length > 0 && <span>{countsText(params)}</span>}
+          {params.length > 0 && <span>{paramCountsText(params)}</span>}
           {errors.length > 0 ? (
             <button
               type="button"

@@ -7,24 +7,24 @@
 // sees it beside the galaxy itself (see ObservationPicture). The
 // problems the library finds in it, alone, and what it notes as it
 // makes the picture are at their rows, and counted in the bar. Its
-// options are edited as a whole, and saved or reverted (see useEditedBlock).
+// options are edited as a whole, and saved or reverted (see useEditedPiece).
 import { useMemo, useState } from 'react';
 import {
   hasOption,
   memberOf,
   propertiesOf,
-  resolve,
+  resolveRef,
   titleOf,
   type Defs,
 } from '@/entities/library/schema';
-import { go, useProjectPath } from '@/entities/location/place';
+import { go, useProjectPath } from '@/entities/location/pageLocation';
 import { instrumentParts } from '@/entities/observation/kinds';
 import { otherKeys } from '@/entities/observation/sections';
 import { useProject } from '@/entities/project/queries';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { OptionsContext } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
 import { objectAt, withKey, type Options } from '@/shared/lib/options';
 import type { Problem } from '@/shared/lib/problems';
 import { Section } from '@/shared/ui/sheet/Section';
@@ -34,7 +34,7 @@ import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ObservationPicture } from './picture/ObservationPicture';
 import { useObservationPicture } from './picture/useObservationPicture';
 import { InstrumentSections } from './sheet/InstrumentSections';
-import { KindBlock } from './sheet/KindBlock';
+import { KindSection } from './sheet/KindSection';
 import { LightSection } from './sheet/LightSection';
 import { SamplingSections } from './sheet/SamplingSections';
 import { useCopyFromDataset } from './useCopyFromDataset';
@@ -42,11 +42,11 @@ import { useObservationDraft } from './useObservationDraft';
 
 export function ObservationScreen({ name }: { name: string }) {
   const project = useProjectPath();
-  const head = useBlockHead(project, 'observations', name);
+  const head = usePieceHead(project, 'observations', name);
   const info = useProject(project).data;
   const draft = useObservationDraft(project, name);
   const { edited, instrument, fromData, sampled, psf, lsf } = draft;
-  const { options, set, defs, blocks } = edited;
+  const { options, set, defs, pieces } = edited;
   const copied = useCopyFromDataset(project, edited);
 
   // The parts of its instrument that are hidden in the picture, not saved
@@ -74,7 +74,7 @@ export function ObservationScreen({ name }: { name: string }) {
   // A quantity of an observation with channels starts in their unit: e.g. the width of its
   // LSF in km/s
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;
-  const datasets = blocks.datasets ?? [];
+  const datasets = pieces.datasets ?? [];
   return (
     <ProblemsProvider problems={problems}>
       <ScreenFrame>
@@ -87,10 +87,10 @@ export function ObservationScreen({ name }: { name: string }) {
           <SheetLayout
             sheet={
               <OptionsContext
-                value={{ defs, blocks, fromData, units: channelUnit ? [channelUnit] : [] }}
+                value={{ defs, pieces, fromData, units: channelUnit ? [channelUnit] : [] }}
               >
                 <Sheet label="The observation">
-                  <KindBlock options={options} member={member} onChange={set} />
+                  <KindSection options={options} member={member} onChange={set} />
                   {member && (
                     <>
                       <SamplingSections
@@ -149,8 +149,8 @@ export function ObservationScreen({ name }: { name: string }) {
                 hasPsf={instrument.psf != null}
                 psf={hidden.has('psf') ? null : psf}
                 lsf={hidden.has('lsf') ? null : lsf}
-                galaxies={blocks.galaxies ?? []}
-                onOpenGalaxy={(name) => go({ kind: 'block', folder: 'galaxies', name })}
+                galaxies={pieces.galaxies ?? []}
+                onOpenGalaxy={(name) => go({ kind: 'piece', folder: 'galaxies', name })}
               />
             }
           />
@@ -173,7 +173,7 @@ function withoutParts(options: Options, hidden: ReadonlySet<string>): Options {
 // (that of the width of the channels of a spectral axis), if any
 function unitOfChannels(defs: Defs | undefined): string | null {
   const step = defs
-    ? propertiesOf(resolve({ $ref: '#/$defs/SpectralAxis' }, defs)).step
+    ? propertiesOf(resolveRef({ $ref: '#/$defs/SpectralAxis' }, defs)).step
     : undefined;
   return typeof step?.unit === 'string' ? step.unit : null;
 }

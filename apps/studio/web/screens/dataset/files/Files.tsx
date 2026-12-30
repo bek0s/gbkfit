@@ -5,22 +5,22 @@
 // that its text opens, or by a small control in the line. The project keeps a copy of
 // each file.
 import { presentSlots } from '@/entities/dataset/draft';
-import { isEmpty, type FileArray, type Item } from '@/entities/dataset/item';
-import { slotName, type Slot } from '@/entities/dataset/kinds';
-import type { Edits } from '@/entities/dataset/prepEdits';
+import { isEmpty, type FileArray, type DatasetItem } from '@/entities/dataset/item';
+import { slotName, type ItemSlot } from '@/entities/dataset/kinds';
+import type { PrepEdits } from '@/entities/dataset/prepEdits';
 import type { Resolved } from '@/entities/dataset/resolved';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { pieceColour } from '@/shared/design/palette';
+import { partColour } from '@/shared/design/palette';
 import { Button } from '@/shared/ui/button/Button';
 import { Menu } from '@/shared/ui/overlay/Menu';
-import { Pieces } from '@/shared/ui/sheet/Piece';
+import { Parts } from '@/shared/ui/sheet/Part';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { DatasetItemRows } from './DatasetItemRows';
 import styles from './Files.module.css';
 import { FootprintRow } from './FootprintRow';
 import { dataOf, type OtherMap } from './itemData';
-import { ItemRows } from './ItemRows';
-import { MapPiece } from './MapPiece';
+import { MapPart } from './MapPart';
 
 export function Files({
   project,
@@ -34,23 +34,23 @@ export function Files({
   project: string;
   resolved: Resolved;
   // What edits an item, adds a map and takes one out; none: they are only read
-  onItem?: (key: string, edit: (item: Item) => Item) => void;
+  onItem?: (key: string, edit: (item: DatasetItem) => DatasetItem) => void;
   onAdd?: (key: string) => void;
   onRemove?: (key: string) => void;
   onFootprint?: (file: FileArray | undefined) => void;
   // What changes the edits of the data, which the errors of a cube can come from
-  onEdits?: (changed: Partial<Edits>) => void;
+  onEdits?: (changed: Partial<PrepEdits>) => void;
 }) {
   const { kind, draft, arrays } = resolved;
   const info = useKindInfo(kind);
   const slots = info ? presentSlots(info, draft) : [];
   const isNeeded = slots.every((slot) => isEmpty(draft.items[slot.key]));
-  const rowsOf = (slot: Slot) => ({
+  const rowsOf = (slot: ItemSlot) => ({
     project,
     resolved,
     slot,
     isNeeded,
-    onEdit: onItem && ((edit: (item: Item) => Item) => onItem(slot.key, edit)),
+    onEdit: onItem && ((edit: (item: DatasetItem) => DatasetItem) => onItem(slot.key, edit)),
   });
   const footprint = <FootprintRow project={project} resolved={resolved} onFile={onFootprint} />;
   if (kind !== 'moments')
@@ -58,7 +58,7 @@ export function Files({
       <Section id="ds-files" title="Files">
         {slots.map((slot) => (
           <div key={slot.key}>
-            <ItemRows
+            <DatasetItemRows
               {...rowsOf(slot)}
               onMade={
                 kind === 'cube' && onEdits ? (noise) => onEdits({ noise, added: '' }) : undefined
@@ -96,21 +96,21 @@ export function Files({
         )
       }
     >
-      <Pieces className={styles.maps}>
+      <Parts className={styles.maps}>
         <ProblemField path={['files']} label="Files">
           {slots.map((slot, i) => (
-            <MapPiece
+            <MapPart
               key={slot.key}
               id={`ds-map-${slot.key}`}
-              colour={pieceColour(i)}
+              colour={partColour(i)}
               map={maps[i]}
               onRemove={onRemove && (() => onRemove(slot.key))}
             >
-              <ItemRows {...rowsOf(slot)} others={read.filter((map) => map !== maps[i])} />
-            </MapPiece>
+              <DatasetItemRows {...rowsOf(slot)} others={read.filter((map) => map !== maps[i])} />
+            </MapPart>
           ))}
         </ProblemField>
-      </Pieces>
+      </Parts>
       {footprint}
     </Section>
   );

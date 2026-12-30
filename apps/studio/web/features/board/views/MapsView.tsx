@@ -1,4 +1,4 @@
-// The maps of moment maps or of an image, which are what is fitted: a block of
+// The maps of moment maps or of an image, which are what is fitted: a group of
 // each, and under them the values along a cut across them all.
 import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
@@ -10,7 +10,7 @@ import { useItemMaps } from '../reads';
 import { captionOf } from '../slots';
 import type { ViewProps } from '../state';
 import { AlongCut } from './AlongCut';
-import { MapBlock, type MapHover } from './MapBlock';
+import { MapGroup, type MapHover } from './MapGroup';
 
 // How far the ends of the cut are from its middle at first, of the map
 const REACH = 0.45;
@@ -40,7 +40,7 @@ export function MapsView(props: ViewProps) {
         {(room) => (
           <>
             {kinds.map((kind, i) => (
-              <MapBlock
+              <MapGroup
                 key={kind.key}
                 {...props}
                 kind={kind}

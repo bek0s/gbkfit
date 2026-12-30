@@ -9,7 +9,7 @@ import { useProject } from '@/entities/project/queries';
 import { isObject, type Options } from '@/shared/lib/options';
 
 // The runs of the options of a comparison (none yet: nothing)
-export function comparedRuns(options: unknown): string[] {
+export function runsOfComparison(options: unknown): string[] {
   const runs = isObject(options) && Array.isArray(options.runs) ? options.runs : [];
   return runs.filter((run): run is string => typeof run === 'string');
 }
@@ -25,7 +25,7 @@ export function useComparisons(project: string): { name: string; runs: string[] 
   const pieceOf = usePiecesOf(project, 'comparisons');
   return names.map((name) => {
     const { content } = pieceOf(name);
-    return { name, runs: content ? comparedRuns(content) : null };
+    return { name, runs: content ? runsOfComparison(content) : null };
   });
 }
 

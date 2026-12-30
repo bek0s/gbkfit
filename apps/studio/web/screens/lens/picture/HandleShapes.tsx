@@ -5,13 +5,13 @@ import { angleOf } from '@/shared/map/cut';
 import type { HandleKey, Handles } from './handles';
 import styles from './HandleShapes.module.css';
 import { Knob } from './Knob';
-import type { Place } from './Plane';
+import type { PlaneScale } from './Plane';
 
 interface ShapesProps {
   handles: Handles;
   // The half-width of the field, arcsec
   half: number;
-  place: Place;
+  place: PlaneScale;
   // Sets a parameter, by its name, to the value under the pointer, which the screen
   // rounds as the row of it does
   onHandle: (name: string, value: number) => void;
@@ -144,7 +144,7 @@ const Line = ({
 }: {
   from: [x: number, y: number];
   to: [x: number, y: number];
-  place: Place;
+  place: PlaneScale;
 }) => (
   <line
     className={styles.line}
@@ -168,7 +168,7 @@ const Words = ({
   at: [x: number, y: number];
   // px
   below: number;
-  place: Place;
+  place: PlaneScale;
   children: ReactNode;
 }) => (
   <text

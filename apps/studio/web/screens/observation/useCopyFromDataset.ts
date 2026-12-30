@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { datasetSamplingQuery } from '@/entities/dataset/queries';
 import { likeDataset } from '@/entities/observation/otherKind';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
+import type { EditedPiece } from '@/features/drafts/useEditedPiece';
 import type { DatasetSampling } from '@/shared/api/contract';
 import { objectAt, withKey, type Options, type Path } from '@/shared/lib/options';
 import type { Problem } from '@/shared/lib/problems';
@@ -11,7 +11,7 @@ import { useStateOf } from '@/shared/lib/useStateOf';
 // dataset is read
 export function useCopyFromDataset(
   project: string,
-  { options, edit, defs }: Pick<EditedBlock, 'options' | 'edit' | 'defs'>,
+  { options, edit, defs }: Pick<EditedPiece, 'options' | 'edit' | 'defs'>,
 ) {
   const client = useQueryClient();
   // What went wrong, at the row of what was copied, until the next edit

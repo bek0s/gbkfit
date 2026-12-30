@@ -7,7 +7,7 @@ import { isValid } from '@/shared/lib/values';
 import { dragsAlong, trackPlace } from '@/shared/ui/field/Slider';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './LimitTrack.module.css';
-import { limitsInFit, nameOf, type End, type FitRowProps } from './row';
+import { limitsInFit, paramTitle, type End, type FitRowProps } from './row';
 
 type Limits = [min: number | null, max: number | null];
 
@@ -56,7 +56,7 @@ export function LimitTrack({
     );
   return (
     <div className={styles.track} data-free={isFree || undefined} data-bad={isBad || undefined}>
-      <SpanSlider span={span} value={value} label={nameOf(param)} onChange={drag}>
+      <SpanSlider span={span} value={value} label={paramTitle(param)} onChange={drag}>
         {isFree && (
           <div
             className={styles.zone}

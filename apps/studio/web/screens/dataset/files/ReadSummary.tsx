@@ -1,7 +1,7 @@
 import { arrayLabel, imagesOf } from '@/entities/dataset/arrays';
 import { FileSummary, NothingRead } from '@/features/data-files/FileEditor';
+import type { Path } from '@/shared/lib/options';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
-import type { Path } from './FileRow';
 import type { ReadFile } from './itemData';
 
 // What a row reads, as text, where it is only read: its file, its array and its plane,

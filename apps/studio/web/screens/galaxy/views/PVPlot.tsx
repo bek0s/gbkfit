@@ -21,7 +21,7 @@ import { AxisText, BottomAxis, ValueAxis } from '@/shared/plot/Axes';
 import { INSET } from '@/shared/plot/frame';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
-import { InPlace } from '@/shared/ui/slots';
+import { InSlot } from '@/shared/ui/slots';
 import styles from './PVPlot.module.css';
 import { lightOn } from './light';
 
@@ -129,11 +129,11 @@ export function PVPlot({
         <ColourBar range={light.bar} scale={scale} unit="" />
       </div>
       {at && (
-        <InPlace name="readout">
+        <InSlot name="readout">
           {readable(pv.positions[at[0]] * step, 3)}
           {unit} · {readable(pv.spectral[channelAt(at[1])], 4)} {unitText(pv.unit)} ·{' '}
           {Number.isFinite(value) ? readable(value!, 3) : 'no value'}
-        </InPlace>
+        </InSlot>
       )}
     </div>
   );

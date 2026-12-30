@@ -3,7 +3,7 @@ import { EMPTY_ITEM } from './item';
 import { datasetOptions, savedAgain } from './options';
 import { NO_EDITS } from './prepEdits';
 import { NO_SPECTRAL } from './spectralAxis';
-import { array, KIND, resolve } from './testDraft';
+import { array, KIND, resolvedDraft } from './testDraft';
 
 it('a mask marks what its header states, unless the user says', () => {
   // As the flags of MaNGA do: not 0 where values are bad
@@ -20,7 +20,7 @@ it('a mask marks what its header states, unless the user says', () => {
   const options = (maskKind: 'valid' | null) => {
     const items = { [KIND.image.first[0]]: { ...EMPTY_ITEM, files: chosen, maskKind } };
     return datasetOptions(
-      resolve('image', { items, spectral: NO_SPECTRAL, edits: NO_EDITS }, files),
+      resolvedDraft('image', { items, spectral: NO_SPECTRAL, edits: NO_EDITS }, files),
       'p',
     );
   };

@@ -1,7 +1,7 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
-import { withComponent } from '@/entities/galaxy/pieces';
+import { withComponent } from '@/entities/galaxy/modelParts';
 import { titled } from '@/entities/library/schema';
-import { PartsBlock } from '@/features/parts/PartsBlock';
+import { ModelParts } from '@/features/parts/ModelParts';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { Tag } from '@/shared/ui/text/Tag';
@@ -13,7 +13,7 @@ import { useFolds } from './folds';
 export function Components(isolation: Isolation) {
   const components = componentsOf(useGalaxySheet().options);
   return (
-    <PartsBlock
+    <ModelParts
       title="Components"
       path={['components']}
       what="component"
@@ -25,7 +25,7 @@ export function Components(isolation: Isolation) {
       {components.map((component, i) => (
         <Component key={i} index={i} component={component} {...isolation} />
       ))}
-    </PartsBlock>
+    </ModelParts>
   );
 }
 

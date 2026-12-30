@@ -1,6 +1,6 @@
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { datasetOptions } from './options';
-import { isWhole, libraryProblems, problemsOf } from './problems';
+import { draftProblems, isWhole, libraryProblems } from './problems';
 import { useDatasetDescription, useDatasetValuesDescription } from './queries';
 import type { Resolved } from './resolved';
 
@@ -16,7 +16,7 @@ export function useDatasetProblems(
   const asked =
     resolved && isWhole(resolved) ? { project, content: datasetOptions(resolved, project) } : null;
   const files = useDatasetDescription(asked);
-  const own = resolved ? problemsOf(resolved) : [];
+  const own = resolved ? draftProblems(resolved) : [];
   const ofFiles = asked ? files.problems : [];
   const isSound = files.isCurrent && !hasError([...own, ...ofFiles]);
   const values = useDatasetValuesDescription(ofValues && isSound ? asked : null);

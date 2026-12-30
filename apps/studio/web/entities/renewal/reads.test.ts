@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { evaluationQuery, viewQuery, type Subject } from '@/entities/evaluation/queries';
-import type { PieceFolder } from '@/entities/project/projectIndex';
+import type { PieceFolder } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
 import { DATA, isMadeOf } from './reads';
 

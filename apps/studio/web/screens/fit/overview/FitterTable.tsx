@@ -7,24 +7,24 @@ import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { useProject, useReferences } from '@/entities/project/queries';
+import { fitterOptionsText } from '@/features/options/fitterOptions';
 import {
-  BlockRow,
-  BlockTable,
+  PieceRow,
+  PieceTable,
   NoValue,
-  problemsOf,
+  rowProblems,
   TimeCell,
   timeOf,
   useReportRow,
   useRowDescribed,
-  type Column,
+  type TableColumn,
   type RowValues,
   type TableRow,
-} from '@/features/blocks/BlockTable';
-import { fitterOptionsText } from '@/features/options/fitterOptions';
+} from '@/features/pieces/PieceTable';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/Cut';
 
-const FITTER_COLUMNS: Column[] = [
+const FITTER_COLUMNS: TableColumn[] = [
   { key: 'name', title: 'Fitter', by: 'name' },
   { key: 'type', title: 'Type', by: 'type' },
   { key: 'kind', title: 'Kind', by: 'kind of fitter' },
@@ -38,7 +38,7 @@ export function FitterTable({ project, names }: { project: string; names: string
   const defs = useDefs();
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   return (
-    <BlockTable id="fitters" columns={FITTER_COLUMNS} names={names} none="No fitters yet">
+    <PieceTable id="fitters" columns={FITTER_COLUMNS} names={names} none="No fitters yet">
       {(row) => (
         <FitterRow
           project={project}
@@ -48,7 +48,7 @@ export function FitterTable({ project, names }: { project: string; names: string
           {...row}
         />
       )}
-    </BlockTable>
+    </PieceTable>
   );
 }
 
@@ -77,7 +77,7 @@ function FitterRow({
   const described = useFitterDescription(
     options && isDescribed ? { project, content: options } : null,
   );
-  const problems = problemsOf(piece, described);
+  const problems = rowProblems(piece, described);
   const uses =
     useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
   const type = typeof options?.type === 'string' ? options.type : null;
@@ -92,7 +92,7 @@ function FitterRow({
   useReportRow(name, row, onValues);
   const none = <NoValue reading={piece.isPending} />;
   return (
-    <BlockRow
+    <PieceRow
       ref={ref}
       project={project}
       folder="fitters"
@@ -105,6 +105,6 @@ function FitterRow({
       <td>{given ? <Cut max={OPTIONS_CAP} title={given} /> : none}</td>
       <NumberCell>{uses ?? none}</NumberCell>
       <TimeCell time={modified} />
-    </BlockRow>
+    </PieceRow>
   );
 }

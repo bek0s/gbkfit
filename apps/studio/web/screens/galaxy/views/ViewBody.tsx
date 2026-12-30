@@ -5,7 +5,7 @@ import { massCurves } from '@/entities/galaxy/curves';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { entryOf, shownOf, type Content } from './content';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import { ExtraView } from './ExtraView';
 import { KeptView } from './KeptView';
 import { PaneScope } from './paneTools';
@@ -20,7 +20,7 @@ import { VolumeView } from './VolumeView';
 
 // The body of a view: what it shows
 export function ViewBody({ params, api }: IDockviewPanelProps<{ view: Content }>) {
-  const { seenBy } = useViews();
+  const { seenBy } = useGalaxyViews();
   return (
     <PaneScope pane={api.id}>
       <div className={styles.body}>
@@ -31,7 +31,7 @@ export function ViewBody({ params, api }: IDockviewPanelProps<{ view: Content }>
 }
 
 function Drawn({ content }: { content: Content }) {
-  const views = useViews();
+  const views = useGalaxyViews();
   const { galaxy, curves, rings } = views;
   const colours = coloursOf(views.components);
   const massColours = coloursOf(views.mass);

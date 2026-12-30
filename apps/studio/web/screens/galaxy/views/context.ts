@@ -1,6 +1,6 @@
 // What the views of a galaxy share, given once by their picture.
 import { createContext, useContext } from 'react';
-import type { Part } from '@/entities/galaxy/colours';
+import type { ColouredPart } from '@/entities/galaxy/colours';
 import type { GalaxyPicture, GalaxyToDraw } from '@/entities/galaxy/queries';
 import type { Param } from '@/entities/parameter/param';
 import type { GalaxyCurves } from '@/shared/api/contract';
@@ -15,8 +15,8 @@ export interface ViewsScope {
   // As its sheet has them
   params: Param[];
   // Its components and the parts of its mass, with their colours
-  components: Part[];
-  mass: Part[];
+  components: ColouredPart[];
+  mass: ColouredPart[];
   // The component shown alone
   isolated: string | null;
   // What it can be seen by, and what sees it
@@ -43,7 +43,7 @@ export interface ViewsScope {
 
 export const ViewsContext = createContext<ViewsScope | null>(null);
 
-export function useViews(): ViewsScope {
+export function useGalaxyViews(): ViewsScope {
   const scope = useContext(ViewsContext);
   if (scope === null) throw new Error('a view of a galaxy is used out of its picture');
   return scope;

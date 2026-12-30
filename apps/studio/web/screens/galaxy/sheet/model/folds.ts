@@ -6,10 +6,10 @@ import { useRemembered } from '@/shared/lib/remember';
 
 export interface Folds extends Omit<OpenParts, 'toggle'> {
   // Folds or unfolds a piece by its line, which stays where it is
-  toggle: (piece: string, line: HTMLElement) => void;
+  toggle: (part: string, line: HTMLElement) => void;
   // The items of a piece, by their keys, e.g. 'vptraits'
-  isItemOpen: (piece: string, item: string) => boolean;
-  setItems: (piece: string, items: string[], isOpen: boolean) => void;
+  isItemOpen: (part: string, item: string) => boolean;
+  setItems: (part: string, items: string[], isOpen: boolean) => void;
   // Keeps a line where it is as what is around it folds or unfolds
   keep: (line: HTMLElement) => void;
   // The parameter whose values are open, by its name: one at a time
@@ -49,19 +49,19 @@ export function useModelFolds({
   const [values, setValues] = useState<string | null>(null);
   return {
     ...open,
-    toggle: (piece, line) => {
+    toggle: (part, line) => {
       keep(line);
-      open.toggle(piece);
+      open.toggle(part);
     },
     rename: (from, to) => {
       setItems(({ [from]: moved, ...rest }) => (moved ? { ...rest, [to]: moved } : rest));
       open.rename(from, to);
     },
-    isItemOpen: (piece, item) => items[piece]?.includes(item) ?? false,
-    setItems: (piece, changed, isOpen) =>
+    isItemOpen: (part, item) => items[part]?.includes(item) ?? false,
+    setItems: (part, changed, isOpen) =>
       setItems((all) => {
-        const others = (all[piece] ?? []).filter((item) => !changed.includes(item));
-        return { ...all, [piece]: isOpen ? [...others, ...changed] : others };
+        const others = (all[part] ?? []).filter((item) => !changed.includes(item));
+        return { ...all, [part]: isOpen ? [...others, ...changed] : others };
       }),
     keep,
     values,

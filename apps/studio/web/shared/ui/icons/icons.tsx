@@ -244,7 +244,7 @@ export const Logo = () => (
   </svg>
 );
 
-// More (the menu of a block): three dots, in a row
+// More (the menu of a piece): three dots, in a row
 export const MoreIcon = () => (
   <Icon>
     <circle cx="5" cy="12" r="1.3" fill="currentColor" />

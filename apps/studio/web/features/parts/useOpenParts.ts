@@ -1,4 +1,4 @@
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { useRemembered } from '@/shared/lib/remember';
 
@@ -9,7 +9,7 @@ export type OpenParts = ReturnType<typeof useOpenParts>;
 // parts are added, removed or renamed, and in this browser, for the model.
 export function useOpenParts(model: 'galaxy' | 'lens', name: string, first: string | undefined) {
   const [unfolded, setUnfolded] = useRemembered<string[] | null>(
-    ofWorkspace(`${model}-pieces:${useProjectPath()}/${name}`),
+    ofWorkspace(`${model}-parts:${useProjectPath()}/${name}`),
     null,
   );
   const opened = (was: string[] | null) => was ?? (first === undefined ? [] : [first]);

@@ -28,14 +28,14 @@ import { FreeBox } from './FreeBox';
 import { FreeLines } from './FreeLines';
 import { LimitBox } from './LimitInput';
 import { LimitTrack } from './LimitTrack';
-import { Lines } from './Lines';
+import { OpenedLines } from './OpenedLines';
 import { withPasted } from './pastedProperty';
 import { PriorMark } from './PriorMark';
-import { COLUMNS, limitsInFit, nameOf, type FitRowProps } from './row';
+import { COLUMNS, limitsInFit, paramTitle, type FitRowProps } from './row';
 import { SetBy } from './SetBy';
 import { SOLVED_NOTE, SolvedLines } from './SolvedLines';
 import { TiedTo } from './TiedTo';
-import { endsText, settingText, unsetText } from './words';
+import { endsText, fitSettingText, unsetText } from './words';
 
 // The characters that the box of its value shows, at most
 const CHARS = 7;
@@ -58,7 +58,7 @@ export function FitRow(props: FitRowProps) {
       <div className={styles.title}>
         <Chevron open={isOpen} className={styles.chevron} />
         <b title={[param.description, param.name].filter(Boolean).join('\n')}>
-          {nameOf(param)}
+          {paramTitle(param)}
           {unit && <i>{unit}</i>}
         </b>
         {setting.kind === 'free' && <PriorMark {...props} />}
@@ -88,7 +88,7 @@ function Boxes(props: FitRowProps) {
   const { param, setting, property, path, onFree, onSet, onTie, isTying, onTying } = props;
   const isFree = setting.kind === 'free';
   const isBad = useProblemsAt(isFree ? [...path, 'value'] : path, true) === 'error';
-  const name = nameOf(param);
+  const name = paramTitle(param);
   if (setting.kind === 'tied' || isTying)
     return (
       <ExpressionBox
@@ -110,7 +110,7 @@ function Boxes(props: FitRowProps) {
         className={styles.set}
         title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}
       >
-        {settingText(setting)}
+        {fitSettingText(setting)}
       </span>
     );
   const { values } = setting;
@@ -151,7 +151,7 @@ function Opened(props: FitRowProps) {
   const { param, setting } = props;
   const values = 'values' in setting ? setting.values : null;
   return (
-    <Lines className={styles.more}>
+    <OpenedLines className={styles.more}>
       <span className={styles.name} data-own-click title="Its name in the files">
         {param.name}
       </span>
@@ -165,6 +165,6 @@ function Opened(props: FitRowProps) {
       <SolvedLines {...props} />
       {setting.kind !== 'other' && <TiedTo {...props} />}
       <SetBy {...props} />
-    </Lines>
+    </OpenedLines>
   );
 }

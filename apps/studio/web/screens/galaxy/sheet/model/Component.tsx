@@ -1,13 +1,13 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { withComponentCopied, withoutPart, withPartNamed } from '@/entities/galaxy/modelParts';
 import { partsOfType } from '@/entities/galaxy/parts';
-import { withComponentCopied, withoutPiece, withPieceNamed } from '@/entities/galaxy/pieces';
 import type { Options } from '@/shared/lib/options';
-import { Piece, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
+import { Part, PartBody, PartHead } from '@/shared/ui/sheet/Part';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useGalaxySheet } from '../context';
 import { ComponentBody } from './ComponentBody';
 import { useFolds } from './folds';
-import { PieceItems } from './Item';
+import { PartItems } from './PartItem';
 import { componentWords, typeWords } from './words';
 
 // The component that the views show alone, by its name (null: they show them all)
@@ -36,7 +36,7 @@ export function Component({
   const rename = (to: string) => {
     folds.rename(name, to);
     if (isAlone) onIsolate(to);
-    draft.edit(({ options }) => withPieceNamed(options, defs, 'components', index, to));
+    draft.edit(({ options }) => withPartNamed(options, defs, 'components', index, to));
   };
   const duplicate = () => {
     if (draft.value === undefined) return;
@@ -47,13 +47,13 @@ export function Component({
   };
   const remove = () => {
     if (isAlone) onIsolate(null);
-    draft.edit(({ options }) => withoutPiece(options, 'components', index));
+    draft.edit(({ options }) => withoutPart(options, 'components', index));
     folds.forget(name);
   };
   return (
-    <Piece colour={colours.components[index]}>
+    <Part colour={colours.components[index]}>
       <ProblemField path={path} label={name}>
-        <PieceHead
+        <PartHead
           kind="component"
           name={name}
           type={typeWords(defs, 'component', component.type)}
@@ -78,12 +78,12 @@ export function Component({
         />
       </ProblemField>
       {isOpen && (
-        <PieceItems piece={name}>
-          <PieceBody>
+        <PartItems part={name}>
+          <PartBody>
             <ComponentBody component={component} path={path} />
-          </PieceBody>
-        </PieceItems>
+          </PartBody>
+        </PartItems>
       )}
-    </Piece>
+    </Part>
   );
 }

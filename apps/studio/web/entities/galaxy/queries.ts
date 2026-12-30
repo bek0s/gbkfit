@@ -49,7 +49,7 @@ const pictureOf = (drawn: Frame<GalaxyMaps>): GalaxyPicture => ({
 });
 
 /** The values of a map, of a component or of all of them (undefined: it has none). */
-export const mapOf = (
+export const galaxyMapOf = (
   { maps }: GalaxyPicture,
   quantity: GalaxyMap['quantity'],
   component: string | null = null,

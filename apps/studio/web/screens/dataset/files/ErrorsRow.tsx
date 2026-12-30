@@ -1,6 +1,6 @@
 import { ERROR_KINDS, type FileArray } from '@/entities/dataset/item';
 import { withErrorValue, withFile, withPlane } from '@/entities/dataset/itemFiles';
-import type { Kind } from '@/entities/dataset/kinds';
+import type { DatasetKind } from '@/entities/dataset/kinds';
 import type { errorsMadeFrom } from '@/entities/dataset/preparation';
 import { errorKindOf } from '@/entities/dataset/resolved';
 import {
@@ -11,6 +11,7 @@ import {
   SourceButton,
 } from '@/features/data-files/FileEditor';
 import { significant } from '@/shared/lib/format';
+import type { Path } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberField } from '@/shared/ui/field/NumberInput';
@@ -23,9 +24,9 @@ import {
   originLabel,
   type CompanionProps,
 } from './CompanionLines';
-import { FileRow, type Path } from './FileRow';
+import type { ItemRowProps } from './DatasetItemRows';
+import { FileRow } from './FileRow';
 import { dataOf, readFileOf } from './itemData';
-import type { ItemRowProps } from './ItemRows';
 
 // What the preparation of a dataset makes its errors from; null: it does not
 type MadeFrom = ReturnType<typeof errorsMadeFrom>;
@@ -49,7 +50,7 @@ export function ErrorsRow({
   onEdit,
 }: ItemRowProps & {
   // That of the dataset
-  kind: Kind;
+  kind: DatasetKind;
   made: MadeFrom;
   // Makes them from the noise, or not
   onMade?: (isFromNoise: boolean) => void;

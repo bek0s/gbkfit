@@ -5,15 +5,15 @@ import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { short } from '@/shared/lib/format';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
-import { alongCut, angleOf, type Line } from '@/shared/map/cut';
+import { alongCut, angleOf, type CutLine } from '@/shared/map/cut';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
-import { Block } from '../Block';
 import { mapped } from '../compared';
-import { linesOf } from '../lines';
+import { modelLines } from '../lines';
 import type { MapKind } from '../mapKinds';
-import { placeText, type BoardModel } from '../models';
+import { pixelPlaceText, type BoardModel } from '../models';
+import { PictureGroup } from '../PictureGroup';
 import { Readout } from '../Readout';
 import type { Field } from '../state';
 
@@ -28,7 +28,7 @@ export function AlongCut({
 }: {
   kinds: MapKind[];
   models: BoardModel[];
-  cut: Line;
+  cut: CutLine;
   frame: Field['frame'];
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function AlongCut({
   const along = mapped(kind.maps, ({ values }) => points.map(({ x, y }) => values[y * nx + x]));
   const at = hover === null ? undefined : points[hover];
   return (
-    <Block
+    <PictureGroup
       title="Along the cut"
       beside={
         kinds.length > 1 && (
@@ -64,7 +64,7 @@ export function AlongCut({
             data={along.data ?? null}
             error={along.error}
             dots
-            lines={linesOf(models, (m) => along.models[m]?.model ?? [])}
+            lines={modelLines(models, (m) => along.models[m]?.model ?? [])}
             onHover={setHover}
             label={`${kind.title} along the cut`}
           />
@@ -74,7 +74,7 @@ export function AlongCut({
         <Readout
           place={[
             `${short(at.t * step)}${frame ? '″' : ' px'} along the cut`,
-            placeText([at.x, at.y], frame),
+            pixelPlaceText([at.x, at.y], frame),
           ]}
           models={models}
           compared={along}
@@ -82,6 +82,6 @@ export function AlongCut({
           unit={kind.unit}
         />
       )}
-    </Block>
+    </PictureGroup>
   );
 }

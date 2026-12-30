@@ -7,14 +7,14 @@ import {
   isAsSaved,
   redone,
   reverted,
-  settled,
+  withSaved,
   undone,
   withEdit,
   withFill,
   type History,
 } from './history';
 
-export interface Edits<T> {
+export interface EditState<T> {
   // The value as edited, else as saved (undefined: not read)
   value: T | undefined;
   // Whether it is what is saved, and that with what follows from it filled in
@@ -40,7 +40,7 @@ export function useHistory<T>(
   saved: T | undefined,
   isSame: (a: T, b: T) => boolean,
   edited: T | null = null,
-): Edits<T> {
+): EditState<T> {
   const [history, setHistory] = useState<History<T>>(() => begunWith(saved, edited));
   const [last, setLast] = useState(saved);
   if (saved !== last) {
@@ -63,7 +63,7 @@ export function useHistory<T>(
       undo: () => change(undone),
       redo: () => change(redone),
       revert: () => change(reverted),
-      settle: (value: T, written: T) => change((history) => settled(history, value, written)),
+      settle: (value: T, written: T) => change((history) => withSaved(history, value, written)),
     };
   }, []);
   return {

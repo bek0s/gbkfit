@@ -6,7 +6,7 @@ import { readable } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
 import type { Pixel } from '@/shared/map/pixels';
 import type { ObservedMap } from './useObservedMap';
-import { spectrumOf, type Spectra } from './useObservedSpectra';
+import { spectrumAt, type Spectra } from './useObservedSpectra';
 
 export interface SpectrumShown {
   values: (number | null)[];
@@ -69,7 +69,7 @@ export function useSpectrumShown({
         : undefined;
     if (!spectra || place === null) return undefined;
     return {
-      values: spectrumOf(spectra, place),
+      values: spectrumAt(spectra, place),
       velocities: spectra.velocities,
       of:
         alongSlit === null

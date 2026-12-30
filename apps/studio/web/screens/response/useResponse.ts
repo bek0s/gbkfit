@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { useLsfDescription, usePsfDescription } from '@/entities/response/queries';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import { useSettled } from '@/shared/ui/hooks/useSettled';
 import { typedStep, type DrawnOn, type Family } from './drawnOn';
 import { useGrid } from './useGrid';
@@ -13,12 +13,12 @@ export type EditedResponse = ReturnType<typeof useResponse>;
 export function useResponse(family: Family, name: string) {
   const project = useProjectPath();
   const folder = `${family}s` as const;
-  const edited = useEditedBlock(project, folder, name);
+  const edited = useEditedPiece(project, folder, name);
   // Drawn as its options settle while they change
   const drawn = useSettled(edited.options, 120);
 
   const [on, setOn] = useState<DrawnOn>({ source: 'own' });
-  // The block it is drawn on the data of
+  // The piece it is drawn on the data of
   const of = on.source === 'dataset' || on.source === 'observation' ? on : null;
   const grid = useGrid(project, family, of);
   const step = on.source === 'typed' ? typedStep(on.x, on.y, family) : grid.step;

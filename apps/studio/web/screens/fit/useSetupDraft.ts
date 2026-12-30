@@ -6,7 +6,7 @@ import { itemsOf } from '@/entities/fit/recipe/items';
 import { placesOf } from '@/entities/fit/recipe/places';
 import { needsSolve, withSolves } from '@/entities/fit/recipe/solves';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
-import { useEditedBlock } from '@/features/drafts/useEditedBlock';
+import { useEditedPiece } from '@/features/drafts/useEditedPiece';
 import type { SetupModel } from '@/shared/api/contract';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
@@ -25,7 +25,7 @@ export function useSetupDraft(
   // evaluated
   { look, isShown }: { look: FitLook; isShown: boolean },
 ) {
-  const draft = useEditedBlock(project, 'setups', name);
+  const draft = useEditedPiece(project, 'setups', name);
   const { options, fill } = draft;
   const settled = useSettled(options, 300);
   const description = useSetupDescription(

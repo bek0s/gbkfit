@@ -1,4 +1,4 @@
-import { linesOf, placeInPicture, type InRegions } from '@/entities/observation/regions';
+import { regionLines, placeInPicture, type InRegions } from '@/entities/observation/regions';
 import { slitOutline } from '@/entities/observation/slit';
 import { skyOf, type SkyFrame } from '@/shared/lib/sky';
 import type { Sampled } from './useSampled';
@@ -25,11 +25,11 @@ export function outlinesOf(
     return [x - x0, y - y0];
   };
   return {
-    galaxy: linesOf(inRegions, null, onSky),
-    regions: linesOf(inRegions, null, placeInPicture(inRegions.pixels, frame)),
+    galaxy: regionLines(inRegions, null, onSky),
+    regions: regionLines(inRegions, null, placeInPicture(inRegions.pixels, frame)),
   };
 }
 
 // The lines of one of the regions, over their map
 export const outlineOfRegion = (region: number, inRegions: InRegions, frame: SkyFrame): string =>
-  linesOf(inRegions, region, placeInPicture(inRegions.pixels, frame));
+  regionLines(inRegions, region, placeInPicture(inRegions.pixels, frame));

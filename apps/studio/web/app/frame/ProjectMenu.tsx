@@ -8,7 +8,12 @@ import { useState } from 'react';
 import { projectName } from '@/entities/project/projects';
 import { RECENT, withoutProject } from '@/entities/location/memory';
 import { changeMemory, useMemory } from '@/entities/location/memoryStore';
-import { leaveThen, openProject, projectDeleted, usePlace } from '@/entities/location/place';
+import {
+  leaveThen,
+  openProject,
+  projectDeleted,
+  usePageLocation,
+} from '@/entities/location/pageLocation';
 import { useDeleteProject, useProjects } from '@/entities/project/queries';
 import { search } from '@/entities/location/search';
 import { useRenameProject } from '@/entities/renewal/renames';
@@ -24,7 +29,7 @@ import { Named } from '@/shared/ui/text/Named';
 import styles from './ProjectMenu.module.css';
 
 export function ProjectMenu() {
-  const { project } = usePlace();
+  const { project } = usePageLocation();
   const recent = useMemory().projects;
   const all = useProjects().data ?? [];
   const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
@@ -72,7 +77,7 @@ export function ProjectMenu() {
   );
 }
 
-// Move the open project to another folder of the workspace (its blocks
+// Move the open project to another folder of the workspace (its pieces
 // name their files relative to it, so they follow)
 function RenameProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const rename = useRenameProject();

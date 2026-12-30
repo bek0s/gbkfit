@@ -7,7 +7,7 @@ import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { LinkIcon, UnlinkIcon } from '@/shared/ui/icons/icons';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
-import { GRID_WORDS, type DrawnOn, type GridSource, type Step } from './drawnOn';
+import { GRID_WORDS, type DrawnOn, type GridSource, type GridStep } from './drawnOn';
 import styles from './DrawnOnTool.module.css';
 import { useObservationsWith } from './useObservationsWith';
 import type { EditedResponse } from './useResponse';
@@ -25,7 +25,7 @@ export function DrawnOnTool({
 }: {
   response: EditedResponse;
   // The size as drawn; null: not yet
-  used: Step;
+  used: GridStep;
   unit: string;
 }) {
   const datasets = useProject(project).data?.names.datasets ?? [];

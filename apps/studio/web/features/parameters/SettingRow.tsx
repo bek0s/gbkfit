@@ -13,7 +13,7 @@ import styles from './SettingRow.module.css';
 // value is typed in its box, or set by the slider at its side (see ParamRow). The box
 // takes an expression too, which the parameter then follows: it shows the expression, its
 // value now beside it, and a number typed in it frees the parameter. One set otherwise in
-// its params block, e.g. by element, says so.
+// its params piece, e.g. by element, says so.
 export function SettingRow({
   param,
   title,

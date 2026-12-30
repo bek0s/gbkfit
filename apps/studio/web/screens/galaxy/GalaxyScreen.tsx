@@ -1,7 +1,7 @@
 // The screen of a galaxy: its sheet, the model (the galaxy as a whole, its
 // components and its mass, see Model), beside its picture, the views (its
 // maps or its cube, and its curves, see Views). Its options and the
-// values of its parameters (the params block of the same name) are edited
+// values of its parameters (the params piece of the same name) are edited
 // as one draft, with undo and redo, and saved together (see
 // useGalaxyDraft.ts).
 //
@@ -15,12 +15,12 @@ import {
   useGalaxyValuesDescription,
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
-import { useProjectPath } from '@/entities/location/place';
+import { useProjectPath } from '@/entities/location/pageLocation';
 import { forRender } from '@/entities/parameter/setting';
 import { useProject } from '@/entities/project/queries';
-import { useBlockHead } from '@/features/blocks/BlockMenu';
-import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useOpenParts } from '@/features/parts/useOpenParts';
+import { usePieceHead } from '@/features/pieces/PieceMenu';
+import { ScreenHead } from '@/features/pieces/ScreenHead';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { asList, type Options } from '@/shared/lib/options';
 import { useRemembered } from '@/shared/lib/remember';
@@ -48,7 +48,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   );
   const observations = useProject(project).data?.names.observations ?? [];
   const draft = useGalaxyDraft(project, name);
-  const head = useBlockHead(project, 'galaxies', name);
+  const head = usePieceHead(project, 'galaxies', name);
   // The component shown alone in the views
   const [isolated, setIsolated] = useState<string | null>(null);
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);

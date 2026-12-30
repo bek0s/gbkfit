@@ -2,7 +2,7 @@
 // board shows other models, e.g. another run of a fit.
 import { useState } from 'react';
 import type { SkyFrame } from '@/shared/lib/sky';
-import type { Line } from '@/shared/map/cut';
+import type { CutLine } from '@/shared/map/cut';
 import { type Pixel } from '@/shared/map/pixels';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import type { BoardModel } from './models';
@@ -11,7 +11,7 @@ import type { ResidualMode } from './residuals';
 // The views of a cube, of maps, of the spectra of a slit and of regions; of
 // any of these, the curves of the models; of a run, the posterior of a
 // sampler and the progress; and of several runs, their merits and values
-export type View =
+export type BoardView =
   | 'cube'
   | 'pv'
   | 'moments'
@@ -25,7 +25,7 @@ export type View =
   | 'values';
 
 // What the views of an observation mark
-export interface Marks {
+export interface BoardMarks {
   // The part of its field shown (null: all of it)
   zoom: ZoomView | null;
   // The channel shown (null: that of the most light)
@@ -35,15 +35,15 @@ export interface Marks {
   // Whether the cuts of a cube are along the axes of its galaxy or drawn,
   // the cut drawn, and that across maps (null: not moved yet)
   cut: 'axes' | 'drawn';
-  drawn: Line | null;
-  across: Line | null;
+  drawn: CutLine | null;
+  across: CutLine | null;
   // The line that the moments are about (null: the first)
   line: string | null;
   // The first of the regions shown
   region: number;
 }
 
-const NO_MARKS: Marks = {
+const NO_MARKS: BoardMarks = {
   zoom: null,
   channel: null,
   pixel: null,
@@ -56,14 +56,14 @@ const NO_MARKS: Marks = {
 
 export interface BoardState {
   // Null: the first
-  view: View | null;
+  view: BoardView | null;
   // The text in the place of the view, by its key (null: none)
   text: string | null;
   // Whether the contours of the models are on every picture
   contours: boolean;
   mode: ResidualMode;
   // By the key of each observation
-  marks: Record<string, Marks>;
+  marks: Record<string, BoardMarks>;
 }
 
 export function useBoardState() {
@@ -76,7 +76,7 @@ export function useBoardState() {
   });
 }
 
-export function marksOf(state: BoardState, key: string): Marks {
+export function marksOf(state: BoardState, key: string): BoardMarks {
   return state.marks[key] ?? NO_MARKS;
 }
 
@@ -95,7 +95,7 @@ export interface ViewProps {
   state: BoardState;
   onState: (change: Partial<BoardState>) => void;
   // Of its observation
-  marks: Marks;
-  onMarks: (change: Partial<Marks>) => void;
+  marks: BoardMarks;
+  onMarks: (change: Partial<BoardMarks>) => void;
   field: Field;
 }

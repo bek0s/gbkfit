@@ -1,6 +1,6 @@
 import { useEvaluation, useView } from '@/entities/evaluation/queries';
 import { useLastAnswer } from '@/shared/lib/useLast';
-import { useViews } from './context';
+import { useGalaxyViews } from './context';
 import { KeptView } from './KeptView';
 import { PVPlot } from './PVPlot';
 
@@ -8,7 +8,7 @@ import { PVPlot } from './PVPlot';
 // seen: on its major axis, with its rotation over them, or on its minor axis. The server says
 // where they are: they are those of its first component with a position angle (see Placement).
 export function PVView({ axis }: { axis: 'major' | 'minor' }) {
-  const { galaxy, scale } = useViews();
+  const { galaxy, scale } = useGalaxyViews();
   const cube = useLastAnswer(useEvaluation({ kind: 'galaxy', ...galaxy, view: 'sky', size: 128 }));
   const majorAxis = cube.data?.placement?.position_angle ?? 0;
   const diagram = useLastAnswer(
