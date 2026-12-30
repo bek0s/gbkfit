@@ -29,7 +29,7 @@ import dataclasses
 import logging
 import time
 import uuid
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Literal, Protocol, Self
 
 from gbkfit_server.errors import (
@@ -42,7 +42,6 @@ from gbkfit_server.events import Publisher
 from gbkfit_server.model import DeviceDriver, Model, Time, now
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
-from gbkfit_server.workspace.workspace import Workspace
 
 from .task import CLOSE_MODELS, Rendered, RenderTask
 
@@ -169,13 +168,14 @@ class _Worker:
 
 class RenderPool:
     """
-    The pool of the workers of the renders of a workspace. As its block
-    ends, every render is cancelled, and the workers end.
+    The pool of the workers of the renders. As its block ends, every
+    render is cancelled, and the workers end.
 
     Parameters
     ----------
-    workspace : Workspace
-        The workspace, whose galaxies the workers render.
+    start_worker : Callable
+        What starts a worker, and returns it once it takes renders (see
+        worker.start_worker).
     events : Publisher
         The events of the server, where long renders are announced.
     driver : Callable, optional
@@ -195,14 +195,14 @@ class RenderPool:
 
     def __init__(
             self,
-            workspace: Workspace,
+            start_worker: Callable[[], Awaitable[WorkerProcess]],
             events: Publisher[RenderChanged],
             driver: Callable[[], DeviceDriver | None] = lambda: None,
             size: int = 2,
             moment: float = 1.0,
             model_life: float = 60.0
     ):
-        self._workspace = workspace
+        self._start_worker = start_worker
         self._events = events
         self._driver = driver
         self._size = size
@@ -508,9 +508,7 @@ class RenderPool:
         the render that waits longest fails; without one, it is logged.
         """
         try:
-            process = await WorkerProcess.start(
-                'gbkfit_server.rendering.worker', self._workspace.root,
-                cwd=self._workspace.root)
+            process = await self._start_worker()
         except (OSError, WorkerEnded) as e:
             error = Failed(f"a worker of the renders could not start:\n{e}")
             if self._waiting:

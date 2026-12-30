@@ -9,12 +9,10 @@ import dataclasses
 
 import pytest
 
-import gbkfit_server.rendering.pool
 from gbkfit_server.errors import Unavailable
 from gbkfit_server.events import Events
 from gbkfit_server.rendering.pool import RenderPool
 from gbkfit_server.rendering.task import CLOSE_MODELS, Rendered
-from gbkfit_server.workspace.workspace import Workspace
 
 from waiting import until
 
@@ -65,23 +63,23 @@ class Process:
 
 
 @pytest.fixture
-def processes(monkeypatch):
+def processes():
     """The processes of the workers, as they start."""
-    started = []
-
-    class Processes:
-        @staticmethod
-        async def start(*args, **options):
-            return Process(started)
-    monkeypatch.setattr(
-        gbkfit_server.rendering.pool, 'WorkerProcess', Processes)
-    return started
+    return []
 
 
 @pytest.fixture
-def pool(root, processes):
+def start(processes):
+    """What starts the workers."""
+    async def start():
+        return Process(processes)
+    return start
+
+
+@pytest.fixture
+def pool(start):
     """A pool of two workers, which keep their models for long."""
-    return RenderPool(Workspace(root), Events(), size=2, model_life=60)
+    return RenderPool(start, Events(), size=2, model_life=60)
 
 
 def test_a_worker_is_ready_before_the_first_render(pool, processes):
@@ -136,10 +134,10 @@ def test_the_models_are_closed_on_demand(pool, processes):
     asyncio.run(main())
 
 
-def test_the_models_are_closed_once_nobody_asks_for_them(root, processes):
+def test_the_models_are_closed_once_nobody_asks_for_them(start):
     async def main():
         async with RenderPool(
-                Workspace(root), Events(), size=1, model_life=0.1) as pool:
+                start, Events(), size=1, model_life=0.1) as pool:
             for _ in range(6):
                 worker = await pool.render(Asked('a'))
                 await asyncio.sleep(0.03)

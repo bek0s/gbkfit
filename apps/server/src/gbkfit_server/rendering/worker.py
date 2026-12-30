@@ -13,12 +13,26 @@ import functools
 import logging
 import sys
 
-from gbkfit_server.processes.worker import WorkerChannel
+from gbkfit_server.processes.worker import WorkerChannel, WorkerProcess
 
 
 __all__ = [
-    'main'
+    'main',
+    'start_worker'
 ]
+
+
+async def start_worker(workspace: str) -> WorkerProcess:
+    """
+    Start a worker of a workspace (its folder), and return it once it
+    takes renders.
+
+    Raises
+    ------
+    WorkerEnded
+        If it ends before.
+    """
+    return await WorkerProcess.start(__name__, workspace, cwd=workspace)
 
 
 def main() -> None:

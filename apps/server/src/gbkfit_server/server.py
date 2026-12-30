@@ -37,6 +37,7 @@ from gbkfit_server.rendering.pool import (
     Renderer,
     RenderPool,
 )
+from gbkfit_server.rendering.worker import start_worker
 from gbkfit_server.runs.control import RunControl
 from gbkfit_server.runs.details import Details
 from gbkfit_server.runs.known import KnownRuns
@@ -169,7 +170,8 @@ class Server:
         self.preferences = PreferencesFile(self.events)
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
-                self.workspace, self.events, self._renders_driver,
+                functools.partial(start_worker, self.workspace.root),
+                self.events, self._renders_driver,
                 limits.renders, limits.quick, limits.model_life)
         self.setup_checks = Checker[SetupCheck](
             self.workspace, 'setups', check_setup)

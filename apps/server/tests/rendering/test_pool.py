@@ -22,6 +22,7 @@ from gbkfit_server.rendering.maps import GalaxyMapsRequest, maps_task
 from gbkfit_server.rendering.pool import RenderPool
 from gbkfit_server.rendering.subjects import evaluation_task
 from gbkfit_server.rendering.task import RenderTask
+from gbkfit_server.rendering.worker import start_worker
 from gbkfit_server.server import Server
 from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.subjects import GalaxyAlone
@@ -44,13 +45,47 @@ DISK_VALUES = dict(
     vpt_vt=150, dpt_a=20)
 
 
+class Worker:
+    """
+    A worker of a pool, which counts the renders that it is asked for.
+    """
+
+    def __init__(self, process):
+        self._process = process
+        self.asked = 0
+
+    async def ask(self, request, tell):
+        self.asked += 1
+        return await self._process.ask(request, tell)
+
+    def __getattr__(self, name):
+        return getattr(self._process, name)
+
+
+class Workers:
+    """The workers of a workspace, as a pool starts them (see start)."""
+
+    def __init__(self, root):
+        self._root = root
+        self.started = []
+
+    async def start(self):
+        self.started.append(Worker(await start_worker(self._root)))
+        return self.started[-1]
+
+
+@pytest.fixture
+def workers(root):
+    return Workers(root)
+
+
 def maps_of(galaxy, values, title=None):
     """The maps of a galaxy of the project 'study', to render."""
     return maps_task(GalaxyMapsRequest(
         project='study', content=galaxy, values=values, title=title))
 
 
-def test_a_long_render_is_announced_and_can_be_stopped(root):
+def test_a_long_render_is_announced_and_can_be_stopped(workers):
     async def main():
         events = Events()
         seen = []
@@ -61,7 +96,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
                     seen.append(event.render)
         listener = asyncio.create_task(listen())
         async with RenderPool(
-                Workspace(root), events, size=1, moment=0.2) as pool:
+                workers.start, events, size=1, moment=0.2) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             # Announced, and running: not waiting for its worker to
@@ -86,10 +121,10 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
     asyncio.run(main())
 
 
-def test_a_waiting_render_is_dropped_when_its_client_goes(root):
+def test_a_waiting_render_is_dropped_when_its_client_goes(workers):
     async def main():
         async with RenderPool(
-                Workspace(root), Events(), size=1, moment=60) as pool:
+                workers.start, Events(), size=1, moment=60) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             await asyncio.sleep(0.5)
@@ -105,32 +140,36 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
     asyncio.run(main())
 
 
-def test_a_render_that_goes_on_without_its_client_is_stopped(root):
+def test_a_render_that_goes_on_without_its_client_is_stopped(workers):
     # Also one whose client goes before it has run for the moment
     async def main():
         async with RenderPool(
-                Workspace(root), Events(), size=1, moment=0.5) as pool:
+                workers.start, Events(), size=1, moment=0.5) as pool:
             await pool.render(maps_of(DISK, DISK_VALUES, 'disk'))
-            worker, = pool._workers
+            worker, = workers.started
 
-            async def gone():
-                """The client goes away once the render runs."""
-                while worker in pool._free:
-                    await asyncio.sleep(0)
+            async def render(task):
+                """Render, for a client that goes away as it runs."""
+                before = worker.asked
+
+                async def gone():
+                    while worker.asked == before:
+                        await asyncio.sleep(0)
+                await pool.render(task, gone)
             with pytest.raises(Cancelled):
-                await pool.render(maps_of(DISK, DISK_VALUES, 'disk'), gone)
+                await render(maps_of(DISK, DISK_VALUES, 'disk'))
             await asyncio.sleep(1)
-            assert not worker.process.has_ended
+            assert not worker.has_ended
             with pytest.raises(Cancelled):
-                await pool.render(maps_of(SLOW, SLOW_VALUES), gone)
-            assert not worker.process.has_ended
-            await until(lambda: worker.process.has_ended)
+                await render(maps_of(SLOW, SLOW_VALUES))
+            assert not worker.has_ended
+            await until(lambda: worker.has_ended)
     asyncio.run(main())
 
 
-def test_the_errors_of_a_render_are_its_own(root):
+def test_the_errors_of_a_render_are_its_own(workers):
     async def main():
-        async with RenderPool(Workspace(root), Events()) as pool:
+        async with RenderPool(workers.start, Events()) as pool:
             with pytest.raises(Invalid, match="component"):
                 await pool.render(maps_of(dict(components=[]), {}))
             # The worker goes on
@@ -140,9 +179,9 @@ def test_the_errors_of_a_render_are_its_own(root):
     asyncio.run(main())
 
 
-def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
+def test_a_mistake_of_the_code_in_a_render_is_logged(workers, caplog):
     async def main():
-        async with RenderPool(Workspace(root), Events()) as pool:
+        async with RenderPool(workers.start, Events()) as pool:
             with pytest.raises(Failed, match='RenderContext'):
                 await pool.render(RenderTask('broken', len))
     asyncio.run(main())
@@ -205,12 +244,12 @@ def test_the_maps_of_a_card_are_those_of_the_processor(
 
 
 @pytest.mark.cuda
-def test_a_worker_evaluates_a_cube_on_a_card(root, card, on_processor):
+def test_a_worker_evaluates_a_cube_on_a_card(workers, card, on_processor):
     task = evaluation_task(GalaxyAlone(
         project='study', content=DISK, values=DISK_VALUES))
 
     async def main():
-        async with RenderPool(Workspace(root), Events(), lambda: card) as pool:
+        async with RenderPool(workers.start, Events(), lambda: card) as pool:
             return await pool.render(task)
     cube, expected = (
         evaluated.items['spectra']['model'].array
@@ -218,19 +257,18 @@ def test_a_worker_evaluates_a_cube_on_a_card(root, card, on_processor):
     np.testing.assert_allclose(cube, expected, atol=1e-3 * expected.max())
 
 
-def test_a_worker_that_renders_nothing_is_ended(root):
+def test_a_worker_that_renders_nothing_is_ended(workers):
     async def main():
-        async with RenderPool(Workspace(root), Events(), size=1) as pool:
+        async with RenderPool(workers.start, Events(), size=1) as pool:
             async def render():
                 disk = await pool.render(
                     maps_of(DISK, DISK_VALUES, 'disk'))
-                worker, = pool._workers
-                return worker, disk[1]['surface_brightness']
+                return workers.started[-1], disk[1]['surface_brightness']
             first, light = await render()
             await pool.release(60)
-            assert not first.process.has_ended
+            assert not first.has_ended
             await pool.release(0)
-            assert first.process.has_ended and not pool._workers
+            assert first.has_ended
             # Another starts for the next render, which is not ended as
             # it renders
             rendering = asyncio.create_task(render())
@@ -238,6 +276,6 @@ def test_a_worker_that_renders_nothing_is_ended(root):
                 await pool.release(0)
                 await asyncio.sleep(0.01)
             second, again = await rendering
-            assert second.process.pid != first.process.pid
+            assert second is not first and not second.has_ended
             assert again.shape == light.shape
     asyncio.run(main())
