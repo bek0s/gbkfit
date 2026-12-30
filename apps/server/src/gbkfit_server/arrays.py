@@ -21,6 +21,7 @@ from gbkfit_server.model import Model
 __all__ = [
     'ArrayEntry',
     'Arrays',
+    'ByteArrays',
     'DoubleArrays',
     'encode_arrays'
 ]
@@ -60,15 +61,22 @@ class DoubleArrays(Model):
     arrays: tuple[ArrayEntry, ...] = ()
 
 
+class ByteArrays(Model):
+    """The header of an answer with arrays of numbers from 0 to 255."""
+    dtype: Literal['|u1'] = '|u1'
+    arrays: tuple[ArrayEntry, ...] = ()
+
+
 def encode_arrays(
-        header: Arrays | DoubleArrays, arrays: Mapping[str, np.ndarray]
+        header: Arrays | DoubleArrays | ByteArrays,
+        arrays: Mapping[str, np.ndarray]
 ) -> bytes:
     """
     Return the bytes of an answer with arrays.
 
     Parameters
     ----------
-    header : Arrays or DoubleArrays
+    header : Arrays, DoubleArrays or ByteArrays
         The header. The entries of the arrays are added here.
     arrays : dict of ndarray
         The arrays, by name.

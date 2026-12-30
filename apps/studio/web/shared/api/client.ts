@@ -55,15 +55,18 @@ interface GivenUp {
 // The arguments of a call. They can be left out if the call needs nothing.
 type Args<O> = object extends Given<O> ? [given?: Given<O> & GivenUp] : [given: Given<O> & GivenUp];
 
+// The arrays of an answer, by the type of their values as numpy names it
+const ARRAYS = { '<f4': Float32Array, '<f8': Float64Array, '|u1': Uint8Array };
+
 // An answer with arrays: the header that describes the arrays, and the arrays by their names. The
 // arrays are views of the bytes of the answer, not copies.
 export interface Header {
-  dtype: '<f4' | '<f8';
+  dtype: keyof typeof ARRAYS;
   arrays: ArrayEntry[];
 }
 export interface Frame<H extends Header> {
   header: H;
-  arrays: ReadonlyMap<string, H['dtype'] extends '<f8' ? Float64Array : Float32Array>;
+  arrays: ReadonlyMap<string, InstanceType<(typeof ARRAYS)[H['dtype']]>>;
 }
 
 // An array of an answer by its name, and its shape as in numpy. The answer must have the array.
@@ -202,7 +205,7 @@ function readFrame(buffer: ArrayBuffer): Frame<Header> {
   const start = 4 + new DataView(buffer).getUint32(0, true);
   const text = new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4));
   const header = JSON.parse(text) as Header;
-  const Values = header.dtype === '<f8' ? Float64Array : Float32Array;
+  const Values = ARRAYS[header.dtype];
   const arrays = header.arrays.map(({ name, shape, offset }) => {
     const size = shape.reduce((product, n) => product * n, 1);
     return [name, new Values(buffer, start + offset, size)] as const;

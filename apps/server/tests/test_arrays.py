@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from gbkfit_server.arrays import Arrays, encode_arrays
+from gbkfit_server.arrays import Arrays, ByteArrays, encode_arrays
 
 
 class Named(Arrays):
@@ -33,3 +33,13 @@ def test_arrays_of_any_type_and_order_are_sent_as_the_header_says():
         dict(name='last', shape=[1], offset=24)])
     values = np.frombuffer(answer, '<f4', offset=start)
     np.testing.assert_array_equal(values, [0, 3, 1, 4, 2, 5, np.nan])
+
+
+def test_arrays_of_bytes_are_sent_as_they_are():
+    values = np.arange(250, 256, dtype=np.uint8).reshape(2, 3)
+    answer = encode_arrays(ByteArrays(), dict(light=values))
+    start = 4 + int.from_bytes(answer[:4], 'little')
+    header = json.loads(answer[4:start])
+    assert header == dict(dtype='|u1', arrays=[
+        dict(name='light', shape=[2, 3], offset=0)])
+    assert answer[start:] == values.tobytes()

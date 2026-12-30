@@ -52,8 +52,9 @@ def of_pieces(project, name):
                  'lsf', 'noise', 'fitter', 'dataset', 'dataset-values'):
         yield 'post', f'/descriptions/{kind}', piece
     yield 'post', '/descriptions/dataset-sampling', data
-    for kind in ('galaxy-maps', 'galaxy-curves', 'galaxy-volume', 'lens',
-                 'psf', 'lsf', 'regions'):
+    for kind in ('galaxy-maps', 'galaxy-curves', 'galaxy-light',
+                 'galaxy-slices', 'galaxy-volume', 'lens', 'psf', 'lsf',
+                 'regions'):
         yield 'post', f'/renders/{kind}', piece
     yield 'post', '/renders/dataset-thumbnail', data
     yield 'post', '/evaluations', dict(of=piece | dict(kind='galaxy'))

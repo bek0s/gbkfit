@@ -2533,6 +2533,48 @@
         }
       }
     },
+    "/renders/galaxy-light": {
+      "post": {
+        "tags": [
+          "renders"
+        ],
+        "summary": "Render Galaxy Light",
+        "description": "Draw the light of a galaxy in 3D, to look at from any side. The\nanswer is compressed with gzip.",
+        "operationId": "render_galaxy_light",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyLightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The header, then the arrays (see Arrays, above)",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyLight"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/renders/galaxy-maps": {
       "post": {
         "tags": [
@@ -2558,6 +2600,48 @@
               "application/vnd.gbkfit.arrays": {
                 "schema": {
                   "$ref": "#/components/schemas/GalaxyMaps"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/renders/galaxy-slices": {
+      "post": {
+        "tags": [
+          "renders"
+        ],
+        "summary": "Render Galaxy Slices",
+        "description": "Draw slices of the light of a galaxy, in its plane and above it,\nseen face-on.",
+        "operationId": "render_galaxy_slices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxySlicesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The header, then the arrays (see Arrays, above)",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxySlices"
                 }
               }
             }
@@ -6654,6 +6738,149 @@
         "title": "GalaxyExtraRequest",
         "description": "A request for an extra output of a galaxy. The maps of a galaxy list\nits extra outputs."
       },
+      "GalaxyLight": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "|u1",
+            "title": "Dtype",
+            "default": "|u1"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "volumes": {
+            "items": {
+              "$ref": "#/components/schemas/LightVolume"
+            },
+            "type": "array",
+            "title": "Volumes",
+            "description": "The light of the components that have a thickness, from the coarsest\nvolume to the finest. Each lies inside the one before it, and shows\nthe same light. Empty if there is no such light."
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/LightSheet"
+            },
+            "type": "array",
+            "title": "Sheets",
+            "description": "The disks without thickness."
+          },
+          "face_on": {
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/Vector"
+              },
+              {
+                "$ref": "#/components/schemas/Vector"
+              },
+              {
+                "$ref": "#/components/schemas/Vector"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Face On",
+            "description": "The rows of the rotation that turns the galaxy face-on, for x, y and\nthe line of sight."
+          },
+          "field_width": {
+            "type": "number",
+            "title": "Field Width",
+            "description": "The width of the field of the maps, in arcsec."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "volumes",
+          "sheets",
+          "face_on",
+          "field_width"
+        ],
+        "title": "GalaxyLight",
+        "description": "The light of a galaxy in 3d, without the dust that dims it. Its\nbrightness seen from a side is the sum along the line of sight, over\nthe volume and the sheets. The positions are in arcsec from the\ncentre of the galaxy, as the galaxy is on the sky."
+      },
+      "GalaxyLightRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
+            "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "The name of the galaxy, shown while a long evaluation is going."
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component",
+            "description": "The component that is drawn alone; null for all components."
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The number of voxels along the longest side of the part.",
+            "default": 64
+          },
+          "subpixels": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Subpixels",
+            "description": "The lines of sight through each voxel, along x and along y. The\nlight of a voxel is the mean of them. With 1, a layer that is\nthinner than a voxel can show as stripes. The time grows with the\nsquare of this number.",
+            "default": 1
+          },
+          "part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LightBox"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of the galaxy that is shown. If it is null, the part is the\nfield of the maps, and as deep as it is wide."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "GalaxyLightRequest",
+        "description": "A request for the light of a galaxy in 3d."
+      },
       "GalaxyMap": {
         "properties": {
           "component": {
@@ -6881,6 +7108,108 @@
           "velocity_y",
           "dispersion"
         ]
+      },
+      "GalaxySlices": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of the values of all arrays, with its name in numpy.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "heights": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Heights",
+            "description": "The height of each slice above the plane, in arcsec."
+          },
+          "pixel_scale": {
+            "type": "number",
+            "title": "Pixel Scale",
+            "description": "The size of the pixels, in arcsec."
+          },
+          "centre": {
+            "$ref": "#/components/schemas/Point",
+            "description": "The centre of the field on the sky, in arcsec."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "heights",
+          "pixel_scale",
+          "centre"
+        ],
+        "title": "GalaxySlices",
+        "description": "Slices through the light of a galaxy, parallel to its plane and seen\nface-on, in the array `slices` (n, ny, nx). A slice is as thick as a\npixel is wide. Its light is the part of the brightness of the maps\nthat comes from this thickness, without the dust that dims it.\n\nThe first slice is in the plane of the galaxy. The others are the\nfirst ones above it whose light has fallen to a half and to a tenth\nof the light in the plane, or the last one with light if none has."
+      },
+      "GalaxySlicesRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "The values of the parameters. For a saved galaxy, parameters without\na value here have their saved value, or else their default.",
+            "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "The name of the galaxy, shown while a long evaluation is going."
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component",
+            "description": "The component that is drawn alone; null for all components."
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The number of pixels along each side.",
+            "default": 160
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "GalaxySlicesRequest",
+        "description": "A request for slices of the light of a galaxy."
       },
       "GalaxyThrough": {
         "properties": {
@@ -7533,6 +7862,56 @@
         "title": "Light",
         "description": "The light of a model that an observation sees. A flux is the sum\nover the field and the channels of the observation."
       },
+      "LightBox": {
+        "properties": {
+          "low": {
+            "$ref": "#/components/schemas/Vector"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Vector"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "LightBox",
+        "description": "A box, in arcsec from the centre of the galaxy."
+      },
+      "LightImage": {
+        "properties": {
+          "array": {
+            "type": "string",
+            "title": "Array",
+            "description": "The name of the array."
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of the pixels, in arcsec."
+          },
+          "first": {
+            "$ref": "#/components/schemas/Point",
+            "description": "The centre of the first pixel, in arcsec from the centre of the\nsheet."
+          },
+          "brightest": {
+            "type": "number",
+            "title": "Brightest",
+            "description": "The brightest light, in the unit of the maps."
+          }
+        },
+        "type": "object",
+        "required": [
+          "array",
+          "step",
+          "first",
+          "brightest"
+        ],
+        "title": "LightImage",
+        "description": "The light of a sheet seen face-on, in an array (ny, nx) of bytes. A\nbyte b stands for the light `brightest` * (b / 255)^4."
+      },
       "LightKind": {
         "type": "string",
         "enum": [
@@ -7540,6 +7919,65 @@
           "model",
           "mock"
         ]
+      },
+      "LightSheet": {
+        "properties": {
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/LightImage"
+            },
+            "type": "array",
+            "title": "Images",
+            "description": "The images, from the coarsest to the finest. Each lies inside the\none before it."
+          },
+          "rings": {
+            "items": {
+              "$ref": "#/components/schemas/SheetRing"
+            },
+            "type": "array",
+            "title": "Rings",
+            "description": "From the centre outwards."
+          }
+        },
+        "type": "object",
+        "required": [
+          "images",
+          "rings"
+        ],
+        "title": "LightSheet",
+        "description": "The light of a disk without thickness. Each piece of the sheet has\nthe same light from any side. Seen at an angle, it covers a smaller\narea than in the image, and is brighter by the ratio of the two\nareas. The sheet is linear between two rings."
+      },
+      "LightVolume": {
+        "properties": {
+          "array": {
+            "type": "string",
+            "title": "Array",
+            "description": "The name of the array."
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of the voxels, in arcsec."
+          },
+          "first": {
+            "$ref": "#/components/schemas/Vector",
+            "description": "The centre of the first voxel."
+          },
+          "brightest": {
+            "type": "number",
+            "title": "Brightest",
+            "description": "The brightest light, in the unit of the maps per arcsec along the\nline of sight."
+          }
+        },
+        "type": "object",
+        "required": [
+          "array",
+          "step",
+          "first",
+          "brightest"
+        ],
+        "title": "LightVolume",
+        "description": "Light in voxels, in an array (nz, ny, nx) of bytes. A byte b stands\nfor the light `brightest` * (b / 255)^4."
       },
       "Limits": {
         "properties": {
@@ -11996,6 +12434,33 @@
         "title": "SetupRecipe",
         "description": "The recipe of a setup, as it is saved with its pieces."
       },
+      "SheetRing": {
+        "properties": {
+          "radius": {
+            "type": "number",
+            "title": "Radius",
+            "description": "In arcsec."
+          },
+          "centre": {
+            "$ref": "#/components/schemas/Vector"
+          },
+          "x_axis": {
+            "$ref": "#/components/schemas/Vector"
+          },
+          "y_axis": {
+            "$ref": "#/components/schemas/Vector"
+          }
+        },
+        "type": "object",
+        "required": [
+          "radius",
+          "centre",
+          "x_axis",
+          "y_axis"
+        ],
+        "title": "SheetRing",
+        "description": "A ring of a sheet. The point (x, y) of the image of the sheet is at\n`centre` + x * `x_axis` + y * `y_axis`, for the ring at its distance\nfrom the centre of the image."
+      },
       "SkyField": {
         "properties": {
           "centre": {
@@ -12774,6 +13239,23 @@
         ],
         "title": "ValidRange",
         "description": "The values that a parameter can have."
+      },
+      "Vector": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array",
+        "maxItems": 3,
+        "minItems": 3,
+        "description": "Along x, then along y, then along the line of sight, away from the observer."
       },
       "ViewAnswer": {
         "oneOf": [

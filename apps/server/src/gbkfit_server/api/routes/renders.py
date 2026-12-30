@@ -6,13 +6,14 @@ render that takes long.
 """
 
 import asyncio
+import gzip
 
 import numpy as np
 from fastapi import APIRouter, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
-from gbkfit_server.arrays import Arrays, encode_arrays
+from gbkfit_server.arrays import Arrays, ByteArrays, encode_arrays
 from gbkfit_server.describe.observations import Regions, draw_regions
 from gbkfit_server.drawing.curves import GalaxyCurves, curves_task
 from gbkfit_server.drawing.extra import (
@@ -20,7 +21,17 @@ from gbkfit_server.drawing.extra import (
     GalaxyExtraRequest,
     extra_task,
 )
+from gbkfit_server.drawing.light_in_3d import (
+    GalaxyLight,
+    GalaxyLightRequest,
+    light_task,
+)
 from gbkfit_server.drawing.maps import GalaxyMaps, GalaxyMapsRequest, maps_task
+from gbkfit_server.drawing.slices import (
+    GalaxySlices,
+    GalaxySlicesRequest,
+    slices_task,
+)
 from gbkfit_server.drawing.volume import (
     GalaxyVolume,
     GalaxyVolumeRequest,
@@ -80,6 +91,35 @@ async def render_galaxy_curves(
     arcsec at the galaxy.
     """
     return await server.renders.render(curves_task(body), gone)
+
+
+@router.post(
+    '/renders/galaxy-light', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyLight))
+async def render_galaxy_light(
+        server: ServerDep, body: GalaxyLightRequest, gone: GoneDep
+) -> ArraysResponse:
+    """
+    Draw the light of a galaxy in 3D, to look at from any side. The
+    answer is compressed with gzip.
+    """
+    header, arrays = await server.renders.render(light_task(body), gone)
+    return ArraysResponse(
+        await asyncio.to_thread(_compressed, header, arrays),
+        headers={'Content-Encoding': 'gzip'})
+
+
+@router.post(
+    '/renders/galaxy-slices', response_class=ArraysResponse,
+    responses=arrays_of(GalaxySlices))
+async def render_galaxy_slices(
+        server: ServerDep, body: GalaxySlicesRequest, gone: GoneDep
+) -> ArraysResponse:
+    """
+    Draw slices of the light of a galaxy, in its plane and above it,
+    seen face-on.
+    """
+    return await _arrays(*await server.renders.render(slices_task(body), gone))
 
 
 @router.post(
@@ -181,6 +221,15 @@ async def stop_render(server: ServerDep, render_id: str) -> None:
     gets the error `cancelled`. A render that has ended does not change.
     """
     server.renders.stop(render_id)
+
+
+def _compressed(
+        header: ByteArrays, arrays: dict[str, np.ndarray]) -> bytes:
+    """
+    Return the bytes of an answer with arrays, compressed with gzip. The
+    higher levels of gzip take several times longer, and save little.
+    """
+    return gzip.compress(encode_arrays(header, arrays), compresslevel=1)
 
 
 async def _arrays(

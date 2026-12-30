@@ -132,9 +132,10 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     assert np.isclose(curves['radii'][-1] * kpc, 30)
     assert max(by_name['vcirc', None, None]) > 50
     # There is no light to draw in 3D
-    response = rendered(client, 'galaxy-volume', galaxy, size=32)
-    assert response.status_code == 422
-    assert 'no component that emits light' in response.text
+    for kind in ('light', 'slices', 'volume'):
+        response = rendered(client, f'galaxy-{kind}', galaxy, size=32)
+        assert response.status_code == 422
+        assert 'no component that emits light' in response.text
 
 
 def test_a_render_takes_keys_that_select_elements(client):
@@ -331,13 +332,17 @@ def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
         _, turned = drawn(client, galaxy, view='face-on', **of)
         _, volume = read_arrays(rendered(
             client, 'galaxy-volume', galaxy, **of))
+        _, light = read_arrays(rendered(client, 'galaxy-light', galaxy, **of))
+        _, slices = read_arrays(rendered(
+            client, 'galaxy-slices', galaxy, **of))
         # The extra outputs say the name of the galaxy in their ids
         velocity = next(x for x in header['extras'] if x['name'] == 'vdata')
         _, extra = read_arrays(rendered(
             client, 'galaxy-extra', galaxy, name='vdata',
             ids=velocity['ids'], **of))
         return [
-            (name, array) for arrays in (maps, turned, volume, extra)
+            (name, array)
+            for arrays in (maps, turned, volume, light, slices, extra)
             for name, array in arrays.items()]
     plain = arrays_of({})
     named = arrays_of(dict(name='north'))

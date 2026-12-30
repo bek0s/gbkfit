@@ -43,7 +43,7 @@ test('an answer without content is undefined', async () => {
 });
 
 // An answer with arrays, laid out as the server's arrays.py does it
-function answerOf(header: object, values: Float32Array | Float64Array): Response {
+function answerOf(header: object, values: Float32Array | Float64Array | Uint8Array): Response {
   const text = JSON.stringify(header);
   const said = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));
   const answer = new Uint8Array(4 + said.length + values.byteLength);
@@ -66,11 +66,17 @@ test('the arrays of an answer are named, each where its header says', async () =
   expect(frame.arrays.get('plane')).toEqual(new Float32Array([2, 3]));
 });
 
-test('the arrays of an answer have the precision that its header says', async () => {
-  const said = { dtype: '<f8', arrays: [{ name: 'samples', shape: [2, 1], offset: 0 }] };
-  answering(answerOf(said, new Float64Array([0.1, 1 / 3])));
-  const frame = await call('get', '/runs/{run_id}/posterior', { path: { run_id: 'a' } });
-  expect(frame.arrays.get('samples')).toEqual(new Float64Array([0.1, 1 / 3]));
+test('the arrays of an answer have the type that its header says', async () => {
+  const doubles = { dtype: '<f8', arrays: [{ name: 'samples', shape: [2, 1], offset: 0 }] };
+  answering(answerOf(doubles, new Float64Array([0.1, 1 / 3])));
+  const posterior = await call('get', '/runs/{run_id}/posterior', { path: { run_id: 'a' } });
+  expect(posterior.arrays.get('samples')).toEqual(new Float64Array([0.1, 1 / 3]));
+  const bytes = { dtype: '|u1', arrays: [{ name: 'volume0', shape: [1, 1, 3], offset: 0 }] };
+  answering(answerOf(bytes, new Uint8Array([0, 7, 255])));
+  const light = await call('post', '/renders/galaxy-light', {
+    body: { project: 'a', content: 'b', values: {}, size: 64, subpixels: 1 },
+  });
+  expect(light.arrays.get('volume0')).toEqual(new Uint8Array([0, 7, 255]));
 });
 
 test('an error of the server has its type and its message', async () => {

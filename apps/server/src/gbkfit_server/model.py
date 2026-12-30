@@ -30,6 +30,7 @@ __all__ = [
     'Series',
     'Time',
     'Unit',
+    'Vector',
     'finite',
     'now',
     'series'
@@ -66,6 +67,10 @@ type Series = tuple[float | None, ...]
 
 type Point = Annotated[
     tuple[float, float], Field(description="Along x, then along y.")]
+
+type Vector = Annotated[tuple[float, float, float], Field(description=(
+    "Along x, then along y, then along the line of sight, away from the "
+    "observer."))]
 
 
 def now() -> Time:

@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import Response
 
-from gbkfit_server.arrays import Arrays, DoubleArrays
+from gbkfit_server.arrays import Arrays, ByteArrays, DoubleArrays
 
 
 __all__ = [
@@ -19,7 +19,7 @@ class ArraysResponse(Response):
 
 
 def arrays_of(
-        header: type[Arrays | DoubleArrays]
+        header: type[Arrays | DoubleArrays | ByteArrays]
 ) -> dict[int | str, dict[str, Any]]:
     """
     Return the entry `responses` of a route that answers with arrays.
