@@ -38,8 +38,8 @@
     white-space: nowrap;
   }
 
-  /* in the margin, seen where it says something: under the pointer, or of a
-     section that is folded */
+  /* The arrow is in the margin. It is seen under the pointer, and always while the section is
+     folded. */
   .chevron {
     position: absolute;
     left: 5px;
@@ -72,7 +72,7 @@
     gap: 6px;
   }
 
-  /* the text of the button ends where the rows do */
+  /* The text of the button lines up with the end of the rows */
   .actions:has(> button[data-kind='small']) {
     margin-right: -8px;
   }

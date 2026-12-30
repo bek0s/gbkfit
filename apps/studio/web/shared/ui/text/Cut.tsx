@@ -2,10 +2,9 @@ import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
 import styles from './Cut.module.css';
 
-// Text cut at its end to a width (characters of its font) with '…', and
-// never wrapped, e.g. a name in a cell of a table; all of it is on hover
-// once it is cut. What it shows is its title, or else what it holds (e.g.
-// parts of it in other colours).
+// A text on one line that is cut with '…' if it is longer than `max` characters. `title` is the
+// full text, which is the tooltip of a cut text. The children can show it in another way, e.g. with
+// parts in other colours.
 export function Cut({
   max,
   title,

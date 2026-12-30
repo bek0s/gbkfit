@@ -1,7 +1,7 @@
 import { Checkbox as MantineCheckbox } from '@mantine/core';
 import styles from './Checkbox.module.css';
 
-// What is on or off, with its label
+// A box to switch something on or off, with a label
 export function Checkbox({
   label,
   title,

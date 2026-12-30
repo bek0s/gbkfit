@@ -4,19 +4,17 @@ import { InputBox } from './Box';
 import { savedText } from './saved';
 import { useTyped } from './useTyped';
 
-// The characters a number box shows of its value, at most (see fitted)
+// The most characters that a number box shows (see fitted)
 const BOX_CHARS = 8;
 
-// A number, typed (see useTyped), cleared once typed away, if it can be;
-// or, settled, set only as it is left (of a value whose every change
-// costs, e.g. the number of rings, which resamples the values of each:
-// not 3 on the way to 30).
-// Shown to 6 digits, small and large ones with an exponent (see
-// significant), fewer if they do not fit the box (see fitted; its value is
-// kept whole, and says so in its tooltip). A box that takes a text too
-// (an expression that the value follows) gives it as it is left. A value
-// that is no number shows as it is saved, marked, until it is left with
-// another.
+// A field for a number (see useTyped). With `settled` the value changes only when the user leaves
+// the field. That is for a number whose every change costs much, e.g. the number of rings, which
+// should not become 3 on the way to 30.
+//
+// The number is shown with at most 6 digits, or fewer if they do not fit the box. The tooltip has
+// the full value. With `onClear` the field can be left empty. With `onText` it also takes a text
+// that is not a number, e.g. an expression for the value. A saved value that is not a number is
+// shown as it is saved, and marked, until the user gives another one.
 export function NumberInput({
   value,
   label,
@@ -35,14 +33,14 @@ export function NumberInput({
   disabled,
   className,
 }: {
-  // None given: undefined or null
+  // undefined or null if there is no value
   value: unknown;
   label: string;
   onChange: (value: number) => void;
   onClear?: () => void;
-  // What is left that is no number, if the box takes it
+  // Called when the user leaves the field with a text that is not a number
   onText?: (text: string) => void;
-  // As it is left
+  // Called whenever the user leaves the field
   onDone?: () => void;
   placeholder?: string;
   valid?: (value: number) => boolean;
@@ -50,9 +48,9 @@ export function NumberInput({
   allowed?: string;
   settled?: boolean;
   chars?: number;
-  // Whether it is as wide as a text, e.g. for a long placeholder
+  // Whether the box is as wide as the box of a text, e.g. for a long placeholder
   wide?: boolean;
-  // Whether its value has a problem (e.g. the library refuses it)
+  // Whether the value has a problem, e.g. because the library refuses it
   invalid?: boolean;
   title?: string;
   disabled?: boolean;
@@ -60,7 +58,7 @@ export function NumberInput({
 }) {
   const number = typeof value === 'number' ? value : undefined;
   const isUnread = number === undefined && value !== undefined && value !== null;
-  // Not e.g. a minus alone, on the way to a number
+  // A text such as a single minus is the start of a number and does not count
   const isText = (text: string) =>
     onText !== undefined && !/^[-+.]*$/.test(text) && Number.isNaN(Number(text));
   const set = (next: number) => next !== value && onChange(next);
@@ -82,7 +80,7 @@ export function NumberInput({
       else set(Number(typed));
       return true;
     },
-    // One that is no number was never set over
+    // A saved value that is not a number has not been changed, so there is nothing to put back
     putBack: (before) => {
       if (before === undefined) onClear?.();
       else if (typeof before === 'number') set(before);
@@ -110,7 +108,7 @@ export function NumberInput({
   );
 }
 
-// A number of a form that keeps its values as text, blank for none
+// A number in a form that keeps its values as texts. An empty text means that there is no number.
 export function NumberField({
   value,
   onChange,

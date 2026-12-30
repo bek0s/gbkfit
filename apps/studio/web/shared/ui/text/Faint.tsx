@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './Faint.module.css';
 
-// Words of less weight in a line, e.g. for a value that is not there
+// Words in a quiet colour, e.g. in place of a missing value
 export const Faint = ({ title, children }: { title?: string; children: ReactNode }) => (
   <span className={styles.faint} title={title}>
     {children}

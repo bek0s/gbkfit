@@ -2,15 +2,15 @@ import type { ReactNode } from 'react';
 import { LinkedSign, UnlinkedSign } from '../icons/signs';
 import styles from './Boxes.module.css';
 
-// The boxes of a value of several numbers, side by side; or the first alone,
-// across them, where one word stands for them all
+// The boxes of a value that consists of several numbers, side by side. With `single` only the first
+// box is shown, across the whole width, because one word stands for all the numbers.
 export const Boxes = ({ single, children }: { single?: boolean; children: ReactNode[] }) => (
   <span className={styles.boxes} data-count={children.length} data-single={single || undefined}>
     {children}
   </span>
 );
 
-// Two boxes, and what is between them, e.g. a word
+// Two boxes with something between them, e.g. a word
 export const BoxPair = ({
   between,
   single,
@@ -31,7 +31,7 @@ export const BoxPair = ({
   </span>
 );
 
-// Between two boxes, whether they are kept one
+// The button between two boxes that keeps their numbers equal
 export const LinkButton = ({
   linked,
   label,

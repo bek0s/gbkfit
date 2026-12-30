@@ -1,5 +1,5 @@
 @layer parts {
-  /* --sign-size: its size, set by what holds it */
+  /* The element around the sign sets its size with --sign-size */
   .sign {
     width: var(--sign-size, 12px);
     height: var(--sign-size, 12px);

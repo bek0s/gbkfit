@@ -1,8 +1,8 @@
 import type { PointerEvent } from 'react';
 
-// What makes an element a handle: it holds the pointer from where it is
-// pressed until it is let go, and says where it is as it moves. No text is
-// selected on the way, as the browser would then drag that text instead.
+// The handlers that make an element a handle. The element keeps the pointer from the press until it
+// is let go, and `onDrag` is called with every move. The drag must not select text, because the
+// browser would then drag the text instead.
 export function handleProps<E extends Element>(
   onDrag: (event: PointerEvent<E>) => void,
   onPress?: (event: PointerEvent<E>) => void,

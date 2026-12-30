@@ -5,22 +5,21 @@ import { Menu } from '../overlay/Menu';
 import { ChoiceButton } from './Box';
 import { savedText } from './saved';
 
-// The width of a menu that says what its choices are (px)
+// The width of a menu whose choices have descriptions (px)
 const DESCRIBED = 300;
 
 export interface SelectOption<T> {
   value: T;
   label: string;
-  // What it is, under its label
+  // Shown under the label
   description?: string;
   disabled?: boolean;
 }
 
-// One of a few choices, in the box of a row: what is chosen, faint if that
-// is none (null, which can be a choice too) or if it is so by default, and a
-// menu of the choices, under headings if some are among them. The menu is as
-// wide as they are, or as the box, or wider if it says what they are. A value that is none
-// of the choices shows as it is saved, marked.
+// A choice among options that are listed in a menu, for the box of a row. The options can stand
+// under headings. The box is faint if nothing is chosen, or if the shown choice is only the
+// default. null means nothing, and can also be one of the options. A saved value that is not among
+// the options is shown as it is saved, and marked.
 export function Select<T extends string | number | boolean | null>({
   value,
   options,
@@ -32,14 +31,14 @@ export function Select<T extends string | number | boolean | null>({
   ...rest
 }: {
   label: string;
-  // None given: undefined or null
+  // undefined or null if nothing is chosen
   value: unknown;
   options: readonly (SelectOption<T> | { section: string })[];
   onChange: (value: T) => void;
-  // What it says while none is chosen, unless none is a choice
+  // The text of the box while nothing is chosen, unless null is one of the options
   placeholder?: string;
   byDefault?: boolean;
-  // The tooltip of the box, if it says more than what is chosen
+  // The tooltip of the box, if it is not simply the text in the box
   title?: string;
   width?: number;
   searchable?: boolean;
@@ -72,9 +71,8 @@ export function Select<T extends string | number | boolean | null>({
   );
 }
 
-// Several of a list of choices, or all of them, which is none chosen: a box
-// whose menu puts each in or takes it out. Those chosen that the list has not
-// stay, to be taken out.
+// A choice of several items of a list. If none is chosen, all of them count as chosen. A chosen
+// item that is no longer in the list stays in the menu, so that the user can remove it.
 export function MultiSelect({
   label,
   value,
@@ -85,7 +83,7 @@ export function MultiSelect({
   label: string;
   value: string[];
   options: string[];
-  // What all of them are called, e.g. 'everything'
+  // The word for all items, e.g. 'everything'
   all: string;
   onChange: (value: string[]) => void;
 }) {
@@ -113,9 +111,8 @@ export function MultiSelect({
   );
 }
 
-// The box of a row that a menu of anything opens from, e.g. of choices
-// beside what else can be done: what it says, faint if that is of nothing
-// chosen
+// A box of a row that opens a menu with entries of any kind, e.g. choices and actions. The box is
+// faint if nothing is chosen.
 export function ChoiceBox({
   label,
   text,

@@ -1,5 +1,5 @@
 @layer parts {
-  /* its ground, under the pointer, is larger than its text */
+  /* The background under the pointer is larger than the text */
   .unit {
     display: inline-flex;
     align-items: center;

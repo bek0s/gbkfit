@@ -1,7 +1,7 @@
 import { HiddenSign, ShownSign } from '../icons/signs';
 import { IconButton } from './IconButton';
 
-// The eye of a piece: it hides the piece in the picture, or shows it again
+// Hides a part of a model in the picture, or shows it again
 export function EyeButton({
   what,
   isHidden,

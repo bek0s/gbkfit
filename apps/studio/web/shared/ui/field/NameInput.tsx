@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import styles from './NameInput.module.css';
 
-// The name of a thing in the place of it, as it is typed: set as it is
-// entered or left, unless it is empty or that of another (taken). Escape
-// leaves it as it was.
+// A field to change the name of something, shown in the place of the name. The new name is set when
+// the user presses Enter or leaves the field, unless the name is empty or among `taken`. Escape
+// keeps the old name.
 export function NameInput({
   value,
   taken = [],

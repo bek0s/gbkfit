@@ -2,9 +2,9 @@ import { TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 import styles from './TextField.module.css';
 
-// The field of a dialog that asks for a text (e.g. a name), which has the
-// focus as the dialog opens. Its label is for readers of screens if it is a
-// text, the title of the dialog being over it, and is seen if it is more.
+// The field of a dialog that asks for a text, e.g. a name. The field takes the focus when the
+// dialog opens. A label that is a plain text is only for screen readers, because the title of the
+// dialog already says it. Any other label is shown.
 export function TextField({
   value,
   label,

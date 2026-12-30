@@ -1,6 +1,6 @@
 @layer parts {
-  /* What is in a picture begins --pic from its edge, in the room that the
-     numbers of an axis hang in */
+  /* The content of a picture starts --pic from the left edge. The numbers of an axis stand in this
+     space. */
   .picture {
     --pic: 46px;
     min-width: 0;
@@ -11,8 +11,7 @@
     container: picture / inline-size;
   }
 
-  /* What a drawing is of before an error is dimmed, not the marks and the
-     handles over it */
+  /* A drawing that shows the state before an error is dimmed, but its marks and handles are not */
   [data-stale] [data-drawing] {
     opacity: 0.35;
   }
@@ -31,8 +30,8 @@
     }
   }
 
-  /* In a picture too low for a map over its spectrum they are side by side,
-     and if it is too narrow for that too, they are scrolled */
+  /* The picture is too low to have a map over its spectrum, so they stand side by side. If the
+     picture is also too narrow for that, it scrolls. */
   @container picture (max-height: 480px) and (min-width: 440px) {
     .body {
       flex-direction: row;

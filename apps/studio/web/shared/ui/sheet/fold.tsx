@@ -1,22 +1,21 @@
-// The folds of a page: parts that can hide what they hold (e.g. a section
-// of a sheet), each giving what it holds the way to open it. Folds nest,
-// so that what is inside one (e.g. the field a problem leads to) can open
-// all those around it to be seen. A fold hides what it holds rather than
-// dropping it, so that what is inside stays known while folded.
+// Folds are parts of the page that can hide their content, e.g. a section of a sheet. A fold gives
+// its content a way to open the fold. Folds can be inside each other, so a field that a problem
+// leads to can open all the folds around it. The content of a closed fold stays on the page and is
+// only hidden, so that its problems are still known.
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 export interface Fold {
-  // Its id in the page (e.g. that of its section)
+  // The id of the fold's element on the page
   id: string;
   open: () => void;
-  // The fold around it (null: none)
+  // The fold around this one; null if there is none
   outer: Fold | null;
 }
 
 const Context = createContext<Fold | null>(null);
 
-// What a fold holds: inside it, its own and those around it (open should
-// be stable, e.g. a state setter's call kept with useCallback)
+// Tells the content of a fold about the fold. `open` must stay the same function between renders,
+// e.g. by useCallback.
 export function FoldScope({
   id,
   open,
@@ -31,17 +30,17 @@ export function FoldScope({
   return <Context.Provider value={fold}>{children}</Context.Provider>;
 }
 
-// The innermost fold around the caller (null: none)
+// The innermost fold around the calling component; null if there is none
 export function useFold(): Fold | null {
   return useContext(Context);
 }
 
-// Opens a fold and all those around it
+// Open a fold and all the folds around it
 export function openFolds(fold: Fold | null): void {
   for (let at = fold; at !== null; at = at.outer) at.open();
 }
 
-// Whether a fold is, or is inside, the fold of an id
+// Whether a fold is the fold with an id, or lies inside it
 export function isWithin(fold: Fold | null, id: string): boolean {
   for (let at = fold; at !== null; at = at.outer) if (at.id === id) return true;
   return false;

@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import styles from './SortHead.module.css';
 import type { Sort } from './sorting';
 
-// The head of a column, which sorts the table by it (up, or down first:
-// e.g. the latest first; a click again: the other way), and says by what
-// (e.g. 'the area of the beam')
+// The head of a column that sorts the table when it is clicked. Another click turns the order
+// around. With `downFirst` the first click puts the highest value at the top, e.g. for times. `by`
+// says in the tooltip what the column sorts by, e.g. 'the area of the beam'.
 export function SortHead({
   column,
   sort,
@@ -19,7 +19,7 @@ export function SortHead({
   onSort: (sort: Sort) => void;
   by: string;
   downFirst?: boolean;
-  // Its values are numbers, at the right of their cells
+  // Whether the values are numbers, which stand at the right of their cells
   numeric?: boolean;
   children: ReactNode;
 }) {

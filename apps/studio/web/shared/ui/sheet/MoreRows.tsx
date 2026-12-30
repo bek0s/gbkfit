@@ -4,10 +4,9 @@ import { useSeverityWithin } from '../state/ProblemsProvider';
 import { FoldScope } from './fold';
 import styles from './MoreRows.module.css';
 
-// Rows of a sheet seldom set, under a line that shows and hides them: its
-// title, and what of them is set in a few words. The line is marked by the
-// worst of the problems of its rows while they are hidden, and they are
-// shown as the counter of the problems leads to one (see fold).
+// Rows that are seldom needed, under a line that shows or hides them. The line has a title and a
+// summary of the rows that are set. While the rows are hidden, the line shows the worst of their
+// problems. They are shown when the user follows a problem to one of them (see fold).
 export function MoreRows({
   id,
   title,
@@ -47,5 +46,5 @@ export function MoreRows({
   );
 }
 
-// How many options are set, as the summary of the rows that set them
+// The summary of rows by the number of options that are set
 export const countText = (count: number): string => (count > 0 ? `${count} set` : 'by default');

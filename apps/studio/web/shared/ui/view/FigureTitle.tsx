@@ -1,4 +1,4 @@
-// The title over a figure, from where the figure begins
+// The title over a figure
 import type { ReactNode } from 'react';
 import styles from './FigureTitle.module.css';
 
@@ -10,12 +10,12 @@ export function FigureTitle({
   children,
 }: {
   title: ReactNode;
-  // What is said of the figure beside its title
+  // A remark beside the title
   about?: ReactNode;
-  // The tools at its right end
+  // The tools at the right end
   end?: ReactNode;
-  // Whether what has no room beside the title is left out, as over a picture
-  // among others
+  // Whether text that does not fit beside the title is cut off, e.g. over one of several pictures
+  // side by side
   isNarrow?: boolean;
   children?: ReactNode;
 }) {
@@ -29,8 +29,8 @@ export function FigureTitle({
   );
 }
 
-// What is said of a figure beside its title, in a colour if something is
-// wrong with it (more: all of it, on hover)
+// A remark beside the title of a figure, with a colour if something is wrong. `more` is the full
+// text, shown as a tooltip.
 export function Remark({
   tone,
   more,
@@ -47,15 +47,15 @@ export function Remark({
   );
 }
 
-// What a picture says if it does not show its subject as that is now, e.g. of a lens with an
-// error, beside the last drawing of it
+// A remark on a picture that does not show the present state of its subject, e.g. the last drawing
+// of a lens that now has an error
 export interface PictureNote {
   text: string;
-  // Whether something is wrong, not e.g. that the next drawing is on its way
+  // Whether there is an error. It is false, for example, if the next drawing is only on its way.
   isBad: boolean;
 }
 
-// The remark on a figure that stays as it was before an error
+// The remark on a figure that still shows the state before an error
 export function BeforeError({ why }: { why: string }) {
   return (
     <Remark tone="bad" more={why}>

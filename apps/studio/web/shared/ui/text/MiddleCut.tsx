@@ -2,12 +2,10 @@ import clsx from 'clsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import styles from './MiddleCut.module.css';
 
-// Text cut in its middle, with '…', to the width its place gives it, e.g.
-// the name of a file, whose end tells it from others alike
-// ('NGC2347.V…cube.fits'). It is never wrapped: as wide as all of it,
-// at most (e.g. a tag), or as wide as its place (e.g. the rest of a row);
-// cut again as that width changes. Its title is all of it once it is cut,
-// unless one is given (e.g. the path of a file, always).
+// A text on one line that is cut in its middle with '…', e.g. 'NGC2347.V…cube.fits'. The ends stay,
+// because the end of a file name often makes the difference. The text takes at most the width of
+// its place and is cut again when that width changes. A cut text has the full text as its tooltip,
+// unless there is a `title`, e.g. the path of the file.
 export function MiddleCut({
   text,
   title,
@@ -24,7 +22,7 @@ export function MiddleCut({
     const fit = () =>
       setShown(middleCut(text, contentWidth(element), getComputedStyle(element).font));
     fit();
-    // Again once the fonts are in: those of the page may come after it
+    // Fit the text again when the fonts have been loaded, as they can arrive later
     let live = true;
     document.fonts.ready.then(() => live && fit());
     const observer = new ResizeObserver(fit);
@@ -40,17 +38,16 @@ export function MiddleCut({
       className={clsx(styles.place, className)}
       title={title ?? (shown === text ? undefined : text)}
     >
-      {/* All of it, of no height: it makes the place as wide as all of it,
-          at most, and is what is read aloud */}
+      {/* The full text, with no height. It gives the element its largest width, and screen readers
+          read it. */}
       <span className={styles.whole}>{text}</span>
       <span aria-hidden>{shown}</span>
     </span>
   );
 }
 
-// The width of the content of an element (px), not rounded down, as
-// clientWidth is: a text as wide as its place is not cut (e.g. a part of
-// a line as wide as all of it)
+// The width of the content of an element (px). clientWidth cannot be used, because it is rounded
+// down, and a text that just fits would be cut.
 function contentWidth(element: HTMLElement): number {
   const style = getComputedStyle(element);
   const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
@@ -60,14 +57,13 @@ function contentWidth(element: HTMLElement): number {
   );
 }
 
-// The most of a text, its start and its end with '…' between them, that
-// is at most a width (px) in a font (as CSS gives it)
+// The longest version of a text that fits a width (px), with '…' in the middle. `font` is a CSS
+// font.
 function middleCut(text: string, width: number, font: string): string {
-  // Within half a pixel: the widths of the page and of the canvas differ by
-  // less
+  // The browser and the canvas measure a text with less than half a pixel of difference
   const room = width + 0.5;
   if (widthOf(text, font) <= room) return text;
-  // The most characters kept that fit; '…' alone, if none
+  // The largest number of characters that fits, which can be 0
   let [fit, over] = [0, text.length];
   while (over - fit > 1) {
     const count = Math.floor((fit + over) / 2);
@@ -77,8 +73,8 @@ function middleCut(text: string, width: number, font: string): string {
   return keptOf(text, fit);
 }
 
-// A count of characters of a text: half of its start, half of its end, one
-// more of the end if odd
+// A text shortened to a number of characters. The first half is taken from the start and the rest
+// from the end.
 function keptOf(text: string, count: number): string {
   const start = Math.floor(count / 2);
   return `${text.slice(0, start)}…${text.slice(text.length - (count - start))}`;

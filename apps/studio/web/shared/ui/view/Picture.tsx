@@ -1,12 +1,11 @@
-// The picture of a screen beside its sheet. Over it are its bars, the same
-// on every screen: what can be seen, a tab each (see ViewTabs), and under
-// them the tools (see ToolBar).
+// The picture of a screen, beside its sheet. On every screen it has the same bars at the top: the
+// tabs of its views (see ViewTabs), and under them the tools (see ToolBar).
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import styles from './Picture.module.css';
 
-// stale: what it draws is of before an error, and is dimmed. If only a part
-// of it is, data-stale is on the element of that part.
+// The whole picture. `stale` dims the drawing if it shows the state before an error. If only a part
+// of the picture is out of date, that part has the attribute data-stale instead.
 export function Picture({
   label,
   className,
@@ -29,7 +28,7 @@ export function Picture({
   );
 }
 
-// What is under the bars: the figures, one under the other
+// The figures under the bars, one under the other
 export function PictureBody({
   className,
   stale,

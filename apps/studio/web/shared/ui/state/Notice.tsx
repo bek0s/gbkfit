@@ -1,4 +1,4 @@
-// A line under the bar that says what is wrong, or a warning.
+// A line under the bar at the top with an error or a warning.
 import type { ReactNode } from 'react';
 import type { Severity } from '@/shared/lib/problems';
 import styles from './Notice.module.css';

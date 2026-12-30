@@ -9,8 +9,8 @@ const CLASSES = {
   label: styles.label,
 };
 
-// One of a few choices, all seen, side by side: small, in a line of text. A
-// choice that is disabled can say why as it is hovered.
+// A choice among a few options that are all visible, side by side. The small size fits into a line
+// of text. A disabled option can say in its tooltip why it is disabled.
 export function Segments<T extends string>({
   label,
   value,
@@ -23,7 +23,7 @@ export function Segments<T extends string>({
   value: T | null;
   options: readonly (SelectOption<T> & { title?: string })[];
   onChange: (value: T) => void;
-  // What a click on the one chosen does, e.g. lays a preset out anew
+  // Called when the user clicks the option that is already chosen
   onRepeat?: (value: T) => void;
   size?: 'control' | 'small';
 }) {

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 
-// Acts on the wheel over an element, which then does not scroll the page
-// (undefined: it does). React's own listener cannot stop the scrolling.
+// Call a function when the wheel turns over an element. The page then does not scroll. Without a
+// function it scrolls as usual. A listener of React cannot stop the scrolling.
 export function useWheel(
   element: RefObject<Element | null>,
   onWheel: ((event: WheelEvent) => void) | undefined,

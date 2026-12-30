@@ -2,15 +2,15 @@ import clsx from 'clsx';
 import { useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react';
 import styles from './OpenRow.module.css';
 
-// How the keyboard reaches a row (see useRowFocus)
+// The properties that let the keyboard reach a row (see useRowFocus)
 export interface RowFocus {
   tabIndex: number;
   onFocus: (event: FocusEvent<HTMLTableRowElement>) => void;
 }
 
-// The rows of a table as the keyboard reaches them: one stop of Tab, the
-// row it was last at (else the first), and the arrows from row to row. Of
-// the key of each row, what makes it that stop.
+// Lets the keyboard move through the rows of a table. The Tab key stops only at one row, the one
+// that had the focus last or else the first. The arrow keys go from row to row. The result gives
+// the properties of a row by its key.
 export function useRowFocus(keys: readonly string[]): (key: string) => RowFocus {
   const [at, setAt] = useState<string | null>(null);
   const current = at !== null && keys.includes(at) ? at : keys[0];
@@ -22,10 +22,9 @@ export function useRowFocus(keys: readonly string[]): (key: string) => RowFocus 
   });
 }
 
-// A row that opens what it is of, by a click or by Enter (null: not now,
-// e.g. as it is renamed). The arrows go to the row above or below, from it
-// or from what it holds; but keys typed in a field of it, e.g. a name, and
-// those of what it opens over the page, e.g. a menu, are theirs.
+// A row of a table that opens something on a click or with Enter. `onOpen` is null while the row
+// cannot be opened, e.g. while it is renamed. The arrow keys go to the row above or below. Keys in
+// a field of the row, or in a menu that the row has opened, do not count.
 export function OpenRow({
   focus,
   onOpen,

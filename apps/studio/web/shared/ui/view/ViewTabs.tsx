@@ -7,20 +7,20 @@ import tabs from './Tabs.module.css';
 import { Tabs, TabText } from './Tabs';
 import styles from './ViewTabs.module.css';
 
-// The bar of the tabs, over a picture or a screen
+// The bar for the tabs, over a picture or a screen
 export function ViewBar({ children }: { children: ReactNode }) {
   return <div className={styles.bar}>{children}</div>;
 }
 
-// A text of a picture (e.g. the header of its file), shown in its place by
-// a tab of its own, after those of its views
+// A text that belongs to a picture, e.g. the header of its file. It has a tab after those of the
+// views, and is shown in place of the picture.
 export interface PictureText {
   key: string;
   title: string;
   content: ReactNode;
 }
 
-// A view of a picture: its tab, and what it is
+// A view of a picture, and its tab
 export interface ViewItem<T extends string> {
   value: T;
   label: string;
@@ -29,9 +29,9 @@ export interface ViewItem<T extends string> {
   disabled?: boolean;
 }
 
-// The tabs of a picture: its views, those seldom seen (and, in a narrow
-// picture, the last of the others, as many as do not fit) under More, and
-// its texts, e.g. the header of a file, one of all of them shown
+// The tabs of a picture: its views, and then its texts, e.g. the header of a file. Views that are
+// seldom needed are in a menu "More". In a narrow picture the last tabs that do not fit are in that
+// menu too.
 export function ViewTabs<T extends string>({
   label,
   items,
@@ -48,12 +48,12 @@ export function ViewTabs<T extends string>({
   onChange: (value: T) => void;
   more?: ViewItem<T>[];
   texts?: PictureText[];
-  // The text shown, by its key; null: a view
+  // The key of the shown text; null if a view is shown
   text?: string | null;
   onText?: (key: string) => void;
 }) {
   const { ref: bar, width } = useElementSize();
-  // Every tab and the menu, drawn unseen, for their widths
+  // All tabs and the menu, drawn invisibly to measure their widths
   const all = useRef<HTMLDivElement>(null);
   const [fitting, setFitting] = useState(items.length);
   const names = [...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)];
@@ -113,8 +113,8 @@ export function ViewTabs<T extends string>({
   );
 }
 
-// The views seldom seen, a menu at the end of the tabs: named by the one
-// shown, if it is one of them
+// The menu "More" at the end of the tabs. If one of its views is shown, the menu has the name of
+// that view.
 function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
   const shown = entries.find((entry) => 'current' in entry && entry.current);
   return (

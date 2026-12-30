@@ -1,16 +1,15 @@
-// A part of the page that can fail by itself: if it cannot be drawn (a
-// mistake of the Studio), what is said of the failure is shown in its
-// place, and the rest of the page stays as it is, with its edits.
+// A part of the page that can fail alone. If a mistake in the code of the Studio stops the part
+// from being drawn, a message takes its place. The rest of the page stays as it is, with its edits.
 import { Component, type ReactNode } from 'react';
 
 interface Props {
-  // What is shown in the place of the part, by the message of its error
+  // The content to show after a failure, from the message of the error
   failed: (message: string) => ReactNode;
   children: ReactNode;
 }
 
 interface State {
-  // The message of the error (null: none)
+  // The message of the error; null if there is none
   message: string | null;
 }
 

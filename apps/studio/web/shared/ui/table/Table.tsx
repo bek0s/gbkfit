@@ -1,6 +1,5 @@
-// A table of what is alike, e.g. the datasets of a project. Its cells are
-// never wrapped: a long text is cut (see Cut), and a table too wide for its
-// place scrolls.
+// A table of things of one kind, e.g. of the datasets of a project. The text in a cell stays on one
+// line, and a long text is cut (see Cut). A table that is too wide for its place scrolls.
 import clsx from 'clsx';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './Table.module.css';
@@ -9,10 +8,9 @@ export const Table = ({ className, children }: { className?: string; children: R
   <table className={clsx(styles.table, className)}>{children}</table>
 );
 
-// A table in a place of its own. As it scrolls, the heads of its columns
-// stay at the top, its first column (what each row is) at the left and its
-// last (what is done with a row) at the right: a line, or a shade, says
-// that there is more under them.
+// A table that scrolls by itself. The heads of the columns stay at the top, the first column at the
+// left and the last column, with the actions, at the right. A line or a shadow shows that there is
+// more to scroll to.
 export function ScrolledTable({ children }: { children: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState({ before: false, after: false });
@@ -44,14 +42,14 @@ export function ScrolledTable({ children }: { children: ReactNode }) {
   );
 }
 
-// A cell of a number, at its right
+// A cell with a number, which stands at the right
 export const NumberCell = ({ title, children }: { title?: string; children: ReactNode }) => (
   <td data-numeric title={title}>
     {children}
   </td>
 );
 
-// The heading of a table, if what is over it does not say what it lists
+// The heading of a table, for a place where nothing else says what the table lists
 export function TableHeading({
   title,
   count,

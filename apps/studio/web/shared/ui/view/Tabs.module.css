@@ -1,5 +1,5 @@
 @layer parts {
-  /* --tab-gap: between two tabs, set by the bar they are in */
+  /* The bar around the tabs sets the gap between them with --tab-gap */
   .tabs {
     display: flex;
     gap: var(--tab-gap, 22px);

@@ -1,16 +1,14 @@
-// The order of a table: by the values of one column, up (smallest first)
-// or down
+// The order of a table: the column that it is sorted by, and whether the highest value comes first
 export interface Sort {
   column: string;
   down: boolean;
 }
 
-// The value of a row at a column that it sorts by (null: none, or not
-// known yet)
+// The value that a row is sorted by; null if there is none or it is not known yet
 export type SortValue = string | number | null;
 
-// The keys of rows in the order of their values at the column sorted by;
-// those of no value last, either way, and ties by key
+// The keys of the rows, sorted by the values of one column. Rows without a value always come last.
+// Rows with equal values are sorted by their key.
 export function sortedKeys(
   keys: readonly string[],
   values: Readonly<Record<string, Readonly<Record<string, SortValue>>>>,

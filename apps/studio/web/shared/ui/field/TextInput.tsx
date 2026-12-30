@@ -4,8 +4,8 @@ import { flushSync } from 'react-dom';
 import { InputBox } from './Box';
 import styles from './TextInput.module.css';
 
-// A text of a row, set as it is left or entered; Escape leaves it as it was.
-// Narrow, it is for a word beside a value, e.g. its unit.
+// A field for a text in a row. The text is set when the user presses Enter or leaves the field, and
+// Escape keeps the old text. The narrow field is for a word beside a value, e.g. a unit.
 export function TextInput({
   value,
   label,

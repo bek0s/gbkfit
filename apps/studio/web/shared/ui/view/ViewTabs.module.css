@@ -26,7 +26,7 @@
     align-items: center;
     gap: var(--tab-gap);
   }
-  /* The texts, after the views */
+  /* The tabs of the texts, after those of the views */
   .views > [role='tablist']:not(:first-child) {
     margin-left: var(--part-gap);
   }

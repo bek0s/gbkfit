@@ -1,8 +1,7 @@
 @layer parts {
-  /* The place of a button of a bar can say its size (--button-size, and that
-     of its icon, --button-icon), its colour (--button-color), its ground
-     under the pointer (--button-hover), and how faint it is while it cannot
-     be used (--button-off). */
+  /* The bar around the button can set the size of the button (--button-size) and of its icon
+     (--button-icon), its colour (--button-color), its background under the pointer
+     (--button-hover), and its opacity while it is disabled (--button-off). */
   .button {
     flex: none;
     display: inline-grid;
@@ -13,7 +12,7 @@
     background: none;
   }
 
-  /* of a bar of tools */
+  /* In a bar of tools */
   .button[data-size='tool'] {
     --icon-size: var(--button-icon, 17px);
     --sign-size: var(--button-icon, 16px);
@@ -34,7 +33,7 @@
     }
   }
 
-  /* of a row, on whose ground it has to be seen */
+  /* In a row, where the button must be seen on the background of the row */
   .button[data-size='row'] {
     width: 24px;
     height: 24px;
@@ -55,7 +54,7 @@
     }
   }
 
-  /* beside a text */
+  /* Beside a text */
   .button[data-size='small'] {
     --icon-size: 15px;
     width: 22px;

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { isShortcut } from './keys';
 
-// A box that is typed in
+// A box in which the user can type
 const BOX = 'input:not([type="checkbox"], [type="radio"], [type="range"])';
 
-// A list of rows, each marked with data-name, that the keys walk while it
-// has the focus: Up and Down move to another row, a digit starts typing in
-// the first box of the row, and any other key is the caller's, given the
-// row and what starts typing in it. Enter and Escape in a box give the keys back to the list, and a click
-// on a row makes it the current one.
+// A list of rows that is used with the keyboard. Each row has its name in the attribute data-name.
+// While the list has the focus, Up and Down move to another row, and a digit starts typing in the
+// first box of the current row. All other keys go to `onKey`, with the name of the row and a
+// function that starts typing in it. Enter and Escape in a box give the focus back to the list. A
+// click on a row makes it the current row.
 export function useRowList(
   names: readonly string[],
   onKey: (event: KeyboardEvent, name: string, typeIn: () => void) => void,
@@ -47,7 +47,8 @@ export function useRowList(
     const target = event.target as HTMLElement;
     const row = target.closest<HTMLElement>('[data-name]');
     if (row) setSelected(row.dataset.name!);
-    // What a row opens elsewhere on the page, e.g. a menu, is not in the list
+    // The row can open something elsewhere on the page, e.g. a menu. A click there is not a click
+    // in the list.
     if (list.current?.contains(target) && !target.closest('input, button, textarea')) focus();
   };
 

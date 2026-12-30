@@ -2,7 +2,7 @@ import { CloseButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import styles from './Chip.module.css';
 
-// What names one of a few things in a row, with a button that takes it away
+// The name of one of several things in a line, with a button that removes the thing
 export function Chip({
   title,
   removeLabel,

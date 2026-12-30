@@ -2,10 +2,10 @@ import { clsx } from 'clsx';
 import type { ComponentPropsWithRef } from 'react';
 import styles from './IconButton.module.css';
 
-// A button of an icon or a sign, its children: of a bar of tools, of a row
-// of a sheet, or a small one beside a text. Its label is its name for
-// readers of screens, and its tooltip, unless that says more. It is pressed
-// while what it turns on is on, and bad if what it does failed.
+// A button with an icon or a sign, given as its children. The size says where the button is: in a
+// bar of tools, in a row of a sheet, or beside a text. The label is the name for screen readers,
+// and also the tooltip unless there is a longer title. `pressed` says whether the thing that the
+// button switches is on, and `bad` whether its action has failed.
 export function IconButton({
   label,
   title = label,
@@ -22,7 +22,7 @@ export function IconButton({
 } & Omit<ComponentPropsWithRef<'button'>, 'aria-label' | 'aria-pressed' | 'type'>) {
   return (
     <button
-      // The menu that opens from it names it by itself
+      // A menu that opens from the button gives it a name of its own
       aria-label={label}
       {...rest}
       type="button"

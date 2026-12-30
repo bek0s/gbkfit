@@ -3,10 +3,10 @@ import { InputBox, TextLines } from './Box';
 import { savedText } from './saved';
 import { useTyped } from './useTyped';
 
-// A list of numbers, typed (see useTyped), e.g. '2 × 2 × 1'; or, settled, set only as it
-// is left (of one whose every change costs, e.g. the radii of the rings, which resample
-// the values of each). `none` is what no numbers read as. What of it is no number shows as
-// it is saved, marked.
+// A field for a list of numbers, e.g. '2 × 2 × 1' (see useTyped). With `settled` the value changes
+// only when the user leaves the field. That is for a list whose every change costs much, e.g. the
+// radii of the rings, which also change the values at each ring. `none` is the text for an empty
+// list. An item that is not a number is shown as it is saved, and marked.
 export function ListInput({
   value,
   label,
@@ -21,14 +21,14 @@ export function ListInput({
   label: string;
   none?: string;
   valid: (value: number) => boolean;
-  // The fewest numbers that it can have; 0: it can be cleared
+  // The fewest numbers that the list must have; 0 if the field can be left empty
   least?: number;
   settled?: boolean;
-  // Those of its box
+  // The number of lines of the box
   lines?: number;
   onChange: (value: unknown) => void;
 }) {
-  // One alone, or several; none given, none
+  // The option can hold a single number, several numbers, or nothing
   const items: unknown[] = [value ?? []].flat();
   const isUnread = items.some((item) => typeof item !== 'number');
   const { text, isTyping, isWrong, why, props } = useTyped<HTMLInputElement & HTMLTextAreaElement>({

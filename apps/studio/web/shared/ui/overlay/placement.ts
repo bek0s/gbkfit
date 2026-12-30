@@ -1,13 +1,13 @@
 import type { PopoverProps } from '@mantine/core';
 
-// The widest a menu is, unless it is given a width, and its room to the edge
-// of the window (px)
+// The largest width of a menu that sets no width itself, and its distance from the edge of the
+// window (px)
 const WIDEST = 420;
 const MARGIN = 12;
 
-// A menu on the side of its button with the more room, and as tall as that
-// room lets it be, or at most `tallest` px. It is as wide as its items, one
-// a line, but at least as wide as its button, and within the window.
+// The placement of a menu. It opens on the side of its button with more space, and is as high as
+// the space allows, but at most `tallest` px. It is as wide as its longest item, at least as wide
+// as its button, and stays within the window.
 export function fittedTo(tallest: number): PopoverProps['middlewares'] {
   return {
     flip: true,

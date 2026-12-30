@@ -1,9 +1,8 @@
 import { useRef, type ReactNode } from 'react';
 import styles from './Tabs.module.css';
 
-// What a side of the screen shows, one of a few, as tabs in a line, the
-// one shown underlined (none, if it is of other tabs); the arrow keys move
-// along them
+// A row of tabs. The shown tab is underlined. No tab is underlined if `value` is null, e.g. because
+// a tab of another row is shown. The arrow keys move along the tabs.
 export function Tabs<T extends string>({
   items,
   value,
@@ -61,8 +60,8 @@ export function Tabs<T extends string>({
   );
 }
 
-// The text of a tab, as wide as it is bold, so that no tab moves as another
-// is chosen
+// The text of a tab. It always takes the width that it has in bold, so that the other tabs do not
+// move when the choice changes.
 export const TabText = ({ text }: { text: string }) => (
   <span className={styles.text} data-text={text}>
     {text}

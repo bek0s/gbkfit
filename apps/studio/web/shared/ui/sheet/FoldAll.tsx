@@ -1,8 +1,8 @@
 import { IconButton } from '../button/IconButton';
 import { FoldAllSign, UnfoldAllSign } from '../icons/signs';
 
-// What unfolds every part of a section (what: their kind, e.g. 'piece'), or,
-// once they all are, folds them; none of a section of no parts
+// The button that unfolds all parts of a section, or folds them if all are unfolded. `what` names
+// the parts, e.g. 'component'. There is no button for a section without parts.
 export function FoldAll({
   what,
   canUnfold,

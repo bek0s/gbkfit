@@ -1,17 +1,19 @@
 import { useState } from 'react';
 
-// The number and the unit of the text of a quantity (e.g. '2.5 Angstrom');
-// a text that does not start with a number is all unit
+// Split the text of a quantity, e.g. '2.5 Angstrom', into its number and its unit. If the text does
+// not start with a number, all of it is the unit.
 export function splitQuantity(text: string): [string, string] {
   const match = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(.*)$/.exec(text);
   return match ? [match[1], match[2].trim()] : ['', text.trim()];
 }
 
-// The number and the unit of a quantity of a text (none: undefined), and
-// what sets each. Of a text without a number, the text is in its place, for
-// its box to show as it is. The unit picked while there is no number is that of the
-// number typed next; before any is picked, the first of those preferred
-// that it takes, else the first that it takes.
+// The number and the unit of a quantity that is saved as a text, and the functions that change
+// them. If the text has no number, the whole text is given as the number, so that the box can show
+// it as it is saved.
+//
+// The user can pick a unit before there is a number. The unit is then used for the next number.
+// Before the user picks one, the unit is the first of the `preferred` units that the quantity can
+// take, or else the first unit in `kinds`.
 export function useQuantity(
   text: string | undefined,
   kinds: Record<string, string[]>,

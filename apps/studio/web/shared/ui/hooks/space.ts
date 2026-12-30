@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-// Whether Space is held, but not as it is typed in a field: a drag then pans,
-// as in the editors of images
+// Whether the Space key is held down outside of a field. A drag then moves the picture, as in image
+// editors.
 const space = { isHeld: false, isFollowed: false };
 
 export const isSpaceHeld = (): boolean => space.isHeld;
@@ -24,7 +24,7 @@ function follow() {
   });
 }
 
-// Follow it, once for the whole page
+// Follow the Space key. The page has one listener for it, however many components call this.
 export function useSpace() {
   useEffect(follow, []);
 }

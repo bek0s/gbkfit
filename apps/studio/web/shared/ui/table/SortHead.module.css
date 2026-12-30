@@ -1,6 +1,5 @@
 @layer parts {
-  /* The sign of its order is in the gap after it, so that no head moves as
-     the table is sorted */
+  /* The arrow is in the gap after the text, so that no column head moves when the order changes */
   .sort {
     position: relative;
     padding: 0;

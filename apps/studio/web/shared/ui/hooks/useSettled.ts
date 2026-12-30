@@ -1,9 +1,9 @@
 import { useDebouncedValue } from '@mantine/hooks';
 
 /**
- * A value as it settles: once it has stood a while (ms), so that what the server works out of
- * it is not asked for at each step of an edit. The first that comes, of none (undefined or
- * null), is taken at once.
+ * A value that follows another value only after that value has stayed the same for a while (ms).
+ * With it the server is not asked at every step of an edit. The first value after undefined or null
+ * is taken at once.
  */
 export function useSettled<T>(value: T, wait: number): T {
   const [settled] = useDebouncedValue(value, wait);

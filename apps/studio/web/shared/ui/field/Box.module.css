@@ -1,6 +1,6 @@
 @layer parts {
-  /* What holds a value of a row: a number, at the right of its box, a text,
-     or a choice (data-box) */
+  /* The box of a value in a row. data-box says whether the value is a number, which stands at the
+     right of the box, a text, or a choice. */
   .box {
     width: 100%;
     height: 25px;
@@ -47,8 +47,7 @@
     border-color: var(--muted);
   }
 
-  /* What is typed in the box of a number and is longer than it: the box
-     grows over what is at its left */
+  /* While the user types a number that is longer than the box, the box grows to the left */
   [data-part='control'] > .box[data-long]:focus {
     position: relative;
     z-index: 2;

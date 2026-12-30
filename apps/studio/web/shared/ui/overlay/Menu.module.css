@@ -5,8 +5,8 @@
     padding: 5px;
     font: var(--text-body);
   }
-  /* A menu with a submenu does not scroll: it would clip the submenu, which
-     is drawn within it. */
+  /* A menu with a submenu must not scroll. The submenu is drawn inside the menu and would be cut
+     off. */
   .menu[data-scrolls] {
     max-height: min(420px, 70vh);
     overflow-y: auto;

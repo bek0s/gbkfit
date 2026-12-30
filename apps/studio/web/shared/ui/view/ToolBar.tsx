@@ -1,6 +1,6 @@
-// The tools of a picture, in a bar over it, in one order: those of every
-// view, those of the view shown, and at the right end the field of the maps
-// and what is done with the picture
+// The tools of a picture, in a bar over it. The order is the same everywhere: the tools for every
+// view, the tools for the shown view, and at the right end the field of the maps and the actions on
+// the picture.
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { Button } from '../button/Button';
@@ -20,25 +20,25 @@ export function ToolBar({ children, end }: { children?: ReactNode; end?: ReactNo
   );
 }
 
-// Tools that belong together, close to each other
+// Tools that belong together and stand close to each other
 export const ToolGroup = ({ children }: { children: ReactNode }) => (
   <span className={styles.group}>{children}</span>
 );
 
-// Words among the tools
+// Words between the tools
 export const ToolText = ({ className, children }: { className?: string; children: ReactNode }) => (
   <span className={clsx(styles.text, className)}>{children}</span>
 );
 
-// A value among the tools: its words, and the box they name
+// A value among the tools, with its label
 export const ToolValue = ({ title, children }: { title?: string; children: ReactNode }) => (
   <label className={styles.text} title={title}>
     {children}
   </label>
 );
 
-// A menu of the tools: what it is of, or what is chosen in it, in a button.
-// It drops from the right of one at the end of the tools.
+// A menu among the tools. The button shows `text`, e.g. the current choice. At the right end of the
+// bar the menu needs side="end".
 export function ToolMenu({
   label,
   text,
@@ -68,8 +68,8 @@ export function ToolMenu({
   );
 }
 
-// One of many in a row (e.g. a channel), with what steps to the one before
-// and the one after
+// The current item of a long series, e.g. a channel, with buttons that step to the previous and the
+// next item
 export function Stepper({
   text,
   before,
@@ -96,10 +96,9 @@ export function Stepper({
   );
 }
 
-// The field that the maps show: how wide it is, what makes it wider and
-// narrower, and what shows all of it (each off if it does nothing). In a
-// narrow picture only the last stays (inNarrow: or all of them, without
-// their word).
+// The width of the field that the maps show, with buttons to make it wider or narrower and to show
+// the whole field. A button without a function is disabled. In a narrow picture only the last
+// button stays. With inNarrow="steps" all buttons stay, but not the word "Field".
 export function FieldTool({
   text,
   whole = 'Show all of the field',

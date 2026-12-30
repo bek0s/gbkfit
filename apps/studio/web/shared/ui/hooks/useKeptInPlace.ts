@@ -1,13 +1,13 @@
 import { useCallback, useRef } from 'react';
 
-// Longer than what folds takes to be laid out again (ms)
+// Longer than the page needs to lay out a fold again (ms)
 const SETTLED = 400;
 
-// Keeps a line that folds or unfolds something where it is in the pane that it
-// scrolls in, under the pointer: else what folds above it moves it up, and a pane
-// that gets shorter scrolls back. For a moment the pane follows the line, with
-// room under all that it shows if it needs it, in the element of `room`, which
-// goes as the pane is scrolled back up.
+// Keeps the head of a fold under the pointer while something folds or unfolds. Without this, the
+// head moves up when something above it folds, and a pane that gets shorter scrolls back. For a
+// moment the pane is scrolled so that the head stays in its place. If the pane is too short for
+// that, the element `room` adds the missing height at its end. The added height goes away when the
+// user scrolls back up.
 export function useKeptInPlace() {
   const room = useRef<HTMLDivElement>(null);
   const shrinking = useRef<(() => void) | null>(null);
@@ -17,7 +17,7 @@ export function useKeptInPlace() {
     if (!pane || !spacer) return;
     const top = line.getBoundingClientRect().top;
     const end = performance.now() + SETTLED;
-    // The room that the pane needs to be scrolled so far: none at its top
+    // The height that must be added for the pane to be scrolled this far
     const roomFor = (scroll: number) =>
       scroll > 0
         ? Math.max(0, scroll + pane.clientHeight - (pane.scrollHeight - spacer.offsetHeight))
@@ -29,12 +29,11 @@ export function useKeptInPlace() {
       if (performance.now() < end) requestAnimationFrame(follow);
       else pane.style.overflowAnchor = '';
     };
-    // The browser's own anchoring of the scroll would fight it
+    // The browser also tries to keep the scroll position, which would work against this
     pane.style.overflowAnchor = 'none';
-    // Room at once for all that could fold, before it is laid out again: else the
-    // pane, shorter than its scroll, is scrolled back for a frame, and what is
-    // under the pointer flashes. The first follow, before the frame is painted,
-    // leaves only the room needed.
+    // First add enough height for everything that could fold, before the page is laid out again.
+    // Otherwise the pane is too short for one frame and scrolls back, and the page flashes. The
+    // first call of `follow`, before that frame is painted, reduces the height to what is needed.
     spacer.style.height = `${spacer.offsetHeight + pane.scrollHeight}px`;
     requestAnimationFrame(follow);
     if (shrinking.current) pane.removeEventListener('scroll', shrinking.current);
@@ -50,7 +49,7 @@ export function useKeptInPlace() {
   return { room, keep };
 }
 
-// The nearest ancestor of an element that scrolls
+// The nearest ancestor of an element that can scroll
 function scrollParent(element: HTMLElement): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
     const { overflowY } = getComputedStyle(at);

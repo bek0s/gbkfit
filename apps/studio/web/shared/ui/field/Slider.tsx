@@ -3,19 +3,18 @@ import { handleProps } from '../hooks/drag';
 import { isShortcut } from '../hooks/keys';
 import styles from './Slider.module.css';
 
-// The width of its knob, whose centre goes from half of it to half of it
-// before the end (px)
+// The width of the knob (px). The middle of the knob stays half a knob away from both ends of the
+// slider.
 const KNOB = 12;
 
-// The place along a slider of a fraction of it, that of the centre of its
-// knob
+// The CSS position for a place on the slider, given as a fraction. The middle of the knob is there.
 export function trackPlace(at: number): string {
   return `calc(${KNOB / 2}px + ${at} * (100% - ${KNOB}px))`;
 }
 
-// What makes a slider, or an element on it, drag along it: the fraction of
-// the slider under the pointer. A press on the slider itself moves its knob
-// there.
+// The handlers that let the user drag along a slider. They work on the slider itself and on
+// elements within it, and give the place under the pointer as a fraction. A press on the slider
+// itself moves the knob there.
 export function dragsAlong(onAt: (at: number) => void) {
   const move = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.closest('[role="slider"]')!.getBoundingClientRect();
@@ -27,7 +26,7 @@ export function dragsAlong(onAt: (at: number) => void) {
   );
 }
 
-// How many steps each key moves the knob; Home and End, to the ends of the track
+// The steps that each key moves the knob. Home and End move it to the ends of the track.
 const KEYS: Record<string, number> = {
   ArrowRight: 1,
   ArrowUp: 1,
@@ -39,8 +38,8 @@ const KEYS: Record<string, number> = {
   End: Infinity,
 };
 
-// A value on a track, its knob at a fraction of it: a drag, a click or a key
-// moves it. What else is on the track, under the knob, is its children.
+// A slider whose knob is at a fraction `at` of the track. A drag, a click or a key moves the knob.
+// The children are drawn on the track, under the knob.
 export function Slider({
   at,
   label,
@@ -53,10 +52,10 @@ export function Slider({
 }: {
   at: number;
   label: string;
-  // The value at the knob, for a screen reader (undefined: none yet)
+  // The value at the knob, for screen readers; undefined if there is none yet
   value: number | undefined;
   range: [number, number];
-  // How far an arrow key moves the knob, a fraction too
+  // The fraction of the track that an arrow key moves the knob
   step: number;
   isTabStop?: boolean;
   onAt: (at: number) => void;

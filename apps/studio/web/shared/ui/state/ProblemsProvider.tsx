@@ -1,17 +1,20 @@
-// The problems of a screen: those the library finds in what the user gave,
-// and what the screen still needs. A screen puts them in a
-// ProblemsProvider; each field that can fix some registers its path (see
-// ProblemField), and each problem has one home: the deepest field whose
-// path starts its path, or that catches a prefix of it (e.g. the files of
-// a dataset catch an unreadable file). A home is marked by a rule at its
-// side in the colour of its worst problem, and says its problems in a
-// tooltip: fields keep their height, so nothing moves as problems come
-// and go. The counter in the head of the screen (see ProblemCounter) lists
-// them, each with the name of its field, and leading to it: the field is
-// shown (the tab and the folds around it opened, brought into view,
-// marked, its tooltip open, focused) until the next click or key. A fold
-// (see fold) can say the worst of the problems inside it, e.g. on the head
-// of a folded section.
+// The problems of a screen: the ones that the library finds, and what the screen still needs from
+// the user.
+//
+// A screen gives its problems to a ProblemsProvider. Each field registers the path whose problems
+// it can fix (see ProblemField). A problem is shown at one field only, which is called its home:
+// the field whose path matches the longest beginning of the problem's path. A field can also catch
+// the problems of another path. The files of a dataset, for example, catch the problem of an
+// unreadable file.
+//
+// The home shows a line at its side in the colour of the worst problem, and the messages in a
+// tooltip. So nothing on the page moves when problems come and go. ProblemCounter, in the head of
+// the screen, lists all problems. A click in this list leads to the home of a problem: the tab and
+// the folds around the field are opened, and the field is scrolled into view, marked and focused,
+// with its tooltip open, until the next click or key.
+//
+// A fold can show the worst of the problems inside it, e.g. on the head of a folded section (see
+// fold).
 import {
   createContext,
   useCallback,
@@ -34,8 +37,7 @@ import {
 } from '@/shared/lib/problems';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
-// A field that fixes problems: its place, its element (to bring into view)
-// and the innermost fold around it
+// A field that shows problems: its place, its element and the innermost fold around it
 interface Home extends ProblemPlace {
   element: HTMLElement | null;
   fold: Fold | null;
@@ -43,18 +45,18 @@ interface Home extends ProblemPlace {
 
 interface Registry {
   problems: readonly Problem[];
-  // The home of each problem (the key of its path; null: no field)
+  // The key of the home of each problem; null if no field is its home
   homes: Map<Problem, string | null>;
   register: (key: string, home: Home) => () => void;
   lookup: (key: string) => Home | undefined;
-  // Where a problem is, as people read it (see placeText)
+  // The place of a problem in the words of the screen (see placeText)
   placeOf: (problem: Problem) => string;
-  // Shows the field of a problem, once what holds it is opened (see
-  // useProblemReveal)
+  // Lead the user to the field of a problem. First the tab or the fold that holds the field is
+  // opened (see useProblemReveal).
   lead: (problem: Problem) => void;
-  // What opens the holder of a field (see useProblemReveal; null: nothing)
+  // Sets the function that opens the tab of a field (see useProblemReveal); null to remove it
   setReveal: (open: ((path: Path) => void) | null) => void;
-  // The home shown (its key; null: none)
+  // The key of the home that the user was led to; null if there is none
   shown: string | null;
 }
 
@@ -64,15 +66,15 @@ const keyOf = (path: Path) => JSON.stringify(path);
 
 const NO_PLACES: ProblemPlace[] = [];
 
-// Errors first, then warnings, each in the order given
+// Errors first, then warnings. The order within each group stays.
 function bySeverity(problems: readonly Problem[]): Problem[] {
   return [...problems].sort(
     (a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'),
   );
 }
 
-// places: the names of parts of what the screen is of, by their paths, for
-// the problems whose fields have not been shown yet, e.g. of another tab
+// `places` names parts of the screen by their paths. The names are used for problems whose fields
+// have not been on the page yet, e.g. in another tab.
 export function ProblemsProvider({
   problems,
   places = NO_PLACES,
@@ -82,10 +84,11 @@ export function ProblemsProvider({
   places?: readonly ProblemPlace[];
   children: ReactNode;
 }) {
-  // The fields registered, by the key of their path; as they mount and go,
-  // the problems find their homes again
+  // The registered fields by the key of their path. When a field comes or goes, the homes of the
+  // problems are found again.
   const fields = useRef(new Map<string, Home>());
-  // And those that were, e.g. of another tab, for their names
+  // The fields that have been on the page before, e.g. in another tab. Only their names are still
+  // used.
   const known = useRef(new Map<string, Home>());
   const [version, setVersion] = useState(0);
   const register = useCallback((key: string, home: Home) => {
@@ -98,8 +101,8 @@ export function ProblemsProvider({
     };
   }, []);
   const lookup = useCallback((key: string) => fields.current.get(key), []);
-  // A home is shown at once, its folds opened and it marked, so that it can
-  // be brought into view and focused; until the next click or key
+  // Open the folds around a home and mark it. This happens at once, so that the field can then be
+  // scrolled into view and focused. The mark stays until the next click or key.
   const [shown, setShown] = useState<string | null>(null);
   const show = useCallback((key: string) => {
     const home = fields.current.get(key);
@@ -164,8 +167,8 @@ export function useRegistry(): Registry {
   return registry;
 }
 
-// Opens what holds the field of a problem, e.g. the tab of the parameters,
-// by its path, before it is shown
+// Give the screen's function that opens the tab of a field by the path of a problem. It is called
+// before the user is led to the field.
 export function useProblemReveal(open: (path: Path) => void) {
   const { setReveal } = useRegistry();
   useLayoutEffect(() => {
@@ -174,7 +177,7 @@ export function useProblemReveal(open: (path: Path) => void) {
   }, [setReveal, open]);
 }
 
-// The first control of an element that can take the focus, if any
+// The first control in an element that can take the focus
 function firstControl(element: HTMLElement): HTMLElement | null {
   const controls = element.querySelectorAll<HTMLElement>(
     'input:not([type="hidden"]), button, select, textarea, [tabindex]:not([tabindex="-1"])',
@@ -182,10 +185,9 @@ function firstControl(element: HTMLElement): HTMLElement | null {
   return [...controls].find((control) => !control.matches(':disabled')) ?? null;
 }
 
-// Registers a field as the home of the problems of its path (see homeOf);
-// gives the ref of its element, its problems, worst first, the worst
-// severity of them (null: none), their messages, and whether it is shown
-// (see ProblemCounter)
+// Register a field as a home for the problems of its path (see homeOf). The result has the ref for
+// the element of the field, the problems with the worst first, the worst severity (null without
+// problems), the messages, and whether the user was just led to this field.
 export function useProblemHome(path: Path, label: string, catches?: Path) {
   const { problems, homes, register, shown } = useRegistry();
   const fold = useFold();
@@ -213,8 +215,8 @@ export function useProblemHome(path: Path, label: string, catches?: Path) {
   };
 }
 
-// The worst severity of the problems whose homes are in a fold (null:
-// none, or no problems around), e.g. for the head of a folded section
+// The worst severity among the problems inside a fold, e.g. for the head of a folded section; null
+// if there are none
 export function useSeverityWithin(foldId: string): Severity | null {
   const registry = useContext(Context);
   if (registry === null) return null;
@@ -226,13 +228,12 @@ export function useSeverityWithin(foldId: string): Severity | null {
   return bySeverity(within)[0]?.severity ?? null;
 }
 
-// The problems of the field around (see ProblemField), for what it holds
-// to mark its parts (see useProblemsAt): e.g. those of a row, in the
-// lines of what it reads
+// The problems of the field around a component. The component uses them to mark its own parts (see
+// useProblemsAt), e.g. the lines of a row that shows several values.
 export const FieldProblems = createContext<readonly Problem[]>([]);
 
-// The problems of the field around at a path, worst first: those of the
-// path itself (exact), or of it and under it (none: no path)
+// The problems of the surrounding field at a path, the worst first. With `exact` only problems of
+// the path itself count, otherwise also those under it. Without a path there are none.
 function useFieldProblemsAt(path: Path | null, exact: boolean): Problem[] {
   const problems = useContext(FieldProblems);
   if (path === null) return [];
@@ -243,16 +244,15 @@ function useFieldProblemsAt(path: Path | null, exact: boolean): Problem[] {
   );
 }
 
-// The worst severity of the problems of the field around at a path (null:
-// none, or no path; see useFieldProblemsAt); e.g. of one part of what the
-// field shows
+// The worst severity among the problems of the surrounding field at a path, e.g. for one part of
+// what the field shows; null if there are none (see useFieldProblemsAt)
 export function useProblemsAt(path: Path | null, exact = false): Severity | null {
   return useFieldProblemsAt(path, exact)[0]?.severity ?? null;
 }
 
-// The problems, worst first, each with the label of its field (empty if
-// none is shown), where it is (see placeText) and what leads to it (as the
-// list of ProblemCounter): e.g. what a picture that cannot be drawn names
+// All problems, the worst first, each with the label of its field, its place in words (see
+// placeText) and the function that leads to it. The label is empty if no field is the home.
+// ProblemCounter lists them, and a picture that cannot be drawn names them.
 export function useProblemList(): {
   problem: Problem;
   label: string;

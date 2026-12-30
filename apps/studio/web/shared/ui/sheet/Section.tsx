@@ -4,10 +4,9 @@ import { useSeverityWithin } from '../state/ProblemsProvider';
 import { FoldScope } from './fold';
 import styles from './Section.module.css';
 
-// A section of a sheet: a head, with its title, a short note and actions,
-// and what it holds. Its title folds it, as the page remembers by its id. It
-// is a fold (see fold), which what it holds can open; folded, its head is
-// marked by the worst of the problems inside it.
+// A section of a sheet that can be folded by a click on its title. The page remembers whether it is
+// folded, by the id of the section. The section is a fold (see fold), so a problem inside can open
+// it. While it is folded, its head shows the worst of the problems inside.
 export function Section({
   id,
   title,
@@ -15,7 +14,7 @@ export function Section({
   actions,
   children,
 }: {
-  // Of its element in the page, and of its fold
+  // The id of the element on the page and of the fold
   id: string;
   title: string;
   note?: ReactNode;

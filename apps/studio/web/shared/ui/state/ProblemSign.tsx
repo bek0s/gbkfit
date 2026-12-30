@@ -1,7 +1,7 @@
 import type { Severity } from '@/shared/lib/problems';
 import styles from './ProblemSign.module.css';
 
-// The sign of a problem, in the colour of how bad it is
+// The sign of an error or a warning, in its colour
 export function ProblemSign({ severity }: { severity: Severity }) {
   return (
     <svg className={styles.sign} data-severity={severity} viewBox="0 0 16 16" aria-label={severity}>

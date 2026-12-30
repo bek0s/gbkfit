@@ -39,7 +39,8 @@
     cursor: not-allowed;
   }
 
-  /* as wide as it is bold, so that none moves as another is chosen */
+  /* The text always takes the width that it has in bold, so that the other texts do not move when
+     the choice changes */
   .text {
     display: grid;
   }

@@ -1,8 +1,7 @@
-// The numbers typed in the boxes of the page that are none their fields
-// can take (see NumberInput): each stays as typed, marked, while its value
-// is still the one before it. They are counted with the errors of the
-// screen (see ProblemCounter), and leaving it asks first, as what is typed
-// goes with the page (see lib/unsaved).
+// The typed numbers that their fields cannot take (see NumberInput). Such a number stays in its box
+// and is marked, and the value stays as it was before. ProblemCounter counts these numbers as
+// errors. The user is asked before leaving the screen, because the typed text would be lost (see
+// lib/unsaved).
 import { useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useStore } from '@/shared/lib/store';
 import { addLoss, losses, type Refused } from '@/shared/lib/unsaved';
@@ -12,8 +11,8 @@ export function useRefused(): Refused[] {
   return useMemo(() => all.filter((loss) => loss.kind === 'refused'), [all]);
 }
 
-// Counts the number typed in a box while it is refused (message: why;
-// null: it is not)
+// Count the number in a box as refused while there is a message that says why. null means that the
+// number is fine.
 export function useRefusal(
   label: string,
   message: string | null,

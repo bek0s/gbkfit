@@ -1,6 +1,6 @@
 @layer parts {
-  /* --ground: that of its cells, also of those that stay as it scrolls;
-     --act: the colour of what is done with it, quiet until it is pointed at */
+  /* --ground is the background of the cells, also of the cells that stay in place while the table
+     scrolls. --act is the colour of the row's actions, which are only bright under the pointer. */
   .row {
     --act: var(--muted);
     cursor: pointer;
@@ -13,8 +13,8 @@
     background: var(--ground, transparent);
   }
 
-  /* The ring of the focus is that of its cells: those that stay in their
-     place cover that of the row, and it covers their line */
+  /* The focus ring is drawn on the cells. The cells that stay in place while the table scrolls
+     would cover a ring on the row. */
   .row:focus-visible {
     outline: none;
   }

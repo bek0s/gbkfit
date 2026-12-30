@@ -2,11 +2,12 @@ import { RangeSlider as MantineRangeSlider } from '@mantine/core';
 
 type End = number | null;
 
-// The two ends of a range, from min to max: a handle at an end means no
-// limit there, which is null. The ends of the track are marked as open, −∞
-// and ∞, and so is one more value, e.g. 0. A value shows, formatted, as its
-// handle is moved. It says the ends that moved alone, as the other can be
-// finer than its steps, or beyond it.
+// A slider for the two ends of a range. A handle at an end of the track means that there is no
+// limit on that side, and gives null. The ends of the track are marked −∞ and ∞, and `mark` can be
+// another marked value, e.g. 0. While a handle is moved, its value is shown.
+//
+// Only an end that the user has moved is given a new value. The other end can have a value between
+// the steps of the slider, or beyond its track.
 export function RangeSlider({
   label,
   min,
@@ -26,7 +27,8 @@ export function RangeSlider({
   format: (value: number) => string;
   onChange: (moved: { low?: End; high?: End }) => void;
 }) {
-  // Rounded as the slider gives both back, so that one that did not move is the same
+  // The slider returns both values rounded. They are rounded here in the same way, so that an end
+  // that was not moved compares as equal.
   const precision = Math.max(0, -Math.floor(Math.log10(step)));
   const placed = (x: number) => Number(Math.min(max, Math.max(min, x)).toFixed(precision));
   const [least, most] = [placed(min), placed(max)];

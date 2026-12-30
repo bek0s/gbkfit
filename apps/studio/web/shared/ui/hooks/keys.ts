@@ -1,8 +1,8 @@
-// The keys pressed anywhere on the page.
+// Keys that work anywhere on the page.
 import { useEffect, useEffectEvent, useId } from 'react';
 
-// Whether a key goes with one that makes it a command of the browser, e.g.
-// Alt+Left, back
+// Whether a key is pressed together with Ctrl, Cmd or Alt, which makes it a command of the browser,
+// e.g. Alt+Left to go back
 export function isShortcut({
   ctrlKey,
   metaKey,
@@ -15,7 +15,7 @@ export function isShortcut({
   return ctrlKey || metaKey || altKey;
 }
 
-// Acts on each key pressed on the page (null: not now)
+// Call a function for each key that is pressed on the page. null switches this off.
 export function useWindowKey(onKey: ((event: KeyboardEvent) => void) | null): void {
   const listens = onKey !== null;
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => onKey?.(event));
@@ -27,8 +27,8 @@ export function useWindowKey(onKey: ((event: KeyboardEvent) => void) | null): vo
   }, [listens]);
 }
 
-// Acts on a key pressed with Ctrl (or Cmd), in place of what the browser
-// does with it, if it is one of its own, which act then says
+// Call `act` for each key that is pressed with Ctrl or Cmd. If `act` returns true, the browser does
+// not do its own action for the key.
 export function useControlKeys(act: (key: string, event: KeyboardEvent) => boolean): void {
   useWindowKey((event) => {
     if ((event.ctrlKey || event.metaKey) && act(event.key.toLowerCase(), event))
@@ -36,18 +36,19 @@ export function useControlKeys(act: (key: string, event: KeyboardEvent) => boole
   });
 }
 
-// What has a use for Escape of its own: a field puts back what it had, a menu closes
+// The elements that use Escape themselves. A field puts back its old value, and a menu closes.
 const LEFT_BY_ESCAPE =
   'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable], [role="menu"], [role="listbox"]';
 
 export const isDialogOpen = () =>
   document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 
-// Those that Escape does something for now, the last to ask at the end
+// The components that currently wait for Escape, the latest at the end
 const escapes: string[] = [];
 
-// What Escape does (null: nothing now). A press does one thing: what the last to ask does
-// with it, unless a field, a menu or a dialog has a use for it.
+// Call a function when the user presses Escape. null switches this off. One press does one thing:
+// only the latest component that waits for Escape is called, and none if a field, a menu or a
+// dialog uses the key.
 export function useEscape(onEscape: (() => void) | null): void {
   const id = useId();
   const isAsked = onEscape !== null;
@@ -67,12 +68,12 @@ export function useEscape(onEscape: (() => void) | null): void {
   );
 }
 
-// What has a use for the arrow keys of its own
+// The elements that use the arrow keys themselves
 const MOVED_BY_ARROWS =
   'input, textarea, select, [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"], [role="menu"]';
 
-// The left and right arrows step through what a picture shows one of, e.g.
-// the channels of a cube (null: they do nothing)
+// Let the left and right arrow keys step through what a picture shows, e.g. the channels of a cube.
+// null switches this off.
 export function useStepKeys(onStep: ((by: number) => void) | null): void {
   useWindowKey(
     onStep &&

@@ -8,11 +8,10 @@ import { Empty } from '../state/Empty';
 import { Failure } from '../state/Note';
 import { Picture } from '../view/Picture';
 
-// The body of a screen that edits a piece: its sheet, which holds its
-// options, beside its picture, on the side that the user prefers. The two
-// swap in the page, not only on the screen, so that the keyboard and readers
-// of screens follow them. A button at the corner of the picture folds the
-// sheet away. A picture that fails leaves the sheet, and its edits, as they
+// The body of a screen that edits a piece: the sheet with the options, and the picture beside it.
+// The user can choose the side of the sheet. The order of the elements on the page changes with the
+// side, so that the keyboard and screen readers follow the same order as the eye. A button in the
+// corner of the picture hides the sheet. If the picture fails, the sheet and its edits stay as they
 // are.
 export function SheetLayout({ sheet, picture }: { sheet: ReactNode; picture: ReactNode }) {
   const side = useSheetSide();
@@ -57,8 +56,8 @@ const FailedPicture = ({ message }: { message: string }) => (
   </Picture>
 );
 
-// A sheet: what it holds, which scrolls, between what stays at its head,
-// e.g. its tabs, and at its foot, e.g. what is done with it
+// The sheet itself. Its content scrolls between a fixed head, e.g. with tabs, and a fixed foot,
+// e.g. with buttons.
 export const Sheet = ({
   label,
   head,

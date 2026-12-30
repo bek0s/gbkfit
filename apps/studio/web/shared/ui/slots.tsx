@@ -1,9 +1,8 @@
-// The places of the frame of the Studio that the screen shown fills, from
-// wherever it is in the page: in its bar the name of what it shows and
-// its actions, under the bar the lines on it, and in the bar of the foot
-// what is selected on a map and what is under the pointer. The frame has a
-// Place of each; what is put InSlot is drawn there, and stays part of the
-// screen that puts it (its contexts, its events).
+// The slots of the frame of the Studio, which the shown screen fills from anywhere on the page. The
+// bar at the top has slots for the name of the shown piece and for the actions. Under the bar is a
+// slot for messages. The bar at the bottom has slots for the selection on a map and for the values
+// under the pointer. The frame renders each slot once. What a screen puts into a slot is drawn
+// there, but it still belongs to the screen, with its contexts and events.
 import {
   createContext,
   useCallback,
@@ -19,8 +18,8 @@ import { createPortal } from 'react-dom';
 type SlotName = 'name' | 'actions' | 'notices' | 'selection' | 'readout';
 type Elements = Partial<Record<SlotName, HTMLElement | null>>;
 
-// The maps on the page, the one last under the pointer first, each with
-// whether it has a selection
+// The maps on the page and whether each has a selection. The map that was last under the pointer
+// comes first.
 type Maps = { id: string; selected: boolean }[];
 
 interface Slots {
@@ -56,7 +55,7 @@ export function SlotsProvider({ children }: { children: ReactNode }) {
 
 export function Slot({ name, className }: { name: SlotName; className?: string }) {
   const { set } = useSlots();
-  // The same each time, so that it is told of its element once
+  // The function stays the same between renders, so that React calls it only once for the element
   const [tell] = useState(() => (element: HTMLElement | null) => set(name, element));
   return <div ref={tell} className={className} />;
 }
@@ -66,9 +65,9 @@ export function InSlot({ name, children }: { name: SlotName; children: ReactNode
   return element ? createPortal(children, element) : null;
 }
 
-// Whether the selection of a map is the one that the bar of the foot shows,
-// of the maps on the page that have one (e.g. the views of a galaxy): that
-// of the map last under the pointer; and what a map calls as it is
+// Several maps on a page can have a selection, e.g. the views of a galaxy, but the bar at the
+// bottom shows only one. This says whether it is the selection of this map, and gives the function
+// that a map calls when the pointer is over it. The map that was last under the pointer is shown.
 export function useSelectionSlot(selected: boolean): [boolean, () => void] {
   const id = useId();
   const { maps, setMaps } = useSlots();

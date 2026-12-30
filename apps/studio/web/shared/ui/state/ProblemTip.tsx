@@ -2,8 +2,8 @@ import { Tooltip } from '@mantine/core';
 import type { ReactElement } from 'react';
 import styles from './ProblemTip.module.css';
 
-// What is wrong with a thing of the page, by it on hover or as it is
-// focused (null: nothing; opened: shown whether or not it is pointed at)
+// Shows the problems of an element while the pointer is on it or while it has the focus. `text` is
+// null if there are no problems. `opened` shows the text in any case.
 export function ProblemTip({
   text,
   opened,

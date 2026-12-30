@@ -1,7 +1,7 @@
 import { ChoiceBox } from './Select';
 
-// Whether something is there or not, in the box of a row, as a choice beside
-// others is: with what it is when it is there
+// A choice between on and off that looks like the other choices in the rows of a sheet.
+// `description` says what "on" gives.
 export function OnOff({
   label,
   title,

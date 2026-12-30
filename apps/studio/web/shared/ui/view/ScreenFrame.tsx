@@ -3,18 +3,18 @@ import type { ReactNode } from 'react';
 import { Failure, Note } from '../state/Note';
 import styles from './ScreenFrame.module.css';
 
-// A screen: its head, over what it shows, which is as tall as the stage leaves
+// A screen, which takes the whole height under the bar at the top
 export const ScreenFrame = ({
   className,
   children,
 }: {
-  // Of what its parts share, e.g. a width
+  // For what the parts of the screen share, e.g. a width
   className?: string;
   children: ReactNode;
 }) => <section className={clsx(styles.screen, className)}>{children}</section>;
 
-// Under the head of a screen: why what it shows cannot be read, or that it is
-// being read
+// The message under the head of a screen that is still loading or cannot be read. `reading` names
+// what is loading.
 export function ScreenState({
   error,
   reading,

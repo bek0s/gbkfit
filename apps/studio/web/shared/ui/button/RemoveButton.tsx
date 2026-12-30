@@ -2,9 +2,8 @@ import { CloseButton } from '@mantine/core';
 import { clsx } from 'clsx';
 import styles from './RemoveButton.module.css';
 
-// A button that removes what it stands at the end of; faint, where many
-// stand under each other. It says what it removes to readers of screens,
-// and in its tooltip.
+// A button at the end of a row that removes the row's thing. `faint` is for places where many such
+// buttons stand under each other. The tooltip says what is removed.
 export function RemoveButton({
   label,
   onClick,
@@ -29,9 +28,8 @@ export function RemoveButton({
   );
 }
 
-// The × of an item of a list, which is marked with data-removable: seen
-// while the pointer is on the item. The keyboard has the Delete key of the
-// item in its place.
+// The × of an item of a list. It is only seen while the pointer is on the item, which must have the
+// attribute data-removable. With the keyboard the user presses Delete on the item instead.
 export function ItemRemoveButton({
   label,
   onClick,

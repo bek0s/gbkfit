@@ -1,4 +1,4 @@
-// The icons of the page (strokes in the current colour).
+// The icons of the page, drawn as lines in the colour of the text.
 import type { ReactNode } from 'react';
 import styles from './icons.module.css';
 
@@ -19,7 +19,7 @@ export const DataIcon = () => (
   </Icon>
 );
 
-// The model: a galaxy seen inclined
+// A model: an inclined galaxy
 export const ModelIcon = () => (
   <Icon>
     <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-25 12 12)" />
@@ -27,7 +27,7 @@ export const ModelIcon = () => (
   </Icon>
 );
 
-// A lens: an Einstein ring about its centre, an arc broken by the source
+// A lens: an Einstein ring and the source behind its centre
 export const LensIcon = () => (
   <Icon>
     <path d="M5.5 15.5a7 7 0 1 1 13 0" />
@@ -45,7 +45,7 @@ export const HomeIcon = () => (
   </Icon>
 );
 
-// Observations: an eye, which sees through an instrument
+// Observations: an eye
 export const ObservationIcon = () => (
   <Icon>
     <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
@@ -53,7 +53,7 @@ export const ObservationIcon = () => (
   </Icon>
 );
 
-// A PSF: a source, and how wide it is seen
+// A PSF: a point source, and the larger disk as which it is seen
 export const PsfIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3.2" />
@@ -61,7 +61,7 @@ export const PsfIcon = () => (
   </Icon>
 );
 
-// An LSF: a line, as wide as it is seen
+// An LSF: the profile of a line
 export const LsfIcon = () => (
   <Icon>
     <path d="M3 19h18" />
@@ -69,7 +69,7 @@ export const LsfIcon = () => (
   </Icon>
 );
 
-// The noise of an observation: a spectrum of it
+// The noise of an observation: a noisy spectrum
 export const NoiseIcon = () => (
   <Icon>
     <path d="M3 13l2.5-4 2.5 7 2.5-10 3 12 2.5-8 2 4 3-3" />
@@ -100,7 +100,7 @@ export const FindIcon = () => (
   </Icon>
 );
 
-// Back and forward, among the screens one was on
+// Back and forward through the screens that the user has visited
 export const BackIcon = () => (
   <Icon>
     <path d="M19 12H5" />
@@ -155,7 +155,7 @@ export const SettingsIcon = () => (
   </Icon>
 );
 
-// A check: a choice made (e.g. in a menu)
+// A choice that is made, e.g. in a menu: a check mark
 export const CheckIcon = () => (
   <Icon>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -179,7 +179,7 @@ export const ZoomSelectionIcon = () => (
   </Icon>
 );
 
-// The whole (map, spectrum): the four corners of a frame
+// Show the whole map or spectrum: the four corners of a frame
 export const ZoomWholeIcon = () => (
   <Icon>
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
@@ -200,28 +200,28 @@ export const PlayIcon = () => (
   </Icon>
 );
 
-// Pause (what runs, to go on later): two bars
+// Pause a run so that it can go on later: two bars
 export const PauseIcon = () => (
   <Icon>
     <path d="M9 6v12M15 6v12" />
   </Icon>
 );
 
-// Stop (what runs): a square
+// Stop a run: a square
 export const StopIcon = () => (
   <Icon>
     <path d="M7 7h10v10H7z" />
   </Icon>
 );
 
-// Edited (e.g. a fit, after its last run): a pen
+// Something that was edited, e.g. a fit after its last run: a pen
 export const PenIcon = () => (
   <Icon>
     <path d="M5 19l1-4L16 5l3 3L9 18z" />
   </Icon>
 );
 
-// Linked (e.g. the x and y of a size, kept one): two links of a chain
+// Two values that are kept equal, e.g. the x and y of a size: two linked rings of a chain
 export const LinkIcon = () => (
   <Icon>
     <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
@@ -229,7 +229,7 @@ export const LinkIcon = () => (
   </Icon>
 );
 
-// Not linked: the two links of a chain apart
+// Two values that can differ: two rings of a chain apart
 export const UnlinkIcon = () => (
   <Icon>
     <path d="M15.5 12.5l3.2-3.2a4 4 0 0 0-5.7-5.7L9.8 6.8" />
@@ -244,7 +244,7 @@ export const Logo = () => (
   </svg>
 );
 
-// More (the menu of a piece): three dots, in a row
+// The menu of a piece: three dots in a row
 export const MoreIcon = () => (
   <Icon>
     <circle cx="5" cy="12" r="1.3" fill="currentColor" />

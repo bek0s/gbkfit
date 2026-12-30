@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import styles from './Tag.module.css';
 
-// What a thing is, in a word or two, in the colour of its kind (tone: a CSS
-// colour, e.g. 'var(--role-line)')
+// One or two words that say what something is, in the colour of its kind. `tone` is a CSS colour,
+// e.g. 'var(--role-line)'.
 export function Tag({
   tone,
   title,

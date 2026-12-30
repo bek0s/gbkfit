@@ -48,8 +48,8 @@
     border-top: 1px solid var(--line);
   }
 
-  /* The button that folds the sheet is at the corner of the picture, whose
-     bar of tools, if it is at its top, begins after it. */
+  /* The button that folds the sheet is in the corner of the picture. If the picture starts with a
+     bar of tools, the bar begins after the button. */
   .beside {
     position: relative;
     min-width: 0;

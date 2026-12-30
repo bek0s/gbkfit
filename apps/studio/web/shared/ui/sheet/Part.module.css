@@ -1,5 +1,5 @@
 @layer parts {
-  /* The parts of a section fill it from edge to edge, down to its end */
+  /* The parts fill their section from edge to edge, down to its end */
   .parts {
     display: grid;
     margin: 4px calc(-1 * var(--in)) -12px;
@@ -36,7 +36,8 @@
     box-shadow: inset 2px 0 0 var(--warn);
   }
 
-  /* what folds it: larger than its sign, and none in the place of it */
+  /* The button that folds the part. It is larger than its sign, but takes no more space than the
+     sign. */
   .fold {
     display: grid;
     margin: 1px -4px -4px;
@@ -94,7 +95,7 @@
   .badge {
     font: var(--text-data-small);
   }
-  /* it gives way first where the line is short, then the type */
+  /* On a short line the badge is cut first, and then the type */
   .badge {
     flex: 0 1000 auto;
     min-width: 0;
@@ -107,7 +108,7 @@
     width: 24px;
   }
 
-  /* with a picture in the place of its dot, all on one line */
+  /* With a picture in place of the dot, everything is on one line */
   .head[data-pictured] {
     grid-template-columns: 12px 26px minmax(0, 1fr) auto auto;
     align-items: center;

@@ -4,7 +4,7 @@ import styles from './RowList.module.css';
 
 const idOf = (name: string) => `row-${name}`;
 
-// The rows that the keys walk while the list has the focus (see useRowList)
+// A list of rows that is used with the keyboard (see useRowList)
 export const RowList = ({
   label,
   rows: { current, listProps },
@@ -26,7 +26,7 @@ export const RowList = ({
   </div>
 );
 
-// What is of a row of the list, found by the name of the row
+// A row of the list. The list finds the row by its name.
 export const RowOfList = ({ name, children }: { name: string; children: ReactNode }) => (
   <div id={idOf(name)} data-name={name}>
     {children}

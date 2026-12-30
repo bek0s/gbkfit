@@ -5,10 +5,10 @@ import styles from './ProblemField.module.css';
 import { FieldProblems, useProblemHome } from './ProblemsProvider';
 import { ProblemTip } from './ProblemTip';
 
-// A field (or a group of them) that fixes the problems of a path: marked
-// by a rule at its side while it has any, which it says on hover, or
-// while it is shown; what it holds can mark the parts they are of (see
-// useProblemsAt)
+// A field, or a group of fields, in which the user can fix the problems of a path. While there are
+// problems, the field has a line at its side. The messages are shown under the pointer, and when
+// the user follows a problem to the field. The content of the field can mark the part that has the
+// problem (see useProblemsAt).
 export function ProblemField({
   path,
   label,

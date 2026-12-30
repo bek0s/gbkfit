@@ -5,9 +5,9 @@ import { useFocusBack } from '../hooks/useFocusBack';
 import styles from './Dialog.module.css';
 import { Failure } from '../state/Note';
 
-// A dialog over the page, shown while it is mounted. Escape, or a click
-// beside it, closes it; it keeps the focus while it is open, and gives it
-// back as it closes. It is wide for more than a question, e.g. the settings.
+// A dialog over the page. It is open as long as it is mounted. Escape or a click beside it closes
+// it. It keeps the focus while it is open and gives it back at the end. A wide dialog has space for
+// more than a question, e.g. for the settings.
 export function Dialog({
   title,
   wide,
@@ -35,9 +35,9 @@ export function Dialog({
   );
 }
 
-// A dialog that asks: what it says or asks for, why what it does failed, and
-// under them what it does (its action, a verb, which the Enter key of its
-// fields does too), what else can be done instead, and what leaves it.
+// A dialog with a form. `action` is the word on its main button, and Enter in a field presses that
+// button. `error` says why the action failed. `others` are further actions, and `leave` is the word
+// on the button that closes the dialog.
 export function FormDialog({
   title,
   action,
@@ -52,9 +52,9 @@ export function FormDialog({
 }: {
   title: ReactNode;
   action: string;
-  // Danger, if it cannot be undone
+  // 'danger' for an action that cannot be undone
   kind?: 'primary' | 'danger';
-  // Whether it cannot be done yet, or is being done
+  // Whether the action is not possible yet, or is running
   disabled?: boolean;
   error?: Error | null;
   others?: ReactNode;
@@ -86,7 +86,7 @@ export function FormDialog({
   );
 }
 
-// The buttons at the foot of a dialog
+// The buttons at the bottom of a dialog
 export const DialogActions = ({ children }: { children: ReactNode }) => (
   <div className={styles.actions}>{children}</div>
 );

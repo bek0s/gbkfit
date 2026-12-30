@@ -3,7 +3,7 @@ import { Button } from '../button/Button';
 import type { MenuEntry } from '../overlay/entries';
 import { Menu } from '../overlay/Menu';
 
-// A button that adds something, in words (e.g. '+ Add', '+ Add velocity')
+// A button that adds something, e.g. '+ Add velocity'
 export function AddButton({
   what,
   ...rest
@@ -15,7 +15,7 @@ export function AddButton({
   );
 }
 
-// What adds a part to a section: a menu of what can be added
+// A button that opens a menu of the parts that can be added
 export function AddMenu({
   label,
   entries,
@@ -39,7 +39,7 @@ export function AddMenu({
   );
 }
 
-// The entry of such a menu that says why nothing can be added
+// The entry of an empty menu, which says why nothing can be added
 export const nothingToAdd = (label: string): MenuEntry[] => [
   { label, onClick: () => {}, disabled: true },
 ];

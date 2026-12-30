@@ -2,9 +2,9 @@ import { useRef, type MouseEvent, type PointerEvent } from 'react';
 import { snap } from '@/shared/lib/values';
 import styles from './useScrub.module.css';
 
-// What makes an element, e.g. the label of a number, drag a value sideways:
-// its span across 200 pixels, rounded. A click without a drag stays a click,
-// e.g. of the row it is in; a drag is no click.
+// The handlers that let the user change a number by dragging an element sideways, e.g. the label of
+// the number. A drag over 200 pixels goes through the whole span. The values are rounded. A press
+// without a drag still counts as a click, e.g. on the row, but a drag does not.
 export function useScrub(
   value: number | undefined,
   span: [number, number],

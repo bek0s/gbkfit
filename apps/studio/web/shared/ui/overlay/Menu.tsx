@@ -7,7 +7,7 @@ import styles from './Menu.module.css';
 import { fittedTo } from './placement';
 import { SearchMenu } from './SearchMenu';
 
-// The most actions of a menu without a field that finds them
+// A menu with more actions than this gets a search field
 const SEARCHED = 10;
 
 const fitted = fittedTo(Infinity);
@@ -18,11 +18,10 @@ const CLASSES = {
   divider: styles.line,
 };
 
-// A menu of what can be done, which drops from a button (its target): from
-// the left of it, or, of one at the end of its line, from its right. The
-// arrow keys move along its items. One of many items is searched, or any if
-// it is said to be: from a field at its top, also by its sections, of which
-// it can then show one alone.
+// A menu that drops from a button. By default it lines up with the left side of the button. A
+// button at the end of a line needs side="end". The arrow keys move through the items. A menu with
+// many items has a search field at the top, and `search` can ask for one. With 'by-section' the
+// user can also show the items of one section only.
 export function Menu({
   label,
   target,
@@ -36,11 +35,12 @@ export function Menu({
   target: ReactElement;
   entries: MenuEntry[];
   side?: 'start' | 'end';
-  // In px, for items wider than the button, e.g. with what each is
+  // The width of a menu (px) whose items are wider than the button, e.g. because they have
+  // descriptions
   width?: number;
   search?: 'auto' | 'always' | 'by-section';
-  // Whether the button has the focus again as it closes: not where an entry
-  // gives the focus to something else, e.g. a field
+  // Whether the button gets the focus back when the menu closes. That is not wanted if an entry
+  // gives the focus to something else, e.g. to a field.
   returnFocus?: boolean;
 }) {
   const position = side === 'end' ? 'bottom-end' : 'bottom-start';
@@ -73,9 +73,9 @@ export function Menu({
   );
 }
 
-// A menu at a point, e.g. where a right click was, in the box of the element
-// it is in, which is positioned. It is open until an entry is chosen or it
-// is closed.
+// A menu at a point, e.g. where the user has right-clicked. The point is relative to the element
+// around the menu, which must have a CSS position. The menu is open until an entry is chosen or the
+// menu is closed.
 export function PointMenu({
   label,
   at: [left, top],
@@ -135,8 +135,8 @@ function itemsOf(entries: MenuEntry[]): ReactNode {
   });
 }
 
-// At the side with the room for it: the left, near the right edge of the
-// window
+// The submenu opens on the side with enough space, so near the right edge of the window it opens to
+// the left
 const Submenu = ({ label, entries }: { label: string; entries: MenuEntry[] }) => (
   <MantineMenu.Sub middlewares={{ flip: true, shift: true }}>
     <MantineMenu.Sub.Target>
@@ -146,7 +146,8 @@ const Submenu = ({ label, entries }: { label: string; entries: MenuEntry[] }) =>
   </MantineMenu.Sub>
 );
 
-// An item with its ×, which is a button within it, so that the item is none
+// An item with a button that removes it. A button cannot be inside a button, so the item itself is
+// a div.
 function RemovableItem({ action, onRemove }: { action: MenuAction; onRemove: () => void }) {
   return (
     <MantineMenu.Item

@@ -4,9 +4,9 @@ import { Caret } from '../icons/signs';
 import { Menu } from '../overlay/Menu';
 import styles from './UnitMenu.module.css';
 
-// The unit of a quantity, after the title of its row: a menu of those that
-// its kinds take, e.g. of a wavelength Angstrom or nm. The library reads
-// others too, which are typed.
+// The unit of a quantity, shown after the title of the row. A menu offers the usual units of each
+// kind of quantity that the row can take, e.g. Angstrom and nm for a wavelength. Any other unit
+// that the library can read is typed.
 export function UnitMenu({
   label,
   unit,
@@ -27,7 +27,7 @@ export function UnitMenu({
     <Menu
       label={label}
       width={200}
-      // Its last entry gives the focus to the field that takes its place
+      // The last entry opens a field in the place of the menu, and that field takes the focus
       returnFocus={false}
       entries={[
         ...Object.entries(kinds).flatMap(([kind, units]) => [
@@ -51,8 +51,8 @@ export function UnitMenu({
   );
 }
 
-// A unit, typed: it is set as it is entered or left, and Escape leaves it as
-// it was
+// A field to type a unit. The unit is set when the user presses Enter or leaves the field, and
+// Escape keeps the old unit.
 function UnitField({
   label,
   unit,

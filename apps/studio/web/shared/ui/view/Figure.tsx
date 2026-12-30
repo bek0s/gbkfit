@@ -1,4 +1,4 @@
-// A figure: its title over what it shows, in a column.
+// A figure with its title.
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import styles from './Figure.module.css';
@@ -15,7 +15,7 @@ export function Figure({
   className?: string;
   width?: number;
   height?: number | string;
-  // What goes after what is said beside the title, e.g. a button
+  // Shown after the remark beside the title, e.g. a button
   beside?: ReactNode;
   children: ReactNode;
 }) {
@@ -27,7 +27,7 @@ export function Figure({
   );
 }
 
-// What a figure of a height shows, as tall as its title leaves it
+// The content of a figure with a fixed height. It takes the height that the title leaves.
 export function FigureBody({ children }: { children: ReactNode }) {
   return <div className={styles.body}>{children}</div>;
 }

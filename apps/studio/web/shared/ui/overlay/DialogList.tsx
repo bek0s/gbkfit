@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import styles from './DialogList.module.css';
 
-// A list in a dialog, which scrolls if it is long: names, as their files
-// have them, each with a few words at its end, e.g. its size. It is faint if
-// it is of what is left out.
+// A list of names in a dialog, which scrolls if it is long. Each name has a short note at its end,
+// e.g. the size of a file. `faint` is for a list of things that are left out.
 export function DialogList({
   label,
   items,

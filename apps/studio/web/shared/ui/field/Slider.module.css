@@ -1,6 +1,6 @@
 @layer parts {
-  /* Its place can say the colour of its knob, and of the part of its track
-     before it (--slider-knob, --slider-fill). */
+  /* The place of the slider can set the colour of the knob (--slider-knob) and of the track before
+     the knob (--slider-fill) */
   .slider {
     position: relative;
     height: 18px;

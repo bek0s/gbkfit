@@ -1,6 +1,6 @@
 @layer parts {
-  /* Every value of a sheet starts at one edge: that of the control, whose
-     width is the sheet's (--control), as that of a number is (--box). */
+  /* All values of a sheet start at the same edge. The sheet sets the width of the control
+     (--control) and of the box of a number (--box). */
   .row {
     position: relative;
     display: grid;
@@ -49,8 +49,8 @@
     text-overflow: ellipsis;
   }
 
-  /* What a control holds takes the room there is, but for a number and the
-     buttons beside it */
+  /* Everything in a control takes the available space, except the box of a number and the buttons
+     beside it */
   .control {
     min-width: 0;
     display: flex;
@@ -68,7 +68,7 @@
     width: var(--box);
   }
 
-  /* One that opens has its chevron before its label, in the margin */
+  /* A row that opens has its arrow in the margin before the label */
   .opens {
     margin: 0 -6px 0 -16px;
     padding: 0 6px 0 16px;

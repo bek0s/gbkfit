@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import styles from './PlainSection.module.css';
 
-// A section of a sheet that does not fold: rows, or parts, under a head
+// A section of a sheet that cannot be folded: rows or parts under a head
 export const PlainSection = ({ id, children }: { id?: string; children: ReactNode }) => (
   <section id={id} className={styles.section}>
     {children}
   </section>
 );
 
-// The head of a section: its title, a few words after it, e.g. how many it
-// has, and at its end what is done with them all, e.g. what adds one
+// The head of a section: the title, a note after it, e.g. the number of parts, and at the end the
+// actions for the whole section, e.g. a button that adds a part
 export const SectionHead = ({
   about,
   note,

@@ -3,15 +3,15 @@ import type { ReactNode } from 'react';
 import styles from './Note.module.css';
 
 interface NoteProps {
-  // In a line, e.g. as the control of a row
+  // Whether the note is within a line, e.g. in place of the control of a row
   inline?: boolean;
   className?: string;
   title?: string;
   children: ReactNode;
 }
 
-// What is said in the place of what is not there, or not yet (small: in a
-// sheet, under the heads of its pieces)
+// A message in place of something that is missing or not there yet. The small size is for the
+// sections of a sheet.
 export function Note({
   inline,
   small,
@@ -32,7 +32,7 @@ export function Note({
   );
 }
 
-// Why something failed
+// The message of a failure
 export function Failure({ inline, className, title, children }: NoteProps) {
   const Element = inline ? 'span' : 'p';
   return (

@@ -1,28 +1,28 @@
 import type { ReactNode } from 'react';
 
-// What a menu holds: actions, the headings of groups of them, lines between
-// groups, and submenus, whose entries open at the side of their label.
+// An entry of a menu: an action, a heading, a line between two groups, or a submenu that opens
+// beside its label
 export type MenuEntry =
   | MenuAction
   | { line: true }
-  // A heading, whose tone, a CSS colour, its filter takes in a menu that is
-  // searched by section
+  // A heading. A menu that is searched by section gives the button of the section this colour (a
+  // CSS colour).
   | { section: string; tone?: string }
   | { label: string; entries: MenuEntry[] };
 
 export interface MenuAction {
   label: string;
   onClick: () => void;
-  // The one in use
+  // Whether this is the current choice
   current?: boolean;
-  // Before its label, and after it at the end of the item, e.g. a swatch
+  // Shown before the label, and at the end of the item, e.g. a colour swatch
   icon?: ReactNode;
   picture?: ReactNode;
-  // What it is, under its label, or why it is disabled
+  // Shown under the label. It says what the action does, or why it is disabled.
   description?: string;
   disabled?: boolean;
-  // Takes it off a list that the user can shorten, e.g. of what was opened
-  // last: by a × under the mouse, or the Delete key
+  // Removes the item from a list, e.g. from the list of recent projects. The item then has a ×
+  // under the pointer, and the Delete key works too.
   onRemove?: () => void;
   removeLabel?: string;
 }

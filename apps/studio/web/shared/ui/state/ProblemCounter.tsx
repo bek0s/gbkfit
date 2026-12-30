@@ -5,10 +5,9 @@ import styles from './ProblemCounter.module.css';
 import { ProblemSign } from './ProblemSign';
 import { useProblemList, useRegistry } from './ProblemsProvider';
 
-// The count of the errors (the numbers typed that no field can take among
-// them, see refused) and of the warnings, of a fixed width; a click lists
-// them all, each leading to its field; warnings: those of the screen that
-// are of no field (e.g. of its file)
+// The number of errors and warnings of the screen. A click opens a list of all of them, and each
+// entry leads to its field. A number that its field has refused counts as an error (see refused).
+// `warnings` are warnings that belong to no field, e.g. about the file.
 export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[] }) {
   const { problems } = useRegistry();
   const others = ofScreen.map((message) => ({

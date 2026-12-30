@@ -2,8 +2,7 @@ import { clsx } from 'clsx';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import styles from './Box.module.css';
 
-// The box of a value that is typed, a number or a text, as the rows of the
-// sheets and the tools have it. It is invalid if its value is wrong.
+// The box for a number or a text that the user types. `invalid` marks a wrong value.
 export function InputBox({
   kind = 'text',
   invalid,
@@ -20,7 +19,7 @@ export function InputBox({
   );
 }
 
-// A box of a text of several lines, which can be made taller
+// A box for a text of several lines. The user can make the box taller.
 export const TextLines = ({
   invalid,
   ...rest
@@ -33,8 +32,8 @@ export const TextLines = ({
   />
 );
 
-// The box of a choice: what is chosen, faint if that is none, and what opens
-// the menu of the choices, its last child
+// The box that shows the current choice and opens the menu of choices. `faint` is for a box in
+// which nothing is chosen. `end` stands at the right, e.g. the arrow of a menu.
 export function ChoiceButton({
   faint,
   invalid,
@@ -61,7 +60,7 @@ export function ChoiceButton({
   );
 }
 
-// In the place of a box, a value that is only read here
+// Shows a value that cannot be changed here, in the place of a box
 export const ReadBox = ({
   kind = 'text',
   children,

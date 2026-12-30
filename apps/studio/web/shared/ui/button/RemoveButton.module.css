@@ -6,8 +6,8 @@
     color: var(--muted);
   }
 
-  /* of an item of a list, seen while the pointer is on the item, which is
-     marked with data-removable */
+  /* For an item of a list. The button is only seen while the pointer is on the item, which has the
+     attribute data-removable. */
   .item {
     width: 20px;
     height: 22px;

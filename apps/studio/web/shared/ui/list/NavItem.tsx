@@ -2,9 +2,9 @@ import { NavLink } from '@mantine/core';
 import type { ReactNode } from 'react';
 import styles from './NavItem.module.css';
 
-// A row of a list to go somewhere by, or to choose from: its label (mono:
-// a name, whole or cut, as its files have it), a note at its end, and
-// whether it is the one shown.
+// A row of a list from which the user goes somewhere or chooses something. `note` stands at the end
+// of the row, and `active` marks the shown item. With `mono` the label is written as in a file, for
+// a name.
 export function NavItem({
   label,
   note,

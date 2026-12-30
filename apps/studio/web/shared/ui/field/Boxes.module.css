@@ -19,7 +19,7 @@
     min-width: 0;
   }
 
-  /* one word stands for them all: the first box, across them */
+  /* One word stands for all the numbers. The first box shows the word and takes the whole width. */
   [data-single] > :first-child {
     grid-column: 1 / -1;
   }

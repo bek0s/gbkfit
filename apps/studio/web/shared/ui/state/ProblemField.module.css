@@ -1,6 +1,5 @@
 @layer parts {
-  /* A rule at the side of a field in the colour of its worst problem, which
-     takes no room */
+  /* The line at the side of a field, in the colour of the worst problem. It takes no space. */
   .field {
     position: relative;
   }
@@ -30,9 +29,9 @@
     background: color-mix(in srgb, var(--warn) 12%, transparent);
   }
 
-  /* A field with an error does not say what unset means, e.g. 'none': unset
-     is the error, e.g. of an option needed. That is of its own row, not of
-     those of a group it holds. */
+  /* While a field has an error, the placeholder of its box is hidden. A placeholder such as 'none'
+     would say that an empty box is fine, but the empty box can be the error. This only concerns the
+     row of the field itself, not the rows of a group inside it. */
   .field[data-severity='error'] > [data-part='row'] input::placeholder {
     color: transparent;
   }

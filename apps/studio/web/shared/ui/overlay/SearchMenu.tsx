@@ -14,8 +14,8 @@ import type { MenuAction, MenuEntry } from './entries';
 import { fittedTo } from './placement';
 import styles from './SearchMenu.module.css';
 
-// The tallest it is, its width unless it is given one, and the least room
-// under its button: with less, and more over it, it opens over it (px)
+// The largest height of the menu, its default width, and the space that it needs below its button
+// (px). With less space below, and more above, it opens above the button.
 const TALLEST = 420;
 const WIDTH = 260;
 const LEAST = 260;
@@ -32,13 +32,13 @@ const CLASSES = {
 interface Group {
   section: string | null;
   tone?: string;
-  // Whether a line parts it from the group before
+  // Whether a line separates the group from the previous one
   lined?: boolean;
   actions: MenuAction[];
 }
 
-// The groups of the actions of a menu; a submenu is a section named by its
-// label
+// The actions of a menu in groups. A submenu becomes a group with the label of the submenu as its
+// name.
 function groupsOf(entries: MenuEntry[]): Group[] {
   const groups: Group[] = [];
   for (const entry of entries) {
@@ -52,12 +52,11 @@ function groupsOf(entries: MenuEntry[]): Group[] {
   return groups;
 }
 
-// A menu of many items, with a field at its top that finds them by their
-// labels and what they are: it is typed in as the menu opens, the arrow keys
-// move over those found, and Enter chooses one. By section, a button of each
-// section under the field shows that section alone. The menu stays on the
-// side of its button that it opened on until it closes, however many items
-// are found.
+// A menu for many items, with a search field at the top. The field searches the labels and the
+// descriptions, and has the focus when the menu opens. The arrow keys move through the found items,
+// and Enter chooses one. With `bySection` there is a button for each section, which shows only the
+// items of that section. The menu stays above or below its button until it closes, even if the
+// number of found items changes.
 export function SearchMenu({
   label,
   target,
@@ -76,7 +75,7 @@ export function SearchMenu({
   returnFocus: boolean;
 }) {
   const [query, setQuery] = useState('');
-  // The section shown alone; null: all
+  // The only section that is shown; null for all sections
   const [only, setOnly] = useState<string | null>(null);
   const [isAbove, setAbove] = useState(false);
   const combobox = useCombobox({
@@ -89,8 +88,8 @@ export function SearchMenu({
     },
   });
   const { selectFirstOption, resetSelectedOption } = combobox;
-  // Its button has the focus as it closes, unless what closed it took it, as a click on
-  // a field does
+  // Give the focus back to the button after the menu has closed, unless the user has closed the
+  // menu by a click on something that takes the focus, e.g. a field
   const giveBack = () =>
     requestAnimationFrame(() => {
       const isLeft = [document.body, combobox.searchRef.current].includes(
@@ -104,8 +103,8 @@ export function SearchMenu({
     setAbove(under < LEAST && top > under);
     combobox.toggleDropdown();
   };
-  // The first found is ready to be chosen, by Enter, once something is typed;
-  // none is as the menu opens, which would look like the one pointed at
+  // Once the user types, the first found item is selected, so that Enter chooses it. Before that no
+  // item is selected, because it would look as if the pointer were on it.
   const isOpen = combobox.dropdownOpened;
   useEffect(() => {
     if (isOpen && query.trim()) selectFirstOption();
@@ -194,7 +193,8 @@ const Option = ({ value, action }: { value: string; action: MenuAction }) => (
   </Combobox.Option>
 );
 
-// A button of each section, in its tone, that shows it alone, and one of all
+// The buttons that show a single section, each in the colour of its section, and the button for all
+// sections
 const Filters = ({
   sections,
   only,
@@ -213,7 +213,7 @@ const Filters = ({
         style={{ '--tone': tone } as CSSProperties}
         aria-pressed={only === section}
         data-toned={tone !== undefined || undefined}
-        // The field keeps the focus
+        // The search field must keep the focus
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onOnly(section)}
       >

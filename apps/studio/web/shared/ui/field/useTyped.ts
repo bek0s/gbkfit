@@ -11,12 +11,13 @@ import { useRefusal } from './refused';
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
-// What is typed in the box of a value: a click, or the Tab, selects the value, whole, to
-// type another over it. It is set as it is typed once it is a valid one, not before, e.g.
-// not 0 on the way to 0.5; or, if it waits, as the box is left. Enter leaves the box, and
-// Escape leaves it with the value that it had as it took the focus. What is left and is no
-// valid value stays as typed, marked, and the value is the one before it: an error of the
-// screen (see refused).
+// The text in the box of a value. A click or the Tab key selects the whole text, so that the user
+// can type over it. The value changes as soon as the text is a valid value. With `waits` it changes
+// only when the user leaves the box. Enter leaves the box. Escape leaves it and puts back the value
+// from before.
+//
+// A text that is not a valid value stays in the box and is marked. The value stays as it was
+// before, and the text counts as an error of the screen (see refused).
 export function useTyped<E extends Field>({
   value,
   whole,
@@ -29,33 +30,35 @@ export function useTyped<E extends Field>({
   onDone,
 }: {
   value: unknown;
-  // The value as it is typed over
+  // The text of the value while the user edits it
   whole: string;
   label: string;
   waits: boolean;
-  // Why a text is no valid value; null: it is one, or on the way to one
+  // Why a text is not a valid value; null if it is valid, or could become valid as the user types
+  // on
   refusal: (text: string) => string | null;
-  // Sets the value of a text; false: it says none, and the value before it stays
+  // Set the value of a text. Returns false if the text says no value; the old value then stays.
   set: (text: string) => boolean;
-  // Sets the value that it had as it took the focus
+  // Set the value from the time when the box took the focus
   putBack: (before: unknown) => void;
-  // With what was typed as it is left
+  // Called with the typed text when the user leaves the box
   onLeave?: (text: string) => void;
-  // As it is left, whatever was typed
+  // Called when the user leaves the box, whether the text has changed or not
   onDone?: () => void;
 }) {
-  // Null while it has no focus; also as a ref, for what happens before the next render
+  // The typed text; null while the box has no focus. The ref has the same text for events that come
+  // before the next render.
   const [typing, setTyping] = useState<string | null>(null);
   const typed = useRef<string | null>(null);
   const type = (text: string | null) => {
     typed.current = text;
     setTyping(text);
   };
-  // The value as it took the focus, and its text then
+  // The value and its text from the time when the box took the focus
   const before = useRef<unknown>(undefined);
   const start = useRef('');
-  // What was left and is not valid, with the value then: shown until the value changes,
-  // e.g. by its slider
+  // A text that was not valid when the user left the box, and the value at that time. The box shows
+  // the text until the value changes, e.g. by the slider.
   const [refused, setRefused] = useState<{ text: string; value: unknown } | null>(null);
   const wrong = refused !== null && refused.value === value ? refused.text : null;
   const why = wrong === null ? null : refusal(wrong);
@@ -65,10 +68,10 @@ export function useTyped<E extends Field>({
     if (refusal(text) !== null || !set(text)) putBack(before.current);
   };
   return {
-    // What it shows in place of the value, if anything
+    // The text to show in place of the value; null for the value itself
     text: typing ?? wrong,
     isTyping: typing !== null,
-    // Whether it shows what was left and is no valid value, and why it is none
+    // Whether the shown text is not valid, and why
     isWrong: typing === null && wrong !== null,
     why,
     props: {

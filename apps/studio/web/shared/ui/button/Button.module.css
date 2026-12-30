@@ -13,8 +13,8 @@
     outline-offset: -2px;
   }
 
-  /* The buttons of a screen and of a dialog. A bar has less room for them:
-     it says their height, the room about their text, and its line. */
+  /* The buttons of a screen and of a dialog. A bar has less space, so it can set their height,
+     their padding and their border. */
   .button:is(
     [data-kind='primary'],
     [data-kind='danger'],
@@ -38,7 +38,7 @@
     }
   }
 
-  /* the main action */
+  /* The main action */
   .button[data-kind='primary'] {
     background: var(--accent-fill);
     color: var(--on-accent);
@@ -77,7 +77,7 @@
   .button[data-kind='plain']:has(> svg:last-child) {
     padding-right: calc(var(--button-room, 14px) / 1.5);
   }
-  /* beside a value */
+  /* Beside a value */
   .button[data-kind='small'] {
     height: 22px;
     padding: 0 7px;
@@ -88,7 +88,7 @@
     }
   }
 
-  /* The buttons of the bars, in the text of the bar: bare, or framed */
+  /* The buttons of a bar, without or with a border, in the text style of the bar */
   .button:is([data-kind='bare'], [data-kind='framed']) {
     --icon-size: 17px;
     flex: none;
@@ -115,8 +115,8 @@
     background: var(--field);
   }
 
-  /* A few words in a row of a sheet: its ground, under the pointer, is
-     larger than its text, which keeps the edge of the row */
+  /* A few words at the end of a row of a sheet. The background under the pointer is wider than the
+     words, and the words still line up with the edge of the row. */
   .button[data-kind='text'] {
     flex: none;
     height: 24px;
@@ -133,7 +133,7 @@
     }
   }
 
-  /* What adds one more to a list, in the place where it will be */
+  /* Adds one more item to a list, at the place where the item will be */
   .button[data-kind='dashed'] {
     justify-self: start;
     margin: 2px 0 0 4px;

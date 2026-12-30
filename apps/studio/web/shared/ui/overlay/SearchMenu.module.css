@@ -83,7 +83,7 @@
     background: var(--raise);
     color: var(--fg);
   }
-  /* on the colour of its section */
+  /* The colour of the section is the background */
   .filter[aria-pressed='true'][data-toned] {
     border-color: transparent;
     background: var(--tone);

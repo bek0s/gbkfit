@@ -14,9 +14,8 @@ export const Parts = ({ className, children }: { className?: string; children: R
   <div className={clsx(styles.parts, className)}>{children}</div>
 );
 
-// A part of a model, e.g. a component of a galaxy, or of what a screen is
-// about: its head, a line, and while it is open its body. Its colour, a
-// token, is that of its dot.
+// A part of what a screen shows, e.g. a component of a galaxy. It has a head, and a body while it
+// is open. `colour` is the token for the colour of its dot.
 export const Part = ({ colour, children }: { colour?: string; children: ReactNode }) => (
   <div
     className={styles.part}
@@ -28,14 +27,18 @@ export const Part = ({ colour, children }: { colour?: string; children: ReactNod
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
-// The line of a part: its chevron, which folds or unfolds it, and only that;
-// its dot, or a picture in the place of it; its name, and its type, in words
-// or as a box that changes it; folded, what it is in a few words, under its
-// name (summary) or in its tooltip (about); a badge at the end of the line of
-// its name; its eye, or the room for one, so that nothing moves as it comes
-// (null: neither); and its menu, which can rename it, or what else is at its
-// end. A click on the line folds or unfolds it, or, of a part that can be
-// selected, selects it; to the keyboard, its name is the button of that.
+// The line at the top of a part. From left to right it has:
+// - the arrow that folds and unfolds the part
+// - the dot, or a picture in its place
+// - the name, and the type as a text or as a box that changes it
+// - a badge
+// - the eye that hides the part in the picture. `null` leaves no space for an eye, and without a
+// value the space stays free.
+// - the menu, or something else in its place
+//
+// While the part is folded, a summary is shown under the name, or in the tooltip (`about`). A click
+// on the line folds or unfolds the part. A part that can be selected is selected instead. With the
+// keyboard the user presses the name to do the same.
 export function PartHead({
   kind,
   name,
@@ -59,7 +62,7 @@ export function PartHead({
   menuTitle,
   end,
 }: {
-  // What it is called, e.g. 'component'
+  // What the part is called, e.g. 'component'
   kind: string;
   name: string;
   type?: ReactNode;
@@ -70,15 +73,15 @@ export function PartHead({
   picture?: ReactNode;
   open: boolean;
   foldable?: boolean;
-  // Undefined: it is not one of those that are selected
+  // undefined if the part cannot be selected
   selected?: boolean;
-  // Whether it is hidden in the picture of the screen
+  // Whether the part is hidden in the picture
   hidden?: boolean;
-  // The worst of the problems of what it folds away
+  // The worst problem inside the part, shown while the part is folded
   severity?: Severity | null;
   onFold: (line: HTMLElement) => void;
   onSelect?: (line: HTMLElement) => void;
-  // Taken: the names that it cannot have
+  // `taken` are the names that the part cannot have
   onRename?: (name: string) => void;
   taken?: string[];
   eye?: ReactNode;
@@ -132,7 +135,7 @@ export function PartHead({
               />
             </Apart>
           ) : (
-            // Its click is that of the line
+            // A click on the button also counts as a click on the line, so it needs no handler
             <button
               type="button"
               className={styles.name}
@@ -156,7 +159,7 @@ export function PartHead({
             label={`The ${kind} ${name}`}
             side="end"
             width={240}
-            // Its rename gives the focus to the field of its name
+            // The entry that renames the part gives the focus to the field for the name
             returnFocus={false}
             entries={entries}
             target={
@@ -172,14 +175,14 @@ export function PartHead({
   );
 }
 
-// What on the line of a part is used by itself, without folding the part
+// Something on the line that is clicked by itself, without folding the part
 const Apart = ({ children }: { children: ReactNode }) => (
   <span role="presentation" onClick={stop}>
     {children}
   </span>
 );
 
-// What a part has, under its line: indented to the name of it
+// The body of a part, indented to line up with the name
 export const PartBody = ({
   pictured,
   hidden,
@@ -194,7 +197,7 @@ export const PartBody = ({
   </div>
 );
 
-// A section of parts, under its head
+// A section of parts with a head
 export const PartsSection = ({
   title,
   about,
@@ -204,9 +207,9 @@ export const PartsSection = ({
 }: {
   title: string;
   about?: string;
-  // Whether it has no parts
+  // Whether there are no parts
   empty: boolean;
-  // What adds one
+  // The button that adds a part
   add?: ReactNode;
   children: ReactNode;
 }) => (

@@ -6,20 +6,19 @@ import styles from './Row.module.css';
 
 interface Label {
   label: ReactNode;
-  // What it is, in the tooltip of its label
+  // The tooltip of the label
   about?: string;
-  // After its label: its unit, or a menu of its units
+  // The unit, or a menu of units, after the label
   unit?: ReactNode;
-  // Under its label
+  // Shown under the label
   note?: ReactNode;
 }
 
-// A row of a sheet: what it is, and its control, the box of its value and
-// what is beside that, e.g. a slider. A number is as wide as numbers are; any
-// other box takes the room that what is beside it leaves. What the row holds
-// across it, under both, is its children. One with a disclosure opens as it
-// is clicked, but on what takes a click of its own, e.g. its box. A heading
-// is a row that is a section of its sheet by itself.
+// A row of a sheet: a label and a control. The control is the box of the value, and can have more
+// beside it, e.g. a slider. The box of a number has a fixed width. Any other box takes the space
+// that is left. The children are shown under the label and the control, across the whole row. A row
+// with a `disclosure` opens on a click, unless the click is on a control. A `heading` is a row that
+// is a section of the sheet by itself.
 export function Row({
   label,
   about,
@@ -34,12 +33,12 @@ export function Row({
   children,
   ...rest
 }: Label & {
-  // Of the label, e.g. what makes it drag the value
+  // The properties of the label, e.g. the handlers that let the user drag the value
   labelProps?: HTMLAttributes<HTMLElement>;
   control?: ReactNode;
   heading?: boolean;
   disclosure?: { open: boolean; onToggle: () => void };
-  // Whether the keys of its list act on it
+  // Whether this is the current row of its list, i.e. the one that the keys act on
   current?: boolean;
 } & Omit<ComponentPropsWithRef<'div'>, 'onClick'>) {
   return (
@@ -78,7 +77,7 @@ export function Row({
   );
 }
 
-// What a row is, or a group of them
+// The label of a row, or of a group of rows
 export const RowLabel = ({
   label,
   about,
@@ -96,27 +95,27 @@ export const RowLabel = ({
   </div>
 );
 
-// Rows, one under the other
+// Rows under each other
 export const Rows = ({ className, children }: { className?: string; children: ReactNode }) => (
   <div className={clsx(styles.rows, className)}>{children}</div>
 );
 
-// The rows of what the row over them holds, set in
+// Rows that belong to the row above them, indented
 export const RowGroup = ({ children }: { children: ReactNode }) => (
   <div className={styles.group}>{children}</div>
 );
 
-// What can be done with what some rows are of, under them: small buttons
+// Small buttons under the rows, for actions on what the rows show
 export const RowActions = ({ children }: { children: ReactNode }) => (
   <div className={styles.actions}>{children}</div>
 );
 
-// What some rows are of, over them
+// A heading over some rows
 export const RowsCaption = ({ children }: { children: ReactNode }) => (
   <h3 className={styles.caption}>{children}</h3>
 );
 
-// A row that is only read: its value as text, from the edge of the boxes
+// A row whose value is only read. The text starts where the boxes of other rows start.
 export const Fact = ({
   label,
   about,
