@@ -193,13 +193,14 @@ def read_result(run: gbkfit.outputs.Run) -> dict[str, Any] | None:
 
 def warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
     """
-    Return what is wrong with a result, and last, with its errors: those
-    of a posterior count each pixel as independent, though a beam covers
-    several.
+    Return what is wrong with a result, and last, with its errors: that
+    some count each pixel as independent (see FitError), though a beam
+    covers several.
     """
     pixels = _beam_pixels(result)
-    if result['posterior'] is None or result['bootstrap'] is not None \
-            or pixels is None or pixels < _LEAST_BEAM:
+    if pixels is None or pixels < _LEAST_BEAM or all(
+            error is None or error.counts_beam
+            for _, _, error in _estimates_of(result).values()):
         return _warnings_of_fit(result)
     return *_warnings_of_fit(result), FitWarning(
         kind='small_errors', elements=(),
@@ -326,12 +327,12 @@ def _values_of(
         name for warning in warnings_of(result) if warning.kind == 'limits'
         for name in warning.elements}
     unmoved = _unmoved_of(best['free'], settings)
+    estimates = _estimates_of(result)
     values = []
     for name, value in best['elements'].items():
         setting = settings[name]
-        is_free = name in best['free']
-        estimate = _estimate_of(result, name, value) if is_free \
-            else Estimate(finite(value), 'best_fit', None)
+        estimate = estimates.get(
+            name, Estimate(finite(value), 'best_fit', None))
         facts = _facts_of(name, setting, parameters, has_start)
         parameter = facts['parameter']
         values.append(ResultValue(**facts | dict(
@@ -345,7 +346,7 @@ def _values_of(
             if name in limited else None,
             is_unmoved=has_start and name in unmoved)))
     for name, value in best['derived'].items():
-        estimate = _estimate_of(result, name, value)
+        estimate = estimates[name]
         parameter = _parameter_of(name)
         values.append(ResultValue(
             name=name, parameter=parameter, title=None, item='', owner=(),
@@ -355,6 +356,20 @@ def _values_of(
             best_fit=finite(value), error=estimate.error,
             is_constrained=True, at_limit=None, is_unmoved=False))
     return tuple(values)
+
+
+def _estimates_of(result: Mapping[str, Any]) -> dict[str, Estimate]:
+    """
+    Return the value and the error of each free element of a result, and
+    of each derived value, by name.
+    """
+    best = result['solutions'][0]
+    free = {
+        name: value for name, value in best['elements'].items()
+        if name in best['free']}
+    return {
+        name: _estimate_of(result, name, value)
+        for name, value in (free | best['derived']).items()}
 
 
 def _estimate_of(

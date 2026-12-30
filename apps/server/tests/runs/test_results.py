@@ -224,6 +224,21 @@ def test_the_errors_of_a_posterior_are_too_small_with_a_beam(folder):
         dict(posa=360.0))) == []
 
 
+def test_the_errors_of_an_older_covariance_are_too_small_with_a_beam():
+    # Of a version that told the beam, but did not count it yet
+    def warned(result):
+        said = fit_result_of(result, {}, {}, has_start=True).warnings
+        assert said == warnings_of(result)
+        return [warning.kind for warning in said]
+    result = FIT.info()
+    assert warned(result) == []
+    del result['solutions'][0]['covariance']['raw_std']
+    assert warned(result) == ['small_errors']
+    # It has no errors that could be
+    result['solutions'][0]['covariance'] = None
+    assert warned(result) == []
+
+
 def test_a_result_that_cannot_be_read_says_so(folder):
     written(folder)
     run = gbkfit.outputs.open(str(folder))
