@@ -1,8 +1,8 @@
 """
-The preferences of the user of the pages (e.g. the theme of the Studio),
-in their folder of GBKFIT, the same whatever the folder served or the
-port: unlike the storage of a browser, which is that of an address, and
-so of a port.
+The preferences of the user, e.g. the theme of the Studio. They are in
+the folder of GBKFIT of the user, so that they are the same for each
+folder that is served and for each port. The storage of a browser would
+be different for each port.
 """
 
 import asyncio
@@ -35,53 +35,57 @@ _FILE = 'preferences.json'
 
 class PreferenceValues(Model):
     """
-    Preferences by their names: what the server itself goes by, and any
-    that its clients keep for themselves (e.g. `theme`). One that is
-    null or not there is not set.
+    The preferences, by name. The server uses only `pictures`. Clients
+    can keep any other preferences here, e.g. `theme`. A preference that
+    is null or absent is not set.
     """
     model_config = ConfigDict(
         extra='allow', json_schema_serialization_defaults_required=False)
     pictures: DeviceDriver | None = None
     """
-    What renders the pictures: the `driver` of one of `/devices`; not
-    set: the first graphics card, or without one the processor.
+    The device that renders the pictures, which is the `driver` of one
+    of `/devices`. If it is not set, the first graphics card is used, or
+    the processor if there is no graphics card.
     """
 
 
 class Preferences(Model):
-    """The preferences of the user of the pages."""
+    """The preferences of the user."""
     file: str
-    """Where they are kept: the same for every folder served."""
+    """
+    The path of the file of the preferences. It is the same for each
+    folder that is served.
+    """
     order: int
-    """Raised as they change."""
+    """A number that grows each time the preferences change."""
     values: PreferenceValues
 
 
 class PreferencesChanged(Model):
-    """The event of preferences set, by any client."""
+    """A client changed the preferences."""
     type: Literal['preferences'] = 'preferences'
     preferences: Preferences
-    """All of them, as they are now."""
+    """All preferences after the change."""
 
 
 def user_folder() -> Path:
     """
-    Return the folder of GBKFIT of the user: ~/.gbkfit on every system
-    (as ~/.jupyter or ~/.astropy are; on Windows, in the folder of the
-    user, %USERPROFILE%), or that of $GBKFIT_HOME.
+    Return the folder of GBKFIT of the user. This is $GBKFIT_HOME if it
+    is set, or else ~/.gbkfit on every system, in the same way as
+    ~/.jupyter and ~/.astropy.
     """
     return Path(os.environ.get('GBKFIT_HOME') or Path.home() / '.gbkfit')
 
 
 class PreferencesFile:
     """
-    The file of the preferences of the user, of JSON: it is made as the
-    first is set.
+    The file of the preferences of the user, in JSON. The file is made
+    when the first preference is set.
 
     Parameters
     ----------
     events : Publisher
-        Where the clients are told of those that are set.
+        Where the changes are published (see PreferencesChanged).
     """
 
     def __init__(self, events: Publisher[PreferencesChanged]):
@@ -90,15 +94,16 @@ class PreferencesFile:
 
     def read(self) -> Preferences:
         """
-        Return the preferences: none if the file is not there.
+        Return the preferences. None of them is set if there is no file.
 
         Raises
         ------
         Invalid
-            If the file is not one of preferences (e.g. edited by hand):
-            it is kept, for the user to mend or delete.
+            If the file is not valid, e.g. because it was edited by
+            hand. The file is kept, so that the user can mend it.
         """
-        # Before the file is read: what is set meanwhile has a higher
+        # The order is taken before the file is read, so that a change
+        # in the meantime has a higher one
         order = self._events.order
         try:
             text = self._path.read_text(encoding='utf-8')
@@ -116,20 +121,27 @@ class PreferencesFile:
 
     async def update(self, changes: PreferenceValues) -> Preferences:
         """
-        Set the preferences that are given (None: remove it), keeping
-        the others; tell the clients, and return them all. It is called
-        in the event loop.
+        Change some preferences, publish an event, and return all
+        preferences. This must be called in the event loop.
+
+        Parameters
+        ----------
+        changes : PreferenceValues
+            The preferences to set. A preference that is None is
+            removed. The preferences that are not given stay as they
+            are.
 
         Raises
         ------
         Invalid
-            If the device of the pictures is not one of this machine, or
-            the file is not one of preferences (see read).
+            If this machine does not have the device of the pictures, or
+            if the file is not valid (see read).
         """
         if changes.pictures is not None:
             await asyncio.to_thread(
                 check_device, changes.pictures, ('pictures',))
-        # Nothing is awaited from here on: no other change comes between
+        # Nothing is awaited from here on, so that no other change can
+        # come in between
         values = self.read().values.model_dump() \
             | changes.model_dump(exclude_unset=True)
         values = {
@@ -144,5 +156,5 @@ class PreferencesFile:
         return preferences
 
     def _of(self, values: PreferenceValues, order: int) -> Preferences:
-        """Return the preferences of some values, in the file."""
+        """Return the preferences with the given values."""
         return Preferences(file=str(self._path), order=order, values=values)

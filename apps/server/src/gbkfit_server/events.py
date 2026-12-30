@@ -1,7 +1,7 @@
 """
-The events of the server, which its clients follow; and the one count of
-what changes in it. Each event is a shape of the contract, beside what
-it tells of: server.ServerEvent names them all.
+The events that the server sends to its clients (see Events). An event
+is a shape of the contract, and is defined in the module that publishes
+it. The type server.ServerEvent has all of them.
 """
 
 import asyncio
@@ -21,35 +21,34 @@ __all__ = [
 
 class Publisher[Event](Protocol):
     """
-    The events of the server, for what publishes some of them: of the
-    types that it names, each of which the server has to have (see
-    server.ServerEvent).
+    The events of the server, as a module sees them that publishes
+    events of some types. All these types must be in server.ServerEvent.
     """
 
     @property
     def order(self) -> int:
-        """The last of the count of the changes."""
+        """The order of the last change (see Events)."""
         ...
 
     def count(self) -> int:
-        """Count one change more, and return its order."""
+        """Count a change, and return its order."""
         ...
 
     def publish(self, event: Event) -> None:
-        """Send an event to every subscriber."""
+        """Send an event to all subscribers."""
         ...
 
 
 class Events[Event: Model]:
     """
-    The events of the server, to each of its subscribers.
+    The events of the server, and the count of all changes in it.
 
     Attributes
     ----------
     order : int
-        The last of the count of the changes (see count), which starts
-        at the time (ms): a server started anew goes on above all that
-        the one before it told.
+        The order of the last change (see count). The count starts at
+        the present time in ms, so that the orders of a server are
+        higher than those of the server that ran before it.
     """
 
     def __init__(self) -> None:
@@ -58,22 +57,23 @@ class Events[Event: Model]:
 
     def count(self) -> int:
         """
-        Count one change more, and return its order: of two of a thing,
-        the higher is of the newer.
+        Count a change, and return its order. If a client has two states
+        of the same thing, the one with the higher order is newer.
         """
         self.order += 1
         return self.order
 
     def publish(self, event: Event) -> None:
-        """Send an event to every subscriber."""
+        """Send an event to all subscribers."""
         for queue in self._queues:
             queue.put_nowait(event)
 
     @contextlib.contextmanager
     def subscribed(self) -> Generator[AsyncIterator[Event]]:
         """
-        Lend the events published in the block, as they come, until they
-        end (see close).
+        Give the events that are published while the block of this
+        context manager runs. The events end when they are closed (see
+        close).
         """
         queue: asyncio.Queue[Event] = asyncio.Queue()
         self._queues.add(queue)
@@ -83,7 +83,10 @@ class Events[Event: Model]:
             self._queues.discard(queue)
 
     def close(self) -> None:
-        """End the events of every subscriber, once it has had them."""
+        """
+        End the events. The subscribers still get the events that were
+        published before.
+        """
         for queue in self._queues:
             queue.shutdown()
         self._queues.clear()
@@ -91,7 +94,7 @@ class Events[Event: Model]:
 
 async def _taken[Event](
         queue: asyncio.Queue[Event]) -> AsyncIterator[Event]:
-    """Yield what a queue gives, until it is shut down."""
+    """Yield the events of a queue until it is shut down."""
     with contextlib.suppress(asyncio.QueueShutDown):
         while True:
             yield await queue.get()

@@ -1,5 +1,4 @@
 """
-gbkfit-server: the server of GBKFIT, which serves the projects of a
-folder to its clients (e.g. the Studio) over HTTP: their files, runs
-and events (see server and api).
+gbkfit-server, the server of GBKFIT. It serves the projects of a folder
+over HTTP to its clients, e.g. the Studio (see server and api).
 """

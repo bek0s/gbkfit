@@ -1,6 +1,7 @@
 """
-The base of the shapes of the contract, and those that they share: what
-clients send and what the server answers (see api/contract.py).
+The base class of the shapes of the contract (see Model), and the shapes
+that several modules use. The shapes are what clients send and what the
+server answers (see api/contract.py).
 """
 
 import dataclasses
@@ -36,9 +37,10 @@ __all__ = [
 
 class Model(BaseModel):
     """
-    A shape of the contract: it has the fields it names and no others,
-    never changes, and has no number that JSON cannot say (NaN is null).
-    The docstrings under its fields are their descriptions there.
+    A shape of the contract. A shape cannot have other fields than its
+    own, and cannot be changed after it was made. It has no NaN or
+    infinity, because JSON has neither. The docstrings under the fields
+    are the descriptions in the contract.
     """
     model_config = ConfigDict(
         extra='forbid', frozen=True, allow_inf_nan=False,
@@ -46,10 +48,10 @@ class Model(BaseModel):
         json_schema_serialization_defaults_required=True)
 
 
-# The options of a piece, or of a part of one, as its file has them
+# The options of a piece or of a part, as they are in the file
 type Options = dict[str, Any]
 
-# The path of an option in those of a piece: ('components', 0, 'name')
+# The path of an option in a piece, e.g. ('components', 0, 'name')
 type OptionPath = tuple[str | int, ...]
 
 type Time = AwareDatetime
@@ -58,7 +60,7 @@ type Unit = Annotated[str | None, Field(description=(
     "Its names with their powers, e.g. `Jy km beam-1 s-1`; empty: a number "
     "without one; null: not known."))]
 
-# Numbers in a row, null where there is none
+# A list of numbers. A number that is missing or not finite is null.
 type Series = tuple[float | None, ...]
 
 type Point = Annotated[
@@ -66,26 +68,26 @@ type Point = Annotated[
 
 
 def now() -> Time:
-    """Return the time now."""
+    """Return the present time."""
     return datetime.datetime.now(datetime.UTC)
 
 
 def finite(value: float | None) -> float | None:
-    """Return a number, or None if there is none or it is not finite."""
+    """Return a number; None if it is None or not finite."""
     return None if value is None or not math.isfinite(value) \
         else float(value)
 
 
 def series(values: Iterable[float]) -> Series:
-    """Return numbers in a row, None for those that are not finite."""
+    """Return a list of numbers, with None if one is not finite."""
     return tuple(map(finite, values))
 
 
 @dataclasses.dataclass(frozen=True)
 class OneOf:
     """
-    What a text is, in its type: a word of a list that the library
-    keeps, which the contract then gives.
+    An annotation for the type of a text that must be one of several
+    words. The words come from the library, and the contract lists them:
 
         type FitterFamily = Annotated[str, OneOf(FITTER_FAMILY_TITLES)]
     """
@@ -96,7 +98,7 @@ class OneOf:
 
 
 class Quantity(Model):
-    """A number and its unit."""
+    """A number with a unit."""
     value: float
     unit: str
 
@@ -113,20 +115,23 @@ class CardDriver(Model):
     """The number of the card, as CUDA counts them."""
 
 
-# That of a device of the machine, as the section 'driver' of a setup
-# has it
+# The driver of a device of the machine, with the same options as in the
+# section `driver` of a setup
 type DeviceDriver = Annotated[
     ProcessorDriver | CardDriver, Field(discriminator='type')]
 
 
 class Problem(Model):
-    """What is wrong with options, as the library says it."""
+    """A problem of options, with the message of the library."""
     severity: Literal['error', 'warning']
     path: OptionPath
-    """That of the option that mends it; empty if no one does."""
+    """
+    The path of the option that has to be changed. Empty if the problem
+    is not about one option.
+    """
     message: str
 
 
 class Problems(Model):
-    """What is described, with what is wrong with it."""
+    """The base class of descriptions that can have problems."""
     problems: tuple[Problem, ...]

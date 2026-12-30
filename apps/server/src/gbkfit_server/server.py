@@ -1,6 +1,6 @@
 """
-The server: what works for its clients as long as it runs, which the API
-serves (see api).
+The server (see Server). It has all the objects that work for the
+clients, and the API gives access to them (see api).
 """
 
 import asyncio
@@ -70,39 +70,50 @@ __all__ = [
 class WorkspaceFolder(Model):
     """The folder that the server serves."""
     path: str
-    """Its path, absolute."""
+    """The absolute path of the folder."""
     name: str
     is_project: bool
-    """Whether it is itself a project ('.'), its only one."""
+    """
+    Whether the folder itself is a project. It is then the only project,
+    with the path '.'.
+    """
 
 
 class ServerIdentity(Model):
-    """Which server this is, and what it serves."""
+    """The identity of the server, and the folder that it serves."""
     name: str
     version: str
     instance: str
-    """Another one at each start of the server."""
+    """An id that is new each time the server starts."""
     workspace: WorkspaceFolder
     pages: tuple[str, ...]
-    """The names of the pages, each served at /<name>/."""
+    """The names of the pages. Each page is served at /<name>/."""
 
 
 class Snapshot(Model):
-    """The first event of a connection: all that the others change."""
+    """
+    The first event of a connection. It has the present state of all
+    that the later events change.
+    """
     type: Literal['snapshot'] = 'snapshot'
     order: int
-    """What is told next has a higher one."""
+    """All later events have a higher order."""
     server: ServerIdentity
     renders: tuple[Render, ...]
+    """The renders that are going on, except quick ones."""
     preparations: tuple[Preparation, ...]
     runs: tuple[Run, ...]
     """
-    Those that wait or are going, of this server and of the projects
-    whose runs were asked for; and the last 8 that ended since it
-    started, for the list of a page that is opened after them.
+    The runs that wait or run. They are the runs of this server, and of
+    the projects whose runs were asked for. The last 8 runs that ended
+    since the server started are also here, so that a page that is
+    opened later can list them.
     """
     preferences: Preferences | None
-    """null: their file cannot be read, and `/preferences` says why."""
+    """
+    null if the file of the preferences cannot be read. `/preferences`
+    then says why.
+    """
 
 
 type ServerEvent = Annotated[
@@ -113,36 +124,50 @@ type ServerEvent = Annotated[
 
 class Server:
     """
-    What works for the clients of a folder: its workspace, and what
-    describes, draws, renders, runs and follows what is in it.
+    The server of a folder. It makes the objects below, and connects
+    them.
 
     Parameters
     ----------
     root : str
         The folder (see Workspace).
     executor : Executor
-        What runs the fits and the preparations.
+        The executor that runs the fits and the preparations.
     renders : Renderer, optional
-        What renders; by default a pool of workers (see RenderPool), on
-        the device that the user prefers.
+        The object that does the renders. The default is a pool of
+        workers (see RenderPool) that use the device from the
+        preferences of the user.
     limits : ServerLimits, optional
-        How much it uses, and how often it looks.
+        The limits of the server.
 
     Attributes
     ----------
     workspace : Workspace
+        The projects and their files.
     overviews : Overviews
+        The overviews of the projects.
     events : Events
+        The events for the clients.
     jobs : Jobs
+        The work that is going on in the projects.
     preparations : Preparations
+        The preparations of files of data.
     runs : KnownRuns
+        The runs that the server follows.
     control : RunControl
+        The object that starts, stops, resumes and deletes runs.
     setup_checks : Checker
+        The checks of the setups.
     dataset_checks : Checker
+        The checks of the datasets.
     thumbnails : Thumbnails
+        The small pictures of the datasets.
     renders : Renderer
+        The object that does the renders.
     evaluations : Evaluations
+        The evaluations of the models, and the views of data.
     preferences : PreferencesFile
+        The preferences of the user.
     """
 
     def __init__(
@@ -152,7 +177,7 @@ class Server:
     ):
         self._limits = limits
         self._instance = uuid.uuid4().hex
-        # That of the clients, while it runs
+        # The event loop of the requests; None before the server runs
         self._loop: asyncio.AbstractEventLoop | None = None
         self.workspace = Workspace(root, self._project_changed)
         self.overviews = Overviews(self.workspace)
@@ -183,8 +208,12 @@ class Server:
 
     def identity(self, pages: Iterable[str]) -> ServerIdentity:
         """
-        Return which server this is, with the names of the pages that
-        are served with it.
+        Return the identity of the server.
+
+        Parameters
+        ----------
+        pages : iterable of str
+            The names of the pages that are served.
         """
         folder = self.workspace.root
         return ServerIdentity(
@@ -197,8 +226,8 @@ class Server:
 
     def snapshot(self, pages: Iterable[str]) -> Snapshot:
         """
-        Return all that the events change, as it is now (pages: see
-        identity).
+        Return the present state for a client that connects (see
+        identity for pages).
         """
         try:
             preferences = self.preferences.read()
@@ -212,8 +241,8 @@ class Server:
 
     def _renders_driver(self) -> DeviceDriver | None:
         """
-        Return the driver of the renders that the user prefers; None if
-        they prefer none, or their preferences cannot be read.
+        Return the driver of the renders from the preferences. Return
+        None if it is not set, or if the preferences cannot be read.
         """
         try:
             return self.preferences.read().values.pictures
@@ -223,10 +252,9 @@ class Server:
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:
         """
-        In the block, run what works beside the requests: what renders,
-        what follows the runs, what has the previews, the jobs, and what
-        releases what nothing uses. Each ends with the block, the last
-        first, even if another fails to.
+        Run the parts of the server that work in the background, while
+        the block of this context manager runs. At the end of the block,
+        the parts end in the reverse order, even if one of them fails.
         """
         self._loop = asyncio.get_running_loop()
         async with contextlib.AsyncExitStack() as stack:
@@ -240,29 +268,29 @@ class Server:
 
     def end_answers(self) -> None:
         """
-        End what is being answered and can take long: the events, which
-        go on for ever, and the renders. A web server that stops waits
-        for all its answers before the block of running ends.
+        End the answers that can take long: the events, which never end
+        on their own, and the renders. A web server that stops first
+        waits for all answers, and only then ends the block of running.
         """
         self.events.close()
         self.renders.close()
 
     def _project_changed(self, change: ProjectChange) -> None:
         """
-        Tell the clients that a project was written in, whichever thread
-        did.
+        Handle a change of a project. The change can come from any
+        thread.
         """
         if self._loop is not None:
             self._loop.call_soon_threadsafe(self._tell_of_project, change)
 
     def _tell_of_project(self, change: ProjectChange) -> None:
-        """Tell the clients that a project was written in."""
+        """Handle a change of a project, in the event loop."""
         self.preparations.follow(change)
         self.events.publish(
             ProjectChanged(order=self.events.count(), **dict(change)))
 
     async def _release(self) -> None:
-        """Release what nothing uses."""
+        """Free the memory that was not used for a while."""
         self.evaluations.release(self._limits.unused_seconds)
         await self.renders.release(self._limits.unused_seconds)
         return_memory()

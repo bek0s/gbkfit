@@ -1,4 +1,4 @@
-"""How much the server uses, and how often it looks at what goes on."""
+"""The limits of the server (see ServerLimits)."""
 
 import dataclasses
 
@@ -11,43 +11,44 @@ __all__ = [
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class ServerLimits:
     """
-    How much the server uses, for how long, and how often it looks at
-    what it follows.
+    How much memory the server uses, how long it keeps things, and how
+    often it looks for changes.
 
     Attributes
     ----------
     renders : int
-        The most renders at once, each in a worker.
+        How many renders run at the same time at most. Each has a
+        worker.
     quick_seconds : float
-        The time that a quick render takes at most. One that runs longer
-        is told to the clients, and stopped when its own goes away.
+        How long a quick render takes at most. A render that takes
+        longer is announced to the clients, and is stopped when its own
+        client goes away.
     model_life_seconds : float
-        The time that a worker of the renders keeps the models that it
-        loaded last, with their memory on the GPU, for the next render
-        of them.
+        How long a free worker keeps its models, which use memory on the
+        GPU.
     cube_bytes : int
-        The most bytes of the cubes kept in memory for their views, with
-        what is measured of them (e.g. of 300 x 300 pixels and 100
-        channels, those of 11 results of fits).
+        How many bytes the cubes in memory take at most, including what
+        was measured of them. The default is enough for the results of
+        11 fits with 300 x 300 pixels and 100 channels.
     unused_seconds : float
-        The time that what nothing uses is kept: the cubes in memory,
-        and the workers of the renders, with what they hold of the GPU.
+        How long cubes and workers are kept after they were used last.
     release_every_seconds : float
-        The time between two looks for it.
+        How often the server looks for cubes and workers that were not
+        used for this time.
     check_seconds : float
-        The time that one answer checks the pieces of a project that
-        were not checked yet.
+        How long one answer can take to check pieces that were not
+        checked before. The other pieces are left for the next answer.
     run_read_every_seconds : float
-        The time between two reads of the runs that are going.
+        How often the runs that are running are read.
     run_look_every_seconds : float
-        The time between two looks at the projects, for runs that others
-        started or removed.
+        How often the server looks for runs that others have started or
+        removed.
     ended_runs : int
-        How many of the runs that ended last a client hears of as it
+        How many of the runs that ended last are sent to a client that
         connects.
     previews : int
-        The most previews of preparations that are kept of a project:
-        the older ones are removed as a new one ends.
+        How many previews of preparations a project can have. When a new
+        one ends, the oldest ones are removed.
     """
     renders: int = 2
     quick_seconds: float = 1.0

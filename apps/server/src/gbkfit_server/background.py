@@ -1,6 +1,6 @@
 """
-What the server does again and again beside the requests (e.g. follow
-the runs), which goes on whatever happens.
+Work that the server repeats in the background, e.g. to follow the runs
+(see Repeated).
 """
 
 import asyncio
@@ -18,17 +18,18 @@ _log = logging.getLogger(__name__)
 
 class Repeated:
     """
-    Something done again and again, in the block of this. An error of it
-    is logged, once while it fails, and it is tried again.
+    An action that is repeated while the block of this context manager
+    runs. If the action fails, it is tried again. The error is logged
+    only the first time, until the action succeeds again.
 
     Parameters
     ----------
     action : Callable
-        What is done each time.
+        The function that does the action.
     every : float
-        The time between the end of one and the start of the next (s).
+        The time from the end of an action to the start of the next (s).
     what : str
-        What it does, for the log (e.g. "following the runs").
+        A name of the action for the log, e.g. "following the runs".
     """
 
     def __init__(
@@ -48,7 +49,7 @@ class Repeated:
             await asyncio.wait({self._task})
 
     async def _repeat(self) -> None:
-        """Do it again and again, until cancelled."""
+        """Repeat the action until the task is cancelled."""
         fails = False
         while True:
             try:

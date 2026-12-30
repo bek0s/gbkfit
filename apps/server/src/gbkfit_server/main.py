@@ -4,9 +4,12 @@ gbkfit-server: serve the projects of a folder (see gbkfit_server).
     gbkfit-server [FOLDER] [--ip IP] [--port PORT] [--jobs N]
                   [--gpus LIST] [--open]
 
-It prints the link to connect with, which has its token (and opens it
-with --open). It listens on this machine only by default; reach a
-remote one through an SSH tunnel (ssh -L 8765:localhost:8765 HOST).
+The server prints the link to connect with, which includes the token of
+the clients. With --open, it also opens the link in the browser. By
+default, it can be reached only from the same machine. A server on
+another machine can be reached through an SSH tunnel:
+
+    ssh -L 8765:localhost:8765 HOST
 """
 
 import argparse
@@ -63,7 +66,7 @@ def _make_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run gbkfit-server: serve a folder, until Ctrl-C."""
+    """Serve a folder until Ctrl-C."""
     parser = _make_parser()
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
@@ -71,7 +74,8 @@ def main() -> None:
     if not 0 <= args.port <= 65535:
         parser.error("argument --port: must be from 0 to 65535")
     if args.gpus is not None:
-        # Of this process, and of those it starts (fits and pictures)
+        # The processes that the server starts, for fits and renders,
+        # inherit the variable
         os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(args.gpus)
     try:
         server = Server(
@@ -95,8 +99,9 @@ def main() -> None:
         f"gbkfit-server {version('gbkfit-server')}: serving "
         f"{server.workspace.root}\n    {link}", file=sys.stderr, flush=True)
     if args.open:
-        # The page waits for the server, which listens already; in a
-        # thread, as some browsers return only once closed
+        # The socket listens already, so that the page waits until the
+        # server answers. The call is in a thread, because with some
+        # browsers it returns only when the browser is closed.
         threading.Thread(
             target=webbrowser.open, args=[link], daemon=True).start()
     app = uvicorn.Config(create_app(server, token), log_level='warning')
@@ -105,7 +110,7 @@ def main() -> None:
 
 
 class _WebServer(uvicorn.Server):
-    """A web server that ends the long answers of a server first."""
+    """A web server that ends the long answers before it stops."""
 
     def __init__(self, config: uvicorn.Config, server: Server):
         super().__init__(config)
@@ -119,13 +124,13 @@ class _WebServer(uvicorn.Server):
 
 def _listen(ip: str, port: int) -> socket.socket:
     """
-    Return a socket that listens on a port (0: any that is free) of an
-    address.
+    Return a socket that listens on a port of an address. The port 0
+    stands for any free port.
 
     Raises
     ------
     OSError
-        If it cannot, e.g. if the port is in use.
+        If this is not possible, e.g. because the port is in use.
     """
     family = socket.AF_INET6 if ':' in ip else socket.AF_INET
     return socket.create_server((ip, port), family=family)

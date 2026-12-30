@@ -1,6 +1,6 @@
 """
-Work that several clients ask for at once, and that is done once
-(see SharedWork).
+Work that is done once although several clients ask for it at the same
+time (see SharedWork).
 """
 
 import asyncio
@@ -18,30 +18,39 @@ __all__ = [
 ]
 
 
-# What waits until a client goes away
+# A function that waits until a client goes away
 type Gone = Callable[[], Awaitable[None]]
 
 
 class _Files(Protocol):
     def are_current(self) -> bool:
-        """Check whether every file is as it was read."""
+        """Return whether no file has changed since it was read."""
         ...
 
 
 class MadeOfFiles(Protocol):
-    """What was made of files, which can have changed since."""
+    """A result that was made from files."""
 
     @property
     def files(self) -> _Files:
-        """These files (see FileStates)."""
+        """The files, as they were when they were read."""
         ...
 
 
 @dataclasses.dataclass(eq=False)
 class _Work[Result]:
     """
-    Something being done, how many wait for it, and what tells that none
-    does any more.
+    A work that is going on.
+
+    Attributes
+    ----------
+    task : Task
+        The asyncio task that does the work.
+    left : Event
+        The event that is set when no client waits for the work any
+        more.
+    waiting : int
+        The number of clients that wait for the work.
     """
     task: asyncio.Task[Result]
     left: asyncio.Event
@@ -50,11 +59,13 @@ class _Work[Result]:
 
 class SharedWork[Result: MadeOfFiles]:
     """
-    Works by what they are of: one that is asked for again while it is
-    done is done once, for all that wait for it, and is told that its
-    client is gone once the last of them is. Each client gets a result
-    of the files as they are once it asks: the work is done again for
-    those that joined it, if a file changed since it was read.
+    The works that are going on, by their keys. If a client asks for a
+    work that is going on already, the client joins it. The work can be
+    given up only when all its clients have gone away.
+
+    A client never gets a result of files that are older than its
+    request. If a file changed after the work read it, the work is done
+    again for the clients that joined it.
     """
 
     def __init__(self) -> None:
@@ -65,16 +76,19 @@ class SharedWork[Result: MadeOfFiles]:
             gone: Gone
     ) -> Result:
         """
-        Return the result of a work, started unless it is being done.
+        Return the result of a work. The work is started if it is not
+        going on already.
 
         Parameters
         ----------
         key : Hashable
-            What it is of.
+            The key of the work. Equal keys stand for the same work.
         start : Callable
-            What does it, given what waits until no client is left.
+            A function that does the work. Its argument is a function
+            that waits until no client is left.
         gone : Gone
-            What waits until the client of this call goes away.
+            A function that waits until the client of this call goes
+            away.
 
         Raises
         ------
@@ -92,8 +106,8 @@ class SharedWork[Result: MadeOfFiles]:
             gone: Gone
     ) -> Result:
         """
-        Return the result of a work, whatever became of its files
-        (see result).
+        Return the result of a work (see result), also if its files have
+        changed.
         """
         work = self._works.get(key)
         if work is None:
@@ -117,7 +131,7 @@ class SharedWork[Result: MadeOfFiles]:
     def _started(
             self, key: Hashable, start: Callable[[Gone], Awaitable[Result]]
     ) -> _Work[Result]:
-        """Start a work."""
+        """Start a work, and return it."""
         left = asyncio.Event()
 
         async def gone() -> None:
@@ -130,8 +144,8 @@ class SharedWork[Result: MadeOfFiles]:
             if (ended := self._works.get(key)) and ended.task is task:
                 del self._works[key]
             if not task.cancelled():
-                # Read, so that one that no client is left to hear of is
-                # not told as lost
+                # The error is read here, because asyncio logs an error
+                # that nobody reads, e.g. if no client is left
                 task.exception()
 
         task = asyncio.create_task(work())

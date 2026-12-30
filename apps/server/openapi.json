@@ -3684,12 +3684,12 @@
             },
             "type": "array",
             "title": "Shape",
-            "description": "As numpy has it: the axis of the rows last, e.g. (ny, nx)."
+            "description": "The shape in numpy, e.g. (ny, nx) for a map."
           },
           "offset": {
             "type": "integer",
             "title": "Offset",
-            "description": "Where its values start (bytes, from the end of the header)."
+            "description": "The position of the first value, in bytes from the end of the\nheader."
           }
         },
         "type": "object",
@@ -3699,7 +3699,7 @@
           "offset"
         ],
         "title": "ArrayEntry",
-        "description": "An array of an answer."
+        "description": "The entry of an array in the header of an answer."
       },
       "ArrayKind": {
         "type": "string",
@@ -5251,7 +5251,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -6519,7 +6519,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -6657,7 +6657,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -6937,7 +6937,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -7315,7 +7315,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -8421,7 +8421,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -9437,25 +9437,25 @@
                 "type": "null"
               }
             ],
-            "description": "What renders the pictures: the `driver` of one of `/devices`; not\nset: the first graphics card, or without one the processor."
+            "description": "The device that renders the pictures, which is the `driver` of one\nof `/devices`. If it is not set, the first graphics card is used, or\nthe processor if there is no graphics card."
           }
         },
         "additionalProperties": true,
         "type": "object",
         "title": "PreferenceValues",
-        "description": "Preferences by their names: what the server itself goes by, and any\nthat its clients keep for themselves (e.g. `theme`). One that is\nnull or not there is not set."
+        "description": "The preferences, by name. The server uses only `pictures`. Clients\ncan keep any other preferences here, e.g. `theme`. A preference that\nis null or absent is not set."
       },
       "Preferences": {
         "properties": {
           "file": {
             "type": "string",
             "title": "File",
-            "description": "Where they are kept: the same for every folder served."
+            "description": "The path of the file of the preferences. It is the same for each\nfolder that is served."
           },
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as they change."
+            "description": "A number that grows each time the preferences change."
           },
           "values": {
             "$ref": "#/components/schemas/PreferenceValues"
@@ -9468,7 +9468,7 @@
           "values"
         ],
         "title": "Preferences",
-        "description": "The preferences of the user of the pages."
+        "description": "The preferences of the user."
       },
       "PreferencesChanged": {
         "properties": {
@@ -9480,7 +9480,7 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/Preferences",
-            "description": "All of them, as they are now."
+            "description": "All preferences after the change."
           }
         },
         "type": "object",
@@ -9489,7 +9489,7 @@
           "preferences"
         ],
         "title": "PreferencesChanged",
-        "description": "The event of preferences set, by any client."
+        "description": "A client changed the preferences."
       },
       "Preparation": {
         "properties": {
@@ -9757,7 +9757,7 @@
           },
           "path": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "That of the option that mends it; empty if no one does."
+            "description": "The path of the option that has to be changed. Empty if the problem\nis not about one option."
           },
           "message": {
             "type": "string",
@@ -9771,7 +9771,7 @@
           "message"
         ],
         "title": "Problem",
-        "description": "What is wrong with options, as the library says it."
+        "description": "A problem of options, with the message of the library."
       },
       "Problems": {
         "properties": {
@@ -9788,7 +9788,7 @@
           "problems"
         ],
         "title": "Problems",
-        "description": "What is described, with what is wrong with it."
+        "description": "The base class of descriptions that can have problems."
       },
       "ProcessorDriver": {
         "properties": {
@@ -10301,7 +10301,7 @@
           "unit"
         ],
         "title": "Quantity",
-        "description": "A number and its unit."
+        "description": "A number with a unit."
       },
       "Reading": {
         "properties": {
@@ -10529,7 +10529,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -11401,7 +11401,7 @@
           "instance": {
             "type": "string",
             "title": "Instance",
-            "description": "Another one at each start of the server."
+            "description": "An id that is new each time the server starts."
           },
           "workspace": {
             "$ref": "#/components/schemas/WorkspaceFolder"
@@ -11412,7 +11412,7 @@
             },
             "type": "array",
             "title": "Pages",
-            "description": "The names of the pages, each served at /<name>/."
+            "description": "The names of the pages. Each page is served at /<name>/."
           }
         },
         "type": "object",
@@ -11424,7 +11424,7 @@
           "pages"
         ],
         "title": "ServerIdentity",
-        "description": "Which server this is, and what it serves."
+        "description": "The identity of the server, and the folder that it serves."
       },
       "SetupCheck": {
         "properties": {
@@ -12026,7 +12026,7 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "What is told next has a higher one."
+            "description": "All later events have a higher order."
           },
           "server": {
             "$ref": "#/components/schemas/ServerIdentity"
@@ -12036,7 +12036,8 @@
               "$ref": "#/components/schemas/Render"
             },
             "type": "array",
-            "title": "Renders"
+            "title": "Renders",
+            "description": "The renders that are going on, except quick ones."
           },
           "preparations": {
             "items": {
@@ -12051,7 +12052,7 @@
             },
             "type": "array",
             "title": "Runs",
-            "description": "Those that wait or are going, of this server and of the projects\nwhose runs were asked for; and the last 8 that ended since it\nstarted, for the list of a page that is opened after them."
+            "description": "The runs that wait or run. They are the runs of this server, and of\nthe projects whose runs were asked for. The last 8 runs that ended\nsince the server started are also here, so that a page that is\nopened later can list them."
           },
           "preferences": {
             "anyOf": [
@@ -12062,7 +12063,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: their file cannot be read, and `/preferences` says why."
+            "description": "null if the file of the preferences cannot be read. `/preferences`\nthen says why."
           }
         },
         "type": "object",
@@ -12076,7 +12077,7 @@
           "preferences"
         ],
         "title": "Snapshot",
-        "description": "The first event of a connection: all that the others change."
+        "description": "The first event of a connection. It has the present state of all\nthat the later events change."
       },
       "Source": {
         "oneOf": [
@@ -12477,7 +12478,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -12726,7 +12727,7 @@
             "type": "string",
             "const": "<f4",
             "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
+            "description": "The type of the values of all arrays, with its name in numpy.",
             "default": "<f4"
           },
           "arrays": {
@@ -12880,7 +12881,7 @@
           "path": {
             "type": "string",
             "title": "Path",
-            "description": "Its path, absolute."
+            "description": "The absolute path of the folder."
           },
           "name": {
             "type": "string",
@@ -12889,7 +12890,7 @@
           "is_project": {
             "type": "boolean",
             "title": "Is Project",
-            "description": "Whether it is itself a project ('.'), its only one."
+            "description": "Whether the folder itself is a project. It is then the only project,\nwith the path '.'."
           }
         },
         "type": "object",

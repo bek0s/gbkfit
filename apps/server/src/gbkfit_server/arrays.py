@@ -1,8 +1,12 @@
 """
-Answers of arrays, as bytes: what is said of them (JSON), then their
-values, one array after the other. The first 4 bytes are the length of
-the JSON (little-endian), which spaces fill so that the arrays start at
-a multiple of 8 bytes: a client reads them where they are.
+Answers with arrays, as bytes. The bytes of an answer are:
+
+- the length of the header (4 bytes, little-endian)
+- the header, in JSON (see Arrays)
+- the values of the arrays, one array after the other
+
+The header ends with spaces, so that the arrays start at a multiple of 8
+bytes. A client can then use the arrays without copying them.
 """
 
 import struct
@@ -27,23 +31,31 @@ _ALIGNED = 8
 
 
 class ArrayEntry(Model):
-    """An array of an answer."""
+    """The entry of an array in the header of an answer."""
     name: str
     shape: tuple[int, ...]
-    """As numpy has it: the axis of the rows last, e.g. (ny, nx)."""
+    """The shape in numpy, e.g. (ny, nx) for a map."""
     offset: int
-    """Where its values start (bytes, from the end of the header)."""
+    """
+    The position of the first value, in bytes from the end of the
+    header.
+    """
 
 
 class Arrays(Model):
-    """The header of an answer of arrays, which each adds to."""
+    """
+    The header of an answer with arrays. An answer can have more fields.
+    """
     dtype: Literal['<f4'] = '<f4'
-    """The type of all their values, as numpy names it."""
+    """The type of the values of all arrays, with its name in numpy."""
     arrays: tuple[ArrayEntry, ...] = ()
 
 
 class DoubleArrays(Model):
-    """The same, of numbers that are read and not only drawn."""
+    """
+    The header of an answer with arrays in double precision, for numbers
+    that people read.
+    """
     dtype: Literal['<f8'] = '<f8'
     arrays: tuple[ArrayEntry, ...] = ()
 
@@ -52,8 +64,14 @@ def encode_arrays(
         header: Arrays | DoubleArrays, arrays: Mapping[str, np.ndarray]
 ) -> bytes:
     """
-    Return the bytes of an answer: of its header, with an entry of each
-    of the arrays, by its name, and of these.
+    Return the bytes of an answer with arrays.
+
+    Parameters
+    ----------
+    header : Arrays or DoubleArrays
+        The header. The entries of the arrays are added here.
+    arrays : dict of ndarray
+        The arrays, by name.
     """
     entries, values, offset = [], [], 0
     for name, array in arrays.items():
