@@ -11,7 +11,6 @@ import pytest
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import NotFound
-from gbkfit_server.runs import known
 from gbkfit_server.runs.models import (
     ProgressChanged,
     RunChanged,
@@ -21,18 +20,11 @@ from gbkfit_server.runs.models import (
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.projects import rename_project
 
-from stand_ins import FitsHere, change_process, ended_process, write_fit
+from stand_ins import OFTEN, FitsHere, change_process, ended_process, write_fit
 from waiting import follow, is_idle, until
 
 
 RUN = 'study/runs/disk/1'
-
-
-@pytest.fixture(autouse=True)
-def often(monkeypatch):
-    """The runs are read more often than people need."""
-    monkeypatch.setattr(known, '_READ', 0.01)
-    monkeypatch.setattr(known, '_LOOK', 0.05)
 
 
 def report(done, **more):
@@ -43,13 +35,14 @@ def report(done, **more):
         unit='steps', step_models=1) | more) + '\n'
 
 
-def scenario(root, act):
+def scenario(root, act, fits=None):
     """
-    Do something with a server that follows the runs of the project;
-    return the events of its runs and what it returned.
+    Do something with a server that follows the runs of the project, and
+    whose fits an executor does, if any is given; return the events of
+    its runs and what it returned.
     """
     async def main():
-        server = Server(root, FitsHere())
+        server = Server(root, fits or FitsHere(), limits=OFTEN)
         async with asyncio.timeout(60), server.running():
             await server.runs.of('study')
             events, listening = follow(server)
@@ -147,8 +140,9 @@ def test_a_run_that_goes_on_reports_its_new_progress_only(root, nevals):
     writer.record('logs/progress.jsonl', 'progress', 'jsonl')
     writer.close('interrupted')
 
+    fits = FitsHere()
+
     async def act(server, events):
-        fits = server.control._executor
         await server.control.resume(RUN)
         await until(lambda: fits.processes)
         fits.processes[0].write()
@@ -158,7 +152,7 @@ def test_a_run_that_goes_on_reports_its_new_progress_only(root, nevals):
         await until(lambda: events[-1].type == 'progress')
         assert events[-1].progress.nevals == nevals
         fits.processes[0].end('complete')
-    scenario(root, act)
+    scenario(root, act, fits)
 
 
 def test_the_runs_that_were_there_are_no_events(root):
@@ -176,7 +170,7 @@ def test_the_runs_that_were_there_are_no_events(root):
 def test_a_run_that_was_going_is_told_as_its_project_is_asked_for(root):
     # To those who connected before, whose snapshot does not have it
     async def main():
-        server = Server(root, FitsHere())
+        server = Server(root, FitsHere(), limits=OFTEN)
         async with server.running():
             events, listening = follow(server)
             await asyncio.sleep(0)
@@ -252,7 +246,7 @@ def test_a_run_killed_before_the_server_began_is_said_to_have_failed(root):
     folder = pathlib.Path(root, RUN)
     write_fit(folder)
     change_process(folder, id=ended_process())
-    [run] = asyncio.run(Server(root, FitsHere()).runs.of('study')).runs
+    [run] = asyncio.run(Server(root, FitsHere(), limits=OFTEN).runs.of('study')).runs
     assert (run.state, run.problem) == (
         'failed', 'its process ended before the fit did')
 
@@ -274,8 +268,9 @@ def test_the_runs_of_other_tasks_are_left_out(root):
 
 @pytest.mark.usefixtures('fittable')
 def test_what_ended_lately_is_told_to_who_connects(root):
+    fits = FitsHere()
+
     async def act(server, events):
-        fits = server.control._executor
         for number in range(10):
             await server.control.start(StartRun(
                 request_id=str(number), project='study', setup='disk'))
@@ -291,7 +286,7 @@ def test_what_ended_lately_is_told_to_who_connects(root):
         await server.control.delete('study/runs/disk/10')
         assert [run.number for run in server.snapshot(()).runs] == [
             11, *range(2, 10)]
-    scenario(root, act)
+    scenario(root, act, fits)
 
 
 def test_the_list_is_as_its_events_told_it(root):

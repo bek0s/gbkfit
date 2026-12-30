@@ -14,6 +14,7 @@ import sys
 
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.model import ProcessorDriver
 from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
@@ -22,6 +23,9 @@ from gbkfit_server.workspace.workspace import Workspace
 
 
 PROCESSOR = ProcessorDriver(type='host')
+
+# The runs are read more often than people need
+OFTEN = ServerLimits(run_read_every_seconds=0.01, run_look_every_seconds=0.05)
 
 
 def said(message):

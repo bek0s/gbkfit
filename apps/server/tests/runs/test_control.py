@@ -8,14 +8,19 @@ import pytest
 
 import gbkfit.outputs
 from gbkfit_server.errors import Invalid, NotFound
-from gbkfit_server.runs import known
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
 from gbkfit_server.tasks.executor import LocalExecutor
 from gbkfit_server.workspace.pieces import delete_piece
 from gbkfit_server.workspace.revisions import ANY
 
-from stand_ins import FitsHere, RendersHere, StartingExecutor, write_fit
+from stand_ins import (
+    OFTEN,
+    FitsHere,
+    RendersHere,
+    StartingExecutor,
+    write_fit,
+)
 from waiting import is_idle, until
 
 
@@ -23,12 +28,6 @@ pytestmark = pytest.mark.usefixtures('fittable')
 
 FIRST = 'study/runs/disk/1'
 SECOND = 'study/runs/disk/2'
-
-
-@pytest.fixture(autouse=True)
-def often(monkeypatch):
-    """The runs are read more often than people need."""
-    monkeypatch.setattr(known, '_READ', 0.01)
 
 
 @pytest.fixture
@@ -60,7 +59,7 @@ async def reach(server, expected):
 def test_a_setup_is_run_into_its_runs(root):
     # By the library, in a process of its own
     async def main():
-        server = Server(root, LocalExecutor())
+        server = Server(root, LocalExecutor(), limits=OFTEN)
         async with server.running():
             run = await server.control.start(asked('one'))
             assert (run.id, run.number) == (FIRST, 1)
@@ -76,7 +75,7 @@ def test_a_setup_is_run_into_its_runs(root):
 
 def test_the_runs_run_in_the_order_they_were_asked_for(root, fits):
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             for name in ('one', 'two', 'three'):
                 await server.control.start(asked(name))
@@ -106,7 +105,8 @@ def test_the_models_kept_make_room_for_a_run_that_starts(root, fits):
             closed.append(len(fits.processes))
 
     async def main():
-        server = Server(root, fits, renders=Renders(root))
+        server = Server(
+            root, fits, renders=Renders(root), limits=OFTEN)
         async with server.running():
             for name in ('one', 'two'):
                 await server.control.start(asked(name))
@@ -122,7 +122,7 @@ def test_the_models_kept_make_room_for_a_run_that_starts(root, fits):
 
 def test_a_run_asked_for_twice_is_run_once(root, fits):
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             # Also before the first is answered
             one, again = await asyncio.gather(
@@ -152,7 +152,7 @@ def test_a_run_that_could_not_start_can_be_asked_for_again(
         raise KeyError('nothing')
 
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             with monkeypatch.context() as broken:
                 broken.setattr('gbkfit.setup.config_texts', fails)
@@ -167,7 +167,7 @@ def test_a_run_is_of_its_setup_as_it_was_asked_for(root, fits):
     setup = pathlib.Path(root, 'study/setups/disk.yaml')
 
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             before = setup.read_text(encoding='utf-8')
             await server.control.start(asked('one'))
@@ -185,7 +185,7 @@ def test_a_setup_that_cannot_be_read_is_not_run(root, fits):
         'galaxies: [', encoding='utf-8')
 
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             with pytest.raises(Invalid, match='disk.yaml'):
                 await server.control.start(asked('one'))
@@ -200,7 +200,7 @@ def test_a_server_that_closes_stops_its_runs(root, fits):
     (paused / 'paused').touch()
 
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             await server.control.start(asked('one'))
             await until(lambda: fits.processes)
@@ -211,7 +211,7 @@ def test_a_server_that_closes_stops_its_runs(root, fits):
                 FIRST: 'running', SECOND: 'queued',
                 'study/runs/old/1': 'queued'})
         # As another server finds them
-        return await states(Server(root, fits))
+        return await states(Server(root, fits, limits=OFTEN))
 
     assert asyncio.run(main()) == {
         FIRST: 'stopped', 'study/runs/old/1': 'paused'}
@@ -219,7 +219,7 @@ def test_a_server_that_closes_stops_its_runs(root, fits):
 
 def test_a_run_that_starts_as_the_server_closes_is_gone(root):
     async def main():
-        server = Server(root, StartingExecutor())
+        server = Server(root, StartingExecutor(), limits=OFTEN)
         async with asyncio.timeout(5), server.running():
             await server.control.start(asked('one'))
             await asyncio.sleep(0.01)
@@ -230,7 +230,7 @@ def test_a_run_that_starts_as_the_server_closes_is_gone(root):
 
 def test_a_fit_says_why_it_failed(root, fits):
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         ends = [
             # Killed, with a manifest that says it is running; before it
             # has one, in the words of its process; and by an error of
@@ -262,7 +262,7 @@ def test_a_mistake_of_the_code_in_a_run_is_logged(root, caplog):
             raise KeyError('nothing')
 
     async def main():
-        server = Server(root, Broken())
+        server = Server(root, Broken(), limits=OFTEN)
         async with server.running():
             await server.control.start(asked('one'))
             await reach(server, {FIRST: 'failed'})
@@ -275,7 +275,7 @@ def test_a_mistake_of_the_code_in_a_run_is_logged(root, caplog):
 
 def test_the_name_of_a_run_deleted_is_used_again(root, fits):
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             first = await server.control.start(asked('one'))
             await server.control.stop(FIRST)
@@ -297,7 +297,7 @@ def test_a_deleted_setup_leaves_runs_that_go_on(root, fits):
     write_fit(pathlib.Path(root, FIRST)).close('interrupted')
 
     async def main():
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with server.running():
             delete_piece(
                 server.workspace, 'study', 'setups', 'disk', ANY)

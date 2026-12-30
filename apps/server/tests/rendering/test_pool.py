@@ -20,6 +20,7 @@ from gbkfit_server.drawing.maps import GalaxyMapsRequest, maps_task
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.evaluation.subjects import evaluation_task
 from gbkfit_server.events import Events
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.rendering.pool import RenderPool
 from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.rendering.worker import start_worker
@@ -96,7 +97,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(workers):
                     seen.append(event.render)
         listener = asyncio.create_task(listen())
         async with RenderPool(
-                workers.start, events, size=1, moment=0.2) as pool:
+                workers.start, events,
+                limits=ServerLimits(renders=1, quick_seconds=0.2)) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             # Announced, and running: not waiting for its worker to
@@ -124,7 +126,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(workers):
 def test_a_waiting_render_is_dropped_when_its_client_goes(workers):
     async def main():
         async with RenderPool(
-                workers.start, Events(), size=1, moment=60) as pool:
+                workers.start, Events(),
+                limits=ServerLimits(renders=1, quick_seconds=60)) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             await asyncio.sleep(0.5)
@@ -144,7 +147,8 @@ def test_a_render_that_goes_on_without_its_client_is_stopped(workers):
     # Also one whose client goes before it has run for the moment
     async def main():
         async with RenderPool(
-                workers.start, Events(), size=1, moment=0.5) as pool:
+                workers.start, Events(),
+                limits=ServerLimits(renders=1, quick_seconds=0.5)) as pool:
             await pool.render(maps_of(DISK, DISK_VALUES, 'disk'))
             worker, = workers.started
 
@@ -259,7 +263,9 @@ def test_a_worker_evaluates_a_cube_on_a_card(workers, card, on_processor):
 
 def test_a_worker_that_renders_nothing_is_ended(workers):
     async def main():
-        async with RenderPool(workers.start, Events(), size=1) as pool:
+        async with RenderPool(
+                workers.start, Events(),
+                limits=ServerLimits(renders=1)) as pool:
             async def render():
                 disk = await pool.render(
                     maps_of(DISK, DISK_VALUES, 'disk'))

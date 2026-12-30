@@ -18,6 +18,7 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.background import Repeated
 from gbkfit_server.errors import NotFound
 from gbkfit_server.events import Publisher
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.model import now
 from gbkfit_server.tasks.executor import Ended, Execution
 from gbkfit_server.tasks.jobs import Job
@@ -57,14 +58,6 @@ __all__ = [
     'state_of'
 ]
 
-
-# How often the runs that are going are read, and how often the projects
-# are looked at, for runs that others started or removed (seconds)
-_READ = 0.5
-_LOOK = 3.0
-
-# How many of the runs that ended a client hears of as it connects
-_ENDED = 8
 
 # Where this server is with a run that it starts: it waits for its turn;
 # its process has started; it ended before it wrote its manifest; or it
@@ -290,6 +283,8 @@ class KnownRuns:
     events : Publisher
         Where the runs are told (see RunChanged, RunDeleted and
         ProgressChanged).
+    limits : ServerLimits
+        How often they are read, and how many that ended are told.
 
     Attributes
     ----------
@@ -300,17 +295,23 @@ class KnownRuns:
 
     def __init__(
             self, workspace: Workspace,
-            events: Publisher[RunChanged | RunDeleted | ProgressChanged]):
+            events: Publisher[RunChanged | RunDeleted | ProgressChanged],
+            limits: ServerLimits):
         self._workspace = workspace
         self._events = events
         self._runs: dict[str, KnownRun] = {}
         self._projects: set[str] = set()
         # The runs that ended while they were known, the last at the end
         self._ended: list[str] = []
+        self._nended = limits.ended_runs
         self.reading = asyncio.Lock()
         self._repeated = (
-            Repeated(self._read_going, _READ, "reading the runs that go"),
-            Repeated(self._look_again, _LOOK, "looking for new runs"))
+            Repeated(
+                self._read_going, limits.run_read_every_seconds,
+                "reading the runs that go"),
+            Repeated(
+                self._look_again, limits.run_look_every_seconds,
+                "looking for new runs"))
 
     async def __aenter__(self) -> KnownRuns:
         for one in self._repeated:
@@ -348,7 +349,8 @@ class KnownRuns:
         runs = [
             known.told for known in self._runs.values()
             if isinstance(known.told, WaitingRun | RunningRun)]
-        ended = [self._runs[run_id].told for run_id in self._ended[-_ENDED:]]
+        ended = [
+            self._runs[run_id].told for run_id in self._ended[-self._nended:]]
         return (*runs, *(run for run in ended if isinstance(run, EndedRun)))
 
     async def find(self, run_id: str) -> KnownRun:

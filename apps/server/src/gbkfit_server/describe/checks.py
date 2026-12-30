@@ -20,10 +20,6 @@ __all__ = [
 ]
 
 
-# How long an answer checks pieces that were not (s)
-_SOON = 0.5
-
-
 @dataclasses.dataclass(frozen=True)
 class Found[Check]:
     """
@@ -73,15 +69,19 @@ class Checker[Check]:
         The folder of the pieces in their project (e.g. 'setups').
     check : Callable
         What checks one, given its project and its name.
+    seconds : float
+        How long an answer checks pieces that were not (see of).
     """
 
     def __init__(
             self, workspace: Workspace, folder: str,
-            check: Callable[[gbkfit.project.Project, str], Found[Check]]
+            check: Callable[[gbkfit.project.Project, str], Found[Check]],
+            seconds: float
     ):
         self._workspace = workspace
         self._folder = folder
         self._check = check
+        self._seconds = seconds
         # One checks at a time: another that asks meanwhile has them too
         self._lock = threading.Lock()
         # Of each project (its folder), by the names of the pieces
@@ -123,7 +123,7 @@ class Checker[Check]:
         """
         opened = self._workspace.open_project(project)
         with self._lock:
-            until = time.monotonic() + _SOON
+            until = time.monotonic() + self._seconds
             revision = project_revision(opened.path) or ''
             before = self._kept.get(opened.path, {})
             names = opened.names(self._folder)

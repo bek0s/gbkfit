@@ -61,11 +61,6 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-# The previews of a project kept at most: the older ones are removed as
-# a new one ends
-_PREVIEWS = 3
-
-
 class PreparationRequest(Model):
     """Files of data to prepare for a project, into its folder data."""
     request_id: str
@@ -148,15 +143,18 @@ class Preparations:
         Where they are told (see PreparationChanged).
     jobs : Jobs
         What is at work in the projects.
+    previews : int
+        The most previews that are kept of a project.
     """
 
     def __init__(
             self, workspace: Workspace, executor: Executor,
-            events: Publisher[PreparationChanged], jobs: Jobs):
+            events: Publisher[PreparationChanged], jobs: Jobs, previews: int):
         self._workspace = workspace
         self._executor = executor
         self._events = events
         self._jobs = jobs
+        self._previews = previews
         self._works: dict[str, _Work] = {}
         self._asked = KnownRequests[PreparationRequest, _Work](self._start)
         self._turns = asyncio.Semaphore()
@@ -376,13 +374,12 @@ class Preparations:
 
     def _prune_previews(self, project: str) -> None:
         """
-        Remove the files of the previews of a project but the newest
-        (see _PREVIEWS).
+        Remove the files of the previews of a project but the newest.
         """
         previews = [
             work for work in self._works.values()
             if work.known.project == project and work.written is not None]
-        for work in previews[:-_PREVIEWS]:
+        for work in previews[:-self._previews]:
             self._remove(work)
             self._change(work, files=())
 

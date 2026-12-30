@@ -80,7 +80,7 @@ lines-after-imports = 2
 
 [tool.ruff.lint.flake8-bugbear]
 # Values that never change, which can be defaults
-extend-immutable-calls = ['gbkfit_server.settings.Limits']
+extend-immutable-calls = ['gbkfit_server.limits.ServerLimits']
 
 [tool.ruff.lint.extend-per-file-ignores]
 # Fixtures and stand-ins take what they do not use; tests may block
@@ -122,7 +122,7 @@ layers = [
     'scene',
     'workspace',
     'processes | shared_work',
-    'arrays | errors | events | background | settings | files',
+    'arrays | errors | events | background | limits | files',
     'model']
 exhaustive = true
 
@@ -164,7 +164,7 @@ source_modules = [
     'gbkfit_server.files',
     'gbkfit_server.events',
     'gbkfit_server.background',
-    'gbkfit_server.settings',
+    'gbkfit_server.limits',
     'gbkfit_server.processes',
     'gbkfit_server.shared_work',
     'gbkfit_server.model']

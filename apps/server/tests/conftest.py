@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 import gbkfit.project
 from gbkfit_server.api import create_app
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.server import Server
 from gbkfit_server.tasks.executor import LocalExecutor
 
@@ -66,9 +67,16 @@ def fittable(root):
 
 
 @pytest.fixture
-def server(root):
+def limits():
+    """The limits of the server."""
+    return ServerLimits()
+
+
+@pytest.fixture
+def server(root, limits):
     """A server of the workspace, which renders in the process."""
-    return Server(root, LocalExecutor(), renders=RendersHere(root))
+    return Server(
+        root, LocalExecutor(), renders=RendersHere(root), limits=limits)
 
 
 @pytest.fixture

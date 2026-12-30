@@ -2,15 +2,16 @@
 The renders of the server (see RenderTask), each in a worker of a
 pool (see worker): the server stays free while they work, and a render
 can be stopped, its worker ended and another started in its place
-(native code cannot be interrupted in a thread). A render that runs
-longer than a moment is announced to the clients (see RenderChanged),
-with the stage it reaches, so that they can show it and stop it; a quick
-one is not, so that quick renders in a row do not crowd them.
+(native code cannot be interrupted in a thread). A render that is not
+quick (see ServerLimits) is announced to the clients (see
+RenderChanged), with the stage it reaches, so that they can show it and
+stop it; a quick one is not, so that quick renders in a row do not crowd
+them.
 
 A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped, and
-it is stopped if it runs for a moment more: a quick one ends by then,
-and its worker keeps its models.
+it is stopped only if it is not quick from then on: a quick one ends by
+itself, and its worker keeps its models.
 
 The first worker starts with the server, as it takes seconds, so that
 the first picture of a page does not wait for it.
@@ -39,6 +40,7 @@ from gbkfit_server.errors import (
     Unavailable,
 )
 from gbkfit_server.events import Publisher
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.model import DeviceDriver, Model, Time, now
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
@@ -116,8 +118,8 @@ class Renderer(Protocol):
 class _Asked:
     """
     A render that was asked for: its result to come, and as the clients
-    know it once it has run longer than the moment (None: they do not;
-    see the module), with the worker that does it.
+    know it once it is not quick (None: they do not; see the module),
+    with the worker that does it.
     """
     id: str
     task: RenderTask[Any]
@@ -182,15 +184,9 @@ class RenderPool:
         A function that gives the driver of the renders, asked at each
         render (e.g. a preference of the user); None for the default
         (see RenderContext).
-    size : int, optional
-        The most workers at once (see Limits.renders).
-    moment : float, optional
-        The seconds after which a render is announced, and after which
-        it is stopped when its client goes away (see the module, and
-        Limits.quick).
-    model_life : float, optional
-        The seconds after which a free worker closes the models that it
-        keeps (see Limits.model_life).
+    limits : ServerLimits, optional
+        How many workers there are, how long a quick render takes, and
+        how long a free worker keeps its models.
     """
 
     def __init__(
@@ -198,16 +194,12 @@ class RenderPool:
             start_worker: Callable[[], Awaitable[WorkerProcess]],
             events: Publisher[RenderChanged],
             driver: Callable[[], DeviceDriver | None] = lambda: None,
-            size: int = 2,
-            moment: float = 1.0,
-            model_life: float = 60.0
+            limits: ServerLimits = ServerLimits()
     ):
         self._start_worker = start_worker
         self._events = events
         self._driver = driver
-        self._size = size
-        self._moment = moment
-        self._model_life = model_life
+        self._limits = limits
         # The renders asked for, and those of them that wait for a
         # worker, in the order they came
         self._renders: dict[str, _Asked] = {}
@@ -329,8 +321,8 @@ class RenderPool:
     def _cancel(self, render: _Asked, stop: bool) -> None:
         """
         Cancel a render (see the module): drop it if it waits; if it
-        runs, drop its result, and stop it: at once if stop, or if it
-        has run longer than the moment, or else once the moment is over.
+        runs, drop its result, and stop it: at once if stop, or if it is
+        known to be long, or else once a quick one would have ended.
         """
         render.fail(_cancelled(render.task))
         if render in self._waiting:
@@ -339,7 +331,7 @@ class RenderPool:
             self._kill_worker(render)
         else:
             asyncio.get_running_loop().call_later(
-                self._moment, self._kill_worker, render)
+                self._limits.quick_seconds, self._kill_worker, render)
 
     def _kill_worker(self, render: _Asked) -> None:
         """End the worker of a render, unless this has ended."""
@@ -371,7 +363,7 @@ class RenderPool:
             given = True
         # One that has started is among the workers
         starting = sum(not start.done() for start in self._starts)
-        room = len(self._workers) + starting < self._size
+        room = len(self._workers) + starting < self._limits.renders
         if (given or self._waiting) and not self._free and room \
                 and not self._closed:
             self._do(self._starts, self._start())
@@ -399,7 +391,7 @@ class RenderPool:
         """
         self._free[worker] = since
         worker.closes = asyncio.get_running_loop().call_later(
-            self._model_life, self._close_soon, worker)
+            self._limits.model_life_seconds, self._close_soon, worker)
 
     def _keep_models(self, worker: _Worker) -> None:
         """Do not close the models of a worker that is not free now."""
@@ -528,8 +520,8 @@ class RenderPool:
         self._free.pop(worker, None)
 
     async def _announce_later(self, render: _Asked) -> None:
-        """Announce a render once it has run longer than the moment."""
-        await asyncio.sleep(self._moment)
+        """Announce a render once it is not quick."""
+        await asyncio.sleep(self._limits.quick_seconds)
         if not render.result.done():
             self._announce(render)
 

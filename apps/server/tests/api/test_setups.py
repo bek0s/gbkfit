@@ -5,6 +5,7 @@ import copy
 import pytest
 
 import gbkfit.model
+from gbkfit_server.limits import ServerLimits
 
 import pieces
 from answers import described
@@ -236,9 +237,9 @@ def test_the_setups_of_a_project_are_checked(client, root, setup):
     assert checks()['fit']['problems']
 
 
+@pytest.mark.parametrize('limits', [ServerLimits(check_seconds=0)])
 def test_the_setups_that_take_long_are_checked_as_it_is_asked_again(
-        client, setup, monkeypatch):
-    monkeypatch.setattr('gbkfit_server.describe.checks._SOON', 0)
+        client, setup):
     content = pieces.read(client, 'setups', 'disk').json()['content']
     for name in 'ab':
         pieces.create(client, 'setups', name, content)
@@ -250,9 +251,8 @@ def test_the_setups_that_take_long_are_checked_as_it_is_asked_again(
     assert seen == [(1, 2), (2, 1), (3, 0), (3, 0)]
 
 
-def test_the_setups_asked_for_first_are_checked_first(
-        client, setup, monkeypatch):
-    monkeypatch.setattr('gbkfit_server.describe.checks._SOON', 0)
+@pytest.mark.parametrize('limits', [ServerLimits(check_seconds=0)])
+def test_the_setups_asked_for_first_are_checked_first(client, setup):
     content = pieces.read(client, 'setups', 'disk').json()['content']
     for name in 'abc':
         pieces.create(client, 'setups', name, content)

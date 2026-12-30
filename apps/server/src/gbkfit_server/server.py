@@ -23,6 +23,7 @@ from gbkfit_server.errors import Invalid
 from gbkfit_server.evaluation import subjects
 from gbkfit_server.evaluation.evaluations import Evaluations
 from gbkfit_server.events import Events
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.model import DeviceDriver, Model
 from gbkfit_server.preferences import (
     Preferences,
@@ -48,7 +49,6 @@ from gbkfit_server.runs.models import (
     RunChanged,
     RunDeleted,
 )
-from gbkfit_server.settings import Limits
 from gbkfit_server.tasks.executor import Executor
 from gbkfit_server.tasks.jobs import Jobs
 from gbkfit_server.tasks.preparations import (
@@ -129,8 +129,8 @@ class Server:
     renders : Renderer, optional
         What renders; by default a pool of workers (see RenderPool), on
         the device that the user prefers.
-    limits : Limits, optional
-        How much it uses.
+    limits : ServerLimits, optional
+        How much it uses, and how often it looks.
 
     Attributes
     ----------
@@ -156,7 +156,7 @@ class Server:
     def __init__(
             self, root: str, executor: Executor,
             renders: Renderer | None = None,
-            limits: Limits = Limits()
+            limits: ServerLimits = ServerLimits()
     ):
         self._limits = limits
         self._instance = uuid.uuid4().hex
@@ -167,17 +167,17 @@ class Server:
         self.events: Events[ServerEvent] = Events()
         self.jobs = Jobs(self.workspace)
         self.preparations = Preparations(
-            self.workspace, executor, self.events, self.jobs)
+            self.workspace, executor, self.events, self.jobs,
+            limits.previews)
         self.preferences = PreferencesFile(self.events)
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
                 functools.partial(
                     start_worker, self.workspace.root, subjects.__name__),
-                self.events, self._renders_driver,
-                limits.renders, limits.quick, limits.model_life)
+                self.events, self._renders_driver, limits)
         self.setup_checks = Checker[SetupCheck](
-            self.workspace, 'setups', check_setup)
-        self.runs = KnownRuns(self.workspace, self.events)
+            self.workspace, 'setups', check_setup, limits.check_seconds)
+        self.runs = KnownRuns(self.workspace, self.events, limits)
         self.control = RunControl(
             self.workspace, executor, self.runs, self.jobs,
             self.setup_checks, self.renders.close_models)
@@ -185,7 +185,8 @@ class Server:
         self.descriptions = Descriptions(self.workspace)
         self.dataset_checks = Checker[DatasetCheck](
             self.workspace, 'datasets',
-            functools.partial(check_dataset, self.workspace))
+            functools.partial(check_dataset, self.workspace),
+            limits.check_seconds)
         self.thumbnails = Thumbnails(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)
@@ -244,7 +245,7 @@ class Server:
             for part in (
                     self.renders, self.runs, self.preparations, self.jobs,
                     Repeated(
-                        self._release, self._limits.look,
+                        self._release, self._limits.release_every_seconds,
                         "releasing what nothing uses")):
                 await stack.enter_async_context(part)
             yield
@@ -274,6 +275,6 @@ class Server:
 
     async def _release(self) -> None:
         """Release what nothing uses."""
-        self.evaluations.release(self._limits.unused)
-        await self.renders.release(self._limits.unused)
+        self.evaluations.release(self._limits.unused_seconds)
+        await self.renders.release(self._limits.unused_seconds)
         return_memory()

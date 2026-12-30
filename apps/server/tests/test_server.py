@@ -2,8 +2,8 @@
 
 import asyncio
 
+from gbkfit_server.limits import ServerLimits
 from gbkfit_server.server import Server
-from gbkfit_server.settings import Limits
 from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.projects import write_notes
 from gbkfit_server.workspace.revisions import ANY
@@ -21,7 +21,8 @@ def test_what_nothing_uses_is_released_after_an_error(root, monkeypatch):
             raise TypeError("a mistake of the code")
 
     async def run():
-        server = Server(root, HeldExecutor(), limits=Limits(look=0.01))
+        server = Server(root, HeldExecutor(), limits=ServerLimits(
+            release_every_seconds=0.01))
         monkeypatch.setattr(server.evaluations, 'release', fail_once)
         async with server.running():
             await until(lambda: len(looks) > 1)

@@ -9,12 +9,11 @@ import pathlib
 import pytest
 
 from gbkfit_server.errors import NotFound, ServiceError
-from gbkfit_server.runs import known
 from gbkfit_server.runs.known import state_of
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
 
-from stand_ins import FitsHere, change_process, ended_process, write_fit
+from stand_ins import OFTEN, FitsHere, change_process, ended_process, write_fit
 from waiting import until
 
 
@@ -224,8 +223,7 @@ ACTIONS = ['stop', 'pause', 'resume', 'delete']
     pytest.param(come, state, ends, id=come.__name__)
     for come, state, *ends in TABLE])
 def test_what_can_be_done_with_a_run(
-        root, monkeypatch, come, state, ends, action):
-    monkeypatch.setattr(known, '_READ', 0.01)
+        root, come, state, ends, action):
     expected = ends[action]
     number = 2 if come is queued else 1
     folder = pathlib.Path(root, f'study/runs/disk/{number}')
@@ -233,7 +231,7 @@ def test_what_can_be_done_with_a_run(
 
     async def main():
         fits = FitsHere()
-        server = Server(root, fits)
+        server = Server(root, fits, limits=OFTEN)
         async with asyncio.timeout(20), server.running():
             await come(server, fits, folder)
             await reaches(server, folder, state)
