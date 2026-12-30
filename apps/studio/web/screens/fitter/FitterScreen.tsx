@@ -111,7 +111,7 @@ function FitterKinds({
               <th>Posterior</th>
               <th>Evidence</th>
               <th title="Whether it evaluates points at once, which workers share">Parallel</th>
-              <th title="The properties of the free parameters (in their params block) that it reads">
+              <th title="The properties of the free parameters (under params) that it reads">
                 Numbers of a free parameter
               </th>
               <th>Needs</th>

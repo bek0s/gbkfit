@@ -28,7 +28,7 @@ export function FitsOverview() {
     <ScreenFrame>
       <ViewBar>
         <Tabs
-          label="The blocks of the section"
+          label="What the section lists"
           items={TABS.map(({ key, title }) => ({
             value: key,
             label: title,

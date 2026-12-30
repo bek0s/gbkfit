@@ -102,7 +102,7 @@ export function ObservationsOverview() {
     <ScreenFrame>
       <ViewBar>
         <Tabs
-          label="The blocks of the section"
+          label="What the section lists"
           items={TABS.map(({ key, title, tip }) => ({
             value: key,
             label: title,
