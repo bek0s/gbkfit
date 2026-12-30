@@ -1,4 +1,4 @@
-"""What each parameter of a galaxy, a lens or a setup is."""
+"""The description of a parameter of a galaxy, a lens or a setup."""
 
 import math
 from collections.abc import Sequence
@@ -18,11 +18,11 @@ __all__ = [
 class ValidRange(Model):
     """The values that a parameter can have."""
     min: float | None
-    """null: no limit."""
+    """null if there is no lower limit."""
     max: float | None
-    """null: no limit."""
+    """null if there is no upper limit."""
     is_min_exclusive: bool
-    """Whether it cannot have the least itself."""
+    """Whether the parameter cannot have the value `min` itself."""
     is_max_exclusive: bool
 
 
@@ -39,15 +39,18 @@ class Parameter(Model):
     title: str | None
     description: str | None
     size: int
-    """Its number of elements."""
+    """The number of elements."""
     default: float | None
-    """Of each element; null: none."""
+    """The default of each element; null if there is none."""
     unit: Unit
     valid_range: ValidRange
     period: float | None
-    """null: its values do not repeat."""
+    """
+    The period of the values, e.g. 360 for an angle; null if the values
+    are not periodic.
+    """
     owner: OptionPath
-    """The option that makes it."""
+    """The path of the option that makes the parameter."""
     radii: tuple[float, ...] | None
     """
     The radius of each element (arcsec), if the parameter has a value at
@@ -61,7 +64,7 @@ def parameter_of(
         owner: Sequence[str | int], radii: tuple[float, ...] | None = None
 ) -> Parameter:
     """
-    Return a parameter as the server describes it.
+    Return the description of a parameter.
 
     Parameters
     ----------
@@ -72,7 +75,7 @@ def parameter_of(
     description : ParamDesc
         The description of the parameter by the library.
     owner : Sequence
-        The option that makes the parameter.
+        The path of the option that makes the parameter.
     radii : tuple of float, optional
         The radius of each element (see element_radii).
     """

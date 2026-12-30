@@ -1,7 +1,7 @@
 """
-The one value, and the one error, that a quantity of a fit is quoted by:
-of its parameters, of what is derived of them, and of the masses; and
-the samples that they are measured on.
+The value and the error to quote for each quantity of a fit: for its
+parameters, for the values derived from them, and for the masses. The
+samples to measure them on are chosen here too.
 """
 
 from typing import Literal, NamedTuple
@@ -22,11 +22,12 @@ __all__ = [
 ]
 
 
-# How near an error is to that of independent pixels, relative, where
-# the two are not told apart
+# An error and its unscaled value count as the same if they differ by
+# less than this fraction
 _SAME_ERROR = 0.05
 
-# The value in the best solution, or the median of the samples
+# The value of a quantity is that of the best solution, or the median of
+# the samples
 type EstimateKind = Literal['best_fit', 'median']
 
 
@@ -36,25 +37,39 @@ class FitError(Model):
     below: float
     above: float
     level: float = 0.68
-    """The probability between the two."""
+    """
+    The probability that the quantity is between the value minus `below`
+    and the value plus `above`.
+    """
     counts_beam: bool
     """
-    Whether the pixels of a beam count as the one measurement that they
-    are; without it, the error is too small.
+    Whether the pixels in a beam count as one measurement. If they do
+    not, the error is too small.
     """
     is_scaled: bool
-    """Whether it is scaled by the root of the reduced chi-square."""
+    """
+    Whether the error is multiplied by the square root of the reduced
+    chi-square.
+    """
     unscaled: float | None
     """
-    What it would be were every pixel independent and the errors of the
-    data right; null: about the same, or not known.
+    The error for independent pixels, if the errors of the data are
+    right; null if it is about the same as the error, or not known.
     """
 
 
 class Estimate(NamedTuple):
     """
-    A quantity of a fit: its value (None: it is not finite), which one
-    it is, and its error (None: it has none).
+    A quantity of a fit.
+
+    Attributes
+    ----------
+    value : float or None
+        The value; None if it is not finite.
+    kind : {'best_fit', 'median'}
+        What the value is.
+    error : FitError or None
+        The error; None if there is none.
     """
     value: float | None
     kind: EstimateKind
@@ -68,20 +83,23 @@ def estimate_of(
         covariance: FitError | None
 ) -> Estimate:
     """
-    Return a quantity of a fit, with the best of the errors there are:
-    that of a bootstrap, else that of a posterior, whose value is the
-    median, else that of the covariance.
+    Return the value and the best error of a quantity of a fit.
+
+    The error of a bootstrap comes first, then that of a posterior, and
+    then that of the covariance. With the error of a posterior, the
+    value is the median of the samples.
 
     Parameters
     ----------
     value : float or None
-        Its value in the best solution.
+        The value in the best solution.
     spread : float or None
-        How much it spreads over the refits of a bootstrap.
+        The scatter of the value over the refits of a bootstrap.
     percentiles : tuple of float or None
-        The 16th, the 50th and the 84th of its samples of a posterior.
+        The 16th, 50th and 84th percentiles of the samples of a
+        posterior.
     covariance : FitError or None
-        Its error of the covariance (see covariance_error).
+        The error from the covariance (see covariance_error).
     """
     value = finite(value)
     if (spread := finite(spread)) is not None:
@@ -101,8 +119,17 @@ def covariance_error(
         is_scaled: bool
 ) -> FitError | None:
     """
-    Return an error of a covariance; None if it is infinite: the data do
-    not constrain the quantity.
+    Return the error of a quantity from the covariance; None if the
+    error is infinite, because the data do not constrain the quantity.
+
+    Parameters
+    ----------
+    std : float or None
+        The standard deviation.
+    unscaled : float or None
+        The standard deviation for independent pixels.
+    counts_beam, is_scaled : bool
+        See FitError.
     """
     if (std := finite(std)) is None:
         return None
@@ -116,10 +143,24 @@ def covariance_error(
 
 def drawn_evenly(samples: Table, count: int) -> np.ndarray:
     """
-    Return the rows of a count of samples of a fit, at even steps of the
-    weights of those before them (their column 'weight'; without it, all
-    weigh the same): one of much weight comes several times, and one of
-    little may not.
+    Choose samples of a fit, in proportion to their weights.
+
+    The samples are taken at even steps of the cumulative weight. A
+    sample with a large weight can be taken several times, and one with
+    a small weight not at all.
+
+    Parameters
+    ----------
+    samples : Table
+        The samples. Without a column 'weight', all have the same
+        weight.
+    count : int
+        The number of samples to choose.
+
+    Returns
+    -------
+    np.ndarray
+        The rows of the chosen samples.
     """
     weights = np.asarray(samples['weight'], float) \
         if 'weight' in samples.colnames else np.ones(len(samples))

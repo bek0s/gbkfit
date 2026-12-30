@@ -1,6 +1,6 @@
 """
-What the library says of a dataset: what its files have and how they fit
-together, and what is wrong with their values.
+The descriptions of datasets: the arrays in their files, whether the
+files fit together, and the problems of their values.
 """
 
 from collections.abc import Mapping
@@ -33,41 +33,45 @@ __all__ = [
 ]
 
 
-# The options of a dataset, or of an item of it, that name arrays of
-# files
+# The options of a dataset or a data item that name an array in a file
 _ARRAYS = 'data', 'mask', 'error', 'footprint'
 
-# The options of the steps and the references of a grid, which the
-# headers of the files of a dataset that has them need not have
+# The options of a grid that a dataset can give itself. The headers of
+# its files may then lack them.
 _GRID = 'step', 'rpix', 'rval'
 
 
 class DatasetFile(Model):
-    """A file of an array of a dataset, as the dataset reads it."""
+    """An array that a dataset reads from a file."""
     option: OptionPath
-    """That names it (e.g. ('moment1', 'mask'))."""
+    """
+    The path of the option that names the file, e.g. ('moment1',
+    'mask').
+    """
     array: DataArray | None
-    """The one that it names; null: it cannot be read."""
+    """
+    The description of the array; null if the array cannot be read.
+    """
     problem: str | None
-    """Why it cannot be read; null: it can."""
+    """Why the array cannot be read; null if it can."""
     is_prepared: bool
-    """Whether there is a record of how it was prepared."""
+    """Whether the file has a record of how it was prepared."""
 
 
 class DatasetDescription(Problems):
     """
-    What the library says of a dataset, from the headers of its files.
-    Its problems are those of how the files fit together; those of each
-    array are its own.
+    The arrays and the problems of a dataset, from the headers of its
+    files. The problems are about how the files fit together. Each array
+    has the problems of its own.
     """
     files: tuple[DatasetFile, ...]
-    """In the order of its options."""
+    """The files, in the order of the options."""
 
 
 def describe_dataset(workspace: Workspace, draft: Draft) -> DatasetDescription:
     """
-    Describe a dataset, from the headers of its files alone (see
-    gbkfit.dataset.check_files).
+    Describe a dataset from the headers of its files, without reading
+    the arrays (see gbkfit.dataset.check_files).
     """
     project, options = draft_options(workspace, draft, 'datasets')
     with paths_relative_to(project.path):
@@ -81,8 +85,9 @@ def describe_dataset(workspace: Workspace, draft: Draft) -> DatasetDescription:
 
 def dataset_value_problems(workspace: Workspace, draft: Draft) -> Problems:
     """
-    Return the problems of the values of a dataset whose files have none
-    (see gbkfit.dataset.check_values).
+    Return the problems in the values of a dataset (see
+    gbkfit.dataset.check_values). The files must be readable and fit
+    together.
     """
     project, options = draft_options(workspace, draft, 'datasets')
     with paths_relative_to(project.path):
@@ -94,9 +99,9 @@ def named_arrays(
         options: Options, project: gbkfit.project.Project
 ) -> dict[OptionPath, str]:
     """
-    Return the files (absolute) of the arrays of a dataset of a project,
-    by the options that name them: a file (its first array), or
-    {file, hdu}.
+    Return the absolute path of the file of each array of a dataset, by
+    the path of the option that names the file. An option is the path of
+    a file, or has the keys `file` and `hdu`.
     """
     named = {}
     for leaf in config_leaves(options, Dataset):
@@ -110,8 +115,18 @@ def _dataset_file(
         workspace: Workspace, file: str, options: Options, option: OptionPath
 ) -> DatasetFile:
     """
-    Return what the file of an option of a dataset has (the file as
-    clients call it).
+    Return the description of an array that a dataset reads.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    file : str
+        The path of the file in the workspace.
+    options : dict
+        The options of the dataset.
+    option : OptionPath
+        The path of the option that names the file.
     """
     array, problem, is_prepared = None, None, False
     try:
@@ -133,8 +148,9 @@ def _dataset_file(
 
 def _hdu(named: str | Mapping[str, Any]) -> int | str:
     """
-    Return the HDU that an option names: that given, a name in capitals
-    as FITS writes it, or else the first.
+    Return the HDU that an option of a dataset names, by its index or
+    its name. A name is in capitals, as in FITS files. The default is
+    the first HDU.
     """
     hdu = named.get('hdu') if isinstance(named, Mapping) else None
     return hdu.upper() if isinstance(hdu, str) else hdu or 0
@@ -142,8 +158,9 @@ def _hdu(named: str | Mapping[str, Any]) -> int | str:
 
 def _plane(named: str | Mapping[str, Any]) -> int:
     """
-    Return the image that an option names, of an array of several: the
-    first, if it names none, or none that there can be.
+    Return the index of the image that an option of a dataset names, in
+    an array with several images. It is 0 if the option names no image,
+    or an index that is not valid.
     """
     plane = named.get('plane') if isinstance(named, Mapping) else None
     return plane if isinstance(plane, int) and plane > 0 else 0
@@ -151,8 +168,9 @@ def _plane(named: str | Mapping[str, Any]) -> int:
 
 def _reading(options: Options, option: OptionPath) -> Reading:
     """
-    Return how a dataset reads the file of an option. What it gives of
-    it that is not valid is left out: it is one of its problems.
+    Return how a dataset reads the file of an option. Options that are
+    not valid are left out: the library reports them as problems of the
+    dataset.
     """
     spectral = options.get('spectral')
     try:
@@ -172,8 +190,8 @@ def _reading(options: Options, option: OptionPath) -> Reading:
 
 def _stated(options: Options) -> tuple[str, ...]:
     """
-    Return the options of the grid that a dataset states
-    (see DataFileRequest).
+    Return the options of the grid that a dataset gives itself (see
+    DataFileRequest).
     """
     spectral = options.get('spectral')
     of_spectral = spectral if isinstance(spectral, Mapping) else {}
@@ -184,14 +202,14 @@ def _stated(options: Options) -> tuple[str, ...]:
 
 
 def _is_of_maps(options: Options) -> bool:
-    """Check whether the values of a dataset are on two axes."""
+    """Check whether the arrays of a dataset are maps, with two axes."""
     type_ = dataset_parser.registered_classes().get(str(options.get('type')))
     return type_ is not None and issubclass(type_, Dataset) \
         and type_.ndim == 2
 
 
 def _inside(options: Options, path: OptionPath) -> Any:
-    """Return what the options have at a path of theirs."""
+    """Return the value at a path in the options."""
     value: Any = options
     for key in path:
         value = value[key]

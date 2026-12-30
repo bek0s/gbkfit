@@ -1,6 +1,6 @@
 """
-What a dataset of a project is, by the headers of its files, and what is
-wrong with it, for a list of them.
+The checks of the datasets of a project, for a list of them. A check is
+the description of a dataset, from the headers of its files.
 """
 
 import time
@@ -26,16 +26,22 @@ __all__ = [
 
 
 class DatasetCheck(DatasetDescription):
-    """What a dataset is, as it is saved."""
+    """The description of a dataset as it is saved."""
     dataset: str
 
 
 class DatasetChecks(Model):
-    """The datasets of a project, checked."""
+    """The checks of the datasets of a project."""
     checks: tuple[DatasetCheck, ...]
-    """In the order of their names, but those not checked yet."""
+    """
+    The checks, sorted by the names of the datasets. Datasets that are
+    not checked yet are missing.
+    """
     nleft: int
-    """How many these are: they are checked as it is asked again."""
+    """
+    The number of datasets that are not checked yet. Repeat the request
+    to get their checks.
+    """
 
 
 def check_dataset(

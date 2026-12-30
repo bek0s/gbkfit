@@ -1,8 +1,7 @@
 """
-The devices of this machine that evaluate models: its processor, and its
-graphics cards that the library can use, each with the
-driver of the library that uses it, for a fit to run on (the section
-'driver' of its recipe) and for the pictures of the pages.
+The devices of this machine that can evaluate models: the processor, and
+the graphics cards that the library can use. Fits run on them, and they
+draw the pictures of the pages.
 """
 
 import subprocess
@@ -36,16 +35,18 @@ class Memory(Model):
     """The memory of a graphics card (bytes)."""
     total: int
     free: int | None
-    """Now; null: not known."""
+    """The memory that is free now; null if it is not known."""
 
 
 class Device(Model):
-    """A device of the machine of the server that evaluates models."""
+    """
+    A device of the machine of the server that can evaluate models.
+    """
     name: str
     driver: DeviceDriver
-    """The section 'driver' of a setup that runs on it."""
+    """The section `driver` of a setup whose fits run on the device."""
     memory: Memory | None
-    """null: it is the processor."""
+    """null for the processor."""
     is_default: bool
     """
     Whether this device draws the previews of a user who has not chosen
@@ -55,9 +56,9 @@ class Device(Model):
 
 def find_devices() -> tuple[Device, ...]:
     """
-    Return the devices of this machine: its processor, then its graphics
-    cards, as CUDA numbers them, if the library is built for them and
-    CuPy is installed.
+    Return the devices of this machine: the processor, then the graphics
+    cards in the order of CUDA. Without a library that is built for
+    CUDA, or without CuPy, there are no graphics cards.
     """
     cards = find_cards()
     processor = Device(
@@ -75,12 +76,12 @@ def check_device(driver: DeviceDriver, path: OptionPath) -> None:
     driver : ProcessorDriver or CardDriver
         The driver.
     path : tuple
-        Where it is in what was sent.
+        The path of the driver in the request, for the problem.
 
     Raises
     ------
     Invalid
-        If it has not.
+        If the machine does not have the device.
     """
     if isinstance(driver, CardDriver) \
             and driver not in (card.driver for card in find_cards()):
@@ -91,9 +92,11 @@ def check_device(driver: DeviceDriver, path: OptionPath) -> None:
 
 def find_cards() -> list[Device]:
     """
-    Return the graphics cards that CUDA can use. No context of CUDA is
-    made on them, which would take memory of theirs: their free memory
-    is that of nvidia-smi.
+    Return the graphics cards that CUDA can use.
+
+    CUDA tells the free memory of a card only to a program that has a
+    context on it, and a context takes memory of the card itself. So the
+    free memory comes from nvidia-smi.
     """
     if missing_modules(DriverCuda):
         return []
@@ -101,7 +104,7 @@ def find_cards() -> list[Device]:
     runtime = cupy.cuda.runtime
     try:
         count = runtime.getDeviceCount()
-    except runtime.CUDARuntimeError:  # No card, or no driver of them
+    except runtime.CUDARuntimeError:  # No card, or no NVIDIA driver
         return []
     free = _free_memory()
     cards = []
@@ -118,16 +121,18 @@ def find_cards() -> list[Device]:
 
 def _bus(about: Mapping[str, Any]) -> tuple[int, int, int]:
     """
-    Return where a card is on the PCI bus, of its properties of CUDA.
+    Return the place of a card on the PCI bus, from the properties that
+    CUDA gives.
     """
     return about['pciDomainID'], about['pciBusID'], about['pciDeviceID']
 
 
 def _free_memory() -> dict[tuple[int, int, int], int]:
     """
-    Return the free memory of the cards of nvidia-smi (bytes), by where
-    they are on the PCI bus: it numbers them otherwise than CUDA. Of no
-    card if it cannot be run.
+    Return the free memory of each card (bytes), by the place of the
+    card on the PCI bus. nvidia-smi and CUDA number the cards
+    differently, but give the same places. The result is empty if
+    nvidia-smi cannot be run.
     """
     try:
         text = subprocess.run(
@@ -139,7 +144,7 @@ def _free_memory() -> dict[tuple[int, int, int], int]:
     free = {}
     for line in text.splitlines():
         bus, mebibytes = line.split(',')
-        # (e.g. 00000000:01:00.0: domain, bus, device and function)
+        # For example 00000000:01:00.0: domain, bus, device, function
         domain, number, device = bus.split('.')[0].split(':')
         if mebibytes.strip().isdigit():
             free[int(domain, 16), int(number, 16), int(device, 16)] = \

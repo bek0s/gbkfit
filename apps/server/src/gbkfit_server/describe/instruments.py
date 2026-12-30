@@ -1,6 +1,6 @@
 """
-What the library says of the PSFs and the LSFs of a project, and of
-those of its observations.
+The descriptions of the PSFs and the LSFs of a project, and of those of
+its observations.
 """
 
 import gbkfit.units
@@ -28,32 +28,39 @@ __all__ = [
 
 
 class PSFDescription(Problems):
-    """What the library says of a PSF."""
+    """The width and the problems of a PSF."""
     width: PSFWidth | None
-    """null: it is a point, or it has an error or a width_problem."""
+    """
+    null if the PSF is a point, has an error, or has a `width_problem`.
+    """
     width_problem: str | None
-    """Why its width cannot be measured."""
+    """Why the width cannot be measured; null if it can."""
 
 
 class WidthUnit(Model):
-    """A unit that widths of an LSF are given in."""
+    """A unit in which the options of an LSF give a width."""
     unit: str
     kind: str | None
-    """What it is of (e.g. 'wavelength'); null: of channels."""
+    """
+    The kind of quantity of the unit, e.g. 'wavelength'; null for
+    channels.
+    """
 
 
 class LSFDescription(Problems):
-    """What the library says of an LSF."""
+    """The units, the width and the problems of an LSF."""
     units: tuple[WidthUnit, ...] | None
-    """Those of its widths; null: it has an error."""
+    """The units of the widths; null if the LSF has an error."""
     fwhm: Quantity | None
     """
-    Its full width at half maximum on an axis of velocities; null: it is
-    a point or has several peaks, or it has an error or a fwhm_problem.
+    The full width at half maximum, on an axis of velocities. null if
+    the LSF is a point, has several peaks, has an error, or has a
+    `fwhm_problem`.
     """
     fwhm_problem: str | None
     """
-    Why it cannot be measured (e.g. it needs the rest of a line).
+    Why the width cannot be measured, e.g. because the rest of a line is
+    missing; null if it can.
     """
 
 
@@ -64,13 +71,25 @@ def describe_psf(workspace: Workspace, draft: Draft) -> PSFDescription:
 
 
 def describe_lsf(workspace: Workspace, draft: Draft) -> LSFDescription:
-    """Describe an LSF, on channels of no line and no data."""
+    """
+    Describe an LSF alone, without the channels of an observation and
+    without the rest of a line.
+    """
     project, options = draft_options(workspace, draft, 'lsfs')
     return lsf_description(options, project.path, LSFChannels())
 
 
 def psf_description(options: Options, folder: str) -> PSFDescription:
-    """Describe a PSF of options, its files relative to a folder."""
+    """
+    Describe a PSF.
+
+    Parameters
+    ----------
+    options : dict
+        The options of the PSF.
+    folder : str
+        The folder that the paths in the options are relative to.
+    """
     problems, psf = loaded(psf_parser, options, folder)
     width, why = None, None
     if psf is not None:
@@ -85,8 +104,17 @@ def lsf_description(
         options: Options, folder: str, channels: LSFChannels
 ) -> LSFDescription:
     """
-    Describe an LSF of options, its files relative to a folder, with its
-    width at the rest and for the data of these channels.
+    Describe an LSF.
+
+    Parameters
+    ----------
+    options : dict
+        The options of the LSF.
+    folder : str
+        The folder that the paths in the options are relative to.
+    channels : LSFChannels
+        The channels of the data and the rest of the line, on which the
+        width of the LSF can depend.
     """
     problems, lsf = loaded(lsf_parser, options, folder)
     if lsf is None:

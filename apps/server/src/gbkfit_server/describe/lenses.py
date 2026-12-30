@@ -1,7 +1,4 @@
-"""
-What the library says of a lens: its parameters, by the names of the
-lens, and its problems.
-"""
+"""The descriptions of lenses: their parameters and their problems."""
 
 import gbkfit.setup
 from gbkfit_server.model import Problems
@@ -21,15 +18,15 @@ __all__ = [
 
 
 class LensDescription(Problems):
-    """What the library says of a lens."""
+    """The parameters and the problems of a lens."""
     parameters: tuple[Parameter, ...]
-    """In the order of the library; none, if it has an error."""
+    """In the order of the library; empty if the lens has an error."""
 
 
 def describe_lens(workspace: Workspace, draft: Draft) -> LensDescription:
     """
-    Describe a lens. Its problems are none of the values of its
-    parameters, which are not given.
+    Describe a lens. The values of its parameters are not given, so the
+    problems are only those of the options.
     """
     _, options = draft_options(workspace, draft, 'lenses')
     description = gbkfit.setup.describe_lens(options)

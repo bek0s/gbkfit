@@ -1,6 +1,7 @@
 """
-The files of data of a workspace: what their headers say of their
-arrays, what a dataset of them needs given, and how they were prepared.
+The descriptions of files of data: what the headers say about the
+arrays, what a dataset still has to give, and how the files were
+prepared.
 """
 
 import datetime
@@ -48,122 +49,144 @@ __all__ = [
 ]
 
 
-# How many descriptions of files of data are kept: the latest used
+# The number of descriptions of files that are kept, the last used first
 _DESCRIPTIONS = 64
 
 
 class PreparedFiles(Model):
-    """The files that prep wrote of a file of data (see gbkfit)."""
+    """
+    The files that a prep task wrote from one map or cube (see
+    gbkfit.tasks.prep).
+    """
     data: str
     error: str | None
-    """null: not made."""
+    """null if the task wrote no file of errors."""
     mask: str | None
     footprint: str | None
 
     def with_paths(self, change: Callable[[str], str]) -> PreparedFiles:
-        """Return the same files by other paths."""
+        """Return the files with each path changed by a function."""
         return PreparedFiles.model_validate({
             role: None if path is None else change(path)
             for role, path in self})
 
 
 class PreparationRecord(Model):
-    """How files of data were prepared, by the server or elsewhere."""
+    """How files of data were prepared, by this server or elsewhere."""
     task: str
     options: Options
     """
-    Those of the task, but where it wrote; their files are in the
-    workspace.
+    The options of the task, without the options for the output. The
+    paths of the files are relative to the workspace.
     """
     files: tuple[PreparedFiles, ...]
-    """One for each map."""
+    """The files that the task wrote, for each map."""
     time: Time
 
 
 class DataFileRequest(Model):
-    """A file of data to describe, as a dataset is to read it."""
+    """A file of data to describe, and how a dataset reads it."""
     file: str
     reading: Reading = Reading()
     stated: tuple[str, ...] = ()
     """
-    The options of the grid that the dataset states (e.g. 'step' or
-    'spectral.rval'), which the headers need not have.
+    The options of the grid that the dataset itself gives, e.g. 'step'
+    or 'spectral.rval'. It is no problem if the header lacks these.
     """
 
 
 class FileAxis(Model):
-    """An axis, as a header writes it."""
+    """An axis, as the header of the file writes it."""
     ctype: str
-    """'': it does not say."""
+    """Empty if the header does not have it."""
     cunit: str
-    """'': it does not say."""
+    """Empty if the header does not have it."""
 
 
 class DataArray(Problems):
     """
-    An array of a file of data (e.g. an HDU of FITS), from its header.
-    Its problems are what a dataset of it refuses (errors) or reads
-    though it may not be meant (warnings), each at the option of the
-    dataset that mends it.
+    An array of a file of data, e.g. an HDU of a FITS file, as its
+    header describes it.
+
+    An error in `problems` stops a dataset from reading the array. With
+    a warning, the dataset reads the array, but perhaps not as intended.
+    The path of a problem is the option of the dataset that solves it.
     """
     index: int
-    """In the file."""
+    """The position of the array in the file, from 0."""
     name: str
-    """In the file; '': it has none."""
+    """The name of the array in the file; empty if it has none."""
     shape: tuple[int, ...]
     """
-    In the order of numpy: channels, y, x, whatever that of the file;
-    also of its axes of 1 pixel, which reading leaves out.
+    The number of pixels along each axis, in the order channels, y, x.
+    It includes axes of 1 pixel, which a dataset leaves out.
     """
     axes: tuple[FileAxis, ...]
-    """In the order of the shape."""
+    """The axes, in the order of `shape`."""
     unit: Unit
-    """That given, or that of the header, as it writes one not valid."""
+    """
+    The unit of the request, or else the unit in the header. A unit that
+    GBKFIT does not know is given as the header writes it.
+    """
     pixel_scale: Point | None
     """
-    The size of its pixels on the sky (arcsec), also while `sky` cannot
-    be known; null: the header does not say.
+    The size of a pixel on the sky (arcsec); null if the header does not
+    give it. It can be known when `sky` is not.
     """
     sky: SkyFrame | None
     """
-    null: the header does not say, or its spectral axis needs something
-    given first.
+    null if the header does not describe the sky, or if the dataset
+    first has to give an option for the spectral axis.
     """
     beam: Beam | None
-    """null: the header has none, or one of each channel."""
+    """
+    null if the header has no beam, or has a beam for each channel (see
+    `channel_beams`).
+    """
     channel_beams: tuple[Beam, ...]
-    """Those of the channels, if each has its own."""
+    """
+    The beam of each channel; empty if all channels have the same beam.
+    """
     rms: float | None
-    """The noise that the header states; null: none."""
+    """The noise that the header states; null if it states none."""
     error_kind: gbkfit.io.ErrorKind | None
-    """What its values are, as errors; null: the header does not say."""
+    """
+    What the values are if the array holds errors, e.g. variances; null
+    if the header does not say.
+    """
     mask_kind: gbkfit.io.MaskKind | None
     """
-    What its values but 0 mark, as a mask; null: the header does not
-    say.
+    What the values other than 0 mark if the array is a mask; null if
+    the header does not say.
     """
     is_velocity_ambiguous: bool
-    """Whether the header leaves open if they are radio or optical."""
+    """
+    Whether the header leaves open if the velocities are in the radio or
+    in the optical convention.
+    """
     spectral: SpectralCoordinates | None
     """
-    What the spectral axis is, in the unit given or as the header writes
-    it ('': none); of an array without one, what velocities are in it.
-    null: it is not known.
+    The coordinates of the spectral axis, in the unit of the request or
+    else of the header (empty if there is none). An array without a
+    spectral axis has the coordinates of the velocities in its values.
+    null if they are not known.
     """
     velocities: Channels | None
     """
-    Those of its channels; null: it has none, or the spectral axis needs
-    something given first.
+    The velocities of the channels; null if the array has no spectral
+    axis, or if the dataset first has to give an option for this axis.
     """
     header_range: tuple[float, float] | None
     """
     The first and the last value of the spectral axis, as the header
-    writes them; null: it has none that can be read.
+    gives them; null if the header has no spectral axis that can be
+    read.
     """
     planes: tuple[str, ...]
     """
-    The names of its images, of which a dataset takes one ('': without
-    a name); none of one image, or of a cube.
+    The names of the images in the array, if a dataset has to choose one
+    of them. The name is empty for an image without a name. The list is
+    empty for a single image and for a cube.
     """
 
 
@@ -172,7 +195,10 @@ class DataFile(Model):
     file: str
     arrays: tuple[DataArray, ...]
     preparation: PreparationRecord | None
-    """null: it has no record of one that this GBKFIT reads."""
+    """
+    null if the file has no record of a preparation, or if a newer
+    GBKFIT wrote the record.
+    """
 
 
 def prepared_files(
@@ -180,8 +206,15 @@ def prepared_files(
         name: Callable[[str], str] = str
 ) -> tuple[PreparedFiles, ...]:
     """
-    Return the files that a task of prep wrote, as it returned them, by
-    what names their paths: those of each map, or of the one array.
+    Return the files that a prep task wrote, for each map.
+
+    Parameters
+    ----------
+    files : gbkfit.tasks.prep.PreparedFiles
+        The files, as the task returns them.
+    name : callable, optional
+        The function that makes the path in the result from the path of
+        a file. The default keeps the path.
     """
     maps = files['file_d']
     nmaps = len(maps) if isinstance(maps, list) else 1
@@ -202,15 +235,16 @@ def prepared_files(
 def describe_data_file(
         workspace: Workspace, request: DataFileRequest) -> DataFile:
     """
-    Describe a file of data from its headers: its arrays are not read.
+    Describe a file of data from its headers, without reading the
+    arrays.
 
     Raises
     ------
     NotFound
         If the file does not exist.
     Invalid
-        If it is not a file of data that GBKFIT reads, or has no array
-        (e.g. only tables).
+        If GBKFIT cannot read the file, or the file has no array (e.g.
+        only tables).
     """
     file, reading = request.file, request.reading
     path = data_file(workspace, file)
@@ -232,8 +266,18 @@ def _array(
         hdu: gbkfit.io.HDUDescription, reading: Reading, path: str, file: str
 ) -> DataArray:
     """
-    Return an array of a file, by its path and as the workspace names it
-    (see DataArray).
+    Return the description of an array.
+
+    Parameters
+    ----------
+    hdu : HDUDescription
+        The description of the array by the library.
+    reading : Reading
+        How the dataset reads the file.
+    path : str
+        The absolute path of the file.
+    file : str
+        The path of the file in the workspace, for the messages.
     """
     coords, pixel_scale = hdu.coords, _pixel_scale(hdu)
     beams = _beams(hdu.beam)
@@ -263,8 +307,8 @@ def _array(
 
 def _pixel_scale(hdu: gbkfit.io.HDUDescription) -> Point | None:
     """
-    Return the size of the pixels of an array on the sky, if its header
-    gives it and it has the two axes.
+    Return the size of a pixel of an array on the sky; None if the
+    header does not give it, or if the array has no two axes on the sky.
     """
     naxes = len(hdu.shape) - (hdu.spectral_quantity is not None)
     if hdu.sky_step is None or naxes < 2:
@@ -273,7 +317,7 @@ def _pixel_scale(hdu: gbkfit.io.HDUDescription) -> Point | None:
 
 
 def _beams(beam: gbkfit.io.Beam | None) -> tuple[Beam, ...]:
-    """Return the beam of an array, or those of its channels."""
+    """Return the beam of an array, or the beam of each channel."""
     if beam is None:
         return ()
     return tuple(
@@ -287,8 +331,8 @@ def _spectral(
         hdu: gbkfit.io.HDUDescription, reading: Reading
 ) -> SpectralCoordinates | None:
     """
-    Return what the spectral axis of an array is, or what velocities are
-    in one without (see DataArray).
+    Return the coordinates of the spectral axis of an array, or of the
+    velocities in its values (see DataArray).
     """
     def unit() -> str:
         return _readable_unit(reading.spectral.unit or hdu.axis_units[-1])
@@ -306,7 +350,7 @@ def _spectral(
 
 
 def _channels(hdu: gbkfit.io.HDUDescription) -> Channels | None:
-    """Return the velocities of the channels of an array, as read."""
+    """Return the velocities of the channels of an array."""
     if hdu.coords is None or hdu.spectral_quantity is None:
         return None
     step, rpix, rval = (
@@ -322,13 +366,21 @@ def _channels(hdu: gbkfit.io.HDUDescription) -> Channels | None:
 def _preparation_of(
         workspace: Workspace, path: str) -> PreparationRecord | None:
     """
-    Return how a file (absolute) was prepared, from the record beside it
-    (see gbkfit.tasks.prep.read_preparation), if it has one.
+    Return how a file was prepared, from the record beside the file;
+    None if there is no record that this version reads (see
+    gbkfit.tasks.prep.read_preparation).
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace. The paths in the result are relative to it.
+    path : str
+        The absolute path of the file.
     """
     try:
         found = gbkfit.tasks.prep.read_preparation(path)
     except ValueError:
-        # Of a newer version
+        # A newer GBKFIT wrote the record
         return None
     if found is None:
         return None
@@ -347,10 +399,21 @@ def _description(
         unit: str | None, stated: tuple[str, ...], plane: int | None
 ) -> list[gbkfit.io.HDUDescription]:
     """
-    Return the description of a file of data (see
-    gbkfit.io.describe_fits), kept while the file does not change
-    (changed: when it last did, st_mtime_ns): that of one of tens of
-    arrays takes seconds, and each screen that shows it asks for it.
+    Return the descriptions of the arrays of a file (see
+    gbkfit.io.describe_fits).
+
+    A file with tens of arrays takes seconds, and several screens ask
+    for it. The descriptions are therefore kept until the file changes.
+
+    Parameters
+    ----------
+    path : str
+        The absolute path of the file.
+    changed : int
+        When the file last changed (st_mtime_ns). It is only a part of
+        the key of the cache.
+    spectral, unit, stated, plane
+        See gbkfit.io.describe_fits.
     """
     return gbkfit.io.describe_fits(
         path, spectral=spectral, unit=unit, stated=stated, plane=plane)
@@ -358,9 +421,9 @@ def _description(
 
 def _readable_unit(text: str) -> str:
     """
-    Return a unit that a header writes (e.g. Jy/beam.km/s) as gbkfit
-    writes it (e.g. Jy km beam-1 s-1), or as written if it is not a
-    unit.
+    Return a unit of a header in the form that GBKFIT writes, e.g. 'Jy
+    km beam-1 s-1' for 'Jy/beam.km/s'. Return a text that is no unit
+    unchanged.
     """
     try:
         return gbkfit.units.format_unit(gbkfit.units.parse_unit(text))

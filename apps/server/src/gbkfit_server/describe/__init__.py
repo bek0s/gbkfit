@@ -1,17 +1,18 @@
 """
-What the library says of the options of the pieces of projects, without
-evaluating a model: their parameters, their problems, and what there is
-to choose from.
+What the library says about the options of the pieces of projects: their
+parameters, their problems, and the choices for each option. No model is
+evaluated for this.
 
-- Of the pieces of a workspace, saved or edited: of galaxies, lenses,
-  observations, instruments, datasets and setups, each in a module of
-  its name; with what they share (see parameters, owners and problems).
-- Of all the setups or the datasets of a project, for a list of them
-  (see checks, setup_checks and dataset_checks).
-- Of data: of files, by their headers (see data_files), and of what a
-  dataset gives an observation (see dataset_sampling).
-- Of the result of a fit: its parameters (see fitted_parameters), and
-  the value and the error that each is quoted by (see estimates).
-- To choose from: types of components, fitters and lines (see
-  catalogue), and the devices of the machine (see devices).
+- The pieces of a project, as saved or as edited, each folder in the
+  module of its name: galaxies, lenses, observations, instruments,
+  datasets and setups. These modules share parameters, owners, nodes and
+  problems.
+- The check of all setups or all datasets of a project, for a list of
+  them: checks, setup_checks and dataset_checks.
+- Data: the headers of files (data_files), and the options that a
+  dataset gives an observation (dataset_sampling).
+- The result of a fit: the parameters (fitted_parameters), and the value
+  and the error of each quantity (estimates).
+- The choices: the types of components, the fitters and the lines
+  (catalogue), and the devices of the machine (devices).
 """

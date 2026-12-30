@@ -3999,7 +3999,7 @@
           "option": {
             "type": "string",
             "title": "Option",
-            "description": "Its option among those of the component."
+            "description": "The option of the component that has the part."
           },
           "heights": {
             "anyOf": [
@@ -4011,7 +4011,7 @@
               }
             ],
             "title": "Heights",
-            "description": "The option of the heights of its traits; null: it has none."
+            "description": "The option that has the heights of the traits of the part; null if\nthere is none."
           }
         },
         "type": "object",
@@ -4020,7 +4020,7 @@
           "heights"
         ],
         "title": "ComponentPart",
-        "description": "A part of a type of component (see gbkfit's ComponentPart)."
+        "description": "A part of a component that a user chooses, e.g. its velocity traits\n(see ComponentPart of the library)."
       },
       "ComponentType": {
         "properties": {
@@ -4043,12 +4043,12 @@
           "has_height": {
             "type": "boolean",
             "title": "Has Height",
-            "description": "false: it lies in a plane; edge-on, it is a line."
+            "description": "Whether the component extends out of a plane. If not, it is a line\nwhen it is seen edge-on."
           },
           "has_depth": {
             "type": "boolean",
             "title": "Has Depth",
-            "description": "Whether its maps are of voxels along the line of sight: they cost\nas the cube of their size, those of others as its square."
+            "description": "Whether the maps of the component are made from voxels along the\nline of sight. The time to make them then grows with the cube of\ntheir size, and otherwise with the square."
           },
           "parts": {
             "items": {
@@ -4056,7 +4056,7 @@
             },
             "type": "array",
             "title": "Parts",
-            "description": "In the order people read them; its other options are settings."
+            "description": "The parts, in the order for people to read. The other options of the\ncomponent are settings."
           },
           "traits": {
             "additionalProperties": {
@@ -4067,7 +4067,7 @@
             },
             "type": "object",
             "title": "Traits",
-            "description": "The types of its traits, by their kind (e.g. 'vpt')."
+            "description": "The types of traits, by their kind, e.g. `vpt`."
           },
           "directions": {
             "items": {
@@ -4075,14 +4075,15 @@
             },
             "type": "array",
             "title": "Directions",
-            "description": "Those that its velocity traits take."
+            "description": "The directions that the velocity traits can have."
           },
           "dispersion_directions": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Dispersion Directions"
+            "title": "Dispersion Directions",
+            "description": "The directions that the dispersion traits can have."
           }
         },
         "type": "object",
@@ -4099,7 +4100,7 @@
           "dispersion_directions"
         ],
         "title": "ComponentType",
-        "description": "A type of component: its role and its shape, the two halves of its\ntype (e.g. 'line' and 'thick_disk'), its parts, and the traits it\ntakes."
+        "description": "A type of component. The name of the type has two halves: the role,\ne.g. 'line', and the shape, e.g. 'thick_disk'."
       },
       "Curve": {
         "properties": {
@@ -4187,12 +4188,12 @@
           "index": {
             "type": "integer",
             "title": "Index",
-            "description": "In the file."
+            "description": "The position of the array in the file, from 0."
           },
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "In the file; '': it has none."
+            "description": "The name of the array in the file; empty if it has none."
           },
           "shape": {
             "items": {
@@ -4200,7 +4201,7 @@
             },
             "type": "array",
             "title": "Shape",
-            "description": "In the order of numpy: channels, y, x, whatever that of the file;\nalso of its axes of 1 pixel, which reading leaves out."
+            "description": "The number of pixels along each axis, in the order channels, y, x.\nIt includes axes of 1 pixel, which a dataset leaves out."
           },
           "axes": {
             "items": {
@@ -4208,11 +4209,11 @@
             },
             "type": "array",
             "title": "Axes",
-            "description": "In the order of the shape."
+            "description": "The axes, in the order of `shape`."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit",
-            "description": "That given, or that of the header, as it writes one not valid."
+            "description": "The unit of the request, or else the unit in the header. A unit that\nGBKFIT does not know is given as the header writes it."
           },
           "pixel_scale": {
             "anyOf": [
@@ -4223,7 +4224,7 @@
                 "type": "null"
               }
             ],
-            "description": "The size of its pixels on the sky (arcsec), also while `sky` cannot\nbe known; null: the header does not say."
+            "description": "The size of a pixel on the sky (arcsec); null if the header does not\ngive it. It can be known when `sky` is not."
           },
           "sky": {
             "anyOf": [
@@ -4234,7 +4235,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: the header does not say, or its spectral axis needs something\ngiven first."
+            "description": "null if the header does not describe the sky, or if the dataset\nfirst has to give an option for the spectral axis."
           },
           "beam": {
             "anyOf": [
@@ -4245,7 +4246,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: the header has none, or one of each channel."
+            "description": "null if the header has no beam, or has a beam for each channel (see\n`channel_beams`)."
           },
           "channel_beams": {
             "items": {
@@ -4253,7 +4254,7 @@
             },
             "type": "array",
             "title": "Channel Beams",
-            "description": "Those of the channels, if each has its own."
+            "description": "The beam of each channel; empty if all channels have the same beam."
           },
           "rms": {
             "anyOf": [
@@ -4265,7 +4266,7 @@
               }
             ],
             "title": "Rms",
-            "description": "The noise that the header states; null: none."
+            "description": "The noise that the header states; null if it states none."
           },
           "error_kind": {
             "anyOf": [
@@ -4282,7 +4283,7 @@
               }
             ],
             "title": "Error Kind",
-            "description": "What its values are, as errors; null: the header does not say."
+            "description": "What the values are if the array holds errors, e.g. variances; null\nif the header does not say."
           },
           "mask_kind": {
             "anyOf": [
@@ -4298,12 +4299,12 @@
               }
             ],
             "title": "Mask Kind",
-            "description": "What its values but 0 mark, as a mask; null: the header does not\nsay."
+            "description": "What the values other than 0 mark if the array is a mask; null if\nthe header does not say."
           },
           "is_velocity_ambiguous": {
             "type": "boolean",
             "title": "Is Velocity Ambiguous",
-            "description": "Whether the header leaves open if they are radio or optical."
+            "description": "Whether the header leaves open if the velocities are in the radio or\nin the optical convention."
           },
           "spectral": {
             "anyOf": [
@@ -4314,7 +4315,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the spectral axis is, in the unit given or as the header writes\nit ('': none); of an array without one, what velocities are in it.\nnull: it is not known."
+            "description": "The coordinates of the spectral axis, in the unit of the request or\nelse of the header (empty if there is none). An array without a\nspectral axis has the coordinates of the velocities in its values.\nnull if they are not known."
           },
           "velocities": {
             "anyOf": [
@@ -4325,7 +4326,7 @@
                 "type": "null"
               }
             ],
-            "description": "Those of its channels; null: it has none, or the spectral axis needs\nsomething given first."
+            "description": "The velocities of the channels; null if the array has no spectral\naxis, or if the dataset first has to give an option for this axis."
           },
           "header_range": {
             "anyOf": [
@@ -4347,7 +4348,7 @@
               }
             ],
             "title": "Header Range",
-            "description": "The first and the last value of the spectral axis, as the header\nwrites them; null: it has none that can be read."
+            "description": "The first and the last value of the spectral axis, as the header\ngives them; null if the header has no spectral axis that can be\nread."
           },
           "planes": {
             "items": {
@@ -4355,7 +4356,7 @@
             },
             "type": "array",
             "title": "Planes",
-            "description": "The names of its images, of which a dataset takes one ('': without\na name); none of one image, or of a cube."
+            "description": "The names of the images in the array, if a dataset has to choose one\nof them. The name is empty for an image without a name. The list is\nempty for a single image and for a cube."
           }
         },
         "type": "object",
@@ -4380,7 +4381,7 @@
           "planes"
         ],
         "title": "DataArray",
-        "description": "An array of a file of data (e.g. an HDU of FITS), from its header.\nIts problems are what a dataset of it refuses (errors) or reads\nthough it may not be meant (warnings), each at the option of the\ndataset that mends it."
+        "description": "An array of a file of data, e.g. an HDU of a FITS file, as its\nheader describes it.\n\nAn error in `problems` stops a dataset from reading the array. With\na warning, the dataset reads the array, but perhaps not as intended.\nThe path of a problem is the option of the dataset that solves it."
       },
       "DataErrors": {
         "properties": {
@@ -4398,7 +4399,7 @@
           "is_unit_noise": {
             "type": "boolean",
             "title": "Is Unit Noise",
-            "description": "Whether its values count with a noise of 1 in its unit."
+            "description": "Whether the fit takes a noise of 1 for the values, in their unit."
           }
         },
         "type": "object",
@@ -4409,7 +4410,7 @@
           "is_unit_noise"
         ],
         "title": "DataErrors",
-        "description": "The errors of a data item of an observation, as a fit counts them."
+        "description": "The errors of a data item of an observation, as a fit uses them."
       },
       "DataFile": {
         "properties": {
@@ -4433,7 +4434,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it has no record of one that this GBKFIT reads."
+            "description": "null if the file has no record of a preparation, or if a newer\nGBKFIT wrote the record."
           }
         },
         "type": "object",
@@ -4478,7 +4479,7 @@
             },
             "type": "array",
             "title": "Stated",
-            "description": "The options of the grid that the dataset states (e.g. 'step' or\n'spectral.rval'), which the headers need not have.",
+            "description": "The options of the grid that the dataset itself gives, e.g. 'step'\nor 'spectral.rval'. It is no problem if the header lacks these.",
             "default": []
           }
         },
@@ -4488,7 +4489,7 @@
           "file"
         ],
         "title": "DataFileRequest",
-        "description": "A file of data to describe, as a dataset is to read it."
+        "description": "A file of data to describe, and how a dataset reads it."
       },
       "DataFileSource": {
         "properties": {
@@ -4557,7 +4558,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "In the order of its options."
+            "description": "The files, in the order of the options."
           },
           "dataset": {
             "type": "string",
@@ -4571,7 +4572,7 @@
           "dataset"
         ],
         "title": "DatasetCheck",
-        "description": "What a dataset is, as it is saved."
+        "description": "The description of a dataset as it is saved."
       },
       "DatasetChecks": {
         "properties": {
@@ -4581,12 +4582,12 @@
             },
             "type": "array",
             "title": "Checks",
-            "description": "In the order of their names, but those not checked yet."
+            "description": "The checks, sorted by the names of the datasets. Datasets that are\nnot checked yet are missing."
           },
           "nleft": {
             "type": "integer",
             "title": "Nleft",
-            "description": "How many these are: they are checked as it is asked again."
+            "description": "The number of datasets that are not checked yet. Repeat the request\nto get their checks."
           }
         },
         "type": "object",
@@ -4595,7 +4596,7 @@
           "nleft"
         ],
         "title": "DatasetChecks",
-        "description": "The datasets of a project, checked."
+        "description": "The checks of the datasets of a project."
       },
       "DatasetDescription": {
         "properties": {
@@ -4612,7 +4613,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "In the order of its options."
+            "description": "The files, in the order of the options."
           }
         },
         "type": "object",
@@ -4621,13 +4622,13 @@
           "files"
         ],
         "title": "DatasetDescription",
-        "description": "What the library says of a dataset, from the headers of its files.\nIts problems are those of how the files fit together; those of each\narray are its own."
+        "description": "The arrays and the problems of a dataset, from the headers of its\nfiles. The problems are about how the files fit together. Each array\nhas the problems of its own."
       },
       "DatasetFile": {
         "properties": {
           "option": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "That names it (e.g. ('moment1', 'mask'))."
+            "description": "The path of the option that names the file, e.g. ('moment1',\n'mask')."
           },
           "array": {
             "anyOf": [
@@ -4638,7 +4639,7 @@
                 "type": "null"
               }
             ],
-            "description": "The one that it names; null: it cannot be read."
+            "description": "The description of the array; null if the array cannot be read."
           },
           "problem": {
             "anyOf": [
@@ -4650,12 +4651,12 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it cannot be read; null: it can."
+            "description": "Why the array cannot be read; null if it can."
           },
           "is_prepared": {
             "type": "boolean",
             "title": "Is Prepared",
-            "description": "Whether there is a record of how it was prepared."
+            "description": "Whether the file has a record of how it was prepared."
           }
         },
         "type": "object",
@@ -4666,18 +4667,18 @@
           "is_prepared"
         ],
         "title": "DatasetFile",
-        "description": "A file of an array of a dataset, as the dataset reads it."
+        "description": "An array that a dataset reads from a file."
       },
       "DatasetSampling": {
         "properties": {
           "type": {
             "type": "string",
             "title": "Type",
-            "description": "That of the observation."
+            "description": "The type of the observation."
           },
           "sampling": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its sampling; null for one that is only taken from the data\nof a fit (e.g. their regions)."
+            "description": "The options of the sampling. An option is null if an observation can\nonly take it from the data of a fit, e.g. the regions."
           },
           "psf": {
             "anyOf": [
@@ -4688,7 +4689,7 @@
                 "type": "null"
               }
             ],
-            "description": "That of the beam of the data; null: see psf_problem."
+            "description": "The options of a PSF that has the beam of the data; null if there is\na `psf_problem`."
           },
           "psf_problem": {
             "anyOf": [
@@ -4700,7 +4701,7 @@
               }
             ],
             "title": "Psf Problem",
-            "description": "Why the data give no PSF; null: they do."
+            "description": "Why the data give no PSF; null if they give one."
           }
         },
         "type": "object",
@@ -4711,7 +4712,7 @@
           "psf_problem"
         ],
         "title": "DatasetSampling",
-        "description": "The options of an observation that samples as a dataset does."
+        "description": "The options of an observation that has the sampling of a dataset."
       },
       "DatasetSamplingRequest": {
         "properties": {
@@ -4732,7 +4733,7 @@
               }
             ],
             "title": "Type",
-            "description": "That of the observation; null: that of such data."
+            "description": "The type of the observation; null for the type that fits the\ndataset."
           }
         },
         "additionalProperties": false,
@@ -4742,7 +4743,7 @@
           "dataset"
         ],
         "title": "DatasetSamplingRequest",
-        "description": "A dataset whose sampling an observation takes."
+        "description": "A dataset that gives an observation its sampling."
       },
       "DatasetSource": {
         "properties": {
@@ -4774,7 +4775,7 @@
           "has_picture": {
             "type": "boolean",
             "title": "Has Picture",
-            "description": "Whether `/renders/dataset-thumbnail` draws it: it is on a grid, e.g.\nof pixels."
+            "description": "Whether `/renders/dataset-thumbnail` can draw the dataset. The data\nmust be on a grid, e.g. of pixels."
           }
         },
         "type": "object",
@@ -4792,7 +4793,7 @@
           },
           "driver": {
             "$ref": "#/components/schemas/DeviceDriver",
-            "description": "The section 'driver' of a setup that runs on it."
+            "description": "The section `driver` of a setup whose fits run on the device."
           },
           "memory": {
             "anyOf": [
@@ -4803,7 +4804,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it is the processor."
+            "description": "null for the processor."
           },
           "is_default": {
             "type": "boolean",
@@ -4819,7 +4820,7 @@
           "is_default"
         ],
         "title": "Device",
-        "description": "A device of the machine of the server that evaluates models."
+        "description": "A device of the machine of the server that can evaluate models."
       },
       "DeviceDriver": {
         "oneOf": [
@@ -5505,12 +5506,12 @@
           "ctype": {
             "type": "string",
             "title": "Ctype",
-            "description": "'': it does not say."
+            "description": "Empty if the header does not have it."
           },
           "cunit": {
             "type": "string",
             "title": "Cunit",
-            "description": "'': it does not say."
+            "description": "Empty if the header does not have it."
           }
         },
         "type": "object",
@@ -5519,7 +5520,7 @@
           "cunit"
         ],
         "title": "FileAxis",
-        "description": "An axis, as a header writes it."
+        "description": "An axis, as the header of the file writes it."
       },
       "FileEntry": {
         "properties": {
@@ -5575,18 +5576,18 @@
           "level": {
             "type": "number",
             "title": "Level",
-            "description": "The probability between the two.",
+            "description": "The probability that the quantity is between the value minus `below`\nand the value plus `above`.",
             "default": 0.68
           },
           "counts_beam": {
             "type": "boolean",
             "title": "Counts Beam",
-            "description": "Whether the pixels of a beam count as the one measurement that they\nare; without it, the error is too small."
+            "description": "Whether the pixels in a beam count as one measurement. If they do\nnot, the error is too small."
           },
           "is_scaled": {
             "type": "boolean",
             "title": "Is Scaled",
-            "description": "Whether it is scaled by the root of the reduced chi-square."
+            "description": "Whether the error is multiplied by the square root of the reduced\nchi-square."
           },
           "unscaled": {
             "anyOf": [
@@ -5598,7 +5599,7 @@
               }
             ],
             "title": "Unscaled",
-            "description": "What it would be were every pixel independent and the errors of the\ndata right; null: about the same, or not known."
+            "description": "The error for independent pixels, if the errors of the data are\nright; null if it is about the same as the error, or not known."
           }
         },
         "type": "object",
@@ -6224,7 +6225,7 @@
             },
             "type": "array",
             "title": "Provides",
-            "description": "What it gives besides its solutions and their uncertainty (e.g.\n'posterior', 'evidence')."
+            "description": "What the fitter gives besides solutions and their uncertainty, e.g.\n'posterior' or 'evidence'."
           },
           "needs": {
             "items": {
@@ -6232,17 +6233,17 @@
             },
             "type": "array",
             "title": "Needs",
-            "description": "What it needs of the objective (e.g. 'residuals')."
+            "description": "What the fitter needs from the objective, e.g. 'residuals'."
           },
           "is_batched": {
             "type": "boolean",
             "title": "Is Batched",
-            "description": "Whether it evaluates many points at once."
+            "description": "Whether the fitter evaluates many points at once."
           },
           "min_free": {
             "type": "integer",
             "title": "Min Free",
-            "description": "The fewest free elements it fits."
+            "description": "The smallest number of free elements that the fitter can fit."
           },
           "properties": {
             "anyOf": [
@@ -6257,7 +6258,7 @@
               }
             ],
             "title": "Properties",
-            "description": "The properties of a free element that it reads (e.g. 'prior'); null:\nthose that the fitter it runs reads."
+            "description": "The properties of a free element that the fitter reads, e.g.\n'prior'. null for a fitter that runs another fitter: the properties\nare then those of the other fitter."
           }
         },
         "type": "object",
@@ -6272,7 +6273,7 @@
           "properties"
         ],
         "title": "FitterKind",
-        "description": "A kind of fitter, as it declares itself (see its FitterInfo)."
+        "description": "A type of fitter (see FitterInfo of the library)."
       },
       "Folder": {
         "properties": {
@@ -6467,7 +6468,7 @@
           "is_whole": {
             "type": "boolean",
             "title": "Is Whole",
-            "description": "Whether it was made as a whole; else the parameters are those of its\nparts that could be made on their own."
+            "description": "Whether the galaxy could be made as a whole. If not, the parameters\nare those of the parts that could be made alone."
           },
           "node_radii": {
             "items": {
@@ -6497,7 +6498,7 @@
               }
             ],
             "title": "Kpc Per Arcsec",
-            "description": "The length of an arcsec at it, in the default cosmology; null: it\nhas no distance, or its distance has parameters."
+            "description": "The length of an arcsec at the galaxy, in the default cosmology.\nnull if the galaxy has no distance, or if its distance has\nparameters."
           },
           "moved_by_mass": {
             "anyOf": [
@@ -6512,7 +6513,7 @@
               }
             ],
             "title": "Moved By Mass",
-            "description": "The components that its mass moves, by index; null: it was not made\nas a whole."
+            "description": "The indices of the components that take their velocities from the\nmass of the galaxy; null if the galaxy could not be made as a whole."
           }
         },
         "type": "object",
@@ -6525,7 +6526,7 @@
           "moved_by_mass"
         ],
         "title": "GalaxyDescription",
-        "description": "What the library says of a galaxy."
+        "description": "The parameters and the problems of a galaxy."
       },
       "GalaxyDraft": {
         "properties": {
@@ -7117,7 +7118,7 @@
               }
             ],
             "title": "Units",
-            "description": "Those of its widths; null: it has an error."
+            "description": "The units of the widths; null if the LSF has an error."
           },
           "fwhm": {
             "anyOf": [
@@ -7128,7 +7129,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its full width at half maximum on an axis of velocities; null: it is\na point or has several peaks, or it has an error or a fwhm_problem."
+            "description": "The full width at half maximum, on an axis of velocities. null if\nthe LSF is a point, has several peaks, has an error, or has a\n`fwhm_problem`."
           },
           "fwhm_problem": {
             "anyOf": [
@@ -7140,7 +7141,7 @@
               }
             ],
             "title": "Fwhm Problem",
-            "description": "Why it cannot be measured (e.g. it needs the rest of a line)."
+            "description": "Why the width cannot be measured, e.g. because the rest of a line is\nmissing; null if it can."
           }
         },
         "type": "object",
@@ -7151,7 +7152,7 @@
           "fwhm_problem"
         ],
         "title": "LSFDescription",
-        "description": "What the library says of an LSF."
+        "description": "The units, the width and the problems of an LSF."
       },
       "LSFRequest": {
         "properties": {
@@ -7271,7 +7272,7 @@
             },
             "type": "array",
             "title": "Parameters",
-            "description": "In the order of the library; none, if it has an error."
+            "description": "In the order of the library; empty if the lens has an error."
           }
         },
         "type": "object",
@@ -7280,7 +7281,7 @@
           "parameters"
         ],
         "title": "LensDescription",
-        "description": "What the library says of a lens."
+        "description": "The parameters and the problems of a lens."
       },
       "LensRequest": {
         "properties": {
@@ -7438,7 +7439,7 @@
           },
           "options_schema": {
             "$ref": "#/components/schemas/Options",
-            "description": "The JSON Schema of the options of the pieces."
+            "description": "The JSON Schema of the options of all pieces."
           },
           "preparation_options": {
             "additionalProperties": {
@@ -7449,7 +7450,7 @@
             },
             "type": "object",
             "title": "Preparation Options",
-            "description": "That of the options of each task that prepares files of data, as\n`POST /preparations` takes them."
+            "description": "The JSON Schema of the options of each task that prepares files of\ndata (see `POST /preparations`)."
           },
           "piece_folders": {
             "items": {
@@ -7464,7 +7465,7 @@
             },
             "type": "object",
             "title": "Component Types",
-            "description": "By their type, in the order of the library."
+            "description": "The types of components, in the order of the library."
           },
           "dataset_types": {
             "additionalProperties": {
@@ -7472,7 +7473,7 @@
             },
             "type": "object",
             "title": "Dataset Types",
-            "description": "By their type, in the order of the library."
+            "description": "The types of datasets, in the order of the library."
           },
           "fitter_kinds": {
             "items": {
@@ -7480,7 +7481,7 @@
             },
             "type": "array",
             "title": "Fitter Kinds",
-            "description": "By their family."
+            "description": "The types of fitters, sorted by family."
           }
         },
         "type": "object",
@@ -7494,7 +7495,7 @@
           "fitter_kinds"
         ],
         "title": "Library",
-        "description": "What the library has to choose from: it changes with it only."
+        "description": "The choices that the library offers. They change only with the\nversion of the library."
       },
       "Light": {
         "properties": {
@@ -7581,7 +7582,7 @@
           },
           "rest": {
             "$ref": "#/components/schemas/Quantity",
-            "description": "In the unit that people read it in; in vacuum."
+            "description": "The rest, in the unit that people use for the line. A wavelength is\nin vacuum."
           },
           "values": {
             "additionalProperties": {
@@ -7596,7 +7597,7 @@
             },
             "type": "object",
             "title": "Values",
-            "description": "By the units asked for, in the medium asked for; null: one of the\nother kind, or a wavelength below 2000 Angstrom, which has none in\nair."
+            "description": "The rest in each unit of the request, for the medium of the request.\nnull if the unit is of the other kind, e.g. a frequency for a rest\nthat is a wavelength, or for a wavelength in air below 2000\nAngstrom."
           },
           "velocity": {
             "anyOf": [
@@ -7608,7 +7609,7 @@
               }
             ],
             "title": "Velocity",
-            "description": "From the rest asked for (km/s); null: none was."
+            "description": "The velocity of the line from the rest `near` of the request (km/s);\nnull if the request has none."
           }
         },
         "type": "object",
@@ -7619,7 +7620,7 @@
           "velocity"
         ],
         "title": "LineRest",
-        "description": "The rest of an emission line of the catalogue of the library."
+        "description": "An emission line of the catalogue, with its rest."
       },
       "Link": {
         "properties": {
@@ -7802,7 +7803,7 @@
               }
             ],
             "title": "Free",
-            "description": "Now; null: not known."
+            "description": "The memory that is free now; null if it is not known."
           }
         },
         "type": "object",
@@ -8244,7 +8245,7 @@
             },
             "type": "array",
             "title": "From Data",
-            "description": "The options that it takes from the data of a fit, of one that gives\nnone of those it needs without them (e.g. neither pixels nor\nchannels), which is then no problem."
+            "description": "The options that the observation takes from the data of a fit. The\nlist is empty if the observation gives some of its sampling itself,\ne.g. its pixels. It is no problem that the options in the list are\nmissing."
           },
           "can_miss_values": {
             "anyOf": [
@@ -8256,11 +8257,11 @@
               }
             ],
             "title": "Can Miss Values",
-            "description": "Whether its model can have no value where the data have none; null:\nit cannot be made."
+            "description": "Whether the model can lack a value where the data have one, e.g. the\nvelocity of a spectrum with too little flux; null if the observation\ncannot be made."
           },
           "sampling": {
             "$ref": "#/components/schemas/Sampling",
-            "description": "Its own, or of the dataset given."
+            "description": "The sampling of the observation, or of the dataset that the request\ngives."
           },
           "psf": {
             "anyOf": [
@@ -8271,7 +8272,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it has none that can be read."
+            "description": "null if the observation has no PSF, or its PSF cannot be read."
           },
           "lsf": {
             "anyOf": [
@@ -8282,7 +8283,7 @@
                 "type": "null"
               }
             ],
-            "description": "At the rest and on the channels of the observation; null: it has\nnone that can be read."
+            "description": "The LSF at the rest and on the channels of the observation; null if\nthe observation has no LSF, or its LSF cannot be read."
           }
         },
         "type": "object",
@@ -8295,7 +8296,7 @@
           "lsf"
         ],
         "title": "ObservationDescription",
-        "description": "What the library says of an observation alone, without data."
+        "description": "What an observation alone samples, its PSF, its LSF and its\nproblems."
       },
       "ObservationDraft": {
         "properties": {
@@ -8402,7 +8403,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: it is a point, or it has an error or a width_problem."
+            "description": "null if the PSF is a point, has an error, or has a `width_problem`."
           },
           "width_problem": {
             "anyOf": [
@@ -8414,7 +8415,7 @@
               }
             ],
             "title": "Width Problem",
-            "description": "Why its width cannot be measured."
+            "description": "Why the width cannot be measured; null if it can."
           }
         },
         "type": "object",
@@ -8424,7 +8425,7 @@
           "width_problem"
         ],
         "title": "PSFDescription",
-        "description": "What the library says of a PSF."
+        "description": "The width and the problems of a PSF."
       },
       "PSFRequest": {
         "properties": {
@@ -8763,7 +8764,7 @@
           "size": {
             "type": "integer",
             "title": "Size",
-            "description": "Its number of elements."
+            "description": "The number of elements."
           },
           "default": {
             "anyOf": [
@@ -8775,7 +8776,7 @@
               }
             ],
             "title": "Default",
-            "description": "Of each element; null: none."
+            "description": "The default of each element; null if there is none."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -8793,11 +8794,11 @@
               }
             ],
             "title": "Period",
-            "description": "null: its values do not repeat."
+            "description": "The period of the values, e.g. 360 for an angle; null if the values\nare not periodic."
           },
           "owner": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "The option that makes it."
+            "description": "The path of the option that makes the parameter."
           },
           "radii": {
             "anyOf": [
@@ -9010,7 +9011,7 @@
               }
             ],
             "title": "Family",
-            "description": "That of its pieces in the schema; null: they are of no one."
+            "description": "The family of the pieces in the schema; null if they have none."
           },
           "options": {
             "anyOf": [
@@ -9022,7 +9023,7 @@
               }
             ],
             "title": "Options",
-            "description": "Where in `options_schema` those of its pieces are, e.g.\n`#/$defs/Galaxy`; null: of `comparisons`, whose one option, `runs`,\nhas the runs that are compared, each from its project (e.g.\n`runs/thin/2`)."
+            "description": "The place of the options of the pieces in `options_schema`, e.g.\n`#/$defs/Galaxy`. null for `comparisons`. A comparison has one\noption, `runs`: the runs to compare, each with its path in its\nproject, e.g. `runs/thin/2`."
           }
         },
         "type": "object",
@@ -9032,7 +9033,7 @@
           "options"
         ],
         "title": "PieceFolderFacts",
-        "description": "A folder of the pieces of a project."
+        "description": "A folder of pieces of a project."
       },
       "PieceName": {
         "properties": {
@@ -9683,7 +9684,7 @@
           },
           "options": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of the task, but where it wrote; their files are in the\nworkspace."
+            "description": "The options of the task, without the options for the output. The\npaths of the files are relative to the workspace."
           },
           "files": {
             "items": {
@@ -9691,7 +9692,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "One for each map."
+            "description": "The files that the task wrote, for each map."
           },
           "time": {
             "$ref": "#/components/schemas/Time"
@@ -9705,7 +9706,7 @@
           "time"
         ],
         "title": "PreparationRecord",
-        "description": "How files of data were prepared, by the server or elsewhere."
+        "description": "How files of data were prepared, by this server or elsewhere."
       },
       "PreparationRequest": {
         "properties": {
@@ -9767,7 +9768,7 @@
               }
             ],
             "title": "Error",
-            "description": "null: not made."
+            "description": "null if the task wrote no file of errors."
           },
           "mask": {
             "anyOf": [
@@ -9800,7 +9801,7 @@
           "footprint"
         ],
         "title": "PreparedFiles",
-        "description": "The files that prep wrote of a file of data (see gbkfit)."
+        "description": "The files that a prep task wrote from one map or cube (see\ngbkfit.tasks.prep)."
       },
       "Problem": {
         "properties": {
@@ -10609,7 +10610,7 @@
           "nregions"
         ],
         "title": "Regions",
-        "description": "The regions of an observation of data in regions: the array\n'regions', the one of each pixel of its field (ny, nx; from 0; NaN:\nof none)."
+        "description": "The regions of an observation whose data are in regions. The array\n`regions` has the shape (ny, nx) of the field. Each pixel has the\nindex of its region, from 0, or NaN if it is in no region."
       },
       "RenamedPiece": {
         "properties": {
@@ -11516,7 +11517,7 @@
           "fit_problem"
         ],
         "title": "SetupCheck",
-        "description": "Whether a setup can be fitted, as it is saved."
+        "description": "Whether a fit of a setup can start, with the setup as it is saved."
       },
       "SetupChecks": {
         "properties": {
@@ -11526,12 +11527,12 @@
             },
             "type": "array",
             "title": "Checks",
-            "description": "In the order of their names, but those not checked yet."
+            "description": "The checks, sorted by the names of the setups. Setups that are not\nchecked yet are missing."
           },
           "nleft": {
             "type": "integer",
             "title": "Nleft",
-            "description": "How many these are: they are checked as it is asked again."
+            "description": "The number of setups that are not checked yet. Repeat the request to\nget their checks."
           }
         },
         "type": "object",
@@ -11540,7 +11541,7 @@
           "nleft"
         ],
         "title": "SetupChecks",
-        "description": "The setups of a project, checked."
+        "description": "The checks of the setups of a project."
       },
       "SetupCurves": {
         "properties": {
@@ -11665,7 +11666,7 @@
             },
             "type": "array",
             "title": "Observations",
-            "description": "What each samples as a fit makes it: as its data do, if it has some."
+            "description": "The sampling of each observation in a fit. An observation that has\ndata has their sampling."
           },
           "fit_problem": {
             "anyOf": [
@@ -11677,7 +11678,7 @@
               }
             ],
             "title": "Fit Problem",
-            "description": "Why it cannot be fitted (e.g. it has no data); null: it can, or it\nhas an error."
+            "description": "Why the setup cannot be fitted, e.g. because it has no data. null if\nit can be fitted, or if `problems` has an error."
           },
           "errors": {
             "items": {
@@ -11695,7 +11696,7 @@
             },
             "type": "array",
             "title": "Errors",
-            "description": "Those of the data of each observation; null: it has no data, or the\nfit makes its own."
+            "description": "The errors of the data of each observation. null for an observation\nwithout data, or if the fit makes mock data."
           },
           "derived": {
             "additionalProperties": {
@@ -11703,7 +11704,7 @@
             },
             "type": "object",
             "title": "Derived",
-            "description": "The expressions of its derived values, by name."
+            "description": "The expressions of the derived values, by name."
           },
           "joint_priors": {
             "items": {
@@ -11711,7 +11712,7 @@
             },
             "type": "array",
             "title": "Joint Priors",
-            "description": "Its priors on several parameters."
+            "description": "The priors on several parameters together."
           }
         },
         "type": "object",
@@ -11725,7 +11726,7 @@
           "joint_priors"
         ],
         "title": "SetupDescription",
-        "description": "What the library says of a setup."
+        "description": "The parameters, the sampling and the problems of a setup."
       },
       "SetupDraft": {
         "properties": {
@@ -11851,7 +11852,7 @@
           "size": {
             "type": "integer",
             "title": "Size",
-            "description": "Its number of elements."
+            "description": "The number of elements."
           },
           "default": {
             "anyOf": [
@@ -11863,7 +11864,7 @@
               }
             ],
             "title": "Default",
-            "description": "Of each element; null: none."
+            "description": "The default of each element; null if there is none."
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
@@ -11881,11 +11882,11 @@
               }
             ],
             "title": "Period",
-            "description": "null: its values do not repeat."
+            "description": "The period of the values, e.g. 360 for an angle; null if the values\nare not periodic."
           },
           "owner": {
             "$ref": "#/components/schemas/OptionPath",
-            "description": "The option that makes it."
+            "description": "The path of the option that makes the parameter."
           },
           "radii": {
             "anyOf": [
@@ -11905,11 +11906,11 @@
           "item": {
             "type": "string",
             "title": "Item",
-            "description": "The galaxy, the lens or the observation it is of, by its name; ''\nfor one galaxy without a name."
+            "description": "The name of the galaxy, the lens or the observation that has the\nparameter; empty for a single galaxy without a name."
           },
           "properties": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those that the layers of the setup give it, by key: its name, or\nthat of some of its elements."
+            "description": "The properties of the parameter in the setup, by key. A key is the\nname of the parameter, or names some of its elements."
           },
           "layer": {
             "anyOf": [
@@ -11921,7 +11922,7 @@
               }
             ],
             "title": "Layer",
-            "description": "The file that gives them, in the project; null: none does."
+            "description": "The file in the project that sets the properties; null if no file\ndoes."
           },
           "solve": {
             "anyOf": [
@@ -11932,7 +11933,7 @@
                 "type": "null"
               }
             ],
-            "description": "The property 'solve' that takes it from the data; null: it cannot be\nsolved."
+            "description": "The property `solve` with which a fit solves the parameter from the\ndata; null if the parameter cannot be solved."
           },
           "step_scale": {
             "anyOf": [
@@ -11944,7 +11945,7 @@
               }
             ],
             "title": "Step Scale",
-            "description": "What the relative step of the finite differences of least squares is\na fraction of, of a free one; null: not one for all its elements."
+            "description": "The value that a least-squares fitter multiplies its relative step\nby, for the finite differences of the parameter. null if the\nparameter is not free, or if its free elements have different\nvalues."
           }
         },
         "type": "object",
@@ -12740,7 +12741,7 @@
               }
             ],
             "title": "Min",
-            "description": "null: no limit."
+            "description": "null if there is no lower limit."
           },
           "max": {
             "anyOf": [
@@ -12752,12 +12753,12 @@
               }
             ],
             "title": "Max",
-            "description": "null: no limit."
+            "description": "null if there is no upper limit."
           },
           "is_min_exclusive": {
             "type": "boolean",
             "title": "Is Min Exclusive",
-            "description": "Whether it cannot have the least itself."
+            "description": "Whether the parameter cannot have the value `min` itself."
           },
           "is_max_exclusive": {
             "type": "boolean",
@@ -12951,7 +12952,7 @@
               }
             ],
             "title": "Kind",
-            "description": "What it is of (e.g. 'wavelength'); null: of channels."
+            "description": "The kind of quantity of the unit, e.g. 'wavelength'; null for\nchannels."
           }
         },
         "type": "object",
@@ -12960,7 +12961,7 @@
           "kind"
         ],
         "title": "WidthUnit",
-        "description": "A unit that widths of an LSF are given in."
+        "description": "A unit in which the options of an LSF give a width."
       },
       "WorkspaceFolder": {
         "properties": {

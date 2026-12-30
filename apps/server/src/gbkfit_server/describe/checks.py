@@ -1,6 +1,6 @@
 """
-What is found of each piece of a kind of a project, for a list of them
-(see Checker): kept as long as what it was found of stays as it was.
+The checks of all pieces of a folder of a project, for a list of them
+(see Checker). A check is kept until a file changes that it depends on.
 """
 
 import dataclasses
@@ -23,17 +23,18 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class Found[Check]:
     """
-    What was found of a piece.
+    The result of a check of a piece.
 
     Attributes
     ----------
     check : Check
-        What was found.
+        The check.
     files : FileStates
-        The files that it was found of, as far as they are known.
+        The files that the check depends on, as far as they are known.
     is_of_these : bool
-        Whether nothing else can change it. Of a piece with an error it
-        is not known: what is missing for it is not among its files.
+        Whether the check depends on these files only. It is false for a
+        piece with an error, because the file that solves the error can
+        be one that is missing now.
     """
     check: Check
     files: FileStates
@@ -42,14 +43,17 @@ class Found[Check]:
 
 @dataclasses.dataclass(frozen=True)
 class _Kept[Check]:
-    """What was found of a piece, of a project of a revision."""
+    """
+    The result of a check of a piece, and the revision of the project at
+    that time.
+    """
     found: Found[Check]
     revision: str
 
     def is_current(self, revision: str) -> bool:
         """
-        Check whether the same would be found now, of the project of a
-        revision.
+        Check whether the result still holds, for a project that now has
+        the given revision.
         """
         return (self.found.is_of_these or self.revision == revision) \
             and self.found.files.are_current()
@@ -57,20 +61,21 @@ class _Kept[Check]:
 
 class Checker[Check]:
     """
-    What checks the pieces of a folder (or the setups) of the projects
-    of a workspace: each again only once it, a piece or a file that it
-    names has changed.
+    Checks the pieces of a folder of the projects of a workspace. A
+    piece is checked again only if it has changed, or a piece or a file
+    that it names.
 
     Parameters
     ----------
     workspace : Workspace
         The workspace.
     folder : str
-        The folder of the pieces in their project (e.g. 'setups').
+        The folder of the pieces in a project, e.g. 'setups'.
     check : Callable
-        What checks one, given its project and its name.
+        The function that checks a piece, given its project and its
+        name.
     seconds : float
-        How long an answer checks pieces that were not (see of).
+        The time after which an answer starts no more checks (see of).
     """
 
     def __init__(
@@ -82,13 +87,14 @@ class Checker[Check]:
         self._folder = folder
         self._check = check
         self._seconds = seconds
-        # One checks at a time: another that asks meanwhile has them too
+        # Only one request checks at a time. Another request waits, and
+        # then finds the checks of the first.
         self._lock = threading.Lock()
-        # Of each project (its folder), by the names of the pieces
+        # By the folder of the project, then by the name of the piece
         self._kept: dict[str, dict[str, _Kept[Check]]] = {}
 
     def one(self, project: gbkfit.project.Project, name: str) -> Check:
-        """Check a piece of a project."""
+        """Return the check of a piece of a project."""
         with self._lock:
             revision = project_revision(project.path) or ''
             kept = self._kept.setdefault(project.path, {})
@@ -100,26 +106,30 @@ class Checker[Check]:
             self, project: str, first: Sequence[str] = ()
     ) -> tuple[tuple[Check, ...], int]:
         """
-        Check the pieces of a project, as many as can be soon.
+        Return the checks of the pieces of a project. The pieces that
+        have no check yet are checked until the time is up. At least one
+        is checked.
 
         Parameters
         ----------
         project : str
-            The project.
+            The path of the project.
         first : Sequence of str, optional
-            The names of those to check first, in that order (e.g. that
-            are on the screen), if the project has them.
+            The names of the pieces to check first, in this order, e.g.
+            those on the screen. Names that the project does not have
+            are ignored.
 
         Returns
         -------
         tuple
-            What was found, in the order of their names, but of those
-            not checked yet; and how many these are.
+            The checks, sorted by the names of the pieces.
+        int
+            The number of pieces that are not checked yet.
 
         Raises
         ------
         NotFound
-            If there is no such project.
+            If the project does not exist.
         """
         opened = self._workspace.open_project(project)
         with self._lock:

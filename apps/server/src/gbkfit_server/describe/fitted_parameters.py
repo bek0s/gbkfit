@@ -1,4 +1,6 @@
-"""What the library says of the parameters of the recipe of a run."""
+"""
+The parameters of the recipe of a run, as the library describes them.
+"""
 
 from collections.abc import Mapping
 from typing import Any, NamedTuple
@@ -26,20 +28,25 @@ class FittedParameter(NamedTuple):
     Attributes
     ----------
     title : str or None
+        The title of the parameter in the library.
     item : str
-        See ParameterOwner.
+        The galaxy, the lens or the observation that has the parameter
+        (see ParameterOwner).
     owner : OptionPath
-        Its option (see ParameterOwner).
+        The path of the option that makes the parameter (see
+        ParameterOwner).
     size : int or None
-        Its number of elements; None if it has one value.
+        The number of elements; None if the parameter has a single
+        value.
     unit : Unit
+        The unit of the values.
     period : float or None
-        What its values repeat after; None if they do not.
+        The period of the values; None if they are not periodic.
     radii : tuple of float or None
-        The radius of the ring of each element (arcsec); None if they
-        are of no rings.
+        The radius of each element (arcsec); None if the elements are
+        not at the nodes of a component.
     is_sky_velocity : bool
-        Whether it is a velocity along the line of sight.
+        Whether the parameter is a velocity along the line of sight.
     """
     title: str | None = None
     item: str = ''
@@ -56,12 +63,14 @@ def fitted_parameters(
 ) -> dict[str, FittedParameter]:
     """
     Return the parameters of the recipe of a run, by name, in the order
-    of the library; none if it cannot be set up (e.g. without its data).
+    of the library. The result is empty if the setup cannot be made,
+    e.g. because its data are missing.
 
     Parameters
     ----------
     filename : str
-        The file of the recipe, which its paths are relative to.
+        The file of the recipe. The paths in the recipe are relative to
+        its folder.
     recipe : Mapping
         The recipe, in the current version of the format.
     """
@@ -89,8 +98,8 @@ def fitted_parameters(
 
 def _sky_velocities(group: ObservationGroup) -> set[str]:
     """
-    Return the names of the parameters of a group that are velocities
-    along the line of sight: the systemic ones of its components.
+    Return the names of the parameters that are velocities along the
+    line of sight. These are the systemic velocities of the components.
     """
     return {
         names[own]

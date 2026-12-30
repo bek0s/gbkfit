@@ -1,6 +1,6 @@
 """
-The problems that the library finds in options: those of a noise or a
-fitter are all that it says of these.
+The problems that the library finds in options. Noise models and fitters
+have no other description, so their problems are found here.
 """
 
 from collections.abc import Mapping
@@ -31,9 +31,16 @@ __all__ = [
 
 def problem_of(problem: ConfigProblem, inside: OptionPath = ()) -> Problem:
     """
-    Return a problem as the API gives it: with its message plain, and
-    its path in the piece, not in the setup that it is resolved in,
-    where the piece is inside.
+    Return a problem of the library in the form of the API, with a plain
+    message.
+
+    Parameters
+    ----------
+    problem : ConfigProblem
+        The problem. Its path starts at the options that were read.
+    inside : tuple, optional
+        The path of a piece in these options, e.g. ('observations', 0)
+        in a setup. The path of the result starts at the piece.
     """
     path = tuple(problem.path)
     if path[:len(inside)] == inside:
@@ -47,7 +54,7 @@ def piece_problems(
         workspace: Workspace, draft: Draft,
         folder: Literal['noise', 'fitters']
 ) -> Problems:
-    """Return the problems of a noise or a fitter."""
+    """Return the problems of a noise model or a fitter."""
     parser = noise_parser if folder == 'noise' else fitter_parser
     project, options = draft_options(workspace, draft, folder)
     problems, _ = loaded(parser, options, project.path)
@@ -58,9 +65,23 @@ def loaded(
         parser: TypedParser, options: Mapping[str, Any], folder: str
 ) -> tuple[tuple[Problem, ...], Any]:
     """
-    Return the problems of the options of a part (its files relative to
-    a folder), and the part that its parser makes of them, None if it
-    has an error.
+    Load a part from its options.
+
+    Parameters
+    ----------
+    parser : TypedParser
+        The parser of the part.
+    options : Mapping
+        The options of the part.
+    folder : str
+        The folder that the paths in the options are relative to.
+
+    Returns
+    -------
+    tuple of Problem
+        The problems of the options.
+    object or None
+        The part; None if the options have an error.
     """
     part = None
     with strict_mode(False), collect_problems() as problems, \

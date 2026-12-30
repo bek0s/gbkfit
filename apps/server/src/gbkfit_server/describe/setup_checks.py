@@ -1,4 +1,4 @@
-"""What is wrong with a setup of a project, for a list of them."""
+"""The checks of the setups of a project, for a list of them."""
 
 import os
 import time
@@ -22,18 +22,26 @@ __all__ = [
 
 
 class SetupCheck(Problems):
-    """Whether a setup can be fitted, as it is saved."""
+    """
+    Whether a fit of a setup can start, with the setup as it is saved.
+    """
     setup: str
     fit_problem: str | None
     """See SetupDescription."""
 
 
 class SetupChecks(Model):
-    """The setups of a project, checked."""
+    """The checks of the setups of a project."""
     checks: tuple[SetupCheck, ...]
-    """In the order of their names, but those not checked yet."""
+    """
+    The checks, sorted by the names of the setups. Setups that are not
+    checked yet are missing.
+    """
     nleft: int
-    """How many these are: they are checked as it is asked again."""
+    """
+    The number of setups that are not checked yet. Repeat the request to
+    get their checks.
+    """
 
 
 def check_setup(
@@ -43,7 +51,7 @@ def check_setup(
     try:
         file = project.piece_file('setups', name)
     except ValueError as e:
-        # Of two files
+        # Two files have the name of the setup
         problem = Problem(severity='error', path=(), message=message_of(e))
         return Found(
             SetupCheck(setup=name, problems=(problem,), fit_problem=None),

@@ -1,6 +1,6 @@
 """
-What a dataset gives an observation, to copy into it: its sampling, and
-its beam as the PSF.
+The options that a dataset gives an observation: the sampling, and the
+PSF that has the beam of the data.
 """
 
 from typing import cast
@@ -24,32 +24,43 @@ __all__ = [
 
 
 class DatasetSamplingRequest(Model):
-    """A dataset whose sampling an observation takes."""
+    """A dataset that gives an observation its sampling."""
     project: str
     dataset: PieceOrOptions
     type: str | None = None
-    """That of the observation; null: that of such data."""
+    """
+    The type of the observation; null for the type that fits the
+    dataset.
+    """
 
 
 class DatasetSampling(Model):
-    """The options of an observation that samples as a dataset does."""
+    """
+    The options of an observation that has the sampling of a dataset.
+    """
     type: str
-    """That of the observation."""
+    """The type of the observation."""
     sampling: Options
     """
-    Those of its sampling; null for one that is only taken from the data
-    of a fit (e.g. their regions).
+    The options of the sampling. An option is null if an observation can
+    only take it from the data of a fit, e.g. the regions.
     """
     psf: Options | None
-    """That of the beam of the data; null: see psf_problem."""
+    """
+    The options of a PSF that has the beam of the data; null if there is
+    a `psf_problem`.
+    """
     psf_problem: str | None
-    """Why the data give no PSF; null: they do."""
+    """Why the data give no PSF; null if they give one."""
 
 
 def describe_dataset_sampling(
         workspace: Workspace, request: DatasetSamplingRequest
 ) -> DatasetSampling:
-    """Return what a dataset gives an observation (see below)."""
+    """
+    Return the options that a dataset of a request gives an observation
+    (see dataset_sampling).
+    """
     return dataset_sampling(
         workspace.open_project(request.project), request.dataset,
         request.type)
@@ -60,13 +71,23 @@ def dataset_sampling(
         type_: str | None = None
 ) -> DatasetSampling:
     """
-    Return what a dataset of a project gives an observation of a type.
+    Return the options that a dataset gives an observation.
+
+    Parameters
+    ----------
+    project : Project
+        The project of the dataset.
+    dataset : str or dict
+        The name of the dataset, or its options.
+    type_ : str, optional
+        The type of the observation. The default is the type that fits
+        the dataset.
 
     Raises
     ------
     Invalid
-        If the type is not one of an observation, or the dataset cannot
-        be read, or is of another kind of data.
+        If there is no such type of observation, if the dataset cannot
+        be read, or if the type cannot have the data of the dataset.
     """
     data = load_dataset(project, dataset)
     with input_errors():
@@ -82,8 +103,9 @@ def dataset_sampling(
 
 def _psf_of(data: Dataset) -> tuple[Options | None, str | None]:
     """
-    Return the options of the PSF of the beam of data, the first that
-    they have; None if they give none, and why.
+    Return the options of a PSF that has the beam of a dataset, and why
+    there is none. One of the two is None. The beam is that of the first
+    data item that has a beam.
     """
     beam = next((
         beam for item in data.values() if (beam := item.beam()) is not None),
@@ -100,7 +122,7 @@ def _psf_of(data: Dataset) -> tuple[Options | None, str | None]:
 
 
 def _kind_of(data: Dataset) -> type[Observation]:
-    """Return the class of the observations of the kind of a dataset."""
+    """Return the class of the observations that fit a dataset."""
     return next(
         kind for kind in observation_parser.registered_classes().values()
         if issubclass(kind, Observation)

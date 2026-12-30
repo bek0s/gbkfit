@@ -1,7 +1,7 @@
 """
-What the library says of an observation alone, without data: its
-problems (those of the data it is paired with are of the setups that
-pair them), what it samples, and its instrument.
+The descriptions of observations alone, without data: their problems,
+their sampling and their instrument. Problems between an observation and
+its data are in the description of the setup that has both.
 """
 
 import os
@@ -49,54 +49,64 @@ __all__ = [
 
 
 class ObservationDescription(Problems):
-    """What the library says of an observation alone, without data."""
+    """
+    What an observation alone samples, its PSF, its LSF and its
+    problems.
+    """
     from_data: tuple[str, ...]
     """
-    The options that it takes from the data of a fit, of one that gives
-    none of those it needs without them (e.g. neither pixels nor
-    channels), which is then no problem.
+    The options that the observation takes from the data of a fit. The
+    list is empty if the observation gives some of its sampling itself,
+    e.g. its pixels. It is no problem that the options in the list are
+    missing.
     """
     can_miss_values: bool | None
     """
-    Whether its model can have no value where the data have none; null:
-    it cannot be made.
+    Whether the model can lack a value where the data have one, e.g. the
+    velocity of a spectrum with too little flux; null if the observation
+    cannot be made.
     """
     sampling: Sampling
-    """Its own, or of the dataset given."""
+    """
+    The sampling of the observation, or of the dataset that the request
+    gives.
+    """
     psf: PSFDescription | None
-    """null: it has none that can be read."""
+    """null if the observation has no PSF, or its PSF cannot be read."""
     lsf: LSFDescription | None
     """
-    At the rest and on the channels of the observation; null: it has
-    none that can be read.
+    The LSF at the rest and on the channels of the observation; null if
+    the observation has no LSF, or its LSF cannot be read.
     """
 
 
 class Regions(Arrays):
     """
-    The regions of an observation of data in regions: the array
-    'regions', the one of each pixel of its field (ny, nx; from 0; NaN:
-    of none).
+    The regions of an observation whose data are in regions. The array
+    `regions` has the shape (ny, nx) of the field. Each pixel has the
+    index of its region, from 0, or NaN if it is in no region.
     """
     nregions: int
 
 
 class _Made(NamedTuple):
     """
-    An observation as the library makes it alone.
+    An observation that the library made alone, without data.
 
     Attributes
     ----------
     problems : list of ConfigProblem
-        Its problems, each at the path of its option.
+        The problems of the observation, each with the path of its
+        option.
     from_data : tuple of str
-        The options that it takes from data (see
+        The options that the observation takes from data (see
         ObservationDescription).
     can_miss_values : bool or None
         See ObservationDescription.
     observation : Observation or None
-        The observation, on its own sampling or on that given; None if
-        it cannot be made, or is given none.
+        The observation, with its own sampling or with the sampling of
+        the given dataset; None if it cannot be made, or has no
+        sampling.
     """
     problems: list[ConfigProblem]
     from_data: tuple[str, ...]
@@ -113,7 +123,7 @@ def describe_observation(
     Raises
     ------
     Invalid
-        If the dataset that is to sample it cannot be read.
+        If the dataset that gives the sampling cannot be read.
     """
     project, options = draft_options(workspace, draft, 'observations')
     made = _made(project, options, draft.dataset)
@@ -147,8 +157,8 @@ def draw_regions(
     Raises
     ------
     Invalid
-        If it cannot be made or is not of data in regions, or the
-        dataset that is to sample it cannot be read.
+        If the observation cannot be made or has no regions, or if the
+        dataset that gives the sampling cannot be read.
     """
     made = _made(
         *draft_options(workspace, draft, 'observations'), draft.dataset)
@@ -169,8 +179,17 @@ def _made(
         dataset: PieceOrOptions | None
 ) -> _Made:
     """
-    Make an observation of a project alone, by its options; one that
-    takes its sampling from data, on that of a dataset, if any is given.
+    Make an observation alone.
+
+    Parameters
+    ----------
+    project : Project
+        The project of the observation.
+    options : dict
+        The options of the observation.
+    dataset : str or dict, optional
+        The dataset that gives the sampling, if the observation takes
+        its sampling from data.
     """
     lines = setup_lines(project)
     given = None if dataset is None \
@@ -180,7 +199,8 @@ def _made(
         return _Made(problems, (), None, None)
 
     def make(sampling: Mapping[str, Any]) -> tuple[list[ConfigProblem], Any]:
-        # An option given as null is only taken from the data of a fit
+        # A sampling has null for an option that only the data of a fit
+        # can give. The option is left out.
         description = gbkfit.setup.describe_observation({
             key: value for key, value in (whole | dict(sampling)).items()
             if key not in sampling or value is not None
@@ -194,7 +214,9 @@ def _made(
         problems = [
             problem for problem in problems
             if tuple(problem.path) not in needed]
-        # Its model, of the sampling that its kind starts with
+        # Whether the model can lack values does not depend on the
+        # sampling. So the observation is made with the sampling that a
+        # new one starts with.
         _, typical = make(_start_of(whole['type'], from_data))
         if given is not None:
             _, made = make(given)
@@ -209,8 +231,19 @@ def _part(
         folder: str
 ) -> Options | None:
     """
-    Return the options of a part of the instrument of an observation, a
-    piece of a folder or in place; None without one that can be read.
+    Return the options of the PSF or the LSF of an observation; None if
+    it has none, or if the piece cannot be read.
+
+    Parameters
+    ----------
+    project : Project
+        The project of the observation.
+    options : dict
+        The options of the observation.
+    key : str
+        The option of the instrument, 'psf' or 'lsf'.
+    folder : str
+        The folder of the pieces that the option can name.
     """
     instrument = options.get('instrument')
     part = instrument.get(key) if isinstance(instrument, Mapping) else None
@@ -226,11 +259,13 @@ def _resolved(
         project: gbkfit.project.Project, options: Options
 ) -> tuple[list[ConfigProblem], dict[str, Any] | None]:
     """
-    Return the options of an observation of a project with the pieces it
-    names in place, None if they cannot be read, and their problems.
+    Return the problems of the options of an observation, and the
+    options with the pieces that they name filled in. The options are
+    None if a piece cannot be read.
     """
     resolved = None
-    # As the observation of a setup
+    # The library resolves whole setups, so the observation is put in
+    # one
     with collect_problems() as problems:
         resolved = gbkfit.project.resolve(
             dict(observations=[dict(options)]),
@@ -243,11 +278,19 @@ def _taken_from_data(
         options: Mapping[str, Any]
 ) -> tuple[list[tuple[str]], list[str]]:
     """
-    Return the paths of the options that an observation needs without
-    data, and the names of all those that data give it, if it gives none
-    of those it needs: it takes its sampling from the data of a fit.
-    None of either, if it gives one, or is of a kind (or of no known
-    kind) that declares none (see ObservationSky.required_without_data).
+    Return the options that an observation takes from the data of a fit.
+
+    Both results are empty if the observation gives one of the needed
+    options itself, or if its type takes nothing from data (see
+    ObservationSky.required_without_data).
+
+    Returns
+    -------
+    list of tuple
+        The paths of the options that the observation needs if there are
+        no data.
+    list of str
+        The names of all options that the data give.
     """
     kind = observation_parser.registered_classes().get(
         str(options.get('type')))
@@ -258,15 +301,16 @@ def _taken_from_data(
         return [], []
     names = [*needed, *kind.defaults_without_data]
     if 'size' in needed:
-        # The centre of the grid without data, which has no default
+        # The reference pixel is the centre of the grid if it is not
+        # given. So it is not among the defaults.
         names.append('rpix')
     return [(key,) for key in needed], names
 
 
 def _start_of(type_: str, names: list[str]) -> dict[str, Any]:
     """
-    Return the options of some names that a new observation of a type
-    starts with (see start_config).
+    Return some options of a new observation of a type, by their names
+    (see start_config).
     """
     start = start_config(observation_parser.registered_class(type_))
     return {key: start[key] for key in names if key in start}

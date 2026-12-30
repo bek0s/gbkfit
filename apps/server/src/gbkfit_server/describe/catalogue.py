@@ -1,8 +1,7 @@
 """
-What the library has to choose from, for the forms of the pieces: the
-schemas of its configurations and of its preparations of data, the
-folders of the pieces, its types of components and of datasets and its
-fitters, and the emission lines of its catalogue.
+The choices that the library offers, for the forms of the pages: the
+schemas of the options, the folders of pieces, the types of components
+and datasets, the fitters, and the emission lines.
 """
 
 import functools
@@ -53,45 +52,58 @@ __all__ = [
 
 
 class ComponentPart(Model):
-    """A part of a type of component (see gbkfit's ComponentPart)."""
+    """
+    A part of a component that a user chooses, e.g. its velocity traits
+    (see ComponentPart of the library).
+    """
     option: str
-    """Its option among those of the component."""
+    """The option of the component that has the part."""
     heights: str | None
-    """The option of the heights of its traits; null: it has none."""
+    """
+    The option that has the heights of the traits of the part; null if
+    there is none.
+    """
 
 
 class ComponentType(Model):
     """
-    A type of component: its role and its shape, the two halves of its
-    type (e.g. 'line' and 'thick_disk'), its parts, and the traits it
-    takes.
+    A type of component. The name of the type has two halves: the role,
+    e.g. 'line', and the shape, e.g. 'thick_disk'.
     """
     role: str
     role_title: str
     shape: str
     shape_title: str
     has_height: bool
-    """false: it lies in a plane; edge-on, it is a line."""
+    """
+    Whether the component extends out of a plane. If not, it is a line
+    when it is seen edge-on.
+    """
     has_depth: bool
     """
-    Whether its maps are of voxels along the line of sight: they cost
-    as the cube of their size, those of others as its square.
+    Whether the maps of the component are made from voxels along the
+    line of sight. The time to make them then grows with the cube of
+    their size, and otherwise with the square.
     """
     parts: tuple[ComponentPart, ...]
-    """In the order people read them; its other options are settings."""
+    """
+    The parts, in the order for people to read. The other options of the
+    component are settings.
+    """
     traits: dict[str, tuple[str, ...]]
-    """The types of its traits, by their kind (e.g. 'vpt')."""
+    """The types of traits, by their kind, e.g. `vpt`."""
     directions: tuple[str, ...]
-    """Those that its velocity traits take."""
+    """The directions that the velocity traits can have."""
     dispersion_directions: tuple[str, ...]
+    """The directions that the dispersion traits can have."""
 
 
 class DatasetType(Model):
     """A type of dataset."""
     has_picture: bool
     """
-    Whether `/renders/dataset-thumbnail` draws it: it is on a grid, e.g.
-    of pixels.
+    Whether `/renders/dataset-thumbnail` can draw the dataset. The data
+    must be on a grid, e.g. of pixels.
     """
 
 
@@ -99,39 +111,42 @@ type FitterFamily = Annotated[str, OneOf(FITTER_FAMILY_TITLES)]
 
 
 class FitterKind(Model):
-    """A kind of fitter, as it declares itself (see its FitterInfo)."""
+    """A type of fitter (see FitterInfo of the library)."""
     type: str
     family: FitterFamily
     family_title: str
     provides: tuple[str, ...]
     """
-    What it gives besides its solutions and their uncertainty (e.g.
-    'posterior', 'evidence').
+    What the fitter gives besides solutions and their uncertainty, e.g.
+    'posterior' or 'evidence'.
     """
     needs: tuple[str, ...]
-    """What it needs of the objective (e.g. 'residuals')."""
+    """What the fitter needs from the objective, e.g. 'residuals'."""
     is_batched: bool
-    """Whether it evaluates many points at once."""
+    """Whether the fitter evaluates many points at once."""
     min_free: int
-    """The fewest free elements it fits."""
+    """The smallest number of free elements that the fitter can fit."""
     properties: tuple[str, ...] | None
     """
-    The properties of a free element that it reads (e.g. 'prior'); null:
-    those that the fitter it runs reads.
+    The properties of a free element that the fitter reads, e.g.
+    'prior'. null for a fitter that runs another fitter: the properties
+    are then those of the other fitter.
     """
 
 
 class PieceFolderFacts(Model):
-    """A folder of the pieces of a project."""
+    """A folder of pieces of a project."""
     folder: PieceFolder
     family: str | None
-    """That of its pieces in the schema; null: they are of no one."""
+    """
+    The family of the pieces in the schema; null if they have none.
+    """
     options: str | None
     """
-    Where in `options_schema` those of its pieces are, e.g.
-    `#/$defs/Galaxy`; null: of `comparisons`, whose one option, `runs`,
-    has the runs that are compared, each from its project (e.g.
-    `runs/thin/2`).
+    The place of the options of the pieces in `options_schema`, e.g.
+    `#/$defs/Galaxy`. null for `comparisons`. A comparison has one
+    option, `runs`: the runs to compare, each with its path in its
+    project, e.g. `runs/thin/2`.
     """
 
 
@@ -140,25 +155,28 @@ type PreparationTask = Literal[
 
 
 class Library(Model):
-    """What the library has to choose from: it changes with it only."""
+    """
+    The choices that the library offers. They change only with the
+    version of the library.
+    """
     version: str
     options_schema: Options
-    """The JSON Schema of the options of the pieces."""
+    """The JSON Schema of the options of all pieces."""
     preparation_options: dict[PreparationTask, Options]
     """
-    That of the options of each task that prepares files of data, as
-    `POST /preparations` takes them.
+    The JSON Schema of the options of each task that prepares files of
+    data (see `POST /preparations`).
     """
     piece_folders: tuple[PieceFolderFacts, ...]
     component_types: dict[str, ComponentType]
-    """By their type, in the order of the library."""
+    """The types of components, in the order of the library."""
     dataset_types: dict[str, DatasetType]
-    """By their type, in the order of the library."""
+    """The types of datasets, in the order of the library."""
     fitter_kinds: tuple[FitterKind, ...]
-    """By their family."""
+    """The types of fitters, sorted by family."""
 
 
-# Where the options of the pieces of no family are in the schema
+# The places in the schema of the options of pieces that have no family
 _OPTIONS = dict(
     galaxies='#/$defs/Galaxy', lenses='#/$defs/Lens',
     params='#/properties/params', setups='#')
@@ -166,7 +184,9 @@ _OPTIONS = dict(
 
 @functools.cache
 def library() -> Library:
-    """Return what the library has to choose from, made once."""
+    """
+    Return the choices that the library offers. They are made once.
+    """
     components = cast(
         dict[str, type[gbkfit.model.Component]],
         gbkfit.model.component_parser.registered_classes())
@@ -193,8 +213,9 @@ def library() -> Library:
 
 def _task_schema(task: PreparationTask) -> Options:
     """
-    Return the JSON Schema of the options of a task of the library, but
-    of where it writes: the server says that.
+    Return the JSON Schema of the options of a task of the library. The
+    options for the output are left out, because the server chooses
+    where the files go.
     """
     function = gbkfit.tasks.task_function(task)
     writer, options, needed = SchemaWriter(), {}, []
@@ -213,7 +234,7 @@ def _task_schema(task: PreparationTask) -> Options:
 
 
 def _folder_facts(folder: str) -> PieceFolderFacts:
-    """Return what a folder of pieces has."""
+    """Return the facts about a folder of pieces."""
     if folder in STUDIO_PIECES:
         return PieceFolderFacts(folder=folder, family=None, options=None)
     family = gbkfit.project.piece_family(folder)
@@ -223,13 +244,14 @@ def _folder_facts(folder: str) -> PieceFolderFacts:
 
 
 def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
-    """Return the type of component of a class."""
+    """Return the description of a class of components."""
     table = cls.trait_table()
     return ComponentType(
         role=cls.role_name, role_title=cls.role_title,
         shape=cls.shape_name, shape_title=cls.shape_title,
         has_height=_has_height(cls),
-        # Particles have a height, but are drawn one by one
+        # Particles have heights too, but are drawn one by one, not as
+        # voxels
         has_depth=_has_height(cls) and not issubclass(cls, Particles),
         parts=tuple(
             ComponentPart(option=part.option, heights=part.heights)
@@ -244,8 +266,8 @@ def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
 
 def _has_height(cls: type[gbkfit.model.Component]) -> bool:
     """
-    Check whether the components of a class reach out of a plane: disks
-    say it of themselves, and points do not.
+    Check whether the components of a class extend out of a plane. A
+    class of disks tells this itself. Points do not, and all others do.
     """
     if issubclass(cls, Disk):
         return cls.has_height()
@@ -253,9 +275,10 @@ def _has_height(cls: type[gbkfit.model.Component]) -> bool:
 
 
 def _fitter_kind(type_: str, cls: type[Fitter]) -> FitterKind:
-    """Return the kind of fitter of a class."""
+    """Return the description of a class of fitters."""
     info = cls.info
-    # A fitter that runs another has no class of free elements
+    # A fitter that runs another fitter has no class for its free
+    # elements
     params = info.fit_param_class
     return FitterKind(
         type=type_, family=info.family,
@@ -266,18 +289,25 @@ def _fitter_kind(type_: str, cls: type[Fitter]) -> FitterKind:
 
 
 class LineRest(Model):
-    """The rest of an emission line of the catalogue of the library."""
+    """An emission line of the catalogue, with its rest."""
     name: str
     rest: Quantity
-    """In the unit that people read it in; in vacuum."""
+    """
+    The rest, in the unit that people use for the line. A wavelength is
+    in vacuum.
+    """
     values: dict[str, float | None]
     """
-    By the units asked for, in the medium asked for; null: one of the
-    other kind, or a wavelength below 2000 Angstrom, which has none in
-    air.
+    The rest in each unit of the request, for the medium of the request.
+    null if the unit is of the other kind, e.g. a frequency for a rest
+    that is a wavelength, or for a wavelength in air below 2000
+    Angstrom.
     """
     velocity: float | None
-    """From the rest asked for (km/s); null: none was."""
+    """
+    The velocity of the line from the rest `near` of the request (km/s);
+    null if the request has none.
+    """
 
 
 def emission_lines(
@@ -285,25 +315,25 @@ def emission_lines(
         near: str | None = None
 ) -> tuple[LineRest, ...]:
     """
-    Return the rests of the emission lines of the catalogue.
+    Return the emission lines of the catalogue, with their rests.
 
     Parameters
     ----------
     units : Iterable of str, optional
-        The units of wavelengths or frequencies to give them in.
+        More units for the rests: units of wavelength or of frequency.
     medium : Medium, optional
-        What the wavelengths are in, of the units and of near. The
+        The medium of the wavelengths, in the result and in `near`. The
         default is vacuum.
     near : str, optional
-        The rest that their velocities are from (e.g. '6562.8
-        Angstrom'), in its convention: optical of a wavelength, radio of
-        a frequency.
+        A rest, e.g. '6562.8 Angstrom'. The velocity of each line is
+        measured from this rest, in the optical convention for a
+        wavelength, and in the radio convention for a frequency.
 
     Raises
     ------
     Invalid
-        If a unit is not one of wavelengths or frequencies, or near is
-        not a rest (see gbkfit's make_rest).
+        If a unit is not one of wavelength or frequency, or if near is
+        not a rest (see make_rest of the library).
     """
     with input_errors(str):
         in_units = {unit: u.Unit(unit) for unit in units}
@@ -333,7 +363,9 @@ def _rest_in(
         rest: u.Quantity, unit: u.UnitBase, medium: Medium | None
 ) -> float | None:
     """
-    Return a rest in a unit, a wavelength in a medium (see LineRest).
+    Return a rest in a unit, as a wavelength in a medium or as a
+    frequency. None if the rest has no value in this unit (see
+    LineRest).
     """
     kind = u.get_physical_type(unit)
     if kind != u.get_physical_type(rest):
