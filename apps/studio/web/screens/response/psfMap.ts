@@ -1,5 +1,4 @@
-// The map of a PSF as it is shown: a square of the sky about its centre, and what
-// is drawn on it.
+// The map of a PSF: a square on the sky around the centre of the PSF, and what is drawn on it.
 import type { PsfDrawing } from '@/entities/response/queries';
 import { contourPath } from '@/shared/lib/contour';
 import type { Pixel, Region } from '@/shared/map/pixels';
@@ -7,16 +6,17 @@ import { ticks } from '@/shared/plot/ticks';
 import { SCALES, scaled, type ResponseScale } from './scale';
 
 export interface PsfMap {
-  // ny rows of nx, from the bottom: as drawn, and on the scale
+  // The values of the server as ny rows of nx pixels, from the bottom, and the same values on the
+  // scale that is shown
   rows: number[][];
   values: Float32Array;
   shape: [ny: number, nx: number];
   peak: number;
   centre: Pixel;
-  // The size of a pixel along x and along y, arcsec
+  // The size of a pixel along x and along y (arcsec)
   step: [number, number];
   shown: Region;
-  // The path of the contour at half its peak, empty if it has none
+  // The path of the contour at half the peak; empty if there is none
   half: string;
 }
 
@@ -27,7 +27,7 @@ export function psfMapOf(
   const [ny, nx] = shape;
   const flat = Array.from(values);
   const rows = Array.from({ length: ny }, (_, y) => flat.slice(y * nx, (y + 1) * nx));
-  // Not Math.max(...flat), which overflows the stack on a large map
+  // Math.max(...flat) would overflow the stack for a large map
   const peak = flat.reduce((a, b) => Math.max(a, b), -Infinity);
   const centre: Pixel = [Math.floor(nx / 2), Math.floor(ny / 2)];
   return {
@@ -42,9 +42,9 @@ export function psfMapOf(
   };
 }
 
-// The pixels out to the farthest from the centre, in any direction, that is above
-// a floor, e.g. the tips of a thin PSF, tilted: a square on the sky, of as many
-// pixels along x and along y as their sizes make it
+// The region that is shown. It reaches as far from the centre as the farthest pixel above the
+// floor, e.g. the tips of a thin, tilted PSF. The region is a square on the sky, so that it can
+// have different numbers of pixels along x and along y.
 function regionOf(
   rows: number[][],
   [cx, cy]: Pixel,
@@ -68,8 +68,8 @@ function regionOf(
   ];
 }
 
-// The offset of a pixel from the centre along an axis in words, arcsec, to a
-// digit below the size of the pixels
+// The text for the offset of a pixel from the centre along an axis (arcsec). It has one digit more
+// than the size of the pixels needs.
 export function pixelOffsetText(pixel: number, centre: number, step: number): string {
   const offset = (pixel - centre) * step;
   const sign = offset > 0 ? '+' : offset < 0 ? '−' : '';
@@ -77,9 +77,9 @@ export function pixelOffsetText(pixel: number, centre: number, step: number): st
   return `${sign}${Math.abs(offset).toFixed(decimals)}″`;
 }
 
-// Round offsets from the centre along a side of the map, from its first pixel to
-// its last, each at its place, a fraction of its length (px); none at its end,
-// where the numbers of the cut beside it begin
+// Round offsets from the centre along a side of the map, which goes from the pixel `first` to the
+// pixel `last` and is `length` px long. `at` is the place of an offset as a fraction of the length.
+// There is no offset at the end of the side, because the numbers of the cut beside it start there.
 export function offsetTicks(
   [first, last]: [number, number],
   centre: number,

@@ -2,15 +2,15 @@ import { grouped, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Fact } from '@/shared/ui/sheet/Row';
 
-// The speed of light, km/s
+// The speed of light (km/s)
 const LIGHT = 299792.458;
 
-// How much wider the FWHM of a Gaussian is than its σ
+// The FWHM of a Gaussian divided by its σ
 const FWHM_OF_SIGMA = 2 * Math.sqrt(2 * Math.log(2));
 
-// The width of an LSF: its FWHM, the σ of a Gaussian of it and, of one in
-// velocity, the resolving power of a spectrograph of it. Each row is there while
-// its value is not known, so that nothing moves as it comes.
+// The width of an LSF in rows: the FWHM, the σ of a Gaussian with this FWHM and, if the width is a
+// velocity, the resolving power. The rows are there before their values are known, so that nothing
+// moves when the values arrive.
 export function Widths({
   lsf,
   isVelocity,
@@ -18,7 +18,7 @@ export function Widths({
 }: {
   lsf: { fwhm: number | null; unit: string } | undefined;
   isVelocity: boolean;
-  // Why it cannot be known, said in the place of the FWHM
+  // Why the width is not known. The text is shown in place of the FWHM.
   why?: string | null;
 }) {
   const fwhm = why === null ? (lsf?.fwhm ?? null) : null;

@@ -6,17 +6,16 @@ import { InVelocity } from './InVelocity';
 import type { LsfUnits } from './lsfUnits';
 import { Widths } from './Widths';
 
-// The resolution of an LSF by itself, not as it is drawn: its widths as they are
-// given, in their unit, and in velocity where that is not theirs. Those of an LSF
-// that needs the channels of the data are only in velocity, unless they are all in
-// channels.
+// The resolution of an LSF. It does not depend on the channels that the LSF is drawn on. The widths
+// are shown in their own unit, and also in velocity if they have another unit. If only some widths
+// depend on the channels of the data, the resolution is only in velocity.
 export function LsfResolution({
   name,
   lsf,
   units,
 }: {
   name: string;
-  // null: its units are not known yet
+  // null while the units are not known
   lsf: Draft | null;
   units: LsfUnits;
 }) {

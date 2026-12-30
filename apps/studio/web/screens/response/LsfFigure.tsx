@@ -11,23 +11,23 @@ import { FigureName, Undrawn } from './FigureName';
 import styles from './LsfFigure.module.css';
 import { SCALES, scaled, type ResponseScale } from './scale';
 
-// How an LSF is drawn
+// The request for the drawing of an LSF, and the reasons why there is none
 export interface LsfDrawing {
-  // null: what it needs is not known
+  // null if something that the drawing needs is not known
   asked: LsfRequest | null;
-  // That of its channels
+  // The unit of the channels
   unit: string;
-  // What is wrong with its options, which leaves its last drawing, dimmed
+  // An error of the options. The last drawing stays, dimmed.
   error: string | null;
-  // Why it cannot be drawn there, which leaves none
+  // Why the LSF cannot be drawn on the chosen channels. No drawing is shown then.
   wanting: string | null;
 }
 
-// The fewest channels it is shown across: one of fewer, e.g. narrower than a
-// channel, all its light in one, is amid empty ones, as the spike it is
+// The fewest channels that the plot shows. An LSF with fewer channels gets empty channels on both
+// sides, so that e.g. an LSF that is narrower than a channel looks like a spike.
 const FEWEST = 11;
 
-// An LSF drawn by the server about its centre, or why it is not
+// The plot of an LSF, or the reason why it cannot be drawn
 export function LsfFigure({
   drawing,
   scale,
@@ -35,7 +35,7 @@ export function LsfFigure({
 }: {
   drawing: LsfDrawing;
   scale: ResponseScale;
-  // What is wrong with what it is drawn on
+  // Why the chosen channels cannot be used
   problem: string | null;
 }) {
   const { asked, wanting } = drawing;
@@ -61,8 +61,8 @@ export function LsfFigure({
   );
 }
 
-// Its FWHM is marked where the server measured one: one narrower than a channel
-// has none
+// The FWHM is marked only if the server has measured it. An LSF that is narrower than a channel has
+// no FWHM.
 function LsfPlot({ lsf, scale }: { lsf: LsfView; scale: ResponseScale }) {
   const { channel_width: step, fwhm } = lsf;
   const unit = unitText(lsf.unit);

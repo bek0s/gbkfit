@@ -1,5 +1,5 @@
-/* The map of a PSF, with the cuts along x over it and those along y at its side,
-   the offsets from its centre hung about it, and its colour bar under it */
+/* The map of a PSF. The cuts along x are over the map, and the cuts along y are at its side. The
+   offsets from the centre and the colour bar are around the map. */
 @layer screens {
   .place {
     flex: 1;
@@ -32,8 +32,8 @@
     margin-top: 11px;
   }
 
-  /* The key of the contour at half its peak, and of the lines at that level on
-     the cuts: on a chip, as the map under it may not be dark */
+  /* The key for the contour at half the peak, and for the lines at this level on the cuts. It has a
+     background, because the map under it can be bright. */
   .key {
     position: absolute;
     top: 6px;

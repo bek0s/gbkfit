@@ -17,10 +17,9 @@ import { useGrid } from './useGrid';
 import { useObservationsWith } from './useObservationsWith';
 import { Widths } from './Widths';
 
-// The width of an LSF in km/s, as data take it, at what a piece of the project
-// gives or at what is typed: the rest of a line, for widths of wavelength or
-// frequency, and the width of the channels, for those of channels. A calculator,
-// which changes nothing else.
+// A calculator for the width of an LSF in km/s. Widths in wavelength or frequency need the rest of
+// a line, and widths in pixels need the width of the channels. Both come from a piece of the
+// project, or are typed. The calculator changes nothing in the project.
 export function InVelocity({
   name,
   lsf,
@@ -126,7 +125,8 @@ export function InVelocity({
   );
 }
 
-// What gives them: what is typed, or a piece of the project
+// The menu that chooses where the rest and the channels come from: a piece of the project, or typed
+// values
 function SourceMenu({
   project,
   name,

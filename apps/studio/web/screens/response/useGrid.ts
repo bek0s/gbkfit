@@ -1,5 +1,5 @@
-// The pixels or the channels that a piece of the project gives a response to be
-// drawn on, as the model draws it there.
+// The pixels or channels that a piece of the project gives for the drawing of a response. A model
+// draws the response on the same ones.
 import { kept, restIn } from '@/entities/dataset/arrays';
 import { useDatasetDescription } from '@/entities/dataset/queries';
 import { useObservationDescription } from '@/entities/observation/queries';
@@ -9,10 +9,10 @@ import { GRID_WORDS, type Family, type GridSource, type GridStep } from './drawn
 
 export interface Grid {
   step: GridStep;
-  // The rest of its spectral axis, e.g. '6562.8 Angstrom'
+  // The rest of the spectral axis of the piece, e.g. '6562.8 Angstrom'
   rest: string | null;
   isPending: boolean;
-  // Why its step is not known, also while it is read
+  // Why the step is not known, also while the piece is read
   problem: string | null;
 }
 
@@ -31,8 +31,7 @@ export function useGrid(project: string, family: Family, of: GridSource | null):
   return of?.source === 'dataset' ? ofDataset : ofObservation;
 }
 
-// Of an observation: the pixels of its field, or its channels, as the library
-// samples it
+// The pixels or the channels of an observation, from the sampling that the library describes
 function useObservationGrid(project: string, family: Family, name: string | null): Grid {
   const piece = usePiece(project, 'observations', name);
   const options = piece.data?.content;
@@ -57,8 +56,8 @@ function useObservationGrid(project: string, family: Family, name: string | null
   };
 }
 
-// Of a dataset: those that the header of its data gives; of moment maps, that of its
-// first map
+// The pixels or the channels of a dataset, from the header of its data. A dataset of moment maps
+// has several files, and the header is that of the first map.
 function useDatasetGrid(project: string, family: Family, name: string | null): Grid {
   const piece = usePiece(project, 'datasets', name);
   const options = piece.data?.content;

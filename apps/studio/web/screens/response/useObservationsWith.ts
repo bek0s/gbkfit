@@ -1,8 +1,7 @@
 import { useProject, useReferences } from '@/entities/project/queries';
 import type { PieceFolder } from '@/shared/api/contract';
 
-// The observations of the project, those that name a response apart from the
-// others
+// The observations of the project in two lists: the ones that use a response, and all others
 export function useObservationsWith(
   project: string,
   folder: PieceFolder,

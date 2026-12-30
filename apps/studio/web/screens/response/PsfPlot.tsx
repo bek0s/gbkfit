@@ -15,9 +15,8 @@ import { pixelOffsetText, offsetTicks, psfMapOf, type PsfMap } from './psfMap';
 import styles from './PsfPlot.module.css';
 import { fractionText, SCALES, scaled, type ResponseScale } from './scale';
 
-// The room about the map (px): of the cuts at its sides, at least and at most, of
-// the gap between them, and of what is under it, the numbers of its offsets and
-// its colour bar
+// The space around the map (px): the least and the greatest depth of a cut, the gap between the map
+// and a cut, and the space under the map for the numbers of the offsets and the colour bar
 const CUTS = [52, 104];
 const GAP = 9;
 const UNDER = 50;
@@ -27,9 +26,9 @@ interface Cut {
   kind: CutKind;
 }
 
-// The map of a PSF, as large as its place allows, with its cuts along x, over it,
-// and along y, at its side: through its peak, through the pixel clicked, which
-// stays, and through the one under the pointer
+// The map of a PSF, as large as its place allows. The cuts along x are over the map, and the cuts
+// along y are at its side. There are cuts through the peak, through the pixel under the pointer,
+// and through a pixel that was clicked, which stay.
 export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: ResponseScale }) {
   const map = useMemo(() => psfMapOf(psf, scale), [psf, scale]);
   const { limits, numbers, half } = SCALES[scale];
@@ -55,7 +54,7 @@ export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: ResponseScale 
   const cuts: Cut[] = [{ through: [cx, cy], kind: 'peak' }, ...kept];
   const rowOf = (j: number) => rows[j] ?? [];
   const columnOf = (i: number) => rows.map((row) => row[i]);
-  // The FWHM of a cut through the peak
+  // The width of a cut at half the peak
   const widthOf = (values: number[]): Width | null => {
     const at = widthAt(values, peak / 2);
     return at && { level: half, from: at[0], to: at[1] };
@@ -152,8 +151,8 @@ export function PsfPlot({ psf, scale }: { psf: PsfDrawing; scale: ResponseScale 
 
 const isWithin = ([x, y]: Pixel, { shape: [ny, nx] }: PsfMap) => x < nx && y < ny;
 
-// The width and the height of the map, as the part of the sky it shows is and as
-// large as its place leaves it, and the depth of the cuts (px)
+// The width and the height of the map, and the depth of the cuts (px). The map has the proportions
+// of the part of the sky that it shows, and is as large as its place allows.
 function sizesOf(
   { shown: [x0, x1, y0, y1], step }: PsfMap,
   place: { width: number; height: number },
@@ -168,9 +167,9 @@ function sizesOf(
   return [Math.floor(sky[0] * perArcsec), Math.floor(sky[1] * perArcsec), cut];
 }
 
-// The pixel that the cuts are kept through, null for none, and what a click on a
-// pixel does: keeps it, or lets it go. It is remembered as its offset from the
-// centre (arcsec), so that it stays there on other pixels.
+// The pinned pixel, whose cuts stay, or null, and the function for a click on a pixel. A click pins
+// the pixel, and a second click on it lets it go. The offset from the centre is kept (arcsec), not
+// the pixel, so that the place stays the same if the size of the pixels changes.
 function usePinned({ shape: [ny, nx], centre: [cx, cy], step }: PsfMap) {
   const [offset, setOffset] = useState<[x: number, y: number] | null>(null);
   useEscape(offset && (() => setOffset(null)));

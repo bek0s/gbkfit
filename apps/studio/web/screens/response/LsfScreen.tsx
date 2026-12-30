@@ -21,15 +21,16 @@ export function LsfScreen({ name }: { name: string }) {
   return (
     <ResponseScreen
       response={response}
-      // Of one that is not drawn, that of what it is drawn on, not of the last
-      // drawing
+      // Without a request, the last drawing is out of date. The width is then that of the chosen
+      // channels.
       used={drawing.asked && lsf ? [lsf.channel_width] : step}
       unit={unitText(drawing.unit)}
       figure={(_, scale) => <LsfFigure drawing={drawing} scale={scale} problem={grid.problem} />}
       resolution={(options) => (
         <LsfResolution
           name={name}
-          // Those of the options before stand in while the library describes these
+          // Without the LSF, the last widths stay on the screen until the library has described the
+          // new options
           lsf={isKnown ? { project, content: options } : null}
           units={units}
         />
@@ -38,9 +39,9 @@ export function LsfScreen({ name }: { name: string }) {
   );
 }
 
-// An LSF is drawn on the data of a piece as the model draws it there, in km/s of
-// the channels of the data at their rest, which its widths may need; or else by
-// itself, in the unit of its widths, which needs no rest.
+// The drawing of an LSF. With the channels of a piece, it is in km/s, as a model draws it, and
+// widths in wavelength or frequency need the rest of the piece. Without a piece, it is in the unit
+// of the widths, which needs no rest.
 function drawingOf(
   { draft, units: described, problems, of, grid, step }: EditedResponse,
   units: LsfUnits,

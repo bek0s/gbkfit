@@ -1,28 +1,29 @@
-// What the units of the widths of an LSF tell of it: the axis it is drawn along,
-// and what its widths need to be in km/s.
+// What follows from the units of the widths of an LSF: the axis that the LSF is drawn along, and
+// what is needed to convert the widths to km/s.
 import type { WidthUnit } from '@/shared/api/contract';
 import { KMS } from '@/shared/lib/units';
 
-// The kinds of units, as the library names them: those whose widths span km/s by
-// the rest of a line, those of velocities, and those of the channels of the data
+// The kinds of units, with their names in the library. Widths of the kinds BY_REST need the rest of
+// a line to be converted to km/s. Widths in pixels need the channels of the data.
 const BY_REST = ['wavelength', 'frequency'];
 const VELOCITY = 'velocity';
 const PIXELS = 'pixels';
 
 export interface LsfUnits {
-  // That of the axis it is drawn along by itself; null: its widths share none
+  // The unit of the axis that the LSF is drawn along if no data are chosen; null if the widths are
+  // of different kinds
   own: string | null;
-  // Those of the rest of a line, by their kinds, and that of the widths, which a
-  // rest of a number alone is in; null: its widths need no rest
+  // The units that a rest can have, by kind, and the unit of the widths, which a rest without a
+  // unit is in. null if the widths need no rest.
   rest: { kinds: Record<string, string[]>; unit: string } | null;
-  // Whether widths of it are of the channels of the data, in pixels or by its
-  // Hanning smoothing
+  // Whether some widths depend on the channels of the data: widths in pixels, or a Hanning
+  // smoothing
   areOfChannels: boolean;
-  // Those of its widths but the ones in pixels
+  // The units of the widths, without the widths in pixels
   given: string[];
 }
 
-// Until the library has described it
+// Used until the library has described the LSF
 export const NOT_KNOWN: LsfUnits = { own: null, rest: null, areOfChannels: false, given: [] };
 
 export function unitsOf(widths: WidthUnit[], unitsByKind: Record<string, string[]>): LsfUnits {
@@ -42,8 +43,8 @@ export function unitsOf(widths: WidthUnit[], unitsByKind: Record<string, string[
   };
 }
 
-// The first of its widths, or channels if they are all in pixels, or km/s if it
-// has none, e.g. a point
+// The unit of the first width. It is `pix` if all widths are in pixels, and km/s if there are no
+// widths, e.g. for a point.
 function ownOf(widths: WidthUnit[]): string | null {
   const given = widths.filter(({ kind }) => kind !== PIXELS);
   if (given.length === 0) return widths.length > 0 ? 'pix' : KMS;

@@ -6,7 +6,7 @@ import { FigureName, Undrawn } from './FigureName';
 import { PsfPlot } from './PsfPlot';
 import type { ResponseScale } from './scale';
 
-// A PSF drawn by the server; while it cannot be, the last drawing of it, dimmed
+// The map of a PSF. If the PSF cannot be drawn, the last drawing stays, dimmed.
 export function PsfFigure({
   asked,
   scale,
@@ -14,7 +14,7 @@ export function PsfFigure({
 }: {
   asked: PsfRequest | null;
   scale: ResponseScale;
-  // What is wrong with what it is drawn on
+  // Why the chosen pixels cannot be used
   problem: string | null;
 }) {
   const { data: psf, error: failure } = useLastAnswer(usePsfDrawing(asked));

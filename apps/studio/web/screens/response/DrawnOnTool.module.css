@@ -1,5 +1,5 @@
 @layer screens {
-  /* A size of three digits, and of the unit after it, among the tools */
+  /* The fields for a size have room for three digits */
   .size > [data-box] {
     width: 62px;
     height: 28px;

@@ -14,17 +14,18 @@ import type { EditedResponse } from './useResponse';
 
 const NONE: MenuEntry = { label: 'None in the project', disabled: true, onClick: () => {} };
 
-// What a response is drawn on, a tool of its picture: the size of the pixels, x
-// and y, linked unless they differ, or of the channels, as drawn or typed, and a
-// menu of what gives it: fine ones, to see its shape, or those of an observation,
-// first the ones that use it, or of a dataset, to see it as the model draws it.
+// The tool of the picture that chooses the pixels or channels of the drawing. It shows the size of
+// the pixels along x and y, or the width of the channels, which the user can change. A menu offers
+// fine pixels, which show the shape of the response, and the pixels of an observation or a dataset,
+// which show the response as a model draws it. Observations that use the response are first in the
+// menu.
 export function DrawnOnTool({
   response: { family, project, folder, name, on, setOn },
   used,
   unit,
 }: {
   response: EditedResponse;
-  // The size as drawn; null: not yet
+  // The size in the last drawing; null if there is no drawing yet
   used: GridStep;
   unit: string;
 }) {
@@ -38,8 +39,8 @@ export function DrawnOnTool({
         ? ['', '']
         : [significant(used[0], 3), significant(used[1] ?? used[0], 3)];
 
-  // The two are one unless those of what is chosen differ, or as the user links them or sets
-  // them apart, until something else is chosen
+  // x and y are linked if they are the same in the drawing. The user can link them or set them
+  // apart, which holds until another entry of the menu is chosen.
   const [linked, setLinked] = useState<boolean | null>(null);
   const isLinked = linked ?? !(used?.length === 2 && used[0] !== used[1]);
   const type = (nextX: string, nextY: string) => {
@@ -118,8 +119,8 @@ export function DrawnOnTool({
   );
 }
 
-// A size that is typed, or stepped by the wheel over it or the arrow keys in it,
-// each step about 5% of it, to 3 significant digits
+// A field for a size. The wheel and the arrow keys change the size by about 5% for each step,
+// rounded to 3 significant digits.
 function SizeField({
   value,
   label,

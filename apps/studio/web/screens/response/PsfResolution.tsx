@@ -4,8 +4,8 @@ import { isRound, widthsText } from '@/shared/lib/widthText';
 import { Fact } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 
-// The resolution of a PSF: its widths along its axes, and the area of its beam
-// (undefined: it is not known yet)
+// The resolution of a PSF: its widths along its two axes, and the area of its beam. `psf` is
+// undefined until the first answer of the server.
 export function PsfResolution({ psf }: { psf: PsfView | undefined }) {
   const width = psf?.width ?? null;
   const isBeamRound = width !== null && isRound(width.fwhm_major, width.fwhm_minor);

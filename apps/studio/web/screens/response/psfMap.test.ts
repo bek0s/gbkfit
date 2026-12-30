@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { offsetTicks, pixelOffsetText, psfMapOf } from './psfMap';
 
-// A map of 9 x 9 pixels of a size, dark but for its centre and the pixels given
+// A map of 9 x 9 pixels that is dark, except for its centre and the given pixels
 function drawn(pixel_scale: [number, number], bright: [x: number, y: number][] = []) {
   const values = new Float32Array(81);
   values[4 * 9 + 4] = 1;

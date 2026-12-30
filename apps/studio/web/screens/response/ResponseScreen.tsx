@@ -1,9 +1,7 @@
-// A response of an instrument, a piece of the project: a PSF, how it spreads the
-// light of a point on the sky, or an LSF, along the spectrum. Its options have a
-// row each, with sliders, and it is drawn by the server as they change: at its
-// own scale, or on the pixels or channels of a size typed or of a piece of the
-// project, as a fraction of its peak, linear or logarithmic. Under its options
-// are its resolution and the pieces that name it.
+// The screen of a response of an instrument. A PSF says how the light of a point spreads on the
+// sky, and an LSF how a line spreads along the spectrum. The sheet has a row for each option, the
+// resolution, and the pieces that use the response. The picture follows the options while they
+// change.
 import { useState, type ReactNode } from 'react';
 import { OptionsContext } from '@/features/options/context';
 import { PieceOptions } from '@/features/options/PieceOptions';
@@ -29,8 +27,8 @@ const SCALE_OPTIONS = (['linear', 'log'] as const).map((value) => ({
   label: SCALES[value].label,
 }));
 
-// The screen of a response of either family, around its figure and what is said
-// of its resolution
+// The frame that both families share. `figure` draws the response, and `resolution` gives the
+// section of the resolution.
 export function ResponseScreen({
   response,
   used,
@@ -39,9 +37,9 @@ export function ResponseScreen({
   resolution,
 }: {
   response: EditedResponse;
-  // The size of the pixels or the channels it is drawn on, as the server drew it
+  // The size of the pixels, or the width of the channels, in the last drawing
   used: GridStep;
-  // That of the size
+  // The unit of the size
   unit: string;
   figure: (options: Options, scale: ResponseScale) => ReactNode;
   resolution: (options: Options) => ReactNode;

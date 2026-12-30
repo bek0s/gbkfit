@@ -8,17 +8,17 @@ import { useGrid } from './useGrid';
 
 export type EditedResponse = ReturnType<typeof useResponse>;
 
-// A response that is edited, the library's description of it, and what it is
-// drawn on.
+// The state of the screen of a response: its options, the description by the library, and the
+// pixels or channels that it is drawn on.
 export function useResponse(family: Family, name: string) {
   const project = useProjectPath();
   const folder = `${family}s` as const;
   const edited = useEditedPiece(project, folder, name);
-  // Drawn as its options settle while they change
+  // While the options change quickly, only the settled options are drawn
   const drawn = useSettled(edited.options, 120);
 
   const [on, setOn] = useState<DrawnOn>({ source: 'own' });
-  // The piece it is drawn on the data of
+  // The piece whose pixels or channels are used; null if no piece is chosen
   const of = on.source === 'dataset' || on.source === 'observation' ? on : null;
   const grid = useGrid(project, family, of);
   const step = on.source === 'typed' ? typedStep(on.x, on.y, family) : grid.step;
@@ -41,8 +41,8 @@ export function useResponse(family: Family, name: string) {
     step,
     problems: described.problems,
     draft,
-    // The units of the widths of an LSF without an error; those of the options
-    // before stand in while these are described
+    // The units of the widths of an LSF; null if it has an error. While new options are described,
+    // the units are still those of the options before.
     units: ofLsf.data?.units ?? null,
     isDescribed: described.data !== undefined && described.isCurrent,
   };

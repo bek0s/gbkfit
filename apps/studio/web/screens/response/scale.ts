@@ -1,24 +1,23 @@
-// The scale that the values of a response are shown on: their fraction of its
-// peak, or the logarithm of it, which shows its wings. The library makes a
-// response sum to 1, to keep the light it spreads, which tells little of its
-// shape; a fraction of the peak reads at a glance, 0.5 at its FWHM.
+// The scale of the values of a response: the fraction of the peak, or its logarithm, which shows
+// the wings. The library gives values whose sum is 1, so that a response keeps the light. They say
+// little about the shape. A fraction of the peak is easy to read, and is 0.5 at the FWHM.
 export type ResponseScale = 'linear' | 'log';
 
-// The lowest of the logarithms, where a value below it, or of 0, is too, e.g. one
-// beyond the extent that the response is drawn out to
+// The lowest logarithm that is shown. Lower values are shown at this level too, and also values of
+// 0, e.g. where the response is not drawn any more.
 const FLOOR = -5;
 
 interface ScaleKind {
   label: string;
-  // What its values are
+  // The name of the values
   values: string;
   limits: [low: number, high: number];
-  // The values with a number
+  // The values that have a number on the axis
   numbers: number[];
-  // Half the peak, where the width of a response is its FWHM
+  // The value at half the peak, where the FWHM is measured
   half: number;
-  // A response is shown out to its farthest value above this fraction of its
-  // peak: far less on a scale whose point is its faint wings
+  // A response is shown as far as its values are above this fraction of the peak. The fraction is
+  // much smaller on the logarithmic scale, which is there to show the faint wings.
   faintest: number;
 }
 
@@ -47,7 +46,7 @@ export function scaled(values: number[], peak: number, scale: ResponseScale): nu
   return values.map((v) => (v > 0 ? Math.max(FLOOR, Math.log10(v / peak)) : FLOOR));
 }
 
-// A value in words
+// The text for a value
 export function fractionText(value: number, peak: number, scale: ResponseScale): string {
   const fraction = peak > 0 ? value / peak : 0;
   if (scale === 'linear') return `${fraction.toFixed(4)} of the peak`;
