@@ -24,26 +24,25 @@ import type { DatasetSource, MomentName } from '@/shared/api/contract';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapPanel } from '@/shared/map/MapPanel';
-import { MapField, SelectTools } from '@/shared/map/MapTools';
 import { Marks, PixelMark } from '@/shared/map/Marks';
 import { type Pixel, type Region } from '@/shared/map/pixels';
 import { robustRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import type { Band } from '@/shared/plot/channels';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { Segments } from '@/shared/ui/field/Segments';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { PictureBody } from '@/shared/ui/view/Picture';
-import { Stepper, ToolBar, ToolValue } from '@/shared/ui/view/ToolBar';
-import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
+import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
+import type { PictureText, ViewItem } from '@/shared/ui/view/ViewTabs';
 import { channelTexts } from './cube/channels';
 import { SpectrumDisplay, useSpectrumRange } from './cube/SpectrumDisplay';
 import { SpectrumFigure } from './cube/SpectrumFigure';
 import { useSpectrumWindow } from './cube/useSpectrumWindow';
-import type { Layer } from './layers';
+import { type Layer, useLayer } from './layers';
 import { LinePick } from './LinePick';
 import { useCubeMoment, useCubeSpectrum, usePlane } from './reads';
+import { ViewerFrame, ViewerTools } from './ViewerFrame';
 
 type View = 'channel' | MomentName;
 
@@ -107,14 +106,8 @@ export function CubeViewer({
   // colours of its velocities
   vsys?: number | null;
 }) {
-  // The text shown, by its key (null: a view)
-  const [text, setText] = useState<string | null>(null);
-  const shownText = texts?.find(({ key }) => key === text);
-
-  // What is shown: a layer (one gone, the data), and of the data, a moment
-  const [layerKey, setLayerKey] = useState<Layer['key']>('data');
-  const [data] = layers;
-  const layer = layers.find(({ key }) => key === layerKey) ?? data;
+  // What is shown: a layer, and of the data, a moment
+  const [layer, setLayer] = useLayer(layers);
   const isData = layer.key === 'data';
   const [view, setView] = useState<View>('channel');
   const tabs = useMomentTabs(which, isData);
@@ -153,7 +146,7 @@ export function CubeViewer({
   const [line, setLine] = useState<string | null>(null);
   const channels = band ?? cropChannels;
   const plane = usePlane(layer, channel);
-  const measured = useCubeMoment(data, dataset, moment, {
+  const measured = useCubeMoment(layers[0], dataset, moment, {
     snr,
     line: lineShown(lines, line),
     channels,
@@ -180,140 +173,116 @@ export function CubeViewer({
   useEscape(picked && (() => pick(null)));
 
   return (
-    <>
-      <ViewTabs<View>
-        label="Views of the cube"
-        {...tabs}
-        value={moment?.key ?? 'channel'}
-        onChange={(next) => {
-          setText(null);
-          setView(next);
-        }}
-        texts={texts}
-        text={shownText?.key ?? null}
-        onText={setText}
-      />
-      {shownText ? (
-        shownText.content
-      ) : (
-        <>
-          <ToolBar
-            end={
-              <>
-                <MapField look={look} />
-                <SpectrumDisplay range={range} unit={unitText(layer.unit)} />
-              </>
-            }
-          >
-            {tools}
-            {layers.length > 1 && (
-              <Segments
-                options={layers.map(({ key, title }) => ({ value: key, label: title }))}
-                value={layer.key}
-                onChange={setLayerKey}
-                label="The cube shown"
-              />
-            )}
-            {moment ? (
-              <>
-                <LinePick lines={lines} chosen={line} onChoose={setLine} />
-                {!isSignalAlone && <SignalFrom snr={snr} onChange={setSnr} />}
-              </>
+    <ViewerFrame<View>
+      label="Views of the cube"
+      {...tabs}
+      value={moment?.key ?? 'channel'}
+      onChange={setView}
+      texts={texts}
+    >
+      <ViewerTools
+        look={look}
+        first={tools}
+        layers={layers}
+        layer={layer}
+        onLayer={setLayer}
+        end={<SpectrumDisplay range={range} unit={unitText(layer.unit)} />}
+      >
+        {moment ? (
+          <>
+            <LinePick lines={lines} chosen={line} onChoose={setLine} />
+            {!isSignalAlone && <SignalFrom snr={snr} onChange={setSnr} />}
+          </>
+        ) : (
+          <Stepper
+            text={says.coordinate(channel) ?? `Channel ${channel}`}
+            before="The channel before (←)"
+            after="The next channel (→)"
+            onBefore={channel > window.first ? () => step(-1) : undefined}
+            onAfter={channel < window.last ? () => step(1) : undefined}
+          />
+        )}
+      </ViewerTools>
+      <PictureBody>
+        <MapPanel
+          look={look}
+          title={moment?.title ?? 'Channel'}
+          about={
+            moment ? (
+              <span title={measuredText(isSignalAlone, noiseless)}>
+                ≈ quick look{channels !== null && `, ${says.band(channels)}`}
+              </span>
             ) : (
-              <Stepper
-                text={says.coordinate(channel) ?? `Channel ${channel}`}
-                before="The channel before (←)"
-                after="The next channel (→)"
-                onBefore={channel > window.first ? () => step(-1) : undefined}
-                onAfter={channel < window.last ? () => step(1) : undefined}
-              />
-            )}
-            <SelectTools look={look} />
-          </ToolBar>
-          <PictureBody>
-            <MapPanel
-              look={look}
-              title={moment?.title ?? 'Channel'}
-              about={
-                moment ? (
-                  <span title={measuredText(isSignalAlone, noiseless)}>
-                    ≈ quick look{channels !== null && `, ${says.band(channels)}`}
-                  </span>
-                ) : (
-                  `number ${says.channel(channel)}`
-                )
-              }
-              map={
-                values
-                  ? {
-                      values,
-                      unit: moment ? unitOfMoment(moment.key, layer.unit) : unitText(layer.unit),
-                    }
-                  : null
-              }
-              colours={{
-                range: colourRange ?? [0, 1],
-                diverging: colours !== 'sequential',
-                stretchKey: `${layer.key}/${moment?.key ?? 'channel'}`,
-              }}
-              mask={!moment && isData ? { kept } : undefined}
-              beam={beamAt(beam, moment ? null : channel)}
-              crop={crop}
-              onCrop={onCrop}
-              onPick={pick}
-              onHover={setHover}
-              label={
-                moment
-                  ? `The ${moment.title.toLowerCase()} map of the data`
-                  : `A channel of the ${layer.title.toLowerCase()}`
-              }
-              fallback={
-                map.error ? (
-                  <Failure>{map.error.message}</Failure>
-                ) : isEmpty ? (
-                  <Note>
-                    {snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}
-                  </Note>
-                ) : moment && map.isPending ? (
-                  <Note>{WAITS[moment.method]}</Note>
-                ) : null
-              }
-            >
-              {picked && (
-                <Marks>
-                  <PixelMark at={picked} />
-                </Marks>
-              )}
-            </MapPanel>
-            <SpectrumFigure
-              title={
-                <SpectrumTitle
-                  layer={layer}
-                  hover={hover}
-                  picked={picked}
-                  isOfSelection={selection !== null}
-                />
-              }
-              about={[pixel === null && 'sum', unitText(layer.unit)].filter(Boolean).join(', ')}
-              onClearPixel={hover === null && picked !== null ? () => pick(null) : undefined}
-              spectrum={spectrum}
-              error={noSpectrum}
-              texts={says}
-              channel={channel}
-              onChannel={(next) => {
-                setChannel(next);
-                setView('channel');
-              }}
-              band={band}
-              onBand={onBand}
-              crop={cropChannels}
-              window={window}
-              range={range}
+              `number ${says.channel(channel)}`
+            )
+          }
+          map={
+            values
+              ? {
+                  values,
+                  unit: moment ? unitOfMoment(moment.key, layer.unit) : unitText(layer.unit),
+                }
+              : null
+          }
+          colours={{
+            range: colourRange ?? [0, 1],
+            diverging: colours !== 'sequential',
+            stretchKey: `${layer.key}/${moment?.key ?? 'channel'}`,
+          }}
+          mask={!moment && isData ? { kept } : undefined}
+          beam={beamAt(beam, moment ? null : channel)}
+          crop={crop}
+          onCrop={onCrop}
+          onPick={pick}
+          onHover={setHover}
+          label={
+            moment
+              ? `The ${moment.title.toLowerCase()} map of the data`
+              : `A channel of the ${layer.title.toLowerCase()}`
+          }
+          fallback={
+            map.error ? (
+              <Failure>{map.error.message}</Failure>
+            ) : isEmpty ? (
+              <Note>{snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}</Note>
+            ) : moment && map.isPending ? (
+              <Note>{WAITS[moment.method]}</Note>
+            ) : null
+          }
+        >
+          {picked && (
+            <Marks>
+              <PixelMark at={picked} />
+            </Marks>
+          )}
+        </MapPanel>
+        <SpectrumFigure
+          title={
+            <SpectrumTitle
+              layer={layer}
+              hover={hover}
+              picked={picked}
+              isOfSelection={selection !== null}
             />
-          </PictureBody>
-        </>
-      )}
-    </>
+          }
+          about={[pixel === null && 'sum', unitText(layer.unit)].filter(Boolean).join(', ')}
+          onClearPixel={hover === null && picked !== null ? () => pick(null) : undefined}
+          spectrum={spectrum}
+          error={noSpectrum}
+          texts={says}
+          channel={channel}
+          onChannel={(next) => {
+            setChannel(next);
+            setView('channel');
+          }}
+          band={band}
+          onBand={onBand}
+          crop={cropChannels}
+          window={window}
+          range={range}
+        />
+      </PictureBody>
+    </ViewerFrame>
   );
 }
 
