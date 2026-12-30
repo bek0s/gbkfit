@@ -2,6 +2,7 @@
 // fit evaluates them (see the server's Evaluation).
 import { isCube, isPlane } from '@/entities/evaluation/items';
 import type { Evaluated } from '@/entities/evaluation/queries';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import type { EvaluatedItem } from '@/shared/api/contract';
 import { short } from '@/shared/lib/format';
 import { pixelOf, skyText, type SkyFrame } from '@/shared/lib/sky';
@@ -27,17 +28,14 @@ export interface BoardModel {
 // What the models are compared in
 export type Kind = 'cube' | 'regions' | 'slit' | 'maps';
 
-const KINDS: Record<string, Kind> = {
-  pixel_spectra: 'cube',
-  pixel_moments: 'maps',
-  pixel_brightness: 'maps',
-  region_spectra: 'regions',
-  slit_spectra: 'slit',
-};
-
-// By the type of the observation, before it is evaluated (null: not known)
+// The kind by the type of the observation, known before it is evaluated; null if no view
+// draws the type
 export function kindOfType(type: string | null | undefined): Kind | null {
-  return KINDS[type ?? ''] ?? null;
+  const drawnKind = drawnKindOf(type);
+  if (!drawnKind) return null;
+  const { measures, at } = drawnKind;
+  if (measures === 'spectra') return at === 'pixels' ? 'cube' : at;
+  return at === 'pixels' ? 'maps' : null;
 }
 
 // Null: one that no view draws, e.g. of a moment of each aperture

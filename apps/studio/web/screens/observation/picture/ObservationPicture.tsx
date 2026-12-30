@@ -15,6 +15,7 @@
 // and says why beside its name, so that nothing moves or flashes, and nothing old
 // passes for new.
 import { useMemo, useState } from 'react';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import { regionName } from '@/entities/observation/regions';
 import { slitSpectra } from '@/entities/observation/slit';
 import { LinePick } from '@/features/viewers/LinePick';
@@ -44,7 +45,7 @@ import { SpectrumFigure, type LsfShown } from './SpectrumFigure';
 import { useGalaxyMap } from './useGalaxyMap';
 import { widthOf, type Offset } from './useGalaxyShown';
 import type { DrawnObservation } from './useObservationPicture';
-import { isDrawn, nameOf, type ObservedGalaxy } from './useObservedGalaxy';
+import { nameOf, type ObservedGalaxy } from './useObservedGalaxy';
 import { useObservedMap } from './useObservedMap';
 import { useObservedSpectra } from './useObservedSpectra';
 import type { Sampled } from './useSampled';
@@ -82,10 +83,10 @@ export function ObservationPicture({
   onOpenGalaxy: (name: string) => void;
 }) {
   const { options, sampled, shown, observed, couldDraw, isWrong, isNoisy, placement } = drawn;
-  const type = String(options?.type ?? '');
-  const isSlit = type === 'slit_spectra';
+  const drawnKind = drawnKindOf(options?.type);
+  const isSlit = drawnKind?.at === 'slit';
   // An image, of light alone
-  const isImage = type === 'pixel_brightness';
+  const isImage = drawnKind?.measures === 'brightness';
   const { field, slit, inRegions } = sampled;
   const fieldWidth = widthOf(field);
 
@@ -124,7 +125,7 @@ export function ObservationPicture({
   // Before the observation
   const galaxy = useGalaxyMap({
     project,
-    galaxy: isDrawn(type) ? shown.galaxy : null,
+    galaxy: drawnKind ? shown.galaxy : null,
     field,
     width,
     moved: (picked !== null && shift) || [0, 0],
@@ -169,7 +170,7 @@ export function ObservationPicture({
     return null;
   })();
 
-  if (!isDrawn(type)) return <NoPicture title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
+  if (!drawnKind) return <NoPicture title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
   if (!seen && (couldDraw === false || !field))
     return couldDraw !== false && drawn.isReading ? (
       <NoPicture title="Reading the observation…" />
@@ -177,7 +178,7 @@ export function ObservationPicture({
       <NothingToDraw unsampled={unsampled} />
     );
 
-  const hasSpectra = isSlit || type === 'pixel_spectra' || type === 'region_spectra';
+  const hasSpectra = drawnKind.measures === 'spectra';
   const range = sharedRange ?? ownRange;
   const about = (
     <AboutSeen

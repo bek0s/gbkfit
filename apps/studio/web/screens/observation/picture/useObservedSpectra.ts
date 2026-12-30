@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
 import { useView, type Evaluated } from '@/entities/evaluation/queries';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import { noiseOfRegions } from '@/entities/observation/regions';
 import type { EvaluatedItem } from '@/shared/api/contract';
 
@@ -19,9 +20,11 @@ export function useObservedSpectra(
   observed: Evaluated | undefined,
   isNoisy: boolean,
 ): Spectra | undefined {
-  const type = observed?.observation_type;
+  const drawnKind = drawnKindOf(observed?.observation_type);
   const item =
-    type === 'slit_spectra' || type === 'region_spectra' ? itemOf(observed, 'spectra') : undefined;
+    drawnKind?.measures === 'spectra' && drawnKind.at !== 'pixels'
+      ? itemOf(observed, 'spectra')
+      : undefined;
   const model = useValues(observed, item, 'model');
   const mock = useValues(observed, isNoisy ? item : undefined, 'mock');
   const hasNoise = isNoisy && item?.kinds.includes('mock') === true;

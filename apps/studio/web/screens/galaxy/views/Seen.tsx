@@ -15,6 +15,7 @@ import { coloursOfItem, titleOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { GalaxyToDraw } from '@/entities/galaxy/queries';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import { errorText } from '@/entities/parameter/errorText';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import type { Layer } from '@/features/viewers/layers';
@@ -30,10 +31,6 @@ import { Picture } from '@/shared/ui/view/Picture';
 import { useViews } from './context';
 import styles from './Seen.module.css';
 import { ViewError } from './ViewError';
-
-// (the kinds of observations shown, on a grid of pixels: a cube, an image,
-// moment maps)
-const SHOWN = ['pixel_spectra', 'pixel_brightness', 'pixel_moments'];
 
 interface SeenViewProps {
   galaxy: GalaxyToDraw;
@@ -103,7 +100,8 @@ function Shown({ model }: { model: Evaluated }) {
   const [selection, setSelection] = useState<Region | null>(null);
   const [band, setBand] = useState<[number, number] | null>(null);
   const { observation_type: type, items, placement } = model;
-  if (!SHOWN.includes(type) || items.length === 0) {
+  const drawnKind = drawnKindOf(type);
+  if (drawnKind?.at !== 'pixels' || items.length === 0) {
     return <Empty>Not drawn yet: {type.replaceAll('_', ' ')}</Empty>;
   }
   const [first] = items;
@@ -118,7 +116,7 @@ function Shown({ model }: { model: Evaluated }) {
   const kept = skyFrameOf(model.sky);
   const frame = kept && isShifted(model) ? { ...kept, rpix: pixelOf(model.shift, kept) } : kept;
   const [nx, ny] = pixelsOf(first);
-  if (type === 'pixel_spectra') {
+  if (drawnKind.measures === 'spectra') {
     return (
       <CubeViewer
         layers={[layerOf(first)]}

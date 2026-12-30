@@ -1,20 +1,8 @@
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import type { Options } from '@/shared/lib/options';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { TEST, type GalaxyShown } from './useGalaxyShown';
-
-// The kinds of observations that can be drawn: on a grid of pixels, along a slit,
-// and in regions
-const DRAWN = [
-  'pixel_spectra',
-  'pixel_moments',
-  'pixel_brightness',
-  'slit_spectra',
-  'region_spectra',
-  'region_moments',
-];
-
-export const isDrawn = (type: unknown): boolean => DRAWN.includes(String(type));
 
 export interface ObservedGalaxy {
   // What the server drew last, also while it draws the next, or cannot
@@ -48,7 +36,7 @@ export function useObservedGalaxy({
   isNoisy: boolean;
 }): ObservedGalaxy {
   const drawn = useEvaluation(
-    galaxy && canDraw && options && isDrawn(options.type)
+    galaxy && canDraw && options && drawnKindOf(options.type)
       ? {
           kind: 'galaxy-through',
           project,

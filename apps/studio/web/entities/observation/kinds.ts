@@ -31,6 +31,26 @@ export function kindLine(description: unknown): string {
   return firstSentence(description).split(':')[0].trim();
 }
 
+// What an observation measures, and where
+export interface DrawnKind {
+  measures: 'spectra' | 'moments' | 'brightness';
+  at: 'pixels' | 'slit' | 'regions';
+}
+
+// The types of observations that the Studio can draw
+const DRAWN: Record<string, DrawnKind> = {
+  pixel_spectra: { measures: 'spectra', at: 'pixels' },
+  pixel_moments: { measures: 'moments', at: 'pixels' },
+  pixel_brightness: { measures: 'brightness', at: 'pixels' },
+  slit_spectra: { measures: 'spectra', at: 'slit' },
+  region_spectra: { measures: 'spectra', at: 'regions' },
+  region_moments: { measures: 'moments', at: 'regions' },
+};
+
+// The kind of an observation, by its type; undefined if the Studio cannot draw the type
+// (e.g. visibilities)
+export const drawnKindOf = (type: unknown): DrawnKind | undefined => DRAWN[String(type)];
+
 // The forms that an option of a kind takes
 function formsOfOption(member: Schema | undefined, key: string, defs: Defs | undefined): Schema[] {
   const node = propertiesOf(member)[key];

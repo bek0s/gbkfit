@@ -3,6 +3,7 @@ import { lineShown, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments
 import { pixelsOf } from '@/entities/evaluation/items';
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import { useView, type Evaluated } from '@/entities/evaluation/queries';
+import { drawnKindOf } from '@/entities/observation/kinds';
 import {
   finerFrame,
   momentsOfRegions,
@@ -59,14 +60,16 @@ export function useObservedMap({
 }): ObservedMap {
   const hasNoise = isNoisy && observed?.items.some(({ kinds }) => kinds.includes('mock')) === true;
   const kind = hasNoise ? 'mock' : 'model';
-  const type = observed?.observation_type;
-  const isOfItems = type === 'pixel_moments' || type === 'region_moments';
+  const drawnKind = drawnKindOf(observed?.observation_type);
+  const isOfItems = drawnKind?.measures === 'moments';
+  const isOfRegions = drawnKind?.at === 'regions';
+  const spectraItem = drawnKind?.measures === 'spectra' ? itemOf(observed, 'spectra') : undefined;
   // The one array that the map is of
-  const cube = type === 'pixel_spectra' ? itemOf(observed, 'spectra') : undefined;
-  const inSpectra = type === 'region_spectra' ? itemOf(observed, 'spectra') : undefined;
+  const cube = drawnKind?.at === 'pixels' ? spectraItem : undefined;
+  const inSpectra = isOfRegions ? spectraItem : undefined;
   const item = isOfItems
     ? itemOf(observed, MOMENT_OF[quantity])
-    : type === 'pixel_brightness' && quantity === 'intensity'
+    : drawnKind?.measures === 'brightness' && quantity === 'intensity'
       ? itemOf(observed, 'brightness')
       : undefined;
 
@@ -99,7 +102,6 @@ export function useObservedMap({
     if (!values) return undefined;
 
     const isLight = quantity === 'intensity';
-    const isOfRegions = inSpectra !== undefined || type === 'region_moments';
     // The moments of noisy spectra are already of their signal alone
     const isWhole = isLight || (hasNoise && !item);
     const shown = isWhole
@@ -130,7 +132,7 @@ export function useObservedMap({
     cube,
     item,
     inSpectra,
-    type,
+    isOfRegions,
     ofCube,
     itemValues,
     lightValues,
