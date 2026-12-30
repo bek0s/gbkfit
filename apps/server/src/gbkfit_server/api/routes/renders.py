@@ -1,7 +1,8 @@
 """
-The routes of pictures and curves of options. Those that evaluate a
-model work in a worker (see RenderPool), are cancelled if the client
-goes away, and once they run long can be stopped by anyone.
+The routes that draw pictures and curves from options. A render that
+evaluates a model works in another process (see RenderPool). It is
+cancelled if its client closes the connection. Any client can stop a
+render that takes long.
 """
 
 import asyncio
@@ -62,9 +63,9 @@ async def render_galaxy_maps(
         server: ServerDep, body: GalaxyMapsRequest, gone: GoneDep
 ) -> ArraysResponse:
     """
-    Draw the maps of a galaxy, through an ideal observation: the light,
-    the velocities and the dispersion of each of its components and of
-    all of them.
+    Draw the maps of a galaxy as an ideal observation sees it: the
+    light, the velocity and the dispersion of each component, and of all
+    components together.
     """
     return await _arrays(*await server.renders.render(maps_task(body), gone))
 
@@ -73,9 +74,10 @@ async def render_galaxy_maps(
 async def render_galaxy_curves(
         server: ServerDep, body: GalaxyModel, gone: GoneDep) -> GalaxyCurves:
     """
-    Draw the curves of a galaxy along its radius (e.g. the rotation of
-    its disks and the circular velocity of its mass), with the scales of
-    its mass.
+    Draw curves of a galaxy along its radius, e.g. the rotation of a
+    disk and the circular velocity of the mass. The answer also has the
+    scales of the mass, e.g. the mass of a halo, and the length of an
+    arcsec at the galaxy.
     """
     return await server.renders.render(curves_task(body), gone)
 
@@ -86,7 +88,7 @@ async def render_galaxy_curves(
 async def render_galaxy_volume(
         server: ServerDep, body: GalaxyVolumeRequest, gone: GoneDep
 ) -> ArraysResponse:
-    """Draw the light of a galaxy in 3d, face-on."""
+    """Draw the light of a galaxy in 3D, seen face-on."""
     return await _arrays(*await server.renders.render(volume_task(body), gone))
 
 
@@ -97,8 +99,8 @@ async def render_galaxy_extra(
         server: ServerDep, body: GalaxyExtraRequest, gone: GoneDep
 ) -> ArraysResponse:
     """
-    Draw an extra output of a galaxy, one of those that its maps come
-    with.
+    Draw one extra output of a galaxy. The answer of
+    `/renders/galaxy-maps` lists the extra outputs of the galaxy.
     """
     return await _arrays(*await server.renders.render(extra_task(body), gone))
 
@@ -108,8 +110,8 @@ async def render_setup_curves(
         server: ServerDep, body: SetupCurvesRequest, gone: GoneDep
 ) -> SetupCurves:
     """
-    Draw the curves of a galaxy of a setup, as it is saved or as it is
-    edited, at the starts of its parameters.
+    Draw the curves of a galaxy of a setup, saved or as it is edited, at
+    the start values of its parameters.
     """
     return await server.renders.render(setup_curves_task(body), gone)
 
@@ -119,8 +121,8 @@ async def render_setup_curves(
     responses=arrays_of(LensView))
 def render_lens(server: ServerDep, body: LensRequest) -> ArraysResponse:
     """
-    Draw what a lens makes of a source behind it: its deflection over a
-    field, its critical curves and its caustics.
+    Draw the effect of a lens on a source behind it: the deflection over
+    a field, the critical curves and the caustics.
     """
     return ArraysResponse(encode_arrays(*view_lens(server.workspace, body)))
 
@@ -130,8 +132,8 @@ def render_lens(server: ServerDep, body: LensRequest) -> ArraysResponse:
     responses=arrays_of(PSFView))
 def render_psf(server: ServerDep, body: PSFRequest) -> ArraysResponse:
     """
-    Draw a PSF, on pixels of a size or of its own scale, with the solid
-    angle of its beam and its widths.
+    Draw a PSF, with its widths and the solid angle of its beam. The
+    pixels have the given size, or a size that suits the PSF.
     """
     return ArraysResponse(encode_arrays(*view_psf(server.workspace, body)))
 
@@ -139,8 +141,8 @@ def render_psf(server: ServerDep, body: PSFRequest) -> ArraysResponse:
 @router.post('/renders/lsf')
 def render_lsf(server: ServerDep, body: LSFRequest) -> LSFView:
     """
-    Draw an LSF, on channels of a width or of its own scale, with its
-    width.
+    Draw an LSF, with its width. The channels have the given width, or a
+    width that suits the LSF.
     """
     return view_lsf(server.workspace, body)
 
@@ -150,7 +152,10 @@ def render_lsf(server: ServerDep, body: LSFRequest) -> LSFView:
     responses=arrays_of(Regions))
 def render_regions(
         server: ServerDep, body: ObservationDraft) -> ArraysResponse:
-    """Draw the regions of an observation of data in regions."""
+    """
+    Draw the regions of an observation whose data are in regions, e.g.
+    bins or fibres.
+    """
     return ArraysResponse(encode_arrays(*draw_regions(server.workspace, body)))
 
 
@@ -160,8 +165,9 @@ def render_regions(
 def render_dataset_thumbnail(
         server: ServerDep, body: ThumbnailRequest) -> ArraysResponse:
     """
-    Draw a dataset small, as a picture of what it is: of a cube, its
-    light; of maps, its velocities, if it has them, else its first map.
+    Draw a small picture of a dataset. The picture of a cube shows its
+    light. The picture of maps shows the velocity, or the first map if
+    there is no velocity.
     """
     return ArraysResponse(encode_arrays(*server.thumbnails.of(body)))
 
@@ -171,14 +177,14 @@ def render_dataset_thumbnail(
     response_class=Response)
 async def stop_render(server: ServerDep, render_id: str) -> None:
     """
-    Stop a render that runs long, whoever asked for it: its request is
-    answered with 'cancelled'. One that has ended stays as it is.
+    Stop a render, whoever asked for it. The request that asked for it
+    gets the error `cancelled`. A render that has ended does not change.
     """
     server.renders.stop(render_id)
 
 
 async def _arrays(
         header: Arrays, arrays: dict[str, np.ndarray]) -> ArraysResponse:
-    """Return the answer of a render of arrays."""
+    """Return the response of a render that draws arrays."""
     return ArraysResponse(
         await asyncio.to_thread(encode_arrays, header, arrays))

@@ -3,7 +3,7 @@
   "info": {
     "title": "GBKFIT server",
     "version": "1",
-    "description": "What a folder of projects has, for its clients: the pieces of models,\nthe data, the setups and their runs, and pictures of all of them.\n\n## Token\n\nEvery request has the token of the server in its header:\n`Authorization: Bearer <token>`. What cannot send headers (a link, an\n`EventSource`) has it in its query: `?token=<token>`.\n\n## Names\n\n- A run, a preparation and a render have an `id`; what is about one has\n  it as `run_id`, `preparation_id` or `render_id`. That of a run is its\n  folder, e.g. `study/runs/thin/2`.\n- A project is named by its path, a piece by its `folder` (e.g.\n  `galaxies`) and its `name`, a file by its path (`file`).\n- An observation or a galaxy that is given by its place among those of a\n  setup, from 0, is an `observation_index` or a `galaxy_index`.\n- A name in a path can have slashes: that of the galaxy `dwarfs/ddo154`,\n  or a run. Each is sent as it is or as `%2F`.\n- A workspace that is itself a project is the project `.`. It is sent as\n  `%2E`: clients drop a dot from a path.\n\n## Files\n\n- The path of a file or a folder is relative to the workspace; in the\n  options of a piece, to its project.\n- What is listed, written or deleted is in the workspace, by its path: a\n  link there is followed, and `..` out of it is refused.\n- A file of data is read wherever it is: its path can be absolute too, or\n  start with `~`.\n\n## Errors\n\nAn error is an `ErrorInfo` (`application/problem+json`, RFC 9457). Its\n`detail` is for people; programs tell errors by their `type`:\n\n| `type` | status | |\n|---|---|---|\n| `invalid` | 422 | It has a mistake, or a file that it is about has. |\n| `unauthorized` | 401 | It has no valid token. |\n| `not-found` | 404 | What it is about is not there. |\n| `method-not-allowed` | 405 | Its path has no such method; `Allow` names those that it has. |\n| `exists` | 409 | The name that it gives is taken. |\n| `in-use` | 409 | What it is about waits or runs, or something names it. |\n| `wrong-state` | 409 | What it is about is in no state for it, e.g. to go on with a run that is complete. |\n| `other-format` | 409 | Its project is of an older GBKFIT, and is migrated first (`POST /migrations`), or of a newer one. |\n| `changed` | 412 | What it changes is of another revision by now. |\n| `revision-needed` | 428 | It is a change, and does not say of which revision. |\n| `cancelled` | 409 | It was stopped before it was done. |\n| `unavailable` | 503 | The machine cannot do it now, e.g. its disk is full. |\n| `failed` | 500 | The server failed at it; its log says more. |\n\nWhat a request is about and is not there is `not-found`. What its\noptions name and is not there is `invalid`, with the path of the option\nin `problems`.\n\n## Revisions\n\n- A piece, the notes of a project and a project have a `revision`, which\n  their answers have as `ETag` too.\n- A change of a piece or of notes says which one it is of: `If-Match`,\n  with the revision, in quotes or not, or `*` for whatever is there.\n- It is `changed` if there is another by then: read it again, and make\n  the change of that.\n\n## Arrays\n\nAn answer of `application/vnd.gbkfit.arrays` has, in this order:\n\n1. 4 bytes: the length of the header (an unsigned integer,\n   little-endian);\n2. the header, as JSON: the shape that the operation names. Spaces fill\n   it, so that the values start at a multiple of 8 bytes;\n3. the values of its `arrays`, all of its `dtype`, in C order (the last\n   axis of `shape` varies first). Those of each start `offset` bytes\n   after the header.\n\n## Conventions\n\n- **Positions** are in arcsec, x to the west and y to the north, from\n  the reference pixel, which can be off the image.\n- **Pixels** and channels count from 0. A file with east to the right,\n  or whose velocities fall, is turned as it is read: they count from\n  there.\n- **Position angles** are in degrees, from north through east; that of a\n  disk is of its receding side.\n- **Velocities** are in km/s. The channels of an evaluation, of an\n  observation and of a file say what they are: their `convention`, their\n  `rest` and their `frame`. A systemic velocity is of that frame, and\n  relativistic whatever the convention.\n- **Errors of a fit** (`FitError`): of its covariance, that of\n  independent pixels (`unscaled`), times the root of the pixels of a\n  beam (`counts_beam`) and of the reduced chi-square (`is_scaled`). Of a\n  posterior or a bootstrap, as their samples scatter.\n- **Files of a dataset**: `/descriptions/dataset` says how they fit\n  together, by their headers. That one is missing or cannot be read is\n  said by `/descriptions/dataset-values`, which reads their values, and\n  by `/dataset-checks`.\n- **Curves** are of these families, at radii from the centre:\n\n| `family` | of | |\n|---|---|---|\n| `rotation` | a component | its speed of rotation |\n| `speed` | a component | its speed along a `direction` |\n| `dispersion` | a component | its velocity dispersion |\n| `density` | a component | its surface density, face-on |\n| `orientation` | a component | `posa` or `incl`, its two angles |\n| `vcirc` | the mass | its circular velocity, in its gravity |\n| `vcirc` | a component of the mass | that of it alone, in Newtonian gravity; negative if it pulls outwards |\n| `vnewton` | the mass | its circular velocity in Newtonian gravity |\n| `mass` | the mass, or a component of it | how much is within |\n| `slope` | the mass, or a component of it | d ln rho / d ln r |\n\n## What can change\n\n- There can be more in `v1`, at any time: operations, fields of answers,\n  types of events, and words where an answer has one of some (states,\n  kinds). A client passes over what it does not know.\n- What there is stays: names, types and meanings. A request that is\n  taken now is taken later.\n"
+    "description": "This server works on a workspace: a folder with GBKFIT projects. A\nproject has pieces (galaxies, observations, setups, ...), files of data,\nand runs. A run is one fit of a setup. With this API, a client reads and\nchanges projects, starts and follows runs, and gets models, results and\npictures.\n\n## Token\n\nEvery request needs the token of the server, in the header\n`Authorization: Bearer <token>`. A link or an `EventSource` cannot send\nheaders. Add the token to the query instead: `?token=<token>`.\n\n## Names\n\n- A run, a preparation and a render each have an `id`. Other shapes and\n  paths call it `run_id`, `preparation_id` or `render_id`. The id of a\n  run is the path of its folder, e.g. `study/runs/thin/2`.\n- A project is named by the path of its folder. A piece is named by its\n  `folder` (e.g. `galaxies`) and its `name`. A file is named by its path,\n  in the field `file`.\n- `observation_index` and `galaxy_index` are positions in the list of\n  observations or galaxies of a setup. They start from 0.\n- A name in a path of this API can contain slashes, e.g. the galaxy\n  `dwarfs/ddo154` or the id of a run. Send a slash as it is or as `%2F`.\n- If the workspace is itself a project, the path of the project is `.`.\n  Send the dot as `%2E`, because clients remove a dot from a path.\n\n## Files\n\n- The path of a file or a folder is relative to the workspace. In the\n  options of a piece, a path is relative to the project.\n- The API lists, writes and deletes only files in the workspace. It\n  follows a link that is in the workspace. It refuses a path that leaves\n  the workspace with `..`.\n- The API reads files of data anywhere on the machine. The path of such\n  a file can also be absolute, or start with `~`.\n\n## Errors\n\nThe body of an error is an `ErrorInfo` (`application/problem+json`, RFC\n9457). Show its `detail` to people. In a program, tell errors apart by\ntheir `type`:\n\n| `type` | status | when |\n|---|---|---|\n| `invalid` | 422 | The request has a mistake, or a file that it names has one. |\n| `unauthorized` | 401 | The request has no valid token. |\n| `not-found` | 404 | The project, piece, run or file of the request does not exist. |\n| `method-not-allowed` | 405 | The path does not support the method. The header `Allow` lists the methods that it supports. |\n| `exists` | 409 | The new name is already taken. |\n| `in-use` | 409 | A run or a preparation is working on it, or a piece names it. |\n| `wrong-state` | 409 | The state does not allow the request, e.g. to resume a run that is complete. |\n| `other-format` | 409 | An older or a newer GBKFIT made the project. Migrate an older project first (`POST /migrations`). |\n| `changed` | 412 | The piece or the notes changed since the client read them. |\n| `revision-needed` | 428 | The request makes a change, but has no header `If-Match`. |\n| `cancelled` | 409 | The work was stopped before it was done. |\n| `unavailable` | 503 | The machine cannot do the work now, e.g. its disk is full. |\n| `failed` | 500 | The server failed. Its log has the details. |\n\nA request can name something that does not exist. If it is the project,\nthe piece, the run or the file that the request is about, the error is\n`not-found`. If the name is in the options of a piece, the error is\n`invalid`, and `problems` has the path of the option.\n\n## Revisions\n\n- A project, a piece and the notes of a project have a `revision`, which\n  changes whenever their content changes. The answer has the revision in\n  the header `ETag` too.\n- A request that changes a piece or notes needs the header `If-Match`\n  with the revision that the client read, with or without quotes. With\n  `*`, the request makes the change whatever the revision is.\n- If the revision is no longer the same, the error is `changed`: another\n  client has changed the piece. Read the piece again, and make the\n  change to what you read.\n\n## Arrays\n\nAn answer of the type `application/vnd.gbkfit.arrays` has three parts:\n\n1. The length of the header: 4 bytes, an unsigned integer,\n   little-endian.\n2. The header, as JSON. Each operation names the shape of its header.\n   The header ends with spaces, so that the values start at a multiple\n   of 8 bytes.\n3. The values of the arrays. The field `arrays` of the header gives the\n   `name`, the `shape` and the `offset` of each array. The offset counts\n   the bytes from the end of the header. All values have the type\n   `dtype` of the header. They are in C order: the index along the last\n   axis changes fastest.\n\n## Conventions\n\n- **Positions** are in arcsec from the reference pixel, x to the west\n  and y to the north. The reference pixel can be outside the image.\n- **Pixels and channels** count from 0. If a file has east to the right\n  or velocities that decrease, the server flips the axis as it reads the\n  file. Pixels and channels count along the flipped axis.\n- **Position angles** are in degrees, from north through east. The\n  position angle of a disk is that of its receding side.\n- **Velocities** are in km/s. The channels of an evaluation, of an\n  observation and of a file have a `convention`, a `rest` and a `frame`.\n  A systemic velocity is in the same frame, but always in the\n  relativistic convention.\n- **Errors of a fit** have the shape `FitError`. An error from the\n  covariance is first computed for independent pixels (`unscaled`). If\n  `counts_beam`, it is multiplied by the square root of the number of\n  pixels in a beam. If `is_scaled`, it is multiplied by the square root\n  of the reduced chi-square. An error from a posterior or a bootstrap is\n  the scatter of the samples.\n- **Datasets** are checked in two steps. `/descriptions/dataset` reads\n  only the headers of the files. It tells whether the files fit\n  together, and which files cannot be read. `/dataset-checks` does the\n  same for all datasets of a project. `/descriptions/dataset-values`\n  reads the values of one dataset and checks them.\n- **Curves** give a quantity at radii from the centre of a galaxy. The\n  `family` of a curve tells the quantity:\n\n| `family` | of | quantity |\n|---|---|---|\n| `rotation` | a component | the speed of rotation |\n| `speed` | a component | the speed along a `direction` |\n| `dispersion` | a component | the velocity dispersion |\n| `density` | a component | the surface density, face-on |\n| `orientation` | a component | the angle that `direction` names: `posa` or `incl` |\n| `vcirc` | the whole mass | the circular velocity, in the gravity of the galaxy |\n| `vcirc` | a part of the mass | the circular velocity of this part alone, in Newtonian gravity; negative if the part pulls outwards |\n| `vnewton` | the whole mass | the circular velocity, in Newtonian gravity |\n| `mass` | the whole mass, or a part | the mass within the radius |\n| `slope` | the whole mass, or a part | the slope of the density, d ln rho / d ln r |\n\n## Changes within `v1`\n\n- New operations, new fields in answers, new types of events, and new\n  values of fields such as `state` and `kind` can appear at any time. A\n  client must ignore what it does not know.\n- Names, types and meanings that exist stay the same. A request that is\n  valid now stays valid.\n"
   },
   "paths": {
     "/data-files": {
@@ -12,7 +12,7 @@
           "data"
         ],
         "summary": "Import Data File",
-        "description": "Copy a file of data of the workspace into a project. The same file\nis not copied again: it is the one that the project has.",
+        "description": "Copy a file of data into a project, and return the path of the copy.\nIf the project already has the same file, that file is returned,\nwithout a new copy. If a different file has the name, the copy gets\na number, e.g. `cube-2.fits`.",
         "operationId": "import_data_file",
         "requestBody": {
           "content": {
@@ -36,7 +36,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -54,7 +54,7 @@
           "data"
         ],
         "summary": "Delete Data File",
-        "description": "Delete a file of data of a project (of its folder data), unless the\nproject names it (a piece, a setup or a run) or a preparation uses\nit.",
+        "description": "Delete a file from the folder `data` of a project. The file is not\ndeleted if a piece or a run of the project names it, or if a\npreparation uses it.",
         "operationId": "delete_data_file",
         "parameters": [
           {
@@ -72,7 +72,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -90,7 +90,7 @@
           "data"
         ],
         "summary": "Read Data Header",
-        "description": "Return the header of an array of a file of data: of an HDU, by its\nindex or its name (EXTNAME), or else of the first with an array.",
+        "description": "Return the header of an array in a file of data. `array` is the\nindex or the name (`EXTNAME`) of an HDU. The default is the first\nHDU that has an array.",
         "operationId": "read_data_header",
         "parameters": [
           {
@@ -134,7 +134,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -152,7 +152,7 @@
           "descriptions"
         ],
         "summary": "Check Datasets",
-        "description": "Return what each dataset of a project is, as it is saved: the arrays\nof its files, by their headers, and what is wrong with it. It\nanswers as /setup-checks does, soon, and is to be asked again while\nsome are left.",
+        "description": "Return the description of each saved dataset of a project, with its\nproblems. The server reads only the headers of the files. It answers\nsoon, with the datasets that it has checked. Send the request again\nuntil `nleft` is 0.",
         "operationId": "check_datasets",
         "parameters": [
           {
@@ -173,11 +173,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Those to check first, in this order.",
+              "description": "The names to check first, in this order.",
               "default": [],
               "title": "First"
             },
-            "description": "Those to check first, in this order."
+            "description": "The names to check first, in this order."
           }
         ],
         "responses": {
@@ -192,7 +192,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -210,7 +210,7 @@
           "descriptions"
         ],
         "summary": "Describe Data File",
-        "description": "Describe a file of data from its headers, its arrays as a dataset of\nthem is to read them, and how it was prepared.",
+        "description": "Return the arrays in a file of data, from its headers, as a dataset\nwith the given options would read them. If GBKFIT prepared the file,\nthe description also tells how.",
         "operationId": "describe_data_file",
         "requestBody": {
           "content": {
@@ -234,7 +234,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -252,7 +252,7 @@
           "descriptions"
         ],
         "summary": "Describe Dataset",
-        "description": "Describe a dataset from the headers of its files: what each has, as\nthe dataset reads it, and what is wrong with them together (e.g.\nerrors of another shape than their data).",
+        "description": "Return the arrays that a dataset reads from its files, and the\nproblems of the dataset, e.g. errors with a different shape than the\ndata. The server reads only the headers of the files.",
         "operationId": "describe_dataset",
         "requestBody": {
           "content": {
@@ -276,7 +276,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -294,7 +294,7 @@
           "descriptions"
         ],
         "summary": "Describe Dataset Sampling",
-        "description": "Return the options of an observation that samples as a dataset does,\nwith the PSF of the beam of its data.",
+        "description": "Return the options of an observation with the same sampling as a\ndataset. Its PSF is the beam in the header of the data.",
         "operationId": "describe_dataset_sampling",
         "requestBody": {
           "content": {
@@ -318,7 +318,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -336,7 +336,7 @@
           "descriptions"
         ],
         "summary": "Describe Dataset Values",
-        "description": "Return the problems of the values of a dataset, which are read, of\none whose files have none (e.g. a cube with a continuum).",
+        "description": "Return the problems in the values of a dataset, e.g. a cube that has\na continuum. The server reads the values, so the files must be\nreadable and fit together.",
         "operationId": "describe_dataset_values",
         "requestBody": {
           "content": {
@@ -360,7 +360,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -402,7 +402,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -420,7 +420,7 @@
           "descriptions"
         ],
         "summary": "Describe Galaxy",
-        "description": "Describe a galaxy: its parameters, and its problems. Of one with an\nerror, the parameters of its parts that have none.",
+        "description": "Return the parameters and the problems of a galaxy. If the galaxy\nhas an error, the parameters are those of the parts without an\nerror.",
         "operationId": "describe_galaxy",
         "requestBody": {
           "content": {
@@ -444,7 +444,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -462,7 +462,7 @@
           "descriptions"
         ],
         "summary": "Describe Galaxy Values",
-        "description": "Return the problems of the options of a galaxy at the values of its\nparameters (e.g. a largest height that cuts the density of a disk);\nnone of a galaxy or of values that are not valid, whose errors its\ndescription and its renders say.",
+        "description": "Return the problems that the options of a galaxy have only at the\ngiven values of its parameters. An example is a largest height that\ncuts off the density of a disk. If the galaxy or the values are not\nvalid, the list is empty: `/descriptions/galaxy` and the renders\nreport the errors.",
         "operationId": "describe_galaxy_values",
         "requestBody": {
           "content": {
@@ -486,7 +486,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -504,7 +504,7 @@
           "descriptions"
         ],
         "summary": "Describe Lens",
-        "description": "Describe a lens: its parameters, and its problems.",
+        "description": "Return the parameters and the problems of a lens.",
         "operationId": "describe_lens",
         "requestBody": {
           "content": {
@@ -528,7 +528,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -546,7 +546,7 @@
           "descriptions"
         ],
         "summary": "Describe Lsf",
-        "description": "Describe an LSF: the units of its widths, which say what it needs to\nbe drawn (e.g. those of wavelength the rest of a line), its width on\nan axis of velocities, and its problems.",
+        "description": "Return the units, the width and the problems of an LSF. The units\ntell what is needed to draw the LSF: widths in a unit of wavelength\nneed the rest of a line. The width is on an axis of velocities.",
         "operationId": "describe_lsf",
         "requestBody": {
           "content": {
@@ -570,7 +570,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -588,7 +588,7 @@
           "descriptions"
         ],
         "summary": "Describe Noise",
-        "description": "Return the problems of a noise.",
+        "description": "Return the problems of a noise model.",
         "operationId": "describe_noise",
         "requestBody": {
           "content": {
@@ -612,7 +612,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -630,7 +630,7 @@
           "descriptions"
         ],
         "summary": "Describe Observation",
-        "description": "Describe an observation alone, with the pieces that it names: what\nit samples, on its own or as a dataset does, its PSF and its LSF,\nand its problems (those with its data are of the setups that pair\nthem).",
+        "description": "Return what an observation samples, its PSF, its LSF and its\nproblems, with the pieces that it names. An observation that takes\nits sampling from data is described with a dataset. Problems between\nan observation and its data are in the description of the setup.",
         "operationId": "describe_observation",
         "requestBody": {
           "content": {
@@ -654,7 +654,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -672,7 +672,7 @@
           "descriptions"
         ],
         "summary": "Describe Psf",
-        "description": "Describe a PSF: its width, and its problems.",
+        "description": "Return the width and the problems of a PSF.",
         "operationId": "describe_psf",
         "requestBody": {
           "content": {
@@ -696,7 +696,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -714,7 +714,7 @@
           "descriptions"
         ],
         "summary": "Describe Setup",
-        "description": "Describe a setup, as it is saved or as it is edited: its parameters,\neach with what gives it its properties, what its observations sample\nas a fit makes them, the errors of its data, and its problems.",
+        "description": "Return the description of a setup, saved or as it is edited. It has\nthe parameters, each with the file that sets its properties, what\nthe observations sample in a fit, the errors of the data, and the\nproblems.",
         "operationId": "describe_setup",
         "requestBody": {
           "content": {
@@ -738,7 +738,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -756,7 +756,7 @@
           "server"
         ],
         "summary": "List Devices",
-        "description": "Return the devices of the machine that evaluate models: its\nprocessor, then the graphics cards that can be used.",
+        "description": "Return the devices of the machine that can evaluate models: first\nthe processor, then the graphics cards.",
         "operationId": "list_devices",
         "responses": {
           "200": {
@@ -774,7 +774,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -792,7 +792,7 @@
           "evaluations"
         ],
         "summary": "Evaluate",
-        "description": "Evaluate a galaxy, a setup or a run through an observation, and\nreturn what is known of it, with views of it and of its data. A\nmodel evaluated is kept for a while: the next views of it are cut\nat once.",
+        "description": "Evaluate a galaxy, a setup or a run through an observation. The\nanswer describes the evaluation, and has the views of the model and\nthe data that the request asks for. The server keeps the evaluated\nmodel for a while, so that more views of it come quickly.",
         "operationId": "evaluate",
         "requestBody": {
           "content": {
@@ -806,7 +806,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -816,7 +816,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -834,7 +834,7 @@
           "evaluations"
         ],
         "summary": "Evaluate As Fits",
-        "description": "Return an array of an evaluation as a FITS file, with its world\ncoordinates, its unit, its beam (`BMAJ`, `BMIN`, `BPA`: also a\nGaussian PSF) and what it is of.",
+        "description": "Return one array of an evaluation as a FITS file. The header has the\nworld coordinates, the unit, and the beam (`BMAJ`, `BMIN` and\n`BPA`). A Gaussian PSF counts as a beam. The header also tells what\nthe array is.",
         "operationId": "evaluate_as_fits",
         "requestBody": {
           "content": {
@@ -859,7 +859,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -877,7 +877,7 @@
           "events"
         ],
         "summary": "Follow Events",
-        "description": "Follow the events of the server: a snapshot of all that they change\nfirst, then each change. The `data` of each event is the JSON of a\n`ServerEvent`; its `type` says which. Those of the runs are of the\nruns that this server started, and of the projects whose runs were\nasked for.\n\nWhat happened between two connections is not told: after each\nsnapshot a client reads again what it has of projects, of runs\n(`GET /runs`, which also asks for their events) and of their\nprogress and logs. Each event has an `order`, its own or that of\nwhat it tells (e.g. of its `run`): of two answers or events of one\nthing, the one of the higher `order` is the newer, also after the\nserver started anew.",
+        "description": "Follow the changes of the server, as server-sent events. The `data`\nof each event is a `ServerEvent` as JSON. Its `type` names the kind\nof event.\n\nThe first event is a snapshot of everything that later events\nchange. The events of runs are about the runs that this server\nstarted. Once a client has listed the runs of a project\n(`GET /runs`), they are about all runs of this project too.\n\nA client that connects again has missed the events between the two\nconnections. After each snapshot it must read again what it shows:\nthe projects, the runs (`GET /runs`), and their progress and logs.\n\nEach event has an `order`, or has an object with one, e.g. its\n`run`. Of two answers or events about the same thing, the one with\nthe higher `order` is newer. This is also true after a restart of\nthe server.",
         "operationId": "follow_events",
         "responses": {
           "200": {
@@ -891,7 +891,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -909,7 +909,7 @@
           "recipes"
         ],
         "summary": "Export Setup",
-        "description": "Return the recipe of a setup, as it is saved, as a zip that runs on\nanother computer: its configuration and, if so asked, the files that\nit names. It is made on the disk: the files can be large.",
+        "description": "Return a saved setup as a zip file that runs on another computer. It\nhas the configuration and, unless `with_data` is false, the files\nthat the configuration names.",
         "operationId": "export_setup",
         "parameters": [
           {
@@ -954,7 +954,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -972,7 +972,7 @@
           "recipes"
         ],
         "summary": "Describe Export",
-        "description": "Return what the recipe of a setup, as it is saved, is exported with\n(see /export-files).",
+        "description": "Return what the export of a saved setup contains (see\n`/export-files/{setup}`).",
         "operationId": "describe_export",
         "parameters": [
           {
@@ -1006,7 +1006,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1024,7 +1024,7 @@
           "data"
         ],
         "summary": "List Folder",
-        "description": "Return a folder ('.': the workspace), to choose a file in it.",
+        "description": "Return the content of a folder, from which a user can choose a file.\nThe path of the workspace itself is `.`.",
         "operationId": "list_folder",
         "parameters": [
           {
@@ -1049,7 +1049,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1067,7 +1067,7 @@
           "library"
         ],
         "summary": "Read Library",
-        "description": "Return what the library has to choose from. It is large and seldom\nchanges: a client that sends back its ETag is told if it did not.",
+        "description": "Return what the library offers: the schemas of its options, its\ntypes of components and datasets, and its fitters. The answer is\nlarge and seldom changes. Send its `ETag` back in `If-None-Match`:\nif nothing changed, the answer is an empty 304.",
         "operationId": "read_library",
         "parameters": [
           {
@@ -1093,7 +1093,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1103,7 +1103,7 @@
             }
           },
           "304": {
-            "description": "The client has it already (If-None-Match)"
+            "description": "The library of the client is current"
           }
         }
       }
@@ -1114,7 +1114,7 @@
           "library"
         ],
         "summary": "List Lines",
-        "description": "Return the emission lines of the catalogue, with their rests in some\nunits and their velocities from a rest, if asked for: near, e.g.\n'6562.8 Angstrom', in the medium of the wavelengths, vacuum by\ndefault.",
+        "description": "Return the emission lines in the catalogue of the library. `units`\nasks for the rest of each line in more units. `near` asks for the\nvelocity of each line from a rest, e.g. `6562.8 Angstrom`. `medium`\nis the medium of the wavelengths, by default vacuum.",
         "operationId": "list_lines",
         "parameters": [
           {
@@ -1179,7 +1179,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1197,7 +1197,7 @@
           "projects"
         ],
         "summary": "Migrate Project",
-        "description": "Bring a project made with an older GBKFIT to the current format, in\nplace, beside a copy of it as it was. Not while a run or a\npreparation of it waits or is running.",
+        "description": "Convert a project of an older version of GBKFIT to the current\nformat. The server first makes a copy of the project beside it. A\nproject cannot be migrated while one of its runs or preparations\nwaits or runs.",
         "operationId": "migrate_project",
         "requestBody": {
           "content": {
@@ -1221,7 +1221,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1264,7 +1264,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1272,7 +1272,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1288,7 +1288,7 @@
           "projects"
         ],
         "summary": "Write Notes",
-        "description": "Write the notes of a project.",
+        "description": "Replace the notes of a project.",
         "operationId": "write_notes",
         "parameters": [
           {
@@ -1332,7 +1332,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1340,7 +1340,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1358,7 +1358,7 @@
           "pieces"
         ],
         "summary": "Format Piece",
-        "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it.",
+        "description": "Return the options of a piece as the text that a project has in its\nfile, e.g. to copy a dataset to the clipboard.",
         "operationId": "format_piece",
         "requestBody": {
           "content": {
@@ -1382,7 +1382,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1400,7 +1400,7 @@
           "pieces"
         ],
         "summary": "List Pieces",
-        "description": "Return the pieces (or the setups) of a folder of a project, by their\nnames.",
+        "description": "Return the pieces in a folder of a project, sorted by name.",
         "operationId": "list_pieces",
         "parameters": [
           {
@@ -1458,7 +1458,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1474,7 +1474,7 @@
           "pieces"
         ],
         "summary": "Create Piece",
-        "description": "Create a piece (or a setup) of a project: of its content, of the\ntemplate of its folder, or a copy of another.",
+        "description": "Create a piece in a project: from the given options, from the\ntemplate of its folder, or as a copy of another piece.",
         "operationId": "create_piece",
         "requestBody": {
           "required": true,
@@ -1517,7 +1517,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1525,7 +1525,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1543,7 +1543,7 @@
           "pieces"
         ],
         "summary": "Read Piece",
-        "description": "Return a piece (or a setup) of a project.",
+        "description": "Return a piece of a project.",
         "operationId": "read_piece",
         "parameters": [
           {
@@ -1599,7 +1599,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1607,7 +1607,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1623,7 +1623,7 @@
           "pieces"
         ],
         "summary": "Write Piece",
-        "description": "Write what a piece (or a setup) has: its options that change (its\ncomments stay), and the values of a galaxy or a lens, all or none.",
+        "description": "Change a piece of a project. Only the options that differ are\nwritten, so that the comments in the file stay. The options and the\nvalues of a galaxy or a lens are written together: if one fails,\nneither changes.",
         "operationId": "write_piece",
         "parameters": [
           {
@@ -1698,7 +1698,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1706,7 +1706,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1722,7 +1722,7 @@
           "pieces"
         ],
         "summary": "Rename Piece",
-        "description": "Rename a piece (or a setup), and what names it with it; a galaxy or\na lens with its values, and a setup with its runs. Not while a run\nof a setup waits or is running.",
+        "description": "Rename a piece, and change the name in every piece that names it.\nThe values of a galaxy or a lens and the runs of a setup are renamed\ntoo. A setup cannot be renamed while one of its runs waits or runs.",
         "operationId": "rename_piece",
         "parameters": [
           {
@@ -1797,7 +1797,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -1805,7 +1805,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1821,7 +1821,7 @@
           "pieces"
         ],
         "summary": "Delete Piece",
-        "description": "Delete a piece (or a setup): what names it still does, and its files\nof data stay, as do the runs of a setup, unless they are to go with\nit. Not while a run of a setup waits or is running.",
+        "description": "Delete a piece. The pieces that name it are not changed. Its files\nof data stay. The runs of a setup stay too, unless `with_runs` is\ntrue. A setup cannot be deleted while one of its runs waits or runs.",
         "operationId": "delete_piece",
         "parameters": [
           {
@@ -1889,7 +1889,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1921,7 +1921,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1937,7 +1937,7 @@
           "server"
         ],
         "summary": "Update Preferences",
-        "description": "Set preferences, and keep the others: each value replaces that of\nits name, and null removes it. The clients are told (the event\n'preferences').",
+        "description": "Change some preferences, and keep the others. null removes a\npreference. All clients get the event `preferences`.",
         "operationId": "update_preferences",
         "requestBody": {
           "content": {
@@ -1961,7 +1961,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1979,7 +1979,7 @@
           "preparations"
         ],
         "summary": "Start Preparation",
-        "description": "Prepare files of data for a project, as soon as those asked for\nbefore are: the events tell how it goes. They are kept as imported\nfiles are (an identical file is used again, and a name that is taken\ngets a number), with the record of how they were prepared.",
+        "description": "Prepare files of data for a project. Preparations run one after\nanother. The events tell their progress. The new files are stored in\nthe project as imported files are (see `POST /data-files`), with a\nrecord of how they were prepared.",
         "operationId": "start_preparation",
         "requestBody": {
           "content": {
@@ -2003,7 +2003,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2021,7 +2021,7 @@
           "preparations"
         ],
         "summary": "Read Preparation",
-        "description": "Return a preparation, as the events tell it when it changes.",
+        "description": "Return a preparation, as in its last event.",
         "operationId": "read_preparation",
         "parameters": [
           {
@@ -2046,7 +2046,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2064,7 +2064,7 @@
           "preparations"
         ],
         "summary": "Keep Preparation",
-        "description": "Keep the files of a preview; return it with the files kept.",
+        "description": "Store the files of a preview in the project. Return the preparation\nwith the paths of the stored files.",
         "operationId": "keep_preparation",
         "parameters": [
           {
@@ -2089,7 +2089,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2107,7 +2107,7 @@
           "preparations"
         ],
         "summary": "Stop Preparation",
-        "description": "Cancel a preparation, unless it has ended.",
+        "description": "Cancel a preparation. A preparation that has ended does not change.",
         "operationId": "stop_preparation",
         "parameters": [
           {
@@ -2125,7 +2125,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2143,7 +2143,7 @@
           "projects"
         ],
         "summary": "List Projects",
-        "description": "Return the projects of the workspace, by their paths. A link to one\nelsewhere is one too.",
+        "description": "Return the projects of the workspace, sorted by path. A link in the\nworkspace to a project elsewhere counts as a project.",
         "operationId": "list_projects",
         "responses": {
           "200": {
@@ -2161,7 +2161,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2177,7 +2177,7 @@
           "projects"
         ],
         "summary": "Create Project",
-        "description": "Create a project, with the folders of its pieces.",
+        "description": "Create a project, with an empty folder for each kind of piece.",
         "operationId": "create_project",
         "requestBody": {
           "content": {
@@ -2194,7 +2194,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -2209,7 +2209,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2227,7 +2227,7 @@
           "projects"
         ],
         "summary": "Read Project",
-        "description": "Return the index of a project: its pieces, and how they name each\nother.",
+        "description": "Return the index of a project: its pieces, and which pieces name\nwhich.",
         "operationId": "read_project",
         "parameters": [
           {
@@ -2252,7 +2252,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -2260,7 +2260,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2276,7 +2276,7 @@
           "projects"
         ],
         "summary": "Rename Project",
-        "description": "Move a project to another folder of the workspace; not while a run\nor a preparation of it waits or is running.",
+        "description": "Move a project to another folder of the workspace. A project cannot\nbe moved while one of its runs or preparations waits or runs.",
         "operationId": "rename_project",
         "parameters": [
           {
@@ -2311,7 +2311,7 @@
             },
             "headers": {
               "ETag": {
-                "description": "Its revision, in quotes",
+                "description": "The revision, in quotes",
                 "schema": {
                   "type": "string"
                 }
@@ -2319,7 +2319,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2335,7 +2335,7 @@
           "projects"
         ],
         "summary": "Delete Project",
-        "description": "Delete a project and all its files (its data and runs too), or the\nlink to one elsewhere, which stays there; not while a run or a\npreparation of it waits or is running.",
+        "description": "Delete a project with all its files, also the data and the runs. If\nthe project is a link to a folder elsewhere, only the link is\ndeleted. A project cannot be deleted while one of its runs or\npreparations waits or runs.",
         "operationId": "delete_project",
         "parameters": [
           {
@@ -2353,7 +2353,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2371,7 +2371,7 @@
           "recipes"
         ],
         "summary": "Compare Recipes",
-        "description": "Return what changed from a recipe to another: each that of a setup,\nwith the pieces that it names in place, or that of a run. Whatever\ndoes not change what is fitted is left out (e.g. its driver).",
+        "description": "Return what changed between two recipes. The recipe of a setup has\nthe options of the pieces that the setup names. A run has a recipe\ntoo. Changes that do not affect the fit are left out, e.g. a change\nof the driver.",
         "operationId": "compare_recipes",
         "requestBody": {
           "content": {
@@ -2395,7 +2395,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2413,7 +2413,7 @@
           "renders"
         ],
         "summary": "Render Dataset Thumbnail",
-        "description": "Draw a dataset small, as a picture of what it is: of a cube, its\nlight; of maps, its velocities, if it has them, else its first map.",
+        "description": "Draw a small picture of a dataset. The picture of a cube shows its\nlight. The picture of maps shows the velocity, or the first map if\nthere is no velocity.",
         "operationId": "render_dataset_thumbnail",
         "requestBody": {
           "content": {
@@ -2427,7 +2427,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2437,7 +2437,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2455,7 +2455,7 @@
           "renders"
         ],
         "summary": "Render Galaxy Curves",
-        "description": "Draw the curves of a galaxy along its radius (e.g. the rotation of\nits disks and the circular velocity of its mass), with the scales of\nits mass.",
+        "description": "Draw curves of a galaxy along its radius, e.g. the rotation of a\ndisk and the circular velocity of the mass. The answer also has the\nscales of the mass, e.g. the mass of a halo, and the length of an\narcsec at the galaxy.",
         "operationId": "render_galaxy_curves",
         "requestBody": {
           "content": {
@@ -2479,7 +2479,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2497,7 +2497,7 @@
           "renders"
         ],
         "summary": "Render Galaxy Extra",
-        "description": "Draw an extra output of a galaxy, one of those that its maps come\nwith.",
+        "description": "Draw one extra output of a galaxy. The answer of\n`/renders/galaxy-maps` lists the extra outputs of the galaxy.",
         "operationId": "render_galaxy_extra",
         "requestBody": {
           "content": {
@@ -2511,7 +2511,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2521,7 +2521,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2539,7 +2539,7 @@
           "renders"
         ],
         "summary": "Render Galaxy Maps",
-        "description": "Draw the maps of a galaxy, through an ideal observation: the light,\nthe velocities and the dispersion of each of its components and of\nall of them.",
+        "description": "Draw the maps of a galaxy as an ideal observation sees it: the\nlight, the velocity and the dispersion of each component, and of all\ncomponents together.",
         "operationId": "render_galaxy_maps",
         "requestBody": {
           "content": {
@@ -2553,7 +2553,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2563,7 +2563,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2581,7 +2581,7 @@
           "renders"
         ],
         "summary": "Render Galaxy Volume",
-        "description": "Draw the light of a galaxy in 3d, face-on.",
+        "description": "Draw the light of a galaxy in 3D, seen face-on.",
         "operationId": "render_galaxy_volume",
         "requestBody": {
           "content": {
@@ -2595,7 +2595,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2605,7 +2605,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2623,7 +2623,7 @@
           "renders"
         ],
         "summary": "Render Lens",
-        "description": "Draw what a lens makes of a source behind it: its deflection over a\nfield, its critical curves and its caustics.",
+        "description": "Draw the effect of a lens on a source behind it: the deflection over\na field, the critical curves and the caustics.",
         "operationId": "render_lens",
         "requestBody": {
           "content": {
@@ -2637,7 +2637,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2647,7 +2647,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2665,7 +2665,7 @@
           "renders"
         ],
         "summary": "Render Lsf",
-        "description": "Draw an LSF, on channels of a width or of its own scale, with its\nwidth.",
+        "description": "Draw an LSF, with its width. The channels have the given width, or a\nwidth that suits the LSF.",
         "operationId": "render_lsf",
         "requestBody": {
           "content": {
@@ -2689,7 +2689,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2707,7 +2707,7 @@
           "renders"
         ],
         "summary": "Render Psf",
-        "description": "Draw a PSF, on pixels of a size or of its own scale, with the solid\nangle of its beam and its widths.",
+        "description": "Draw a PSF, with its widths and the solid angle of its beam. The\npixels have the given size, or a size that suits the PSF.",
         "operationId": "render_psf",
         "requestBody": {
           "content": {
@@ -2721,7 +2721,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2731,7 +2731,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2749,7 +2749,7 @@
           "renders"
         ],
         "summary": "Render Regions",
-        "description": "Draw the regions of an observation of data in regions.",
+        "description": "Draw the regions of an observation whose data are in regions, e.g.\nbins or fibres.",
         "operationId": "render_regions",
         "requestBody": {
           "content": {
@@ -2763,7 +2763,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2773,7 +2773,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2791,7 +2791,7 @@
           "renders"
         ],
         "summary": "Render Setup Curves",
-        "description": "Draw the curves of a galaxy of a setup, as it is saved or as it is\nedited, at the starts of its parameters.",
+        "description": "Draw the curves of a galaxy of a setup, saved or as it is edited, at\nthe start values of its parameters.",
         "operationId": "render_setup_curves",
         "requestBody": {
           "content": {
@@ -2815,7 +2815,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2833,7 +2833,7 @@
           "renders"
         ],
         "summary": "Stop Render",
-        "description": "Stop a render that runs long, whoever asked for it: its request is\nanswered with 'cancelled'. One that has ended stays as it is.",
+        "description": "Stop a render, whoever asked for it. The request that asked for it\ngets the error `cancelled`. A render that has ended does not change.",
         "operationId": "stop_render",
         "parameters": [
           {
@@ -2851,7 +2851,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2869,7 +2869,7 @@
           "runs"
         ],
         "summary": "List Runs",
-        "description": "Return the runs of a project, whoever started them. From then on the\nevents tell what changes of them.",
+        "description": "Return all runs of a project, also those that this server did not\nstart. From now on, the events tell the changes of these runs.",
         "operationId": "list_runs",
         "parameters": [
           {
@@ -2894,7 +2894,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2910,7 +2910,7 @@
           "runs"
         ],
         "summary": "Start Run",
-        "description": "Fit a setup, as it and its pieces are saved now, as soon as there is\nroom for it; the events tell how it goes. One that cannot be fitted\nis refused, with all its errors, each at its option of the setup.",
+        "description": "Fit a saved setup, with its pieces as they are saved now. The run\nwaits until a fit can start, and the events tell its progress. If\nthe setup cannot be fitted, the error has all its problems, each\nwith the path of the option.",
         "operationId": "start_run",
         "requestBody": {
           "required": true,
@@ -2934,7 +2934,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2952,7 +2952,7 @@
           "runs"
         ],
         "summary": "Read Run",
-        "description": "Return a run with its recipe and its result: each value of its best\nsolution, with the one error that it is quoted by.",
+        "description": "Return a run with its recipe and its result. The result has each\nvalue of the best solution, with one error: the one to quote.",
         "operationId": "read_run",
         "parameters": [
           {
@@ -2977,7 +2977,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2993,7 +2993,7 @@
           "runs"
         ],
         "summary": "Delete Run",
-        "description": "Delete a run with all its files, once it has ended; the comparisons\nthat name it lose it.",
+        "description": "Delete a run that has ended, with all its files. Comparisons that\nhave the run lose it.",
         "operationId": "delete_run",
         "parameters": [
           {
@@ -3011,7 +3011,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3029,7 +3029,7 @@
           "runs"
         ],
         "summary": "Read Run Curves",
-        "description": "Return the curves of a galaxy of a run at its best fit, with their\nbands over no more than so many samples of its parameters, if it has\nany, and the scales of its mass with their errors.",
+        "description": "Return the curves of a galaxy of a run at its best fit, and the\nscales of its mass. If the run has samples of its parameters, the\ncurves have bands and the scales have errors. `samples` is the\nlargest number of samples that are used for the bands.",
         "operationId": "read_run_curves",
         "parameters": [
           {
@@ -3077,7 +3077,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3095,7 +3095,7 @@
           "runs"
         ],
         "summary": "Read Run Light",
-        "description": "Return the light of a run at its best fit, as one of its\nobservations sees it: that of each line of each component, with and\nwithout the dust.",
+        "description": "Return the light of a run at its best fit, as one of its\nobservations sees it: the light of each line of each component, with\nand without dust.",
         "operationId": "read_run_light",
         "parameters": [
           {
@@ -3131,7 +3131,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3149,7 +3149,7 @@
           "runs"
         ],
         "summary": "Read Run Log",
-        "description": "Return the log of a run, or what is new of it after its end as it\nwas read before.",
+        "description": "Return the log of a run. With `after`, return only what is new since\nan earlier answer.",
         "operationId": "read_run_log",
         "parameters": [
           {
@@ -3185,7 +3185,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3203,7 +3203,7 @@
           "runs"
         ],
         "summary": "Read Run Posterior",
-        "description": "Return the samples of the posterior of a run, of its free elements:\nthe array 'samples', (elements, samples).",
+        "description": "Return samples of the posterior of a run. The array `samples` has\nthe shape (elements, samples), with a row for each free element of\nthe parameters.",
         "operationId": "read_run_posterior",
         "parameters": [
           {
@@ -3218,7 +3218,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -3228,7 +3228,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3246,7 +3246,7 @@
           "runs"
         ],
         "summary": "Read Run Progress",
-        "description": "Return the reports of a fit since it started; the events tell those\nthat come after.",
+        "description": "Return all reports of a fit since it started. The events tell the\nlater reports.",
         "operationId": "read_run_progress",
         "parameters": [
           {
@@ -3271,7 +3271,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3289,7 +3289,7 @@
           "runs"
         ],
         "summary": "Read Run Recipe",
-        "description": "Return the text of the recipe of a run, as it ran or, if it waits,\nis to run.",
+        "description": "Return the text of the recipe of a run. A run that waits will use\nthis recipe.",
         "operationId": "read_run_recipe",
         "parameters": [
           {
@@ -3314,7 +3314,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3332,7 +3332,7 @@
           "runs"
         ],
         "summary": "Resume Run",
-        "description": "Go on with a run that ended before its fit did, as soon as there is\nroom. It can be sent twice.",
+        "description": "Resume a run that ended before its fit was complete. The run waits\nuntil a fit can start. The request can be sent twice.",
         "operationId": "resume_run",
         "parameters": [
           {
@@ -3357,7 +3357,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3375,7 +3375,7 @@
           "runs"
         ],
         "summary": "Stop Run",
-        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on (refused, if it could not; see\n`can_resume`). One that waits, or has not begun, is as if it had not\nbeen asked for: a new one is gone. It can be sent twice; of a run\nthat is gone, the second is `not-found`.",
+        "description": "Stop a run, whoever started it. The state of the run is then\n`stopped`, or `paused` if it is to be resumed later, and the run\nkeeps its best solution so far. A run that cannot be resumed cannot\nbe paused (see `can_resume`).\n\nIf the run still waits, it is as if nobody had started or resumed\nit: a new run is removed, and a resumed run is stopped or paused as\nbefore. The request can be sent twice. If the first one removed the\nrun, the second gets `not-found`.",
         "operationId": "stop_run",
         "parameters": [
           {
@@ -3403,7 +3403,7 @@
             "description": "Successful Response"
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3421,7 +3421,7 @@
           "server"
         ],
         "summary": "Read Server",
-        "description": "Return which server this is, and the folder that it serves.",
+        "description": "Return the name and the version of the server, and the workspace\nthat it serves.",
         "operationId": "read_server",
         "responses": {
           "200": {
@@ -3435,7 +3435,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3453,7 +3453,7 @@
           "descriptions"
         ],
         "summary": "Check Setups",
-        "description": "Return what is wrong with each setup of a project, as it is saved,\nor why it cannot be fitted. Those of many setups take a while to\ncheck: it answers soon with those that are, and is to be asked again\nwhile some are left.",
+        "description": "Return the problems of each saved setup of a project, and why a\nsetup cannot be fitted. To check many setups takes time. The server\nanswers soon, with the setups that it has checked. Send the request\nagain until `nleft` is 0.",
         "operationId": "check_setups",
         "parameters": [
           {
@@ -3474,11 +3474,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Those to check first, in this order.",
+              "description": "The names to check first, in this order.",
               "default": [],
               "title": "First"
             },
-            "description": "Those to check first, in this order."
+            "description": "The names to check first, in this order."
           }
         ],
         "responses": {
@@ -3493,7 +3493,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3511,7 +3511,7 @@
           "data"
         ],
         "summary": "Upload Data File",
-        "description": "Keep a file of data, sent as the body, in a project, by its name\n(see the import of a file).",
+        "description": "Store the body of the request as a file of data of a project, and\nreturn the path of the file. If the name is already taken, the\nserver does the same as for `POST /data-files`.",
         "operationId": "upload_data_file",
         "parameters": [
           {
@@ -3545,7 +3545,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3574,7 +3574,7 @@
           "evaluations"
         ],
         "summary": "Cut Views",
-        "description": "Return views of a model, of a file of data or of a dataset, in the\norder asked for. One that cannot be made says why, and the others\nare made.",
+        "description": "Return views of a model, of a file of data or of a dataset, in the\norder of the request. If one view cannot be made, its answer has the\nreason, and the other views are still made.",
         "operationId": "cut_views",
         "requestBody": {
           "content": {
@@ -3588,7 +3588,7 @@
         },
         "responses": {
           "200": {
-            "description": "The header, and then its arrays (see Arrays, above)",
+            "description": "The header, then the arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -3598,7 +3598,7 @@
             }
           },
           "default": {
-            "description": "Why it was not done",
+            "description": "The request failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5014,17 +5014,17 @@
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "The type, in words."
+            "description": "The type of the error, in words."
           },
           "status": {
             "type": "integer",
             "title": "Status",
-            "description": "That of HTTP."
+            "description": "The HTTP status of the response."
           },
           "detail": {
             "type": "string",
             "title": "Detail",
-            "description": "What happened, for people."
+            "description": "What went wrong, for people."
           },
           "problems": {
             "items": {
@@ -5032,7 +5032,7 @@
             },
             "type": "array",
             "title": "Problems",
-            "description": "What is wrong with the options, each with its path in them: in what\nwas sent, or in the piece or the setup that the request is about.",
+            "description": "The mistakes in the options, each with the path of the option. The\noptions are those in the request, or those of the piece or the setup\nthat the request names.",
             "default": []
           }
         },
@@ -5045,7 +5045,7 @@
           "problems"
         ],
         "title": "ErrorInfo",
-        "description": "Why a request was not done."
+        "description": "Why a request failed."
       },
       "ErrorType": {
         "type": "string",

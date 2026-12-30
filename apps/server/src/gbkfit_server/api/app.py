@@ -1,7 +1,6 @@
 """
-The app of the server: its API, under /api/v1 (see routes), behind a
-token (see security), with the responses to its errors; and its pages
-(see pages).
+The web app of the server: the API, under /api/v1 (see routes), which
+needs a token (see security), and the installed pages (see pages).
 """
 
 import contextlib
@@ -30,7 +29,7 @@ __all__ = [
 ]
 
 
-# The path of the API, of its version (that of its contract)
+# The path of the API, with the version of the contract
 API = '/api/v1'
 
 
@@ -40,30 +39,33 @@ def create_app(
         pages: Mapping[str, str] | None = None
 ) -> FastAPI:
     """
-    Return the app of a server, whose API needs a token: in the header
-    Authorization ('Bearer <token>' or 'token <token>'), or in the query
-    (?token=..., e.g. of a link or of an EventSource).
+    Return the web app of a server.
 
-    It serves the pages at /<name>/, and / leads to the first of them
-    (with the query, e.g. the token), or else to what the server says of
-    itself (its route /server).
+    The API of the app needs a token. A client sends the token in the
+    header Authorization, as 'Bearer <token>' or 'token <token>', or in
+    the query, as ?token=<token>. The query is for clients that cannot
+    set headers, e.g. links and EventSource.
+
+    The app serves each page at /<name>/. The path / redirects to the
+    first page, with the same query. If there are no pages, it redirects
+    to the route /server.
 
     Parameters
     ----------
     server : Server or None
-        The server (None for an app that only gives its schema;
-        see openapi).
+        The server. None makes an app that only gives its contract (see
+        openapi).
     token : str
-        The token.
+        The token that the clients send.
     pages : Mapping of str to str, optional
-        The folders of the built pages, by name; by default those
-        installed (see installed_pages).
+        The folders of the built pages, by the names of the pages. The
+        default is the installed pages (see installed_pages).
 
     Returns
     -------
     FastAPI
-        The app, which runs the server (see Server.running) as long as
-        it is served.
+        The app. The server runs as long as the app is served (see
+        Server.running).
     """
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:

@@ -1,4 +1,4 @@
-"""The token that the clients of the API need."""
+"""The check of the token that the clients of the API send."""
 
 import secrets
 from collections.abc import Callable
@@ -14,7 +14,7 @@ __all__ = [
 
 
 def authorize(token: str) -> Callable[[Request], None]:
-    """Return the dependency that checks the token of a request."""
+    """Return a dependency that checks the token of a request."""
     def check(request: Request) -> None:
         given = request.query_params.get('token')
         scheme, _, value = request.headers.get('authorization', '') \

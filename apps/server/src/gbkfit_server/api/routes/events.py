@@ -21,23 +21,27 @@ router = APIRouter()
 async def follow_events(
         server: ServerDep, pages: PagesDep) -> AsyncIterator[ServerEvent]:
     """
-    Follow the events of the server: a snapshot of all that they change
-    first, then each change. The `data` of each event is the JSON of a
-    `ServerEvent`; its `type` says which. Those of the runs are of the
-    runs that this server started, and of the projects whose runs were
-    asked for.
+    Follow the changes of the server, as server-sent events. The `data`
+    of each event is a `ServerEvent` as JSON. Its `type` names the kind
+    of event.
 
-    What happened between two connections is not told: after each
-    snapshot a client reads again what it has of projects, of runs
-    (`GET /runs`, which also asks for their events) and of their
-    progress and logs. Each event has an `order`, its own or that of
-    what it tells (e.g. of its `run`): of two answers or events of one
-    thing, the one of the higher `order` is the newer, also after the
-    server started anew.
+    The first event is a snapshot of everything that later events
+    change. The events of runs are about the runs that this server
+    started. Once a client has listed the runs of a project
+    (`GET /runs`), they are about all runs of this project too.
+
+    A client that connects again has missed the events between the two
+    connections. After each snapshot it must read again what it shows:
+    the projects, the runs (`GET /runs`), and their progress and logs.
+
+    Each event has an `order`, or has an object with one, e.g. its
+    `run`. Of two answers or events about the same thing, the one with
+    the higher `order` is newer. This is also true after a restart of
+    the server.
     """
     with server.events.subscribed() as events:
-        # Nothing is awaited before the snapshot: it misses no event,
-        # and has none twice
+        # There is no await between the subscription and the snapshot.
+        # So no event is lost, and none is told twice.
         yield server.snapshot(pages)
         async for event in events:
             yield event

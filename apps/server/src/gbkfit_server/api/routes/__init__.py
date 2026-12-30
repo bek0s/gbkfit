@@ -1,8 +1,10 @@
 """
-The routes of the API (version 1), by subject: thin, over the server and
-its packages. Paths are relative to its workspace. The routes of the
-files run in threads (they block); those of the runs, the preparations,
-the renders and the events in the event loop.
+The routes of the API, version 1, in a module for each subject. They are
+thin: the server and its packages do the work.
+
+The routes that read and write files are plain functions, which FastAPI
+runs in threads because they block. The routes of runs, preparations,
+renders and events are coroutines in the event loop.
 """
 
 from fastapi import APIRouter
@@ -29,7 +31,7 @@ __all__ = [
 
 
 router = APIRouter()
-# Each with the name of its subject, by which the contract groups them
+# The contract groups the operations by the name of their module
 for module in (
         server, library, projects, pieces, data, descriptions,
         evaluations, renders, runs, recipes, preparations, events):

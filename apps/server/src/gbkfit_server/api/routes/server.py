@@ -1,6 +1,4 @@
-"""
-The routes of the server itself, of its machine, and of its user.
-"""
+"""The routes of the server itself, its machine and its user."""
 
 from fastapi import APIRouter
 
@@ -20,15 +18,18 @@ router = APIRouter()
 
 @router.get('/server')
 def read_server(server: ServerDep, pages: PagesDep) -> ServerIdentity:
-    """Return which server this is, and the folder that it serves."""
+    """
+    Return the name and the version of the server, and the workspace
+    that it serves.
+    """
     return server.identity(pages)
 
 
 @router.get('/devices')
 def list_devices() -> tuple[Device, ...]:
     """
-    Return the devices of the machine that evaluate models: its
-    processor, then the graphics cards that can be used.
+    Return the devices of the machine that can evaluate models: first
+    the processor, then the graphics cards.
     """
     return find_devices()
 
@@ -43,8 +44,7 @@ def read_preferences(server: ServerDep) -> Preferences:
 async def update_preferences(
         server: ServerDep, changes: PreferenceValues) -> Preferences:
     """
-    Set preferences, and keep the others: each value replaces that of
-    its name, and null removes it. The clients are told (the event
-    'preferences').
+    Change some preferences, and keep the others. null removes a
+    preference. All clients get the event `preferences`.
     """
     return await server.preferences.update(changes)

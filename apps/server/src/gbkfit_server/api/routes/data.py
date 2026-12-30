@@ -24,7 +24,8 @@ router = APIRouter()
 @router.get('/folders/{path:path}')
 def list_folder(server: ServerDep, path: str) -> Folder:
     """
-    Return a folder ('.': the workspace), to choose a file in it.
+    Return the content of a folder, from which a user can choose a file.
+    The path of the workspace itself is `.`.
     """
     return data.read_folder(server.workspace, path)
 
@@ -34,8 +35,9 @@ def read_data_header(
         server: ServerDep, file: str, array: int | str | None = None
 ) -> Header:
     """
-    Return the header of an array of a file of data: of an HDU, by its
-    index or its name (EXTNAME), or else of the first with an array.
+    Return the header of an array in a file of data. `array` is the
+    index or the name (`EXTNAME`) of an HDU. The default is the first
+    HDU that has an array.
     """
     return data.read_header(server.workspace, file, array)
 
@@ -44,8 +46,10 @@ def read_data_header(
 def import_data_file(
         server: ServerDep, request: ImportRequest) -> DataFileName:
     """
-    Copy a file of data of the workspace into a project. The same file
-    is not copied again: it is the one that the project has.
+    Copy a file of data into a project, and return the path of the copy.
+    If the project already has the same file, that file is returned,
+    without a new copy. If a different file has the name, the copy gets
+    a number, e.g. `cube-2.fits`.
     """
     return DataFileName(file=data.import_data(
         server.workspace, request.project, request.file))
@@ -56,9 +60,9 @@ def import_data_file(
     response_class=Response)
 def delete_data_file(server: ServerDep, file: str) -> None:
     """
-    Delete a file of data of a project (of its folder data), unless the
-    project names it (a piece, a setup or a run) or a preparation uses
-    it.
+    Delete a file from the folder `data` of a project. The file is not
+    deleted if a piece or a run of the project names it, or if a
+    preparation uses it.
     """
     with server.jobs.idle(file):
         data.delete_data(server.workspace, file)
@@ -73,8 +77,9 @@ async def upload_data_file(
         server: ServerDep, request: Request, name: str, project: str
 ) -> DataFileName:
     """
-    Keep a file of data, sent as the body, in a project, by its name
-    (see the import of a file).
+    Store the body of the request as a file of data of a project, and
+    return the path of the file. If the name is already taken, the
+    server does the same as for `POST /data-files`.
     """
     return DataFileName(file=await data.receive_data(
         server.workspace, project, name, request.stream()))

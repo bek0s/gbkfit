@@ -1,4 +1,4 @@
-"""The routes of the workspace: its projects."""
+"""The routes of the projects of the workspace."""
 
 from fastapi import APIRouter, Response, status
 
@@ -31,8 +31,8 @@ router = APIRouter()
 @router.get('/projects')
 def list_projects(server: ServerDep) -> tuple[ProjectSummary, ...]:
     """
-    Return the projects of the workspace, by their paths. A link to one
-    elsewhere is one too.
+    Return the projects of the workspace, sorted by path. A link in the
+    workspace to a project elsewhere counts as a project.
     """
     return project_folders.list_projects(server.workspace)
 
@@ -42,7 +42,7 @@ def list_projects(server: ServerDep) -> tuple[ProjectSummary, ...]:
     responses={status.HTTP_201_CREATED: TAGGED})
 def create_project(
         server: ServerDep, new: ProjectPath, response: Response) -> Project:
-    """Create a project, with the folders of its pieces."""
+    """Create a project, with an empty folder for each kind of piece."""
     project_folders.create_project(server.workspace, new.path)
     return tagged(server.overviews.read(new.path), response)
 
@@ -52,8 +52,8 @@ def create_project(
 def read_project(
         server: ServerDep, project: str, response: Response) -> Project:
     """
-    Return the index of a project: its pieces, and how they name each
-    other.
+    Return the index of a project: its pieces, and which pieces name
+    which.
     """
     return tagged(server.overviews.read(project), response)
 
@@ -64,8 +64,8 @@ def rename_project(
         server: ServerDep, project: str, to: ProjectPath, response: Response
 ) -> Project:
     """
-    Move a project to another folder of the workspace; not while a run
-    or a preparation of it waits or is running.
+    Move a project to another folder of the workspace. A project cannot
+    be moved while one of its runs or preparations waits or runs.
     """
     with server.jobs.idle(project):
         renamed = project_folders.rename_project(
@@ -78,9 +78,10 @@ def rename_project(
     response_class=Response)
 def delete_project(server: ServerDep, project: str) -> None:
     """
-    Delete a project and all its files (its data and runs too), or the
-    link to one elsewhere, which stays there; not while a run or a
-    preparation of it waits or is running.
+    Delete a project with all its files, also the data and the runs. If
+    the project is a link to a folder elsewhere, only the link is
+    deleted. A project cannot be deleted while one of its runs or
+    preparations waits or runs.
     """
     with server.jobs.idle(project):
         project_folders.delete_project(server.workspace, project)
@@ -89,9 +90,10 @@ def delete_project(server: ServerDep, project: str) -> None:
 @router.post('/migrations', status_code=status.HTTP_201_CREATED)
 def migrate_project(server: ServerDep, request: MigrationRequest) -> Migration:
     """
-    Bring a project made with an older GBKFIT to the current format, in
-    place, beside a copy of it as it was. Not while a run or a
-    preparation of it waits or is running.
+    Convert a project of an older version of GBKFIT to the current
+    format. The server first makes a copy of the project beside it. A
+    project cannot be migrated while one of its runs or preparations
+    waits or runs.
     """
     with server.jobs.idle(request.project):
         return project_folders.migrate_project(
@@ -113,7 +115,7 @@ def write_notes(
         server: ServerDep, project: str, notes: NotesText, if_match: IfMatch,
         response: Response
 ) -> Notes:
-    """Write the notes of a project."""
+    """Replace the notes of a project."""
     return tagged(
         project_folders.write_notes(
             server.workspace, project, notes.text, if_match), response)

@@ -1,6 +1,6 @@
 """
-The contract of the API (openapi.json), from which clients are written:
-its operations have the names of the functions of their routes.
+The contract of the API (openapi.json), from which clients can be
+generated. Each operation has the name of the function of its route.
 """
 
 from collections.abc import Iterator
@@ -18,22 +18,34 @@ __all__ = [
 ]
 
 
-# How the token is given (see security): in one of two ways
+# The two ways to send the token (see security)
 _SCHEMES = dict(
     header=dict(type='http', scheme='bearer'),
     query={'type': 'apiKey', 'in': 'query', 'name': 'token'})
 _SECURITY = [{name: []} for name in _SCHEMES]
 
-# The schema of the bytes of a file, sent or answered
+# The schema of a body that is the bytes of a file
 BINARY: dict[str, Any] = dict(type='string', format='binary')
 
 
 def contract_of(app: FastAPI, root: str) -> dict[str, Any]:
     """
-    Return the schema of the API of an app, whose paths are under the
-    path of the API, its root: in their order, whatever that of the
-    routes, and with the answers as they are given; and with what it
-    says of all of them.
+    Return the contract of the API of an app.
+
+    The contract is the schema that FastAPI makes, with these changes:
+
+    - The paths are sorted, and relative to the root of the API.
+    - The responses are corrected (see _correct).
+    - The shapes of answers allow fields that the contract does not
+      list.
+    - The introduction is added (see introduction).
+
+    Parameters
+    ----------
+    app : FastAPI
+        The app.
+    root : str
+        The path of the API in the app.
     """
     contract = FastAPI.openapi(app)
     paths = {
@@ -44,7 +56,7 @@ def contract_of(app: FastAPI, root: str) -> dict[str, Any]:
             _correct(operation['responses'])
     schemas = contract['components']['schemas']
     for name in _answered(paths, schemas):
-        # It can have more fields one day
+        # A later version of the server can add fields to an answer
         if schemas[name].get('additionalProperties') is False:
             del schemas[name]['additionalProperties']
     return contract | dict(
@@ -56,7 +68,10 @@ def contract_of(app: FastAPI, root: str) -> dict[str, Any]:
 
 def _answered(
         paths: dict[str, Any], schemas: dict[str, Any]) -> set[str]:
-    """Return the names of the schemas that no request has."""
+    """
+    Return the names of the schemas that are only in answers, not in any
+    request.
+    """
     sent = set()
     found = [
         name for operations in paths.values()
@@ -72,7 +87,7 @@ def _answered(
 
 
 def _names_in(value: Any) -> Iterator[str]:
-    """Yield the names of the schemas in a part of a contract."""
+    """Yield the name of each schema that a part of a contract uses."""
     if isinstance(value, dict):
         for key, each in value.items():
             if key == '$ref':
@@ -86,10 +101,15 @@ def _names_in(value: Any) -> Iterator[str]:
 
 def _correct(answers: dict[str, Any]) -> None:
     """
-    Correct what the framework says of the answers of an operation: that
-    one of arrays is a text, beside its header; the schema of each event
-    of a stream, which OpenAPI 3.1 has no place for; and that an error
-    is of the type of the answer of the route.
+    Correct the responses of an operation, in place, where FastAPI
+    describes them wrongly.
+
+    - FastAPI says that the header of a response of arrays is a string,
+      beside its schema. The string is removed.
+    - FastAPI gives the events of a stream a schema of their own, which
+      OpenAPI 3.1 does not know. The stream becomes a string.
+    - FastAPI gives an error the media type of the successful response.
+      The error gets the media type of RFC 9457.
     """
     for answer in answers.values():
         for content in answer.get('content', {}).values():

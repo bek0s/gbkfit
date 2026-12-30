@@ -1,4 +1,4 @@
-"""The answers of arrays (see gbkfit_server.arrays) of the routes."""
+"""Responses that carry arrays (see gbkfit_server.arrays)."""
 
 from typing import Any
 
@@ -14,14 +14,17 @@ __all__ = [
 
 
 class ArraysResponse(Response):
-    """An answer of arrays, of their bytes."""
+    """A response whose body is a header and arrays, as bytes."""
     media_type = 'application/vnd.gbkfit.arrays'
 
 
 def arrays_of(
         header: type[Arrays | DoubleArrays]
 ) -> dict[int | str, dict[str, Any]]:
-    """Return what a route declares of its answer: its header."""
+    """
+    Return the entry `responses` of a route that answers with arrays.
+    The contract then names the shape of the header.
+    """
     return {200: dict(
         model=header,
-        description="The header, and then its arrays (see Arrays, above)")}
+        description="The header, then the arrays (see Arrays, above)")}

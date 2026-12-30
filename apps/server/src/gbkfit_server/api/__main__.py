@@ -1,4 +1,4 @@
-"""Print the schema of the API (its contract, openapi.json)."""
+"""Print the contract of the API (openapi.json)."""
 
 import json
 

@@ -1,4 +1,4 @@
-"""The routes of the pieces and the setups of projects."""
+"""The routes of the pieces of projects. A setup is a piece too."""
 
 import contextlib
 
@@ -30,7 +30,7 @@ __all__ = [
 
 
 class _Folder(Convertor[str]):
-    """The part of a path that is a folder of pieces."""
+    """The part of a path that names a folder of pieces."""
     regex = '|'.join(PIECE_FOLDERS)
 
     def convert(self, value: str) -> str:
@@ -49,10 +49,7 @@ router = APIRouter()
 def list_pieces(
         server: ServerDep, project: str, folder: PieceFolder
 ) -> tuple[Piece | UnreadablePiece, ...]:
-    """
-    Return the pieces (or the setups) of a folder of a project, by their
-    names.
-    """
+    """Return the pieces in a folder of a project, sorted by name."""
     return piece_store.read_pieces(server.workspace, project, folder)
 
 
@@ -61,8 +58,8 @@ def list_pieces(
     responses={status.HTTP_201_CREATED: TAGGED})
 def create_piece(server: ServerDep, new: NewPiece, response: Response) -> Piece:
     """
-    Create a piece (or a setup) of a project: of its content, of the
-    template of its folder, or a copy of another.
+    Create a piece in a project: from the given options, from the
+    template of its folder, or as a copy of another piece.
     """
     return tagged(piece_store.create_piece(server.workspace, new), response)
 
@@ -74,7 +71,7 @@ def read_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         response: Response
 ) -> Piece:
-    """Return a piece (or a setup) of a project."""
+    """Return a piece of a project."""
     return tagged(
         piece_store.read_piece(server.workspace, project, folder, name),
         response)
@@ -88,8 +85,10 @@ def write_piece(
         piece: PieceContent, if_match: IfMatch, response: Response
 ) -> Piece:
     """
-    Write what a piece (or a setup) has: its options that change (its
-    comments stay), and the values of a galaxy or a lens, all or none.
+    Change a piece of a project. Only the options that differ are
+    written, so that the comments in the file stay. The options and the
+    values of a galaxy or a lens are written together: if one fails,
+    neither changes.
     """
     return tagged(
         piece_store.write_piece(
@@ -105,9 +104,9 @@ def rename_piece(
         to: PieceName, if_match: IfMatch, response: Response
 ) -> Piece:
     """
-    Rename a piece (or a setup), and what names it with it; a galaxy or
-    a lens with its values, and a setup with its runs. Not while a run
-    of a setup waits or is running.
+    Rename a piece, and change the name in every piece that names it.
+    The values of a galaxy or a lens and the runs of a setup are renamed
+    too. A setup cannot be renamed while one of its runs waits or runs.
     """
     with _idle(server, project, folder, name):
         piece = piece_store.rename_piece(
@@ -123,9 +122,9 @@ def delete_piece(
         if_match: IfMatch, with_runs: bool = False
 ) -> None:
     """
-    Delete a piece (or a setup): what names it still does, and its files
-    of data stay, as do the runs of a setup, unless they are to go with
-    it. Not while a run of a setup waits or is running.
+    Delete a piece. The pieces that name it are not changed. Its files
+    of data stay. The runs of a setup stay too, unless `with_runs` is
+    true. A setup cannot be deleted while one of its runs waits or runs.
     """
     with _idle(server, project, folder, name):
         piece_store.delete_piece(
@@ -135,8 +134,8 @@ def delete_piece(
 @router.post('/piece-text')
 def format_piece(piece: PieceContent) -> PieceText:
     """
-    Return the text of a piece of its options (e.g. of a dataset, to
-    copy it), as a project writes it.
+    Return the options of a piece as the text that a project has in its
+    file, e.g. to copy a dataset to the clipboard.
     """
     return piece_store.piece_text(piece.content)
 
@@ -145,8 +144,8 @@ def _idle(
         server: Server, project: str, folder: str, name: str
 ) -> contextlib.AbstractContextManager[None]:
     """
-    Return the block in which nothing is at work in a piece, e.g. no run
-    of a setup (see Jobs.idle).
+    Return a context in which no job uses a piece, e.g. no run of a
+    setup (see Jobs.idle).
     """
     return server.jobs.idle(
         piece_store.piece_path(server.workspace, project, folder, name))

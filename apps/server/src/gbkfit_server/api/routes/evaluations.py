@@ -1,6 +1,7 @@
 """
-The routes of evaluations, and of views of these and of data. They are
-cancelled if the client goes away, unless another waits for the same.
+The routes of evaluations, and of views of evaluations and of data. The
+work of a request is cancelled if its client closes the connection,
+unless another request waits for the same work.
 """
 
 import asyncio
@@ -29,7 +30,7 @@ router = APIRouter()
 
 
 class FitsResponse(Response):
-    """An answer of a FITS file."""
+    """A response whose body is a FITS file."""
     media_type = 'application/fits'
 
 
@@ -40,10 +41,10 @@ async def evaluate(
         server: ServerDep, body: EvaluationRequest, gone: GoneDep
 ) -> Response:
     """
-    Evaluate a galaxy, a setup or a run through an observation, and
-    return what is known of it, with views of it and of its data. A
-    model evaluated is kept for a while: the next views of it are cut
-    at once.
+    Evaluate a galaxy, a setup or a run through an observation. The
+    answer describes the evaluation, and has the views of the model and
+    the data that the request asks for. The server keeps the evaluated
+    model for a while, so that more views of it come quickly.
     """
     answer, arrays = await server.evaluations.evaluation(body, gone)
     return ArraysResponse(
@@ -56,9 +57,10 @@ async def evaluate(
 async def evaluate_as_fits(
         server: ServerDep, body: FitsRequest, gone: GoneDep) -> Response:
     """
-    Return an array of an evaluation as a FITS file, with its world
-    coordinates, its unit, its beam (`BMAJ`, `BMIN`, `BPA`: also a
-    Gaussian PSF) and what it is of.
+    Return one array of an evaluation as a FITS file. The header has the
+    world coordinates, the unit, and the beam (`BMAJ`, `BMIN` and
+    `BPA`). A Gaussian PSF counts as a beam. The header also tells what
+    the array is.
     """
     return FitsResponse(await server.evaluations.fits(body, gone))
 
@@ -69,8 +71,8 @@ async def cut_views(
         server: ServerDep, body: ViewsRequest, gone: GoneDep) -> Response:
     """
     Return views of a model, of a file of data or of a dataset, in the
-    order asked for. One that cannot be made says why, and the others
-    are made.
+    order of the request. If one view cannot be made, its answer has the
+    reason, and the other views are still made.
     """
     answer, arrays = await server.evaluations.views(body, gone)
     return ArraysResponse(

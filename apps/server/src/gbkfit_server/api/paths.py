@@ -1,6 +1,7 @@
 """
-The names in the paths of the routes that can have slashes, each of a
-form of its own: so /runs/{run_id}/stop is not a run called 'stop'.
+The parts of the paths of routes that can contain slashes. Each part has
+a pattern of its own, so that /runs/{run_id}/stop is not read as a run
+with the name 'stop'.
 """
 
 from starlette.convertors import StringConvertor, register_url_convertor
@@ -12,7 +13,10 @@ __all__ = [
 
 
 class _RunConvertor(StringConvertor):
-    """A run: its folder in the workspace, which ends in its number."""
+    """
+    The id of a run: the path of the folder of the run in the workspace,
+    which ends with the number of the run.
+    """
     regex = r'(?:.+/)?runs/.+/[0-9]+'
 
 

@@ -1,4 +1,4 @@
-"""The routes of recipes, of setups and of runs."""
+"""The routes of the recipes of setups and of runs."""
 
 import tempfile
 import urllib.parse
@@ -27,9 +27,10 @@ router = APIRouter()
 def compare_recipes(
         server: ServerDep, request: RecipeChangesRequest) -> RecipeChanges:
     """
-    Return what changed from a recipe to another: each that of a setup,
-    with the pieces that it names in place, or that of a run. Whatever
-    does not change what is fitted is left out (e.g. its driver).
+    Return what changed between two recipes. The recipe of a setup has
+    the options of the pieces that the setup names. A run has a recipe
+    too. Changes that do not affect the fit are left out, e.g. a change
+    of the driver.
     """
     return changes.compare_recipes(server.workspace, server.runs, request)
 
@@ -37,8 +38,8 @@ def compare_recipes(
 @router.get('/exports/{setup:path}')
 def describe_export(server: ServerDep, setup: str, project: str) -> Export:
     """
-    Return what the recipe of a setup, as it is saved, is exported with
-    (see /export-files).
+    Return what the export of a saved setup contains (see
+    `/export-files/{setup}`).
     """
     return export_recipe(server.workspace, project, setup).info()
 
@@ -50,12 +51,13 @@ def export_setup(
         server: ServerDep, setup: str, project: str, with_data: bool = True
 ) -> StreamingResponse:
     """
-    Return the recipe of a setup, as it is saved, as a zip that runs on
-    another computer: its configuration and, if so asked, the files that
-    it names. It is made on the disk: the files can be large.
+    Return a saved setup as a zip file that runs on another computer. It
+    has the configuration and, unless `with_data` is false, the files
+    that the configuration names.
     """
     recipe = export_recipe(server.workspace, project, setup)
-    # Closed once it is sent
+    # The files can be large, so the zip is made on the disk. _blocks
+    # closes the file once it is sent.
     stream = tempfile.TemporaryFile()  # noqa: SIM115
     recipe.write_zip(stream, with_data)
     size = stream.tell()
@@ -68,7 +70,7 @@ def export_setup(
 
 
 def _blocks(stream: IO[bytes]) -> Iterator[bytes]:
-    """Yield the bytes of a stream in blocks of 1 MiB, and close it."""
+    """Yield the bytes of a stream in blocks of 1 MiB, then close it."""
     with stream:
         while block := stream.read(1 << 20):
             yield block

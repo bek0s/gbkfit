@@ -1,6 +1,6 @@
 """
-The responses to the errors of the requests: each a problem of RFC 9457,
-of a type that programs can tell and with a message for people.
+The responses to requests that fail. Each response is a problem of RFC
+9457: it has a type for programs and a message for people.
 """
 
 from collections.abc import Mapping
@@ -35,83 +35,89 @@ __all__ = [
 
 PROBLEM_JSON = 'application/problem+json'
 
-# The header that a change needs, where the framework says it is missing
+# The place that FastAPI gives in its error if the header If-Match is
+# missing
 IF_MATCH = ('header', 'if-match')
 
-# The status of each type of errors, and when it is answered
+# The HTTP status of each type of error, and when the server answers
+# with the error. The contract lists them (see introduction).
 ERROR_TYPES: dict[ErrorType, tuple[HTTPStatus, str]] = {
     'invalid': (
         HTTPStatus.UNPROCESSABLE_ENTITY,
-        "It has a mistake, or a file that it is about has."),
+        "The request has a mistake, or a file that it names has one."),
     'unauthorized': (
-        HTTPStatus.UNAUTHORIZED, "It has no valid token."),
+        HTTPStatus.UNAUTHORIZED, "The request has no valid token."),
     'not-found': (
-        HTTPStatus.NOT_FOUND, "What it is about is not there."),
+        HTTPStatus.NOT_FOUND,
+        "The project, piece, run or file of the request does not exist."),
     'method-not-allowed': (
         HTTPStatus.METHOD_NOT_ALLOWED,
-        "Its path has no such method; `Allow` names those that it has."),
+        "The path does not support the method. The header `Allow` lists "
+        "the methods that it supports."),
     'exists': (
-        HTTPStatus.CONFLICT, "The name that it gives is taken."),
+        HTTPStatus.CONFLICT, "The new name is already taken."),
     'in-use': (
         HTTPStatus.CONFLICT,
-        "What it is about waits or runs, or something names it."),
+        "A run or a preparation is working on it, or a piece names it."),
     'wrong-state': (
         HTTPStatus.CONFLICT,
-        "What it is about is in no state for it, e.g. to go on with a run "
-        "that is complete."),
+        "The state does not allow the request, e.g. to resume a run that "
+        "is complete."),
     'other-format': (
         HTTPStatus.CONFLICT,
-        "Its project is of an older GBKFIT, and is migrated first "
-        "(`POST /migrations`), or of a newer one."),
+        "An older or a newer GBKFIT made the project. Migrate an older "
+        "project first (`POST /migrations`)."),
     'changed': (
         HTTPStatus.PRECONDITION_FAILED,
-        "What it changes is of another revision by now."),
+        "The piece or the notes changed since the client read them."),
     'revision-needed': (
         HTTPStatus.PRECONDITION_REQUIRED,
-        "It is a change, and does not say of which revision."),
+        "The request makes a change, but has no header `If-Match`."),
     'cancelled': (
-        HTTPStatus.CONFLICT, "It was stopped before it was done."),
+        HTTPStatus.CONFLICT, "The work was stopped before it was done."),
     'unavailable': (
         HTTPStatus.SERVICE_UNAVAILABLE,
-        "The machine cannot do it now, e.g. its disk is full."),
+        "The machine cannot do the work now, e.g. its disk is full."),
     'failed': (
         HTTPStatus.INTERNAL_SERVER_ERROR,
-        "The server failed at it; its log says more.")}
+        "The server failed. Its log has the details.")}
 
-# The types of the errors that the framework tells by their status
+# The types of the errors that FastAPI raises itself, by HTTP status
 _FRAMEWORK_TYPES: dict[int, ErrorType] = {
     HTTPStatus.NOT_FOUND: 'not-found',
     HTTPStatus.METHOD_NOT_ALLOWED: 'method-not-allowed'}
 
 
 class ErrorInfo(Model):
-    """Why a request was not done."""
+    """Why a request failed."""
     type: ErrorType
     title: str
-    """The type, in words."""
+    """The type of the error, in words."""
     status: int
-    """That of HTTP."""
+    """The HTTP status of the response."""
     detail: str
-    """What happened, for people."""
+    """What went wrong, for people."""
     problems: tuple[Problem, ...] = ()
     """
-    What is wrong with the options, each with its path in them: in what
-    was sent, or in the piece or the setup that the request is about.
+    The mistakes in the options, each with the path of the option. The
+    options are those in the request, or those of the piece or the setup
+    that the request names.
     """
 
 
-# What the routes declare of their errors
+# The entry `responses` that every route has for its errors
 ERRORS: dict[int | str, dict[str, Any]] = {
-    'default': dict(model=ErrorInfo, description="Why it was not done")}
+    'default': dict(model=ErrorInfo, description="The request failed")}
 
 
 def answer_errors(app: FastAPI) -> None:
     """
-    Make an app answer the errors of its requests as problems
-    (see ErrorInfo): those of the services, those of the framework (a
-    request of the wrong form, or of no route), and any other (e.g. a
-    mistake of the code), which the web server then logs with its
-    traceback.
+    Make an app answer each request that fails with an ErrorInfo.
+
+    The error can come from a package of the server, or from FastAPI
+    (e.g. a request of the wrong form, or a path without a route). It
+    can also be any other exception, e.g. of a bug. The web server then
+    writes the traceback in its log.
     """
     for error in (
             ServiceError, RequestValidationError, HTTPException, Exception):
@@ -132,8 +138,8 @@ def _respond(request: Request, error: Exception) -> JSONResponse:
 
 def _methods_of(request: Request) -> list[str]:
     """
-    Return the methods that the path of a request has: the framework
-    names those of the first of its routes alone.
+    Return the methods that the path of a request supports. FastAPI
+    names only the methods of the first route that has the path.
     """
     return [
         method for method in HTTPMethod
@@ -142,15 +148,15 @@ def _methods_of(request: Request) -> list[str]:
 
 
 def _info_of(error: Exception) -> ErrorInfo:
-    """Return what the response to an error says."""
+    """Return the ErrorInfo of an error."""
     match error:
         case Invalid():
             return _info(error.type, str(error), problems=error.problems)
         case ServiceError():
             return _info(error.type, str(error))
         case RequestValidationError():
-            # Each with its place in the request, after its part of it
-            # (e.g. 'body')
+            # The place of an error starts with a part of the request,
+            # e.g. 'body', which the path of the problem leaves out
             problems = tuple(
                 Problem(
                     severity='error', path=_path_of(each, error.body),
@@ -177,10 +183,12 @@ def _info_of(error: Exception) -> ErrorInfo:
 
 def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
     """
-    Return the path of an error of the framework in the part of the
-    request that it is of: without the kinds of the shapes that were
-    tried there, which the framework names among its keys, and without
-    the place in the text of a body that is not JSON.
+    Return the path of an error of FastAPI, within the part of the
+    request that has the error.
+
+    FastAPI puts more keys in the place of an error than those of the
+    request: the names of the shapes that it tried, and, for a body that
+    is not JSON, the position in the text. The path leaves these out.
     """
     part, *keys = error['loc']
     if part != 'body':
@@ -199,7 +207,7 @@ def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
 def _info(
         type_: ErrorType, detail: str, problems: tuple[Problem, ...] = ()
 ) -> ErrorInfo:
-    """Return an error of a type."""
+    """Return the ErrorInfo of a type of error."""
     return ErrorInfo(
         type=type_, title=type_.replace('-', ' ').capitalize(),
         status=ERROR_TYPES[type_][0], detail=detail, problems=problems)
