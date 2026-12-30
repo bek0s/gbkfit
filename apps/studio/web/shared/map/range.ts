@@ -3,7 +3,8 @@ import { quantile } from '@/shared/lib/series';
 
 // How the colours span the values: from the low to the high ones, or
 // diverging about their median, about 0, or about a value, e.g. the
-// systemic velocity of a galaxy
+// systemic velocity of a galaxy, unless they are all far from it, as
+// those of a model at starts far from the data
 export type Colours = 'sequential' | 'median' | 'zero' | number;
 
 // From the 1st to the 99th percentile of the values; for diverging colours,
@@ -13,7 +14,11 @@ export function robustRange(values: Float32Array, colours: Colours): [number, nu
   if (sorted.length === 0) return [0, 1];
   const [low, high] = [quantile(sorted, 0.01), quantile(sorted, 0.99)];
   if (colours === 'sequential') return [low, high];
-  const middle = colours === 'median' ? quantile(sorted, 0.5) : colours === 'zero' ? 0 : colours;
+  const isFar =
+    typeof colours === 'number' &&
+    (colours <= low - (high - low) || colours >= high + (high - low));
+  const middle =
+    colours === 'zero' ? 0 : colours === 'median' || isFar ? quantile(sorted, 0.5) : colours;
   const half = Math.max(middle - low, high - middle) || 1;
   return [middle - half, middle + half];
 }

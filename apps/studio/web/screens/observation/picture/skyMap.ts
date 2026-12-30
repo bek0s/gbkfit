@@ -33,21 +33,3 @@ export const lightRange = (values: Float32Array | undefined): Range | null =>
 // That of two maps on one scale
 export const rangeOfBoth = (a: Range | null, b: Range | null): Range | null =>
   a && b && [Math.min(a[0], b[0]), Math.max(a[1], b[1])];
-
-// The light of a model has no edge: that of an exponential disk, e.g., reaches
-// beyond its last ring. Where it is below this fraction of the brightest pixel, no
-// velocity nor dispersion is shown.
-export const FAINT = 0.01;
-
-// The values of a map where the light is above a fraction of the brightest, NaN
-// elsewhere; all of them while the light is not known
-export function whereBright(
-  values: Float32Array,
-  light: Float32Array | undefined,
-  fraction: number,
-): Float32Array {
-  if (!light) return values;
-  let peak = 0;
-  for (const v of light) if (Number.isFinite(v) && v > peak) peak = v;
-  return values.map((v, i) => (Number.isFinite(light[i]) && light[i] > fraction * peak ? v : NaN));
-}

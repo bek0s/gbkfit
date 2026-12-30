@@ -11,7 +11,7 @@
 // see the galaxy (e.g. a band of an image that none of its components emits
 // in): then why shows over it, or, without a picture, in its place.
 import { useState } from 'react';
-import { momentOfItem } from '@/entities/dataset/moments';
+import { coloursOfItem, titleOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { GalaxyToDraw } from '@/entities/galaxy/queries';
@@ -136,13 +136,8 @@ function Shown({ model }: { model: Evaluated }) {
   }
   const maps: MapItem[] = items.map((item) => ({
     key: item.name,
-    title: itemTitle(item.name),
-    colours:
-      item.name === 'moment1'
-        ? (placement?.systemic_velocity ?? 'median')
-        : /^(moment[3-9]|h[34])$/.test(item.name)
-          ? 'zero'
-          : 'sequential',
+    title: titleOfItem(item.name, 'Brightness'),
+    colours: coloursOfItem(item.name, placement?.systemic_velocity),
     layers: [layerOf(item)],
   }));
   return (
@@ -154,11 +149,4 @@ function Shown({ model }: { model: Evaluated }) {
       frame={frame}
     />
   );
-}
-
-// (what an item of an observation is, to people)
-function itemTitle(item: string): string {
-  if (item === 'brightness') return 'Brightness';
-  const moment = momentOfItem(item);
-  return moment?.title ?? (/^moment\d$/.test(item) ? `Moment ${item.slice(6)}` : item);
 }

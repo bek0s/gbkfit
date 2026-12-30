@@ -4,7 +4,7 @@
 import {
   FIRST_MOMENTS,
   lineShown,
-  momentOfItem,
+  titleOfItem,
   MOMENTS_SNR,
   unitOfMoment,
 } from '@/entities/dataset/moments';
@@ -245,7 +245,6 @@ export function useMomentMaps(
       key,
       title,
       unit: unitOfMoment(key, cube.unit || null),
-      isVelocity: key === 'moment1',
       item,
       maps: {
         data: drawn(data),
@@ -262,10 +261,6 @@ export function useMomentMaps(
   });
   return { kinds: partsWhereLit(models, kinds), lines, line, failed: error?.message };
 }
-
-// The title of an item that is a map
-const titleOf = (item: string) =>
-  item === 'brightness' ? 'Light' : (momentOfItem(item)?.title ?? item);
 
 const MAPS: ArrayKind[] = ['data', 'error', 'model', 'residual', 'wresidual'];
 
@@ -294,9 +289,8 @@ export function useItemMaps(
     );
     return {
       key: item.name,
-      title: titleOf(item.name),
+      title: titleOfItem(item.name, 'Light'),
       unit: unitText(item.unit),
-      isVelocity: item.name === 'moment1',
       item,
       maps: {
         data: planes[0]?.data,

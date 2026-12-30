@@ -1,6 +1,7 @@
 // The maps of a kind, e.g. the velocities: the data, the models and their
 // residuals, side by side. The wheel rolls the page: the field is that of the
 // tools.
+import { coloursOfItem } from '@/entities/dataset/moments';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { CutEnds } from '@/shared/map/Handles';
 import { MapFigure } from '@/shared/map/MapFigure';
@@ -47,7 +48,7 @@ export function MapBlock({
   cut?: Line;
   onCut?: (cut: Line) => void;
 }) {
-  const { item, maps, isVelocity, unit } = kind;
+  const { item, maps, unit } = kind;
   const [nx, ny] = pixelsOf(item);
   const title = kind.title.toLowerCase();
   const colours = useBoardColours(`map/${kind.key}`);
@@ -64,7 +65,7 @@ export function MapBlock({
         compared={maps}
         what={title}
         range={rangeOf(kind, models)}
-        diverging={isVelocity}
+        diverging={coloursOfItem(kind.key) !== 'sequential'}
         unit={unit}
         colours={colours}
         residuals={{

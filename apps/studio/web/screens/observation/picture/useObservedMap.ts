@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { lineShown, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
 import { pixelsOf } from '@/entities/evaluation/items';
+import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import { useView, type Evaluated } from '@/entities/evaluation/queries';
 import {
   finerFrame,
@@ -12,7 +13,7 @@ import type { EvaluatedItem, MomentName } from '@/shared/api/contract';
 import { skyFrameOf } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import type { Quantity } from './quantities';
-import { FAINT, whereBright, type SkyMap } from './skyMap';
+import type { SkyMap } from './skyMap';
 import { itemOf, useValues, type Spectra } from './useObservedSpectra';
 
 const MOMENT_OF: Record<Quantity, MomentName> = {
@@ -21,7 +22,7 @@ const MOMENT_OF: Record<Quantity, MomentName> = {
   dispersion: 'moment2',
 };
 
-// As FAINT, of regions, which are of any size and so of any light: what is below it
+// The same of regions, which are of any size and so of any light: what is below it
 // is the rounding of a galaxy that is not in them
 const ROUNDING = 1e-5;
 
@@ -103,7 +104,7 @@ export function useObservedMap({
     const isWhole = isLight || (hasNoise && !item);
     const shown = isWhole
       ? values
-      : whereBright(values, brightness, isOfRegions ? ROUNDING : FAINT);
+      : whereBright(values, brightness, isOfRegions ? ROUNDING : LEAST_LIGHT.observed);
     const about = {
       colours:
         quantity === 'velocity'

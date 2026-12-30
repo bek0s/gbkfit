@@ -77,6 +77,20 @@ export function momentOfItem(item: string): Moment | undefined {
   return FIRST_MOMENTS.find(({ key }) => key === item);
 }
 
+// What an item of an observation of maps is, to people, by what its place calls a
+// brightness
+export function titleOfItem(item: string, brightness: string): string {
+  if (item === 'brightness') return brightness;
+  return momentOfItem(item)?.title ?? item.replace(/^moment(\d)$/, 'Moment $1');
+}
+
+// How its colours run: those of velocities about the systemic one of its model, if known
+export function coloursOfItem(item: string, systemic: number | null = null): Colours {
+  if (item === 'moment1' && systemic !== null) return systemic;
+  const isShape = /^moment[3-9]$/.test(item);
+  return MOMENTS.find(({ key }) => key === item)?.colours ?? (isShape ? 'zero' : 'sequential');
+}
+
 // The unit of a map of a moment, by that of the values of the cube
 export function unitOfMoment(key: MomentName, unit: string | null): string {
   if (key === 'moment0') return unit ? `${unitText(unit)} km/s` : 'km/s';

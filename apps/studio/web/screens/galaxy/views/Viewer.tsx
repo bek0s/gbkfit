@@ -6,6 +6,7 @@
 // of all the views (see light).
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo } from 'react';
+import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import {
   mapOf,
   useGalaxyMaps,
@@ -34,10 +35,6 @@ import { ViewMap } from './ViewMap';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';
-
-// The faintest light whose velocity and dispersion show, of the peak of
-// the light (an exponential disk has light everywhere)
-const FAINTEST = 0.005;
 
 // The arrows of the motions in the plane: about this many across the
 // window, each at most as long as the space between them
@@ -212,8 +209,7 @@ const QUANTITY_OF: Record<Shown, GalaxyQuantity> = {
 };
 
 // The map of a quantity of a galaxy (of all its components or of one), its
-// velocity and dispersion where there is light (above FAINTEST of its
-// peak), its light on a scale
+// velocity and dispersion where there is light, its light on a scale
 function shownOf(
   galaxy: GalaxyPicture,
   quantity: Shown,
@@ -234,8 +230,7 @@ function shownOf(
   // that have it, as the server weighs them)
   const light =
     quantity === 'light' ? undefined : lightOf(galaxy, component, QUANTITY_OF[quantity]);
-  const faintest = light ? FAINTEST * (extentOf(light)?.[1] ?? 0) : 0;
-  const values = light ? raw.map((v, i) => (light[i] > faintest ? v : NaN)) : raw;
+  const values = whereBright(raw, light, LEAST_LIGHT.alone);
   const range = extentOf(values);
   if (range === null) return { shown: values, range: [0, 1], values, bar: [0, 1], any: false };
   if (quantity === 'velocity') {
@@ -267,7 +262,7 @@ function Arrows({ galaxy, component }: { galaxy: GalaxyPicture; component: strin
     if (!vx || !vy || !light) return [];
     const n = galaxy.size;
     const every = Math.max(2, (x1 - x0 + 1) / ARROWS_ACROSS);
-    const faintest = FAINTEST * 4 * (extentOf(light)?.[1] ?? 0);
+    const faintest = 4 * LEAST_LIGHT.alone * (extentOf(light)?.[1] ?? 0);
     let fastest = 0;
     for (let i = 0; i < n * n; i++) {
       const speed = Math.hypot(vx[i], vy[i]);

@@ -35,7 +35,7 @@ export function AlongCut({
   const [hover, setHover] = useState<number | null>(null);
   const kind =
     kinds.find(({ key }) => key === chosen) ??
-    kinds.find(({ isVelocity }) => isVelocity) ??
+    kinds.find(({ key }) => key === 'moment1') ??
     kinds[0];
   const [nx, ny] = pixelsOf(kind.item);
   const points = alongCut([nx, ny], cut);

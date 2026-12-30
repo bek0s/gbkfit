@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
+import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import { mapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { frameAbout } from '@/shared/lib/sky';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import type { Quantity } from './quantities';
-import { FAINT, whereBright, type SkyMap } from './skyMap';
+import type { SkyMap } from './skyMap';
 import type { DrawnGalaxy, Offset } from './useGalaxyShown';
 import type { Sampled } from './useSampled';
 
@@ -60,7 +61,9 @@ export function useGalaxyMap({
     if (!values) return undefined;
     const isLight = quantity === 'intensity';
     return {
-      values: isLight ? values : whereBright(values, mapOf(data, 'surface_brightness'), FAINT),
+      values: isLight
+        ? values
+        : whereBright(values, mapOf(data, 'surface_brightness'), LEAST_LIGHT.observed),
       nx: data.size,
       ny: data.size,
       frame: frameAbout([x, y], data.pixel_scale, [data.size, data.size]),
