@@ -1,13 +1,9 @@
-// The type of the Studio, the one place where it is set: the fonts (the
-// faces loaded, and their families: sans, and mono for the text of files),
-// and the roles of its text (its type scale), each a weight, a size, a
-// line height and a family. Every text of the page has a role, as the CSS
-// variable --text-<role> (a value of the property font; e.g. font:
-// var(--text-label)), and Mantine's sizes are those of the
-// roles (see theme.ts). Two weights, 400 and 600 (some texts make their
-// role bold, e.g. a name in a list); all text in sentence case. To change
-// a font: its face here (the files of @fontsource), and its family; to
-// change how a kind of text looks: its role.
+// The fonts of the Studio and the roles of its texts. A role sets the weight, the size, the line
+// height and the family of a text. A style sheet uses a role by its CSS variable, e.g. font:
+// var(--text-label). The sizes of Mantine are taken from the roles too (see theme.ts).
+//
+// There are two weights, 400 and 600. To change a font, change its imports and its family here. To
+// change how a kind of text looks, change its role.
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import '@fontsource/ibm-plex-sans/400.css';
@@ -21,33 +17,31 @@ export const FONTS = {
 type Role = { weight: 400 | 600; size: number; line: number; family: keyof typeof FONTS };
 
 export const TYPE = {
-  // the title of a page (e.g. Home's, of a project)
+  // The title of a page, e.g. of the home page of a project
   title: { weight: 600, size: 20, line: 1.25, family: 'sans' },
-  // the title of a dialog or of an empty stage
+  // The title of a dialog, or of a picture with nothing in it
   subtitle: { weight: 600, size: 16, line: 1.25, family: 'sans' },
-  // the name of what the screen shows, in the bar
+  // The name of the shown piece, in the bar at the top
   name: { weight: 600, size: 15, line: 1.25, family: 'sans' },
-  // the title of a section, of a picture, of a setting
+  // The title of a section, a picture or a setting
   heading: { weight: 600, size: 13, line: 1.3, family: 'sans' },
-  // text to read, the rows of lists and menus, tabs
+  // Text to read, the rows of lists and menus, and tabs
   body: { weight: 400, size: 13, line: 1.45, family: 'sans' },
-  // the text of controls (buttons, fields, choices) and their labels
+  // The text of controls such as buttons and fields, and their labels
   label: { weight: 400, size: 13, line: 1.4, family: 'sans' },
-  // what is said of a thing beside it, the name over a group, the head of
-  // a column
+  // A remark beside something, the name over a group, and the head of a column
   caption: { weight: 400, size: 12, line: 1.35, family: 'sans' },
-  // values: numbers, names of files and keys
+  // Values such as numbers and the names of files
   data: { weight: 400, size: 13, line: 1.4, family: 'sans' },
-  // values beside others: units, counts, readouts
+  // Values beside other values, such as units, counts and readouts
   'data-small': { weight: 400, size: 12, line: 1.35, family: 'sans' },
-  // the numbers of the axes of a picture
+  // The numbers along the axes of a picture
   tick: { weight: 400, size: 11, line: 1.25, family: 'sans' },
-  // the text of a file (a recipe, a log, a header)
+  // The text of a file, e.g. a log or a header
   code: { weight: 400, size: 12, line: 1.55, family: 'mono' },
 } satisfies Record<string, Role>;
 
-// The CSS variables of the type: the families (--sans, --mono), and the
-// roles (--text-<role>)
+// The CSS variables of the families (--sans, --mono) and of the roles (--text-<role>)
 export function typeVariables(): Record<string, string> {
   return {
     ...Object.fromEntries(Object.entries(FONTS).map(([name, family]) => [`--${name}`, family])),

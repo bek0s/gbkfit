@@ -1,14 +1,14 @@
-/* The styles of the page, in layers: a rule of a later layer wins over those
-   of the ones before it, whatever their selectors. base is the elements
-   without any style of a part, vendor the libraries, parts what screens
-   share, screens what is of one screen. Their order is in index.html. */
+/* The styles of the page, in layers. A rule in a later layer wins over the rules in earlier layers,
+   whatever the selectors are. The layers are, in this order: base for plain elements, vendor for
+   the libraries, parts for what several screens share, and screens for the styles of one screen.
+   The order is set in index.html. */
 
 @import '@mantine/core/styles/baseline.css' layer(base);
 @import '@mantine/core/styles/default-css-variables.css' layer(base);
 @import './base.css' layer(base);
 
-/* Of Mantine, only the parts that the page uses, and those they are made of,
-   in its own order */
+/* Only the components of Mantine that the page uses, and the components that these are made of, in
+   the order of Mantine */
 @import '@mantine/core/styles/global.css' layer(vendor);
 @import '@mantine/core/styles/ScrollArea.css' layer(vendor);
 @import '@mantine/core/styles/UnstyledButton.css' layer(vendor);

@@ -1,41 +1,40 @@
-// The ramps of the maps: sequential, from low to high, or diverging about
-// the middle. The sequential one is that of the theme, or another colour
-// map, and can be inverted, as the user chose it; the diverging one is
-// always that of the theme, as its middle means a value, e.g. 0.
+// The colours of the maps. A sequential ramp goes from low to high values. It is the colour map of
+// the theme or another one that the user has chosen, and can be inverted. A diverging ramp always
+// comes from the theme, because its middle stands for a value, e.g. 0.
 import { useMemo } from 'react';
 import { preference, setPreference, usePreference } from '@/shared/api/preferences';
 import { colourMaps, STEPS, type Scheme } from './palette';
 import { useTokens } from './tokens';
 
-// A colour as its red, green and blue, 0 to 255
+// Red, green and blue, from 0 to 255
 export type Rgb = [number, number, number];
 
 export interface Ramp {
-  // Its colours at even steps, from low to high
+  // The colours at even steps, from low to high
   stops: Rgb[];
-  // The same at LEVELS steps, each as the four bytes of a pixel of a canvas
+  // The colours at LEVELS even steps, each as the four bytes of a pixel of a canvas
   table: Uint32Array;
 }
 
-// More steps than a screen can tell apart
+// More steps than the eye can tell apart
 const LEVELS = 1024;
 
-// A colour of the palette, #rrggbb
+// The numbers of a colour written as #rrggbb
 export function rgb(hex: string): Rgb {
   const channel = (i: number) => parseInt(hex.slice(i, i + 2), 16);
   return [channel(1), channel(3), channel(5)];
 }
 
-// A colour as the four bytes of a pixel of a canvas: red, green, blue, alpha
+// A colour as the four bytes of a pixel of a canvas
 export const packed = ([r, g, b]: Rgb): number => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 
 export const cssColour = (colour: Rgb): string => `rgb(${colour.join(', ')})`;
 
-// Colours at even steps as a CSS gradient, to the right
+// A CSS gradient from left to right, from colours at even steps
 export const gradientOf = (colours: Rgb[]): string =>
   `linear-gradient(to right, ${colours.map(cssColour).join(', ')})`;
 
-// The colour at a fraction of a ramp, 0 to 1
+// The colour at a place in a ramp, given as a fraction from 0 to 1
 export function colourAt(stops: Rgb[], fraction: number): Rgb {
   const t = Math.min(1, Math.max(0, fraction)) * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(t));
@@ -43,21 +42,20 @@ export function colourAt(stops: Rgb[], fraction: number): Rgb {
   return [mixed(0), mixed(1), mixed(2)];
 }
 
-// The colours of a ramp at even steps, each as the bytes of a pixel
+// The colours of a ramp at even steps, as the bytes of pixels
 export function tableOf(stops: Rgb[], levels: number): Uint32Array {
   return Uint32Array.from({ length: levels }, (_, k) => packed(colourAt(stops, k / (levels - 1))));
 }
 
 const rampOf = (stops: Rgb[]): Ramp => ({ stops, table: tableOf(stops, LEVELS) });
 
-// The colour maps of the sequential ramp: that of the theme, and those of
-// the palette
+// The colour maps that the user can choose from
 export const COLOUR_MAPS: { name: string; label: string }[] = [
   { name: 'studio', label: 'Of the theme' },
   ...Object.entries(colourMaps).map(([name, { title }]) => ({ name, label: title })),
 ];
 
-// The colour map of all the maps of the Studio, a preference of the user
+// The colour map of all the maps in the Studio, which is a preference of the user
 export type ColourChoice = { map: string; inverted: boolean };
 
 const UNCHOSEN: ColourChoice = { map: 'studio', inverted: false };
@@ -79,15 +77,15 @@ export function setColourMap(change: Partial<ColourChoice>): void {
 const themeStops = (tokens: Scheme, ramp: 'seq' | 'div'): Rgb[] =>
   Array.from({ length: STEPS }, (_, i) => rgb(tokens[`${ramp}${i}` as keyof Scheme]));
 
-// The colours of a colour map as chosen: those of the theme for a map that
-// is no longer known
+// The colours of the chosen colour map. The colour map of the theme takes the place of a map that
+// no longer exists.
 export function stopsOf({ map, inverted }: ColourChoice, tokens: Scheme): Rgb[] {
   const stops = map in colourMaps ? colourMaps[map].colours.map(rgb) : themeStops(tokens, 'seq');
   return inverted ? stops.reverse() : stops;
 }
 
-// The ramp in use. It is another one as the theme, the scheme or the colour
-// map changes, so what holds it is drawn again.
+// The ramp in use. It changes with the theme, the scheme and the colour map, so a component that
+// uses it is then drawn again.
 export function useRamp(diverging = false): Ramp {
   const tokens = useTokens();
   const chosen = useColourMap();

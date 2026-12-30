@@ -1,12 +1,12 @@
-/* The components of Mantine, as every part shows them */
+/* The components of Mantine, as they look everywhere in the Studio */
 
-/* The ring of the focus is in the accent as a mark: that of Mantine, in its
-   filled colour, is bright by day in some themes */
+/* The focus ring has the accent colour for marks. The ring of Mantine has the accent colour for
+   fills, which is too bright by day in some themes. */
 .mantine-focus-auto:focus-visible,
 .mantine-focus-always:focus {
   outline-color: var(--accent);
 }
-/* The fields are sunk into the panels */
+/* The fields look sunk into the panels */
 :root[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant='default'] {
   --input-bg: var(--field);
   --input-bd: var(--line2);

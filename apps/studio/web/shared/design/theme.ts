@@ -1,17 +1,10 @@
-// The look of the components of Mantine (see shared/ui), made that of
-// the page in the theme chosen (palette.ts): its type (fonts.ts, also the
-// CSS variables of the page: the fonts, --sans, --mono, and the roles of
-// text, --text-<role>; Mantine's sizes those of the roles, its compact
-// controls, xs, of the text of controls), and its colours in
-// the scheme in use: the tokens of the page as CSS variables, its accent
-// as their primary colour, its error as their red, its greys as those
-// Mantine draws its dark scheme (dark) and its light one (gray) with (no
-// grey of another palette shows), and the colours of its components those
-// tokens. The theme chosen, and the colour scheme, are preferences of the
-// user (see api/preferences.ts); the theme marks the root of the page
-// (data-theme), and Mantine marks it with the scheme in use
-// (data-mantine-color-scheme), which what draws with the tokens follows
-// (see tokens.ts).
+// The theme of Mantine, made from the colours and the fonts of the Studio (see palette.ts and
+// fonts.ts). Mantine gets the accent as its primary colour, the error colour as its red, and the
+// greys of the theme as its greys. Its text sizes are those of the roles.
+//
+// The theme and the colour scheme are preferences of the user. The root element of the page names
+// both, in data-theme and in data-mantine-color-scheme. Code that draws with the colours follows
+// these two attributes (see tokens.ts).
 import {
   Checkbox,
   createTheme,
@@ -55,7 +48,7 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
     colors: {
       accent: tuple(shades.accent),
       err: tuple(shades.err),
-      // (from the text of the dark scheme to its background)
+      // From the text of the dark scheme to its background
       dark: tuple([
         dark.fg,
         dark.fg2,
@@ -75,10 +68,9 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
     black: dark['on-accent'],
     defaultRadius: 'sm',
     cursorType: 'pointer',
-    // The mark of a box that is ticked: on-accent of the scheme in use,
-    // where Mantine works its own out once, from the accent by day. And a
-    // slider in the accent as a mark: Mantine's is its fill, which is bright
-    // by day in some themes.
+    // The tick of a checkbox uses the token for text on the accent, because Mantine computes its
+    // own colour only once, for the light scheme. A slider uses the accent colour for marks,
+    // because the accent colour for fills is too bright by day in some themes.
     components: {
       Checkbox: Checkbox.extend({
         vars: () => ({ root: { '--checkbox-icon-color': 'var(--on-accent)' } }),
@@ -88,7 +80,7 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
   });
 }
 
-// (the colours of the components are the tokens of the page)
+// The colours of the components of Mantine are the tokens of the page
 const components = {
   '--mantine-color-body': 'var(--raise)',
   '--mantine-color-text': 'var(--fg)',
@@ -102,18 +94,16 @@ const components = {
   '--mantine-color-accent-text': 'var(--accent-text)',
   '--mantine-color-accent-outline': 'var(--accent-text)',
   '--mantine-color-error': 'var(--err)',
-  // (a filled control as hovered: further from its text, see hovered in
-  // palette.ts, rather than Mantine's, a shade towards that of the other
-  // scheme, which can be nearer its text)
+  // The accent fill under the pointer. The shade that Mantine would choose can be too close to the
+  // colour of the text on it.
   '--mantine-color-accent-filled-hover': 'var(--accent-hover)',
   '--mantine-color-err-filled-hover': 'var(--err-hover)',
   '--mantine-color-success': 'var(--ok)',
-  // (the ground of a filled button that cannot be used: Mantine's own is,
-  // by night, that of the dialogs, on which the button has no shape)
+  // The background of a disabled button. By night the colour of Mantine is that of the dialogs, on
+  // which the button could not be seen.
   '--mantine-color-disabled': 'var(--line)',
-  // (the light variant of the accent, e.g. the row chosen in a list, or a
-  // callout: the selection, see through over what is under it, rather than
-  // Mantine's own, a darkened accent the same over any surface)
+  // The background of the selected row of a list and of a callout. It is transparent, so the
+  // surface under it can be seen. The colour of Mantine is a dark accent that hides the surface.
   '--mantine-color-accent-light': 'var(--sel)',
   '--mantine-color-accent-light-hover': 'var(--sel-hover)',
   '--mantine-color-accent-light-color': 'var(--accent-text)',
@@ -127,7 +117,7 @@ export function resolver({ dark, light }: Theme): CSSVariablesResolver {
   });
 }
 
-// The theme chosen (the first if none, or one no longer known)
+// The chosen theme. The first theme is used if none is chosen or the chosen one no longer exists.
 const isText = (value: unknown): value is string => typeof value === 'string';
 const themeOf = (id: string) => THEMES.find((theme) => theme.id === id) ?? THEMES[0];
 const chosenTheme = () => themeOf(preference('theme', isText, THEMES[0].id));
@@ -140,13 +130,13 @@ export function useTheme(): Theme {
   return themeOf(usePreference('theme', isText, THEMES[0].id));
 }
 
-// (the root marked with the theme, as it changes)
+// Keep the name of the theme on the root element
 const markRoot = () => document.documentElement.setAttribute(THEME_MARK, chosenTheme().id);
 markRoot();
 followPreferences(markRoot);
 
-// The colour scheme chosen (that of the system, 'auto', if none), for
-// Mantine, which sets it and follows it as it changes in another page
+// The chosen colour scheme, in the form that Mantine needs to set and follow it. The default is
+// 'auto', the scheme of the system. The scheme can also change in another page.
 const SCHEMES: readonly MantineColorScheme[] = ['auto', 'light', 'dark'];
 const isScheme = (value: unknown): value is MantineColorScheme =>
   SCHEMES.includes(value as MantineColorScheme);
@@ -155,7 +145,7 @@ let unfollowScheme = () => {};
 
 export const schemeManager: MantineColorSchemeManager = {
   get: (fallback) => preference('scheme', isScheme, fallback),
-  // (not again as it is told the scheme of another page)
+  // A scheme that came from another page is already saved
   set: (scheme) => scheme !== chosenScheme() && setPreference('scheme', scheme),
   subscribe: (onUpdate) => {
     let last = chosenScheme();

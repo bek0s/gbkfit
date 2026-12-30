@@ -1,6 +1,5 @@
-/* The elements of the page as they are without any style of a part. Every
-   colour is a token, a CSS variable of the theme and scheme in use, and
-   every text has a role, --text-<role> (see theme.ts and fonts.ts). */
+/* The plain elements of the page. Every colour is a token, i.e. a CSS variable of the theme and the
+   scheme in use. Every text has a role, --text-<role> (see theme.ts and fonts.ts). */
 :root {
   color-scheme: dark;
 }
@@ -8,7 +7,7 @@
   color-scheme: light;
 }
 
-/* The ink of the marks over a picture, and their halo (see shared/map/ink.ts) */
+/* The colours of the marks over a picture and of their halo (see shared/map/ink.ts) */
 :root {
   --ink: var(--fg);
   --ink-halo: var(--bg);
@@ -27,7 +26,7 @@ body,
   height: 100%;
   margin: 0;
 }
-/* What the page needs: a narrower window scrolls sideways. */
+/* The page needs this width. A narrower window scrolls sideways. */
 #root {
   min-width: 900px;
 }
@@ -36,8 +35,8 @@ body {
   color: var(--fg);
   font: var(--text-body);
 }
-/* Where the keyboard is: the same ring on everything, within its edge, where
-   nothing cuts it off. A part that needs it further out says its own offset. */
+/* The ring that shows where the keyboard focus is. The ring lies inside the edge of the element,
+   where nothing can cut it off. A part that needs the ring outside sets its own offset. */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
