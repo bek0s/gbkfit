@@ -1,5 +1,6 @@
 // The radii at which a component is defined on its midplane: its rings, its shells, or the nodes of
 // a spheroid
+import { useEffect, useEffectEvent, useState } from 'react';
 import { memberOf, requiredOf } from '@/entities/library/schema';
 import { inSentence } from '@/shared/lib/format';
 import { roundNear } from '@/shared/lib/numbers';
@@ -65,6 +66,7 @@ export function Rings({
           unit={unit}
           value={value}
           radii={radii ?? []}
+          areCurrent={draft.isDescribed}
           onChange={(next) => set(nodes, next)}
           onRemove={isRequired ? undefined : () => set(nodes, undefined)}
         />
@@ -98,6 +100,7 @@ function Radii({
   unit,
   value,
   radii,
+  areCurrent,
   onChange,
   onRemove,
 }: {
@@ -105,18 +108,26 @@ function Radii({
   value: unknown;
   // The radii that the value gives; empty if the value is not valid
   radii: number[];
+  // Whether the radii are those of the value, and not of an earlier one
+  areCurrent: boolean;
   onChange: (value: unknown) => void;
   onRemove?: () => void;
 }) {
   const form = formOf(value);
   const max = radii.at(-1) ?? 16;
   const options = isObject(value) ? value : {};
-  const toForm = (next: Form) => {
+  // A new form is made from the radii. If the value has just changed, it waits for the new radii.
+  const [chosen, setChosen] = useState<Form | null>(null);
+  const toForm = useEffectEvent((next: Form) => {
+    setChosen(null);
     const count = Math.max(radii.length, 2);
     if (next === 'sep') onChange({ max, sep: roundNear(max / (count - 1)) });
     else if (next === 'len') onChange({ max, len: count });
     else onChange(radii);
-  };
+  });
+  useEffect(() => {
+    if (chosen !== null && areCurrent) toForm(chosen);
+  }, [chosen, areCurrent]);
   const number = (key: string, label: string, valid: (value: number) => boolean) => (
     <NumberInput
       value={options[key]}
@@ -134,9 +145,9 @@ function Radii({
           <>
             <Select
               label={`How the ${unit} are given`}
-              value={form ?? value}
+              value={chosen ?? form ?? value}
               options={FORMS}
-              onChange={toForm}
+              onChange={setChosen}
             />
             {onRemove && <RemoveButton label={`Remove the ${unit}`} onClick={onRemove} />}
           </>

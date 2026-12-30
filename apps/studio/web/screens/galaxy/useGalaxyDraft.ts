@@ -99,6 +99,8 @@ export function useGalaxyDraft(project: string, name: string) {
     // Whether the first description of the galaxy is still to come
     isReading: description.isPending,
     problems: isCurrent ? problems : NO_PROBLEMS,
+    // Whether the description below is that of the current options, and not of earlier ones
+    isDescribed: isCurrent && settled === options,
     // The length of an arcsec at the galaxy, in kpc. Null if the galaxy has no distance, or if its
     // distance has a parameter.
     kpcPerArcsec: description.data?.kpc_per_arcsec ?? null,
