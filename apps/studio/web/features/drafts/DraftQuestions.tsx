@@ -1,5 +1,5 @@
-// The dialogs of what is asked as a screen with edits is left (see
-// location/pageLocation), and as they are saved (see questions.ts).
+// The dialogs that ask the user what to do with unsaved edits: when a screen with edits is left
+// (see location/pageLocation), and when a save needs a decision (see questions.ts).
 import { leaving } from '@/entities/location/pageLocation';
 import { useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';

@@ -1,4 +1,4 @@
-// The saving of the notes of a project.
+// Saves the notes of a project.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { reopen } from '@/entities/location/pageLocation';
 import { notesKey, useWriteNotes } from '@/entities/project/queries';
@@ -7,16 +7,17 @@ import type { Notes } from '@/shared/api/contract';
 import { askToOverwrite } from './questions';
 import { useBase } from './useBase';
 
-// The saving of the notes as edited (saved: as they are saved; undefined: not
-// read). If they are not as they were when the edits started, the user is
-// asked first, as of a piece (see useSavePiece).
+// saved: The notes in the project; undefined until they are read.
+//
+// If the notes changed elsewhere since the edits started, the user is asked first, as for a piece
+// (see useSavePiece).
 export function useSaveNotes(project: string, saved: Notes | undefined, isEdited: boolean) {
   const client = useQueryClient();
   const { mutateAsync: write } = useWriteNotes(project);
   const baseRef = useBase(saved, isEdited);
   return useMutation({
     mutationFn: async (text: string) => {
-      // (they are read before they are edited)
+      // The notes are always read before they are edited, so ANY is never used here.
       const basedOn = baseRef.current ?? ANY;
       const written = await write({ text, basedOn }).catch(async (error: unknown) => {
         if (!(error instanceof ApiError) || error.info.type !== 'changed') throw error;

@@ -1,4 +1,4 @@
-// A piece of the project whose options are all that its screen edits.
+// The draft of a piece whose screen edits only its options, e.g. an observation or a PSF.
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import type { Defs } from '@/entities/library/schema';
 import type { ScreenFolder } from '@/entities/project/pieceKinds';
@@ -9,16 +9,16 @@ import { useSaving, type Saving } from './useSaving';
 
 export interface EditedPiece extends Saving {
   path: string;
-  // The options as edited (as saved until edited; undefined: not read)
+  // The options as edited; undefined until the piece is read
   options: Options | undefined;
   error: Error | null;
-  // Change them: to others, or to a change of those shown
+  // Replace the options, or change the options that are shown
   set: (options: Options) => void;
   edit: (change: (options: Options) => Options) => void;
-  // Fill in what follows from them: saved with them, but not an edit (none
-  // to undo, nor to save)
+  // Add to the options what follows from them. This is saved with the options, but it is not an
+  // edit: it cannot be undone, and does not need a save.
   fill: (change: (options: Options) => Options) => void;
-  // The schema of the library, and the pieces of the project by folder
+  // The schema of the library, and the names of the pieces of the project by folder
   defs: Defs | undefined;
   pieces: Record<string, string[]>;
 }

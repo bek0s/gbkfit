@@ -1,7 +1,6 @@
-// What is asked as a piece that several others use is saved (e.g. a galaxy
-// of several fits): to change it in all of them, or to save it as a new
-// one, which leaves them as they are. They are listed, with what becomes
-// of the runs of the fits.
+// Asks how to save a piece that several others use, e.g. a galaxy of several fits: change it for
+// all of them, or save a new piece and leave the others as they are. The dialog lists the pieces
+// that use it, and what the save means for the runs of the fits.
 import { kindOfFolder, pieceCountsText } from '@/entities/project/pieceKinds';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, isGoing } from '@/entities/run/states';
@@ -54,9 +53,9 @@ export function SharedPieceDialog({
   );
 }
 
-// Whether a fit has results, in words ('' until known), and if the save
-// locks its runs, that it cannot run again (see useSharedChanges: its runs
-// share their data and their model)
+// Return a function that says in words whether a fit has results, and whether the save stops it
+// from running again. The text is empty until the runs are read. All runs of a fit must have the
+// same data and model (see useSharedChanges).
 function useFitStates(project: string, locksRuns: boolean): (fit: string) => string {
   const all = useRuns(project);
   return (name) => {

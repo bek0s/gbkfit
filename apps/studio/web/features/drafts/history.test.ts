@@ -15,8 +15,8 @@ import {
 
 const SAVED = 'saved';
 
-// Edits one after another, each of a gesture of its own unless it is given
-// (gesture, ms)
+// A history of edits. Each edit is a gesture of its own, unless its gesture and its time (ms) are
+// given.
 const edited = (...edits: [value: string, gesture?: number, at?: number][]) =>
   edits.reduce<History<string>>(
     (history, [value, gesture, at = 0], i) =>
@@ -24,7 +24,7 @@ const edited = (...edits: [value: string, gesture?: number, at?: number][]) =>
     NO_HISTORY,
   );
 
-// What is shown at each undo, to the first
+// The values shown after each undo, back to the first value
 function allUndone(history: History<string>): (string | null)[] {
   const shown = [];
   for (let at = history; at.past.length > 0;) {
@@ -40,7 +40,7 @@ test('edits are undone one by one, and done again', () => {
   const back = undone(undone(history, SAVED), SAVED);
   expect(redone(back, SAVED).shown).toBe('a');
   expect(redone(redone(back, SAVED), SAVED)).toMatchObject({ shown: 'b', future: [] });
-  // (nothing before the first, nor after the last)
+  // Undo at the start and redo at the end change nothing.
   expect(undone(back, SAVED)).toBe(back);
   expect(redone(history, SAVED)).toBe(history);
 });
@@ -85,7 +85,7 @@ test('two hundred steps are kept', () => {
 test('what is filled in is no step, and no edit of a value as saved', () => {
   const filled = withFill(NO_HISTORY as History<string>, SAVED, (value) => `${value}+`);
   expect(filled).toMatchObject({ past: [], shown: 'saved+', filled: 'saved+' });
-  // (nor as it is filled in again)
+  // A second fill is not an edit either.
   const again = withFill(filled, SAVED, (value) => `${value}+`);
   expect(again).toMatchObject({ past: [], shown: 'saved++', filled: 'saved++' });
   expect(withFill(again, SAVED, (value) => value)).toBe(again);
@@ -118,7 +118,7 @@ test('a value saved is as saved, with what the save added, and its steps are sti
   const back = undone(history, 'b+');
   expect(back).toMatchObject({ shown: 'a', future: ['b+'] });
   expect(isAsSaved(back)).toBe(false);
-  // (an edit after the save is a step, also of the same gesture)
+  // An edit after the save is a new step, even in the same gesture.
   const next = withEdit(withSaved(edited(['a', 1, 0]), 'a', 'a'), 'a', 'b', { gesture: 1, at: 10 });
   expect(next.past).toEqual([SAVED, 'a']);
 });
@@ -135,7 +135,7 @@ test('what is shown as saved follows what is saved, and edits stay', () => {
   const filled = withFill(NO_HISTORY as History<string>, SAVED, (value) => `${value}+`);
   expect(followed(filled, 'other', isSame)).toMatchObject({ shown: null, filled: null });
   expect(followed(edited(['a']), 'other', isSame).shown).toBe('a');
-  // (but the same, read again: e.g. what was just saved)
+  // The value read again after a save is the same value: the history stays.
   expect(followed(filled, SAVED, isSame)).toBe(filled);
 });
 

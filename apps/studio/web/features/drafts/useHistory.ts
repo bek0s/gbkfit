@@ -1,4 +1,4 @@
-// The history of a value that a screen edits (see history.ts).
+// The undo history of a value, as React state (see history.ts).
 import { useMemo, useRef, useState } from 'react';
 import { gestureNow } from '@/shared/lib/gesture';
 import {
@@ -15,27 +15,30 @@ import {
 } from './history';
 
 export interface EditState<T> {
-  // The value as edited, else as saved (undefined: not read)
+  // The value as edited; undefined until the value is read
   value: T | undefined;
-  // Whether it is what is saved, and that with what follows from it filled in
-  // (null: nothing is)
+  // Whether the value shown is the saved value; and the saved value with the additions of `fill`,
+  // or null without additions
   isAsSaved: boolean;
   filled: T | null;
   edit: (change: (value: T) => T) => void;
-  // Fill in what follows from the value shown: no edit
+  // Add to the value what follows from it. This is not an edit.
   fill: (change: (value: T) => T) => void;
   undo: () => void;
   redo: () => void;
-  // Back to what is saved
+  // Return to the saved value
   revert: () => void;
-  // As a value is saved (written: with what the save added to it)
+  // Record a save.
+  //
+  // value: The value that the user saved.
+  // written: The value in the file, with what the save added.
   settle: (value: T, written: T) => void;
   canUndo: boolean;
   canRedo: boolean;
 }
 
-// (isSame: whether two values are the same as saved; edited: what it was edited to before,
-// null: it was not)
+// isSame: Return whether two values have the same content in a file.
+// edited: Unsaved edits that the screen opens with, or null.
 export function useHistory<T>(
   saved: T | undefined,
   isSame: (a: T, b: T) => boolean,

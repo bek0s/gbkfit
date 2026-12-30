@@ -1,5 +1,4 @@
-// How the edits of a draft are saved, or let go, as the head of its screen
-// does (see ScreenHead).
+// The save, undo and revert actions of a draft, for the head of its screen (see ScreenHead).
 import { useRef } from 'react';
 import { isSame } from '@/shared/lib/same';
 import type { PieceDraft } from './useDraft';
@@ -7,13 +6,13 @@ import { useSavePiece } from './useSavePiece';
 
 export interface Saving {
   dirty: boolean;
-  // Of what is as its file has it, how many values its file lacks: a save
-  // writes the defaults that the page shows of them
+  // The number of values that the file of an unedited piece lacks. The page shows defaults for
+  // them, and a save writes the defaults.
   lacking: number;
   saving: boolean;
   saveError: Error | null;
-  // Write what is shown (nothing, if the files have it so; fails as
-  // saveError says)
+  // Save the value shown. Nothing is written if the file already has this value. A failure is in
+  // `saveError`.
   save: () => Promise<void>;
   revert: () => void;
   undo: () => void;
@@ -22,8 +21,8 @@ export interface Saving {
   canRedo: boolean;
 }
 
-// What a save adds to a value that lacks something (e.g. the defaults of its
-// parameters), and how much it lacks
+// What a save adds to an incomplete value, e.g. the defaults of its parameters; and how many values
+// are missing
 export interface Completion<T> {
   complete: (value: T) => T;
   lackingOf: (value: T) => number;

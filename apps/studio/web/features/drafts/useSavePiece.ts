@@ -1,4 +1,4 @@
-// The saving of the edits of a screen in the project.
+// Saves the edits of a screen in the project.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leaveThen, openNew, reopen } from '@/entities/location/pageLocation';
 import { pieceKey, useCreatePiece, useUpdatePiece } from '@/entities/piece/queries';
@@ -18,17 +18,21 @@ import { useBase } from './useBase';
 interface Save {
   has: PieceContent;
   to: SharedAnswer;
-  // What is edited by then, null if it is what is saved
+  // Return the edits made since the save started; null if there are none
   later: () => unknown;
 }
 
-// The saving of the edits of a piece (saved: as it is saved; undefined: not
-// read). If it is not as it was when the edits started (edited), the user is
-// asked first: to write over it, or to open the screen again as it is now; it
-// is not saved unless written over. If several others use it, the user is
-// asked where the edits go first (see SharedPieceDialog): saved as a new
-// piece, under a free name to be typed, its screen opens in the place of this
-// one, with what was edited since (later: that, null if nothing was).
+// Save the edits of a piece.
+//
+// saved: The piece in the project; undefined until it is read.
+// edited: Whether the user edited it.
+//
+// If the piece changed elsewhere since the edits started, the user chooses to overwrite it, or to
+// open it again without the edits.
+//
+// If several others use the piece, the user first chooses to change it for all of them, or to save
+// a new piece (see SharedPieceDialog). The screen of the new piece then opens, with the edits made
+// during the save.
 export function useSavePiece(
   project: string,
   { folder, name }: PieceId,
@@ -42,8 +46,8 @@ export function useSavePiece(
   const baseRef = useBase(saved, edited);
   const params: Reference[] = hasValues(folder) ? [{ folder: 'params', name }] : [];
 
-  // (also as a program left it that the server does not hear of; one that is
-  // gone is not shown as it was)
+  // Read the piece again, in case a program changed the file and the server did not notice. If the
+  // file is gone, its old content must not be shown.
   const key = pieceKey(project, folder, name);
   const readAgain = () =>
     Promise.all([projectChanged(client, project), client.invalidateQueries({ queryKey: key })]);
@@ -52,22 +56,24 @@ export function useSavePiece(
     return projectChanged(client, project);
   };
 
-  // Where to save the edits (null: nowhere); isChanged: whether they change
-  // the options of the piece, or only its values
+  // Ask where to save the edits; null if the user cancels.
+  //
+  // isChanged: Whether the edits change the options of the piece. If not, they change only the
+  // values of its parameters.
   const ask = async (isChanged = true): Promise<SharedAnswer | null> => {
     const users = usersOf([{ folder, name }, ...params], info?.links ?? []);
     if (!edited || !areSeveral(users)) return 'all';
-    // (the runs of a fit can differ in their fitter, and in their values)
+    // The runs of a fit can have different fitters and different start values.
     return sharedPiece.ask({ folder, name, users, locksRuns: isChanged && folder !== 'fitters' });
   };
 
   const saveHere = async (has: PieceContent) => {
     const write = (basedOn: string) => update.mutateAsync({ folder, name, ...has, basedOn });
-    // (it is read before it is edited)
+    // The piece is always read before it is edited, so ANY is never used here.
     const written = await write(baseRef.current ?? ANY).catch(async (error: unknown) => {
       const why = error instanceof ApiError ? error.info.type : null;
       if (why !== 'changed' && why !== 'not-found') throw error;
-      // (of a project that is gone, that is why)
+      // If the whole project is gone, this fails and says so.
       if (why === 'not-found') await client.fetchQuery({ ...projectQuery(project), staleTime: 0 });
       await askToOverwrite(async () => {
         await (why === 'changed' ? readAgain() : forget());
@@ -91,7 +97,7 @@ export function useSavePiece(
       to === 'new' ? saveAsNew(has, later) : saveHere(has),
   });
 
-  // Save it where it was answered; whether this piece has it now
+  // Save the edits at the place that the user chose. Return whether this piece has them now.
   const write = async (save: Save): Promise<boolean> => {
     await saving.mutateAsync(save);
     return save.to === 'all';

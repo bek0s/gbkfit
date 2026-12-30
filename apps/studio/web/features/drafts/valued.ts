@@ -1,5 +1,4 @@
-// The options of a galaxy or a lens, and the properties of its parameters,
-// edited as one.
+// The options of a galaxy or a lens, and the values of its parameters, edited together.
 import type { Param } from '@/entities/parameter/param';
 import { lackingOf, withDefaults } from '@/entities/parameter/setting';
 import type { Options } from '@/shared/lib/options';
@@ -16,8 +15,8 @@ export const VALUED: DraftForm<Valued> = {
   write: ({ options, properties }) => ({ content: options, values: properties }),
 };
 
-// A value for each parameter is saved, as its box shows it: one whose file
-// lacks some is not as saved, though not edited
+// A save writes a value for each parameter, because the sheet shows one for each. If the file lacks
+// some values, the piece needs a save, although it has no edits.
 export const withDefaultsOf = <T extends Valued>(params: Param[]): Completion<T> => ({
   complete: (value) => ({ ...value, properties: withDefaults(value.properties, params) }),
   lackingOf: ({ properties }) => lackingOf(properties, params),

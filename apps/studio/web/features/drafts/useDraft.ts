@@ -1,6 +1,6 @@
-// A draft of a piece of the project: what a screen edits of it (its options;
-// of a galaxy or a lens, also the values of its parameters), as saved and as
-// edited, with a history.
+// The draft of a piece: the value that a screen edits, as saved and as edited, with its undo
+// history. The value is the options of the piece, and for a galaxy or a lens also the values of its
+// parameters.
 import { useEffect, useMemo, useState } from 'react';
 import { usePiece } from '@/entities/piece/queries';
 import type { PieceId } from '@/entities/project/pieceKinds';
@@ -10,7 +10,7 @@ import { useUnsaved } from '@/shared/lib/unsaved';
 import { forgetHandedOver, handedOver } from './handedOver';
 import { useHistory, type EditState } from './useHistory';
 
-// What is edited of a piece, by what it has
+// How the edited value is read from a piece, and written to it
 export interface DraftForm<T> {
   read: (piece: PieceContent) => T;
   write: (value: T) => PieceContent;
@@ -19,14 +19,14 @@ export interface DraftForm<T> {
 export interface PieceDraft<T> extends EditState<T> {
   project: string;
   id: PieceId;
-  // The piece as saved, and what is edited of it (undefined: not read)
+  // The piece in the project, and its value; undefined until the piece is read
   piece: Piece | undefined;
   saved: T | undefined;
-  // What the piece has, of a value
+  // Return the content of the piece for a value
   write: (value: T) => PieceContent;
-  // Whether it has edits not saved
+  // Whether the draft has unsaved edits
   isEdited: boolean;
-  // Why it could not be read
+  // Why the piece could not be read; null if it was
   error: Error | null;
 }
 

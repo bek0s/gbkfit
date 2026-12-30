@@ -1,29 +1,30 @@
-// The history of a value being edited: the values before the one shown, and
-// those undone. Each is kept whole, never "as saved", so that undo gives back
-// what was shown also once it is saved. Nothing here knows of React (see
-// useHistory).
+// The undo history of a value: the values before the present one, and the values that were undone.
+// Each value is stored whole. The history never stores "the saved value", because a save changes
+// that, and undo must give back exactly what was shown.
+//
+// This module does not use React (see useHistory).
 
 export interface History<T> {
   readonly past: readonly T[];
-  // (null: what is saved)
+  // The value shown; null if it is the saved value
   readonly shown: T | null;
   readonly future: readonly T[];
-  // What is saved, with what follows from it filled in (null: nothing is):
-  // shown, it is no edit
+  // The saved value with the additions of withFill; null without additions. It is not an edit.
   readonly filled: T | null;
-  // The gesture of the last edit, and when (null: what comes next is a step
-  // of its own)
+  // The last edit; null if the next edit must start a new step
   readonly last: EditStep | null;
 }
 
-// An edit: of which gesture (see lib/gesture.ts), and when (ms)
+// The gesture that an edit is part of (see lib/gesture.ts), and the time of the edit (ms)
 export interface EditStep {
   readonly gesture: number;
   readonly at: number;
 }
 
-// The time within which the edits of one gesture are one step (ms: a number
-// as it is typed, a slider as it is dragged), and the steps kept
+// Edits of the same gesture within this time (ms) are one step, e.g. while a number is typed or a
+// slider is dragged.
+//
+// The history keeps this many steps.
 const SAME_STEP = 1200;
 const STEPS = 200;
 
@@ -35,13 +36,13 @@ export const NO_HISTORY: History<never> = {
   last: null,
 };
 
-// That of a value whose screen opens with edits of it (null: with none), all of them one step
+// The history of a screen that opens with unsaved edits, or null. All these edits are one step.
 export function begunWith<T>(saved: T | undefined, edited: T | null): History<T> {
   if (edited === null) return NO_HISTORY;
   return { ...NO_HISTORY, past: saved === undefined ? [] : [saved], shown: edited };
 }
 
-// Whether what is shown is what is saved
+// Whether the value shown is the saved value
 export const isAsSaved = <T>({ shown, filled }: History<T>): boolean =>
   shown === null || shown === filled;
 
@@ -59,9 +60,8 @@ export function withEdit<T>(history: History<T>, saved: T, next: T, step: EditSt
   };
 }
 
-// What follows from the value shown filled in, e.g. as the library says it a
-// moment after an edit: no step of its own, and of the value as saved, no
-// edit
+// Add to the value what follows from it, e.g. what the library says a moment after an edit. This is
+// not a step. If the saved value is shown, it still counts as saved.
 export function withFill<T>(history: History<T>, saved: T, fill: (value: T) => T): History<T> {
   const value = history.shown ?? saved;
   const next = fill(value);
@@ -89,7 +89,7 @@ export function redone<T>(history: History<T>, saved: T): History<T> {
   return { ...history, past: [...past, shown ?? saved], shown: next, future: others, last: null };
 }
 
-// Back to what is saved: a step, undone like any other
+// Return to the saved value. This is a step, so it can be undone.
 export function reverted<T>(history: History<T>): History<T> {
   const { past, shown, filled } = history;
   if (shown === null || isAsSaved(history)) return history;
@@ -102,15 +102,19 @@ export function reverted<T>(history: History<T>): History<T> {
   };
 }
 
-// As a value is saved (written: with what the save added to it): that is
-// shown, as saved, unless the value was edited since
+// Record a save.
+//
+// value: The value that the user saved.
+// written: The value in the file, with what the save added.
+//
+// The written value is shown, unless the user edited the value during the save.
 export function withSaved<T>(history: History<T>, value: T, written: T): History<T> {
   const shown = (history.shown ?? value) === value ? written : history.shown;
   return { ...history, shown, filled: written, last: null };
 }
 
-// As what is saved is another (saved here, or changed elsewhere): what is
-// shown as saved follows it, unless it is the same (isSame)
+// Take a new saved value, from a save here or a change elsewhere. If the saved value was shown, the
+// new one is shown. Nothing changes if the new value is the same as the filled one.
 export function followed<T>(
   history: History<T>,
   saved: T,
