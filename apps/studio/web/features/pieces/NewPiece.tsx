@@ -1,6 +1,6 @@
-// Making things, from anywhere: the New menu of the bar, and what makes a
-// new piece and opens it, its name to be typed in the bar (a dataset is made
-// on a screen of its own, see screens/dataset).
+// The New menu of the bar, and the function that makes a new piece from any screen. The screen of
+// the new piece opens, and the user types its name in the bar. A dataset is made on its own screen
+// (see screens/dataset).
 import { useCallback } from 'react';
 import { comparisonOf } from '@/entities/comparison/comparison';
 import { deviceOf, useLastFitDriver } from '@/entities/library/devices';
@@ -28,8 +28,8 @@ import { Failure } from '@/shared/ui/state/Note';
 import { PIECE_ICONS } from './pieceIcons';
 import styles from './NewPiece.module.css';
 
-// The folders of the new pieces the menu makes: the data, how they are
-// seen, the models, and what puts them together
+// The folders in the New menu, in groups: the data, the observations, the models, and the pieces
+// that combine them
 const MADE: ScreenFolder[][] = [
   ['datasets'],
   ['observations', 'psfs', 'lsfs', 'noise'],
@@ -37,12 +37,12 @@ const MADE: ScreenFolder[][] = [
   ['setups', 'fitters', 'comparisons'],
 ];
 
-// What a new piece of a folder starts with (undefined: the template of its
-// folder, see the library's project templates, made to be edited by hand),
-// from the schema, and where the last fit was chosen to run: a galaxy starts
-// empty, its components and its mass added in its sheet; an observation, as
-// the library starts a cube, its kind changed in its sheet; a comparison
-// compares nothing yet; a fit, nothing yet, its pieces added in its sheet
+// The first options of a new piece, by its folder. Undefined stands for the template of the folder
+// in the library, which is written for editing by hand.
+//
+// A galaxy, a comparison and a fit start empty, and the user adds parts to them in their sheets. An
+// observation starts as that of a cube, and the user can change its kind. A fit starts on the
+// device of the last fit.
 type Start = (defs: Defs | undefined, driver: Options | null) => Options | undefined;
 
 const fromTemplate: Start = () => undefined;
@@ -84,16 +84,19 @@ export function NewMenu() {
   );
 }
 
-// The new piece that a dialog is about (failed: why it could not be made)
+// The new piece that the dialog is about. `failed` says why it could not be made.
 const newPiece = createStore<{ folder: ScreenFolder; failed?: string } | null>(null);
 
-// What makes a new piece of a folder and opens it, its name to be typed: of
-// the options given, or of what its folder starts with (see STARTS), under
-// a name like another (by default its kind) that none of them has;
-// takesEdits: the options have the edits of the screen, which is left
-// without asking. One that cannot be made says so in a dialog.
+// Make a new piece and open its screen, where the user types its name. If the piece cannot be made,
+// a dialog says why.
+//
+// options: The options of the piece; by default those of STARTS.
+// like: A name to start from, by default the kind of the piece. A number is added if the name is
+// taken.
+// takesEdits: Whether the options contain the edits of the present screen. The screen is then left
+// without a question about unsaved edits.
 export function useMake() {
-  // (none while Go to finds a project to open)
+  // No project is open while Go to is used to open one.
   const { project } = usePageLocation();
   const index = useProject(project).data;
   const { mutateAsync: create } = useCreatePiece(project ?? '');
@@ -124,8 +127,7 @@ export function useMake() {
   );
 }
 
-// What starts a new piece of a folder, from anywhere: a dataset on a screen
-// of its own; any other, made at once
+// Start a new piece of a folder. A dataset opens its own screen. Any other piece is made at once.
 export function useStart() {
   const make = useMake();
   const older = useOlder();
@@ -139,8 +141,8 @@ export function useStart() {
   );
 }
 
-// The dialog of a new piece: why it was not made; or in a project made with
-// an older GBKFIT, what updates it first
+// The dialog about a new piece: why it could not be made, or, in a project of an older GBKFIT, the
+// question whether to update the project first
 export function NewPieceDialog({ project }: { project: string }) {
   const asked = useStore(newPiece);
   const older = useOlder();

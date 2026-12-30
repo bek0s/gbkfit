@@ -1,6 +1,6 @@
-// The dialog that exports the recipe of a fit (its file, as saved) as a
-// zip that runs on another computer: how it runs there, the files that it
-// names, with their sizes, and whether they go with it.
+// The dialog that exports the saved recipe of a fit as a zip file, to run it on another computer.
+// It says how to run the recipe there, lists the data files with their sizes, and asks whether to
+// include them.
 import { useState } from 'react';
 import { recipeExportUrl, useRecipeExport } from '@/entities/fit/queries';
 import { sizeText } from '@/shared/lib/format';

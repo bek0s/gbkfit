@@ -1,7 +1,5 @@
-// The pieces of the project that name a piece (e.g. the fits that pair a
-// dataset with an observation, or the observations that have a PSF in
-// their instrument), a section of the sheet of its screen; each opens from
-// it.
+// The section of a sheet that lists the pieces that use this piece, e.g. the fits that use a
+// dataset, or the observations that use a PSF. A click opens the piece.
 import { openPiece } from '@/entities/location/pageLocation';
 import { kindOfFolder, type PieceId } from '@/entities/project/pieceKinds';
 import { useReferences } from '@/entities/project/queries';

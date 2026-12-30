@@ -1,8 +1,7 @@
 @layer screens {
-  /* A click on the name of a piece renames it: it is framed as it is pointed
-     at, and an input is laid over the name typed, out of the flow, so that
-     only the name sizes the box, which keeps its place and size. A little
-     room past the name is for the caret. */
+  /* A click on the name of a piece renames it. The name gets a frame under the pointer. The
+     input lies over the typed name and is out of the flow, so that only the name sizes the box.
+     The box is a little wider than the name to leave room for the caret. */
   .title {
     display: flex;
     align-items: center;

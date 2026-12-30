@@ -24,7 +24,7 @@
     background: var(--line);
   }
 
-  /* As wide as its longest word, so that nothing moves as it saves */
+  /* As wide as the longest text of the button, so that nothing moves during a save */
   .save {
     flex: none;
     width: 74px;

@@ -1,5 +1,5 @@
-// The icons of the sections (of the rail) and of the pieces of each
-// folder (of the menus and lists that mix them).
+// The icons of the sections, for the rail, and of the kinds of pieces, for menus and lists with
+// several kinds.
 import type { ReactNode } from 'react';
 import type { SectionKey } from '@/entities/location/sections';
 import type { ScreenFolder } from '@/entities/project/pieceKinds';

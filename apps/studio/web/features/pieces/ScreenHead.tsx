@@ -1,8 +1,7 @@
-// The head of a screen, in the bar of the Studio (see Bar), the same on
-// every screen: the name of what it shows, with a dot while it has edits
-// not saved; the counts of its errors and warnings; undo and redo; Revert
-// and Save, or the actions of the screen in their place; and its menu. Why
-// something of it failed is said on a line under the bar.
+// The head of a screen, in the bar of the Studio (see Bar). It is the same on every screen: the
+// name of the piece, with a dot while it has unsaved edits; the numbers of errors and warnings;
+// undo and redo; Revert and Save, or the actions of the screen; and the menu. A failure is said in
+// a line under the bar.
 import type { ReactNode } from 'react';
 import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
@@ -23,16 +22,16 @@ export function ScreenHead({
   menu,
   children,
 }: {
-  // The name of what it shows, or its field
+  // The name of the piece, or the field of its name
   title: ReactNode;
-  // Whether it has edits not saved (of a screen that saves in its own way)
+  // Whether there are unsaved edits, for a screen that does not use `saving`
   dirty?: boolean;
-  // How its edits are saved
+  // The state and the actions of the draft
   saving?: Saving;
-  // Why something of it failed, beside its saving
+  // Why an action of the screen failed, apart from the save
   error?: string;
   menu?: ReactNode;
-  // Its other actions
+  // Other actions of the screen
   children?: ReactNode;
 }) {
   const lacking = saving?.lacking ?? 0;
@@ -70,7 +69,7 @@ export function ScreenHead({
   );
 }
 
-// Between two steps of the path
+// The slash between two parts of the path
 export function Slash() {
   return (
     <i className={styles.slash} aria-hidden="true">
@@ -79,7 +78,7 @@ export function Slash() {
   );
 }
 
-// Undo and redo; Revert, and Save
+// Undo, redo, Revert and Save
 function SaveControls({ saving: s }: { saving: Saving }) {
   const older = useOlder();
   return (
@@ -103,7 +102,7 @@ function SaveControls({ saving: s }: { saving: Saving }) {
   );
 }
 
-// Save, also by Ctrl+S, which says so while it does
+// The Save button. Ctrl+S does the same.
 export function SaveButton({
   disabled,
   saving,
@@ -130,8 +129,8 @@ export function SaveButton({
   );
 }
 
-// Undo and redo; also Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y, but in a field
-// of text, whose own undo it is
+// The buttons of undo and redo. Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y do the same, except in a text
+// field, which has an undo of its own.
 export function UndoRedo({
   undo,
   redo,

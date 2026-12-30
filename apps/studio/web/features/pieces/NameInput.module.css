@@ -1,5 +1,5 @@
 @layer screens {
-  /* Over the name in its row, in its place, so that nothing moves */
+  /* The input lies over the name in the row, so that nothing moves */
   .input {
     position: absolute;
     left: -4px;

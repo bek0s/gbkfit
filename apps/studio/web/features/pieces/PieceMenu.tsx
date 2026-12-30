@@ -1,12 +1,11 @@
-// What can be done to a piece of the project, wherever it is shown (the
-// head of its screen, its row in a table): rename it in place (Enter
-// keeps the name typed, as does a click away; Escape lets it go; the
-// pieces that name it follow), duplicate it, export it (the recipe of a
-// fit, see ExportRecipeDialog), or delete it (those that name it are shown
-// first, as they will name nothing; of a fit, it asks whether its runs go
-// too). The head of the screen of a piece has its name, which a click
-// renames, and its menu, of an icon at the end of the actions of the
-// screen.
+// The actions on a piece, in the head of its screen and in its row of a table: rename, duplicate,
+// export and delete.
+//
+// Rename happens in place. Enter or a click elsewhere keeps the new name, and Escape drops it. The
+// pieces that use this piece get the new name.
+// Export is for the recipe of a fit (see ExportRecipeDialog).
+// Delete lists the pieces that use this piece first. For a fit, it asks whether to delete the runs
+// too.
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
@@ -37,20 +36,23 @@ import titleStyles from './PieceTitle.module.css';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 import styles from './NameInput.module.css';
 
-// A piece on its screen: whether it has edits, and what writes it as shown;
-// and the other entries of its menu there
+// What the screen of a piece adds to its menu.
+//
+// draft: The state of its edits, and the function that saves them.
+// more: More entries of the menu.
 interface OnScreen {
   draft?: Pick<Saving, 'dirty' | 'save'>;
   more?: MenuEntry[];
 }
 
-// The actions on a piece: the entries of its menu, and what they do as the
-// title of its button, whether it is being renamed (its place then shows a
-// NameInput, or the title of PieceTitle), and the dialog that exports or
-// deletes it, while it is open (or that says why it was not duplicated);
-// draft: it as its screen has it, if on it: with edits, it is exported
-// once they are saved, and without, as it is completed there; more: before
-// what deletes it; isNew: just made, it is being named from the start
+// The menu of a piece and the state of its actions.
+//
+// Return the entries of the menu, whether the piece is being renamed, and the open dialog, if any.
+// While the piece is renamed, the caller shows a field in the place of its name.
+//
+// draft: The draft on the screen of the piece. An export saves it first.
+// more: Entries before Delete.
+// isNew: Whether the piece was just made. It is then renamed from the start.
 export function usePieceActions(
   project: string,
   folder: ScreenFolder,
@@ -63,7 +65,7 @@ export function usePieceActions(
   const copy = useCopyPiece(project);
   const older = useOlder();
   const exported = folder === 'setups';
-  // (the copy opens)
+  // The copy opens.
   const duplicate = () =>
     copy.mutate(
       { folder, name },
@@ -139,7 +141,9 @@ export function usePieceHead(
   return { title, menu };
 }
 
-// The menu at the end of the actions of a screen (title: what it does)
+// The menu at the right end of the head of a screen.
+//
+// title: The actions in the menu, for the tooltip.
 export function HeadMenu({
   label,
   title,
@@ -203,8 +207,8 @@ interface RenameProps {
   onDone: () => void;
 }
 
-// (the name as it is renamed: an input over the name typed, which sizes
-// its box as the name does, so that the box keeps its place and size)
+// The field that renames a piece in the head of its screen. The typed name is also laid out as
+// hidden text under the input, so that the input has the width of the name and nothing moves.
 function TitleInput(props: RenameProps) {
   const { typed, error, inputProps } = useRenaming(props);
   return (
@@ -222,9 +226,8 @@ function TitleInput(props: RenameProps) {
   );
 }
 
-// The name of a piece as it is renamed in a row of a table: over the
-// name, in its place (so that nothing moves), the error of the rename in a
-// tooltip
+// The field that renames a piece in a row of a table. It lies over the name, so that nothing moves.
+// An error is shown in a tooltip.
 export function PieceNameInput(props: RenameProps) {
   const { error, inputProps } = useRenaming(props);
   return (
@@ -234,18 +237,17 @@ export function PieceNameInput(props: RenameProps) {
   );
 }
 
-// The state of a name being renamed: as typed, the error of the rename
-// (if any), and the props of its input
+// The state of a rename: the typed name, the error, and the props of the input
 function useRenaming({ project, folder, name, onDone }: RenameProps) {
   const client = useQueryClient();
   const rename = useRenamePiece(project);
   const [typed, setTyped] = useState(name);
-  // (let go by Escape, or kept: not kept again by the blur that follows)
+  // Whether the rename is finished, by Escape or by a save. The blur event that follows must not
+  // save it again.
   const dropped = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const what = inSentence(PIECE_KINDS[folder].one);
-  // (a press anywhere else keeps the name, as a blur does: also where the
-  // press does not take the focus, e.g. on a map)
+  // A press elsewhere keeps the name, also a press that does not move the focus, e.g. on a map.
   useEffect(() => {
     const onDown = (event: PointerEvent) => event.target !== input.current && input.current?.blur();
     document.addEventListener('pointerdown', onDown, true);
@@ -297,7 +299,7 @@ interface DialogProps {
   onClose: () => void;
 }
 
-// Names in a sentence, e.g. of the pieces that a dialog is about
+// Several names in a sentence, e.g. in a dialog
 export function NamedList({ names }: { names: string[] }) {
   return names.map((name, i) => (
     <Fragment key={name}>
@@ -311,11 +313,12 @@ function DeleteDialog({ project, folder, name, onClose }: DialogProps) {
   const client = useQueryClient();
   const remove = useDeletePiece(project);
   const references = useReferences(project, folder, name);
-  // (not the comparisons of its fits, whose runs keep what they fitted)
+  // The comparisons of the runs of a fit are named apart: they still show the runs after the fit is
+  // deleted.
   const named = (references ?? []).filter((piece) => piece.folder !== 'comparisons');
   const isMixed = named.some((piece) => piece.folder !== named[0].folder);
   const what = inSentence(PIECE_KINDS[folder].one);
-  // (of a fit: its runs, by their folders, which it asks about)
+  // The runs of a fit. The dialog asks whether to delete them too.
   const isFit = folder === 'setups';
   const ofFit = useRunsOf(project, name);
   const runs = isFit ? (ofFit ?? []).map(({ id }) => id) : [];

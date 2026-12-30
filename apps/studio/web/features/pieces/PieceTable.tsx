@@ -1,9 +1,8 @@
-// A table of the pieces of a folder, the overview of their section (e.g.
-// the datasets of a project): the heads of its columns, each sorting it by
-// its values, in the order the page remembers; its rows, each a piece (see
-// PieceRow); and the values each row reports, by column, that the table
-// sorts by (see useReportRow): a row reads its piece itself, so the table
-// knows them only as each row tells it.
+// The table of the pieces of a folder, e.g. all datasets of a project. A click on the head of a
+// column sorts the rows, and the browser remembers the order.
+//
+// Each row reads its own piece. So the table does not know the values of the rows until each row
+// reports them (see useReportRow).
 import { useInViewport, useMergedRef } from '@mantine/hooks';
 import {
   Fragment,
@@ -35,11 +34,14 @@ import { Cut } from '@/shared/ui/text/Cut';
 import { PieceNameInput, usePieceActions } from './PieceMenu';
 import styles from './PieceTable.module.css';
 
-// A column: the key of the value of a row that sorts by it, its title,
-// what it sorts by (e.g. 'the area of the beam'), whether its values are
-// numbers (set to the right), whether it sorts down first (e.g. the
-// latest first), and whether they are what the library says of the piece
-// (see useRowDescribed)
+// A column of the table.
+//
+// key: The key of the value that the column sorts by.
+// title: The head of the column.
+// by: The name of that value, e.g. 'the area of the beam'.
+// numeric: Whether the cells are aligned to the right.
+// downFirst: Whether the first click sorts downwards, e.g. the latest first.
+// isDescribed: Whether the value comes from the library (see useRowDescribed).
 export interface TableColumn {
   key: string;
   title: string;
@@ -49,16 +51,19 @@ export interface TableColumn {
   isDescribed?: boolean;
 }
 
-// The values of a row, by the key of each column
+// The values of a row, by the keys of the columns
 export type RowValues = Record<string, SortValue>;
 
-// The longest name shown whole (characters)
+// A longer name is cut (characters)
 const NAME_CAP = 28;
 
-// What a table gives each of its rows: the name of its piece, how the
-// keyboard reaches it (see useRowFocus), whether the table is sorted by what
-// the library says of each (see useRowDescribed), and what it tells its
-// values to (see useReportRow)
+// What the table gives to a row.
+//
+// name: The name of its piece.
+// focus: The keyboard focus of the row (see useRowFocus).
+// isSortedByDescribed: Whether the table is sorted by a value that comes from the library (see
+// useRowDescribed).
+// onValues: Take the values of the row (see useReportRow).
 export interface TableRow {
   name: string;
   focus: RowFocus;
@@ -73,11 +78,11 @@ export function PieceTable({
   none,
   children,
 }: {
-  // What the page remembers its order by (e.g. 'datasets')
+  // The key under which the browser remembers the order, e.g. 'datasets'
   id: string;
   columns: readonly TableColumn[];
   names: readonly string[];
-  // What it says with no piece to list (e.g. 'No datasets yet')
+  // The text of an empty table, e.g. 'No datasets yet'
   none: string;
   children: (row: TableRow) => ReactNode;
 }) {
@@ -120,17 +125,19 @@ export function PieceTable({
   );
 }
 
-// Whether a row asks the library what it says of its piece, and the ref that
-// tells it: once it has been in view, or as the table is sorted by it, which
-// needs that of every row
+// Return whether a row asks the library to describe its piece, and the ref for the element of the
+// row.
+//
+// A row asks once it has been in view. If the table is sorted by a value from the library, every
+// row asks, because the order needs all values.
 export function useRowDescribed({ isSortedByDescribed }: Pick<TableRow, 'isSortedByDescribed'>) {
   const { ref, inViewport } = useInViewport<HTMLTableRowElement>();
   const isSeen = useFirst(inViewport || undefined) ?? false;
   return { ref, isDescribed: isSeen || isSortedByDescribed };
 }
 
-// The values of the rows of a table, by the name of each, and how a row
-// reports its own (null: a row gone)
+// The values of all rows, by the names of their pieces, and the function by which a row reports its
+// values. A row that is removed reports null.
 function useRowValues(): [
   Record<string, RowValues>,
   (name: string, row: RowValues | null) => void,
@@ -148,8 +155,10 @@ function useRowValues(): [
   return [values, report];
 }
 
-// A row telling its table its values (before it is drawn: it is in its
-// place from the first), and that it is gone as it goes
+// Report the values of a row to its table. The report is made before the row is drawn, so that the
+// row does not jump to its place.
+//
+// When the row is removed, its values are removed too.
 export function useReportRow(
   name: string,
   row: RowValues,
@@ -162,12 +171,11 @@ export function useReportRow(
 const sameRow = (a: RowValues | undefined, b: RowValues) =>
   a !== undefined && Object.keys(b).every((key) => a[key] === b[key]);
 
-// A row of a piece: a click (or Enter) opens it; its menu, at its end, of
-// a right click, or of the menu key, renames, duplicates or deletes it. Its
-// name comes first, cut if long (all of it on hover), after its picture, if
-// it has one, and before a sign of the worst of its problems (all of them
-// on hover); then its cells; at the end, what else is done with it, and
-// its menu.
+// The row of a piece. A click or Enter opens the piece. The menu at the end of the row, which a
+// right click opens too, renames, duplicates or deletes it.
+//
+// The row has an optional picture, the name, a sign with the worst of the problems, the cells, and
+// the actions. The tooltips have the whole name and all problems.
 export function PieceRow({
   ref,
   project,
@@ -184,7 +192,7 @@ export function PieceRow({
   folder: ScreenFolder;
   name: string;
   picture?: ReactNode;
-  // How the keyboard reaches it (see useRowFocus)
+  // The keyboard focus of the row (see useRowFocus)
   focus: RowFocus;
   problems: readonly Problem[];
   actions?: ReactNode;
@@ -240,7 +248,7 @@ export function PieceRow({
         </span>
       </td>
       {children}
-      {/* (what is done here, and in its dialog, is not a click on the row) */}
+      {/* A click on an action, or in its dialog, must not open the piece. */}
       <td
         onClick={(event) => event.stopPropagation()}
         onContextMenu={(event) => event.stopPropagation()}
@@ -255,24 +263,23 @@ export function PieceRow({
   );
 }
 
-// A value that a row has not: none, or not read yet
+// Shown in place of a value: '…' while it is read, '–' if there is none
 export function NoValue({ reading = false }: { reading?: boolean }) {
   return <Faint>{reading ? '…' : '–'}</Faint>;
 }
 
-// When the file of a piece last changed (ISO 8601; null: not known)
+// The time at which the file of a piece last changed (ISO 8601); null if it is not known
 export function TimeCell({ time }: { time: string | null }) {
   return <td>{time === null ? <NoValue /> : when(time)}</td>;
 }
 
-// (what the column of the time sorts by)
+// The value that the column of the time sorts by
 export function timeOf(time: string | null): number | null {
   return time === null ? null : Date.parse(time);
 }
 
-// A link in a row to a piece of the project it names (not a click on the
-// row), as a chip with a sign of a link; its name alone if the project has
-// none of that name
+// A link from a row to another piece. If the project does not have this piece, only its name is
+// shown.
 export function PieceLink({
   folder,
   name,
@@ -307,8 +314,8 @@ export function PieceLink({
   );
 }
 
-// What is wrong with the piece of a row: that it cannot be read, or what the
-// library finds, once it has said it (none: it says nothing of such a piece)
+// The problems of the piece of a row: that it cannot be read, or the problems that the library
+// finds. `described` is undefined for pieces that the library does not describe.
 export function rowProblems(
   piece: { error: Error | null },
   described?: { problems: Problem[] },
