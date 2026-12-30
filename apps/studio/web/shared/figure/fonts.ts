@@ -1,11 +1,11 @@
-// The fonts of the page as opentype.js reads them, for the outlines of the
-// text of a figure (see glyphs.ts).
+// The fonts of the page as opentype.js reads them, for the outlines of the texts of a figure (see
+// glyphs.ts).
 import { parse, type Font } from 'opentype.js';
 import { isLeftOut } from './shape';
 
-// The fonts of the page, by family and weight, as its style sheets give
-// them (its @font-face rules: a file for each range of characters), read
-// as they are needed, those of the characters of a view first
+// Gives the font for a character in a style. The fonts are those of the @font-face rules of the
+// page, which have one file for each range of characters. Only the files that a view needs are
+// read.
 export interface PageFonts {
   fontFor: (style: CSSStyleDeclaration, character: string) => Font | null;
 }
@@ -17,13 +17,13 @@ interface Face {
   url: string;
 }
 
-// (the fonts read, by their files: once for every figure)
+// The fonts that have been read, by the URL of their file. They are kept for the next figure.
 const read = new Map<string, Promise<Font | null>>();
 
 export async function pageFonts(view: HTMLElement): Promise<PageFonts> {
   const faces = fontFaces();
   const loaded = new Map<string, Font | null>();
-  // (the faces of the characters of the view, read before it is drawn)
+  // The faces of all characters of the view. Their files must be read before the view is drawn.
   const needed = new Set<Face>();
   const usedBy = (style: CSSStyleDeclaration, text: string) => {
     for (const character of text) {
@@ -36,7 +36,7 @@ export async function pageFonts(view: HTMLElement): Promise<PageFonts> {
   const collect = (element: Element) => {
     if (isLeftOut(element)) return;
     const style = getComputedStyle(element);
-    // What is of the figure alone is not on the page yet
+    // What only a figure shows is still hidden on the page
     if (style.display === 'none' && !element.matches('[data-export="only"]')) return;
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
@@ -68,8 +68,8 @@ async function fetchFont(url: string): Promise<Font | null> {
   }
 }
 
-// The faces of the fonts of the page: of its @font-face rules, each with
-// the file of the format opentype.js reads (WOFF, not WOFF2)
+// The faces of the @font-face rules of the page. For each face the WOFF file is taken, because
+// opentype.js cannot read WOFF2.
 function fontFaces(): Face[] {
   const faces: Face[] = [];
   for (const sheet of document.styleSheets) {
@@ -97,7 +97,7 @@ function fontFaces(): Face[] {
   return faces;
 }
 
-// The ranges of characters of a unicode-range of CSS (all, without one)
+// The ranges of a CSS unicode-range; all characters if it is empty
 function unicodeRanges(css: string): [number, number][] {
   if (!css.trim()) return [[0, 0x10ffff]];
   return css.split(',').map((part) => {
@@ -108,10 +108,9 @@ function unicodeRanges(css: string): [number, number][] {
   });
 }
 
-// The face of a character in a style: of the first of its families that the
-// page has, of the nearest weight, whose ranges hold the character; or else
-// of the first other family of the page that holds it (as the page falls
-// back to another font, e.g. for Greek)
+// The face for a character in a style. The families of the style are tried in their order, and then
+// the other families of the page, as a browser does it, e.g. for Greek letters. Within a family the
+// nearest weight is taken.
 function faceFor(faces: Face[], style: CSSStyleDeclaration, character: string): Face | null {
   const code = character.codePointAt(0) ?? 0;
   const weight = Number(style.fontWeight) || 400;
@@ -132,10 +131,9 @@ function faceFor(faces: Face[], style: CSSStyleDeclaration, character: string): 
   return null;
 }
 
-// A character no font of the page has a glyph of, as another of a size
-// and a shift of the baseline (in fractions of the size): a subscript or
-// superscript letter (e.g. the r of χ²ᵣ) as its letter, smaller, lowered or
-// raised; none for others
+// A replacement for a character that no font of the page has; null if there is none. A subscript or
+// superscript letter, e.g. the r of χ²ᵣ, is replaced by the plain letter, smaller and shifted.
+// `scale` and `shift` are fractions of the size of the text.
 export function standIn(character: string): { text: string; scale: number; shift: number } | null {
   const text = character.normalize('NFKC');
   if (text === character || [...text].length !== 1) return null;

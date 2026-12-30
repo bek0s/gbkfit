@@ -1,16 +1,15 @@
-// The page as it is for paper, while a figure is made of a view of it: in the
-// light scheme, whatever the page is in, on white, with what is only for a
-// figure (marked data-export="only", e.g. its caption).
+// Prepares the page for a figure of a view: the light scheme on white, with the elements that only
+// a figure shows (data-export="only"), e.g. a caption.
 import { flushSync } from 'react-dom';
 import { SCHEME_MARK } from '@/shared/design/tokens';
 
 const STYLE =
   '* { transition: none !important; } [data-export="only"] { display: block !important; }';
 
-// What is made of a view while the page is so. The page is as it was again
-// before the next frame, so that none of it is seen: nothing here waits for
-// more than the end of what runs. A mutation is told then, first to what
-// follows the scheme, whose changes are drawn at once.
+// Call `make` while the page is prepared, and return its result. The user does not see the change,
+// because the page is put back before the next frame is drawn. The observer only waits until the
+// code that follows the scheme has been told of the change. flushSync then draws the changes of
+// React at once.
 export async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
   const root = document.documentElement;
   const scheme = root.getAttribute(SCHEME_MARK) ?? 'dark';

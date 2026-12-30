@@ -1,21 +1,19 @@
-// A view of the page as an SVG: what it shows as laid out on the page (its
-// maps and their names, its colour bars, its plots), in the pixels of the
-// page.
+// Draws a view of the page as an SVG. Everything the view shows, such as maps, colour bars, plots
+// and texts, stands where it is on the page, in the pixels of the page.
 import type { PageFonts } from './fonts';
 import { advance, baseline, glyphs, haloOf } from './glyphs';
 import { isLeftOut, newSvg, shape, type Box } from './shape';
 
-// The margin of a figure (px), and how much finer than the page its maps
-// are at least
+// The margin of a figure (px), and how much finer than on the page the maps are at least
 const MARGIN = 12;
 const FINER = 2;
 
-// The most pixels across a map of a figure (each pixel of a map is drawn
-// as a block of pixels, so that a PDF viewer does not blur it)
+// The most pixels across a map. Each pixel of a map is drawn as a block of pixels, so that a PDF
+// viewer does not blur it.
 const MOST_PIXELS = 2048;
 
-// The presentation of the lines and shapes of the SVG of a view, as its
-// styles give them, that a figure keeps on each (it has no style sheet)
+// The style properties of lines and shapes that are copied to each element, as a figure has no
+// style sheet
 const PRESENTATION = [
   'fill',
   'fill-opacity',
@@ -34,9 +32,7 @@ export interface Figure {
   height: number;
 }
 
-// The figure of a view as it is on the page: each of its parts where it is
-// (from the top left of the view), in a box that holds them all with a
-// margin, on white
+// The figure of a view, on white and with a margin. The figure is as large as what is drawn in it.
 export function drawn(view: HTMLElement, fonts: PageFonts): Figure {
   const origin = view.getBoundingClientRect();
   const parts: SVGElement[] = [];
@@ -75,14 +71,14 @@ export function drawn(view: HTMLElement, fonts: PageFonts): Figure {
       const isClipped = style.overflow !== 'visible';
       parts.push(drawingOf(element, at(box), fonts, isClipped));
       place(box);
-      // (the numbers that hang out of a plot)
+      // The numbers of a plot can lie outside the box of the plot
       if (!isClipped)
         for (const text of element.querySelectorAll('text')) place(text.getBoundingClientRect());
       return;
     }
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
-        // (its shadow, if it has one, as a halo)
+        // The shadow of the text, which is drawn as a halo
         const shadow = style.textShadow.match(/rgba?\([^)]*\)/)?.[0];
         for (const line of textLines(node as Text)) {
           const outline = glyphs(
@@ -117,8 +113,8 @@ function transparent(colour: string): boolean {
   return colour === 'transparent' || /rgba\(.*,\s*0\)$/.test(colour);
 }
 
-// The box of an element: its background (a colour, or a gradient, e.g. the
-// ramp of a colour bar) and its border, with its rounded corners
+// The background and the border of an element. The background can be a colour or a gradient, e.g.
+// in a colour bar.
 function boxOf(
   element: Element,
   style: CSSStyleDeclaration,
@@ -127,14 +123,14 @@ function boxOf(
   const parts: SVGElement[] = [];
   const radius = parseFloat(style.borderTopLeftRadius) || 0;
   const frame = { x, y, width, height, rx: Math.min(radius, width / 2, height / 2) };
-  // Its shadow all about it, e.g. of a scale bar, as a halo: a figure has no blur
+  // A shadow on all sides, e.g. of a scale bar, is drawn as a halo, because a figure cannot blur
   const glow = style.boxShadow.match(/^(rgba?\([^)]*\)) 0px 0px ([\d.]+)px 0px$/);
   if (glow) {
     const out = Number(glow[2]) / 2;
     const about = { x: x - out, y: y - out, width: width + 2 * out, height: height + 2 * out };
     parts.push(shape('rect', { ...about, fill: glow[1] }));
   }
-  // (as filtered: grey, e.g. the ramp of the data under contours)
+  // The filter of the element can turn its colours grey, e.g. of the data under contours
   const shown = /grayscale\((1|100%)\)/.test(style.filter) ? grey : (colour: string) => colour;
   if (!transparent(style.backgroundColor))
     parts.push(shape('rect', { ...frame, fill: shown(style.backgroundColor) }));
@@ -170,7 +166,7 @@ function boxOf(
       }),
     );
   }
-  // (a line under it alone, e.g. a scale)
+  // A border at the bottom only, e.g. of a scale bar
   const under = parseFloat(style.borderBottomWidth) || 0;
   if (under > 0 && border === 0 && style.borderBottomStyle !== 'none')
     parts.push(
@@ -185,16 +181,15 @@ function boxOf(
   return parts;
 }
 
-// A colour of CSS (rgb or rgba) in grey, as the filter grayscale(1) makes
-// it (of its luminance, in the weights of that filter)
+// The grey of a CSS colour (rgb or rgba), with the weights of the CSS filter grayscale(1)
 function grey(colour: string): string {
   const [r, g, b] = (colour.match(/[\d.]+/g) ?? ['0', '0', '0']).map(Number);
   const level = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
   return `rgb(${level}, ${level}, ${level})`;
 }
 
-// The direction and the stops (colour, offset) of a linear gradient of CSS,
-// as computed (e.g. 'linear-gradient(to right, rgb(0, 0, 4), rgb(...) 50%)')
+// The direction of a CSS gradient and its stops (colour and offset), read from the computed style,
+// e.g. 'linear-gradient(to right, rgb(0, 0, 4), rgb(...) 50%)'
 function stopsOf(
   css: string,
 ): { direction: Record<string, string>; stops: [string, string][] } | null {
@@ -217,8 +212,8 @@ function stopsOf(
   };
 }
 
-// A map of a canvas, as drawn (and as filtered: grey under contours), each
-// of its pixels a block, so that it stays sharp
+// The picture of a map on a canvas, with its filter. Each pixel becomes a block of pixels, so that
+// it stays sharp.
 function pictureOf(canvas: HTMLCanvasElement, style: CSSStyleDeclaration, box: Box): SVGElement {
   const block = Math.max(
     1,
@@ -237,11 +232,9 @@ function pictureOf(canvas: HTMLCanvasElement, style: CSSStyleDeclaration, box: B
   return shape('image', { ...box, href: copy.toDataURL('image/png'), preserveAspectRatio: 'none' });
 }
 
-// A drawing of the page (an SVG: lines over a map, or a plot) in its box:
-// its parts, with the presentation its styles give them, in its own units
-// (its viewBox) stretched to its box as on the page; lines that keep their
-// width on the page keep it; its text as outlines; within its box, if the
-// page clips it to that
+// A copy of an SVG of the page, e.g. of the marks over a map or of a plot. The copy has the styles
+// of the page as attributes and its texts as outlines. It is stretched to its box as on the page,
+// and cut off at the box if the page does that.
 function drawingOf(svg: SVGSVGElement, box: Box, fonts: PageFonts, isClipped: boolean): SVGElement {
   const view = svg.viewBox.baseVal;
   const [vx, vy, vw, vh] =
@@ -285,8 +278,8 @@ function drawingOf(svg: SVGSVGElement, box: Box, fonts: PageFonts, isClipped: bo
         const value = style.getPropertyValue(name);
         if (value) clone.setAttribute(name, value);
       }
-      // (a line that keeps its width on the page: in the units of the
-      // drawing, as wide as on the page, and so its dashes)
+      // The width and the dashes of this line do not follow the zoom on the page. In the units of
+      // the drawing they must be divided by its scale.
       if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') {
         const scale = (sx + sy) / 2;
         clone.setAttribute('stroke-width', String((parseFloat(style.strokeWidth) || 1) / scale));
@@ -311,12 +304,11 @@ function drawingOf(svg: SVGSVGElement, box: Box, fonts: PageFonts, isClipped: bo
   return holder;
 }
 
-// The lines of a text of the page, as laid out: each its text and its box
+// The lines of a text as the page breaks them, each with its box
 function textLines(node: Text): { text: string; box: DOMRect }[] {
   const text = node.textContent ?? '';
   const range = document.createRange();
-  // (its words, from the first to the last: the spaces about them are not
-  // drawn, nor counted where it starts)
+  // The spaces before and after the text are not drawn, so they must not count for its place
   const start = text.length - text.trimStart().length;
   range.setStart(node, start);
   range.setEnd(node, text.trimEnd().length);
@@ -325,7 +317,7 @@ function textLines(node: Text): { text: string; box: DOMRect }[] {
     return boxes.length
       ? [{ text: text.replace(/\s+/g, ' ').trim(), box: range.getBoundingClientRect() }]
       : [];
-  // (wrapped: its words, by the line each is on)
+  // The text is wrapped. Its words are sorted into lines by their height on the page.
   const lines: { text: string; box: DOMRect }[] = [];
   for (const match of text.matchAll(/\S+/g)) {
     range.setStart(node, match.index!);

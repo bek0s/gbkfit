@@ -1,11 +1,9 @@
-// The text of a figure as the outlines of its glyphs, so that the figure is
-// the same wherever it is opened.
+// Draws the texts of a figure as outlines, so that a figure looks the same wherever it is opened.
 import type { Font, Path } from 'opentype.js';
 import { standIn, type PageFonts } from './fonts';
 import { shape } from './shape';
 
-// The baseline of a line of text in its box (its glyphs in the middle of
-// the box, as CSS lays them out)
+// The y of the baseline of a line of text. CSS centres the glyphs in the box of the line.
 export function baseline(box: DOMRect, style: CSSStyleDeclaration, fonts: PageFonts): number {
   const font = fonts.fontFor(style, 'x');
   const size = parseFloat(style.fontSize);
@@ -14,7 +12,7 @@ export function baseline(box: DOMRect, style: CSSStyleDeclaration, fonts: PageFo
   return box.top + box.height / 2 + ((ascender + descender) / 2 / unitsPerEm) * size;
 }
 
-// The width of a text in a style (px), as its glyphs advance
+// The width of a text (px)
 export function advance(text: string, style: CSSStyleDeclaration, fonts: PageFonts): number {
   const size = parseFloat(style.fontSize);
   const spacing = parseFloat(style.letterSpacing) || 0;
@@ -26,10 +24,9 @@ export function advance(text: string, style: CSSStyleDeclaration, fonts: PageFon
   return width;
 }
 
-// A text as the outlines of its glyphs, from a point of its baseline, in
-// its style (its font, size, weight, colour, letter spacing, case; its size
-// and colour, if given, of another kind: e.g. of the text of an SVG, in its
-// units and of its fill)
+// The outlines of a text whose baseline starts at a point. The style gives the font, the size, the
+// colour and the spacing. A text of an SVG gives its own size, in the units of the SVG, and its own
+// fill.
 export function glyphs(
   text: string,
   x: number,
@@ -42,8 +39,8 @@ export function glyphs(
   const spacing = parseFloat(style.letterSpacing) || 0;
   const paths: string[] = [];
   let at = x;
-  // (runs of characters of one font, set as the font sets them, or one
-  // character at a time where the letters are spaced)
+  // Characters of one font are drawn together, as the font sets them. With letter spacing each
+  // character is drawn by itself.
   const characters = [...shown];
   const has = (font: Font | null, character: string) =>
     font !== null && font.charToGlyphIndex(character) > 0;
@@ -51,7 +48,7 @@ export function glyphs(
   while (start < characters.length) {
     const font = fonts.fontFor(style, characters[start]);
     if (!has(font, characters[start])) {
-      // (a glyph none has: a stand-in, if any, else a gap)
+      // No font has this character. Draw its replacement, or leave a gap.
       const other = standIn(characters[start]);
       const otherFont = other && fonts.fontFor(style, other.text);
       if (other && otherFont && has(otherFont, other.text)) {
@@ -79,8 +76,7 @@ export function glyphs(
   return shape('path', { d: paths.join(' '), fill });
 }
 
-// The halo of a text (its outlines), which goes under it: of a colour, and
-// of a width (px) about its glyphs
+// The halo that goes under a text, made from the outlines of the text. `width` is in px.
 export function haloOf(outline: SVGElement, colour: string, width: number): SVGElement {
   const halo = outline.cloneNode() as SVGElement;
   halo.setAttribute('stroke', colour);
@@ -89,9 +85,8 @@ export function haloOf(outline: SVGElement, colour: string, width: number): SVGE
   return halo;
 }
 
-// The data of an SVG path of the outlines of glyphs (to a hundredth of a
-// pixel; not of Path.toPathData, whose rounding of 2.0 writes NaN for a
-// coordinate a hair above a whole number)
+// The path of glyphs as the data of an SVG path. Path.toPathData of opentype.js cannot be used: its
+// version 2.0 writes NaN for a number just above a whole one.
 function pathData(path: Path): string {
   return path.commands
     .map((command) => {
