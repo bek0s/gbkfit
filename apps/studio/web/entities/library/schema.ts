@@ -64,13 +64,19 @@ export function typeOf(node: Schema): string | undefined {
 // The members of a family by its name: of its definition, or, of one that
 // no option takes whole (e.g. the tracers, of which each kind of
 // observation takes some), of the definition of each member
-// (<family>.<type>)
-function familyMembers(defs: Defs, family: string): Schema[] {
-  if (defs[family]) return membersOf(defs[family], defs);
-  return Object.keys(defs)
-    .filter((name) => name.startsWith(`${family}.`))
-    .flatMap((name) => membersOf(defs[name], defs));
+// (<family>.<type>). Found once in each schema: every row of a form asks.
+function familyMembers(defs: Defs, family: string): readonly Schema[] {
+  const known = FAMILIES.get(defs) ?? new Map<string, readonly Schema[]>();
+  FAMILIES.set(defs, known);
+  const names = defs[family]
+    ? [family]
+    : Object.keys(defs).filter((name) => name.startsWith(`${family}.`));
+  const members = known.get(family) ?? names.flatMap((name) => membersOf(defs[name], defs));
+  known.set(family, members);
+  return members;
 }
+
+const FAMILIES = new WeakMap<Defs, Map<string, readonly Schema[]>>();
 
 // The member of a family of a type (its schema)
 export function memberOf(

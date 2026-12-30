@@ -56,6 +56,8 @@ export function ViewTabs<T extends string>({
   // Every tab and the menu, drawn unseen, for their widths
   const all = useRef<HTMLDivElement>(null);
   const [fitting, setFitting] = useState(items.length);
+  const names = [...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)];
+  const drawn = JSON.stringify(names);
   useLayoutEffect(() => {
     if (!all.current || width === 0) return;
     const gap = parseFloat(getComputedStyle(all.current).columnGap);
@@ -70,7 +72,7 @@ export function ViewTabs<T extends string>({
       while (count > 1 && used > width) used -= widths[--count];
     }
     setFitting(count);
-  }, [width, items, more.length, texts.length]);
+  }, [width, drawn, items.length, more.length]);
   const shown = text === null ? value : null;
   const rest = [...items.slice(fitting), ...more];
   return (
@@ -100,13 +102,11 @@ export function ViewTabs<T extends string>({
           />
         )}
         <div className={styles.all} ref={all} aria-hidden="true">
-          {[...items.map((item) => item.label), 'More ⌄', ...texts.map(({ title }) => title)].map(
-            (name) => (
-              <span key={name} className={tabs.tab}>
-                <TabText text={name} />
-              </span>
-            ),
-          )}
+          {names.map((name) => (
+            <span key={name} className={tabs.tab}>
+              <TabText text={name} />
+            </span>
+          ))}
         </div>
       </div>
     </ViewBar>

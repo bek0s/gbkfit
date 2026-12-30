@@ -12,7 +12,7 @@ import type { ProjectIndex } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { foldersOf, SECTIONS } from '@/entities/location/sections';
 import { go, usePlace, useProjectPath } from '@/entities/location/place';
-import { useRuns } from '@/entities/run/queries';
+import { useLatestStates } from '@/entities/run/queries';
 import { SIGNS } from '@/entities/run/states';
 import { BarTitle } from '@/features/blocks/BarTitle';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
@@ -100,7 +100,7 @@ function SectionTitle() {
 function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const runs = useRuns(project);
+  const states = useLatestStates(project);
   const defs = useDefs();
   const family = useLibrary().data?.piece_folders.find((each) => each.folder === folder)?.family;
   const { many } = BLOCK_KINDS[folder];
@@ -115,7 +115,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
     ...names.map((each) => ({
       label: each,
       current: each === name,
-      picture: info && detailOf(folder, each, info, defs, family, runs),
+      picture: info && detailOf(folder, each, info, defs, family, states[each]),
       onClick: () => go({ kind: 'block', folder, name: each }),
     })),
   ];
@@ -144,18 +144,13 @@ function detailOf(
   info: ProjectIndex,
   defs: Defs | undefined,
   family: string | null | undefined,
-  runs: AnyRun[] | undefined,
+  latest: AnyRun['state'] | undefined,
 ): ReactNode {
   const type = info.pieceOf(folder, name)?.type;
   if (family) return detail(type ? titleOf(defs, family, type) : null);
-  if (folder === 'setups') {
-    // (of one that waits nothing is said: the one before it is)
-    const latest = runs?.findLast(({ setup, state }) => setup === name && state !== 'queued');
-    if (!latest) return null;
-    const { word, sign, state } = SIGNS[latest.state];
-    return detail(`${state === 'complete' ? '' : `${sign} `}${word.toLowerCase()}`, state);
-  }
-  return null;
+  if (folder !== 'setups' || latest === undefined) return null;
+  const { word, sign, state } = SIGNS[latest];
+  return detail(`${state === 'complete' ? '' : `${sign} `}${word.toLowerCase()}`, state);
 }
 
 function detail(text: string | null, state?: string): ReactNode {

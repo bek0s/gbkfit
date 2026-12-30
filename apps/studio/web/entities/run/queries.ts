@@ -41,15 +41,30 @@ export const runsQuery = (project: string) =>
     },
   });
 
+// What follows is given to each that shows it as that changes, not as any run does
+
 /** The runs of a project, by fit and number (undefined: not known yet). */
-export function useRuns(project: string): AnyRun[] | undefined {
-  return useQuery(runsQuery(project)).data?.runs;
-}
+export const useRuns = (project: string): AnyRun[] | undefined =>
+  useQuery({ ...runsQuery(project), select: runsIn }).data;
+
+const runsIn = ({ runs }: Runs) => runs;
 
 /** The runs of a fit of a project, the oldest first (undefined: not known yet). */
-export function useRunsOf(project: string, setup: string): AnyRun[] | undefined {
-  return useRuns(project)?.filter((run) => run.setup === setup);
-}
+export const useRunsOf = (project: string, setup: string): AnyRun[] | undefined =>
+  useQuery({
+    ...runsQuery(project),
+    select: ({ runs }) => runs.filter((run) => run.setup === setup),
+  }).data;
+
+/** The state of the latest run of each fit of a project, of those that do not wait. */
+export const useLatestStates = (project: string): Partial<Record<string, AnyRun['state']>> =>
+  useQuery({ ...runsQuery(project), select: latestStatesIn }).data ?? NO_STATES;
+
+const NO_STATES = {};
+const latestStatesIn = ({ runs }: Runs) =>
+  Object.fromEntries(
+    runs.filter(({ state }) => state !== 'queued').map(({ setup, state }) => [setup, state]),
+  );
 
 /**
  * A run that changed, or is new: it is so in the list of its project, by whose
