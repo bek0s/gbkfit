@@ -1,10 +1,10 @@
 import { readdirSync } from 'node:fs';
 import { defineConfig, type OxlintOverride } from 'oxlint';
 
-// The layers of the page: app -> screens -> features -> entities -> shared.
-// A file imports from the layers below its own and, in these three, from the
-// folders of its layer before its own. No screen imports another, and
-// nothing imports app.
+// The layers of the page, from top to bottom: app, screens, features, entities, shared. A file
+// imports only from the layers below its own. In features, entities and shared it can also import
+// from the folders that come before its own folder in these lists. No screen imports another
+// screen.
 const FOLDERS = {
   shared: ['api', 'lib', 'design', 'ui', 'plot', 'map', 'figure'],
   entities: [
@@ -45,7 +45,7 @@ const ABOVE = {
   app: ['@/app/**'],
 };
 
-// A folder without a place in the order would have no rule
+// Without this check a folder that is not in the lists would have no rules
 for (const [layer, inOrder] of Object.entries(FOLDERS)) {
   const found = readdirSync(new URL(`./web/${layer}`, import.meta.url));
   const missing = found.filter((folder) => !inOrder.includes(folder));
@@ -53,16 +53,16 @@ for (const [layer, inOrder] of Object.entries(FOLDERS)) {
     throw new Error(`web/${layer}: ${missing.join(', ')} not in FOLDERS (oxlint.config.ts)`);
 }
 
-// The server is asked in the entities alone, and in the folder of its API: what asks it,
-// which no other file may import
+// Only entities/ and shared/api/ send requests to the server. No other file may import these
+// functions.
 const CALLS = {
   group: ['@/shared/api/client'],
   importNames: ['call', 'upload', 'tokenUrl'],
   message: 'The server is asked in entities/.',
 };
 
-// What a file may not import: folders out of the order, and its own folder by
-// the alias; what asks the server; or a path that leads out of its folder
+// The imports that the files of a folder may not have: from folders that are not below it, from
+// another folder by a relative path, and, outside entities/, the functions that send requests
 function noImports(folder: string, outOfOrder: string[], outside: string): OxlintOverride['rules'] {
   const patterns = [
     { group: outOfOrder, message: 'Out of the order of the layers (see oxlint.config.ts).' },
@@ -72,7 +72,7 @@ function noImports(folder: string, outOfOrder: string[], outside: string): Oxlin
   return { 'no-restricted-imports': ['error', { patterns }] };
 }
 
-// The rules of the files of a folder, and of the files of the folders in it
+// The rules for the files of a folder and for the files of its subfolders
 const rulesOf = (folder: string, outOfOrder: string[]): OxlintOverride[] => [
   { files: [`web/${folder}/*`], rules: noImports(folder, outOfOrder, '^\\.\\./') },
   { files: [`web/${folder}/*/**`], rules: noImports(folder, outOfOrder, '^\\.\\./\\.\\./') },
@@ -89,7 +89,7 @@ const LAYERS: OxlintOverride[] = [
   ),
   ...rulesOf('screens/*', ABOVE.screens),
   ...rulesOf('app', ABOVE.app),
-  // What the page knows of things draws nothing
+  // The files of entities/ draw nothing, so they have no JSX
   {
     files: ['web/entities/**'],
     rules: { 'react/jsx-filename-extension': ['error', { extensions: ['.jsx'] }] },
@@ -105,18 +105,17 @@ export default defineConfig({
     'react/rules-of-hooks': 'error',
     'typescript/consistent-type-imports': 'error',
 
-    // What the React Compiler asks for, which the page does not use
+    // These rules are for the React Compiler, which the page does not use
     'react/refs': 'off',
     'react/set-state-in-effect': 'off',
     'react/preserve-manual-memoization': 'off',
 
-    // The elements of the browser look different from those of the Studio
+    // The page draws its own controls, which look different from the elements of the browser
     'jsx-a11y/prefer-tag-over-role': 'off',
-    // What takes the focus as it appears is opened by the user, to type in it
+    // An element with autofocus appears because the user opened it to type in it
     'jsx-a11y/no-autofocus': 'off',
     'jsx-a11y/label-has-associated-control': ['error', { controlComponents: ['NumberInput'] }],
-    // The elements that the rule leaves out by default, and the empty cells
-    // of a table
+    // The elements that the rule ignores by default, and the empty cells of a table
     'jsx-a11y/control-has-associated-label': [
       'error',
       { ignoreElements: ['audio', 'canvas', 'embed', 'input', 'textarea', 'tr', 'video', 'td'] },

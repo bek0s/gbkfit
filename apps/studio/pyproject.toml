@@ -28,14 +28,15 @@ Documentation = 'https://gbkfit.readthedocs.io'
 [project.scripts]
 gbkfit-studio = 'gbkfit_studio.main:main'
 
-# The server serves the page (see gbkfit_studio.page)
+# The server finds the page by this entry point
 [project.entry-points.'gbkfit_server.pages']
 studio = 'gbkfit_studio:page'
 
 [tool.setuptools.package-data]
 gbkfit_studio = ['page/**/*']
 
-# (the tools of the developers: the palette, see palette/; the tests)
+# For developers: `palette` for the package palette/, `test` for the
+# tests
 [dependency-groups]
 palette = ['coloraide>=8', 'matplotlib>=3.8', 'cmcrameri>=1.9', 'cmocean>=4']
 test = ['pytest>=8', { include-group = 'palette' }]
@@ -47,6 +48,6 @@ pythonpath = ['.']
 addopts = ['-ra', '--strict-markers', '--strict-config']
 xfail_strict = true
 
-# The version of the repository (that of gbkfit too)
+# The version comes from git, and is the same as that of gbkfit
 [tool.setuptools_scm]
 root = '../..'

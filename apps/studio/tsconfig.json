@@ -1,6 +1,6 @@
 {
-  // What the projects share; each has the files and the globals of one place
-  // where code runs
+  // The options that all projects share. A project is the code that runs in one environment (the
+  // page, a worker or Node.js), with the types of this environment.
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2023"],

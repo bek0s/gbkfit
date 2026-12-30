@@ -1,7 +1,7 @@
 """
-gbkfit-studio: the Studio of GBKFIT, a page that the server serves
-(see gbkfit-server). The page is built from web/ (npm run build) into
-page/, and the server finds it by its entry point (gbkfit_server.pages).
+The Studio of GBKFIT, a page that gbkfit-server serves. `npm run build`
+builds the page from web/ into the folder page/ of this package. The
+server finds the page by the entry point 'gbkfit_server.pages'.
 """
 
 import os

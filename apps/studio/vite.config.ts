@@ -1,8 +1,7 @@
-// The page is built into the Python package (src/gbkfit_studio/page), with
-// relative paths: the server serves it under a path of its own (/studio/).
-// In development (npm run dev), the API goes to a server on this machine:
-// the one of GBKFIT_SERVER (e.g. http://127.0.0.1:8766), or by default
-// gbkfit-server --port 8765.
+// The page is built into the Python package, in src/gbkfit_studio/page. Its paths are relative,
+// because the server serves the page below /studio/. `npm run dev` sends the requests of the API to
+// a server on this machine, by default to the one on port 8765. GBKFIT_SERVER can name another,
+// e.g. http://127.0.0.1:8766.
 import process from 'node:process';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
@@ -10,16 +9,16 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   base: './',
-  // (the alias @/ of tsconfig.json)
+  // The alias @/ comes from tsconfig.json
   resolve: { tsconfigPaths: true },
   build: {
     outDir: 'src/gbkfit_studio/page',
     emptyOutDir: true,
-    // (of the packages and the fonts that the page has in it)
+    // The licenses of the packages and fonts in the built page
     license: { fileName: 'licenses.md' },
     rolldownOptions: {
       output: {
-        // (what several screens use is one file, not one for each part)
+        // Code that several screens use goes into one file, not into a file for each part
         codeSplitting: { groups: [{ name: 'parts', test: /\/web\//, minShareCount: 2 }] },
       },
     },
@@ -27,6 +26,6 @@ export default defineConfig({
   server: {
     proxy: { '/api': { target: process.env.GBKFIT_SERVER ?? 'http://127.0.0.1:8765', ws: true } },
   },
-  // The tests read the styles as they are written
+  // Some tests read the stylesheets
   test: { css: { include: /\.css/ } },
 });

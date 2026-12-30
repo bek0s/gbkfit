@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GBKFIT Studio</title>
-    <!-- The layers of the styles (see web/shared/design/layers.css) in their
-         order, said before any of them comes: the build splits the styles in
-         files, and the first that names a layer would set its place. -->
+    <!-- The order of the style layers (see web/shared/design/layers.css). It is declared here,
+         before any stylesheet is loaded. The build splits the styles into several files, and
+         otherwise the order would depend on which file loads first. -->
     <style>
       @layer base, vendor, parts, screens;
     </style>
-    <!-- (the mark of the logo in the accent of the theme, set by the page:
-         see web/app/frame/Settings.tsx) -->
+    <!-- The page sets the icon: the logo in the accent colour of the theme
+         (see web/app/frame/Settings.tsx) -->
     <link rel="icon" href="data:,">
   </head>
   <body>

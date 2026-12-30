@@ -1,8 +1,7 @@
 """
-The rule of the imports of the Studio: as every application of GBKFIT,
-it uses the public API of the library only, and no other application (it
-starts the server as a program, and the server finds its page by its
-entry point).
+The Studio imports only the public API of the library, and no other
+application. It does not import the server either: it starts the server
+as a program, and the server finds the page by an entry point.
 """
 
 import ast

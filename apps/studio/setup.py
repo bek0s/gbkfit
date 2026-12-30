@@ -1,6 +1,7 @@
 """
-The build of the package, which pyproject.toml describes: only with the
-page of the Studio, which `npm run build` makes and git does not have.
+The build of the package. pyproject.toml describes the package. This
+file adds the check that the page of the Studio is built, because the
+page is not in git (`npm run build` makes it).
 """
 
 import pathlib
@@ -26,14 +27,16 @@ class BuildWithPage(build_py):
     """Copy the modules and the page into a wheel."""
 
     def run(self) -> None:
-        # An editable install finds the page whenever it is built
+        # An editable install can be made before the page is built
         if not self.editable_mode:
             _check_page()
         super().run()
 
 
 class SdistWithPage(sdist):
-    """Pack the sources and the page: no install needs Node.js."""
+    """
+    Pack the sources and the page. An install then needs no Node.js.
+    """
 
     def run(self) -> None:
         _check_page()

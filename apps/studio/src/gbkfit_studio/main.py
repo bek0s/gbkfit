@@ -1,6 +1,6 @@
 """
-gbkfit-studio: start the server of a folder (gbkfit-server, which serves
-the Studio), and open the Studio in the browser.
+The program gbkfit-studio. It starts gbkfit-server for a folder and
+opens the Studio in the browser.
 
     gbkfit-studio [FOLDER] [the options of gbkfit-server]
 """
@@ -10,6 +10,6 @@ import sys
 
 
 def main() -> None:
-    """Run gbkfit-server with the options given, opening the browser."""
+    """Replace this process by gbkfit-server with the option --open."""
     command = [sys.executable, '-m', 'gbkfit_server', *sys.argv[1:], '--open']
     os.execv(sys.executable, command)
