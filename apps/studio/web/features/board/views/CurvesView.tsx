@@ -1,8 +1,8 @@
-// The curves of models along the radius of a galaxy, as a view of a board
-// (see Board): a plot of each kind (e.g. the rotation), one under the
-// other, with the bands of the errors of a fit; Export saves them as a
-// table. Of the curves, those that change with the radius: a value alone
-// is among the parameters.
+// The curves of models along the radius of a galaxy, as a view of a board (see Board). Each kind of
+// curve, e.g. the rotation, has a plot, one under the other, with the bands of the errors of a fit.
+// Export saves the curves as a table.
+//
+// Only curves that change with the radius are drawn. A value that does not is among the parameters.
 import type { ReactNode } from 'react';
 import { saveCsv } from '@/shared/lib/save';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
@@ -15,11 +15,10 @@ import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
 import { GAP } from '../layout';
 
-// The least height of a plot with its name (px)
+// The least height of a plot with its name in px
 const LEAST = 210;
 
-// The curves of a kind: its title, their unit, and whether they are drawn
-// on a logarithmic axis
+// The curves of a kind. `log` says whether their axis is logarithmic.
 export interface CurvePlotted {
   title: string;
   unit: string;
@@ -46,17 +45,17 @@ export function CurvesView({
   children,
 }: {
   plots: CurvePlotted[];
-  // The radii of the curves (arcsec), but of those with their own
+  // The radii of the curves in arcsec. A curve with radii of its own does not use them.
   radius: (number | null)[];
-  // What the table is saved as
+  // The name of the file of the table
   name: string;
-  // What is wrong with some of them
+  // The problems of the curves
   alerts?: string[];
-  // Whether they are seen to be of before, e.g. of an error, which is among the alerts
+  // Whether the curves are marked as stale, e.g. after an error, which is among the alerts
   isStale?: boolean;
-  // What shows without any (e.g. what failed, or a wait)
+  // What shows if there are no curves, e.g. what failed, or that they are being computed
   empty: ReactNode;
-  // The tools of the view (e.g. what the curves are of)
+  // The tools of the view, e.g. the choice of the galaxy
   children?: ReactNode;
 }) {
   const shown = plots.filter(({ curves }) => curves.length > 0);

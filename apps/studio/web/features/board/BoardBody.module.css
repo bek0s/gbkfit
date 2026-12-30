@@ -11,7 +11,7 @@
     overflow-y: auto;
   }
 
-  /* Measured: the pictures can be taller than it */
+  /* This element is measured in place of the pictures, which can be taller than the body */
   .room {
     position: absolute;
     inset: var(--room);

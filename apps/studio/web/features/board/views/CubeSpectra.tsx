@@ -1,6 +1,5 @@
-// The spectra of the data and the models of a cube: of a pixel, or of the
-// galaxy, over the pixels where the data have signal, or without data, over all
-// of the field.
+// The spectra of the data and the models of a cube, at a pixel or of the galaxy. Those of the
+// galaxy are over the pixels where the data have signal, or, without data, over the whole field.
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
 import { skyText } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -27,10 +26,10 @@ export function CubeSpectra({
 }: {
   models: BoardModel[];
   spectra: Compared<Spectrum>;
-  // Of the galaxy: of how many pixels
+  // The number of pixels in the spectrum of the galaxy
   npixels?: number;
   failed?: string;
-  // Null: that of the galaxy, which onWhole shows again
+  // Null for the spectrum of the galaxy, which `onWhole` shows again
   pixel: Pixel | null;
   onWhole: () => void;
   channel: number;

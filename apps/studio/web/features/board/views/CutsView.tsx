@@ -1,6 +1,5 @@
-// Cuts through the cube of an observation: along the major and the minor axis
-// of the model, or one drawn over the maps of the light, by its ends or its
-// angle.
+// Cuts through the cube of an observation. They are along the major and the minor axis of the
+// model, or one is drawn by hand over the maps of the light, by its ends or its angle.
 import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
@@ -22,7 +21,7 @@ import type { ViewProps } from '../state';
 import { CutGroups, type ShownCut } from './CutGroups';
 import { MapGroup, type MapHover } from './MapGroup';
 
-// How far the ends of a cut are from its middle at first, of the map
+// At first, the ends of a drawn cut are this fraction of the map from its middle
 const REACH = 1 / 3;
 
 export function CutsView(props: ViewProps) {
@@ -39,7 +38,7 @@ export function CutsView(props: ViewProps) {
   const pa = placement?.position_angle ?? null;
   const isOff = placement?.is_in_field === false;
   const axes = centre !== null && pa !== null && !isOff ? { centre, pa } : null;
-  // Without its axes on the field, the cut is drawn
+  // If the model has no axes on the field, the cut is drawn by hand
   const how = axes ? marks.cut : 'drawn';
   const drawn = marks.drawn ?? cutThrough(shape, frame, centre, pa, REACH);
   const draw = (line: CutLine) => onMarks({ drawn: line });
@@ -161,7 +160,7 @@ function ringsText(rings: number[] | null | undefined, of: string): string | und
     : undefined;
 }
 
-// The maps of the light, over which a cut is drawn
+// The maps of the light. The cut is drawn over them.
 function LightMaps({
   line,
   onLine,

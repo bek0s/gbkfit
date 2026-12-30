@@ -1,5 +1,5 @@
-// The kinds of maps that a board compares, e.g. the velocities: moments of
-// cubes, or the items of an observation of maps.
+// The kinds of maps that a board compares, e.g. the velocities. They are the moments of cubes, or
+// the items of an observation of maps.
 import { coloursOfItem } from '@/entities/dataset/moments';
 import { LEAST_LIGHT, whereBright } from '@/entities/evaluation/light';
 import type { EvaluatedItem } from '@/shared/api/contract';
@@ -15,13 +15,13 @@ export interface MapKind {
   key: string;
   title: string;
   unit: string;
-  // What the maps are of: their size, whether there are data, and how their
-  // residuals can be shown
+  // The item of the maps. It gives their size, whether there are data, and in what units the
+  // residuals can be shown.
   item: EvaluatedItem;
   maps: Compared<Drawn>;
 }
 
-// The range of the colours of the data and the models (null: not known yet)
+// The range of the colours of the data and the models. Null if it is not known yet.
 export function mapRangeOf({ key, maps }: MapKind, models: BoardModel[]) {
   const base = maps.data ?? maps.models[0]?.model;
   if (!base) return null;
@@ -29,9 +29,9 @@ export function mapRangeOf({ key, maps }: MapKind, models: BoardModel[]) {
   return robustRange(base.values, coloursOfItem(key, placement?.systemic_velocity));
 }
 
-// The kinds with the maps of a part of a model alone, but that of its light,
-// blank where it has next to none of the light: its velocities there are of a
-// tail too faint to matter
+// Blanks the maps of a part of a model where the part has next to none of the light of the whole
+// model. The velocities there are of a tail that is too faint to matter. The maps of the light stay
+// as they are.
 export function partsWhereLit(models: BoardModel[], kinds: MapKind[]): MapKind[] {
   const lights = kinds.find(({ key }) => key === 'moment0')?.maps.models;
   const whole = lights?.[0].model;
@@ -50,8 +50,8 @@ export function partsWhereLit(models: BoardModel[], kinds: MapKind[]): MapKind[]
 
 const lit = new WeakMap<Float32Array, { whole: Float32Array; values: Float32Array }>();
 
-// Values where a light is enough of a whole, kept with them, so that their map is
-// drawn once
+// The values where the light of a part is enough of that of the whole. They are kept with the
+// values, so that a map draws them once.
 function whereLit(values: Float32Array, light: Float32Array, whole: Float32Array): Float32Array {
   const kept = lit.get(values);
   if (kept?.whole === whole) return kept.values;

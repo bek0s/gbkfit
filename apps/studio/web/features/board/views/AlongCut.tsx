@@ -1,6 +1,6 @@
-// The maps along a cut across them: every pixel, the nearest, from its first
-// end to its second, the data ± their errors as dots and each model as a line
-// in its colour, of the map chosen, at first the velocities, if there are any.
+// The values of a map along a cut: at every pixel that is nearest to the cut, from its first end to
+// its second. The data are dots with their errors, and each model is a line in its colour. The map
+// can be chosen. At first it is the map of the velocities, if there is one.
 import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { short } from '@/shared/lib/format';
@@ -17,7 +17,7 @@ import { PictureGroup } from '../PictureGroup';
 import { Readout } from '../Readout';
 import type { Field } from '../state';
 
-// The height of the plot with its title (px)
+// The height of the plot with its title in px
 const HEIGHT = 268;
 
 export function AlongCut({

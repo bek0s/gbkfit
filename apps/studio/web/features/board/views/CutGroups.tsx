@@ -1,7 +1,9 @@
-// Cuts, offset across and velocity up, a group each: its title, and under it
-// the data, the models and their residuals, side by side, as tall as the room
-// lets them all be seen; over the data of a cut along the major axis, the
-// rotation of the models; and under the last, one bar of the colours for all.
+// A group of pictures for each cut: its title, and under it the data, the models and their
+// residuals, side by side. The offset is across and the velocity up.
+//
+// The pictures are as tall as they can be with all cuts in the room. The rotation of the models is
+// drawn over the first picture of a cut along the major axis. Under the last cut is one colour bar
+// for all.
 import { useState } from 'react';
 import type { PVDiagram } from '@/entities/evaluation/views';
 import type { EvaluatedItem } from '@/shared/api/contract';
@@ -26,7 +28,7 @@ import { slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { RotationDots, RotationKey } from './Rotation';
 
-// The least height of a cut (px)
+// The least height of a cut in px
 const LEAST = 150;
 
 export interface ShownCut {
@@ -34,10 +36,9 @@ export interface ShownCut {
   title: string;
   about?: string;
   hint?: string;
-  // The size on the sky of a step of a pixel along it (arcsec; null: not
-  // known)
+  // The size on the sky of a step of a pixel along the cut, in arcsec. Null if it is not known.
   step: number | null;
-  // Whether it is along the major axis, where the rotation of the models goes
+  // Whether the cut is along the major axis. The rotation of the models is drawn over such a cut.
   isMajor?: boolean;
 }
 
@@ -53,10 +54,10 @@ export function CutGroups({
   room,
   isUnderMaps = false,
 }: Pick<ViewProps, 'models' | 'several' | 'state' | 'onState'> & {
-  // What the cuts are of, of each model
+  // The item of each model that the cuts go through
   items: EvaluatedItem[];
   cuts: ShownCut[];
-  // Of each cut
+  // One for each cut
   diagrams: Compared<PVDiagram>[];
   mode: ResidualMode;
   room: Room;
@@ -177,7 +178,7 @@ export function CutGroups({
 
 const peakIn = (pv: PVDiagram | undefined) => (pv ? diagramRange(pv)[1] : 0);
 
-// What is at a point of a cut
+// The readout of a point of a cut
 function CutReadout({
   models,
   compared,

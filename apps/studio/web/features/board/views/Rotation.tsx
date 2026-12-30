@@ -1,12 +1,12 @@
-// The rotation of the models along their major axis, projected on the line of
-// sight (see the server's Rotation), over a cut along that axis.
+// The rotation of the models along their major axis, projected on the line of sight (see Rotation
+// of the server). It is drawn over a cut along that axis.
 import type { PVDiagram } from '@/entities/evaluation/views';
 import { Dot } from '@/shared/ui/text/Dot';
 import styles from './Rotation.module.css';
 import type { BoardModel } from '../models';
 
-// What the dots are, beside the title of the cut: a dot of the colour of each
-// model, whose name is over its own picture
+// The key of the rotation, beside the title of the cut. It has a dot in the colour of each model.
+// The names of the models are over their own pictures.
 export function RotationKey({ models }: { models: BoardModel[] }) {
   return (
     <span
@@ -25,8 +25,8 @@ export function RotationKey({ models }: { models: BoardModel[] }) {
   );
 }
 
-// The dots of a model, those that are on the cut, in its pixels (step: the
-// size of one along it, in arcsec, as the positions are)
+// The dots of the rotation of a model, where they are on the cut. `step` is the size of a pixel
+// along the cut in arcsec, the unit of the positions of the rotation.
 export function RotationDots({
   pv: { positions, spectral },
   rotation,
@@ -43,8 +43,8 @@ export function RotationDots({
   const columnOf = (arcsec: number) =>
     (arcsec / step - positions[0]) / (positions[1] - positions[0]);
   const channelOf = (velocity: number) => (velocity - spectral[0]) / (spectral[1] - spectral[0]);
-  // Each a line of no length whose round ends are as wide as the dot: round
-  // on the page however the cut is stretched
+  // Each dot is a line of no length with round ends. Its ends stay round on the page however the
+  // cut is stretched.
   const d = rotation.positions
     .map((position, i) => [columnOf(position), channelOf(rotation.velocities[i])] as const)
     .filter(([x, y]) => x >= 0 && x <= columns - 1 && y >= 0 && y <= channels - 1)

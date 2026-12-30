@@ -1,4 +1,4 @@
-// The spectra along the slit of an observation: the one cut that they are.
+// The spectra along the slit of an observation. They are drawn as one cut.
 import { BoardBar } from '../BoardBar';
 import { BoardBody } from '../BoardBody';
 import { ContoursTool } from '../ContoursTool';
@@ -15,7 +15,7 @@ export function SlitView(props: ViewProps) {
   const hasErrors = first.kinds.includes('error');
   const mode = modeOf(first, state.mode);
   const { diagram, failed } = useSlitSpectra(models, mode);
-  // Its positions are in arcsec, if they are known
+  // The positions of a slit are in arcsec, if they are known
   const step = models[0].evaluated.slit_positions && 1;
   return (
     <>

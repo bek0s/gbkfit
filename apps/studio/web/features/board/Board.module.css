@@ -3,7 +3,7 @@
     position: relative;
   }
 
-  /* Over the end of its tabs */
+  /* Over the right end of the tabs */
   .busy {
     position: absolute;
     top: 0;

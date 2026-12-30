@@ -1,6 +1,6 @@
-// What the views of a board ask the server for, each as what it compares (see
-// Compared), and why it could not be read, if it failed. The pictures and the
-// plots take these and ask for nothing.
+// What the views of a board read from the server. Each hook gives what a view compares (see
+// Compared), and why it could not be read, if it failed. The pictures and the plots take the
+// results and read nothing themselves.
 import {
   FIRST_MOMENTS,
   lineShown,
@@ -21,9 +21,9 @@ import { partsWhereLit, type Drawn, type MapKind } from './mapKinds';
 import { cubeOf, type BoardModel } from './models';
 import { differenceOf, modeOf, RESIDUAL, type ResidualMode } from './residuals';
 
-// What the arrays of a picture are of: its models, on their grid, and how
-// their residuals are shown. While these stay, the arrays before stay as the
-// next come.
+// A key of the arrays of a picture: its models with the shape of their grid, and how their
+// residuals are shown. While the key stays the same, the last arrays stay on the page until the
+// next ones are read.
 function pictureKey(models: BoardModel[], mode?: ResidualMode): string {
   return JSON.stringify([
     models.map(({ key, evaluated }) => [key, evaluated.items[0].shape]),
@@ -31,15 +31,15 @@ function pictureKey(models: BoardModel[], mode?: ResidualMode): string {
   ]);
 }
 
-// What is asked of a model: its values, and its residuals, if they are shown;
-// of the first also the data and their errors, which are the same for all
+// The arrays that are read for a model: its values and, if they are shown, its residuals. The data
+// and their errors are the same for all models, so they are read with the first.
 const kindsOf = (model: number, mode?: ResidualMode): ArrayKind[] => [
   ...(model === 0 ? (['data', 'error'] as const) : []),
   'model',
   ...(mode ? [RESIDUAL[mode]] : []),
 ];
 
-// A view of each model, as what they compare
+// Puts the views of all models together into what they compare
 function compared<Name extends ViewName, T>(
   views: (ViewData<Name> | undefined)[],
   into: (seen: Seen[Name]) => T,
@@ -86,8 +86,8 @@ export const useCubeChannel = (models: BoardModel[], channel: number, mode: Resi
 
 export type Spectrum = readonly Value[];
 
-// The spectra of a cube at a pixel, or of the galaxy: over the pixels where
-// the data have signal (npixels), or without data, over all of the field
+// The spectra of a cube. If `pixel` is null, they are the spectra of the galaxy: over the pixels
+// where the data have signal, whose number is `npixels`, or, without data, over the whole field.
 export function useCubeSpectra(
   models: BoardModel[],
   pixel: Pixel | null,
@@ -115,20 +115,20 @@ export function useCubeSpectra(
   };
 }
 
-// What the signal is measured in that a view of a model is over: the model with
-// the data of the board (null: the model itself)
+// The model whose data make the mask of a view: the one that has the data of the board. Null if
+// that is the model itself.
 const maskOf = (ofData: BoardModel, model: BoardModel) =>
   model === ofData ? null : ofData.evaluated.of;
 
-// A slit across a cube: a pixel of it, its angle on the pixels, and how far it
-// reaches from the pixel (in pixels; null: to the edges of the cube)
+// A slit across a cube, through a pixel. `pa` is its angle on the pixels. `reach` is how far it
+// goes from the pixel, in pixels. Null if it goes to the edges of the cube.
 export interface CutSlit {
   pa: number;
   centre: Pixel;
   reach: number | null;
 }
 
-// The diagrams along slits across a cube, each of its reach
+// The diagrams along slits across a cube, each cut to the reach of its slit
 export function useCuts(
   models: BoardModel[],
   slits: CutSlit[],
@@ -153,7 +153,7 @@ export function useCuts(
   return {
     diagrams: slits.map(({ reach }, s) => {
       const own = views.slice(s * models.length, (s + 1) * models.length);
-      // All of the positions of the first model, which has them always
+      // The positions are chosen on the first model, which is always read
       const first = own[0]?.of.model;
       const span = first && spanOf(first, reach);
       return compared(own, (pv) => (span ? cropped(pv, span) : pv), mode);
@@ -173,8 +173,8 @@ export function useSlitSpectra(
 
 const alongSlits = new WeakMap<Plane, PVDiagram>();
 
-// The spectra of a slit as a diagram, kept with them, so that it is measured
-// once: its positions are in arcsec already
+// The spectra of a slit as a diagram. It is kept with them, so that its range is measured once. The
+// positions of a slit are in arcsec already, so a step is 1.
 function alongSlit(
   plane: Plane,
   { items, slit_positions: positions, spectral_axis: axis }: Evaluated,
@@ -193,7 +193,7 @@ function alongSlit(
   return made;
 }
 
-// The spectra of regions, those of all of them in an array
+// The spectra of the regions. One array has those of all of them.
 export function useRegionSpectra(models: BoardModel[]): {
   spectra: Compared<Float32Array>;
   failed?: string;
@@ -204,15 +204,17 @@ export function useRegionSpectra(models: BoardModel[]): {
 
 const drawn = (values: Float32Array | undefined): Drawn | undefined => values && { values };
 
-// The moments of a cube, for the eye only: of the data, of their signal, and
-// of each model, where the data or it has signal, about the line chosen, if
-// there are several
+// The moments of a cube, to look at: a fit does not use them. The data have those of their signal,
+// and a model those of the pixels where the data have signal, or, without data, where the model
+// has.
+//
+// `chosen` is the line that the moments are about, if there are several.
 export function useMomentMaps(
   models: BoardModel[],
   chosen: string | null,
 ): { kinds: MapKind[]; lines: string[]; line: string | null; failed?: string } {
-  // The lines are those of the model with the most: one without a line has no
-  // moments of it
+  // The lines are those of the model with the most lines. A model without the chosen line has no
+  // moments of it.
   const lined = models.reduce((most, model) =>
     model.evaluated.lines.length > most.evaluated.lines.length ? model : most,
   );
@@ -237,7 +239,7 @@ export function useMomentMaps(
     pictureKey(models),
   );
   const viewOfModel = (model: BoardModel) => views[asked.indexOf(model)]?.of;
-  // Moments have no errors, so no residuals over the noise
+  // Moments have no errors, so their residuals cannot be in σ
   const item = { ...cube, kinds: cube.kinds.filter((kind) => kind !== 'wresidual') };
   const kinds = FIRST_MOMENTS.map(({ key, title }): MapKind => {
     const data = viewOfModel(lined)?.data?.get(key);
@@ -264,8 +266,8 @@ export function useMomentMaps(
 
 const MAPS: ArrayKind[] = ['data', 'error', 'model', 'residual', 'wresidual'];
 
-// The maps of an observation of maps. Their residuals are read both ways, so
-// that going from one to the other waits for nothing.
+// The maps of an observation of maps. The residuals are read both in σ and in the unit of the data,
+// so that a change from one to the other is at once.
 export function useItemMaps(
   models: BoardModel[],
   mode: ResidualMode,

@@ -1,5 +1,5 @@
-// What a board exports: its view as a figure on white, and its models as the
-// observation records them.
+// The exports of a board: its view as a figure on white, and its models in the format of the
+// observation
 import { useState, type RefObject } from 'react';
 import { modelFile } from '@/entities/evaluation/queries';
 import { fileNameOf, save } from '@/shared/lib/save';
@@ -12,7 +12,7 @@ export function useExports({
   pictures,
   models,
 }: {
-  // What the files are named after
+  // The start of the names of the files
   name: string;
   view: string | undefined;
   pictures: RefObject<HTMLDivElement | null>;
@@ -23,7 +23,7 @@ export function useExports({
     setFailed(null);
     what().catch((error) => setFailed(error instanceof Error ? error.message : String(error)));
   };
-  // Its code is read as it is first wanted
+  // The code that draws figures is loaded when it is first used
   const saveView = (format: 'png' | 'pdf') =>
     saving(async () => {
       const { savePdf, savePng } = await import('@/shared/figure/save');

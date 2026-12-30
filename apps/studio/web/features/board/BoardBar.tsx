@@ -1,6 +1,5 @@
-// The bar of the tools of a view of a board: those that come first, if it is
-// of the observation, then its own, and at its end the field of its maps, if
-// it has one, and Export.
+// The bar of tools of a view of a board. From left to right: the tools that every view of the
+// observation has, the tools of the view, the field of the maps, if the view has maps, and Export.
 import type { ReactNode } from 'react';
 import { MapField } from '@/shared/map/MapTools';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
@@ -16,7 +15,7 @@ export function BoardBar({
 }: {
   field?: Field;
   ofObservation?: boolean;
-  // What the view exports of its own, after what the board does
+  // The exports of the view. They stand after those of the board.
   exports?: MenuEntry[];
   children?: ReactNode;
 }) {

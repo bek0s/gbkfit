@@ -1,6 +1,5 @@
-// The maps of a kind, e.g. the velocities: the data, the models and their
-// residuals, side by side. The wheel rolls the page: the field is that of the
-// tools.
+// The maps of a kind, e.g. the velocities: the data, the models and their residuals, side by side.
+// The wheel rolls the page and does not zoom the maps. The tools of the bar change the field.
 import { coloursOfItem } from '@/entities/dataset/moments';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { CutEnds } from '@/shared/map/Handles';
@@ -20,8 +19,8 @@ import { slotsOf } from '../slots';
 import type { ViewProps } from '../state';
 import { FieldSky } from './FieldSky';
 
-// The pixel under the pointer, and the kind whose map it is on. It is marked
-// on the maps of all of them.
+// The pixel under the pointer, and the kind of the map that it is on. The pixel is marked on the
+// maps of all kinds.
 export type MapHover = { kind: string; at: Pixel } | null;
 
 export function MapGroup({
@@ -44,7 +43,7 @@ export function MapGroup({
   hasSky?: boolean;
   hover: MapHover;
   onHover: (hover: MapHover) => void;
-  // A cut across each of them, whose ends change it
+  // A cut that is drawn over each map. `onCut` changes it when its ends are moved.
   cut?: CutLine;
   onCut?: (cut: CutLine) => void;
 }) {

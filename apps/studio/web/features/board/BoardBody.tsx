@@ -1,4 +1,4 @@
-// The room of the pictures of a view of a board, which are given its size.
+// The room for the pictures of a view of a board. The pictures get its size.
 import { useElementSize } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Failure } from '@/shared/ui/state/Note';
@@ -12,11 +12,11 @@ export function BoardBody({
   failed,
   children,
 }: {
-  // Whether the pictures can be taller than it
+  // Whether the pictures can be taller than the room
   rolls?: boolean;
-  // What only a figure of them says, as the page has it elsewhere
+  // Lines that only an exported figure of the pictures shows. The page has them elsewhere.
   caption?: string[];
-  // Why its pictures could not be read, which shows in their place
+  // Why the pictures could not be read. The reason shows in place of the pictures.
   failed?: string;
   children: (room: Room) => ReactNode;
 }) {

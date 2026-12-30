@@ -1,5 +1,5 @@
-// The marks of the sky on the first map of a view: the beam of the observation,
-// its PSF at half its maximum, a scale bar, and north and east.
+// The marks of the sky on the first map of a view: the PSF of the observation at half its maximum,
+// a scale bar, and the directions of north and east
 import type { PsfWidth } from '@/shared/api/contract';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { Compass, MapSky } from '@/shared/map/SkyMarks';
@@ -8,9 +8,9 @@ export function FieldSky({
   psf,
   frame,
 }: {
-  // Null: it has none, or it is not known
+  // Null if the observation has none, or if it is not known
   psf: PsfWidth | null;
-  // Null: not known
+  // Null if it is not known
   frame: SkyFrame | null;
 }) {
   if (frame === null) return null;

@@ -1,10 +1,10 @@
-// Whether the contours of the models are on every picture
+// The switch of the contours of the models, which are drawn over every picture
 import { upperFirst } from '@mantine/hooks';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { levelsText } from './contours';
 import type { ViewProps } from './state';
 
-// hasErrors: whether the data have errors, which the levels are then of
+// hasErrors: Whether the data have errors. If they do, the levels of the contours are in σ.
 export function ContoursTool({
   state,
   onState,

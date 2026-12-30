@@ -1,7 +1,8 @@
-// The data and the models at the point of a view that the pointer is over, in
-// the bar at the foot of the page: where it is, the data (± their error), and
-// each model with its residual, but of a part alone, whose residual says
-// nothing: in σ, if they are shown so, and of one model also in the unit of
+// The readout of the point under the pointer, in the bar at the foot of the page. It gives the
+// place, the data ± their error, and each model with its residual. A part of a model has no
+// residual, as the data are not of the part alone.
+//
+// The residual is in σ if the pictures show it in σ. For a single model it is also in the unit of
 // the data.
 import { short } from '@/shared/lib/format';
 import { isKnown, type Value } from '@/shared/lib/series';
@@ -21,7 +22,7 @@ export function Readout<T>({
   place: string[];
   models: BoardModel[];
   compared: Compared<T>;
-  // The value at the point
+  // The value at the point under the pointer
   at: (one: T) => Value;
   mode?: ResidualMode;
   unit: string;

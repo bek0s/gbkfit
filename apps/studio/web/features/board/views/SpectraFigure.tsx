@@ -1,5 +1,5 @@
-// The spectra of the data and the models, in a figure of a height; what they
-// are at the channel under the pointer is in the bar at the foot of the page.
+// A figure of the spectra of the data and the models. The bar at the foot of the page gives the
+// values at the channel under the pointer.
 import { useState, type ReactNode } from 'react';
 import { channelsOf } from '@/entities/evaluation/items';
 import type { EvaluatedItem } from '@/shared/api/contract';
@@ -29,7 +29,7 @@ export function SpectraFigure({
   onPick,
 }: {
   models: BoardModel[];
-  // What the spectra are of
+  // The item of the spectra
   item: EvaluatedItem;
   spectra: Compared<Spectrum>;
   failed?: string;
@@ -38,9 +38,9 @@ export function SpectraFigure({
   beside?: ReactNode;
   height: number;
   label: string;
-  // Where they are, as the readout says it before the channel
+  // The place of the spectra. The readout gives it before the channel.
   place?: string[];
-  // The channel marked, and what picks another
+  // The channel that is marked. `onPick` chooses another.
   channel?: number;
   onPick?: (channel: number) => void;
 }) {

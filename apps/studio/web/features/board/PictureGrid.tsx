@@ -1,6 +1,6 @@
-// What a view of a board compares, side by side: the data, the models and
-// their residuals, each a picture with its title, and under them the bar of
-// the colours that the data and the models share, and that of the residuals.
+// The pictures of a view of a board, side by side: the data, the models and their residuals. Each
+// picture has a title. Under the pictures are the colour bar that the data and the models share,
+// and that of the residuals.
 import type { CSSProperties, ReactNode } from 'react';
 import { ColourBar } from '@/shared/map/ColourBar';
 import type { MapFigure } from '@/shared/map/MapFigure';
@@ -15,14 +15,14 @@ import type { BoardModel } from './models';
 import { residualRange, type ResidualMode } from './residuals';
 import { shownIn, slotAbout, slotLabel, pictureTitle } from './slots';
 
-// How the residuals are shown, and how that changes (null: they can only be
-// in the unit of the data)
+// How the residuals are shown, and what changes it. `onMode` is null if they can only be shown in
+// the unit of the data.
 export interface Residuals {
   mode: ResidualMode;
   onMode: ((mode: ResidualMode) => void) | null;
 }
 
-// What a picture has whatever it draws
+// The props that every picture has, whatever it draws
 type Figure = Pick<
   Parameters<typeof MapFigure>[0],
   'title' | 'about' | 'values' | 'range' | 'diverging' | 'label' | 'stretch' | 'onStretch'
@@ -47,21 +47,19 @@ export function PictureGrid<T extends { values: Float32Array }>({
   several: boolean;
   layout: Layout;
   compared: Compared<T>;
-  // What it is of, as the label of each picture says it, e.g. a channel
+  // What the pictures show, e.g. a channel. The label of each picture says it.
   what: string;
-  // The range of the colours of the data and the models (null: not known
-  // yet), and their unit
+  // The range of the colours of the data and the models. Null if it is not known yet.
   range: [number, number] | null;
   diverging?: boolean;
   unit: string;
   colours: BoardColours;
   residuals: Residuals;
-  // Whether its bars are under it, not under another that shares them
+  // Whether the grid has colour bars. If not, another grid under it has them for both.
   hasBars?: boolean;
-  // In its place of the layout
+  // The spectrum. The layout gives its place.
   spectrum?: ReactNode;
-  // A picture of the grid: what it has, what it shows (undefined: not read
-  // yet), and where it is
+  // Draws a picture of the grid. `one` is what it shows, undefined if it is not read yet.
   children: (
     figure: Figure,
     one: T | undefined,
@@ -70,7 +68,7 @@ export function PictureGrid<T extends { values: Float32Array }>({
 }) {
   const { slots, side, columns, places, alone } = layout;
   const rangeOfResiduals = residualRange(residuals.mode, range);
-  // The numbers of a spectrum in the second column hang in the gap
+  // The numbers of the axis of a spectrum in the second column are in the gap before it
   const hangs = spectrum !== undefined && !alone && layout.spectrum.column > 1;
   return (
     <div
@@ -114,7 +112,8 @@ export function PictureGrid<T extends { values: Float32Array }>({
         </div>
       )}
       {spectrum !== undefined && (
-        // Alone, as wide as all of them; else as tall as a row and its bar
+        // A spectrum in a row of its own is as wide as all of the pictures. A spectrum beside
+        // pictures is as tall as a picture and its colour bar.
         <div
           style={{
             ...placeStyle(layout.spectrum),
@@ -130,14 +129,14 @@ export function PictureGrid<T extends { values: Float32Array }>({
   );
 }
 
-// A row of pictures after another has a gap over it, a row of bars none
+// A row of pictures has a gap over it, but the first. A row of colour bars has none.
 const placeStyle = ({ row, column, span }: GridCell): CSSProperties => ({
   gridRow: String(row),
   gridColumn: `${column} / span ${span}`,
   marginTop: row > 1 && row % 2 === 1 ? GAP : undefined,
 });
 
-// The unit of the residuals, a menu if they can be over the noise too
+// The unit of the residuals. It is a menu if they can also be shown in σ.
 function ResidualUnit({ unit, mode, onMode }: Residuals & { unit: string }) {
   if (onMode === null) return unit;
   const inData = unit || 'as the data';

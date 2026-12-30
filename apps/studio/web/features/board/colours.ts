@@ -1,5 +1,5 @@
-// The stretches of the colours of a view: of its data and models, and of
-// its residuals, each kept for a key (e.g. a moment).
+// The stretches of the colours of a view: one for the data and the models, and one for the
+// residuals. They are kept under a key, e.g. that of a moment.
 import { useStretch, type Stretching } from '@/shared/map/stretch';
 
 export interface BoardColours {

@@ -1,8 +1,8 @@
-// The cube of an observation: a channel of the data, of each model and of its
-// residuals, side by side, which the stepper of the bar, the arrow keys and
-// the line on the spectrum change; and under them the spectrum of the galaxy,
-// or of the pixel that a click on a map picks. A click on it again, Esc or its
-// button take it off.
+// The cube of an observation: a channel of the data, of each model and of its residuals, side by
+// side. The stepper of the bar, the arrow keys and the line on the spectrum change the channel.
+//
+// Under the maps is the spectrum of the galaxy. A click on a map shows that of the pixel instead. A
+// second click on the pixel, Esc or a button go back to that of the galaxy.
 import { useState } from 'react';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { nearestIndex } from '@/shared/lib/series';
@@ -28,8 +28,9 @@ import type { ViewProps } from '../state';
 import { CubeSpectra } from './CubeSpectra';
 import { FieldSky } from './FieldSky';
 
-// The channel shown at first: the middle of the light of the data; without
-// data, where the lines of the galaxy land, or the middle of the cube
+// The channel that is shown at first: the one at the middle of the light of the data. Without data,
+// it is the one at the systemic velocity of the galaxy, or, if that is not known, the middle one of
+// the cube.
 function firstChannel(models: BoardModel[], nchannels: number): number {
   const { central_channel: middle, spectral_axis: axis } = models[0].evaluated;
   const landed = subjectOf(models).evaluated.placement?.systemic_velocity ?? null;
@@ -54,7 +55,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
   useStepKeys((by) => setChannel(channel + by));
   const channelText = channelTextOf(models[0], channel);
 
-  // One off the grid, e.g. of data since cropped, is not picked
+  // A pixel that is not on the grid, e.g. of data that were cropped since, counts as not picked
   const pixel = marks.pixel && marks.pixel[0] < nx && marks.pixel[1] < ny ? marks.pixel : null;
   const pick = (next: Pixel | null) => onMarks({ pixel: next });
   useEscape(pixel ? () => pick(null) : null);

@@ -1,21 +1,30 @@
-// How the pictures of a board share its room. Those of one model: the data,
-// a part of the model, the model and its residuals, in one row if they are
-// large enough so, else two to a row; of several models, the data and each
-// model in a row, and their residuals under them, or, in a narrow room, each
-// model beside its residuals. Under them, the colour bar that the data and
-// the models share, and that of the residuals; and a place left for a
-// spectrum.
+// How the pictures of a board share its room.
+//
+// The pictures of one model are the data, a part of the model, the model and its residuals. They
+// are in one row if they are large enough in it, else two to a row.
+//
+// For several models, the data and the models are in one row and the residuals in a row under it.
+// In a narrow room, each model is beside its residuals instead.
+//
+// The data and the models share a colour bar, and the residuals have one of their own. Both are
+// under the pictures. A place is left for a spectrum.
 import { FOOT, HANG } from '@/shared/plot/frame';
 
-// The gap between pictures, and the height of a name over one and of a
-// colour bar under one (px)
+// The gap between pictures, the height of the name over a picture and the height of the colour bar
+// under it, in px
 export const GAP = 18;
 export const OVER = 24;
 export const BAR = 36;
 
-// The least height of a plot, less its name and its numbers; and the least
-// side of a map, under which the maps of several models do not all have to
-// be seen at once, and that which they then have at most (px)
+// PLOT: The least height of a plot without its name and its numbers.
+//
+// LEAST: The least side of a map.
+//
+// SMALL: If the maps of several models are smaller than this, they are not all shown at once.
+//
+// ROLLED: The largest side of a map in that case.
+//
+// All are in px.
 const PLOT = 120;
 const LEAST = 96;
 const SMALL = 130;
@@ -26,16 +35,15 @@ export interface Room {
   height: number;
 }
 
-// A picture: of the data, of a model (by its index: also of a part alone),
-// or of its residuals
+// What a picture shows: the data, a model or its residuals. `model` is the index of the model,
+// which can be a part of another one.
 export interface PictureSlot {
   kind: 'data' | 'model' | 'residual';
   model: number;
 }
 
-// The place of a picture in the grid (its row and its column, from 1, and
-// how many columns it spans); each row of pictures has a row of colour bars
-// after it
+// The place of a picture in the grid. Rows and columns count from 1, and `span` is a number of
+// columns. A row of colour bars follows each row of pictures.
 export interface GridCell {
   row: number;
   column: number;
@@ -44,18 +52,18 @@ export interface GridCell {
 
 export interface Arrangement {
   columns: number;
-  // Of each slot, in their order
+  // One for each slot, in the same order
   places: GridCell[];
-  // Of the colour bar of the data and the models, and of that of the
-  // residuals (null: without any)
+  // `bar` is the colour bar of the data and the models, `residualBar` that of the residuals. Null
+  // if there are no residuals.
   bar: GridCell;
   residualBar: GridCell | null;
-  // Where a spectrum goes, and whether it is in a row of its own
+  // The place of a spectrum, and whether the spectrum has a row of its own
   spectrum: GridCell;
   alone: boolean;
 }
 
-// How pictures are laid out in their room, with the side of each (px)
+// An arrangement of pictures with the side of each picture in px
 export interface Layout extends Arrangement {
   slots: PictureSlot[];
   side: number;
@@ -71,8 +79,12 @@ export function layoutIn(
   return { slots, side, ...arranged(slots, several, wide) };
 }
 
-// Where the pictures go (several: of several models, each of its own run);
-// wide: a row for all of one model
+// Where each picture goes.
+//
+// several: Whether the models are of different runs.
+//
+// wide: For one model, whether all pictures are in one row. For several models, whether the
+// residuals are in a row under the models.
 export function arranged(slots: PictureSlot[], several: boolean, wide: boolean): Arrangement {
   const residuals = slots.filter(({ kind }) => kind === 'residual').length;
   const others = slots.length - residuals;
@@ -103,8 +115,8 @@ export function arranged(slots: PictureSlot[], several: boolean, wide: boolean):
       alone: true,
     };
   }
-  // Two to a row: the bar of the data and the models under the last of
-  // these, beside that of the residuals if they share its row
+  // Two pictures to a row. If the last model and the first residuals are in the same row, each of
+  // them has its colour bar under it.
   const place = (i: number): GridCell => ({
     row: 2 * Math.floor(i / 2) + 1,
     column: (i % 2) + 1,
@@ -130,11 +142,13 @@ export function arranged(slots: PictureSlot[], several: boolean, wide: boolean):
   };
 }
 
-// The side of the maps of a room, and whether they are in a row each kind
-// (see arranged). All of them are seen at once, with a spectrum, if they
-// can be, and are not too small so (else each model beside its residuals,
-// and the view rolls); or, of a view that rolls, each row of them is, no
-// smaller than they are in the other views.
+// The side of the maps of a room, and whether the arrangement is wide (see arranged).
+//
+// The maps and a spectrum are all seen at once if the maps are not too small for it. If they are,
+// each model is beside its residuals and the view rolls.
+//
+// rolls: Whether the view rolls anyway. The arrangement is then wide if the maps have a side of 150
+// px or more in it.
 export function sideOf(
   { width, height }: Room,
   slots: PictureSlot[],
@@ -164,8 +178,8 @@ export function sideOf(
   return { side: Math.floor(Math.max(LEAST, isWide ? wide : narrow)), wide: isWide };
 }
 
-// The height of a spectrum beside maps of a side: as tall as one with its
-// bar, or, in a row of its own, what is left of the room
+// The height of a spectrum. Beside maps, it is that of a map with its name and its colour bar. In a
+// row of its own, it is what the maps leave of the room.
 export function spectrumHeight({ height }: Room, { side, alone, spectrum }: Layout): number {
   const beside = OVER + side + BAR;
   if (!alone) return beside;

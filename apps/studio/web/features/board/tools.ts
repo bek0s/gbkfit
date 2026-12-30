@@ -1,13 +1,14 @@
-// What a board gives the bar and the body of each of its views.
+// What a board gives to the bar and the body of each of its views
 import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 
 interface Tools {
-  // The first of those of an observation, e.g. which is shown
+  // The tools that come first in the bar of a view of the observation, e.g. the choice of the
+  // observation
   first: ReactNode;
-  // What the board exports
+  // The exports of the board
   exports: MenuEntry[];
-  // The pictures of the view, which its figure is of
+  // The element of the pictures of the view. An exported figure is made from it.
   pictures: RefObject<HTMLDivElement | null>;
 }
 

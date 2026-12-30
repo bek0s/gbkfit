@@ -1,10 +1,10 @@
-// The contours of the models of a board, over its pictures.
+// The contours of the models of a board, drawn over its pictures
 import { contourPath } from '@/shared/lib/contour';
 import type { Compared } from './compared';
 import type { BoardModel } from './models';
 
-// Their levels: in σ of the data, or without errors, fractions of the
-// brightest of the model
+// The levels of the contours are in σ of the data. For data without errors, they are fractions of
+// the peak of the model.
 const SIGMA_LEVELS = [3, 6, 12, 24];
 const PEAK_LEVELS = [1 / 16, 1 / 8, 1 / 4, 1 / 2];
 
@@ -23,8 +23,8 @@ export interface ModelContours {
   path: string;
 }
 
-// Those of each model over a picture of a shape, in its colour (of those of a
-// peak, to be told, as it can be of several pictures)
+// The contours of each model, in its colour. The caller gives the peak of a model, as it can be the
+// peak over several pictures.
 export function contoursOf<T extends { values: Float32Array }>(
   models: BoardModel[],
   { error, models: compared }: Compared<T>,
@@ -40,8 +40,8 @@ export function contoursOf<T extends { values: Float32Array }>(
 
 const paths = new WeakMap<Float32Array, { of: Float32Array | number; path: string }>();
 
-// The path of those of a model (see contourPath): of the model over the
-// errors of the data, or without them, of the model; kept with it
+// The path of the contours of a model (see contourPath). It is kept with the values of the model.
+// With errors, the contours are those of the model divided by the errors.
 function pathOf(
   model: Float32Array,
   error: Float32Array | undefined,

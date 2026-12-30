@@ -1,5 +1,5 @@
-// The moments of the cubes of an observation, for the eye only: a group of maps
-// of each.
+// The moments of the cubes of an observation, a group of maps for each. They are only to look at: a
+// fit does not use them.
 import { useState } from 'react';
 import { MOMENTS_SNR } from '@/entities/dataset/moments';
 import { LinePick } from '@/features/viewers/LinePick';

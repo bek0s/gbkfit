@@ -1,5 +1,5 @@
-// The maps of moment maps or of an image, which are what is fitted: a group of
-// each, and under them the values along a cut across them all.
+// The maps of an observation of moment maps or of an image, which are what is fitted. Each kind has
+// a group of maps. Under them are the values along a cut across all maps.
 import { useState } from 'react';
 import { pixelsOf } from '@/entities/evaluation/items';
 import { cutThrough } from '@/shared/map/cut';
@@ -12,7 +12,7 @@ import type { ViewProps } from '../state';
 import { AlongCut } from './AlongCut';
 import { MapGroup, type MapHover } from './MapGroup';
 
-// How far the ends of the cut are from its middle at first, of the map
+// At first, the ends of the cut are this fraction of the map from its middle
 const REACH = 0.45;
 
 export function MapsView(props: ViewProps) {
@@ -21,8 +21,7 @@ export function MapsView(props: ViewProps) {
   const { kinds, failed } = useItemMaps(models, state.mode);
   const [hover, setHover] = useState<MapHover>(null);
   const [nx, ny] = pixelsOf(kinds[0].item);
-  // At first along the major axis of the model that the maps are about,
-  // through its centre
+  // At first, the cut is along the major axis of the model and through its centre
   const subject = subjectOf(models);
   const cut =
     marks.across ??

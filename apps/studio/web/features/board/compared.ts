@@ -1,16 +1,15 @@
-// What a picture or a plot of a board compares.
+// What a picture or a plot of a board compares
 import type { EvaluatedItem } from '@/shared/api/contract';
 
-// The data and their errors, and of each model its values and its residuals
-// as shown, each as far as it is read. One of them is e.g. a channel, a cut
-// or a spectrum.
+// The data, their errors, and the values and the shown residuals of each model. `T` is e.g. a
+// channel, a cut or a spectrum. What is not read yet is undefined.
 export interface Compared<T> {
   data?: T;
   error?: T;
   models: { model?: T; residual?: T }[];
 }
 
-// The same of what one of them is made into
+// Applies a function to everything that is compared
 export function mapped<T, U>(
   { data, error, models }: Compared<T>,
   into: (one: T) => U,

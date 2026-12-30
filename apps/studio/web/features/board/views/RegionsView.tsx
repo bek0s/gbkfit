@@ -1,5 +1,5 @@
-// The spectra of the regions of an observation: a plot of each, some at a time
-// if they are many, from the one whose number is typed.
+// The spectra of the regions of an observation, a plot for each. If there are many regions, only
+// some are shown at a time, from the region whose number is typed.
 import { unitText } from '@/shared/lib/units';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
@@ -12,8 +12,7 @@ import { captionOf } from '../slots';
 import type { ViewProps } from '../state';
 import { SpectraFigure } from './SpectraFigure';
 
-// The most plots at once, the least width of one and its height with its
-// name (px)
+// The most plots at once, and the least width of a plot and its height with its name in px
 const MOST = 12;
 const LEAST = 340;
 const HEIGHT = 250;
@@ -22,7 +21,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
   const [item] = models[0].evaluated.items;
   const [nchannels, nregions] = item.shape;
   const { spectra, failed } = useRegionSpectra(models);
-  // The spectrum of a region in the array of those of all
+  // Takes the spectrum of a region from the array of all spectra
   const spectrumOf = (region: number) => (values: Float32Array) =>
     Array.from({ length: nchannels }, (_, c) => values[c * nregions + region]);
   const start = Math.min(marks.region, nregions - 1);

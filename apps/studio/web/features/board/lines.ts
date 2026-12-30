@@ -1,9 +1,9 @@
-// The lines of the models of a board in a plot.
+// The lines of the models of a board in a plot
 import type { Value } from '@/shared/lib/series';
 import type { ProfileLine } from '@/shared/plot/ProfilePlot';
 import type { BoardModel } from './models';
 
-// Of the values of each model, by its index
+// `values` gives the values of the model at an index
 export function modelLines(
   models: BoardModel[],
   values: (model: number) => readonly Value[],

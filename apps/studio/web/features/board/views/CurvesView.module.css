@@ -1,5 +1,5 @@
 @layer screens {
-  /* The numbers of the plot hang in the room of those of the maps */
+  /* The numbers of the axis stand in the room that the maps leave for theirs */
   .curves {
     flex: 1;
     min-height: 0;

@@ -1,26 +1,26 @@
-// The residuals of a board: the data minus a model.
+// The residuals of a board: the data minus a model
 import { significant } from '@/shared/lib/format';
 import type { EvaluatedItem } from '@/shared/api/contract';
 
-// Over the noise (in σ), or in the unit of the data
+// In σ, or in the unit of the data
 export type ResidualMode = 'sigma' | 'difference';
 
-// Over the noise, the colours span this many σ about 0
+// In σ, the colours go from -SIGMAS to SIGMAS
 const SIGMAS = 5;
 
-// How the residuals of an item are shown: over the noise only if they can be
+// How the residuals of an item are shown. They are in σ only if the item has such residuals.
 export function modeOf(item: EvaluatedItem, mode: ResidualMode): ResidualMode {
   return item.kinds.includes('wresidual') ? mode : 'difference';
 }
 
-// The arrays that they are, and whether an item has them (none without data)
+// The kind of array of the residuals in each mode
 export const RESIDUAL = { sigma: 'wresidual', difference: 'residual' } as const;
 
 export const hasResidual = ({ kinds }: EvaluatedItem, mode: ResidualMode): boolean =>
   kinds.includes(RESIDUAL[mode]);
 
-// The range of their colours: over the noise, one for all; in the unit of the
-// data, half the range of the colours of the data, about 0 (null: not known)
+// The range of the colours of the residuals. In σ it is the same for all. In the unit of the data
+// it is centred on 0 and as wide as that of the data. Null if that of the data is not known.
 export function residualRange(
   mode: ResidualMode,
   data: [number, number] | null,
@@ -31,7 +31,7 @@ export function residualRange(
   return [-half, half];
 }
 
-// Their rms, as their title says it, e.g. 'rms 4.9σ' (none of no values)
+// The rms of residuals as their title says it, e.g. 'rms 4.9σ'. Undefined if there are no values.
 export function rmsText(values: Float32Array | undefined, mode: ResidualMode): string | undefined {
   let sum = 0;
   let count = 0;
@@ -47,8 +47,8 @@ export function rmsText(values: Float32Array | undefined, mode: ResidualMode): s
 
 const differences = new WeakMap<Float32Array, WeakMap<Float32Array, Float32Array>>();
 
-// The data minus a model, of maps of one size (none of others), kept with
-// them: the same array as long as they are, so that its map is drawn once
+// The data minus a model. Undefined if the two maps are not of the same size. The difference is
+// kept with them, so that a map draws it once.
 export function differenceOf(data: Float32Array, model: Float32Array): Float32Array | undefined {
   if (data.length !== model.length) return undefined;
   const kept = differences.get(data) ?? new WeakMap<Float32Array, Float32Array>();

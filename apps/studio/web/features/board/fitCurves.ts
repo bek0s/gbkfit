@@ -1,9 +1,11 @@
-// The curves of a galaxy of a fit along its radius, as the plots of a board: of
-// the galaxy, its rotation (that of its components and the circular speeds
-// of its mass), the dispersions and the light of its components; or of one
-// of its components, its speeds along each direction, its dispersion and
-// its light, in the colours that its parts have on its own screen; with
-// their bands of 1 sigma, if they have any.
+// The curves of a galaxy of a fit along its radius, as the plots of a board.
+//
+// A galaxy has a plot of its rotation, with the speeds of its components and the circular speeds of
+// its mass, one of the dispersions and one of the light of its components. A single component has a
+// plot of its speeds along each direction, one of its dispersion and one of its light.
+//
+// The parts have the colours that they have on the screen of the galaxy. Curves with errors have a
+// band of 1 sigma.
 import { coloursOf, partsOf } from '@/entities/galaxy/colours';
 import { curvesOf, drawnAs, massCurves, motionsOf } from '@/entities/galaxy/curves';
 import type { SetupCurves, Curve as RadialCurve } from '@/shared/api/contract';
@@ -11,14 +13,14 @@ import type { Options } from '@/shared/lib/options';
 import type { Curve } from '@/shared/plot/curves';
 import { changes, type CurvePlotted } from './views/CurvesView';
 
-// What curves are of: a galaxy (its index), or a component of it, by name
+// What the curves are of: a galaxy, by its index, or a component of it, by its name
 export interface CurvesOf {
   galaxyIndex: number;
   component: string | null;
 }
 
-// The plots of a galaxy (its options), or of a component of it, but of the
-// curves that do not change with the radius
+// The plots of a galaxy, given by its options, or of one of its components. Curves that do not
+// change with the radius are left out.
 export function plotsOf(
   { curves }: SetupCurves,
   component: string | null,
@@ -26,7 +28,7 @@ export function plotsOf(
 ): CurvePlotted[] {
   const { components, mass } = partsOf(galaxy);
   const colours = coloursOf(components);
-  // The curves of a single component do not have its name
+  // The curves of an only component do not have its name
   const nameOf = (curve: RadialCurve) => curve.component ?? components[0]?.name ?? '';
   const isShown = (curve: RadialCurve) => component === null || nameOf(curve) === component;
   const colourOf = (curve: RadialCurve) => colours.get(nameOf(curve)) ?? 'fg2';

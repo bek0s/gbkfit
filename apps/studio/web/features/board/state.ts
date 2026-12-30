@@ -1,5 +1,5 @@
-// What a board shows, and what is marked of what it shows. It is kept as the
-// board shows other models, e.g. another run of a fit.
+// What a board shows and what is marked on it. This state stays while the board changes to other
+// models, e.g. to another run of a fit.
 import { useState } from 'react';
 import type { SkyFrame } from '@/shared/lib/sky';
 import type { CutLine } from '@/shared/map/cut';
@@ -8,9 +8,9 @@ import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import type { BoardModel } from './models';
 import type { ResidualMode } from './residuals';
 
-// The views of a cube, of maps, of the spectra of a slit and of regions; of
-// any of these, the curves of the models; of a run, the posterior of a
-// sampler and the progress; and of several runs, their merits and values
+// The first six are the views of an observation: of a cube, of maps, of the spectra of a slit and
+// of those of regions. The others are the curves of the models, the posterior and the progress of a
+// run, and the merits and the values of several runs.
 export type BoardView =
   | 'cube'
   | 'pv'
@@ -24,22 +24,23 @@ export type BoardView =
   | 'merits'
   | 'values';
 
-// What the views of an observation mark
+// The marks of the views of an observation
 export interface BoardMarks {
-  // The part of its field shown (null: all of it)
+  // The part of the field that is shown. Null for the whole field.
   zoom: ZoomView | null;
-  // The channel shown (null: that of the most light)
+  // The channel that is shown. Null until one is chosen: the view then shows the one at the middle
+  // of the light (see firstChannel).
   channel: number | null;
-  // The pixel whose spectrum is shown (null: that of the galaxy)
+  // The pixel whose spectrum is shown. Null for the spectrum of the galaxy.
   pixel: Pixel | null;
-  // Whether the cuts of a cube are along the axes of its galaxy or drawn,
-  // the cut drawn, and that across maps (null: not moved yet)
+  // `cut` says whether the cuts of a cube are along the axes of its galaxy or drawn by hand.
+  // `drawn` is the cut drawn by hand, `across` the cut across maps. Each is null until it is moved.
   cut: 'axes' | 'drawn';
   drawn: CutLine | null;
   across: CutLine | null;
-  // The line that the moments are about (null: the first)
+  // The line that the moments are about. Null for the first.
   line: string | null;
-  // The first of the regions shown
+  // The first region that is shown
   region: number;
 }
 
@@ -55,14 +56,14 @@ const NO_MARKS: BoardMarks = {
 };
 
 export interface BoardState {
-  // Null: the first
+  // Null for the first view
   view: BoardView | null;
-  // The text in the place of the view, by its key (null: none)
+  // The key of the text that is shown in place of the view. Null for none.
   text: string | null;
-  // Whether the contours of the models are on every picture
+  // Whether the contours of the models are drawn over every picture
   contours: boolean;
   mode: ResidualMode;
-  // By the key of each observation
+  // The marks of each observation, by its key
   marks: Record<string, BoardMarks>;
 }
 
@@ -80,21 +81,21 @@ export function marksOf(state: BoardState, key: string): BoardMarks {
   return state.marks[key] ?? NO_MARKS;
 }
 
-// The field of the maps of a view
+// The field that the maps of a view show
 export interface Field {
   frame: SkyFrame | null;
   zoom: ReturnType<typeof useZoom>;
 }
 
-// What a view of a board is given
+// The props of a view of a board
 export interface ViewProps {
-  // The first gives the data, the same for all
+  // The first model has the data, which are the same for all
   models: BoardModel[];
-  // Whether each is of a run of its own, not a part of one alone
+  // Whether the models are of several runs. If not, they are the model of one run and parts of it.
   several: boolean;
   state: BoardState;
   onState: (change: Partial<BoardState>) => void;
-  // Of its observation
+  // The marks of the observation that is shown
   marks: BoardMarks;
   onMarks: (change: Partial<BoardMarks>) => void;
   field: Field;

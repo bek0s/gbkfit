@@ -1,4 +1,4 @@
-// The pictures of a comparison: which there are, and what each says it is.
+// Which pictures a comparison has, and what each says about itself
 import type { ReactNode } from 'react';
 import { significant } from '@/shared/lib/format';
 import { Dot } from '@/shared/ui/text/Dot';
@@ -11,8 +11,8 @@ import { rmsText, type ResidualMode } from './residuals';
 const PARTS_FIRST = (a: BoardModel, b: BoardModel) =>
   Number(b.part ?? false) - Number(a.part ?? false);
 
-// The data, the models, those of a part alone first, and their residuals,
-// but of those of a part
+// The pictures in their order: the data, the parts of a model, the models, and the residuals of the
+// models. Parts have no residuals.
 export function slotsOf(
   models: BoardModel[],
   has: { data: boolean; residual: (model: number) => boolean },
@@ -27,7 +27,7 @@ export function slotsOf(
   ];
 }
 
-// What a picture shows of a comparison
+// What a picture shows
 export function shownIn<T>(
   { data, models }: Compared<T>,
   { kind, model }: PictureSlot,
@@ -35,7 +35,8 @@ export function shownIn<T>(
   return kind === 'data' ? data : models[model]?.[kind];
 }
 
-// The title of a picture (several: that of a model has the mark of its colour)
+// The title of a picture. If there are several models, a dot of its colour is before the name of
+// each.
 export function pictureTitle(
   { kind, model }: PictureSlot,
   models: BoardModel[],
@@ -53,8 +54,8 @@ export function pictureTitle(
   );
 }
 
-// What is said beside it: of a model, what it is (e.g. at the start values),
-// or of several, the reduced χ² of the data; of residuals, their rms
+// The text beside the title of a picture. For a model it is what the model says about itself, e.g.
+// 'at the start values', or, if there are several, its reduced χ². For residuals it is their rms.
 export function slotAbout(
   { kind, model }: PictureSlot,
   models: BoardModel[],
@@ -68,14 +69,14 @@ export function slotAbout(
   return about ?? (several && chi2 !== null ? `χ²ᵣ ${significant(chi2, 4)}` : undefined);
 }
 
-// The same for who cannot see it
+// The label of a picture for screen readers
 export function slotLabel({ kind, model }: PictureSlot, models: BoardModel[]): string {
   if (kind === 'data') return 'The data';
   return `${models[model].name}${kind === 'residual' ? ', the residual' : ''}`;
 }
 
-// What a figure of the models says of them: the reduced χ² of one, as those of
-// several are beside their names, and the levels of the contours, if any
+// The caption of an exported figure: the reduced χ² of a single model, and the levels of the
+// contours, if they are drawn. The reduced χ² of several models are beside their names.
 export function captionOf(
   models: BoardModel[],
   several: boolean,
