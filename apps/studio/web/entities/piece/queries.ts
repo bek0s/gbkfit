@@ -1,5 +1,5 @@
-// What the page reads of the pieces of projects (their pieces and setups) and
-// changes of them (see also renewal/renew.ts: what a change makes old).
+// The calls that read and change the pieces of a project. renewal/renew.ts says what must be read
+// again after a change.
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { hasValues } from '@/entities/project/pieceKinds';
@@ -8,22 +8,21 @@ import { ANY, call } from '@/shared/api/client';
 import type { Options, Piece, PieceContent, PieceFolder, PieceRef } from '@/shared/api/contract';
 import { listedPieces, type ListedPiece } from './listed';
 
-/** Of a piece of a project, or of all of them. */
+/** The key of a piece of a project, or of all its pieces that are read one by one. */
 export const pieceKey = (project: string, ...of: [] | [PieceFolder, string | null]) =>
   ['piece', project, ...of] as const;
 
-/** Of those of a folder of a project, read together, or of each folder. */
+/** The key of the pieces of a folder that are read together, or of those of all folders. */
 export const piecesKey = (project: string, ...of: [] | [PieceFolder]) =>
   ['pieces', project, ...of] as const;
 
-// A piece of a project by its folder and name (null: none): its options, and
-// of a galaxy or a lens the values of its parameters
+// A piece of a project by its folder and its name: its options, and for a galaxy or a lens the
+// values of its parameters. Nothing is read if the name is null.
 export function usePiece(project: string, folder: PieceFolder, name: string | null) {
   return useQuery(pieceQuery(project, folder, name));
 }
 
-// Pieces of a folder of a project (as usePiece), in the order of the names
-// given (undefined until read)
+// Several pieces of a folder, in the order of the names. A piece is undefined until it is read.
 export function usePieces(
   project: string,
   folder: PieceFolder,
@@ -46,13 +45,13 @@ export function pieceQuery(project: string, folder: PieceFolder, name: string | 
   };
 }
 
-// The pieces of a folder of a project, read together: each by its name
+// All pieces of a folder, read in one call. The result gives a piece by its name.
 export function usePiecesOf(project: string, folder: PieceFolder): (name: string) => ListedPiece {
   const { data, error } = useQuery({
     queryKey: piecesKey(project, folder),
     queryFn: async ({ client, signal }) => {
       const pieces = await call('get', '/pieces', { query: { project, folder }, signal });
-      // The screen of each opens with what is known of it
+      // The screen of a piece can then open with what is already known
       for (const piece of pieces.filter((each) => 'content' in each))
         client.setQueryData<Piece>(
           pieceKey(project, folder, piece.name),
@@ -64,7 +63,7 @@ export function usePiecesOf(project: string, folder: PieceFolder): (name: string
   return useMemo(() => listedPieces(data, error), [data, error]);
 }
 
-// The text of a piece of options, as a project writes it (YAML, block style)
+// The text of the options of a piece, as it is written to the file of the project (YAML)
 export function usePieceText() {
   return useMutation({
     mutationFn: async (content: Options) => {
@@ -74,8 +73,8 @@ export function usePieceText() {
   });
 }
 
-// Make a piece of a project: of its options and the values of its parameters
-// (none given: {}), or from the template of its folder
+// Create a piece from its options and the values of its parameters, or, without options, from the
+// template of its folder
 export function useCreatePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -104,8 +103,7 @@ export function useCreatePiece(project: string) {
   });
 }
 
-// Copy a piece of a project under a new name; resolves to the copy, once the
-// project has it
+// Copy a piece under a new name. The call resolves to the copy when the project has it.
 export function useCopyPiece(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -115,8 +113,8 @@ export function useCopyPiece(project: string) {
   });
 }
 
-// Write a piece of a project: the change of the one of a revision, or of
-// whatever it is now (ANY); resolves to it as written
+// Save a piece. `basedOn` is the revision that the user has edited, or ANY to replace whatever is
+// there. The call resolves to the saved piece.
 export function useUpdatePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -140,8 +138,8 @@ export function useUpdatePiece(project: string) {
   });
 }
 
-// Rename a piece of a project, whatever it is now, and the pieces that name
-// it with it; resolves once the project has it by its new name
+// Rename a piece, and change its name in the pieces that use it. The call resolves when the project
+// has the new name.
 export function useRenamePiece(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -159,8 +157,7 @@ export function useRenamePiece(project: string) {
   });
 }
 
-// Delete a piece of a project, whatever it is now; a fit with its runs, or
-// without them
+// Delete a piece. A fit can be deleted with its runs or without them.
 export function useDeletePiece(project: string) {
   const client = useQueryClient();
   return useMutation({

@@ -14,7 +14,7 @@ it('the pieces of a project are checked a few at a time, each shown as it is', a
   const answers = [
     { checks: [check('a', 'wrong')], nleft: 1 },
     { checks: [check('a', 'wrong'), check('b', 'right')], nleft: 0 },
-    // A piece changed: both are checked anew
+    // A piece has changed, so both are checked again
     { checks: [check('a', 'right')], nleft: 1 },
     { checks: [check('a', 'right'), check('b', 'right')], nleft: 0 },
   ];

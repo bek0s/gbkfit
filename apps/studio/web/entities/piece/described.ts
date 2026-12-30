@@ -1,4 +1,4 @@
-// What the library says of a piece as it is edited, or saved: its description.
+// The library's description of a piece, as it is saved or being edited.
 import {
   useQuery,
   type QueryKey,
@@ -9,13 +9,19 @@ import { useMemo } from 'react';
 import { failureOf, type Problem } from '@/shared/lib/problems';
 
 export type Described<Description> = UseQueryResult<Description> & {
-  /** Whether it is of the piece as it is now, not of the one before, which stays until then. */
+  /**
+   * Whether the description belongs to the piece as it is now. While the next description is on its
+   * way, the previous one stays.
+   */
   isCurrent: boolean;
-  /** Its problems, and as one more, why it could not be described. */
+  /** The problems of the piece. If the description has failed, that is one of them. */
   problems: Problem[];
 };
 
-/** A description (see draftQuery), whose failure is one of the problems of its piece. */
+/**
+ * The description of a piece (see draftQuery). A failure of the server is added to the problems of
+ * the piece.
+ */
 export function useDescribed<
   Description extends { problems: Problem[] },
   Data extends { problems: Problem[] },
