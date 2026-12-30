@@ -1,6 +1,6 @@
 // The screens and their addresses. An address holds the project and the screen, so that the
 // browser's back button, reload and bookmarks work. It starts with #project/<project>/, followed by
-// home, new-dataset, section/<key> or block/<folder>/<name>. A fit that shows a run ends with
+// home, new-dataset, section/<key> or piece/<folder>/<name>. A fit that shows a run ends with
 // /run/<number>.
 import { hasScreen, type ScreenFolder } from '@/entities/project/pieceKinds';
 import { foldersOf, isSection, SECTION_OF, type SectionKey } from './sections';
