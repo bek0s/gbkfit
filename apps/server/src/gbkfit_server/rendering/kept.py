@@ -10,8 +10,6 @@ from typing import cast
 from gbkfit_server.files.states import FileStates
 from gbkfit_server.processes.memory import memory_used, return_memory
 
-from .evaluated import EvaluatedCubes
-
 
 __all__ = [
     'KeptModels',
@@ -28,13 +26,10 @@ class LoadedModel:
     ----------
     files : FileStates
         The files that it was loaded from.
-    last : EvaluatedCubes or None
-        Its last evaluation, if it is kept.
     """
 
     def __init__(self, files: FileStates):
         self.files = files
-        self.last: EvaluatedCubes | None = None
 
 
 class KeptModels:

@@ -25,8 +25,11 @@ from gbkfit.observation import (
 from gbkfit.outputs import Output
 from gbkfit.params import ParamValues
 from gbkfit.project import Project
+from gbkfit_server.drawing.field import field_width, galaxy_centre, values_of
 from gbkfit_server.errors import MISTAKES, input_errors, message_of
 from gbkfit_server.model import Point
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import key_of
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.placement import placement_of
 from gbkfit_server.scene.radius import largest_radius
@@ -34,19 +37,16 @@ from gbkfit_server.scene.sampling import field_of
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyThrough
 
-from .context import RenderContext
 from .evaluated import (
     Evaluated,
+    EvaluatedModel,
     EvaluationStatistics,
     Items,
     evaluated_through,
     items_of,
     statistics_of,
 )
-from .field import field_width, galaxy_centre, values_of
-from .kept import LoadedModel
 from .library_warnings import Made
-from .task import key_of
 
 
 __all__ = [
@@ -62,7 +62,7 @@ __all__ = [
 _MOCK_SAMPLES = 5
 
 
-class LoadedThrough(LoadedModel):
+class LoadedThrough(EvaluatedModel):
     """
     A galaxy, an observation and its data, if it is paired with any
     (they win, as in a setup: their sampling replaces that of the

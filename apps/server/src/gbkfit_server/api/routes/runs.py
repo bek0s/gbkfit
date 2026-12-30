@@ -8,8 +8,8 @@ from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.arrays import encode_arrays
-from gbkfit_server.rendering.run_light import run_light_task
-from gbkfit_server.rendering.setup_curves import SetupCurves, run_curves_task
+from gbkfit_server.evaluation.run_light import run_light_task
+from gbkfit_server.evaluation.setup_curves import SetupCurves, run_curves_task
 from gbkfit_server.runs.details import RunDetail
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun

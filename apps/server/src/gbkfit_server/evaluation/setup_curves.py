@@ -21,13 +21,7 @@ from gbkfit_server.describe.estimates import (
     drawn_evenly,
     estimate_of,
 )
-from gbkfit_server.errors import Invalid, input_errors
-from gbkfit_server.scene.radius import largest_radius
-from gbkfit_server.workspace.drafts import SetupDraft
-from gbkfit_server.workspace.names import run_name_of
-
-from .context import RenderContext
-from .curves import (
+from gbkfit_server.drawing.curves import (
     Band,
     CurveOf,
     GalaxyCurves,
@@ -35,6 +29,13 @@ from .curves import (
     curves_of,
     mass_scales_of,
 )
+from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
+from gbkfit_server.scene.radius import largest_radius
+from gbkfit_server.workspace.drafts import SetupDraft
+from gbkfit_server.workspace.names import run_name_of
+
 from .loaded_setup import (
     LoadedSetup,
     SetupParams,
@@ -43,7 +44,6 @@ from .loaded_setup import (
     run_key,
     setup_key,
 )
-from .task import RenderTask
 
 
 __all__ = [

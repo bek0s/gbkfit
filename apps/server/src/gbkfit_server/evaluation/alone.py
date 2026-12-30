@@ -20,7 +20,18 @@ from gbkfit.model import Extras, galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.outputs import Output
 from gbkfit.project import Project
+from gbkfit_server.drawing.field import (
+    field_width,
+    galaxy_centre,
+    reference_pixel,
+    values_of,
+)
+from gbkfit_server.drawing.ideal import component_names, lines_cube_options
+from gbkfit_server.drawing.maps import MapOf, component_maps
+from gbkfit_server.drawing.orientation import oriented_values
 from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import key_of
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.lines import moving_lines
 from gbkfit_server.scene.placement import (
@@ -32,14 +43,12 @@ from gbkfit_server.scene.rotation import major_rotation
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyAlone
 
-from .context import RenderContext
-from .evaluated import Evaluated, evaluated_through, items_of
-from .field import field_width, galaxy_centre, reference_pixel, values_of
-from .ideal import component_names, lines_cube_options
-from .kept import LoadedModel
-from .maps import MapOf, component_maps
-from .orientation import oriented_values
-from .task import key_of
+from .evaluated import (
+    Evaluated,
+    EvaluatedModel,
+    evaluated_through,
+    items_of,
+)
 
 
 __all__ = [
@@ -58,7 +67,7 @@ _SIGMAS = 4
 _NO_VELOCITIES = (-300.0, 300.0)
 
 
-class LoadedAlone(LoadedModel):
+class LoadedAlone(EvaluatedModel):
     """
     A galaxy loaded for any values of its parameters, from any side.
 

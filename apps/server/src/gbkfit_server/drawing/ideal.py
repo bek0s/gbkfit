@@ -12,11 +12,11 @@ from gbkfit.model import Component, Extras, Galaxy, orbit_weights
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Point
+from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.scene.lines import emits_lines, moving_lines
 from gbkfit_server.workspace.drafts import GalaxyDraft
 from gbkfit_server.workspace.subjects import GalaxyView
 
-from .context import RenderContext
 from .field import (
     field_width,
     galaxy_centre,

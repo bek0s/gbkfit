@@ -16,12 +16,12 @@ from gbkfit.model.extras import Extra
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model, Point, Unit
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
-from .context import RenderContext
 from .ideal import evaluate_galaxy
 from .projection import project
-from .task import RenderTask
 
 
 __all__ = [

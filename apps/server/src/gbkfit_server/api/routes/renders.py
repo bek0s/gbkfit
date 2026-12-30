@@ -13,26 +13,22 @@ from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.arrays import Arrays, encode_arrays
 from gbkfit_server.describe.observations import Regions
-from gbkfit_server.rendering.curves import GalaxyCurves, curves_task
-from gbkfit_server.rendering.extra import (
+from gbkfit_server.drawing.curves import GalaxyCurves, curves_task
+from gbkfit_server.drawing.extra import (
     GalaxyExtra,
     GalaxyExtraRequest,
     extra_task,
 )
-from gbkfit_server.rendering.maps import (
-    GalaxyMaps,
-    GalaxyMapsRequest,
-    maps_task,
-)
-from gbkfit_server.rendering.setup_curves import (
-    SetupCurves,
-    SetupCurvesRequest,
-    setup_curves_task,
-)
-from gbkfit_server.rendering.volume import (
+from gbkfit_server.drawing.maps import GalaxyMaps, GalaxyMapsRequest, maps_task
+from gbkfit_server.drawing.volume import (
     GalaxyVolume,
     GalaxyVolumeRequest,
     volume_task,
+)
+from gbkfit_server.evaluation.setup_curves import (
+    SetupCurves,
+    SetupCurvesRequest,
+    setup_curves_task,
 )
 from gbkfit_server.views.datasets import (
     Thumbnail,

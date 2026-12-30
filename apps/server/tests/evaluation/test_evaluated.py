@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from gbkfit_server.rendering.evaluated import _central_channel
+from gbkfit_server.evaluation.evaluated import _central_channel
 
 
 def test_the_central_channel_of_data_is_that_of_their_line():

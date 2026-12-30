@@ -8,7 +8,7 @@ import pytest
 
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
-from gbkfit_server.rendering.setup_source import SetupSource
+from gbkfit_server.evaluation.setup_source import SetupSource
 
 from builders import write_pair
 

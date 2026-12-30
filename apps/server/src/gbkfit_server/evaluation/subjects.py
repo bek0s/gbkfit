@@ -8,6 +8,8 @@ from collections.abc import Callable
 from functools import partial
 
 from gbkfit_server.errors import input_errors
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.views.cut import cut, joined
 from gbkfit_server.views.requests import AnyView
 from gbkfit_server.workspace.names import run_name_of
@@ -20,12 +22,14 @@ from gbkfit_server.workspace.subjects import (
 )
 
 from .alone import alone_key, evaluate_alone, load_alone
-from .context import RenderContext
-from .evaluated import Evaluated, EvaluatedCubes, EvaluatedViews
+from .evaluated import (
+    Evaluated,
+    EvaluatedCubes,
+    EvaluatedModel,
+    EvaluatedViews,
+)
 from .evaluated_setup import evaluate_setup
-from .kept import LoadedModel
 from .loaded_setup import load_run, load_setup, run_key, setup_key
-from .task import RenderTask
 from .through import evaluate_through, load_through, through_key
 
 
@@ -139,7 +143,7 @@ def evaluate(context: RenderContext, subject: Subject) -> EvaluatedCubes:
 
 
 def _last_of(
-        loaded: LoadedModel, subject: Subject,
+        loaded: EvaluatedModel, subject: Subject,
         evaluate_now: Callable[[], Evaluated]
 ) -> EvaluatedCubes:
     """

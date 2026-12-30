@@ -16,6 +16,7 @@ from pydantic import Field
 import gbkfit.outputs
 from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model
+from gbkfit_server.rendering.pool import Renderer
 from gbkfit_server.shared_work import Gone, SharedWork
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cube_store import CubeStore
@@ -37,7 +38,6 @@ from gbkfit_server.workspace.subjects import (
 from gbkfit_server.workspace.workspace import Workspace
 
 from .evaluated import EvaluatedCubes, EvaluatedViews, Evaluation
-from .pool import Renderer
 from .subjects import (
     cubes_key,
     evaluation_task,

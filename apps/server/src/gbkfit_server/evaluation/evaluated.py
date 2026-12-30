@@ -21,6 +21,7 @@ from gbkfit.outputs import Output
 from gbkfit.units import format_unit
 from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Model, Point, Problem, Unit, finite
+from gbkfit_server.rendering.kept import LoadedModel
 from gbkfit_server.scene.axes import (
     ChannelVelocities,
     PSFWidth,
@@ -46,6 +47,7 @@ __all__ = [
     'Evaluated',
     'EvaluatedCubes',
     'EvaluatedItem',
+    'EvaluatedModel',
     'EvaluatedViews',
     'Evaluation',
     'EvaluationFacts',
@@ -182,6 +184,21 @@ class EvaluatedCubes(Cubes):
             Evaluation(
                 revision=self.revision, views=views, **dict(self.facts)),
             arrays, self.files)
+
+
+class EvaluatedModel(LoadedModel):
+    """
+    A model that a worker keeps loaded, with its last evaluation.
+
+    Attributes
+    ----------
+    last : EvaluatedCubes or None
+        That evaluation, if it is kept.
+    """
+
+    def __init__(self, files: FileStates):
+        super().__init__(files)
+        self.last: EvaluatedCubes | None = None
 
 
 @dataclasses.dataclass(frozen=True)

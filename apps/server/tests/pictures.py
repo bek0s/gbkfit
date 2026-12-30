@@ -18,13 +18,13 @@ from gbkfit_server.describe.data_files import (
     DataFileRequest,
     describe_data_file,
 )
-from gbkfit_server.rendering.evaluations import (
+from gbkfit_server.evaluation.evaluations import (
     EvaluationRequest,
     Evaluations,
     FitsRequest,
     ViewsRequest,
 )
-from gbkfit_server.rendering.loaded_setup import load_setup
+from gbkfit_server.evaluation.loaded_setup import load_setup
 from gbkfit_server.scene.light import light_of
 from gbkfit_server.workspace.workspace import Workspace
 

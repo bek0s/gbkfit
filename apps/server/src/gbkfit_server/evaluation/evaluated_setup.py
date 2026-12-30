@@ -7,6 +7,7 @@ data, the residuals and the statistics; or a run, at its best fit.
 from gbkfit.observation import ObservationGroup
 from gbkfit.outputs import Output
 from gbkfit_server.errors import Invalid
+from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.parts import part_model, parts_of
 from gbkfit_server.scene.placement import (
@@ -16,13 +17,7 @@ from gbkfit_server.scene.placement import (
 )
 from gbkfit_server.scene.rotation import major_rotation
 
-from .context import RenderContext
-from .evaluated import (
-    Evaluated,
-    evaluated_through,
-    items_of,
-    statistics_of,
-)
+from .evaluated import Evaluated, evaluated_through, items_of, statistics_of
 from .loaded_setup import LoadedSetup, SetupParams
 
 

@@ -24,12 +24,12 @@ from gbkfit_server.model import (
     finite,
     series,
 )
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.scene.radius import FIELD
 from gbkfit_server.workspace.subjects import GalaxyModel
 
-from .context import RenderContext
 from .field import load_galaxy, values_of
-from .task import RenderTask
 
 
 __all__ = [

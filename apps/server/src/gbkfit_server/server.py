@@ -20,6 +20,8 @@ from gbkfit_server.describe.dataset_checks import DatasetCheck, check_dataset
 from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.setup_checks import SetupCheck, check_setup
 from gbkfit_server.errors import Invalid
+from gbkfit_server.evaluation import subjects
+from gbkfit_server.evaluation.evaluations import Evaluations
 from gbkfit_server.events import Events
 from gbkfit_server.model import DeviceDriver, Model
 from gbkfit_server.preferences import (
@@ -30,7 +32,6 @@ from gbkfit_server.preferences import (
 from gbkfit_server.processes.memory import return_memory
 from gbkfit_server.recipes.exports import Exports
 from gbkfit_server.recipes.recipes import Recipes
-from gbkfit_server.rendering.evaluations import Evaluations
 from gbkfit_server.rendering.pool import (
     Render,
     RenderChanged,
@@ -170,7 +171,8 @@ class Server:
         self.preferences = PreferencesFile(self.events)
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
-                functools.partial(start_worker, self.workspace.root),
+                functools.partial(
+                    start_worker, self.workspace.root, subjects.__name__),
                 self.events, self._renders_driver,
                 limits.renders, limits.quick, limits.model_life)
         self.setup_checks = Checker[SetupCheck](

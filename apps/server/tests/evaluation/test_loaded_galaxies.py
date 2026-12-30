@@ -10,10 +10,10 @@ import numpy as np
 import pytest
 
 from gbkfit_server.errors import Invalid
-from gbkfit_server.rendering.alone import load_alone
+from gbkfit_server.evaluation.alone import load_alone
+from gbkfit_server.evaluation.subjects import evaluate
+from gbkfit_server.evaluation.through import load_through, through_key
 from gbkfit_server.rendering.kept import KeptModels
-from gbkfit_server.rendering.subjects import evaluate
-from gbkfit_server.rendering.through import load_through, through_key
 from gbkfit_server.workspace.subjects import GalaxyAlone, GalaxyThrough
 from gbkfit_server.workspace.workspace import Workspace
 

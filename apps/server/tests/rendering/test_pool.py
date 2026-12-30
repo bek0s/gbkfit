@@ -16,11 +16,11 @@ from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app
 from gbkfit_server.describe.devices import find_devices
+from gbkfit_server.drawing.maps import GalaxyMapsRequest, maps_task
 from gbkfit_server.errors import Cancelled, Failed, Invalid
+from gbkfit_server.evaluation.subjects import evaluation_task
 from gbkfit_server.events import Events
-from gbkfit_server.rendering.maps import GalaxyMapsRequest, maps_task
 from gbkfit_server.rendering.pool import RenderPool
-from gbkfit_server.rendering.subjects import evaluation_task
 from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.rendering.worker import start_worker
 from gbkfit_server.server import Server

@@ -8,12 +8,12 @@ from pydantic import Field
 
 from gbkfit.model import Extras
 from gbkfit_server.arrays import Arrays
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.workspace.subjects import GalaxyModel
 
-from .context import RenderContext
 from .ideal import evaluate_galaxy
 from .orientation import turned_cube, view_turn
-from .task import RenderTask
 
 
 __all__ = [

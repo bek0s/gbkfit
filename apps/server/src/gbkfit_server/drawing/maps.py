@@ -15,16 +15,16 @@ from gbkfit.model import Extras, Galaxy
 from gbkfit.model.extras import Extra
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.model import Model, Point, Unit
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.scene.axes import KMS
 from gbkfit_server.scene.placement import systemic_velocity
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
-from .context import RenderContext
 from .extra import LIGHT, ExtraOutput, extra_unit, outputs_of
 from .field import field_width, galaxy_centre, load_galaxy, values_of
 from .ideal import NoLight, evaluate_galaxy
 from .projection import project
-from .task import RenderTask
 
 
 __all__ = [

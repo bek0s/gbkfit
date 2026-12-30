@@ -3,13 +3,13 @@
 from functools import partial
 
 from gbkfit_server.errors import input_errors
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.scene.light import Light, light_of
 from gbkfit_server.workspace.names import run_name_of
 
-from .context import RenderContext
 from .evaluated_setup import check_observation
 from .loaded_setup import load_run, run_key
-from .task import RenderTask
 
 
 __all__ = [

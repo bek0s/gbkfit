@@ -31,14 +31,13 @@ from gbkfit.setup import SetupEvaluation
 from gbkfit_server.errors import MISTAKES, input_errors
 from gbkfit_server.files.states import FileStates
 from gbkfit_server.model import Options
+from gbkfit_server.rendering.context import RenderContext
+from gbkfit_server.rendering.task import key_of
 from gbkfit_server.workspace.named_files import named_files
 
-from .context import RenderContext
-from .evaluated import Items, items_of
-from .kept import LoadedModel
+from .evaluated import EvaluatedModel, Items, items_of
 from .library_warnings import Made, NotedWarnings
 from .setup_source import OF_THE_FIT, SetupSource
-from .task import key_of
 
 
 __all__ = [
@@ -67,7 +66,7 @@ class SetupParams:
     files: FileStates
 
 
-class LoadedSetup(LoadedModel):
+class LoadedSetup(EvaluatedModel):
     """
     A setup loaded without its parameters.
 
