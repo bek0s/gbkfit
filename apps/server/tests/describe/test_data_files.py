@@ -1,4 +1,4 @@
-"""The descriptions of files of data."""
+"""The descriptions of data files."""
 
 import json
 import pathlib
@@ -42,7 +42,8 @@ def test_a_file_is_described_again_only_once_it_changes(root, monkeypatch):
 
 
 def test_the_velocities_of_a_file_are_as_it_says(pictures, root):
-    # Radio velocities from 100 km/s, in the local standard of rest
+    # The velocities are radio velocities in the local standard of rest,
+    # starting at 100 km/s
     cube = write_cube(
         root, 'lsrk.fits', np.ones((7, 5, 3)), CTYPE3='VRAD', CRVAL3=1e5,
         CRPIX3=1.0, CDELT3=4e3, CUNIT3='m/s', RESTFRQ=1420405751.768,
@@ -53,7 +54,9 @@ def test_the_velocities_of_a_file_are_as_it_says(pictures, root):
 
 
 def described(root, name, hdus, **request):
-    """Return the description of a file of the project, written so."""
+    """
+    Write a file to the data of the project, and return its description.
+    """
     path = pathlib.Path(root, 'study/data', name)
     fits.HDUList(hdus).writeto(path, overwrite=True)
     return describe_data_file(
@@ -82,7 +85,7 @@ def test_an_array_is_in_the_order_of_numpy_with_its_axes(root):
     assert (velocities.first, velocities.last, velocities.width) \
         == pytest.approx((100, 124, 4))
     assert velocities.nchannels == 7
-    # What the header writes, in its unit
+    # The range is as in the header, in the unit of the header
     assert array.spectral.unit == 'm s-1'
     assert array.header_range == pytest.approx((1e5, 1.24e5))
 
@@ -160,7 +163,8 @@ def test_how_a_file_was_prepared_goes_with_it(root):
         data='study/data/prep_map.fits', error=None, mask=None,
         footprint=None)]
     assert prepared('study/data/map.fits') is None
-    # One of a version to come is not read, and the file is
+    # The record of a newer version is ignored, but the file is still
+    # read
     path = folder / 'prep_map.json'
     path.write_text(json.dumps(
         json.loads(path.read_text('utf-8')) | dict(version=99)), 'utf-8')
