@@ -5,7 +5,7 @@ import styles from './DirectionMark.module.css';
 
 // The drawings by direction: around the centre (tan), away from it in the plane (rad), up (ver),
 // towards the observer (los), away from the centre in space (out), away from the plane on both
-// sides (away), and in every direction (iso)
+// sides (away), along a bar and across it (along, across), and in every direction (iso)
 const DIRECTIONS: Record<string, ReactNode> = {
   tan: (
     <>
@@ -33,6 +33,18 @@ const DIRECTIONS: Record<string, ReactNode> = {
     </>
   ),
   away: <path d="M1.4 6h9.2M6 4.4V1.4M4.2 3.2 6 1.4 7.8 3.2M6 7.6v3M4.2 8.8 6 10.6 7.8 8.8" />,
+  along: (
+    <>
+      <ellipse cx="6" cy="6" rx="5.2" ry="2.8" />
+      <path d="M3 6h6M4.2 4.9 3 6l1.2 1.1M7.8 4.9 9 6 7.8 7.1" />
+    </>
+  ),
+  across: (
+    <>
+      <ellipse cx="6" cy="6" rx="5.2" ry="2.2" />
+      <path d="M6 1.2v9.6M4.8 2.4 6 1.2l1.2 1.2M4.8 9.6 6 10.8l1.2-1.2" />
+    </>
+  ),
   iso: <path d="M6 1.4v9.2M2 3.7l8 4.6M2 8.3l8-4.6" />,
 };
 

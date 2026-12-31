@@ -12,11 +12,11 @@ import type { GalaxySheetScope } from '../context';
 // orientation. The last ones move to the frame if the component has one.
 const RING_OPTIONS = ['sides', 'rstep', 'interp', 'loose', 'tilted'];
 const FRAME_OPTIONS = ['loose', 'tilted'];
-// The extent of a spheroid
+// The extent of a spheroid or a bar
 const EXTENT_OPTIONS = ['rmax'];
 // The parameters of the frame: the centre of a component, the depth of a point, the systemic
-// velocity, the orientation, and the wall of a cone
-const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall'];
+// velocity, the orientation, the wall of a cone, and the azimuth and the pattern speed of a bar
+const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall', 'azim', 'omega'];
 // The options and parts of the motion: the orbits of a spheroid, the velocity ellipsoid of a Jeans
 // spheroid, and the kinematics of a point
 const MOTION_OPTIONS = ['alignment', 'norbits', 'turns', 'seed', 'tolerance'];
