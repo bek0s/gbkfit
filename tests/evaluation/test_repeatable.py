@@ -17,7 +17,8 @@ KINEMATICS = dict(
 
 # The components (each with its parameters), many voxels or clouds of
 # each spaxel of which add to the spaxel: a disk, a warped disk, whose
-# rings cross, a cone, a spheroid, and disks of clouds of each kind
+# rings cross, a cone, a spheroid, a bar, and disks of clouds of each
+# kind
 NNODES = 12
 DISK = dict(
     type='line_thick_disk', loose=False, tilted=False,
@@ -39,6 +40,10 @@ COMPONENTS = dict(
                    profile=dict(type='sersic'),
                    shape=dict(type='flattened'), **KINEMATICS),
               dict(ie=1, re=4, n=1.5, q=0.6, vpt_vt=150, dpt_a=20)),
+    bar=(dict(type='line_bar', rmax=16, profile=dict(type='sersic'),
+              shape=dict(type='boxy'), **KINEMATICS),
+         dict(ie=1, re=4, n=1.5, p=0.5, q=0.3, c0=1, azim=40, omega=10,
+              vpt_vt=150, dpt_a=20)),
 )
 CLOUDS = dict(type='fixed_count', nclouds=50_000)
 RANDOM_CLOUDS = CLOUDS | dict(sampling='random', deposit='nearest')

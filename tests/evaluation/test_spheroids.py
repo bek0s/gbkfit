@@ -723,11 +723,11 @@ def test_a_disk_rotates_in_the_mass_of_the_light_of_a_spheroid(driver):
 
 @pytest.mark.parametrize('mass, message', [
     (dict(type='traced_spheroid', name='stars', component='gas'),
-     "follows the density of a spheroid, but 'gas' is a disk: the mass "
-     "that follows it is of the type 'disk' or 'traced_disk'"),
+     "follows the density of a spheroid or a bar, but 'gas' is not one: "
+     "the mass that follows it is of the type 'disk' or 'traced_disk'"),
     (dict(type='traced_disk', name='stars', component='bulge',
           vertical=dict(type='sech2')),
-     "follows the density of a disk, but 'bulge' is a spheroid: the mass "
+     "follows the density of a disk, but 'bulge' is not one: the mass "
      "that follows it is of the type 'traced_spheroid'"),
 ])
 def test_a_mass_follows_components_of_its_kind(mass, message):

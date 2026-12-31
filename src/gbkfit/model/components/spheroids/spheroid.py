@@ -93,7 +93,7 @@ GEOMETRY_PDESCS = {
 SPHEROID_TRAITS = TraitTable('spheroid', dict(
     **OFF_DISK_MOTION,
     dht=(traits.DHTraitOne,)),
-    ('tan',), tuple(traits.DPT_DIRECTIONS))
+    ('tan',), traits.DPT_DISK_DIRECTIONS)
 
 
 class Spheroid(ProfiledComponent[SpheroidShape], abc.ABC):

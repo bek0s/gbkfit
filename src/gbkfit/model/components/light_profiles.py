@@ -996,8 +996,8 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
     if invalid.any():
         scale, ratio = terms[invalid][0, 1:]
         raise ModelEvaluationError(
-            f"the light of the spheroid needs scales and axis ratios above "
-            f"0; one is {scale:g} with the axis ratio {ratio:g}")
+            f"the light needs scales and axis ratios above 0; one is "
+            f"{scale:g} with the axis ratio {ratio:g}")
     return terms
 
 

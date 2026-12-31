@@ -177,20 +177,22 @@ OUTFLOW = dict(
     vptraits=dict(type='uniform', direction='out'),
     dptraits=dict(type='uniform'))
 
-# A cone and a spheroid of gas, which can absorb their own lines too,
-# and their parameters
+# A cone, a spheroid and a bar of gas, which can absorb their own lines
+# too, and their parameters
 GAS_CONE = OUTFLOW | dict(name='gas')
 GAS_SPHEROID = dict(
     type='line_spheroid', name='gas', rmax=8,
     profile=dict(type='sersic'), shape=dict(type='flattened'),
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
+GAS_BAR = GAS_SPHEROID | dict(type='line_bar', shape=dict(type='boxy'))
 CONE_PARAMS = dict(
     vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, wall=30, rpt_a=1,
     rht_s=0.4, vpt_vo=200, dpt_a=40)
 SPHEROID_PARAMS = dict(
     vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, ie=1, re=3, n=1.5, q=0.6,
     vpt_vt=150, dpt_a=40)
+BAR_PARAMS = SPHEROID_PARAMS | dict(p=0.5, q=0.4, c0=1, azim=30, omega=10)
 
 PROPERTIES = dict(
     gas_vsys=0, gas_xpos=0.5, gas_ypos=-1, gas_posa=30, gas_incl=60,
@@ -347,14 +349,15 @@ def transfer_cube(evaluate_cases, driver, components, properties):
     return data[0]['spectra'].data
 
 
-@pytest.mark.parametrize('kind', ['smooth', 'clouds', 'cone', 'spheroid'])
+@pytest.mark.parametrize(
+    'kind', ['smooth', 'clouds', 'cone', 'spheroid', 'bar'])
 def test_line_opacity_saturates_at_the_source_function(
         driver, evaluate_cases, force_evaluation, kind):
     # Each voxel's optical depth at each channel is its light there over
     # S (a uniform coefficient 1/S), so the light of each channel is S
     # (1 - exp(-I / S)), I that without line opacity, whatever the
-    # geometry: of a thick disk, smooth or of clouds, a cone or a
-    # spheroid. (I by radiative transfer too, where the clouds of a
+    # geometry: of a thick disk, smooth or of clouds, a cone, a spheroid
+    # or a bar. (I by radiative transfer too, where the clouds of a
     # voxel are one line, as they are with line opacity; a depth axis
     # keeps their lines)
     force_evaluation('transfer')
@@ -362,7 +365,8 @@ def test_line_opacity_saturates_at_the_source_function(
         smooth=(GAS, PROPERTIES),
         clouds=(GAS | dict(clouds=CLOUDS), PROPERTIES),
         cone=(GAS_CONE, _prefixed(CONE_PARAMS)),
-        spheroid=(GAS_SPHEROID, _prefixed(SPHEROID_PARAMS)))[kind]
+        spheroid=(GAS_SPHEROID, _prefixed(SPHEROID_PARAMS)),
+        bar=(GAS_BAR, _prefixed(BAR_PARAMS)))[kind]
     thin = transfer_cube(evaluate_cases, driver, [gas], properties)
     source = thin.max() / 3
     for coefficient, expected in (
@@ -383,8 +387,8 @@ def _prefixed(params):
 
 
 @pytest.mark.parametrize('component, params', [
-    (GAS_CONE, CONE_PARAMS), (GAS_SPHEROID, SPHEROID_PARAMS)],
-    ids=['cone', 'spheroid'])
+    (GAS_CONE, CONE_PARAMS), (GAS_SPHEROID, SPHEROID_PARAMS),
+    (GAS_BAR, BAR_PARAMS)], ids=['cone', 'spheroid', 'bar'])
 def test_the_fields_of_line_opacity_are_the_light_times_the_coefficient(
         driver, component, params):
     # One field of line opacity after j, v and s, of the one line

@@ -8,6 +8,7 @@
 #include <nanobind/stl/string.h>
 
 #include "bindings/arrays.hpp"
+#include "bindings/bar.hpp"
 #include "bindings/cloud_sums.hpp"
 #include "bindings/cone.hpp"
 #include "bindings/disk.hpp"
@@ -28,6 +29,7 @@ struct Components
     using Disk = DiskArrays<T, Device>;
     using Cone = ConeArrays<T, Device>;
     using Spheroid = SpheroidArrays<T, Device>;
+    using Bar = BarArrays<T, Device>;
     using Grid = bindings::Grid<T, Device>;
     using Outputs = bindings::Outputs<T, Device>;
     using ConstData = Array<Device, const T>;
@@ -107,15 +109,26 @@ struct Components
     {
         const kernels::DeviceScope scope(spheroid.device_id());
         const auto a = spheroid.args(projected);
-        const auto g = grid_args(!projected, grid, outputs);
-        require(!projected
-                || (g.spat_size[2] == 1 && g.spat_step[2] == 0
-                    && !g.opacity && !g.scube && !outputs.fields.is_valid()),
-                "the projection of a spheroid is evaluated on a grid "
-                "without a depth axis, into an image, without opacity");
+        const auto g = projected_grid_args(projected, grid, outputs);
         require(!g.scube || gmodel_spheroid_moves(a),
                 "a spheroid in a spectral cube needs its kinematics");
         kernels::spheroid_evaluate(a, g, fields_args(
+                !projected, gmodel_fields_lines(a, g), g, outputs));
+    }
+
+    // The bar, or its projection on the sky (projected; see
+    // gbkfit::BarArgs)
+    static void
+    bar_evaluate(
+            const Bar& bar, const Grid& grid, const Outputs& outputs,
+            bool projected)
+    {
+        const kernels::DeviceScope scope(bar.device_id());
+        const auto a = bar.args(projected);
+        const auto g = projected_grid_args(projected, grid, outputs);
+        require(!g.scube || a.vpt.uids,
+                "a bar in a spectral cube needs its kinematics");
+        kernels::bar_evaluate(a, g, fields_args(
                 !projected, gmodel_fields_lines(a, g), g, outputs));
     }
 
@@ -168,13 +181,25 @@ struct Components
         ptraits_evaluate(spheroid, kind, r, theta, out, [](auto&) {});
     }
 
+    // Evaluate each polar trait of one kind of a bar ('vpt' or 'dpt') at
+    // the points (r, theta) (r: the radius of its shape, theta: the azimuth
+    // from its long axis), into out, as those of a spheroid
+    static void
+    bar_ptraits_evaluate(
+            const Bar& bar, const std::string& kind,
+            Values r, Values theta, TraitValues out)
+    {
+        ptraits_evaluate(bar, kind, r, theta, out, [](auto&) {});
+    }
+
     // Evaluate each height trait of one kind of a component ('rht', 'vht'
-    // or 'dht'; a spheroid has no 'rht') at the points (r, z), into out (a
-    // row for each trait), as its kernels evaluate them. In a disk, r is
-    // the radius in its plane and z the height above its midplane; in a
-    // cone, r is the distance from its apex and z that from the
-    // mid-surface of its walls; in a spheroid, r is the distance from its
-    // axis and z the height along it.
+    // or 'dht'; spheroids and bars have no 'rht') at the points (r, z),
+    // into out (a row for each trait), as its kernels evaluate them. In a
+    // disk, r is the radius in its plane and z the height above its
+    // midplane; in a cone, r is the distance from its apex and z that from
+    // the mid-surface of its walls; in a spheroid, r is the distance from
+    // its axis and z the height along it; in a bar, r is the radius of its
+    // shape and z the height above its plane.
     template<typename Component> static void
     htraits_evaluate(
             const Component& component, const std::string& kind,
@@ -212,6 +237,10 @@ struct Components
                 ReleaseGil(),
                 nb::arg("spheroid"), nb::arg("grid"), nb::arg("outputs"),
                 nb::arg("projected"));
+        cls.def_static("bar_evaluate", &bar_evaluate,
+                ReleaseGil(),
+                nb::arg("bar"), nb::arg("grid"), nb::arg("outputs"),
+                nb::arg("projected"));
         cls.def_static("disk_ptraits_evaluate", &disk_ptraits_evaluate,
                 ReleaseGil(),
                 nb::arg("disk"), nb::arg("kind"),
@@ -229,12 +258,33 @@ struct Components
                 nb::arg("spheroid"), nb::arg("kind"),
                 nb::arg("r").noconvert(), nb::arg("theta").noconvert(),
                 nb::arg("out").noconvert());
+        cls.def_static("bar_ptraits_evaluate", &bar_ptraits_evaluate,
+                ReleaseGil(),
+                nb::arg("bar"), nb::arg("kind"),
+                nb::arg("r").noconvert(), nb::arg("theta").noconvert(),
+                nb::arg("out").noconvert());
         bind_htraits<Disk>(cls);
         bind_htraits<Cone>(cls);
         bind_htraits<Spheroid>(cls);
+        bind_htraits<Bar>(cls);
     }
 
 private:
+    // The grid of a component of a light profile, or of its projection on
+    // the sky (projected)
+    static GridArgs<T>
+    projected_grid_args(
+            bool projected, const Grid& grid, const Outputs& outputs)
+    {
+        const auto g = grid_args(!projected, grid, outputs);
+        require(!projected
+                || (g.spat_size[2] == 1 && g.spat_step[2] == 0
+                    && !g.opacity && !g.scube && !outputs.fields.is_valid()),
+                "a projection is evaluated on a grid without a depth axis, "
+                "into an image, without opacity");
+        return g;
+    }
+
     // Evaluate the polar traits of one kind of a component, with the
     // options of the component, which set writes into the arguments
     template<typename Component, typename Set> static void

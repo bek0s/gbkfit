@@ -250,7 +250,16 @@ PATTERNED = dict(
     spheroid=(
         dict(type='line_spheroid', profile=dict(type='sersic'), rmax=8,
              shape=dict(type='flattened'), rnodes=RNODES) | HARMONICS,
-        dict(ie=1, re=3, n=1, q=0.5) | HARMONICS_VALUES))
+        dict(ie=1, re=3, n=1, q=0.5) | HARMONICS_VALUES),
+    bar=(
+        dict(type='line_bar', profile=dict(type='ferrers'), rmax=8,
+             shape=dict(type='boxy'), rnodes=RNODES,
+             vptraits=dict(type='tanh', direction='tan'),
+             dptraits=[dict(type='uniform', direction=direction)
+                       for direction in ('along', 'across', 'ver')]),
+        dict(i0=1, rout=7, b=2, p=0.4, q=0.3, c0=1, azim=25, vsys=0,
+             omega=15, vpt_vt=120, vpt_rt=2, dpt_a=40, dpt2_a=20,
+             dpt3_a=10)))
 
 
 @pytest.mark.parametrize('shape', PATTERNED)
@@ -263,7 +272,7 @@ def test_a_turn_within_the_plane_turns_the_patterns(driver, shape):
     truth = maps_of(driver, galaxy, dict(values) | dict(
         posa=200, incl=130) | {
         name: np.asarray(value) + 77 for name, value in values.items()
-        if name.endswith('_p')})
+        if name.endswith('_p') or name == 'azim'})
     assert np.ptp(truth['vdata']) > 100 and np.ptp(truth['ddata']) > 5
     tolerance = 1e-9
     if shape == 'clouds':

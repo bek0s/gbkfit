@@ -58,7 +58,7 @@ THICK_DISK_TRAITS = TraitTable('thick disk', {
         dpt=traits.dpt_parser, dht=traits.dht_parser,
         zpt=traits.zpt_parser, spt=traits.spt_parser).items()},
     ('tan', 'rad', 'ver', 'away', 'out', 'los', 'plane'),
-    tuple(traits.DPT_DIRECTIONS))
+    traits.DPT_DISK_DIRECTIONS)
 
 # The traits that the thin disks take: those of the thick ones, but the
 # height traits, the vertical distortions and the dispersion of a

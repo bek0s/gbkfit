@@ -22,6 +22,7 @@ Components
   of clouds (the Monte Carlo disk)
 - The cone
 - The spheroid
+- The bar
 - The point
 - The particles
 

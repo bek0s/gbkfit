@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 
+from gbkfit.config import InputError
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math import interpolation
 from gbkfit.math.interpolation import Interpolator
@@ -57,7 +58,8 @@ class TraitTable:
     of each of its kinds (e.g. 'vpt'), the directions of its velocity
     polar traits (see traits.VPT_DIRECTIONS; 'plane' for the planar
     ones, see traits.VPTraitPlanar) and those of its dispersion polar
-    traits (see traits.DPT_DIRECTIONS).
+    traits (see traits.DPT_DIRECTIONS): the isotropic one, and the axes
+    of its velocity ellipsoid, if it takes one.
     """
     component: str
     classes: dict[str, tuple[type[Trait], ...]]
@@ -67,7 +69,9 @@ class TraitTable:
     def check(self, traits_: dict[str, Sequence[Trait]]) -> None:
         """
         Raise ValueError if the component does not take one of the given
-        traits (by kind).
+        traits (by kind), or if some of its dispersion traits are along
+        an axis and another axis has none, its own or an isotropic one
+        (see traits).
         """
         for kind, values in traits_.items():
             classes = self.classes[kind]
@@ -89,6 +93,15 @@ class TraitTable:
                         f"a {self.component} takes dispersion traits along "
                         f"{list(self.dispersion_directions)}; {desc} is "
                         f"along {trait.direction()!r}")
+        given = {trait.direction() for trait in traits_.get('dpt', ())}
+        if not given or DPT_DIRECTION_DEFAULT in given:
+            return
+        for direction in self.dispersion_directions:
+            if direction != DPT_DIRECTION_DEFAULT and direction not in given:
+                raise InputError(
+                    f"no dispersion trait for the direction {direction!r}; "
+                    f"give one, or an {DPT_DIRECTION_DEFAULT!r} trait",
+                    ['dptraits'])
 
 
 # The traits of motion of the components off the plane of a disk (cones

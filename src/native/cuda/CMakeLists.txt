@@ -44,6 +44,7 @@ foreach(T float double)
   add_instance(cloud_disk ${T})
   add_instance(cone ${T})
   add_instance(spheroid ${T})
+  add_instance(bar ${T})
 endforeach()
 
 # Link the CUDA runtime statically, so that the module only needs the

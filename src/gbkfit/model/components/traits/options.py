@@ -17,8 +17,10 @@ from gbkfit.params.pdescs import (
 
 
 __all__ = [
+    'DPT_BAR_DIRECTIONS',
     'DPT_DIRECTIONS',
     'DPT_DIRECTION_DEFAULT',
+    'DPT_DISK_DIRECTIONS',
     'SAMPLINGS',
     'SAMPLING_DEFAULT',
     'SAMPLING_TAIL',
@@ -54,6 +56,8 @@ DPT_DIRECTION_ISO = 0
 DPT_DIRECTION_RAD = 1
 DPT_DIRECTION_TAN = 2
 DPT_DIRECTION_VER = 3
+DPT_DIRECTION_ALONG = 4
+DPT_DIRECTION_ACROSS = 5
 
 # Where the values of the node-wise parameters of a trait are given: at
 # the radial nodes of its disk, which interpolates them to the subnodes,
@@ -111,13 +115,20 @@ DPT_DIRECTIONS = dict(
     iso=DPT_DIRECTION_ISO,
     rad=DPT_DIRECTION_RAD,
     tan=DPT_DIRECTION_TAN,
-    ver=DPT_DIRECTION_VER)
+    ver=DPT_DIRECTION_VER,
+    along=DPT_DIRECTION_ALONG,
+    across=DPT_DIRECTION_ACROSS)
 DPT_DIRECTION_DEFAULT = 'iso'
+# Those of a component whose velocity ellipsoid follows its axis (a
+# disk, a spheroid), and of one whose follows the axes of a bar
+DPT_DISK_DIRECTIONS = ('iso', 'rad', 'tan', 'ver')
+DPT_BAR_DIRECTIONS = ('iso', 'along', 'across', 'ver')
 
 # The option of the direction of a velocity dispersion polar trait
 DPTDirectionChoice: TypeAlias = Annotated[
     Literal[tuple(DPT_DIRECTIONS)], Choices(
-        iso='Isotropic', rad='Radial', tan='Tangential', ver='Vertical')]
+        iso='Isotropic', rad='Radial', tan='Tangential', ver='Vertical',
+        along='Along the bar', across='Across the bar')]
 
 # The azimuthal means split the circles around narrow structure at
 # distances along them of at least this fraction of its size, and up to

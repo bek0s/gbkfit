@@ -194,8 +194,18 @@ class ProfiledPlan(BufferedPlan):
         galaxy is seen (see Turn).
         """
 
+    def _takes_projection(
+            self, params: ParamValues, projected: bool
+    ) -> bool:
+        """
+        Check whether its kernels take the terms of the projection of
+        its profile (see _terms), at the values of its parameters: where
+        it is evaluated as its projection (projected), by default.
+        """
+        return projected
+
     @abc.abstractmethod
-    def _terms(self, params: ParamValues, projected: bool) -> np.ndarray:
+    def _terms(self, params: ParamValues, projection: bool) -> np.ndarray:
         """
         Return the terms of its profile, or of its projection, as its
         kernels take them (see LightProfile.terms).
@@ -217,17 +227,18 @@ class ProfiledPlan(BufferedPlan):
         device at once.
         """
         buffer = self._buffer
+        projection = self._takes_projection(params, projected)
         params = self._write_placement(params)
         profile = self._component.profile()
-        buffer.host('terms')[:] = self._terms(params, projected).ravel()
+        buffer.host('terms')[:] = self._terms(params, projection).ravel()
         buffer.host('function')[:] = profile.function(params)
         if profile.ntable() \
-                and (not projected or profile.tabulates_projection()):
-            table, table_range = profile.table(params, projected)
+                and (not projection or profile.tabulates_projection()):
+            table, table_range = profile.table(params, projection)
             buffer.host('table')[:] = table
             buffer.host('table_range')[:] = table_range
         if profile.ends():
-            buffer.host('edge')[:] = profile.edge(params, projected)
+            buffer.host('edge')[:] = profile.edge(params, projection)
         if profile.npieces():
             buffer.host('pieces')[:] = profile.pieces(params)
         self._write_lines(lines)

@@ -54,8 +54,8 @@ class DPTraitUniform(UniformShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -82,8 +82,8 @@ class DPTraitExponential(ExponentialShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -111,8 +111,8 @@ class DPTraitGauss(GaussShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -141,8 +141,8 @@ class DPTraitGGauss(GGaussShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -170,8 +170,8 @@ class DPTraitLorentz(LorentzShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -199,8 +199,8 @@ class DPTraitMoffat(MoffatShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -227,8 +227,8 @@ class DPTraitSech2(Sech2Shape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -257,8 +257,8 @@ class DPTraitBrokenExponential(BrokenExponentialShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -287,8 +287,8 @@ class DPTraitCoreSersic(CoreSersicShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -316,8 +316,8 @@ class DPTraitFerrers(FerrersShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -345,8 +345,8 @@ class DPTraitGaussRing(GaussRingShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -380,8 +380,8 @@ class DPTraitMixtureExponential(MixtureExponentialShape, DPTrait):
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -417,8 +417,8 @@ class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -454,8 +454,8 @@ class DPTraitMixtureGGauss(MixtureGGaussShape, DPTrait):
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -491,8 +491,8 @@ class DPTraitMixtureMoffat(MixtureMoffatShape, DPTrait):
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -525,8 +525,8 @@ class DPTraitNWUniform(NWUniformShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -565,8 +565,8 @@ class DPTraitNWHarmonic(NWHarmonicShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -606,8 +606,8 @@ class DPTraitNWDistortion(NWDistortionShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad',
-        'tan' or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), or along
+        one of the component (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 

@@ -1,5 +1,5 @@
 """
-The components of galaxies: disks, cones, spheroids, points and
+The components of galaxies: disks, cones, spheroids, bars, points and
 particles, with what they are made of: their traits (see traits),
 their light, of lines or a continuum, or their dust (see roles, lines
 and extinction), what observations trace of them (see tracers), and
@@ -24,12 +24,14 @@ from .roles import *
 from .stage import *
 from .tracers import *
 
-from . import cones, disks, spheroids, traits
+from . import bars, cones, disks, spheroids, traits
 from ._line_opacity import LineOpacity
 from ._nodal import TraitTable
 from ._profiles import DISPERSION_DIRECTIONS, ComponentProfiles
 from ._units import (
     DataUnit, check_data_unit, check_line_units_agree, mass_ratio_unit)
+from .bars import (
+    Bar, BarBoxy, BarOval, BarShape, ContinuumBar, DustBar, LineBar)
 from .cones import Cone, ContinuumCone, DustCone, LineCone
 from .disks import (
     Clouds, CloudsFixedCount, CloudsFixedFlux, ContinuumThickDisk,
@@ -48,6 +50,7 @@ component_parser = TypedParser(Component, [
     LineCone,
     LineSpheroid,
     LineJeansSpheroid,
+    LineBar,
     LinePoint,
     LineParticles,
     ContinuumThinDisk,
@@ -56,21 +59,28 @@ component_parser = TypedParser(Component, [
     ContinuumSpheroid,
     ContinuumJeansSpheroid,
     ContinuumOrbitSpheroid,
+    ContinuumBar,
     ContinuumPoint,
     ContinuumParticles,
     DustThickDisk,
     DustCone,
-    DustSpheroid], family='component', family_title='Component')
+    DustSpheroid,
+    DustBar], family='component', family_title='Component')
 
 
 # Not in it: check_line_units_agree and mass_ratio_unit, the units of
 # the components that their galaxy checks
 __all__ = [
     'AnisotropyFormula',
+    'Bar',
+    'BarBoxy',
+    'BarOval',
+    'BarShape',
     'Clouds',
     'CloudsFixedCount',
     'CloudsFixedFlux',
     'Cone',
+    'ContinuumBar',
     'ContinuumCone',
     'ContinuumJeansSpheroid',
     'ContinuumOrbitSpheroid',
@@ -79,10 +89,12 @@ __all__ = [
     'ContinuumThinDisk',
     'DataUnit',
     'Disk',
+    'DustBar',
     'DustCone',
     'DustSpheroid',
     'DustThickDisk',
     'JeansSpheroid',
+    'LineBar',
     'LineCone',
     'LineJeansSpheroid',
     'LineOpacity',

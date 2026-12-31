@@ -105,7 +105,7 @@ class _DiskRings:
         ring: lift = (z0 + z180) / 2, tilt_x = (z0 - z180) / 2R, tilt_y
         = (z90 - z270) / 2R; no tilt at R = 0). Those of higher orders
         are left out: the rings that they distort are not ellipses on
-        the sky (see Disk.rings_gap; the plane of the innermost ring,
+        the sky (see Disk.sky_gap; the plane of the innermost ring,
         which the mass can lie in, does not take them).
         """
         disk, values = self._disk, self._values

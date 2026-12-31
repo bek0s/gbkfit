@@ -94,6 +94,14 @@ so a fit needs a ratio (e.g. of the traits 'rad', 'tan' and 'ver' in
 this order, sigma_z = sigma_R / 2 is the parameter expression dpt3_a:
 'dpt_a * 0.5') or a prior.
 
+The stars of a spheroid and of a bar (see spheroids and bars) take the
+traits of motion too: of a spheroid, r is the distance from its axis for
+the velocity and from its centre for the dispersion, whose directions
+are those of a sphere; of a bar, r is the radius of its shape, theta the
+azimuth from its long axis, the tangential speed is that of the stream
+along its shape, and the directions of its dispersion are its axes:
+along it ('along'), across it ('across') and vertical ('ver').
+
 The planar velocity polar traits of a disk (e.g. the flow along a bar)
 are not speeds along one direction, but velocities in its plane, with a
 radial and a tangential part: they have no option direction, and their

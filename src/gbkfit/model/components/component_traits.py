@@ -80,26 +80,6 @@ def _check_rotation_at_heights(vptrait: traits.VPTrait) -> None:
             f"'mass' only, not {vptrait.type()!r}", ['vhtraits'])
 
 
-def _check_dispersion_directions(
-        dptraits: tuple[traits.DPTrait, ...]
-) -> None:
-    """
-    Raise ValueError unless every direction of the dispersion has a
-    dispersion polar trait, its own or an isotropic one (see traits),
-    once a trait is along a direction.
-    """
-    given = {trait.direction() for trait in dptraits}
-    if traits.DPT_DIRECTION_DEFAULT in given:
-        return
-    for direction in traits.DPT_DIRECTIONS:
-        if direction != traits.DPT_DIRECTION_DEFAULT \
-                and direction not in given:
-            raise InputError(
-                f"no dispersion trait for the direction {direction!r}; give "
-                f"one, or an {traits.DPT_DIRECTION_DEFAULT!r} trait",
-                ['dptraits'])
-
-
 def dump_traits(
         parser: TypedParser,
         value: tuple[traits.Trait | None, ...] | None
@@ -233,9 +213,8 @@ class KinematicTraits:
         The velocity polar traits (parameters 'vpt_*').
     dptraits : DPTrait or Sequence of DPTrait, optional
         The velocity dispersion polar traits (parameters 'dpt_*'),
-        isotropic or each along a direction (see traits): once one is
-        along a direction, every direction needs its own or an isotropic
-        one. They add up; none with an equilibrium alone.
+        isotropic or each along a direction (see traits). They add up;
+        none with an equilibrium alone.
     vhtraits : VHTrait or Sequence of VHTrait, optional
         The velocity height traits of a thick component: one that every
         velocity polar trait shares (parameters 'vht_*'), or one for
@@ -254,11 +233,10 @@ class KinematicTraits:
     ValueError
         If it has no velocity traits or no dispersion (traits or an
         equilibrium), there are no polar traits or too many, neither one
-        shared height trait nor one for each polar trait, a direction of
-        the dispersion without a dispersion trait, several velocity
-        traits 'mass' (the rotation in the gravity would count more than
-        once), or a velocity height trait 'mass' that does not pair with
-        the velocity trait 'mass' (see traits.VHTraitMass).
+        shared height trait nor one for each polar trait, several
+        velocity traits 'mass' (the rotation in the gravity would count
+        more than once), or a velocity height trait 'mass' that does not
+        pair with the velocity trait 'mass' (see traits.VHTraitMass).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -299,8 +277,6 @@ class KinematicTraits:
         self._dptraits = () if dptraits is None \
             else _polar_traits('dptraits', dptraits)
         self._equilibrium = equilibrium
-        if self._dptraits:
-            _check_dispersion_directions(self._dptraits)
         self._vhtraits = _height_traits(
             'vhtraits', vhtraits, len(self._vptraits), 'vptraits')
         # A shared height trait pairs with every velocity trait

@@ -6,6 +6,7 @@
 // of its own, which hides the names it defines from the other. Only the
 // arguments of the kernels are included, not their code.
 
+#include "core/components/bar_args.hpp"
 #include "core/components/cone_args.hpp"
 #include "core/components/disk_args.hpp"
 #include "core/components/grid_args.hpp"
@@ -55,6 +56,10 @@ template<typename T> void
 spheroid_evaluate(
         const SpheroidArgs<T>& a, const GridArgs<T>& g,
         const FieldsArgs<T>& f);
+
+template<typename T> void
+bar_evaluate(
+        const BarArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f);
 
 // The values of the traits of a component at given points
 template<typename T> void

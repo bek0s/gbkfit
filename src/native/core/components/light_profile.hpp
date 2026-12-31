@@ -157,6 +157,30 @@ gmodel_profile_pieces_surface_density(T R, const LightProfileArgs<T>& a)
     return 0;
 }
 
+// The value at u of the density of the terms of a light profile (f, see
+// LightProfileArgs), of its pieces, if any, or of its function
+template<typename T> constexpr T
+gmodel_profile_term(T u, const LightProfileArgs<T>& a)
+{
+    return a.npieces ? gmodel_profile_pieces_density(u, a)
+                     : gmodel_profile_function(u, a.ntable > 0, a);
+}
+
+// The radius m where the density of a light profile of one term ends: that
+// of its last piece, the scale of a term that ends, or that of the last
+// point of its table
+template<typename T> constexpr T
+gmodel_profile_end(const LightProfileArgs<T>& a)
+{
+    const T scale = a.terms[1];
+    if (a.npieces)
+        return scale * a.pieces[6 * (a.npieces - 1) + 1];
+    if (a.edge)
+        return scale;
+    return scale * std::exp(
+            a.table_range[0] + (a.ntable - 1) * a.table_range[1]);
+}
+
 // The density of a light profile at the radius R = sqrt(R2) in the plane
 // of its component and the height z above it: each term up to m = rmax /
 // max(reach, q), the largest body of its shape in the sphere of radius
@@ -172,12 +196,7 @@ gmodel_profile_density(T R2, T z, T reach, const LightProfileArgs<T>& a)
         const T m = std::sqrt(R2 + z * z / (q * q));
         if (m > a.rmax / std::max(reach, q))
             continue;
-        if (a.npieces)
-            density += term[0] * gmodel_profile_pieces_density(
-                    m / term[1], a);
-        else
-            density += term[0] * gmodel_profile_function(
-                    m / term[1], a.ntable > 0, a);
+        density += term[0] * gmodel_profile_term(m / term[1], a);
     }
     return density;
 }

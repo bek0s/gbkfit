@@ -449,7 +449,7 @@ def test_the_rings_of_a_warped_disk_as_it_draws_them():
     [component] = galaxy.components()
     stage = component.plan_stage(
         DriverHost(), None, galaxy.links().of(component), 'gas')
-    assert component.rings_gap() is None
+    assert component.sky_gap() is None
     values = galaxy_values_of(
         galaxy, prefixed('gas', WARPED_PARAMS) | dict(mass_gas_upsilon=1))
     own = {name: values[f'gas_{name}'] for name in component.pdescs()}

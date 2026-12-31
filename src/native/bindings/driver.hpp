@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "bindings/bar.hpp"
 #include "bindings/components.hpp"
 #include "bindings/cone.hpp"
 #include "bindings/cubes.hpp"
@@ -29,6 +30,7 @@ bind_driver(nb::module_& m, const std::string& suffix)
     ConeArrays<T, Device>::bind(m, suffix);
     LightProfileArrays<T, Device>::bind(m, suffix);
     SpheroidArrays<T, Device>::bind(m, suffix);
+    BarArrays<T, Device>::bind(m, suffix);
     Grid<T, Device>::bind(m, suffix);
     Outputs<T, Device>::bind(m, suffix);
     Components<T, Device>::bind(m, suffix);

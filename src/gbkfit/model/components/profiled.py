@@ -352,6 +352,13 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         """
         return FollowedDensity(SpheroidDensity, thick=True)
 
+    def sky_gap(self) -> str | None:
+        """
+        Return why a mass that follows it cannot be laid out on the sky
+        (see Followable), if it cannot; it can by default.
+        """
+        return None
+
     def plan_stage(
             self,
             driver: Driver,

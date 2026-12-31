@@ -257,7 +257,7 @@ def _with_params(
 
 
 # The kinds of the densities that the mass can follow, in words
-_KINDS = {DiskDensity: 'a disk', SpheroidDensity: 'a spheroid'}
+_KINDS = {DiskDensity: 'a disk', SpheroidDensity: 'a spheroid or a bar'}
 
 
 def _follow_error(
@@ -279,8 +279,8 @@ def _follow_error(
                 f"density the mass can follow; those it can: {list(kinds)}")
     types = [cls.type() for cls in mass_component_parser.registered_classes()
              .values() if cls.followed_kind() is kinds[name]]
-    return (f"{head}, but {name!r} is {_KINDS[kinds[name]]}: the mass that "
-            f"follows it is of the type {' or '.join(map(repr, types))}")
+    return (f"{head}, but {name!r} is not one: the mass that follows it is "
+            f"of the type {' or '.join(map(repr, types))}")
 
 
 def _component_prefixes(components: Sequence[Component]) -> list[str]:

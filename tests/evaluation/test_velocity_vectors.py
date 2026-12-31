@@ -73,16 +73,23 @@ COMPONENTS = dict(
             type='continuum_spheroid', profile=dict(type='sersic'), rmax=6,
             vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM,
             rnodes=[0, 6]),
-        dict(ie=1, re=2, n=1, vpt_vt=100, dpt_a=10)))
+        dict(ie=1, re=2, n=1, vpt_vt=100, dpt_a=10)),
+    bar=(
+        dict(
+            type='continuum_bar', profile=dict(type='ferrers'), rmax=6,
+            vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM,
+            shape=dict(type='boxy')),
+        dict(i0=1, rout=5, b=2, p=0.5, q=0.4, c0=1, azim=40, omega=12,
+             vpt_vt=100, dpt_a=10)))
 
 
 def case(driver, component):
     """
     A cube of a galaxy of the component (of the velocities of its stars,
-    LOSVD, for a spheroid, which emits in bands), with a depth axis.
+    LOSVD, for those that emit in bands), with a depth axis.
     """
     tracer = dict(tracer=dict(type='losvd')) \
-        if component['type'] == 'continuum_spheroid' else {}
+        if component['type'].startswith('continuum') else {}
     observable = dict(
         type='pixel_spectra', size=[24, 24], step=[0.5, 0.5],
         spectral=dict(size=41, step=10, convention='relativistic')) | tracer

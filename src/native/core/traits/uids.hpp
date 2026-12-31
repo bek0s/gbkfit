@@ -79,6 +79,8 @@ constexpr int DPT_DIRECTION_ISO = 0;
 constexpr int DPT_DIRECTION_RAD = 1;
 constexpr int DPT_DIRECTION_TAN = 2;
 constexpr int DPT_DIRECTION_VER = 3;
+constexpr int DPT_DIRECTION_ALONG = 4;
+constexpr int DPT_DIRECTION_ACROSS = 5;
 
 // The density height traits and the selection polar traits, which share
 // no shapes, have uids of their own (their switches take no others)

@@ -2,7 +2,7 @@
 The base of the components of a galaxy (Component): what a component
 is made of and declares (its parts, its parameters, what it needs of
 its galaxy and its links to the mass), and what the mass of its galaxy
-can do with it (Ringed, Followable, Bounded).
+can do with it (Followable, Bounded).
 """
 
 import abc
@@ -491,21 +491,6 @@ def dump_name(component: Component) -> dict[str, Any]:
 
 
 @runtime_checkable
-class Ringed(Protocol):
-    """
-    A component of rings (e.g. a disk), whose rings a mass that follows
-    its density lays out on the sky (see mass.placement.RingGeometry).
-    """
-
-    def rings_gap(self) -> str | None:
-        """
-        Return why its rings are not ellipses on the sky, if they are
-        not (e.g. vertical distortions of an order of 2 or more); None
-        if they are.
-        """
-
-
-@runtime_checkable
 class Followable(Protocol):
     """
     A component whose density the mass of its galaxy can follow (e.g. a
@@ -516,6 +501,13 @@ class Followable(Protocol):
         """
         Return what the mass can follow of its density, known when its
         galaxy is made: its kind, and whether it has a height.
+        """
+
+    def sky_gap(self) -> str | None:
+        """
+        Return why a mass that follows its density cannot be laid out on
+        the sky, where it bends light (see GalaxyStage), if it cannot:
+        e.g. rings that are not ellipses there. None if it can.
         """
 
 
@@ -534,6 +526,11 @@ class Bounded(Protocol):
 
     def extent_cut(self, params: ParamValues) -> tuple[str, float] | None:
         """
+        Return the option that sets its sphere (e.g. 'rmax'), if one
+        does, and the share of its light outside it that it cuts on a
+        grid with a depth axis, at the values of its parameters; None if
+        its sphere holds all its light.
+        """
 
     def light_depth(self, params: ParamValues) -> float | None:
         """
@@ -543,9 +540,4 @@ class Bounded(Protocol):
         density), where half its light is. The voxels of a depth axis
         sample it as they should if they are not deeper. None if they
         do not sample a density.
-        """
-        Return the option that sets its sphere (e.g. 'rmax'), if one
-        does, and the share of its light outside it that it cuts on a
-        grid with a depth axis, at the values of its parameters; None if
-        its sphere holds all its light.
         """

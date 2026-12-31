@@ -13,6 +13,7 @@ nanobind_add_module(
   NB_STATIC
   NB_DOMAIN gbkfit_host
   NOMINSIZE
+  bar.cpp
   cloud_disk.cpp
   cone.cpp
   cubes.cpp

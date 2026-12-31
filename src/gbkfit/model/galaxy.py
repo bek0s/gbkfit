@@ -26,7 +26,7 @@ from ._galaxy_stage import GalaxyStage
 from ._links import MassLinks, followed_densities, link
 from ._needs import check_given, galaxy_gives
 from .components import component_parser
-from .components.base import Component, FrameParams, Ringed
+from .components.base import Component, Followable, FrameParams
 from .components.plan import DepthAxis, OpacityCubes, SceneTarget
 from .distance import Distance, distance_parser
 from .geometries import Turn, plane_frame
@@ -400,9 +400,8 @@ class Galaxy(Serializable):
         each capability, None if it gives it, or else why not. What its
         mass, its distance and its gravity give (see Gravity.gives), and
         the bending of light by its mass only if it can lay out its mass
-        on the sky (see GalaxyStage): at its distance, if the rings of
-        the components of rings that its mass follows are ellipses on
-        the sky (see Ringed).
+        on the sky (see GalaxyStage): at its distance, if those that its
+        mass follows can be laid out there (see Followable).
         """
         gives = galaxy_gives(
             self._mass_model, self.gravity(), self._distance is not None)
@@ -421,10 +420,10 @@ class Galaxy(Serializable):
         followed = self._links.followed
         for component in self._components:
             if component.name() in followed \
-                    and isinstance(component, Ringed) \
-                    and (gap := component.rings_gap()) is not None:
+                    and isinstance(component, Followable) \
+                    and (gap := component.sky_gap()) is not None:
                 return (
-                    f"its mass lies on the rings of the components that it "
+                    f"its mass lies on the sky as the components that it "
                     f"follows, but {gap}")
         return None
 

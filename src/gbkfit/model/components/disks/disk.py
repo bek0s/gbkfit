@@ -313,10 +313,10 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
             return {}
         return ImageMaps(self._nodal, sky_origin).as_maps(params)
 
-    def rings_gap(self) -> str | None:
+    def sky_gap(self) -> str | None:
         """
-        Return why its rings are not ellipses on the sky, as a mass that
-        follows it lays them out (see Ringed), if they are not: of
+        Return why a mass that follows it cannot be laid out on the sky
+        (see Followable), if its rings are not ellipses there: of
         vertical distortions of an order of 2 or more (those of the
         orders 0 and 1 move and tilt a ring, which stays an ellipse).
         """
