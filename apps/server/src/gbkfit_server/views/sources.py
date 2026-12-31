@@ -12,11 +12,15 @@ import astropy.wcs.utils
 import numpy as np
 from pydantic import Field
 
+from gbkfit import prep
 from gbkfit.config import ConfigError, user_problems
 from gbkfit.dataset import Dataset, DatasetGrid
 from gbkfit.io import (
+    Beam,
     ErrorKind,
+    coords_from_header,
     data_unit,
+    header_beam,
     log_velocity_axis,
     read_header,
     read_oriented,
@@ -34,6 +38,7 @@ from gbkfit_server.workspace.reading import Reading
 from gbkfit_server.workspace.workspace import Workspace
 
 from .cubes import ArrayKind, Cube, Cubes
+from .measures import correlation_of
 
 
 __all__ = [
@@ -108,7 +113,9 @@ class DataFileSource(Model):
         cube = Cube(
             np.asarray(values, dtype=np.float32), unit,
             _axis_of_array(path, wcs, values.shape[0])
-            if values.ndim == 3 else None, self.error_kind)
+            if values.ndim == 3 else None, self.error_kind,
+            None if self.error_kind is None
+            else _correlation_of_array(path, at, wcs))
         return Cubes(
             self.model_dump_json(), {'array': {'data': cube}},
             FileStates.of([path], since), _scale_of_array(wcs))
@@ -150,7 +157,9 @@ class DatasetSource(Model):
             kinds: dict[ArrayKind, Cube] = {
                 'data': Cube(values, unit, axis)}
             if errors is not None:
-                kinds['error'] = Cube(errors, unit, axis, 'sigma')
+                kinds['error'] = Cube(
+                    errors, unit, axis, 'sigma',
+                    correlation_of(read.dataset, name))
             items[name] = kinds
         return Cubes(
             self.model_dump_json(), items, read.files,
@@ -215,6 +224,30 @@ def _scale_of_array(wcs: astropy.wcs.WCS | None) -> float | None:
     # The celestial axes of astropy are in degrees
     return 3600 * float(
         astropy.wcs.utils.proj_plane_pixel_scales(wcs.celestial)[0])
+
+
+def _correlation_of_array(
+        path: str, at: tuple[str, int] | tuple[str, int, int],
+        wcs: astropy.wcs.WCS | None
+) -> np.ndarray | None:
+    """
+    Return the correlation of the noise of the pixels of an array in a
+    file (see Cube). Return None if the header has no beam or no pixels
+    on the sky, or if a model cannot have them.
+    """
+    if wcs is None or not wcs.has_celestial:
+        return None
+    try:
+        beam = header_beam(read_header(at), path)
+        if beam is not None and beam.spectral is not None:
+            # The widest beam of the channels, as a fit counts its
+            # pixels (see gbkfit.dataset.Dataset.beam_pixels)
+            widest = np.argmax(beam.area())
+            beam = Beam(*(axis[widest] for axis in beam[:3]))
+        coords = coords_from_header(path, wcs.celestial.to_header())
+        return prep.sky_correlation(coords, beam)
+    except ValueError:
+        return None
 
 
 def _axis_of_dataset(dataset: Dataset) -> SpectralAxis | None:

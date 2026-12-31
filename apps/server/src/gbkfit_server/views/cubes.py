@@ -141,6 +141,9 @@ class Cube:
     error_kind : ErrorKind or None
         The kind of errors that the values are, e.g. variances. None if
         the values are not errors.
+    correlation : ndarray or None
+        For errors, the correlation of the noise of the pixels (see
+        gbkfit.prep.sky_correlation). None if the noise is independent.
     record : Any
         The output of the library that has these values, for a FITS file
         (see gbkfit.outputs.write_fits). None if the values cannot be
@@ -156,6 +159,7 @@ class Cube:
     unit: Unit = None
     spectral_axis: SpectralAxis | None = None
     error_kind: ErrorKind | None = None
+    correlation: np.ndarray | None = None
     record: Any = None
     has_regions: bool = False
     measures: Measures = dataclasses.field(default_factory=Measures)

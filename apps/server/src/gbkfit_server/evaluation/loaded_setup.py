@@ -232,7 +232,8 @@ class LoadedSetup(EvaluatedModel):
         """Return the arrays of an observation, from the outputs."""
         return items_of(
             self.group.observations()[observation_index], outputs,
-            self.group.observation_label(observation_index))
+            self.group.observation_label(observation_index),
+            self._likelihoods.datasets()[observation_index])
 
     def _set_up(
             self, space: ParamSpace, driver: Driver, notes: list[str]

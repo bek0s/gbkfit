@@ -6,6 +6,10 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+from gbkfit import prep
+from gbkfit.grid import Coords
+from gbkfit.io import Beam
+
 from answers import read_arrays, viewed
 from builders import SKY_REFERENCES, age, write_cube
 
@@ -98,6 +102,54 @@ def test_the_sum_of_a_file_of_errors_is_the_error_of_the_sum(
         client, file(path) | dict(error_kind=kind),
         dict(view='spectra', region=WHOLE))
     assert view['spectra'][0]['values'] == [None, pytest.approx(error)]
+
+
+def test_the_error_of_a_sum_counts_the_beam_of_the_data(client, root):
+    # A file, a dataset and a fit of it say the same. The beam makes the
+    # error larger, up to that of pixels that all have one noise.
+    beam = Beam(4.0, 3.0, 20.0)
+    header = CHANNELS | dict(
+        BMAJ=beam.bmaj / 3600, BMIN=beam.bmin / 3600, BPA=beam.bpa,
+        BUNIT='Jy/beam')
+    values = np.ones((2, 9, 11))
+    cube = write_cube(root, 'cube.fits', values, **header)
+    error = write_cube(root, 'error.fits', values, **header)
+    asked = dict(view='spectra', kinds=['error'], region=WHOLE)
+    galaxy = dict(components=[dict(
+        type='line_point', kinematics=dict(type='gauss'))])
+    data = dict(type='pixel_spectra', data=cube, error=error)
+    of_setup = dict(
+        kind='setup', project='study', setup='disk', content=dict(
+            driver=dict(type='host'), galaxies=[galaxy],
+            observations=[dict(type='pixel_spectra', instrument=None)],
+            datasets=[data], params=dict(properties=dict(
+                xpos=0, ypos=0, vsys=10, disp=8, flux=0))))
+    through = dict(
+        kind='galaxy-through', project='study', content=galaxy,
+        observation=dict(type='pixel_spectra', instrument=None),
+        dataset=data)
+    expected = prep.errors_of_sums(values, prep.sky_correlation(
+        Coords((1, 1), (0, 0), (0, 0), 0), beam))
+    assert (expected > 2.5 * 99 ** 0.5).all() and (expected < 99).all()
+    for of in (
+            file(error) | dict(error_kind='sigma'), dataset(**data),
+            of_setup, through):
+        asked['kinds'] = ['data' if of['kind'] == 'data-file' else 'error']
+        [view], _ = viewed(client, of, asked)
+        np.testing.assert_allclose(view['spectra'][0]['values'], expected)
+    # Also over the pixels where the data have signal, here all
+    [view], _ = viewed(client, of_setup, dict(
+        view='profiles', kinds=['error'], seed_snr=0))
+    np.testing.assert_allclose(view['spectra'][0]['values'], expected)
+    # The variance and the correlation that a dataset gives
+    [view], _ = viewed(
+        client, file(error) | dict(error_kind='variance'),
+        asked | dict(kinds=['data']))
+    np.testing.assert_allclose(view['spectra'][0]['values'], expected ** 2)
+    given = dict(type='gauss', bmaj=2, bmin=2)
+    [view], _ = viewed(
+        client, dataset(**data | dict(spatial_correlation=given)), asked)
+    assert (np.array(view['spectra'][0]['values']) < 0.8 * expected).all()
 
 
 def test_every_view_of_a_file_reads_its_spectral_axis_as_given(

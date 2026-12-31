@@ -12,6 +12,7 @@ import numpy as np
 
 import gbkfit.moments
 from gbkfit import prep
+from gbkfit.dataset import Dataset, DatasetGrid
 from gbkfit.io import ErrorKind
 from gbkfit_server.errors import Invalid
 
@@ -20,9 +21,10 @@ __all__ = [
     'GROW',
     'MomentMethod',
     'channel_range',
+    'correlation_of',
     'cube_extent',
     'cube_range',
-    'error_of_sum',
+    'errors_of_sums',
     'grown_signal',
     'is_signal_alone',
     'model_moments_of',
@@ -67,30 +69,54 @@ def sum_of(pixels: np.ndarray) -> np.ndarray:
         for channel in pixels])
 
 
-def error_of_sum(errors: np.ndarray, kind: ErrorKind) -> float:
+def correlation_of(dataset: Dataset, item: str) -> np.ndarray | None:
     """
-    Return the error of the sum of the pixels of a channel. The errors
-    of the pixels count as independent, so their variances are added.
+    Return the correlation of the noise of the pixels of an item of a
+    dataset (see Cube). Return None if the noise is independent, or if
+    the dataset has no pixels on the sky.
+    """
+    if not isinstance(dataset, DatasetGrid) or not dataset.sky_pixels:
+        return None
+    data = dataset[item]
+    return prep.sky_correlation(
+        dataset.grid().coords, data.beam(), data.spatial_correlation())
+
+
+def errors_of_sums(
+        errors: np.ndarray, kind: ErrorKind,
+        correlation: np.ndarray | None = None,
+        footprint: np.ndarray | None = None
+) -> np.ndarray:
+    """
+    Return the error of the sum of the pixels in each channel (see
+    gbkfit.prep.errors_of_sums).
 
     Parameters
     ----------
     errors : ndarray
-        The errors of the pixels. Errors that are NaN, 0 or negative are
-        left out.
+        The errors of the pixels, of the shape (channels, ny, nx).
+        Errors that are NaN, 0 or negative are left out.
     kind : ErrorKind
         The kind of the errors, e.g. variances.
+    correlation : ndarray, optional
+        The correlation of the noise of the pixels (see Cube).
+    footprint : ndarray, optional
+        The pixels that are summed, of the shape (ny, nx). By default,
+        all.
 
     Returns
     -------
-    float
-        The error of the sum, of the same kind. NaN if no pixel has a
-        valid error.
+    ndarray
+        The errors of the sums, of the same kind. NaN for a channel in
+        which no pixel has a valid error.
     """
-    power = dict(sigma=1, variance=2, inverse_variance=-2)[kind]
-    known = errors[np.isfinite(errors) & (errors > 0)].astype(float)
-    if known.size == 0:
-        return np.nan
-    return float(np.sum(known ** (2 / power)) ** (power / 2))
+    if kind == 'sigma':
+        return prep.errors_of_sums(errors, correlation, footprint)
+    power = dict(variance=0.5, inverse_variance=-0.5)[kind]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        sigmas = errors.astype(float) ** power
+    return prep.errors_of_sums(
+        sigmas, correlation, footprint) ** (1 / power)
 
 
 def grown_signal(

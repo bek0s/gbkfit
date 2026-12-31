@@ -239,7 +239,7 @@ class LoadedThrough(EvaluatedModel):
 
     def _items(self, outputs: Mapping[str, Output]) -> Items:
         """Return the arrays of outputs of the observation."""
-        return items_of(self.observation, outputs)
+        return items_of(self.observation, outputs, dataset=self._dataset)
 
 
 def through_key(subject: GalaxyThrough) -> str:

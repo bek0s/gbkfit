@@ -36,7 +36,7 @@ from .measures import (
     channel_range,
     cube_extent,
     cube_range,
-    error_of_sum,
+    errors_of_sums,
     grown_signal,
     is_signal_alone,
     model_moments_of,
@@ -385,9 +385,17 @@ def _profiles(seen: _Seen, signal: _Signal) -> CutView:
     signal.
     """
     footprint = signal.mask(next(iter(seen.kinds.values()))).any(axis=0)
+
+    def summed(cube: Cube) -> np.ndarray:
+        kind = cube.error_kind
+        if kind is None:
+            return sum_of(cube.values[:, footprint])
+        # They are kept, because they are the same for every model
+        return cube.measures.get(
+            ('errors_of_sums', signal.key), lambda: errors_of_sums(
+                cube.values, kind, cube.correlation, footprint))
     spectra = tuple(
-        Spectrum(kind=kind, unit=cube.unit, values=series(
-            _summed(cube, cube.values[:, footprint])))
+        Spectrum(kind=kind, unit=cube.unit, values=series(summed(cube)))
         for kind, cube in seen.kinds.items())
     return ProfilesView(
         spectral_axis=seen.spectral_axis,
@@ -396,13 +404,12 @@ def _profiles(seen: _Seen, signal: _Signal) -> CutView:
 
 def _summed(cube: Cube, pixels: np.ndarray) -> np.ndarray:
     """
-    Return the sum of the given pixels in each channel. If the cube has
-    errors, return the error of this sum.
+    Return the sum of the given pixels (channels, ny, nx) of a cube in
+    each channel. If the cube has errors, return the error of this sum.
     """
-    kind = cube.error_kind
-    if kind is None:
+    if cube.error_kind is None:
         return sum_of(pixels)
-    return np.array([error_of_sum(channel, kind) for channel in pixels])
+    return errors_of_sums(pixels, cube.error_kind, cube.correlation)
 
 
 def _moments(

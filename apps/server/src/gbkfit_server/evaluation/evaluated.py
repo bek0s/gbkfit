@@ -9,6 +9,7 @@ from typing import Any, Literal, Self, cast
 
 import numpy as np
 
+from gbkfit.dataset import Dataset
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import Beam
 from gbkfit.objective import Objective, ObjectiveEvaluation
@@ -42,6 +43,7 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cubes import ARRAY_KINDS, ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutViews
+from gbkfit_server.views.measures import correlation_of
 
 
 __all__ = [
@@ -310,7 +312,7 @@ class EvaluatedViews:
 
 def items_of(
         observation: Any, outputs: Mapping[str, Output],
-        label: str | None = None
+        label: str | None = None, dataset: Dataset | None = None
 ) -> Items:
     """
     Return the arrays of an evaluation that can be looked at: the model,
@@ -325,6 +327,9 @@ def items_of(
     label : str, optional
         The label of the observation. It is needed if the outputs are of
         several observations.
+    dataset : Dataset, optional
+        The data of the observation. It is needed if the outputs have
+        their errors.
     """
     channels = _velocities_of(observation)
     axis = None if channels is None \
@@ -358,6 +363,8 @@ def items_of(
             else None if unit is None else format_unit(unit),
             axis if values.ndim == (2 if has_regions else 3) else None,
             'sigma' if kind == 'error' else None,
+            correlation_of(dataset, name)
+            if kind == 'error' and dataset is not None else None,
             record, has_regions)
     return items
 
