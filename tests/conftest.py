@@ -1,6 +1,17 @@
 """
 Shared test configuration and fixtures.
 
+The tests are in folders by what they need:
+
+- unit: one piece of the library, without a model of an observation
+- integration: models of observations, objectives and fits
+- end_to_end: tasks, from files to files, and the golden cases
+- native: the kernels of the drivers
+
+each with the folders of the packages of the library. The modules that
+they share are in support, and their data in data. A test file has a
+name of its own in all folders.
+
 Tests that use the `driver` fixture run once per driver (host and cuda).
 A driver that is not available is skipped, unless it is listed in the
 GBKFIT_REQUIRE_DRIVERS environment variable (e.g. "host" or
@@ -11,12 +22,9 @@ Tests marked slow (e.g. full fits by samplers) run only with --runslow.
 """
 
 import os
-import pathlib
 
 import pytest
 
-
-DATA_DIR = pathlib.Path(__file__).parent / 'data'
 
 REQUIRED_DRIVERS = {
     name.strip()

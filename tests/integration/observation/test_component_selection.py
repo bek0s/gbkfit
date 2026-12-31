@@ -1,0 +1,104 @@
+"""
+Tests for the components an observation sees (see ObservationGroup:
+seen): e.g. the tracer of the line of each observation of a galaxy of
+several tracers.
+"""
+
+import copy
+
+import numpy as np
+import pytest
+
+import gbkfit.params
+from gbkfit.model import galaxy_parser
+from gbkfit.observation import ObservationGroup, observation_parser
+from support.components import SECH2, disk
+
+
+RNODES = list(range(0, 14))
+
+
+GALAXY = dict(components=[
+    disk('line', RNODES, name='ha'), disk('line', RNODES, name='co')])
+
+# The geometry of the ha disk, which that of the co disk is tied to
+GEOMETRY = dict(vsys=0, xpos=0.3, ypos=-0.6, posa=50, incl=60)
+PROPERTIES = {f'ha_{key}': value for key, value in GEOMETRY.items()} | {
+    f'co_{key}': f'ha_{key}' for key in GEOMETRY} | dict(
+    ha_rpt_a=1, ha_rpt_s=4, ha_vpt_rt=2, ha_vpt_vt=150, ha_dpt_a=20,
+    co_rpt_a=2, co_rpt_s=2, co_vpt_rt=2, co_vpt_vt=150, co_dpt_a=8)
+
+SCUBE = dict(
+    type='pixel_spectra', size=[32, 41], step=[1, 1],
+    spectral=dict(size=51, step=10, convention='relativistic'))
+
+
+def observation(**options):
+    return observation_parser.load(copy.deepcopy(SCUBE | options))
+
+
+def evaluate(driver, galaxy, observations, properties, seen=None):
+    """
+    Return the models of observations of a galaxy, which see what seen
+    says (everything by default).
+    """
+    group = ObservationGroup(
+        [galaxy_parser.load(copy.deepcopy(galaxy))], observations,
+        seen=seen)
+    params = gbkfit.params.ParamSpace.from_properties(
+        group.pdescs(), properties)
+    return [data['spectra'].data.copy()
+            for data in group.plan(driver).model_h(params.evaluate())]
+
+
+def test_an_observation_sees_its_components(driver):
+    # The model of one component of a galaxy is that of a galaxy of that
+    # component alone
+    [ha] = evaluate(
+        driver, GALAXY, [observation()], PROPERTIES, seen=[['ha']])
+    alone = dict(GALAXY, components=[disk('line', RNODES, name='ha')])
+    [expected] = evaluate(driver, alone, [observation()], {
+        k: v for k, v in PROPERTIES.items() if not k.startswith('co_')})
+    np.testing.assert_array_equal(ha, expected)
+
+
+def test_observations_of_different_components_add_up(driver):
+    ha, co, both = evaluate(driver, GALAXY, [
+        observation(name='muse'), observation(name='alma'),
+        observation(name='all')], PROPERTIES, seen=[['ha'], ['co'], None])
+    np.testing.assert_allclose(ha + co, both, rtol=1e-5, atol=1e-7)
+    assert ha.sum() > 0 and co.sum() > 0
+
+
+def test_components_with_opacity_always_absorb(driver):
+    # The light of each component goes through the opacity of the
+    # galaxy: that of its dust, which no observation selects (it emits
+    # nothing)
+    emitters = [
+        disk('line', RNODES, name=name, rhtraits=SECH2)
+        for name in ('ha', 'co')]
+    dust = disk('dust', RNODES, name='dust', rhtraits=SECH2)
+    galaxy = dict(components=emitters + [dust])
+    properties = PROPERTIES | dict(
+        ha_rht_s=1, co_rht_s=0.5, dust_rpt_a=0.3, dust_rpt_s=4, dust_rht_s=0.5) | {
+        f'dust_{key}': f'ha_{key}' for key in GEOMETRY if key != 'vsys'}
+    ha, co, both = evaluate(driver, galaxy, [
+        observation(name='muse'), observation(name='alma'),
+        observation(name='all')], properties, seen=[['ha'], ['co'], None])
+    np.testing.assert_allclose(
+        ha + co, both, rtol=1e-4, atol=1e-6 * both.max())
+    clear = evaluate(
+        driver, dict(components=emitters), [observation()],
+        {k: v for k, v in properties.items() if not k.startswith('dust')},
+        seen=[['ha']])
+    assert ha.sum() < 0.99 * clear[0].sum()
+
+
+@pytest.mark.parametrize('components, message', [
+    (['ha', 'hi'], "no galaxies or components \\['hi'\\]"),
+    (['ha', 'ha'], "repeat"),
+    ([], "at least one")])
+def test_invalid_selections(driver, components, message):
+    with pytest.raises(ValueError, match=message):
+        evaluate(
+            driver, GALAXY, [observation()], PROPERTIES, seen=[components])

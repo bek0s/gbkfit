@@ -2,22 +2,22 @@
 A guard of the design: code outside the package of the components, or of
 the mass, asks them what it needs (e.g. Component.needs,
 Light.needs_velocities) and never tests their concrete types, which
-would make it edited for each new type (see interface-audit,
-2026-11-16).
+would make it edited for each new type.
 """
 
 import ast
 from pathlib import Path
 
 import gbkfit
-from gbkfit.model.galaxy import component_parser
 from gbkfit.model.components.roles import Light, Opacity
+from gbkfit.model.galaxy import component_parser
 from gbkfit.model.mass import mass_component_parser
+from support import TESTS_DIR
 
 
 _ROOTS = (
     Path(gbkfit.__file__).parent,
-    Path(__file__).parents[2] / 'apps' / 'server' / 'src')
+    TESTS_DIR.parent / 'apps' / 'server' / 'src')
 
 # The package that owns the types of each family: the only code that may
 # test them

@@ -9,21 +9,19 @@ After an intended change in behaviour, regenerate them with:
     pytest tests/native --force-regen
 """
 
-import pathlib
 
 import numpy as np
 import pytest
 import scipy.integrate
 import scipy.special
 
+from gbkfit.driver import DriverCuda, DriverHost
 from gbkfit.model.components import traits
 from gbkfit.model.components._nodal import MAX_TRAITS
+from support import DATA_DIR
 
 
 DTYPE = np.float32
-
-DATA_DIR = pathlib.Path(__file__).parents[1] / 'data'
-
 
 @pytest.fixture
 def original_datadir():
@@ -37,8 +35,6 @@ def original_datadir():
 def host_and_cuda():
     """The host and the CUDA driver, in one process."""
     import cupy
-    from gbkfit.driver import DriverCuda
-    from gbkfit.driver import DriverHost
     if not cupy.cuda.is_available():
         pytest.skip("no CUDA device found")
     return DriverHost(), DriverCuda()

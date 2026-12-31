@@ -1,6 +1,6 @@
 """
 Make point.ms, the measurement set of the tests of the conventions of
-visibilities against CASA (tests/unit/test_casa_visibilities.py): CASA's
+visibilities against CASA (test_casa_visibilities.py): CASA's
 prediction of the visibilities of a point of 1 Jy, 20 arcsec east and
 15 arcsec north of the phase centre (on its tangent plane), by an array
 of 5 ALMA antennas over 2 hours, in 4 channels from 230 GHz (LSRK), in
