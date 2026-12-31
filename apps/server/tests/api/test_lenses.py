@@ -44,6 +44,20 @@ def test_the_parameters_of_a_lens_are_described(client):
     assert 'main lens' in info['problems'][0]['message']
 
 
+def test_the_maps_of_a_lens_are_found_in_its_project(client, root):
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=10, CRPIX1=4.5, CDELT1=-1 / 3600,
+        CTYPE2='DEC--TAN', CRVAL2=-30, CRPIX2=4.5, CDELT2=1 / 3600,
+        BUNIT='arcsec'))
+    for name in ('x.fits', 'y.fits'):
+        fits.writeto(
+            pathlib.Path(root, 'study', name), np.zeros((8, 8)), header)
+    info = described(client, 'lens', dict(
+        name='lens', redshift=0.5, pieces=[dict(
+            type='deflection_map', alpha_x='x.fits', alpha_y='y.fits')]))
+    assert info['problems'] == []
+
+
 def test_the_field_of_a_lens_is_fitted_to_it(client):
     # The centre of the field is the middle of the centres of the
     # pieces, and its half-width is a round number. Without an Einstein

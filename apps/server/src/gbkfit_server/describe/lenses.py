@@ -28,8 +28,8 @@ def describe_lens(workspace: Workspace, draft: Draft) -> LensDescription:
     Describe a lens. The values of its parameters are not given, so the
     problems are only those of the options.
     """
-    _, options = draft_options(workspace, draft, 'lenses')
-    description = gbkfit.setup.describe_lens(options)
+    project, options = draft_options(workspace, draft, 'lenses')
+    description = gbkfit.setup.describe_lens(options, project.path)
     problems = tuple(map(problem_of, description.problems))
     lens = description.lens
     if lens is None:

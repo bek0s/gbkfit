@@ -259,7 +259,9 @@ def describe_observation(
             gbkfit.observation.observation_parser, config, root, lines))
 
 
-def describe_lens(config: Mapping[str, Any]) -> LensDescription:
+def describe_lens(
+        config: Mapping[str, Any], root: str | None = None
+) -> LensDescription:
     """
     Describe the configuration of a lens alone, without devices or
     galaxies: load it, with every rule of the lens checked, and collect
@@ -269,6 +271,9 @@ def describe_lens(config: Mapping[str, Any]) -> LensDescription:
     ----------
     config : Mapping
         The configuration of the lens, of the current format.
+    root : str, optional
+        The directory that its relative paths are relative to; the
+        current directory by default.
 
     Returns
     -------
@@ -276,7 +281,7 @@ def describe_lens(config: Mapping[str, Any]) -> LensDescription:
         The lens, if it could be loaded, and its problems.
     """
     return LensDescription(
-        *_load_alone(gbkfit.lensing.lens_parser, config, None, None))
+        *_load_alone(gbkfit.lensing.lens_parser, config, root, None))
 
 
 def _load_alone(

@@ -1174,6 +1174,22 @@ def test_a_lens_alone_is_described_with_its_problems_at_their_paths():
     assert 'main_theta_e' in described.lens.pdescs()
 
 
+def test_the_files_of_a_lens_alone_are_relative_to_its_root(tmp_path):
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CRVAL1=150, CRVAL2=2,
+        CRPIX1=4.5, CRPIX2=4.5, CDELT1=-1 / 3600, CDELT2=1 / 3600,
+        BUNIT='arcsec'))
+    root = tmp_path / 'project'
+    root.mkdir()
+    for name in ('x.fits', 'y.fits'):
+        fits.writeto(root / name, np.zeros((8, 8)), header)
+    lens = dict(name='lens', redshift=0.5, pieces=[dict(
+        type='deflection_map', alpha_x='x.fits', alpha_y='y.fits')])
+    assert setup.describe_lens(lens).lens is None
+    described = setup.describe_lens(lens, str(root))
+    assert described.problems == () and described.lens is not None
+
+
 def test_a_dumped_setup_loads_as_the_same(tmp_path):
     # Every section, of several drivers: the same parameters and
     # evaluation, and the same configuration when dumped again; its data
