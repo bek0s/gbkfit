@@ -152,6 +152,14 @@ class LightProfile(TypedSerializable, abc.ABC):
         """
 
     @abc.abstractmethod
+    def flux(self, params: ParamValues) -> float:
+        """
+        Return its flux at the values of its parameters: the integral of
+        its surface density to any radius (the unit of the light times
+        arcsec^2), the same in any shape and from any side.
+        """
+
+    @abc.abstractmethod
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         """
         Return the share of its light that the sphere of radius rmax
@@ -348,6 +356,14 @@ class LightSersic(LightProfile):
         return float(params['re'] * (PEAK_CHANGE / sersic_b(n)) ** n
                      * min(projected_ratio(q, incl), 1))
 
+    def flux(self, params: ParamValues) -> float:
+        # 2 pi n re^2 ie e^b b^-2n Gamma(2n)
+        n = float(params['n'])
+        b = sersic_b(n)
+        return float(
+            2 * np.pi * n * params['re'] ** 2 * params['ie'] * np.exp(b)
+            * b ** (-2 * n) * scipy.special.gamma(2 * n))
+
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         tables = sersic_tables(float(params['n']))
         scale = max(1.0, q) * np.float64(params['re'])
@@ -360,16 +376,13 @@ class LightSersic(LightProfile):
             shape: SpheroidShape | None,
             kpc_per_arcsec: float
     ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # A Sersic profile of the mass of its light, 2 pi n re^2 ie e^b
-        # b^-2n Gamma(2n), in kpc
-        n, re = float(params['n']), params['re']
-        b = sersic_b(n)
-        light = 2 * np.pi * n * re ** 2 * params['ie'] * np.exp(b) \
-            * b ** (-2 * n) * scipy.special.gamma(2 * n)
+        # A Sersic profile of the mass of its light, in kpc
         with np.errstate(divide='ignore', invalid='ignore'):
-            log_m = np.log10(light * kpc_per_arcsec ** 2)
-        values = dict(log_m=log_m, re=re * kpc_per_arcsec, n=n) \
-            | {name: params[name] for name in shape.pdescs()}
+            log_m = np.log10(self.flux(params) * kpc_per_arcsec ** 2)
+        values = dict(
+            log_m=log_m, re=params['re'] * kpc_per_arcsec,
+            n=float(params['n'])
+        ) | {name: params[name] for name in shape.pdescs()}
         return [(shape, ProfileSersic(), values)]
 
     def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
@@ -504,6 +517,11 @@ class LightMGE(LightProfile):
             * np.minimum(ratio, 1)
         return float(np.min(
             widths, where=np.asarray(params['i0']) != 0, initial=np.inf))
+
+    def flux(self, params: ParamValues) -> float:
+        i0, sigma = (
+            np.asarray(params[name], dtype=float) for name in ('i0', 'sigma'))
+        return float(np.sum(2 * np.pi * i0 * sigma ** 2))
 
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         # The share of the light of a 3d Gaussian beyond x dispersions,
@@ -662,6 +680,9 @@ class LightNodewise(LightProfile):
         amplitude, _, qp = self.projected_terms(params, q, incl)[0]
         m = np.sqrt(major ** 2 + (minor / qp) ** 2)
         return amplitude * self._sigma(params).surface_density(m)
+
+    def flux(self, params: ParamValues) -> float:
+        return self._sigma(params).total()
 
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         sigma = self._sigma(params)

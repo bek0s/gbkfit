@@ -19,7 +19,7 @@ from collections.abc import Callable
 import numpy as np
 
 from gbkfit.params import ParamValues
-from .._nodal import subring_radii, tail_end, tail_radii
+from .._nodal import subring_radii, tail_edge, tail_end, tail_radii
 from .._profiles import (
     AddedDispersion, ComponentProfiles, DISPERSION_DIRECTIONS, at_heights,
     axisymmetric, azimuthal_edges, azimuthal_mean, directional_dispersions,
@@ -86,6 +86,23 @@ def surface_density(
     the radii r (arcsec, on the disk).
     """
     return trait_density(disk, plan, _with_inputs(disk, params), r)
+
+
+def flux(
+        disk: NodalDisk, params: ParamValues, state: DiskState | None
+) -> float:
+    """
+    Return the flux of a disk without selection traits: the integral of
+    its surface density over its plane (see traits.RPTrait.flux), with
+    what its galaxy gives its traits, of its state (e.g. the light of
+    its images).
+    """
+    subrnodes = np.asarray(disk.subrnodes(), dtype=float)
+    edge = tail_edge(disk.rnodes())
+    values = disk.trait_values('rpt', _with_inputs(disk, params, state))
+    return sum(
+        trait.flux(own, subrnodes, edge)
+        for trait, own in zip(disk.traits('rpt'), values))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -711,7 +728,7 @@ class DiskProfiles(ComponentProfiles):
             R: np.ndarray
     ) -> np.ndarray:
         return rotation(
-            self._disk, self._plan, params, R, _disk_state(state))
+            self._disk, self._plan, params, R, disk_state(state))
 
     def isotropic(self) -> bool:
         return isotropic(self._disk, _vertical_equilibrium(self._disk))
@@ -724,13 +741,13 @@ class DiskProfiles(ComponentProfiles):
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return speed(
-            self._disk, self._plan, params, R, direction, _disk_state(state))
+            self._disk, self._plan, params, R, direction, disk_state(state))
 
     def _dispersion(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str | None
     ) -> np.ndarray:
-        state = _disk_state(state)
+        state = disk_state(state)
         return dispersion(
             self._disk, self._plan, params, R,
             None if state is None else state.equilibrium, direction)
@@ -741,7 +758,7 @@ class DiskProfiles(ComponentProfiles):
         return self._disk.geometry_at(params, R, which)
 
 
-def _disk_state(state: ComponentState | None) -> DiskState | None:
+def disk_state(state: ComponentState | None) -> DiskState | None:
     """
     Return the state of a disk (see DiskStage), as its stage gives it.
     """

@@ -389,6 +389,18 @@ class RPTrait(PTrait, abc.ABC):
         (e.g. a harmonic).
         """
 
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        """
+        Return its integral over the whole surface of its component,
+        with its tail, if any (see cloud_flux for the arguments). Here,
+        the flux of all its clouds, which is its integral if it has one
+        sign everywhere.
+        """
+        return float(np.sum(self.cloud_flux(params, subrnodes, edge)))
+
     def has_tail(self) -> bool:
         """
         Check whether it has a tail beyond the last node of its

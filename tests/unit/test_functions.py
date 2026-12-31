@@ -69,7 +69,8 @@ def test_circular_velocity_of_the_mass():
         'mass_halo', 'slope', 'slope_bh', 'slope_halo', 'm200c_halo',
         'r200c_halo', 'v200c_halo', 'c200c_halo', 'rhos_halo', 'rs_halo',
         'kpc_per_arcsec', 'redshift_at', 'rotation_gas', 'speed_gas',
-        'dispersion_gas', 'density_gas', 'orientation_gas')
+        'dispersion_gas', 'density_gas', 'orientation_gas', 'flux',
+        'flux_gas')
     bound = functions.bind(PARAMS)
     R = np.array([0.5, 2.0, 8.0])
     np.testing.assert_allclose(
@@ -272,7 +273,7 @@ def test_functions_of_a_disk_without_mass():
     functions = galaxy.plan_functions()
     assert functions.names() == (
         'redshift_at', 'rotation', 'speed', 'dispersion', 'density',
-        'orientation')
+        'orientation', 'flux')
     bound = functions.bind(DISK_PARAMS)
     R = np.array([[0.0, 1.3], [7.1, 20.0]])
     np.testing.assert_allclose(
@@ -414,7 +415,7 @@ def test_functions_of_a_spheroid_of_traits():
     functions = galaxy.plan_functions()
     assert functions.names() == (
         'redshift_at', 'rotation', 'speed', 'dispersion', 'density',
-        'orientation')
+        'orientation', 'flux')
     bound = functions.bind(SPHEROID_PARAMS | dict(
         posa=30, incl=60, vsys=0, vpt_rt=3, vpt_vt=200, dpt_a=20))
     R = np.array([0.0, 1.3, 7.1, 20.0])
@@ -433,7 +434,7 @@ def test_functions_of_a_spheroid_of_traits():
     # Without kinematics, its density alone
     galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(SPHEROID)]))
     functions = galaxy.plan_functions()
-    assert functions.names() == ('redshift_at', 'density')
+    assert functions.names() == ('redshift_at', 'density', 'flux')
     assert galaxy.component_function(0, 'rotation') is None
     assert galaxy.component_function(0, 'density') == 'density'
     np.testing.assert_allclose(

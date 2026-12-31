@@ -223,6 +223,12 @@ class RPTraitMap(RPTrait):
         # sign of the density of its cell
         return np.sum(np.abs(params['a'])) * self._step ** 2
 
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        return float(np.sum(params['a'])) * self._step ** 2
+
     def azimuthal_edges(
             self,
             r: np.ndarray,
@@ -483,6 +489,12 @@ class RPTraitImage(RPTrait):
     ) -> np.ndarray:
         # As that of a map, of the cells m
         return np.sum(np.abs(params['m'])) * self._step ** 2
+
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        return float(np.sum(params['m'])) * self._step ** 2
 
     def azimuthal_edges(
             self,

@@ -362,6 +362,13 @@ class Spheroid(Component, abc.ABC):
             params, self.axis_ratio(params), params.get('incl', 0.0),
             major, minor)
 
+    def gives_flux(self) -> bool:
+        return self.light() is not None
+
+    def flux(self, params: ParamValues, state: ComponentState | None) -> float:
+        # Of its profile to any radius, as its images have it
+        return self._profile.flux(params)
+
     def linear_params(self) -> dict[str, Additive | Orbits | str]:
         # The amplitudes of the terms of its profile; its motion can
         # take its light, e.g. the density of the Jeans equations; and

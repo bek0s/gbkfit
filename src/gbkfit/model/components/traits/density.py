@@ -3,6 +3,7 @@ The density polar traits (rpt): the density per unit area of the surface
 of a component (see RPTrait), but the maps (see images).
 """
 
+import abc
 from collections.abc import Callable
 from typing import Annotated
 
@@ -161,18 +162,25 @@ def _linear_moment(
         r0: np.ndarray, r1: np.ndarray, v0: np.ndarray, v1: np.ndarray
 ) -> np.ndarray:
     """
-    Return the integral of r |v(r)| from r0 to r1, v linear from v0 at
-    r0 to v1 at r1 (elementwise): of r v, apart where v crosses 0.
+    Return the integral of r v(r) from r0 to r1, v linear from v0 at r0
+    to v1 at r1 (elementwise).
     """
-    def moment(
-            r0: np.ndarray, r1: np.ndarray, v0: np.ndarray, v1: np.ndarray
-    ) -> np.ndarray:
-        return (r1 - r0) * (r0 * (2 * v0 + v1) + r1 * (v0 + 2 * v1)) / 6
+    return (r1 - r0) * (r0 * (2 * v0 + v1) + r1 * (v0 + 2 * v1)) / 6
+
+
+def _linear_abs_moment(
+        r0: np.ndarray, r1: np.ndarray, v0: np.ndarray, v1: np.ndarray
+) -> np.ndarray:
+    """
+    Return the integral of r |v(r)| (see _linear_moment): that of r v,
+    apart where v crosses 0.
+    """
     crosses = v0 * v1 < 0
     rz = np.where(
         crosses, r0 + v0 * (r1 - r0) / np.where(crosses, v0 - v1, 1), r1)
     vz = np.where(crosses, 0, v1)
-    return np.abs(moment(r0, rz, v0, vz)) + np.abs(moment(rz, r1, vz, v1))
+    return np.abs(_linear_moment(r0, rz, v0, vz)) \
+        + np.abs(_linear_moment(rz, r1, vz, v1))
 
 
 def _nodewise_moments(
@@ -186,53 +194,8 @@ def _nodewise_moments(
     inner, middles, outer = _rings(subrnodes)
     at_inner = np.interp(inner, subrnodes, values)
     at_outer = np.interp(outer, subrnodes, values)
-    return _linear_moment(inner, middles, at_inner, values[1:-1]) \
-        + _linear_moment(middles, outer, values[1:-1], at_outer)
-
-
-def _ptrait_cloud_flux_mixture(
-        params: dict[str, np.ndarray], norm: np.ndarray
-) -> np.ndarray:
-    """
-    Return the flux of the clouds of a mixture of blobs (see the native
-    rp_trait_mixture_rnd): the sum of the |amplitude| times the integral
-    (norm, of a blob of amplitude 1) times the axis ratio of each blob.
-    The kernel gives each cloud the sign of the amplitude of its blob.
-    """
-    a = np.abs(np.asarray(params['a']) * np.asarray(params['q']))
-    return np.sum(a * norm)
-
-
-def _ptrait_integrate_mixture_exponential(
-        params: dict[str, np.ndarray]
-) -> np.ndarray:
-    s = np.asarray(params['s'])
-    return _ptrait_cloud_flux_mixture(params, 2 * np.pi * s * s)
-
-
-def _ptrait_integrate_mixture_gauss(
-        params: dict[str, np.ndarray]
-) -> np.ndarray:
-    s = np.asarray(params['s'])
-    return _ptrait_cloud_flux_mixture(params, 2 * np.pi * s * s)
-
-
-def _ptrait_integrate_mixture_ggauss(
-        params: dict[str, np.ndarray]
-) -> np.ndarray:
-    s = np.asarray(params['s'])
-    b = np.asarray(params['b'])
-    return _ptrait_cloud_flux_mixture(
-        params, 2 * np.pi * s * s * scipy.special.gamma(2 / b) / b)
-
-
-def _ptrait_integrate_mixture_moffat(
-        params: dict[str, np.ndarray]
-) -> np.ndarray:
-    # b > 1 (see RPTraitMixtureMoffat.params_sm)
-    s = np.asarray(params['s'])
-    b = np.asarray(params['b'])
-    return _ptrait_cloud_flux_mixture(params, np.pi * s * s / (b - 1))
+    return _linear_abs_moment(inner, middles, at_inner, values[1:-1]) \
+        + _linear_abs_moment(middles, outer, values[1:-1], at_outer)
 
 
 def _ptrait_cloud_flux_nw_uniform(
@@ -245,6 +208,21 @@ def _ptrait_cloud_flux_nw_uniform(
     return _with_tail(
         2 * np.pi * _nodewise_moments(a, subrnodes), trait, params,
         subrnodes, edge, np.abs(a[-1]))
+
+
+def nodewise_flux(
+        trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+        edge: float
+) -> float:
+    """
+    Return the integral of a node-wise density a(r) over the whole
+    surface of its component (see RPTrait.flux).
+    """
+    a = np.asarray(params['a'], dtype=float)
+    r = np.asarray(subrnodes, dtype=float)
+    rings = 2 * np.pi * _linear_moment(r[:-1], r[1:], a[:-1], a[1:])
+    return float(np.sum(
+        _with_tail(rings, trait, params, subrnodes, edge, a[-1])))
 
 
 def harmonic_cloud_flux(
@@ -271,16 +249,17 @@ _TAIL_NODES, _TAIL_WEIGHTS = np.polynomial.laguerre.laggauss(32)
 
 def _ptrait_integrate_nw_distortion(
         trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-        edge: float
+        edge: float, signed: bool
 ) -> np.ndarray:
     """
-    Return the flux of each ring (see _rings) of a distortion and of its
-    tail (of the edge of its component): the integral of
-    r |a| exp(-(t r)^2 / (2 s^2)) over the azimuths t within half a turn
-    of its centre and the radii of the ring,
-    sqrt(2 pi) |a| |s| erf(pi r / (sqrt(2) |s|)), of a and s
-    linear between the subnodes, and beyond the last, of s there and a
-    there times its tail (the kernel gives each cloud the sign of a).
+    Return the integral over each ring (see _rings) of a distortion and
+    over its tail (of the edge of its component), of a or, unless
+    signed, of |a| (the flux of its clouds: the kernel gives each the
+    sign of a): that of r a exp(-(t r)^2 / (2 s^2)) over the azimuths t
+    within half a turn of its centre and the radii of the ring,
+    sqrt(2 pi) a |s| erf(pi r / (sqrt(2) |s|)), of a and s linear
+    between the subnodes, and beyond the last, of s there and a there
+    times its tail.
     """
     subrnodes = np.asarray(subrnodes, dtype=float)
     a = np.asarray(params['a'], dtype=float)
@@ -291,7 +270,8 @@ def _ptrait_integrate_nw_distortion(
         sr = np.interp(r, subrnodes, s)
         erf = scipy.special.erf(
             np.pi * r / (np.sqrt(2) * np.maximum(sr, 1e-300)))
-        return np.sqrt(2 * np.pi) * np.abs(np.interp(r, subrnodes, a)) \
+        ar = np.interp(r, subrnodes, a)
+        return np.sqrt(2 * np.pi) * (ar if signed else np.abs(ar)) \
             * np.where(sr > 0, sr * erf, 0)
 
     def integral(r0: np.ndarray, r1: np.ndarray) -> np.ndarray:
@@ -557,7 +537,46 @@ class RPTraitSech2(Sech2Shape, RPTrait):
         return float(-2 * np.tanh(rl / s) / s)
 
 
-class RPTraitMixtureExponential(MixtureExponentialShape, RPTrait):
+class _RPTraitMixture(RPTrait, abc.ABC):
+    """
+    A surface density made of blobs: the base of the mixtures. It is
+    whole as it is, without a tail.
+    """
+
+    @abc.abstractmethod
+    def _blob_integrals(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        """
+        Return the integral over the plane of a round blob of amplitude
+        1 of the scale and the shape of each blob.
+        """
+
+    def _blob_fluxes(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        """Return the flux of each blob, with its sign."""
+        return np.asarray(params['a']) * np.asarray(params['q']) \
+            * self._blob_integrals(params)
+
+    def has_analytical_integral(self) -> bool:
+        return True
+
+    def has_tail(self) -> bool:
+        return False
+
+    def cloud_flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> np.ndarray:
+        # The kernel gives each cloud the sign of the amplitude of its
+        # blob (see the native rp_trait_mixture_rnd)
+        return np.sum(np.abs(self._blob_fluxes(params)))
+
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        return float(np.sum(self._blob_fluxes(params)))
+
+
+class RPTraitMixtureExponential(MixtureExponentialShape, _RPTraitMixture):
     """
     A surface density made of elliptical blobs, each an exponential of
     the elliptical distance rho from its centre: a exp(-rho / s). It has
@@ -583,20 +602,11 @@ class RPTraitMixtureExponential(MixtureExponentialShape, RPTrait):
         check_options(RPTraitMixtureExponential.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
-    def has_analytical_integral(self) -> bool:
-        return True
-
-    def has_tail(self) -> bool:
-        return False
-
-    def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-            edge: float
-    ) -> np.ndarray:
-        return _ptrait_integrate_mixture_exponential(params)
+    def _blob_integrals(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return 2 * np.pi * np.asarray(params['s']) ** 2
 
 
-class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
+class RPTraitMixtureGauss(MixtureGaussShape, _RPTraitMixture):
     """
     A surface density made of elliptical blobs, each a Gaussian of the
     elliptical distance rho from its centre: a exp(-rho^2 / (2 s^2)). It
@@ -623,20 +633,11 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
         check_options(RPTraitMixtureGauss.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
-    def has_analytical_integral(self) -> bool:
-        return True
-
-    def has_tail(self) -> bool:
-        return False
-
-    def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-            edge: float
-    ) -> np.ndarray:
-        return _ptrait_integrate_mixture_gauss(params)
+    def _blob_integrals(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return 2 * np.pi * np.asarray(params['s']) ** 2
 
 
-class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
+class RPTraitMixtureGGauss(MixtureGGaussShape, _RPTraitMixture):
     """
     A surface density made of elliptical blobs, each a generalised
     Gaussian of the elliptical distance rho from its centre:
@@ -663,20 +664,12 @@ class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
         check_options(RPTraitMixtureGGauss.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
-    def has_analytical_integral(self) -> bool:
-        return True
-
-    def has_tail(self) -> bool:
-        return False
-
-    def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-            edge: float
-    ) -> np.ndarray:
-        return _ptrait_integrate_mixture_ggauss(params)
+    def _blob_integrals(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        s, b = np.asarray(params['s']), np.asarray(params['b'])
+        return 2 * np.pi * s * s * scipy.special.gamma(2 / b) / b
 
 
-class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
+class RPTraitMixtureMoffat(MixtureMoffatShape, _RPTraitMixture):
     """
     A surface density made of elliptical blobs, each a Moffat of the
     elliptical distance rho from its centre: a (1 + (rho / s)^2)^-b. It
@@ -708,17 +701,10 @@ class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
         return self._option(Blobs).params(
             shape=dict(min=1, min_exclusive=True), unit=None)
 
-    def has_analytical_integral(self) -> bool:
-        return True
-
-    def has_tail(self) -> bool:
-        return False
-
-    def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-            edge: float
-    ) -> np.ndarray:
-        return _ptrait_integrate_mixture_moffat(params)
+    def _blob_integrals(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        # b > 1 (see params_sm)
+        s, b = np.asarray(params['s']), np.asarray(params['b'])
+        return np.pi * s * s / (b - 1)
 
 
 class RPTraitNWUniform(NWUniformShape, RPTrait):
@@ -758,6 +744,12 @@ class RPTraitNWUniform(NWUniformShape, RPTrait):
     ) -> np.ndarray:
         return _ptrait_cloud_flux_nw_uniform(
             self, params, subrnodes, edge)
+
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        return nodewise_flux(self, params, subrnodes, edge)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -812,6 +804,14 @@ class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
         return harmonic_cloud_flux(
             self, params, subrnodes, edge, self._option(Harmonic).order)
 
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        # Its crests and troughs cancel around each circle
+        return 0.0 if self._option(Harmonic).order \
+            else nodewise_flux(self, params, subrnodes, edge)
+
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:
@@ -857,7 +857,14 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
             edge: float
     ) -> np.ndarray:
         return _ptrait_integrate_nw_distortion(
-            self, params, subrnodes, edge)
+            self, params, subrnodes, edge, False)
+
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        return float(np.sum(_ptrait_integrate_nw_distortion(
+            self, params, subrnodes, edge, True)))
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray

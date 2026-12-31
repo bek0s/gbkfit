@@ -3,7 +3,7 @@ The functions of a galaxy (GalaxyFunctions) that the derived values of
 its parameters can use (see ParamSpace): the circular velocity, the
 enclosed mass and the density slope of its mass, and the rotation, the
 speeds, the dispersion and the density of its components, at any
-radius.
+radius; and the flux and the magnitude of its light.
 """
 
 import functools
@@ -23,6 +23,7 @@ from ._galaxy_stage import GalaxyStage, GalaxyState
 from .components import DISPERSION_DIRECTIONS, ComponentProfiles
 from .components.stage import ComponentState, GalaxyMass
 from .components.traits import VPT_DIRECTIONS
+from .geometries import systemic_velocity
 from .mass import Halo
 
 if TYPE_CHECKING:
@@ -51,6 +52,9 @@ _RADIAL_FAMILIES = dict(
 
 # The families of functions of the mass of the galaxy
 _MASS_FAMILIES = ('vcirc', 'vnewton', 'mass', 'slope')
+
+# The flux density of the magnitude 0 of the AB system (Jy)
+_AB_ZERO = 3631.0
 
 # The scales of a halo (see HaloScales), by the letters of their names
 # (see GalaxyFunctions), followed by its overdensity, or, of those of
@@ -160,7 +164,28 @@ class GalaxyFunctions:
     rotates, and has no other speed; see JeansSpheroid); its orbits
     give its views, not its profiles.
 
-    The functions take numbers or arrays of radii, and return arrays of
+    Of its light, without arguments (e.g. the bulge-to-total ratio
+    'flux_bulge() / flux()'):
+
+    - flux_{component}(): the flux of its component of the name: its
+      light over the whole sky, the same from any side, before any
+      opacity dims it (see Component.flux). It is that of its first line
+      or band, as the galaxy emits it, in the unit of its light times
+      arcsec^2, as the flux of a point. Of a light without a unit, that
+      is the unit of the data times arcsec^2: of data per pixel, the sum
+      of the pixels is the flux over the area of a pixel (arcsec^2)
+    - flux(): the flux of all its components that emit, if their fluxes
+      add up: all of the same line or band, in the same unit
+    - abmag_{component}() and abmag(): the AB magnitude of the same
+      light as an observer sees it, dimmed by the redshift of the
+      galaxy, if it is a continuum of a unit (in a band, if the unit is
+      per wavelength)
+
+    Cones, whose walls cut each other, and disks with selection traits,
+    which cut them, do not give their flux. The flux of a point without
+    a name is its parameter flux.
+
+    The functions of radii take numbers or arrays, and return arrays of
     their shape. They are of the mass of the galaxy and of what it gives
     its components (see GalaxyState): of a state that they are given, or
     of their own stage of the galaxy (see bind). They have their own
@@ -202,6 +227,8 @@ class GalaxyFunctions:
         self._profiles = {
             i: typing.cast(ComponentProfiles, components[i].profiles(driver))
             for i in self._suffixes}
+        self._lights = _lights(galaxy)
+        self._jansky = _jansky_factors(galaxy)
         self._names = function_names(galaxy)
 
     @staticmethod
@@ -353,7 +380,57 @@ class GalaxyFunctions:
             for family in self._families[i]:
                 functions[f'{family}{suffix}'] = functools.partial(
                     methods[family], i, params, state_of)
+        for suffix, indices in self._lights.items():
+            functions[f'flux{suffix}'] = functools.partial(
+                self._flux, indices, params, state_of)
+            if (abmag := f'abmag{suffix}') in self._names:
+                functions[abmag] = functools.partial(
+                    self._abmag, indices, params, state_of)
         return functions
+
+    def _flux(
+            self,
+            indices: tuple[int, ...],
+            params: ParamValues,
+            state_of: Callable[[int], ComponentState | None]
+    ) -> float:
+        """
+        Return the flux of the components of the given indices together,
+        at the values of the parameters of the galaxy and with what it
+        gives them (see _rotation).
+        """
+        return sum(
+            self._component_flux(i, params, state_of) for i in indices)
+
+    def _abmag(
+            self,
+            indices: tuple[int, ...],
+            params: ParamValues,
+            state_of: Callable[[int], ComponentState | None]
+    ) -> float:
+        """
+        Return the AB magnitude of the components of the given indices
+        together, as _flux; NaN of a flux below 0.
+        """
+        flux_density = sum(
+            self._component_flux(i, params, state_of)
+            * self._jansky[i](systemic_velocity(
+                self._galaxy.component_values(i, params)))[0]
+            for i in indices)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return float(-2.5 * np.log10(flux_density / _AB_ZERO))
+
+    def _component_flux(
+            self,
+            index: int,
+            params: ParamValues,
+            state_of: Callable[[int], ComponentState | None]
+    ) -> float:
+        """Return the flux of one component, as _flux."""
+        component = self._galaxy.components()[index]
+        return component.flux(
+            self._galaxy.component_values(index, params),
+            state_of(index) if component.light_takes_state() else None)
 
     def _rotation(
             self,
@@ -488,6 +565,11 @@ def function_names(galaxy: Galaxy) -> tuple[str, ...]:
         names += [
             f'{family}{suffix}'
             for family in galaxy.components()[index].profile_families()]
+    lights, jansky = _lights(galaxy), _jansky_factors(galaxy)
+    names += [f'flux{suffix}' for suffix in lights]
+    names += [
+        f'abmag{suffix}' for suffix, indices in lights.items()
+        if jansky.keys() >= set(indices)]
     return tuple(names)
 
 
@@ -649,6 +731,42 @@ def _profile_suffixes(galaxy: Galaxy) -> dict[int, str]:
         i: '' if cmp.name() is None else f'_{cmp.name()}'
         for i, cmp in enumerate(galaxy.components())
         if cmp.profile_families()}
+
+
+def _lights(galaxy: Galaxy) -> dict[str, tuple[int, ...]]:
+    """
+    Return the lights of a galaxy with a flux (see GalaxyFunctions), by
+    the suffix of their functions: that of all its components that emit,
+    if it has one, without a suffix, and that of each component; the
+    indices of the components of each.
+    """
+    components = galaxy.components()
+    emitting = [
+        i for i, cmp in enumerate(components) if cmp.light() is not None]
+    lights = {
+        '' if cmp.name() is None else f'_{cmp.name()}': (i,)
+        for i, cmp in enumerate(components) if cmp.gives_flux()}
+    if emitting and all(
+            components[i].gives_flux()
+            and components[i].light().adds_to(components[emitting[0]].light())
+            for i in emitting):
+        lights = {'': tuple(emitting)} | lights
+    # The parameter flux of a point without a name is its flux
+    return {
+        suffix: indices for suffix, indices in lights.items()
+        if f'flux{suffix}' not in galaxy.pdescs()}
+
+
+def _jansky_factors(galaxy: Galaxy) -> dict[int, Callable[[float], np.ndarray]]:
+    """
+    Return the factors of the fluxes of the components of a galaxy to
+    the flux densities that an observer sees (see Light.jansky_factors),
+    by the index of the component, of those that have one.
+    """
+    return {
+        i: factors for i, cmp in enumerate(galaxy.components())
+        if (light := cmp.light()) is not None
+        and (factors := light.jansky_factors(galaxy.redshift())) is not None}
 
 
 def _checked_radii(

@@ -34,6 +34,7 @@ from ..nodes import Nodes, RNodes, as_nodes
 from ..plan import ComponentPlan, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
+from ..stage import ComponentState
 from . import _build, _nodal, _profiles, _stage
 from ._images import ImageMaps
 from .clouds import Clouds, clouds_parser
@@ -391,6 +392,14 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
         mass.VerticalComponent).
         """
         return self._nodal
+
+    def gives_flux(self) -> bool:
+        # Not of the part that selection traits keep
+        return self.light() is not None and not self._nodal.traits('spt')
+
+    def flux(self, params: ParamValues, state: ComponentState | None) -> float:
+        return _profiles.flux(
+            self._nodal, params, _profiles.disk_state(state))
 
     def profiles(self, driver: Driver) -> ComponentProfiles:
         return _profiles.DiskProfiles(

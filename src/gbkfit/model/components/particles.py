@@ -549,6 +549,12 @@ class Particles(Component, abc.ABC):
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         return self._pdescs
 
+    def gives_flux(self) -> bool:
+        return True
+
+    def flux(self, params: ParamValues, state: ComponentState | None) -> float:
+        return float(np.sum(self._particles['flux']))
+
     def bounding_radius(self) -> float:
         """
         Return the distance of its farthest particle from its centre:

@@ -21,7 +21,7 @@ from ..linearity import Additive, Orbits
 from .plan import ComponentPlan, SceneTarget
 from .lines import ratio_param
 from .roles import Light, Opacity
-from .stage import ComponentStage
+from .stage import ComponentStage, ComponentState
 
 if TYPE_CHECKING:
     from gbkfit.instrument import PSF
@@ -353,6 +353,33 @@ class Component(TypedSerializable, abc.ABC):
         (see params.Solve). None by default.
         """
         return {}
+
+    def gives_flux(self) -> bool:
+        """Check whether it gives its flux (see flux); not here."""
+        return False
+
+    def flux(self, params: ParamValues, state: ComponentState | None) -> float:
+        """
+        Return its flux: its light over the whole sky, the same from any
+        side, before any opacity dims it. It is that of its first line
+        or band, in the unit of its light times arcsec^2 (as the flux of
+        a point), as its galaxy emits it.
+
+        Parameters
+        ----------
+        params : ParamValues
+            The values of its parameters, by its own names.
+        state : ComponentState, optional
+            What its galaxy gives it, which its light can take
+            (see light_takes_state).
+
+        Raises
+        ------
+        NotImplementedError
+            If it does not give its flux (see gives_flux).
+        """
+        raise NotImplementedError(
+            f"the component '{self.type()}' does not give its flux")
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
         """

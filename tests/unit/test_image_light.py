@@ -241,3 +241,14 @@ def test_images_off_the_model_are_warned_of(tmp_path, caplog):
         _, model = image_of(disk(trait), GEOMETRY | dict(rpt_a=1))
     assert "covers none of its map" in caplog.text
     assert not np.any(model)
+
+
+def test_the_flux_of_a_disk_of_an_image(tmp_path):
+    # Its galaxy makes the light of its map from the image
+    truth = write_truth(tmp_path / 'truth.fits')
+    galaxy = galaxy_parser.load(disk(dict(
+        type='image', file=str(tmp_path / 'truth.fits'), size=[260, 260],
+        step=0.1)))
+    bound = galaxy.plan_functions((150.0, 2.0)).bind(
+        GEOMETRY | dict(rpt_a=1))
+    assert bound['flux']() == pytest.approx(truth.sum() * 0.2 ** 2, rel=2e-3)

@@ -407,6 +407,12 @@ class Point(Component, abc.ABC):
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         return self._pdescs
 
+    def gives_flux(self) -> bool:
+        return True
+
+    def flux(self, params: ParamValues, state: ComponentState | None) -> float:
+        return float(params['flux'])
+
     def plan(
             self,
             target: SceneTarget,

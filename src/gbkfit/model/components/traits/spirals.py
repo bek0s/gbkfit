@@ -364,6 +364,13 @@ class RPTraitSpiral(SpiralWave, RPTrait):
         return harmonic_cloud_flux(
             self, params, subrnodes, edge, self._option(Spiral).order)
 
+    def flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> float:
+        # Its arms and the gaps between them cancel around each circle
+        return 0.0
+
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:

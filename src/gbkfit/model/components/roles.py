@@ -99,6 +99,26 @@ class Light(abc.ABC):
         of it.
         """
 
+    def adds_to(self, other: Light) -> bool:
+        """
+        Check whether its flux and that of the light of another
+        component (see Component.flux) add up: both of lines or both a
+        continuum, of the same first line or band, in the same unit.
+        """
+        return (self.lines() is None) == (other.lines() is None) \
+            and self.spectrum().names()[:1] == other.spectrum().names()[:1] \
+            and self.unit() == other.unit()
+
+    def jansky_factors(self, redshift: float) -> _units.BandFactors | None:
+        """
+        Return the factor that turns its flux (see Component.flux), of a
+        galaxy at the given redshift, into the flux density that an
+        observer sees in its first band (Jy): that of a continuum of a
+        unit, in a band that is known if the factor depends on it
+        (e.g. of a unit per wavelength). None without one, as here.
+        """
+        return None
+
 
 class LineLight(Light):
     """
@@ -196,6 +216,16 @@ class ContinuumLight(Light):
 
     def spectrum(self) -> Bands:
         return self._bands
+
+    def jansky_factors(self, redshift: float) -> _units.BandFactors | None:
+        jansky = _units.DataUnit(
+            astropy.units.Jy / astropy.units.arcsec ** 2, pixel=1.0)
+        bands = self._bands.items()
+        if self._unit is None or (
+                bands is None and not self._unit.is_equivalent(jansky.unit)):
+            return None
+        return _units.BandFactors(
+            self._unit, jansky, None if bands is None else bands[0], redshift)
 
     def needs_velocities(self) -> bool:
         # An image sees it at rest; the tracer losvd sees its
