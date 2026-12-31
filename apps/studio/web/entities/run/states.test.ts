@@ -59,11 +59,14 @@ describe('the state of a run', () => {
     expect(signOf(ended({ state: 'stopped', warnings })).word).toBe('Stopped');
   });
 
-  it('does not say of a fit that went well that its errors are too small', () => {
+  it('says of a fit that went well that its errors are too small', () => {
     const small = warning('small_errors', 'its errors are too small');
-    expect(signOf(ended({ warnings: [small] }))).toEqual(signOf(ended()));
+    expect(signOf(ended({ warnings: [small] }))).toMatchObject({
+      word: 'Errors too small',
+      state: 'warned',
+    });
     const warnings = [warning('limits', 'at b'), small];
-    expect(signOf(ended({ warnings }))).toMatchObject({ word: 'At a limit', warning: 'at b' });
+    expect(signOf(ended({ warnings })).word).toBe('At a limit +1');
   });
 });
 

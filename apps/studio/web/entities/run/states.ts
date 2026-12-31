@@ -30,8 +30,8 @@ export function withProgress<R extends AnyRun>(
 }
 
 /**
- * The warnings of a result that concern the fit. The warning about errors that are too small is
- * left out, because the statistics show it.
+ * The warnings of a result about how its fit ended. The warning about errors that are too small is
+ * left out.
  */
 export function warningsOfFit({ warnings }: { warnings: FitWarning[] }): FitWarning[] {
   return warnings.filter(({ kind }) => kind !== 'small_errors');
@@ -76,7 +76,7 @@ export interface Signed extends StateSigned {
 export function signOf(run: AnyRun): Signed {
   const plain = SIGNS[run.state];
   if ('problem' in run && run.problem !== null) return { ...plain, warning: run.problem };
-  const warnings = run.state === 'complete' ? warningsOfFit(run) : [];
+  const warnings = run.state === 'complete' ? run.warnings : [];
   const warned = warnedText(warnings);
   return warned === null
     ? { ...plain, warning: null }
@@ -101,4 +101,5 @@ const WARNED: Partial<Record<string, string>> = {
   not_minimum: 'not at a minimum',
   unconstrained: 'not constrained',
   limits: 'at a limit',
+  small_errors: 'errors too small',
 };
