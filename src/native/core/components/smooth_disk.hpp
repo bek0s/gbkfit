@@ -390,12 +390,8 @@ struct SmdiskVoxel
         fields.line(vvalue, dvalue, pz);
         if constexpr (!Thick)
         {
-            const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
-            const int idx = index_2d_to_1d(x, y, g.spat_size[0]);
-            f.fields[idx] = fields.j;
-            f.fields[nimage + idx] = vvalue;
-            f.fields[2 * nimage + idx] = dvalue;
-            f.fields[3 * nimage + idx] = pz;
+            gmodel_layer_fields_write(
+                    x, y, fields.j, vvalue, dvalue, pz, g, f);
         }
         else
         {

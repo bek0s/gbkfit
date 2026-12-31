@@ -455,6 +455,57 @@ gmodel_volume_write(
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
 }
 
+// Write the light of a layer, a component without a thickness (a thin disk
+// or bar), on the line of sight of the spaxel (x, y): rvalue, with its
+// velocity (also as a vector of the grid, vvec) and its dispersion, where
+// the line crosses it, at the position pz along the depth axis (in voxels,
+// see gmodel_depth_to_plane). It goes to light (see LightAdd), dimmed by the
+// opacity in front of it, which is all that dims a layer, and to the maps
+// of the voxel that holds it (a layer outside the grid has none).
+template<Output Out, typename T, typename LightT>
+constexpr void
+gmodel_layer_write(
+        int x, int y, T pz, T rvalue, T vvalue, const T* vvec, T dvalue,
+        const GridArgs<T>& g, const LightT& light)
+{
+    constexpr bool dimmed = Out == Output::Dimmed;
+    VoxelOpacity<T> opacity;
+    if (dimmed)
+        opacity = gmodel_layer_opacity(x, y, pz, g);
+    const T orvalue = dimmed
+            ? rvalue * gmodel_attenuation(
+                    opacity, g.nopacity, g.opacity_ratios)
+            : rvalue;
+    light(x, y, rvalue, orvalue, vvalue, dvalue,
+          dimmed ? &opacity : nullptr, g);
+
+    // The position is checked while it is a float: converting one out of
+    // the range of int, or NaN, is undefined
+    const T vz = std::rint(pz);
+    if (!(vz >= 0 && vz < g.spat_size[2]))
+        return;
+    gmodel_maps_write(
+            index_3d_to_1d(x, y, int(vz), g.spat_size[0], g.spat_size[1]),
+            rvalue, orvalue, vvalue, vvec, dvalue, g);
+}
+
+// Write the fields of a layer on the line of sight of the spaxel (x, y)
+// (see FieldsArgs::fields): its light j (rvalue), its velocity v, its
+// dispersion s and its position pz along the depth axis, wherever it is
+// (even outside the grid)
+template<typename T> constexpr void
+gmodel_layer_fields_write(
+        int x, int y, T rvalue, T vvalue, T dvalue, T pz,
+        const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
+    const int idx = index_2d_to_1d(x, y, g.spat_size[0]);
+    f.fields[idx] = rvalue;
+    f.fields[nimage + idx] = vvalue;
+    f.fields[2 * nimage + idx] = dvalue;
+    f.fields[3 * nimage + idx] = pz;
+}
+
 // The coefficient of the line opacity of each line of a component a, a
 // disk, a cone or a spheroid (see DiskArgs::opt: its traits a.opt, the
 // row of the line of each in a.opt_rows, on its radial nodes a.rnodes),

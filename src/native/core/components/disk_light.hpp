@@ -107,15 +107,23 @@ gmodel_smdisk_emit(
     const T dvalue = gmodel_disk_dispersion<RareTerms>(
             a, p.rnidx, p.xt, p.yt, p.rn, p.theta, p.h, p.incl);
 
-    // The opacity in front of the light (that of a thin disk is a layer,
-    // which only the opacity in front of it dims), and the light that it
-    // lets through (that of the image, or of the first line)
+    // The fields of the layer of a thin disk, wherever its plane crosses
+    // the line of sight, and of the voxel of a thick one
+    if (Out == Output::Fields) {
+        fields.add(rvalue, vvalue, dvalue, pz);
+    }
+    if (is_thin) {
+        gmodel_layer_write<Out>(
+                x, y, pz, rvalue, vvalue, vvec, dvalue, g, light);
+        return;
+    }
+
+    // The opacity in front of the light, and the light that it lets
+    // through (that of the image, or of the first line)
     constexpr bool dimmed = Out == Output::Dimmed;
     VoxelOpacity<T> opacity;
     if (dimmed) {
-        opacity = is_thin
-                ? gmodel_layer_opacity(x, y, pz, g)
-                : gmodel_voxel_opacity(x, y, z, g);
+        opacity = gmodel_voxel_opacity(x, y, z, g);
     }
     const T orvalue = dimmed
             ? rvalue * gmodel_attenuation(
@@ -124,15 +132,8 @@ gmodel_smdisk_emit(
     light(x, y, rvalue, orvalue, vvalue, dvalue,
           dimmed ? &opacity : nullptr, g);
 
-    // The fields of the layer of a thin disk, wherever its plane crosses
-    // the line of sight, and of the voxel of a thick one
-    if (Out == Output::Fields) {
-        fields.add(rvalue, vvalue, dvalue, pz);
-    }
-
-    // The voxel of the 3d outputs (a thin disk outside the grid has none).
-    // The position is checked while it is a float: converting one out of
-    // the range of int, or NaN, is undefined.
+    // The voxel of the 3d outputs. The position is checked while it is a
+    // float: converting one out of the range of int, or NaN, is undefined.
     const T vz = std::rint(pz);
     if (!(vz >= 0 && vz < g.spat_size[2])) {
         return;
@@ -143,7 +144,7 @@ gmodel_smdisk_emit(
 
     // The light of the voxel of a thick disk times the coefficient of
     // each line
-    if (Out == Output::Fields && !is_thin && a.opt.uids) {
+    if (Out == Output::Fields && a.opt.uids) {
         gmodel_line_opacity_fields_write(
                 idx, rvalue, p.rnidx, p.xt, p.yt, p.rn, p.theta, a, g, f);
     }
