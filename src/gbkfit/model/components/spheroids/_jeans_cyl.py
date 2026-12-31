@@ -176,18 +176,22 @@ def cylindrical_groundwork(
 
 
 def cylindrical_tables(
-        kinematics_params: ParamValues, groundwork: CylindricalGroundwork
+        kinematics_params: ParamValues,
+        groundwork: CylindricalGroundwork,
+        unsolved_light: float
 ) -> CylindricalTables:
     """
     Return the cylindrical Jeans tables of a spheroid
     (see CylindricalJeans): of the values of its parameters beta_z and
-    kappa, and their groundwork (see cylindrical_groundwork).
+    kappa, their groundwork (see cylindrical_groundwork), and the
+    largest share of its light that they may leave without a solution
+    (see split_rotation).
 
     Raises
     ------
     ModelEvaluationError
-        If beta_z is not below 1, or <v_phi^2> is negative where there
-        is light (see split_rotation).
+        If beta_z is not below 1, or <v_phi^2> is negative for more than
+        that share of its light.
     """
     beta_z = float(kinematics_params['beta_z'])
     kappa = float(kinematics_params['kappa'])
@@ -203,13 +207,19 @@ def cylindrical_tables(
         sz2 = groundwork.nu_sz2 / nu
         vphi2 = nu_vphi2 / nu
         sr2 = b * sz2
-    vphi, sphi = split_rotation(
-        nu, vphi2, sr2, kappa, f"beta_z = {beta_z}")
+    # The rings of the points, within the sphere of rmax (the last
+    # radius and height)
+    R = np.exp(
+        groundwork.lnr_zero + groundwork.lnr_step * np.arange(len(nu)))
+    volume = np.outer(R ** 2, R)
+    volume[np.hypot(R[:, None], R) > R[-1]] = 0
+    vphi, sphi, unsolved = split_rotation(
+        nu, volume, vphi2, sr2, kappa, unsolved_light, f"beta_z = {beta_z}")
     values = [
         np.where(nu > 0, value, 0.0)
         for value in (vphi, np.sqrt(sr2), sphi, np.sqrt(sz2))]
     return CylindricalTables(
-        groundwork.lnr_zero, groundwork.lnr_step,
+        unsolved, groundwork.lnr_zero, groundwork.lnr_step,
         groundwork.lnr_zero, groundwork.lnr_step,
         *values)
 
@@ -231,13 +241,12 @@ class CylindricalJeans(JeansMotion):
     of <v_phi^2> into rotation and dispersion of kappa (0: none; 1: that
     of an isotropic rotator where beta_z = 0; of the other sign:
     counter-rotation; see split_rotation, with sigma_phi = sigma_R), two
-    parameters. No model (a ModelEvaluationError) where <v_phi^2> is
-    negative and there is light; 0 where there is none (beyond the
-    floats, or below the float32 round-off of the brightest point). See
-    JeansMotion.
+    parameters. No model (a ModelEvaluationError) if <v_phi^2> is
+    negative for more than a share of the light (see split_rotation).
+    See JeansMotion.
 
     It is that of a spheroid of the given rmax (arcsec, which bounds its
-    tables): its tables in each evaluation (its state,
+    tables) and share: its tables in each evaluation (its state,
     see cylindrical_tables).
     """
 
@@ -277,4 +286,4 @@ class CylindricalJeans(JeansMotion):
             raise ValueError(
                 "the cylindrical Jeans kinematics of a spheroid need the "
                 "groundwork of its tables (see CylindricalGroundwork)")
-        return cylindrical_tables(values, groundwork)
+        return cylindrical_tables(values, groundwork, self._unsolved_light)

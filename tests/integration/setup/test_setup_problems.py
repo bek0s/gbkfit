@@ -17,6 +17,7 @@ from gbkfit.model.mass.spherical import curve_sphere
 from support.setups import (
     GALAXY, HOST, PARAMS, VERSION, describe_problems, image, imaged, load_plan,
     noisy_image, observation, two_galaxies)
+from support.spheroids import DISTANCE, JEANS_PROPERTIES, JEANS_SPHEROID
 
 
 def test_data_without_errors_are_warned_of_at_their_dataset(tmp_path):
@@ -155,6 +156,35 @@ def test_a_fit_that_ended_with_its_light_cut_says_so(tmp_path, rmax, kinds):
     for warning in result.warnings:
         assert warning.message.startswith(
             'galaxies[0].components[0].rmax: the largest radius cuts 25%')
+
+
+def test_stars_without_a_solution_are_warned_of(tmp_path, caplog):
+    # Round stars over a thin disk: at the start, in an evaluation, and
+    # at the best solution of a fit
+    disk = dict(
+        type='disk', name='disk', surface=dict(type='exponential'),
+        vertical=dict(type='thin'))
+    galaxy = dict(
+        components=[JEANS_SPHEROID | dict(unsolved_light=0.9)],
+        mass=[dict(type='point', name='bh'), disk], distance=DISTANCE)
+    properties = JEANS_PROPERTIES | dict(
+        mass_disk_log_m=10, mass_disk_rd=1,
+        stars_i0=[dict(value=2, min=1, max=4)])
+    message = (
+        'galaxies[0].components[0].unsolved_light: the Jeans equations '
+        'have no solution for the stars of ')
+    with gbkfit.load(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[galaxy],
+            observations=[imaged()],
+            datasets=[noisy_image(tmp_path / 'image.fits')],
+            params=dict(properties=properties),
+            fitter=dict(type='scipy.least_squares'))) as loaded:
+        result = loaded.fit()
+        (warning,) = [w for w in result.warnings if w.kind == 'unsolved']
+        assert warning.message.startswith(message)
+        assert caplog.messages.count(warning.message) == 1
+        loaded.outputs(loaded.evaluate())
+        assert caplog.messages.count(warning.message) == 2
 
 
 def test_the_solves_are_checked_before_any_plan(tmp_path):

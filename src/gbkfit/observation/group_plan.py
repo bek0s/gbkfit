@@ -13,7 +13,7 @@ import threading
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
-from gbkfit.config import config_path
+from gbkfit.config import ConfigProblem, config_path
 from gbkfit.constants import G
 from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray, Driver, DriverHost
@@ -402,6 +402,21 @@ class GroupPlan:
         """
         with self._lock, threadutils.single_threaded_blas():
             return self._galaxy_states(params, None)
+
+    def state_problems(self, params: ParamValues) -> list[ConfigProblem]:
+        """
+        Return what is wrong with the states of the galaxies in an
+        evaluation that it goes on with (see ComponentState.warnings;
+        e.g. stars without a solution of the Jeans equations), each at
+        the path of the option that lets it in a configuration of the
+        group.
+        """
+        return [
+            ConfigProblem(
+                'warning', ['galaxies', g, 'components', i, option], message)
+            for g, galaxy in enumerate(self.galaxy_states(params))
+            for i, state in galaxy.states.items() if state is not None
+            for option, message in state.warnings().items()]
 
     def scene_state(
             self, index: int, states: Sequence[GalaxyState]

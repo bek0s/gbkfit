@@ -16,7 +16,7 @@ import abc
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
-from annotated_types import Gt, Lt
+from annotated_types import Ge, Gt, Lt
 from pydantic import PositiveInt
 
 import astropy.units
@@ -406,6 +406,13 @@ JeansAlignment: TypeAlias = Annotated[
     Literal[JEANS_ALIGNMENTS],
     Choices(spherical='Spheres', cylindrical='Cylinders')]
 
+# The largest share of the light of a JeansSpheroid whose stars may have
+# no solution, and its default: models of one anisotropy can fail far
+# out, where few stars are (1 to 7% of the light at the best fits of two
+# of twelve nearby galaxies)
+UnsolvedLight: TypeAlias = Annotated[float, Ge(0), Lt(1)]
+_UNSOLVED_LIGHT = 0.1
+
 
 class JeansSpheroid(Spheroid, abc.ABC):
     """
@@ -430,6 +437,13 @@ class JeansSpheroid(Spheroid, abc.ABC):
         Its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2,
         of a velocity ellipsoid aligned with spheres
         (see AnisotropyFormula): isotropic (0) by default.
+    unsolved_light : float, optional
+        The largest share of its light whose stars may have no solution
+        of the Jeans equations, at 0 or above and below 1 (0.1 by
+        default): where <v_phi^2> is negative, e.g. far out, where one
+        anisotropy for the whole spheroid does not hold. These stars
+        then have no azimuthal motion, and a warning gives their share;
+        above it, there is no model, which a fitter keeps clear of.
 
     Raises
     ------
@@ -441,7 +455,9 @@ class JeansSpheroid(Spheroid, abc.ABC):
     shape_name = 'jeans_spheroid'
     shape_title = 'Jeans spheroid'
 
-    config_titles = dict(alignment='Alignment', anisotropy='Anisotropy')
+    config_titles = dict(
+        alignment='Alignment', anisotropy='Anisotropy',
+        unsolved_light='Light without a solution')
 
     shape_parts = Spheroid.shape_parts + (ComponentPart('anisotropy'),)
 
@@ -454,20 +470,22 @@ class JeansSpheroid(Spheroid, abc.ABC):
             shape: SpheroidShape | None,
             alignment: JeansAlignment,
             anisotropy: JeansAnisotropy | None,
+            unsolved_light: UnsolvedLight,
             rnodes: Nodes | RNodes | None,
             interp: Interp,
             name: str | None
     ):
         # The options are checked by the constructor of the subclass
         if alignment == 'spherical':
-            motion = SphericalJeans(float(rmax), anisotropy)
+            motion = SphericalJeans(
+                float(rmax), float(unsolved_light), anisotropy)
         elif anisotropy is not None:
             raise InputError(
                 "this is the anisotropy of a velocity ellipsoid aligned "
                 "with spheres; on cylinders, it is the parameter beta_z",
                 ['anisotropy'])
         else:
-            motion = CylindricalJeans(float(rmax))
+            motion = CylindricalJeans(float(rmax), float(unsolved_light))
         super().__init__(
             profile=profile, rmax=rmax, light=light, shape=shape,
             motion=motion, name=name,
@@ -697,6 +715,7 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
             shape: SpheroidShape | None = None,
             alignment: JeansAlignment = 'spherical',
             anisotropy: JeansAnisotropy | None = None,
+            unsolved_light: UnsolvedLight = _UNSOLVED_LIGHT,
             lines: str | Line | Sequence[str | Line] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
@@ -707,7 +726,8 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(lines, unit),
             shape=shape, alignment=alignment, anisotropy=anisotropy,
-            rnodes=rnodes, interp=interp, name=name)
+            unsolved_light=unsolved_light, rnodes=rnodes, interp=interp,
+            name=name)
 
 
 class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
@@ -733,6 +753,7 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
             shape: SpheroidShape | None = None,
             alignment: JeansAlignment = 'spherical',
             anisotropy: JeansAnisotropy | None = None,
+            unsolved_light: UnsolvedLight = _UNSOLVED_LIGHT,
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
@@ -743,7 +764,8 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(bands, unit),
             shape=shape, alignment=alignment, anisotropy=anisotropy,
-            rnodes=rnodes, interp=interp, name=name)
+            unsolved_light=unsolved_light, rnodes=rnodes, interp=interp,
+            name=name)
 
 
 class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):

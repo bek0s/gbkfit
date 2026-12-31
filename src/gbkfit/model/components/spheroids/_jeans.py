@@ -38,8 +38,18 @@ class JeansTables(ComponentState, abc.ABC):
     axes (see native_range), as its kernels draw them (see the native
     SpheroidArgs::jeans): four planes, <v_phi>, the radial, the
     azimuthal and the vertical (of cylinders) or polar (of spheres)
-    dispersion, each of the alignment of the velocity ellipsoid.
+    dispersion, each of the alignment of the velocity ellipsoid; and the
+    share of the light where the Jeans equations have no solution
+    (see split_rotation).
     """
+    unsolved: float
+
+    def warnings(self) -> dict[str, str]:
+        if not self.unsolved > 0:
+            return {}
+        return dict(unsolved_light=(
+            f"the Jeans equations have no solution for the stars of "
+            f"{100 * self.unsolved:.2g}% of the light"))
 
     @abc.abstractmethod
     def planes(self) -> tuple[np.ndarray, ...]:
@@ -71,11 +81,13 @@ class JeansTables(ComponentState, abc.ABC):
 
 def split_rotation(
         nu: np.ndarray,
+        volume: np.ndarray,
         vphi2: np.ndarray,
         sphi2: np.ndarray,
         kappa: float,
+        unsolved_light: float,
         values: str
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, float]:
     """
     Return the mean rotation <v_phi> and the azimuthal dispersion
     sigma_phi (km/s) of the stars of a spheroid of Jeans kinematics at
@@ -87,14 +99,42 @@ def split_rotation(
         <v_phi> = kappa (<v_phi^2> - sphi2)^(1/2),
         sigma_phi^2 = <v_phi^2> - <v_phi>^2;
 
-    values names the values of its parameters, for messages
-    (e.g. "beta_z = 0.2").
+    and the share of its light where <v_phi^2> is negative, which no
+    stars have: they are 0 there. The volume of each point (in any unit;
+    0 outside the spheroid) weighs its light; unsolved_light is the
+    largest share that is let through (see JeansSpheroid), and values
+    names the values of its parameters, for messages (e.g. "beta_z =
+    0.2").
 
     Raises
     ------
     ModelEvaluationError
-        If <v_phi^2> is negative where there is light.
+        If <v_phi^2> is negative for more than that share of its light.
     """
+    # Where <v_phi^2> is negative (or not a number) no motion solves the
+    # Jeans equations: an error, not NaN tables (a comparison would
+    # score a model of NaN as one without values there, a flat
+    # chi-square that can beat a real fit; a fitter takes the error as a
+    # point it cannot evaluate), unless few of the stars are there: e.g.
+    # far out, beyond any data, where one anisotropy for the whole
+    # spheroid does not hold (JamPy adds up the negative <v_phi^2>
+    # unseen). Light that no model sees (below the round-off of the
+    # brightest point in float32, far below the range of any data; e.g.
+    # of a Gaussian profile far within a large rmax, whose steep fall
+    # outweighs the gravity there) does not count
+    solved = vphi2 >= 0
+    light = nu * volume
+    lit = nu > np.finfo(np.float32).eps * np.max(nu, initial=0)
+    lost = np.sum(light, where=lit & ~solved)
+    unsolved = float(lost / np.sum(light)) if lost > 0 else 0.0
+    if unsolved > unsolved_light:
+        raise ModelEvaluationError(
+            f"the Jeans equations of the spheroid have no solution at "
+            f"{values}: <v_phi^2> is negative for the stars of "
+            f"{100 * unsolved:.2g}% of its light, more than the "
+            f"{100 * unsolved_light:.2g}% of unsolved_light (the pressure "
+            f"outweighs the gravity there)")
+    vphi2 = np.where(solved, vphi2, 0.0)
     with np.errstate(invalid='ignore'):
         rotation = vphi2 - sphi2
         # Where <v_phi^2> is below sphi2, no real kappa (<v_phi^2> -
@@ -117,30 +157,13 @@ def split_rotation(
         # gives way. (NaN there would make the whole model NaN from
         # kappa about 1.15 on, and a fit would see a flat, false minimum
         # of its chi-square.) The sign of kappa is that of the rotation.
-        speed = np.sqrt(np.maximum(vphi2, 0))
         vphi = np.sign(kappa) * np.minimum(
-            abs(kappa) * np.sqrt(np.maximum(rotation, 0)), speed)
-    # Where <v_phi^2> is negative (or not a number) no motion solves the
-    # Jeans equations: an error, not NaN tables, where there is light (a
-    # comparison would score a model of NaN as one without values there,
-    # a flat chi-square that can beat a real fit; a fitter takes the
-    # error as a point it cannot evaluate). Light that no model sees
-    # (below the round-off of the brightest point in float32, far below
-    # the range of any data; e.g. of a Gaussian profile far within a
-    # large rmax, whose steep fall outweighs the gravity there) moves
-    # with neither rotation nor dispersion there (see the maximums).
-    lit = nu > np.finfo(np.float32).eps * np.max(nu, initial=0)
-    unsolved = lit & ~(vphi2 >= 0)
-    if unsolved.any():
-        raise ModelEvaluationError(
-            f"the Jeans equations of the spheroid have no solution at "
-            f"{values}: <v_phi^2> is negative at "
-            f"{np.count_nonzero(unsolved)} of the points of its tables with "
-            f"light (the pressure outweighs the gravity there)")
+            abs(kappa) * np.sqrt(np.maximum(rotation, 0)),
+            np.sqrt(vphi2))
     # The maximum takes the round-off of the cap, which can leave
     # sigma_phi^2 a hair below 0
     sphi = np.sqrt(np.maximum(vphi2 - vphi ** 2, 0))
-    return vphi, sphi
+    return vphi, sphi, unsolved
 
 
 class JeansMotion(ComponentMotion, abc.ABC):
@@ -156,11 +179,14 @@ class JeansMotion(ComponentMotion, abc.ABC):
     shape of their distribution, so fit those (see Spheroid). Its state
     is its tables (see JeansTables), in the groups 'jeans' (the four
     planes of the tables) and 'jeans_range' of the buffer; a spheroid
-    of the given rmax (arcsec), which bounds them.
+    of the given rmax (arcsec), which bounds them, and the largest share
+    of its light that they may leave without a solution
+    (see split_rotation).
     """
 
-    def __init__(self, rmax: float):
+    def __init__(self, rmax: float, unsolved_light: float):
         self._rmax = rmax
+        self._unsolved_light = unsolved_light
 
     @staticmethod
     def kind() -> str:
@@ -194,7 +220,8 @@ class JeansMotion(ComponentMotion, abc.ABC):
 
     def options(self) -> dict[str, Any]:
         return dict(
-            alignment='spherical' if self.spherical() else 'cylindrical')
+            alignment='spherical' if self.spherical() else 'cylindrical',
+            unsolved_light=self._unsolved_light)
 
     def needs(self, label: str) -> tuple[Need, ...]:
         return (

@@ -28,7 +28,7 @@ from gbkfit.utils import iterutils
 from ._dump import dump_setup
 from ._outputs import (
     data_outputs, evaluation_outputs, unlit, warn_no_light,
-    warn_value_problems)
+    warn_state_problems, warn_value_problems)
 
 
 __all__ = [
@@ -557,7 +557,9 @@ class Setup:
         among the warnings of the result, at its best solution; there,
         of the options that cut the light of the galaxies too
         (see ObservationGroup.value_problems; those of the start are
-        warned of when the setup is loaded).
+        warned of when the setup is loaded). At both, it warns of the
+        problems of the states of the galaxies
+        (see GroupPlan.state_problems).
 
         Parameters
         ----------
@@ -600,12 +602,15 @@ class Setup:
             *(FitWarning('no_light', message) for message in messages),
             *result.warnings,
             *(FitWarning('light_cut', str(problem))
-              for problem in self.group().value_problems(best))))
+              for problem in self.group().value_problems(best)),
+            *(FitWarning('unsolved', str(problem))
+              for problem in self._group_plan.state_problems(best))))
 
     def _check_start(self) -> None:
         """
-        Warn if no light of a model falls on its observation at the
-        values that a fit starts from (see warn_no_light). It says
+        Warn if, at the values that a fit starts from, no light of a
+        model falls on its observation (see warn_no_light) or the states
+        of the galaxies have problems (see warn_state_problems). It says
         nothing of values that cannot be evaluated: the fitter does, if
         it cannot start there.
         """
@@ -615,6 +620,7 @@ class Setup:
         except EvaluationError:
             return
         warn_no_light(self.group(), self._likelihoods.datasets(), models)
+        warn_state_problems(self._group_plan, evaluation.values)
 
     def bootstrap(
             self,

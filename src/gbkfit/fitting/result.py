@@ -470,8 +470,9 @@ class FitWarning(NamedTuple):
         What it is: 'no_light' (no light of a model falls on its
         observation at the best solution), 'not_converged',
         'not_minimum', 'unconstrained' or 'limits' (see fit_warnings),
-        or 'light_cut' (an option of a galaxy cuts its light at the best
-        solution).
+        'light_cut' (an option of a galaxy cuts its light at the best
+        solution), or 'unsolved' (stars of a galaxy have no solution of
+        the Jeans equations there).
     message : str
         What is wrong, in a line.
     elements : tuple of str

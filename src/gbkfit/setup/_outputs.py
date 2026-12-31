@@ -27,6 +27,7 @@ __all__ = [
     'evaluation_outputs',
     'unlit',
     'warn_no_light',
+    'warn_state_problems',
     'warn_value_problems'
 ]
 
@@ -184,6 +185,7 @@ def evaluation_outputs(
     source = group_plan if objective is None else objective
     models = source.model_h(values, extras)
     warn_no_light(group_plan.group(), datasets, models)
+    warn_state_problems(group_plan, values)
     outputs = []
     if model:
         outputs += _model_outputs(group_plan, datasets, values, models)
@@ -204,6 +206,15 @@ def warn_no_light(
     """
     for message in unlit(group, datasets, models):
         _log.warning(message)
+
+
+def warn_state_problems(group_plan: GroupPlan, values: ParamValues) -> None:
+    """
+    Log a warning for each problem of the states of the galaxies at the
+    values of the parameters (see GroupPlan.state_problems).
+    """
+    for problem in group_plan.state_problems(values):
+        _log.warning(str(problem))
 
 
 def unlit(

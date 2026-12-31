@@ -40,6 +40,14 @@ class ComponentState:
     a spheroid).
     """
 
+    def warnings(self) -> dict[str, str]:
+        """
+        Return what is wrong with it that an evaluation goes on with:
+        messages, by the option of the component that lets it; none
+        here.
+        """
+        return {}
+
 
 @dataclasses.dataclass(frozen=True)
 class GalaxyMass:

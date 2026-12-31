@@ -103,4 +103,5 @@ const WARNED: Partial<Record<string, string>> = {
   limits: 'at a limit',
   small_errors: 'errors too small',
   light_cut: 'light cut off',
+  unsolved: 'stars without a solution',
 };

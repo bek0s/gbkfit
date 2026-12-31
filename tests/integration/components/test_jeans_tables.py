@@ -14,7 +14,7 @@ from gbkfit.math.curves import sersic_b
 from gbkfit.model import component_parser, galaxy_parser
 from gbkfit.model.components.light_profiles import LightMGE, LightNodewise
 from gbkfit.model.components.spheroids import (
-    _jeans_cyl, _jeans_march, _jeans_spectral, _jeans_sph)
+    _jeans, _jeans_cyl, _jeans_march, _jeans_spectral, _jeans_sph)
 from gbkfit.model.components.spheroids._jeans_cyl import CylindricalJeans
 from gbkfit.params import ModelEvaluationError
 from support.spheroids import (
@@ -75,9 +75,56 @@ def test_jeans_stars_without_a_solution_where_they_are_bright_raise():
     galaxy = galaxy_parser.load(dict(
         components=[JEANS_SPHEROID],
         mass=[dict(type='point', name='bh'), disk], distance=DISTANCE))
-    with pytest.raises(ModelEvaluationError, match="negative at"):
+    with pytest.raises(ModelEvaluationError, match="negative for"):
         galaxy.plan_stage().evaluate(
             JEANS_PROPERTIES | dict(mass_disk_log_m=10, mass_disk_rd=1))
+
+
+@pytest.mark.parametrize('nu, volume, share', [
+    ([4, 2, 1], [1, 1, 1], 1 / 7), ([4, 2, 1], [1, 2, 6], 6 / 14),
+    # Outside the spheroid; too faint for a model to see
+    ([4, 2, 1], [1, 1, 0], 0), ([4, 2, 1e-8], [1, 1, 1], 0)])
+def test_a_few_stars_without_a_solution_of_the_jeans_equations(
+        nu, volume, share):
+    # The last point has <v_phi^2> < 0: no azimuthal motion, up to the
+    # share of the light that is let through
+    nu, volume = np.array(nu, float), np.array(volume, float)
+    vphi2, sphi2 = np.array([9.0, 1.0, -4.0]), np.array([5.0, 1.0, 1.0])
+
+    def split(limit):
+        return _jeans.split_rotation(
+            nu, volume, vphi2, sphi2, 1.0, limit, 'test')
+    vphi, sphi, unsolved = split(share + 1e-9)
+    assert unsolved == pytest.approx(share)
+    np.testing.assert_allclose(vphi, [2, 0, 0])
+    np.testing.assert_allclose(sphi, [5 ** 0.5, 1, 0])
+    if share > 0:
+        with pytest.raises(ModelEvaluationError, match="negative for"):
+            split(share - 1e-9)
+
+
+@pytest.mark.parametrize('alignment', ['spherical', 'cylindrical'])
+def test_stars_without_a_solution_are_warned_of(alignment):
+    # Round stars over a thin disk, let through whatever their share
+    def tables(**options):
+        disk = dict(
+            type='disk', name='disk', surface=dict(type='exponential'),
+            vertical=dict(type='thin'))
+        properties = JEANS_PROPERTIES | dict(
+            mass_disk_log_m=10, mass_disk_rd=1)
+        if alignment == 'spherical':
+            properties['stars_gamma'] = 0
+            del properties['stars_beta_z']
+        return galaxy_parser.load(dict(
+            components=[JEANS_SPHEROID | dict(alignment=alignment) | options],
+            mass=[dict(type='point', name='bh'), disk],
+            distance=DISTANCE)).plan_stage().evaluate(properties).states[0]
+    state = tables(unsolved_light=0.99)
+    assert 0 < state.unsolved < 0.99
+    assert all(np.isfinite(plane).all() for plane in state.planes())
+    assert list(state.warnings()) == ['unsolved_light']
+    with pytest.raises(ModelEvaluationError, match="negative for"):
+        tables(unsolved_light=state.unsolved * 0.99)
 
 
 def test_the_jeans_equations_have_no_solution_at_beta_z_1():
@@ -236,7 +283,7 @@ def test_the_spherical_jeans_tables_of_power_laws_are_exact(
     groundwork = make(_PowerLight(g, q), 10.0, _Kepler(), 1.0)
     tables = _jeans_sph.spherical_tables(
         groundwork, lambda r, theta: np.full(np.shape(r), beta), 0.0, 0.0,
-        'test')
+        0.0, 'test')
     r, theta = spherical_points(tables)
     vc2 = _Kepler.GM / r
     w = (1 - q ** 2) * np.sin(theta) ** 2
@@ -269,10 +316,11 @@ def test_the_spectral_jeans_tables_of_a_flattened_light_span_its_axis():
     r_out = np.exp(groundwork.lnr_max)
     assert r_out < 20
     tables = _jeans_sph.spherical_tables(
-        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 'test')
+        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 0.0,
+        'test')
     cylinders = _jeans_cyl.cylindrical_tables(
         dict(beta_z=0.0, kappa=0.0),
-        _jeans_cyl.cylindrical_groundwork(light, 20.0, _Kepler(), 1.0))
+        _jeans_cyl.cylindrical_groundwork(light, 20.0, _Kepler(), 1.0), 0.0)
     R = np.geomspace(0.05, r_out / 2, 20)
     np.testing.assert_allclose(
         tables.midplane(R)[1], cylinders.midplane(R)[1], rtol=0.01)
@@ -287,7 +335,8 @@ def test_the_march_jeans_tables_have_motion_where_the_light_ends():
     light = profile.light(dict(i=[1.0, 0.6, 0.3, 0.1]), 0.7)
     groundwork = _jeans_march.march_groundwork(light, 6.0, _Kepler(), 1.0)
     tables = _jeans_sph.spherical_tables(
-        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 'test')
+        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 0.0,
+        'test')
     nu = groundwork.nu[:groundwork.ninner + 1:_jeans_march._SUB]
     lit = nu > np.finfo(np.float32).eps * nu.max()
     assert np.all(tables.sigma_phi[lit] > 0)
@@ -296,7 +345,7 @@ def test_the_march_jeans_tables_have_motion_where_the_light_ends():
 
 def test_the_cylindrical_anisotropy_is_below_1():
     # sigma_R^2 = sigma_z^2 / (1 - beta_z): no model at beta_z = 1
-    valid = CylindricalJeans(10.0).pdescs()['beta_z'].valid_range()
+    valid = CylindricalJeans(10.0, 0.0).pdescs()['beta_z'].valid_range()
     assert valid.contains(0.999) and not valid.contains(1)
 
 
