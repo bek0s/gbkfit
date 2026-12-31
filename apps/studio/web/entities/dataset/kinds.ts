@@ -1,4 +1,4 @@
-// The kinds of datasets that the Studio can make: a cube, a flux map, or moment maps. Each kind has
+// The kinds of datasets that the Studio can make: a cube, an image, or moment maps. Each kind has
 // slots for its items.
 import {
   memberOf,
@@ -10,7 +10,7 @@ import {
   type Schema,
 } from '@/entities/library/schema';
 import type { PreparationTask } from '@/shared/api/contract';
-import { momentOfItem, type Moment } from './moments';
+import { momentOfItem, titleOfItem, type Moment } from './moments';
 
 export type DatasetKind = 'cube' | 'moments' | 'image';
 
@@ -66,11 +66,11 @@ export interface ItemSlot {
   colours: Moment['colours'];
 }
 
-// The key of a flux map is the name of the item in the library, because the server uses this name
+// The key of an image is the name of the item in the library, because the server uses this name
 // for the values
 const ONLY_SLOT: Record<Exclude<DatasetKind, 'moments'>, ItemSlot> = {
   cube: { key: 'cube', title: 'Cube', colours: 'sequential' },
-  image: { key: 'brightness', title: 'Flux', colours: 'sequential' },
+  image: { key: 'brightness', title: titleOfItem('brightness'), colours: 'sequential' },
 };
 
 // A kind with its slots, in their order

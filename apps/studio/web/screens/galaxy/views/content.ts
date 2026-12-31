@@ -80,13 +80,13 @@ export function noteOf(
 }
 
 const QUANTITIES: { value: ViewQuantity; label: string }[] = [
-  { value: 'light', label: 'Light' },
+  { value: 'light', label: 'Brightness' },
   { value: 'velocity', label: 'Velocity' },
   { value: 'dispersion', label: 'Dispersion' },
 ];
 
-// The forms of a content, e.g. the light, the velocity and the dispersion of a map. The head of the
-// view switches between them. Empty if the content has only one form.
+// The forms of a content, e.g. the brightness, the velocity and the dispersion of a map. The head
+// of the view switches between them. Empty if the content has only one form.
 export function viewFormsOf(content: Content): { label: string; content: Content }[] {
   switch (content.kind) {
     case 'map':

@@ -68,7 +68,7 @@ export function libraryProblems(draft: DraftArrays, found: readonly Problem[]): 
     }));
 }
 
-// The path on the page for an option of a dataset. An option of a cube or a flux map belongs to its
+// The path on the page for an option of a dataset. An option of a cube or an image belongs to its
 // only item, except for the footprint.
 function pagePath(kind: DatasetKind, path: Problem['path']): Problem['path'] {
   return kind === 'moments' || path.length === 0 || path[0] === 'footprint'

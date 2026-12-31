@@ -20,7 +20,7 @@ export interface ItemRowProps {
   onEdit: ((edit: (item: DatasetItem) => DatasetItem) => void) | undefined;
 }
 
-// The rows of an item of a dataset, which is a cube, a flux map or a moment map. The data, the
+// The rows of an item of a dataset, which is a cube, an image or a moment map. The data, the
 // errors and the mask have a row each.
 export function DatasetItemRows({
   project,

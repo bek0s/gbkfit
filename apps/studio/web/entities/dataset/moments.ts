@@ -76,10 +76,9 @@ export function momentOfItem(item: string): Moment | undefined {
   return FIRST_MOMENTS.find(({ key }) => key === item);
 }
 
-// The title of an item of an observation. `brightness` is the word for the brightness where the
-// title is shown.
-export function titleOfItem(item: string, brightness: string): string {
-  if (item === 'brightness') return brightness;
+// The title of an item of an observation
+export function titleOfItem(item: string): string {
+  if (item === 'brightness') return 'Brightness';
   return momentOfItem(item)?.title ?? item.replace(/^moment(\d)$/, 'Moment $1');
 }
 

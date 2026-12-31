@@ -132,7 +132,7 @@ function Shown({ model }: { model: Evaluated }) {
   }
   const maps: MapItem[] = items.map((item) => ({
     key: item.name,
-    title: titleOfItem(item.name, 'Brightness'),
+    title: titleOfItem(item.name),
     colours: coloursOfItem(item.name, placement?.systemic_velocity),
     layers: [layerOf(item)],
   }));

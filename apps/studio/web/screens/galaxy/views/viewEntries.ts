@@ -36,15 +36,15 @@ export function viewEntries(
     { section: 'The galaxy itself' },
     entry(
       { kind: 'map', orientation: 'sky', quantity: 'light' },
-      'Light, velocity and dispersion, at the orientation of its parameters',
+      'Brightness, velocity and dispersion, at the orientation of its parameters',
     ),
     entry(
       { kind: 'map', orientation: 'face-on', quantity: 'light' },
-      'Light, velocity (its motions in its plane) and dispersion',
+      'Brightness, velocity (its motions in its plane) and dispersion',
     ),
     entry(
       { kind: 'map', orientation: 'edge-on', quantity: 'light' },
-      isFlat ? FLAT : 'Light, velocity and dispersion',
+      isFlat ? FLAT : 'Brightness, velocity and dispersion',
       isFlat,
     ),
     entry(

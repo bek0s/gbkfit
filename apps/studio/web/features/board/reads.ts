@@ -291,7 +291,7 @@ export function useItemMaps(
     );
     return {
       key: item.name,
-      title: titleOfItem(item.name, 'Light'),
+      title: titleOfItem(item.name),
       unit: unitText(item.unit),
       item,
       maps: {

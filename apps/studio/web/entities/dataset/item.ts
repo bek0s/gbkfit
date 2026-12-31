@@ -1,4 +1,4 @@
-// An item of a dataset, as its screen edits it: a cube, a flux map or a moment map. The data, the
+// An item of a dataset, as its screen edits it: a cube, an image or a moment map. The data, the
 // errors and the mask are arrays of FITS files in the workspace.
 import type { DataArray } from '@/shared/api/contract';
 
