@@ -34,6 +34,7 @@ from ._jeans_march import (
     MarchGroundwork, march_groundwork, march_moments, march_range)
 from ._jeans_spectral import (
     SpectralGroundwork, spectral_groundwork, spectral_moments, spectral_range)
+from ._jeans_unsolved import UnsolvedLimit, unsolved_stars
 
 
 # The step of the angle (radians) of the central difference of the
@@ -115,7 +116,8 @@ def spherical_tables(
         anisotropy: Callable[[np.ndarray, np.ndarray], np.ndarray],
         gamma: float,
         kappa: float,
-        unsolved_light: float,
+        incl: float,
+        limit: UnsolvedLimit,
         values: str
 ) -> SphericalTables:
     """
@@ -123,16 +125,16 @@ def spherical_tables(
     (see SphericalJeans): of its anisotropy (beta at points of r
     (arcsec) and theta (radians)), gamma and kappa (see split_rotation),
     and their groundwork (see spherical_groundwork), by its solver;
-    unsolved_light is the largest share of its light that they may leave
-    without a solution (see split_rotation), and values names the values
-    of its parameters, for messages (e.g. "ratio = 0.8, gamma = 0, kappa
-    = 1").
+    limit is how much of its light, seen at its inclination incl
+    (degrees), they may leave without a solution (see unsolved_stars),
+    and values names the values of its parameters, for messages (e.g.
+    "ratio = 0.8, gamma = 0, kappa = 1").
 
     Raises
     ------
     ModelEvaluationError
-        If beta is not below 1 at a point of the tables, or <v_phi^2> is
-        negative for more than that share of its light.
+        If beta is not below 1 at a point of the tables, or they leave
+        more of its light than the limit without a solution.
     """
     def beta_at(r: np.ndarray, theta: np.ndarray) -> np.ndarray:
         beta = np.broadcast_to(
@@ -155,14 +157,17 @@ def spherical_tables(
     else:
         nu, beta, sr2, vphi2 = march_moments(groundwork, beta, dbeta)
         table_range = march_range(groundwork)
-    # The rings of the points
     lnr_zero, lnr_step, theta_step = table_range
-    nr, ntheta = nu.shape
-    volume = np.outer(
-        np.exp(3 * (lnr_zero + lnr_step * np.arange(nr))),
-        np.sin(theta_step * np.arange(ntheta)))
-    vphi, sphi, unsolved = split_rotation(
-        nu, volume, vphi2, (1 - gamma) * sr2, kappa, unsolved_light, values)
+    radii = np.exp(lnr_zero + lnr_step * np.arange(len(nu)))
+
+    def position(R: np.ndarray, z: np.ndarray) -> list[np.ndarray]:
+        return [
+            (np.log(np.hypot(R, z)) - lnr_zero) / lnr_step,
+            np.arctan2(R, z) / theta_step]
+    unsolved = unsolved_stars(
+        nu, vphi2, np.broadcast_to(radii[:, None], nu.shape), radii[-1],
+        position, incl, limit, values)
+    vphi, sphi = split_rotation(vphi2, (1 - gamma) * sr2, kappa)
     planes = [
         np.where(nu > 0, value, 0.0)
         for value in (vphi, np.sqrt(np.maximum(sr2, 0)), sphi,
@@ -193,21 +198,24 @@ class SphericalJeans(JeansMotion):
     sigma_phi = sigma_r, C26 eq 26) and kappa (see split_rotation). Each
     point moves with a Gaussian distribution of velocities of that mean
     and the dispersion of that velocity ellipsoid on the line of sight
-    (see JeansMotion).
+    (see JeansMotion); its state is its tables (see spherical_tables).
 
-    It is that of a spheroid of the given rmax (arcsec, which bounds its
-    tables), share of its light without a solution (see split_rotation)
-    and anisotropy: its tables in each evaluation (its state,
-    see spherical_tables).
+    Parameters
+    ----------
+    rmax, unsolved_light, solved_radius :
+        As those of JeansMotion.
+    anisotropy : JeansAnisotropy, optional
+        Its anisotropy; by default isotropic.
     """
 
     def __init__(
             self,
             rmax: float,
-            unsolved_light: float,
-            anisotropy: JeansAnisotropy | None
+            unsolved_light: float = 0.0,
+            solved_radius: float | None = None,
+            anisotropy: JeansAnisotropy | None = None
     ):
-        super().__init__(rmax, unsolved_light)
+        super().__init__(rmax, unsolved_light, solved_radius)
         self._anisotropy = anisotropy
 
     @staticmethod
@@ -270,4 +278,5 @@ class SphericalJeans(JeansMotion):
             f"{name} = {float(values[name]):g}" for name in self.pdescs())
         return spherical_tables(
             groundwork, beta, float(values['gamma']),
-            float(values['kappa']), self._unsolved_light, label)
+            float(values['kappa']), float(values['incl']), self._limit,
+            label)

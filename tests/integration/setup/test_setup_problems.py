@@ -165,14 +165,15 @@ def test_stars_without_a_solution_are_warned_of(tmp_path, caplog):
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))
     galaxy = dict(
-        components=[JEANS_SPHEROID | dict(unsolved_light=0.9)],
+        components=[
+            JEANS_SPHEROID | dict(unsolved_light=0.9, solved_radius=10)],
         mass=[dict(type='point', name='bh'), disk], distance=DISTANCE)
     properties = JEANS_PROPERTIES | dict(
         mass_disk_log_m=10, mass_disk_rd=1,
         stars_i0=[dict(value=2, min=1, max=4)])
     message = (
         'galaxies[0].components[0].unsolved_light: the Jeans equations '
-        'have no solution for the stars of ')
+        'have no solution for some of its stars, the nearest ')
     with gbkfit.load(dict(
             version=VERSION, root=str(tmp_path), galaxies=[galaxy],
             observations=[imaged()],

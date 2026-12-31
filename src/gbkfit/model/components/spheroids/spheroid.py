@@ -406,10 +406,11 @@ JeansAlignment: TypeAlias = Annotated[
     Literal[JEANS_ALIGNMENTS],
     Choices(spherical='Spheres', cylindrical='Cylinders')]
 
-# The largest share of the light of a JeansSpheroid whose stars may have
-# no solution, and its default: models of one anisotropy can fail far
-# out, where few stars are (1 to 7% of the light at the best fits of two
-# of twelve nearby galaxies)
+# The largest share of the light of a line of sight through a
+# JeansSpheroid whose stars may have no solution, and its default: a
+# model of one anisotropy can fail far out and hold where the data are
+# (1 and 6% of the light seen there, at the best fits of two of twelve
+# nearby galaxies)
 UnsolvedLight: TypeAlias = Annotated[float, Ge(0), Lt(1)]
 _UNSOLVED_LIGHT = 0.1
 
@@ -438,18 +439,24 @@ class JeansSpheroid(Spheroid, abc.ABC):
         of a velocity ellipsoid aligned with spheres
         (see AnisotropyFormula): isotropic (0) by default.
     unsolved_light : float, optional
-        The largest share of its light whose stars may have no solution
+        The largest share of the light of a line of sight, up to
+        solved_radius from its centre, whose stars may have no solution
         of the Jeans equations, at 0 or above and below 1 (0.1 by
         default): where <v_phi^2> is negative, e.g. far out, where one
         anisotropy for the whole spheroid does not hold. These stars
         then have no azimuthal motion, and a warning gives their share;
         above it, there is no model, which a fitter keeps clear of.
+    solved_radius : float, optional
+        The radius on the sky (arcsec) up to which its lines of sight
+        are held to unsolved_light, at most rmax: how far from its
+        centre the data reach. By default rmax: all of it.
 
     Raises
     ------
     ValueError
         As Spheroid, or if an anisotropy is given with cylinders, or its
-        parameters have the names of others of the spheroid.
+        parameters have the names of others of the spheroid, or
+        solved_radius is above rmax.
     """
 
     shape_name = 'jeans_spheroid'
@@ -457,7 +464,8 @@ class JeansSpheroid(Spheroid, abc.ABC):
 
     config_titles = dict(
         alignment='Alignment', anisotropy='Anisotropy',
-        unsolved_light='Light without a solution')
+        unsolved_light='Light without a solution',
+        solved_radius='Solved up to')
 
     shape_parts = Spheroid.shape_parts + (ComponentPart('anisotropy'),)
 
@@ -471,21 +479,28 @@ class JeansSpheroid(Spheroid, abc.ABC):
             alignment: JeansAlignment,
             anisotropy: JeansAnisotropy | None,
             unsolved_light: UnsolvedLight,
+            solved_radius: Length | None,
             rnodes: Nodes | RNodes | None,
             interp: Interp,
             name: str | None
     ):
         # The options are checked by the constructor of the subclass
+        if solved_radius is not None and solved_radius > rmax:
+            raise InputError(
+                f"the spheroid ends at rmax ({rmax:g} arcsec): give at most "
+                f"that", ['solved_radius'])
+        limits = (
+            float(rmax), float(unsolved_light),
+            None if solved_radius is None else float(solved_radius))
         if alignment == 'spherical':
-            motion = SphericalJeans(
-                float(rmax), float(unsolved_light), anisotropy)
+            motion = SphericalJeans(*limits, anisotropy)
         elif anisotropy is not None:
             raise InputError(
                 "this is the anisotropy of a velocity ellipsoid aligned "
                 "with spheres; on cylinders, it is the parameter beta_z",
                 ['anisotropy'])
         else:
-            motion = CylindricalJeans(float(rmax), float(unsolved_light))
+            motion = CylindricalJeans(*limits)
         super().__init__(
             profile=profile, rmax=rmax, light=light, shape=shape,
             motion=motion, name=name,
@@ -716,6 +731,7 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
             alignment: JeansAlignment = 'spherical',
             anisotropy: JeansAnisotropy | None = None,
             unsolved_light: UnsolvedLight = _UNSOLVED_LIGHT,
+            solved_radius: Length | None = None,
             lines: str | Line | Sequence[str | Line] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
@@ -726,8 +742,8 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(lines, unit),
             shape=shape, alignment=alignment, anisotropy=anisotropy,
-            unsolved_light=unsolved_light, rnodes=rnodes, interp=interp,
-            name=name)
+            unsolved_light=unsolved_light, solved_radius=solved_radius,
+            rnodes=rnodes, interp=interp, name=name)
 
 
 class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
@@ -754,6 +770,7 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
             alignment: JeansAlignment = 'spherical',
             anisotropy: JeansAnisotropy | None = None,
             unsolved_light: UnsolvedLight = _UNSOLVED_LIGHT,
+            solved_radius: Length | None = None,
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
@@ -764,8 +781,8 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(bands, unit),
             shape=shape, alignment=alignment, anisotropy=anisotropy,
-            unsolved_light=unsolved_light, rnodes=rnodes, interp=interp,
-            name=name)
+            unsolved_light=unsolved_light, solved_radius=solved_radius,
+            rnodes=rnodes, interp=interp, name=name)
 
 
 class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):

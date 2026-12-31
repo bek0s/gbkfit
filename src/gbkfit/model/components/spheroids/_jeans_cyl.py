@@ -22,6 +22,7 @@ from ...gravity.gravities import GravityField
 from .._profile_light import SpheroidLight
 from ._jeans import JeansMotion, JeansTables, split_rotation
 from ._jeans_sph import linear_in_log
+from ._jeans_unsolved import UnsolvedLimit, unsolved_stars
 
 
 # The tables (see cylindrical_tables): the number of radii and of
@@ -176,25 +177,24 @@ def cylindrical_groundwork(
 
 
 def cylindrical_tables(
-        kinematics_params: ParamValues,
+        params: ParamValues,
         groundwork: CylindricalGroundwork,
-        unsolved_light: float
+        limit: UnsolvedLimit
 ) -> CylindricalTables:
     """
     Return the cylindrical Jeans tables of a spheroid
-    (see CylindricalJeans): of the values of its parameters beta_z and
-    kappa, their groundwork (see cylindrical_groundwork), and the
-    largest share of its light that they may leave without a solution
-    (see split_rotation).
+    (see CylindricalJeans): of the values of its parameters beta_z,
+    kappa and incl, their groundwork (see cylindrical_groundwork), and
+    how much of its light they may leave without a solution
+    (see unsolved_stars).
 
     Raises
     ------
     ModelEvaluationError
-        If beta_z is not below 1, or <v_phi^2> is negative for more than
-        that share of its light.
+        If beta_z is not below 1, or they leave more of its light than
+        that without a solution.
     """
-    beta_z = float(kinematics_params['beta_z'])
-    kappa = float(kinematics_params['kappa'])
+    beta_z = float(params['beta_z'])
     if not beta_z < 1:
         raise ModelEvaluationError(
             f"the Jeans equations have no solution at beta_z = {beta_z}: "
@@ -207,21 +207,20 @@ def cylindrical_tables(
         sz2 = groundwork.nu_sz2 / nu
         vphi2 = nu_vphi2 / nu
         sr2 = b * sz2
-    # The rings of the points, within the sphere of rmax (the last
-    # radius and height)
-    R = np.exp(
-        groundwork.lnr_zero + groundwork.lnr_step * np.arange(len(nu)))
-    volume = np.outer(R ** 2, R)
-    volume[np.hypot(R[:, None], R) > R[-1]] = 0
-    vphi, sphi, unsolved = split_rotation(
-        nu, volume, vphi2, sr2, kappa, unsolved_light, f"beta_z = {beta_z}")
+    lnr_zero, lnr_step = groundwork.lnr_zero, groundwork.lnr_step
+    R = np.exp(lnr_zero + lnr_step * np.arange(len(nu)))
+
+    def position(R: np.ndarray, z: np.ndarray) -> list[np.ndarray]:
+        return [(np.log(x) - lnr_zero) / lnr_step for x in (R, z)]
+    unsolved = unsolved_stars(
+        nu, vphi2, np.hypot(R[:, None], R), R[-1], position,
+        float(params['incl']), limit, f"beta_z = {beta_z}")
+    vphi, sphi = split_rotation(vphi2, sr2, float(params['kappa']))
     values = [
         np.where(nu > 0, value, 0.0)
         for value in (vphi, np.sqrt(sr2), sphi, np.sqrt(sz2))]
     return CylindricalTables(
-        unsolved, groundwork.lnr_zero, groundwork.lnr_step,
-        groundwork.lnr_zero, groundwork.lnr_step,
-        *values)
+        unsolved, lnr_zero, lnr_step, lnr_zero, lnr_step, *values)
 
 
 class CylindricalJeans(JeansMotion):
@@ -242,12 +241,9 @@ class CylindricalJeans(JeansMotion):
     of an isotropic rotator where beta_z = 0; of the other sign:
     counter-rotation; see split_rotation, with sigma_phi = sigma_R), two
     parameters. No model (a ModelEvaluationError) if <v_phi^2> is
-    negative for more than a share of the light (see split_rotation).
-    See JeansMotion.
-
-    It is that of a spheroid of the given rmax (arcsec, which bounds its
-    tables) and share: its tables in each evaluation (its state,
-    see cylindrical_tables).
+    negative for the stars of too much of the light
+    (see unsolved_stars). See JeansMotion; its state is its tables
+    (see cylindrical_tables).
     """
 
     @staticmethod
@@ -286,4 +282,4 @@ class CylindricalJeans(JeansMotion):
             raise ValueError(
                 "the cylindrical Jeans kinematics of a spheroid need the "
                 "groundwork of its tables (see CylindricalGroundwork)")
-        return cylindrical_tables(values, groundwork, self._unsolved_light)
+        return cylindrical_tables(values, groundwork, self._limit)

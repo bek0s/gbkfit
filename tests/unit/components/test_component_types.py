@@ -31,7 +31,7 @@ SHAPES = dict(
     spheroid={'profile', 'rmax', 'shape', 'rnodes', 'interp', 'name'},
     jeans_spheroid={
         'profile', 'rmax', 'shape', 'alignment', 'anisotropy',
-        'unsolved_light', 'rnodes', 'interp', 'name'},
+        'unsolved_light', 'solved_radius', 'rnodes', 'interp', 'name'},
     orbit_spheroid={
         'profile', 'rmax', 'shape', 'norbits', 'turns', 'seed', 'tolerance',
         'rnodes', 'interp', 'name'},
