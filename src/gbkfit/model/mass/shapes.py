@@ -12,6 +12,7 @@ import numpy.typing as npt
 
 from gbkfit.config import TypedParser, TypedSerializable
 from gbkfit.constants import G
+from gbkfit.driver import DriverHost
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from . import _quadrature
@@ -95,6 +96,31 @@ def _weighted_density(
     out = np.zeros(m.shape)
     out[used] = sphere.density(m[used]) * weights[used]
     return out
+
+
+def _flattened_integrals(
+        R: np.ndarray, z: np.ndarray, q: float, sphere: SphericalDensity
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the integrals of F_R and of F_z of ShapeFlattened at the
+    points (R, z) (flat arrays, without the centre): by the native host
+    module if the density of the sphere is a table (in float64 on the
+    host, whatever the driver of the model), else in Python.
+    """
+    if (table := sphere.density_table()) is not None:
+        out_R, out_z = np.empty(len(R)), np.empty(len(R))
+        DriverHost().native_module().flattened_integrals(
+            table.start, table.step, table.slope, table.coefs, float(q),
+            _FLATTENED_PHI, _FLATTENED_WEIGHTS, R, z, out_R, out_z)
+        return out_R, out_z
+    # With x = sin(phi), 1 - e^2 x^2 = cos^2(phi) + q^2 sin^2(phi)
+    phi, weights = _flattened_quadrature(R, z, q, sphere.knots())
+    sin, cos = np.sin(phi), np.cos(phi)
+    squashed = cos ** 2 + q ** 2 * sin ** 2
+    m = sin * np.sqrt(R[:, None] ** 2 + z[:, None] ** 2 / squashed)
+    density = _weighted_density(sphere, m, weights)
+    return (np.vecdot(density, sin ** 2 * cos * squashed ** -0.5),
+            np.vecdot(density, sin ** 2 * cos * squashed ** -1.5))
 
 
 def _cosine_nodes() -> tuple[np.ndarray, np.ndarray]:
@@ -340,22 +366,9 @@ class ShapeFlattened(SpheroidShape):
             sphere: SphericalDensity,
             params: ParamValues
     ) -> np.ndarray:
-        # With m = R sin(phi): 4 pi G R^2 int_0^(pi/2) rho_sph(R
-        # sin(phi)) sin^2(phi) cos(phi) / sqrt(cos^2(phi) + q^2
-        # sin^2(phi)) dphi
+        # That of its radial force in the plane, -R F_R
         R = np.asarray(R, dtype=float)
-        q = params['q']
-        radii = R.ravel()
-        out = np.zeros_like(radii)
-        positive = radii > 0
-        inside = radii[positive]
-        phi, weights = _flattened_quadrature(
-            inside, np.zeros(len(inside)), q, sphere.knots())
-        sin, cos = np.sin(phi), np.cos(phi)
-        density = _weighted_density(sphere, inside[:, None] * sin, weights)
-        out[positive] = 4 * np.pi * G * inside ** 2 * np.vecdot(
-            density, sin ** 2 * cos / np.sqrt(cos ** 2 + q ** 2 * sin ** 2))
-        return out.reshape(R.shape)
+        return -R * self.forces(R, 0.0, sphere, params)[0]
 
     def density(
             self,
@@ -385,27 +398,17 @@ class ShapeFlattened(SpheroidShape):
             sphere: SphericalDensity,
             params: ParamValues
     ) -> tuple[np.ndarray, np.ndarray]:
-        # With x = sin(phi), 1 - e^2 x^2 = cos^2(phi) + q^2 sin^2(phi)
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        q = params['q']
-        radii, heights = R.ravel(), z.ravel()
-        force_R, force_z = np.zeros_like(radii), np.zeros_like(radii)
+        force_R, force_z = np.zeros(R.shape), np.zeros(R.shape)
         # No force at the centre
-        off = (radii > 0) | (heights != 0)
-        R_off, z_off = radii[off], heights[off]
-        phi, weights = _flattened_quadrature(
-            R_off, z_off, q, sphere.knots())
-        sin, cos = np.sin(phi), np.cos(phi)
-        squashed = cos ** 2 + q ** 2 * sin ** 2
-        m = sin * np.sqrt(
-            R_off[:, None] ** 2 + z_off[:, None] ** 2 / squashed)
-        density = _weighted_density(sphere, m, weights)
-        force_R[off] = -4 * np.pi * G * R_off * np.vecdot(
-            density, sin ** 2 * cos * squashed ** -0.5)
-        force_z[off] = -4 * np.pi * G * z_off * np.vecdot(
-            density, sin ** 2 * cos * squashed ** -1.5)
-        return force_R.reshape(R.shape), force_z.reshape(R.shape)
+        off = (R > 0) | (z != 0)
+        R_off, z_off = R[off], z[off]
+        integral_R, integral_z = _flattened_integrals(
+            R_off, z_off, params['q'], sphere)
+        force_R[off] = -4 * np.pi * G * R_off * integral_R
+        force_z[off] = -4 * np.pi * G * z_off * integral_z
+        return force_R, force_z
 
 
 spheroid_shape_parser = TypedParser(SpheroidShape, [

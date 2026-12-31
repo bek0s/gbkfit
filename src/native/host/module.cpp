@@ -2,6 +2,7 @@
 
 #include "bindings/driver.hpp"
 #include "bindings/fft.hpp"
+#include "bindings/gravity.hpp"
 #include "bindings/jeans.hpp"
 
 namespace nb = nanobind;
@@ -23,4 +24,7 @@ NB_MODULE(EXTENSION_NAME, m)
 
     // The Jeans equations (float64, whatever the driver)
     bindings::Jeans::bind(m);
+
+    // The gravity of flattened masses (float64, whatever the driver)
+    bindings::Gravity::bind(m);
 }

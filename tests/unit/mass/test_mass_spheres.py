@@ -17,6 +17,7 @@ from gbkfit.model.mass import (
     Halo, MassPoint, MassSpheroid, ProfileCoreNFW, ProfileNFW, ProfileNodewise,
     ProfileNodewiseHalo, ProfileSersic, ProfileTruncatedNFW, ShapeFlattened,
     mass_component_parser)
+from gbkfit.model.mass.profiles import SphericalDensity
 from gbkfit.params import ModelEvaluationError
 from support.mass import (
     BARYONS, BARYON_VALUES, CONTEXT, DENSITY_200C, SPHERES, G, at,
@@ -311,14 +312,14 @@ def test_flattened_spheroids_are_their_potential_integrals():
             [vcirc2(R) for R in radius], rtol=1e-7)
 
 
+@pytest.mark.parametrize('profile, params', [SPHERES[1], SPHERES[8]])
 @pytest.mark.parametrize('q', [0.3, 1.0, 2.0])
-def test_flattened_spheroids_give_their_forces_anywhere(q):
+def test_flattened_spheroids_give_their_forces_anywhere(q, profile, params):
     # Off their plane, those of a homoeoid density rho(m) / q (Binney &
     # Tremaine 2.140): F_R = -2 pi G R int rho du / ((1 + u)^2 (q^2 +
     # u)^(1/2)) and F_z = -2 pi G z int rho du / ((1 + u) (q^2 +
     # u)^(3/2)), m^2 = R^2 / (1 + u) + z^2 / (q^2 + u); a sphere at q =
-    # 1
-    profile, params = SPHERES[1]
+    # 1; of a density by a formula, and of a table (native)
     density = at(profile, params)
     flat = spheroid(profile, ShapeFlattened())
     R, z = np.array([0.5, 4, 30, 3]), np.array([0.2, 3, 10, 0])
@@ -341,6 +342,44 @@ def test_flattened_spheroids_give_their_forces_anywhere(q):
         sphere = spheroid(profile).forces(R, z, params, CONTEXT)
         np.testing.assert_allclose(force_R, sphere[0], rtol=1e-7)
         np.testing.assert_allclose(force_z, sphere[1], rtol=1e-7)
+
+
+class Untabled(SphericalDensity):
+    """A sphere that does not say that its density is a table."""
+
+    def __init__(self, sphere):
+        self._sphere = sphere
+
+    def density(self, r):
+        return self._sphere.density(r)
+
+    def enclosed_mass(self, r):
+        return self._sphere.enclosed_mass(r)
+
+
+@pytest.mark.parametrize('q', [0.05, 0.8, 3.0])
+@pytest.mark.parametrize('n', [0.5, 1, 6])
+def test_native_forces_of_flattened_spheroids_are_those_of_python(n, q):
+    # From far within the table of the density to far beyond it, in the
+    # plane, on the axis and at the centre
+    sphere = ProfileSersic().at(dict(log_m=10, re=1.5, n=n))
+    assert sphere.density_table() is not None
+    points = np.concatenate(([0], np.geomspace(1e-9, 1e6, 40)))
+    R, z = np.meshgrid(points, points)
+    shape, params = ShapeFlattened(), dict(q=q)
+    native = shape.forces(R, z, sphere, params)
+    python = shape.forces(R, z, Untabled(sphere), params)
+    assert native[0][0, 0] == native[1][0, 0] == 0
+    np.testing.assert_allclose(native, python, rtol=1e-10)
+
+
+@pytest.mark.filterwarnings('error')
+def test_flattened_spheroids_without_mass_pull_nothing():
+    # E.g. one that follows light of the brightness 0
+    sphere = ProfileSersic().at(dict(log_m=-np.inf, re=1.5, n=2))
+    R, z = np.array([0, 1e-9, 1, 1e6]), 0.5
+    forces = ShapeFlattened().forces(R, z, sphere, dict(q=0.5))
+    np.testing.assert_array_equal(forces, np.zeros((2, 4)))
 
 
 def test_contracted_halos_pull_toward_their_centre():

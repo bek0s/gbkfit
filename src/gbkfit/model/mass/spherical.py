@@ -24,6 +24,7 @@ from . import _quadrature
 
 
 __all__ = [
+    'DensityTable',
     'NodewiseSigma',
     'ProfileTables',
     'abel_projection',
@@ -265,14 +266,31 @@ def _mass_terms(R: np.ndarray, r: np.ndarray) -> list[np.ndarray]:
 
 
 @dataclasses.dataclass(frozen=True)
+class DensityTable:
+    """
+    The density of a sphere (Msun/kpc^3) as a table, for native code
+    (see the native DensityTable): ln(density) is a cubic of ln(r) on
+    each of n even steps of ln(r) (r in kpc), from start on, a power law
+    below them, and beyond them there is no density.
+    """
+    start: float
+    step: float
+    slope: float          # d ln(density) / d ln r below the first step
+    # Of shape (n, 4), of the powers 3 to 0 of ln(r) - its value where
+    # the step starts
+    coefs: np.ndarray
+
+
+@dataclasses.dataclass(frozen=True)
 class ProfileTables:
     """
     The density, enclosed mass and potential of a spherical profile of
     unit total mass and scale radius (and G = 1), as cubic splines in
-    ln r of ln(density) and ln(mass) and of the potential, on radii from
-    r_min to r_max. Below r_min, the density and the mass follow the
-    power law of the innermost radii; beyond r_max, the profile has
-    neither mass nor density left (to the precision of the tables).
+    ln r of ln(density) and ln(mass) and of the potential, on geometric
+    radii from r_min to r_max. Below r_min, the density and the mass
+    follow the power law of the innermost radii; beyond r_max, the
+    profile has neither mass nor density left (to the precision of the
+    tables).
     """
     r_min: float
     r_max: float
@@ -290,6 +308,21 @@ class ProfileTables:
             r, self.r_min, self.r_max))))
         return np.where(r < self.r_min, inner,
                         np.where(r > self.r_max, 0.0, middle))
+
+    def density_table(self, mass: float, scale: float) -> DensityTable:
+        """
+        Return the table of its density for a total mass (Msun) and a
+        scale radius (kpc).
+        """
+        log_r = self.log_density.x
+        coefs = np.array(self.log_density.c.T, order='C')
+        # (of no mass, ln(density) is -inf)
+        with np.errstate(divide='ignore'):
+            coefs[:, 3] += np.log(mass / scale ** 3)
+        return DensityTable(
+            start=float(log_r[0] + np.log(scale)),
+            step=float(log_r[-1] - log_r[0]) / len(coefs),
+            slope=self.slope, coefs=coefs)
 
     def mass(self, r: np.ndarray) -> np.ndarray:
         r = np.asarray(r, dtype=float)

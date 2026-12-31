@@ -19,7 +19,7 @@ from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import spherical
-from .spherical import NodewiseSigma
+from .spherical import DensityTable, NodewiseSigma, ProfileTables
 from .base import Nodes
 
 
@@ -86,6 +86,14 @@ class SphericalDensity(abc.ABC):
         at which quadratures split their panels; none here.
         """
         return np.empty(0)
+
+    def density_table(self) -> DensityTable | None:
+        """
+        Return its density as a table, if it is one (a density with
+        knots is not), which native code integrates faster than Python
+        its density; here, it is not.
+        """
+        return None
 
     def linear_knots(self) -> np.ndarray | None:
         """
@@ -203,6 +211,10 @@ class _CurveDensity(SphericalDensity):
     def density(self, r: npt.ArrayLike) -> np.ndarray:
         return self._mass / self._scale ** 3 * self._sphere.density(
             np.asarray(r, dtype=float) / self._scale)
+
+    def density_table(self) -> DensityTable | None:
+        return self._sphere.density_table(self._mass, self._scale) \
+            if isinstance(self._sphere, ProfileTables) else None
 
     def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
         return self._mass * self._sphere.mass(
