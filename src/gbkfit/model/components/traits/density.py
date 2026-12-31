@@ -18,6 +18,7 @@ from .base import RPTrait
 from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice)
 from .shapes import (
+    BrokenExponentialShape, CoreSersicShape, CurveShape,
     ExponentialShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
@@ -25,6 +26,8 @@ from .shapes import (
 
 
 __all__ = [
+    'RPTraitBrokenExponential',
+    'RPTraitCoreSersic',
     'RPTraitExponential',
     'RPTraitGGauss',
     'RPTraitGauss',
@@ -535,6 +538,63 @@ class RPTraitSech2(Sech2Shape, RPTrait):
         s = params['s']
         rl = subrnodes[-1]
         return float(-2 * np.tanh(rl / s) / s)
+
+
+class _RPTraitCurve(CurveShape, RPTrait, abc.ABC):
+    """
+    A density polar trait whose shape is a curve of the radius
+    (see CurveShape).
+    """
+
+    def has_analytical_integral(self) -> bool:
+        return False
+
+    def cloud_flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> np.ndarray:
+        a, curve = params['a'], self.curve(params)
+        inner, _, outer = _rings(subrnodes)
+        return _with_tail(
+            a * curve.integral(inner, outer), self, params, subrnodes, edge,
+            a * np.exp(curve.log_value(subrnodes[-1])))
+
+    def _falls_by_formula(self) -> bool:
+        return True
+
+    def _log_slope(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+    ) -> float:
+        rl = subrnodes[-1]
+        return float(self.curve(params).log_slope(rl) / rl)
+
+
+class RPTraitBrokenExponential(BrokenExponentialShape, _RPTraitCurve):
+    """
+    An exponential surface density with a break (Erwin et al. 2008): of
+    the scale length s1 out to the break radius rb, and of s2 beyond it.
+    Its parameters: a, the density at the centre, s1, s2, rb, and w, the
+    width over which one changes to the other.
+
+    Parameters
+    ----------
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+    """
+
+
+class RPTraitCoreSersic(CoreSersicShape, _RPTraitCurve):
+    """
+    A Sersic surface density with a core (Graham et al. 2003): of the
+    effective radius re and the index n outside the break radius rb, and
+    r^-g within it (flat for g = 0). Its parameters: a, the density at
+    rb, re, n, rb, g, and b, how sharply one changes to the other.
+
+    Parameters
+    ----------
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+    """
 
 
 class _RPTraitMixture(RPTrait, abc.ABC):

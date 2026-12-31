@@ -23,8 +23,12 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.config import check_options
+from gbkfit.math.curves import Curve
 from gbkfit.params import ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
+from ..curves import (
+    broken_exponential, broken_exponential_pdescs, core_sersic,
+    core_sersic_pdescs)
 from ..peaks import PEAK_CHANGE
 from .base import (
     Amplitude, Cores, params_nw_distortion, splits_nw_distortion)
@@ -37,6 +41,8 @@ __all__ = [
     'HT_UID_GAUSS',
     'HT_UID_LINEAR',
     'HT_UID_ONE',
+    'PT_UID_BROKEN_EXP',
+    'PT_UID_CORE_SERSIC',
     'PT_UID_EXP',
     'PT_UID_GAUSS',
     'PT_UID_GGAUSS',
@@ -51,6 +57,8 @@ __all__ = [
     'PT_UID_NW_UNIFORM',
     'PT_UID_SECH2',
     'PT_UID_UNIFORM',
+    'BrokenExponentialShape',
+    'CoreSersicShape',
     'ExponentialFactor',
     'ExponentialShape',
     'GGaussShape',
@@ -83,6 +91,8 @@ PT_UID_GGAUSS = 4
 PT_UID_LORENTZ = 5
 PT_UID_MOFFAT = 6
 PT_UID_SECH2 = 7
+PT_UID_BROKEN_EXP = 8
+PT_UID_CORE_SERSIC = 9
 PT_UID_MIXTURE_EXP = 51
 PT_UID_MIXTURE_GAUSS = 52
 PT_UID_MIXTURE_GGAUSS = 53
@@ -310,6 +320,72 @@ class Sech2Shape(_CentralShape):
 
     def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
         return params['s'] * np.arccosh(np.exp(PEAK_CHANGE / 2))
+
+
+class CurveShape(_CentralShape):
+    """
+    A shape of several scales, its amplitude times a curve of the radius
+    (see math.curves.Curve), which the kernels take too.
+    """
+
+    @abc.abstractmethod
+    def curve(self, params: dict[str, np.ndarray]) -> Curve:
+        """Return its curve at the values of its parameters."""
+
+    def _core(self, params: dict[str, np.ndarray]) -> np.ndarray:
+        return self.curve(params).core(PEAK_CHANGE)
+
+
+class BrokenExponentialShape(CurveShape):
+    """
+    An exponential with a break: a at the centre, of the scale length s1
+    out to the radius rb and s2 beyond it, changing over the width w
+    (see math.curves.BrokenExponential).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'broken_exponential'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Broken exponential'
+
+    @staticmethod
+    def uid() -> int:
+        return PT_UID_BROKEN_EXP
+
+    def params_sm(self) -> dict[str, ParamDesc]:
+        return dict(a=self.AMPLITUDE.central()) | broken_exponential_pdescs()
+
+    def curve(self, params: dict[str, np.ndarray]) -> Curve:
+        return broken_exponential(params)
+
+
+class CoreSersicShape(CurveShape):
+    """
+    A Sersic profile of re and n with a core: a at the break radius rb,
+    and within it r^-g, changing as sharply as b
+    (see math.curves.CoreSersic).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'core_sersic'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Core-Sersic'
+
+    @staticmethod
+    def uid() -> int:
+        return PT_UID_CORE_SERSIC
+
+    def params_sm(self) -> dict[str, ParamDesc]:
+        return dict(a=self.AMPLITUDE.at_break()) | core_sersic_pdescs()
+
+    def curve(self, params: dict[str, np.ndarray]) -> Curve:
+        return core_sersic(params)
 
 
 class _Blobs(_Shape):

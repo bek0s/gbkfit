@@ -1,6 +1,7 @@
 """
 The light profiles of spheroids (see LightProfile and
-light_profile_parser): a Sersic profile, a sum of Gaussians (MGE), or a
+light_profile_parser): a curve of the radius (a Sersic profile, one with
+a core, or an exponential with a break), a sum of Gaussians (MGE), or a
 profile given at the nodes of its spheroid, which a spheroid lays out in
 its shape (see Spheroid).
 """
@@ -9,27 +10,31 @@ import abc
 import functools
 from typing import Any
 
-
 import numpy as np
 from pydantic import PositiveInt
 import scipy.special
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, check_options)
+from gbkfit.math.curves import Curve, Sersic, sersic_b
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
     ParamVectorDesc)
 from ...mass.placement import projected_ratio
-from ...mass.spherical import (
-    NodewiseSigma, sersic_b, sersic_density_table, sersic_tables)
+from ...mass.spherical import NodewiseSigma, curve_tables, deprojected
 from ...mass.profiles import (
-    ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
+    ProfileCurve, ProfileGauss, ProfileNodewise, SpheroidProfile)
 from ...mass.shapes import ShapeFlattened, SpheroidShape
+from ..curves import (
+    broken_exponential, broken_exponential_pdescs, core_sersic,
+    core_sersic_pdescs)
 from ..peaks import PEAK_CHANGE
 from ._light import NodewiseLight, SpheroidLight, TermsLight
 
 
 __all__ = [
+    'LightBrokenExponential',
+    'LightCoreSersic',
     'LightMGE',
     'LightNodewise',
     'LightProfile',
@@ -48,8 +53,8 @@ class LightProfile(TypedSerializable, abc.ABC):
     f(u) = exp(T(ln u) - c u^p), with c and p of the profile
     (see function) and T its table (see table), or 0 without one. Seen
     on the sky, a term projects to a term of the axis ratio q'
-    (see projected_terms) of the function exp(-c u^p): its profile is a
-    sum of Sersic profiles.
+    (see projected_terms) of the function exp(-c u^p), a Sersic profile,
+    or of that and a table of its own (see tabulates_projection).
 
     A profile given at the nodes of its spheroid (see takes_nodes, e.g.
     LightNodewise) has one term instead, of the scale 1, whose function
@@ -105,6 +110,13 @@ class LightProfile(TypedSerializable, abc.ABC):
         (see table); 0 without one.
         """
 
+    def tabulates_projection(self) -> bool:
+        """
+        Check whether the function of its projection has a table too
+        (see table), of as many points; not by default.
+        """
+        return False
+
     @abc.abstractmethod
     def function(self, params: ParamValues) -> tuple[float, float]:
         """
@@ -136,7 +148,8 @@ class LightProfile(TypedSerializable, abc.ABC):
         incl (degrees; see terms): the amplitude (the surface density,
         in the unit of the light), the scale and the projected axis
         ratio q' of each, q'^2 = cos^2(incl) + q^2 sin^2(incl), of the
-        function exp(-c u^p) (without the table).
+        function exp(-c u^p), times exp(T) if that has a table
+        (see tabulates_projection).
         """
 
     @abc.abstractmethod
@@ -185,9 +198,12 @@ class LightProfile(TypedSerializable, abc.ABC):
         radius.
         """
 
-    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
+    def table(
+            self, params: ParamValues, projected: bool = False
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the table T of its function at the values of its
+        Return the table T of its function, or of that of its projection
+        (projected; see tabulates_projection), at the values of its
         parameters (see the native SpheroidArgs::table): T at
         ln u = zero + i * step for the ntable points i, and the range
         (zero, step, slope), where slope is that of T in ln u below the
@@ -274,18 +290,149 @@ class LightProfile(TypedSerializable, abc.ABC):
         return density
 
 
-class LightSersic(LightProfile):
+class LightCurve(LightProfile, abc.ABC):
+    """
+    A profile whose surface brightness, seen face-on, is an amplitude
+    times a curve of the radius (see math.curves.Curve): it is the
+    spherical deprojection of that, laid out in a shape (see Spheroid).
+    Its density can be infinite at the centre and is computed
+    numerically (see mass.spherical.deprojected): f(u) = exp(T(ln u) -
+    c u^p), with c and p of the fall of the curve far out, so that T,
+    the table of ln f + c u^p, is smooth. Its projection is the curve,
+    by a table too.
+    """
+
+    @abc.abstractmethod
+    def _curve(self, params: ParamValues) -> tuple[Curve, float]:
+        """
+        Return its curve at the values of its parameters, of the bend 1,
+        and the unit of its radius (arcsec).
+        """
+
+    def takes_shape(self) -> bool:
+        return True
+
+    def nterms(self) -> int:
+        return 1
+
+    def ntable(self) -> int:
+        return _CURVE_TABLE_SIZE
+
+    def tabulates_projection(self) -> bool:
+        return True
+
+    def table(
+            self, params: ParamValues, projected: bool = False
+    ) -> tuple[np.ndarray, np.ndarray]:
+        return _curve_table(self._curve(params)[0], projected)
+
+    def function(self, params: ParamValues) -> tuple[float, float]:
+        return self._curve(params)[0].tail()
+
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        # The density of the sphere is that of the curve over its unit;
+        # squashed into the axis ratio q, it is that / q
+        amplitude, scale = self._amplitude(params), self._curve(params)[1]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.array(
+                [[amplitude / np.float64(scale * q), scale, q]]))
+
+    def projected_terms(
+            self, params: ParamValues, q: float, incl: float
+    ) -> np.ndarray:
+        # The projection of rho_sph(m) / q is Sigma_sph(m') / q'
+        amplitude, scale = self._amplitude(params), self._curve(params)[1]
+        qp = projected_ratio(q, incl)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.array(
+                [[amplitude / np.float64(qp), scale, qp]]))
+
+    def projected_density(
+            self,
+            params: ParamValues,
+            q: float,
+            incl: float,
+            major: np.ndarray,
+            minor: np.ndarray
+    ) -> np.ndarray:
+        curve, scale = self._curve(params)
+        qp = projected_ratio(q, incl)
+        m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+        return self._amplitude(params) / qp * np.exp(
+            curve.log_value(m / scale))
+
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        if incl is None:
+            return 0.0
+        curve, scale = self._curve(params)
+        return float(scale * curve.core(PEAK_CHANGE)
+                     * min(projected_ratio(q, incl), 1))
+
+    def flux(self, params: ParamValues) -> float:
+        curve, scale = self._curve(params)
+        return float(self._amplitude(params) * scale ** 2 * curve.flux())
+
+    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
+        curve, scale = self._curve(params)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return float(1 - curve_tables(curve).mass(
+                rmax / np.float64(max(1.0, q) * scale)))
+
+    def mass_terms(
+            self,
+            params: ParamValues,
+            shape: SpheroidShape | None,
+            kpc_per_arcsec: float
+    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+        # The same curve, of the mass of its light, in kpc
+        curve, scale = self._curve(params)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            log_m = np.log10(self.flux(params) * kpc_per_arcsec ** 2)
+        values = dict(log_m=log_m, s=scale * kpc_per_arcsec) \
+            | {name: params[name] for name in shape.pdescs()}
+        return [(shape, ProfileCurve(curve), values)]
+
+    def _amplitude(self, params: ParamValues) -> float:
+        """Return its amplitude, that of its curve."""
+        return params[self.amplitudes()[0]]
+
+
+# The number of points of the tables of the curves (see LightCurve), and
+# the Gauss-Legendre nodes of each part of the integral that deprojects
+# them
+_CURVE_TABLE_SIZE = 512
+_CURVE_TABLE_NNODES = 32
+
+
+@functools.lru_cache(maxsize=64)
+def _curve_table(
+        curve: Curve, projected: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the table of a curve of the bend 1 (see LightCurve): of its
+    deprojection, or of itself (projected), with a point at the bend.
+    """
+    start, stop = np.log(curve.extent())
+    step = (stop - start) / (_CURVE_TABLE_SIZE - 1)
+    zero = step * np.round(start / step)
+    u = np.exp(zero + step * np.arange(_CURVE_TABLE_SIZE))
+    log_f = curve.log_value(u) if projected else np.log(np.maximum(
+        deprojected(curve, u, _CURVE_TABLE_NNODES), 1e-300))
+    c, p = curve.tail()
+    table = log_f + c * u ** p
+    return table, np.array([zero, step, (table[1] - table[0]) / step])
+
+
+class LightSersic(LightCurve):
     """
     A Sersic profile, deprojected and laid out in a shape: seen face-on,
-    its surface brightness is a Sersic profile. It is the spherical
-    deprojection of the surface brightness
-    ie exp(-b ((R / re)^(1/n) - 1)) of a sphere, of its brightness ie at
-    the effective radius re (arcsec; within which half of its light is)
-    and the index n, with b(n) exact, laid out in a shape
-    (see Spheroid). Its density, infinite at the centre for n > 1, is
-    computed numerically (see mass.spherical.sersic_density_table), for
-    n in [0.3, 12]: f(u) = exp(T(ln u) - b u^(1/n)), the table T of
-    ln f + b u^(1/n) is smooth. Its projection is exact.
+    its surface brightness is ie exp(-b ((R / re)^(1/n) - 1)), of its
+    brightness ie at the effective radius re (arcsec; within which half
+    of its light is) and the index n in [0.3, 12], with b(n) exact. Its
+    density is infinite at the centre for n > 1 (see LightCurve). Its
+    projection is exact, without a table.
     """
 
     @staticmethod
@@ -314,97 +461,86 @@ class LightSersic(LightProfile):
     def amplitudes(self) -> tuple[str, ...]:
         return ('ie',)
 
-    def takes_shape(self) -> bool:
-        return True
-
-    def nterms(self) -> int:
-        return 1
-
-    def ntable(self) -> int:
-        return _SERSIC_TABLE_SIZE
-
-    def function(self, params: ParamValues) -> tuple[float, float]:
-        n = float(params['n'])
-        return sersic_b(n), 1 / n
-
-    def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        # The face-on surface brightness ie at re is that of the density
-        # ie / re f(r / re), with f the deprojection of exp(-b (u^(1/n)
-        # - 1)); squashed into the axis ratio q, its density is that / q
-        re, q = np.float64(params['re']), np.float64(q)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(
-                np.array([[params['ie'] / (re * q), re, q]]))
+    def tabulates_projection(self) -> bool:
+        return False
 
     def projected_terms(
             self, params: ParamValues, q: float, incl: float
     ) -> np.ndarray:
-        # ie exp(-b (u^(1/n) - 1)) = ie e^b exp(-b u^(1/n)), of q' (the
-        # projection of rho_sph(m) / q is Sigma_sph(m') / q')
-        b = sersic_b(float(params['n']))
-        qp = projected_ratio(q, incl)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(np.array([[
-                params['ie'] * np.exp(b) / qp, params['re'], qp]]))
+        # ie exp(-b (u^(1/n) - 1)) = ie e^b exp(-b u^(1/n))
+        terms = super().projected_terms(params, q, incl)
+        terms[:, 0] *= np.exp(sersic_b(float(params['n'])))
+        return terms
 
-    def core(
-            self, params: ParamValues, q: float, incl: float | None
-    ) -> float:
-        if incl is None:
-            return 0.0
-        n = float(params['n'])
-        return float(params['re'] * (PEAK_CHANGE / sersic_b(n)) ** n
-                     * min(projected_ratio(q, incl), 1))
-
-    def flux(self, params: ParamValues) -> float:
-        # 2 pi n re^2 ie e^b b^-2n Gamma(2n)
-        n = float(params['n'])
-        b = sersic_b(n)
-        return float(
-            2 * np.pi * n * params['re'] ** 2 * params['ie'] * np.exp(b)
-            * b ** (-2 * n) * scipy.special.gamma(2 * n))
-
-    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
-        tables = sersic_tables(float(params['n']))
-        scale = max(1.0, q) * np.float64(params['re'])
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return float(1 - tables.mass(rmax / scale))
-
-    def mass_terms(
-            self,
-            params: ParamValues,
-            shape: SpheroidShape | None,
-            kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # A Sersic profile of the mass of its light, in kpc
-        with np.errstate(divide='ignore', invalid='ignore'):
-            log_m = np.log10(self.flux(params) * kpc_per_arcsec ** 2)
-        values = dict(
-            log_m=log_m, re=params['re'] * kpc_per_arcsec,
-            n=float(params['n'])
-        ) | {name: params[name] for name in shape.pdescs()}
-        return [(shape, ProfileSersic(), values)]
-
-    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
-        return _sersic_table(float(params['n']))
+    def _curve(self, params: ParamValues) -> tuple[Curve, float]:
+        return Sersic(float(params['n'])), params['re']
 
 
-# The number of points of the tables of the Sersic profiles
-# (see mass.spherical.sersic_density_table)
-_SERSIC_TABLE_SIZE = 512
-
-
-@functools.lru_cache(maxsize=64)
-def _sersic_table(n: float) -> tuple[np.ndarray, np.ndarray]:
+class LightBrokenExponential(LightCurve):
     """
-    Return the table of the Sersic profile of index n (see table):
-    ln f + b u^(1/n), of f its deprojection
-    (see mass.spherical.sersic_density_table).
+    An exponential with a break, deprojected and laid out in a shape:
+    seen face-on, its surface brightness is i0 at the centre and falls
+    as an exponential of the scale length s1 out to the break radius rb,
+    and as one of the scale length s2 beyond it, changing over the width
+    w (arcsec; see math.curves.BrokenExponential).
     """
-    log_f, (zero, step, _) = sersic_density_table(n, _SERSIC_TABLE_SIZE)
-    u = np.exp(zero + step * np.arange(len(log_f)))
-    table = log_f + sersic_b(n) * u ** (1 / n)
-    return table, np.array([zero, step, (table[1] - table[0]) / step])
+
+    @staticmethod
+    def type() -> str:
+        return 'broken_exponential'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Broken exponential'
+
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
+        return dict(i0=ParamScalarDesc(
+            title=f'Central {quantity}',
+            desc=f"the {quantity} at the centre, face-on", default=1)
+        ) | broken_exponential_pdescs()
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('i0',)
+
+    def _curve(self, params: ParamValues) -> tuple[Curve, float]:
+        rb = float(params['rb'])
+        return broken_exponential(params, unit=rb), rb
+
+
+class LightCoreSersic(LightCurve):
+    """
+    A Sersic profile with a core, deprojected and laid out in a shape:
+    seen face-on, its surface brightness is a Sersic profile of the
+    effective radius re and the index n outside the break radius rb
+    (arcsec), where it is ib, and within it the power law r^-g, flat for
+    g = 0; b is how sharply one changes to the other
+    (see math.curves.CoreSersic).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'core_sersic'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Core-Sersic'
+
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
+        return dict(ib=ParamScalarDesc(
+            title=f'{quantity[0].upper()}{quantity[1:]} at the break',
+            desc=f"the {quantity} at the break radius, face-on", default=1)
+        ) | core_sersic_pdescs()
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('ib',)
+
+    def _curve(self, params: ParamValues) -> tuple[Curve, float]:
+        rb = float(params['rb'])
+        return core_sersic(params, unit=rb), rb
 
 
 class LightMGE(LightProfile):
@@ -776,5 +912,7 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
 
 light_profile_parser = TypedParser(LightProfile, [
     LightSersic,
+    LightCoreSersic,
+    LightBrokenExponential,
     LightMGE,
     LightNodewise], family='light_profile', family_title='Light profile')

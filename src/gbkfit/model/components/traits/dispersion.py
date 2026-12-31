@@ -11,6 +11,7 @@ from pydantic import PositiveInt
 from gbkfit.config import check_options
 from .base import DPTrait
 from .shapes import (
+    BrokenExponentialShape, CoreSersicShape,
     ExponentialShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
@@ -22,6 +23,8 @@ from .options import (
 
 
 __all__ = [
+    'DPTraitBrokenExponential',
+    'DPTraitCoreSersic',
     'DPTraitExponential',
     'DPTraitGGauss',
     'DPTraitGauss',
@@ -239,6 +242,66 @@ class DPTraitSech2(Sech2Shape, DPTrait):
             name: str | None = None
     ):
         check_options(DPTraitSech2.__init__, locals())
+        super().__init__(DispersionDirection(direction), name=name)
+
+
+class DPTraitBrokenExponential(BrokenExponentialShape, DPTrait):
+    """
+    An exponential velocity dispersion with a break: of the scale length
+    s1 out to the break radius rb, and of s2 beyond it. Its parameters:
+    a, the dispersion (km/s) at the centre, s1, s2, rb, and w, the width
+    over which one changes to the other.
+
+    Parameters
+    ----------
+    direction : str, optional
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+
+    Raises
+    ------
+    ValueError
+        If an option is not valid.
+    """
+
+    def __init__(
+            self,
+            direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
+            name: str | None = None
+    ):
+        check_options(DPTraitBrokenExponential.__init__, locals())
+        super().__init__(DispersionDirection(direction), name=name)
+
+
+class DPTraitCoreSersic(CoreSersicShape, DPTrait):
+    """
+    A Sersic velocity dispersion with a core: of the effective radius re
+    and the index n outside the break radius rb, and r^-g within it
+    (flat for g = 0). Its parameters: a, the dispersion (km/s) at rb,
+    re, n, rb, g, and b, how sharply one changes to the other.
+
+    Parameters
+    ----------
+    direction : str, optional
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+
+    Raises
+    ------
+    ValueError
+        If an option is not valid.
+    """
+
+    def __init__(
+            self,
+            direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
+            name: str | None = None
+    ):
+        check_options(DPTraitCoreSersic.__init__, locals())
         super().__init__(DispersionDirection(direction), name=name)
 
 

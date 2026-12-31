@@ -9,6 +9,7 @@
 
 #include "core/constants.hpp"
 #include "core/math/basics.hpp"
+#include "core/math/curves.hpp"
 #include "core/math/distributions.hpp"
 #include "core/math/quadrature.hpp"
 #include "core/random.hpp"
@@ -79,6 +80,17 @@ rp_trait_profile_rnd(
         p_trait_profile<Distribution>(out, r, params);
         return std::abs(out);
     });
+}
+
+// The same of a curve (see p_trait_curve)
+template<typename Curve, typename T> constexpr void
+rp_trait_curve_rnd(
+        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
+        const T* params)
+{
+    rp_trait_sample_polar_coords_ring(
+            out_r, out_t, rng, rnidx, rnodes,
+            [&](T r) { return std::abs(p_trait_curve<Curve>(r, params)); });
 }
 
 // A random point of a mixture of nblobs blobs (see p_trait_mixture): a
@@ -457,6 +469,16 @@ rp_trait_rnd(
         break;
     case PT_UID_SECH2:
         rp_trait_profile_rnd<Sech2<T>>(
+                out_r, out_t,
+                rng, rnidx, rnodes, params);
+        break;
+    case PT_UID_BROKEN_EXP:
+        rp_trait_curve_rnd<BrokenExponential<T>>(
+                out_r, out_t,
+                rng, rnidx, rnodes, params);
+        break;
+    case PT_UID_CORE_SERSIC:
+        rp_trait_curve_rnd<CoreSersic<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;

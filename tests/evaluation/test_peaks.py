@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import scipy.special
 
-from gbkfit.model.mass.spherical import sersic_b
+from gbkfit.math.curves import BrokenExponential, CoreSersic, sersic_b
 
 
 SIZE = 24
@@ -117,6 +117,30 @@ def test_the_centre_of_a_small_disk_is_the_mean_of_its_pixels(
             xpos=x, ypos=y, posa=30, incl=incl, rpt_a=1, rpt_s=scale))
         assert_same_pixels(
             actual, exact(lambda m: np.exp(-m / scale) / q, x, y, q, 30))
+
+
+@pytest.mark.parametrize('type_, params, curve', [
+    ('broken_exponential', dict(s1=1, s2=3, rb=2, w=0.5),
+     BrokenExponential(1, 3, 2, 0.5)),
+    ('core_sersic', dict(re=4, n=4, rb=0.3, g=0.5, b=5),
+     CoreSersic(4, 4, 0.3, 0.5, 5))])
+def test_the_centre_of_a_curve_is_the_mean_of_its_pixels(
+        driver, evaluate_cases, type_, params, curve):
+    # In a disk and in a sphere alike
+    q = np.cos(np.radians(60))
+    disk = THIN | dict(rptraits=dict(type=type_))
+    bulge = BULGE | dict(profile=dict(type=type_), shape=dict(type='sphere'))
+    amplitude = dict(broken_exponential='i0', core_sersic='ib')[type_]
+    for x, y in PLACES:
+        actual = image(driver, evaluate_cases, [disk], dict(
+            xpos=x, ypos=y, posa=30, incl=60, rpt_a=1)
+            | {f'rpt_{name}': value for name, value in params.items()})
+        assert_same_pixels(actual, exact(
+            lambda m: np.exp(curve.log_value(m)) / q, x, y, q, 30))
+        actual = image(driver, evaluate_cases, [bulge], params | {
+            'xpos': x, 'ypos': y, amplitude: 1})
+        assert_same_pixels(actual, exact(
+            lambda m: np.exp(curve.log_value(m)), x, y))
 
 
 @pytest.mark.parametrize('disk', [THIN, THICK], ids=['thin', 'thick'])

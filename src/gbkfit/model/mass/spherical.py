@@ -1,10 +1,10 @@
 """
 The numerics of spherical densities, of mass and light alike: a
 projected density given at radial nodes (NodewiseSigma) and its exact
-deprojection, the tables of a profile (ProfileTables; those of the
-deprojected Sersic profile), the projected mass within circles and the
-surface density of a spherical density, its potential, and, of its
-enclosed mass, its circular velocity, forces and mass in cells.
+deprojection, the tables of a profile (ProfileTables; those of a
+deprojected curve), the projected mass within circles and the surface
+density of a spherical density, its potential, and, of its enclosed
+mass, its circular velocity, forces and mass in cells.
 """
 
 import dataclasses
@@ -15,9 +15,9 @@ import numpy as np
 import numpy.typing as npt
 import scipy.integrate
 import scipy.interpolate
-import scipy.special
 
 from gbkfit.constants import G
+from gbkfit.math.curves import Curve
 from gbkfit.math.interpolation import INTERPOLATORS
 from gbkfit.params import ModelEvaluationError
 from . import _quadrature
@@ -27,10 +27,9 @@ __all__ = [
     'NodewiseSigma',
     'ProfileTables',
     'abel_projection',
+    'curve_tables',
+    'deprojected',
     'projected_mass',
-    'sersic_b',
-    'sersic_density_table',
-    'sersic_tables',
     'spherical_cell_masses',
     'spherical_forces',
     'spherical_potential',
@@ -336,83 +335,49 @@ def _spherical_tables(r: np.ndarray, density: np.ndarray) -> ProfileTables:
         slope=float(slope), total_mass=float(mass[-1]))
 
 
-# The tables of the deprojected Sersic profile: their radii, and the
-# Gauss-Legendre nodes of the integral that deprojects the density
-_SERSIC_NRADII = 800
-_SERSIC_NNODES = 384
-_SERSIC_R_MIN = 1e-6
+# The tables of a deprojected curve: their radii, and the nodes of each
+# part of the integral that deprojects it (see deprojected)
+_CURVE_NRADII = 800
+_CURVE_NNODES = 192
 
 
-def sersic_b(n: float) -> float:
+def deprojected(curve: Curve, r: np.ndarray, nnodes: int) -> np.ndarray:
     """
-    Return b(n) of the Sersic profile exp(-b ((R / Re)^(1/n) - 1)): half
-    of its light is within Re, gamma(2n, b) = Gamma(2n) / 2, exactly.
+    Return the density at the radii r of the sphere whose projection is
+    a curve S(R), its Abel deprojection
+
+        -1/pi int_r^inf S'(R) / sqrt(R^2 - r^2) dR,
+
+    with R = r cosh(t), -1/pi int_0^inf S(R) (d ln S / d ln R) / R dt,
+    by Gauss-Legendre quadrature of nnodes nodes on each side of the
+    bend of the curve, to where nothing of it is left
+    (see Curve.extent).
     """
-    return float(scipy.special.gammaincinv(2 * n, 0.5))
+    x, w = np.polynomial.legendre.leggauss(nnodes)
+    bend, end = (
+        np.arccosh(np.maximum(radius / r, 1))[:, None]
+        for radius in (curve.bend(), curve.extent()[1]))
+    density = np.zeros_like(r)
+    for start, stop in ((0, np.minimum(bend, end)), (bend, end)):
+        half = np.maximum(stop - start, 0) / 2
+        R = r[:, None] * np.cosh(start + half * (x + 1))
+        density -= np.sum(
+            half * w * np.exp(curve.log_value(R)) * curve.log_slope(R) / R,
+            axis=1) / np.pi
+    return density
 
 
 @functools.lru_cache(maxsize=64)
-def sersic_tables(n: float) -> ProfileTables:
+def curve_tables(curve: Curve) -> ProfileTables:
     """
-    Return the tables of the spherical deprojection of the Sersic
-    profile of index n, of unit total mass and effective radius.
-
-    The surface density is S(R) = S_e exp(-b (R^(1/n) - 1)), and the
-    density its Abel deprojection, -1/pi int_r^inf S'(R) / sqrt(R^2 -
-    r^2) dR; with R = r cosh(t), (b / (n pi)) r^(1/n - 1) int_0^inf
-    S(r cosh t) cosh(t)^(1/n - 1) dt, by Gauss-Legendre quadrature up to
-    the radius where S falls below e^-40 S_e.
+    Return the tables of the spherical deprojection of a curve, of unit
+    total mass.
     """
-    b = sersic_b(n)
-    sigma_e = 1 / (2 * np.pi * n * np.exp(b) * b ** (-2 * n)
-                   * scipy.special.gamma(2 * n))
-    r_max = (1 + 40 / b) ** n
-    r = np.geomspace(_SERSIC_R_MIN, r_max, _SERSIC_NRADII)
-    x, w = np.polynomial.legendre.leggauss(_SERSIC_NNODES)
-    t_max = np.arccosh(np.maximum(r_max / r, 1))[:, None]
-    t = (x + 1) / 2 * t_max
-    cosh_t = np.cosh(t)
-    sigma = sigma_e * np.exp(-b * ((r[:, None] * cosh_t) ** (1 / n) - 1))
-    integral = np.sum(w / 2 * t_max * sigma * cosh_t ** (1 / n - 1), axis=1)
-    density = b / (n * np.pi) * r ** (1 / n - 1) * integral
+    r = np.geomspace(*curve.extent(), _CURVE_NRADII)
+    density = deprojected(curve, r, _CURVE_NNODES) / curve.flux()
     # Keep the radii where the density has not underflowed
     keep = density > 0
     return _spherical_tables(r[keep], density[keep])
-
-
-# The tables of the density of Sersic profiles
-# (see sersic_density_table): from the radius _SERSIC_R_MIN, with the
-# Gauss-Legendre nodes of the integral that deprojects the density (to
-# about 1e-7 of the peak, relative, within 1e-8 of it)
-_SERSIC_DENSITY_NNODES = 64
-
-
-def sersic_density_table(
-        n: float, size: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the table of the spherical deprojection f of the Sersic
-    profile of index n, of the surface density exp(-b (R^(1/n) - 1)) (1
-    at the effective radius, 1): ln f at size radii u, geometric from
-    _SERSIC_R_MIN to where the surface density falls below e^-40 (as
-    sersic_tables, by its integral, with fewer nodes), and its range: ln
-    u of the first radius, the step of ln u, and the slope of ln f in ln
-    u at the first radius (the power law of f below it).
-    """
-    b = sersic_b(n)
-    u_max = (1 + 40 / b) ** n
-    u = np.geomspace(_SERSIC_R_MIN, u_max, size)
-    x, w = np.polynomial.legendre.leggauss(_SERSIC_DENSITY_NNODES)
-    t_max = np.arccosh(np.maximum(u_max / u, 1))[:, None]
-    cosh_t = np.cosh((x + 1) / 2 * t_max)
-    surface = np.exp(-b * ((u[:, None] * cosh_t) ** (1 / n) - 1))
-    integral = np.sum(
-        w / 2 * t_max * surface * cosh_t ** (1 / n - 1), axis=1)
-    log_f = np.log(np.maximum(
-        b / (n * np.pi) * u ** (1 / n - 1) * integral, 1e-300))
-    step = np.log(u[1] / u[0])
-    slope = (log_f[1] - log_f[0]) / step
-    return log_f, np.array([np.log(u[0]), step, slope])
 
 
 # The projections of spherical masses (see projected_mass and

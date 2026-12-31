@@ -41,7 +41,9 @@ struct SpheroidArgs
     // The table T (optional): at ln u = table_range[0] + i *
     // table_range[1] for i in [0, ntable), linear in between; below its
     // first point, along the slope table_range[2] (a power law of u), and
-    // beyond its last one, -infinity (f is 0)
+    // beyond its last one, -infinity (f is 0). Its projection takes it only
+    // with projected_table (see projected).
+    bool projected_table = false;
     int ntable = 0;
     const T* table = nullptr;
     const T* table_range = nullptr;
@@ -114,8 +116,9 @@ struct SpheroidArgs
     // without a depth axis, of the surface density of the sum of its
     // terms, each a f(m / s), m^2 = x^2 + y^2 / q^2 (x along the major axis
     // of the projection, y along its minor axis; q is that of the
-    // projection), without a table (or S of its pieces) and to any radius;
-    // or else on the voxels of a grid with a depth axis
+    // projection), without a table (unless projected_table; or S of its
+    // pieces) and to any radius; or else on the voxels of a grid with a
+    // depth axis
     bool projected = false;
 };
 

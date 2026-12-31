@@ -118,6 +118,16 @@ class Amplitude:
     min: float | None
     default: float
 
+    @property
+    def break_title(self) -> str:
+        """Its title as the value at a break radius."""
+        return f'{self.title} at the break'
+
+    @property
+    def break_desc(self) -> str:
+        """Its description as the value at a break radius."""
+        return f"{self.desc} at the break radius"
+
     def level(self) -> ParamScalarDesc:
         """Return its description as a level (a uniform shape)."""
         return self._scalar(self.title, self.desc)
@@ -125,6 +135,10 @@ class Amplitude:
     def central(self) -> ParamScalarDesc:
         """Return its description as the value at the centre."""
         return self._scalar(self.central_title, self.central_desc)
+
+    def at_break(self) -> ParamScalarDesc:
+        """Return its description as the value at a break radius."""
+        return self._scalar(self.break_title, self.break_desc)
 
     def rings(self, nnodes: int) -> ParamVectorDesc:
         """Return its description at each of nnodes rings."""
@@ -136,13 +150,15 @@ class Amplitude:
         """
         Return the description of a parameter in the unit of the
         amplitude in that of other, and of one that it made (see level,
-        central and rings), of the title and description of other too
-        (e.g. of a density trait whose amplitude is the coefficient of
-        line opacity).
+        central, at_break and rings), of the title and description of
+        other too (e.g. of a density trait whose amplitude is the
+        coefficient of line opacity).
         """
         pdesc = pdesc.with_unit(other.unit)
         if pdesc.title() == self.central_title:
             return pdesc.with_title(other.central_title, other.central_desc)
+        if pdesc.title() == self.break_title:
+            return pdesc.with_title(other.break_title, other.break_desc)
         if pdesc.title() != self.title:
             return pdesc
         return pdesc.with_title(

@@ -6,8 +6,10 @@ face-on thin disk has them at the radii of its pixels.
 import numpy as np
 import pytest
 
+from gbkfit.math.curves import BrokenExponential, CoreSersic
 
-# The profiles, of a = 2 and s = 3 (and b = 1.5), at the radius r
+
+# The profiles at the radius r, of the parameters VALUES
 PROFILES = dict(
     uniform=lambda r: 2 + 0 * r,
     exponential=lambda r: 2 * np.exp(-r / 3),
@@ -15,9 +17,14 @@ PROFILES = dict(
     ggauss=lambda r: 2 * np.exp(-(r / 3) ** 1.5),
     lorentz=lambda r: 2 / (1 + (r / 3) ** 2),
     moffat=lambda r: 2 / (1 + (r / 3) ** 2) ** 1.5,
-    sech2=lambda r: 2 / np.cosh(r / 3) ** 2)
+    sech2=lambda r: 2 / np.cosh(r / 3) ** 2,
+    broken_exponential=lambda r: 2 * np.exp(
+        BrokenExponential(6, 2, 4, 0.5).log_value(r)),
+    core_sersic=lambda r: 2 * np.exp(
+        CoreSersic(9, 4, 4, 0, 1.5).log_value(r)))
 
-VALUES = dict(a=2.0, s=3.0, b=1.5)
+VALUES = dict(
+    a=2.0, s=3.0, b=1.5, s1=6.0, s2=2.0, rb=4.0, w=0.5, re=9.0, n=4.0, g=0.0)
 
 
 def face_on_disk(driver, evaluate_cases, key, trait):

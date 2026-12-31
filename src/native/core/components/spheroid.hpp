@@ -159,7 +159,7 @@ gmodel_spheroid_surface_density(T x, T y, const SpheroidArgs<T>& a)
                     m / term[1], a);
         else
             density += term[0] * gmodel_spheroid_function(
-                    m / term[1], false, a);
+                    m / term[1], a.projected_table, a);
     }
     return density;
 }

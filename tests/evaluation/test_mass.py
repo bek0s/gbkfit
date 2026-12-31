@@ -21,6 +21,7 @@ import threadpoolctl
 import gbkfit.cosmology
 from gbkfit.config import ConfigError
 from gbkfit.grid import SpectralAxis
+from gbkfit.math.curves import sersic_b
 from gbkfit.model import Capability, Extras, galaxy_parser
 from gbkfit.model.distance import (
     KPC_PER_ARCSEC_MPC, DistanceCosmological, DistanceParameter)
@@ -37,7 +38,6 @@ from gbkfit.model.mass.base import MassContext
 from gbkfit.model.mass.responses import sidm_core
 from gbkfit.model.mass import (
     _cache, _disk_forces, _disk_gravity, _exponential, _rings)
-from gbkfit.model.mass.spherical import sersic_b
 from gbkfit.params import ModelEvaluationError, ParamSpace
 
 

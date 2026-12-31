@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import scipy.integrate
 
+from gbkfit.math.curves import BrokenExponential, CoreSersic
 from gbkfit.model.components import traits
 from gbkfit.model.components.traits import shapes
 
@@ -225,7 +226,11 @@ def with_tail(profile):
     (traits.RPTraitMoffat(), dict(a=2.0, s=1.5, b=2.5),
      lambda r: 2 * (1 + (r / 1.5) ** 2) ** -2.5),
     (traits.RPTraitSech2(), dict(a=2.0, s=1.5),
-     lambda r: 2 / np.cosh(r / 1.5) ** 2)])
+     lambda r: 2 / np.cosh(r / 1.5) ** 2),
+    (traits.RPTraitBrokenExponential(), dict(a=2.0, s1=3, s2=1, rb=2.2, w=0.3),
+     lambda r: 2 * np.exp(BrokenExponential(3, 1, 2.2, 0.3).log_value(r))),
+    (traits.RPTraitCoreSersic(), dict(a=2.0, re=3, n=2, rb=1.5, g=0, b=4),
+     lambda r: 2 * np.exp(CoreSersic(3, 2, 1.5, 0, 4).log_value(r)))])
 def test_the_rings_of_clouds_have_the_flux_of_the_profile_over_them(
         trait, params, profile):
     tailed = with_tail(profile)
@@ -311,6 +316,8 @@ DIVISORS = [
     (traits.RPTraitLorentz(), ('s',)),
     (traits.RPTraitMoffat(), ('s',)),
     (traits.RPTraitSech2(), ('s',)),
+    (traits.RPTraitBrokenExponential(), ('s1', 's2', 'rb', 'w')),
+    (traits.RPTraitCoreSersic(), ('re', 'rb', 'b')),
     (traits.RPTraitMixtureGGauss(2), ('b',)),
     (traits.RHTraitExponential(1), ('s',)),
     (traits.RHTraitGauss(1), ('s',)),

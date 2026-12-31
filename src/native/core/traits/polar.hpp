@@ -6,8 +6,10 @@
 #include <cassert>
 #include <cmath>
 
+#include "core/compiler.hpp"
 #include "core/constants.hpp"
 #include "core/math/basics.hpp"
+#include "core/math/curves.hpp"
 #include "core/math/distributions.hpp"
 #include "core/traits/nodes.hpp"
 #include "core/traits/uids.hpp"
@@ -29,6 +31,21 @@ p_trait_profile(T& out, T r, const T* params)
     out = distribution_of<Distribution>([&](int i) {
         return params[1 + i];
     }).profile(r, a);
+}
+
+// A curve (see curves.hpp) at the radius r, of its amplitude, then its
+// parameters, and its log-slope there: rare and costly, so out of line on
+// a GPU (see GBKFIT_NOINLINE)
+template<typename Curve, typename T> GBKFIT_NOINLINE constexpr T
+p_trait_curve(T r, const T* params)
+{
+    return Curve(params + 1).profile(r, params[0]);
+}
+
+template<typename Curve, typename T> GBKFIT_NOINLINE constexpr T
+p_trait_curve_log_slope(T r, const T* params)
+{
+    return Curve(params + 1).log_slope(r);
 }
 
 // The sum of blobs, each the profile of a distribution over the elliptical
@@ -140,6 +157,12 @@ p_trait_shape(
     case PT_UID_SECH2:
         p_trait_profile<Sech2<T>>(
                 out, r, params);
+        break;
+    case PT_UID_BROKEN_EXP:
+        out = p_trait_curve<BrokenExponential<T>>(r, params);
+        break;
+    case PT_UID_CORE_SERSIC:
+        out = p_trait_curve<CoreSersic<T>>(r, params);
         break;
     case PT_UID_MIXTURE_EXP:
         p_trait_mixture<Exponential<T>>(
@@ -270,6 +293,14 @@ rp_trait_map(T& out, T x, T y, const T* consts, const T* params)
 // its edge e; its own follow (see rp_trait, rp_trait_rnd and
 // rp_trait_tail_rnd, which take it off).
 
+// Whether a density polar trait is a radial profile that falls by its
+// formula
+constexpr bool
+rp_trait_falls_by_formula(int uid)
+{
+    return uid >= PT_UID_EXP && uid <= PT_UID_CORE_SERSIC;
+}
+
 // Whether a density polar trait has a tail
 constexpr bool
 rp_trait_has_tail(int uid)
@@ -284,8 +315,7 @@ rp_trait_has_tail(int uid)
 template<typename T> constexpr T
 rp_trait_tail_scale(int uid, T g, T rl, T e)
 {
-    const bool formula = uid >= PT_UID_EXP && uid <= PT_UID_SECH2;
-    const T longest = formula ? rl : e;
+    const T longest = rp_trait_falls_by_formula(uid) ? rl : e;
     return g < 0 ? std::min(-1 / g, longest) : longest;
 }
 
@@ -312,6 +342,10 @@ rp_trait_log_slope(
         return -2 * params[2] * rl / (rl * rl + s * s);
     case PT_UID_SECH2:
         return -2 * std::tanh(rl / s) / s;
+    case PT_UID_BROKEN_EXP:
+        return p_trait_curve_log_slope<BrokenExponential<T>>(rl, params);
+    case PT_UID_CORE_SERSIC:
+        return p_trait_curve_log_slope<CoreSersic<T>>(rl, params);
     case PT_UID_NW_UNIFORM:
     case PT_UID_NW_HARMONIC:
     case PT_UID_NW_DISTORTION:
@@ -385,7 +419,8 @@ rp_trait(T& out,
                  x, y, r, theta);
         return;
     }
-    const bool profile = uid <= PT_UID_SECH2;
+    const bool profile = uid == PT_UID_UNIFORM
+            || rp_trait_falls_by_formula(uid);
     op_trait(out, uid, consts, params, rnidx, rnodes, nrnodes,
              x, y, profile ? rl : r, theta);
     out *= rp_trait_tail(uid, consts, params, rnodes, nrnodes, r, e);

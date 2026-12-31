@@ -34,6 +34,8 @@ THICK = DISK | dict(
     type='continuum_thick_disk', rhtraits=dict(type='gauss', zmax=2))
 BLOBS = dict(a=[1, -0.1], r=[2, 5], t=[20, 200], s=[0.8, 1], q=[0.5, 1],
              p=[10, 0])
+BROKEN = dict(s1=2, s2=0.8, rb=2.5, w=0.3)
+CORE = dict(re=1.5, n=1.5, rb=0.8, g=0.2, b=4)
 BULGE = dict(
     type='continuum_spheroid', profile=dict(type='sersic'),
     shape=dict(type='flattened'), rmax=20)
@@ -61,6 +63,10 @@ def light_of(galaxy, values, nz=None):
 
 @pytest.mark.parametrize('component, values, nz', [
     (DISK, DISK_VALUES, None),
+    (disk(dict(type='broken_exponential')),
+     VIEW | prefixed('rpt', dict(a=2) | BROKEN), None),
+    (disk(dict(type='core_sersic')),
+     VIEW | prefixed('rpt', dict(a=2) | CORE), None),
     # Flat, with its tail
     (disk(dict(type='uniform')), VIEW | dict(rpt_a=2), None),
     # A density that changes sign, whose clouds have more light
@@ -86,6 +92,10 @@ def light_of(galaxy, values, nz=None):
     (THICK | dict(clouds=dict(type='fixed_flux', cflux=0.01, seed=1)),
      DISK_VALUES | dict(rht_s=0.4), 128),
     (BULGE, BULGE_VALUES, None),
+    (BULGE | dict(profile=dict(type='broken_exponential')),
+     VIEW | dict(i0=2, q=0.4) | BROKEN, None),
+    (BULGE | dict(profile=dict(type='core_sersic')),
+     VIEW | dict(ib=2, q=0.4) | CORE, None),
     (BULGE | dict(profile=dict(type='nodewise'), rnodes=[0, 2, 5, 20]),
      VIEW | dict(i=[3, 1, 0.1], q=0.7), None),
     (dict(type='continuum_spheroid', profile=dict(type='mge', ngauss=2),

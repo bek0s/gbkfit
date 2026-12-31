@@ -40,6 +40,7 @@ struct SpheroidArrays
     Values function;
     Values table;
     Values table_range;
+    bool projected_table;
     Values pieces;
     Values jeans;
     Values jeans_range;
@@ -104,7 +105,7 @@ struct SpheroidArrays
                 .def(nb::init<
                                 Values, Values, Values, Values, Values,
                                 Values, T, Values, Values, Values, Values,
-                                Values, Values, Values,
+                                bool, Values, Values, Values,
                                 std::array<int, 2>, bool,
                                 Values, Traits, Traits, Traits, Traits,
                                 Traits, Ints, Ints, Ints>(),
@@ -120,6 +121,7 @@ struct SpheroidArrays
                         nb::arg("table").noconvert().none() = nb::none(),
                         nb::arg("table_range").noconvert().none()
                                 = nb::none(),
+                        nb::arg("projected_table") = false,
                         nb::arg("pieces").noconvert().none() = nb::none(),
                         nb::arg("jeans").noconvert().none() = nb::none(),
                         nb::arg("jeans_range").noconvert().none()
@@ -159,6 +161,9 @@ private:
         a.ntable = table.is_valid() ? int(table.shape(0)) : 0;
         a.table = data(table);
         a.table_range = data(table_range);
+        require(!projected_table || table.is_valid(),
+                "projected_table needs a table");
+        a.projected_table = projected_table;
         require(!pieces.is_valid()
                 || (pieces.shape(0) >= 6 && pieces.shape(0) % 6 == 0
                     && a.nterms == 1 && a.ntable == 0),

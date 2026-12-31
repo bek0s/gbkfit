@@ -22,14 +22,15 @@ from gbkfit.config import ConfigError
 from gbkfit.constants import G
 from gbkfit.grid import Coords, SpectralAxis, make_grid
 from gbkfit.io import write_data
+from gbkfit.math.curves import (
+    BrokenExponential, CoreSersic, Sersic, sersic_b)
 from gbkfit.model import (
     Additive, ContinuumSpheroid, ContinuumTracer, DepthAxis, MassSpheroid,
     ProfileNodewise, ProfileSersic, ShapeFlattened, View, component_parser,
     galaxy_parser)
 from gbkfit.model._component_plans import native_grid
 from gbkfit.model.components.plan import SceneTarget
-from gbkfit.model.mass.spherical import (
-    NodewiseSigma, sersic_b, sersic_tables)
+from gbkfit.model.mass.spherical import NodewiseSigma, curve_tables
 from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
 from gbkfit.params import ModelEvaluationError
 
@@ -178,14 +179,50 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
     assert 'its rmax cuts' not in caplog.text
 
 
-def test_with_and_without_a_depth_axis_a_spheroid_agrees(
-        driver, evaluate_cases, force_evaluation):
-    # Its voxels, summed along the line of sight, and its projection
-    # (that of an image of it alone)
+# The light profiles of the curves of several scales: the values of
+# their parameters, the names of their amplitudes, and their curves
+CURVES = dict(
+    broken_exponential=(
+        dict(i0=2, s1=4, s2=1.5, rb=5, w=0.8), 'i0',
+        BrokenExponential(4, 1.5, 5, 0.8)),
+    core_sersic=(
+        dict(ib=2, re=3, n=1, rb=2, g=0.1, b=3), 'ib',
+        CoreSersic(3, 1, 2, 0.1, 3)))
+
+
+@pytest.mark.parametrize('type_', CURVES)
+def test_without_a_depth_axis_a_curve_is_its_exact_projection(
+        driver, evaluate_cases, type_):
+    # S(m') / q' of its face-on brightness S (see the tests above), by a
+    # table of S
+    properties, amplitude, curve = CURVES[type_]
     spheroid = dict(
-        type='continuum_spheroid', profile=dict(type='sersic'),
+        type='continuum_spheroid', profile=dict(type=type_), rmax=1,
+        shape=dict(type='flattened'))
+    data, _ = evaluate_cases(
+        [image(driver, spheroid, 'float64')],
+        GEOMETRY | properties | dict(q=0.6))
+    major, minor, projected = sky_frame(**GEOMETRY)
+    qp = projected(0.6)
+    m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+    expected = properties[amplitude] * np.exp(curve.log_value(m)) / qp
+    away = np.hypot(major, minor) > AWAY
+    np.testing.assert_allclose(
+        data[0]['brightness'].data[away], expected[away], rtol=1e-3)
+
+
+@pytest.mark.parametrize('type_, params', [
+    ('sersic', dict(ie=2, re=3, n=1)),
+    *((type_, params) for type_, (params, _, _) in CURVES.items())])
+def test_with_and_without_a_depth_axis_a_spheroid_agrees(
+        driver, evaluate_cases, force_evaluation, type_, params):
+    # Its voxels, summed along the line of sight, and its projection
+    # (that of an image of it alone), away from its centre, where each
+    # has its own pixels hold their mean (see test_peaks)
+    spheroid = dict(
+        type='continuum_spheroid', profile=dict(type=type_),
         shape=dict(type='flattened'), rmax=21)
-    properties = GEOMETRY | dict(ie=2, re=3, n=1, q=0.6)
+    properties = GEOMETRY | params | dict(q=0.6)
     force_evaluation('depth')
     (grid,), _ = evaluate_cases(
         [image(driver, spheroid, size=96)], properties)
@@ -193,7 +230,8 @@ def test_with_and_without_a_depth_axis_a_spheroid_agrees(
     (flat,), _ = evaluate_cases(
         [image(driver, spheroid, size=96)], properties)
     grid, flat = grid['brightness'].data, flat['brightness'].data
-    bright = flat > 1e-2 * flat.max()
+    major, minor, _ = sky_frame(**GEOMETRY, size=96)
+    bright = (flat > 1e-2 * flat.max()) & (np.hypot(major, minor) > AWAY)
     np.testing.assert_allclose(grid[bright], flat[bright], rtol=5e-3)
 
 
@@ -375,7 +413,7 @@ def test_the_cusp_of_a_sersic_sphere_keeps_its_light(
     model = data[0]['brightness'].data
     assert np.isfinite(model).all()
     flux = model.sum() * STEP ** 2
-    share = float(sersic_tables(4).mass(12 / 2))
+    share = float(curve_tables(Sersic(4)).mass(12 / 2))
     assert flux == pytest.approx(sersic_light(4, 1, 2) * share, rel=4e-3)
 
 
@@ -527,6 +565,31 @@ def test_the_mass_of_a_sersic_spheroid_is_that_of_its_light():
         np.testing.assert_allclose(mine, theirs, rtol=1e-12)
     total = stars.enclosed_mass(np.array([1e4]), own, mass.context)[0]
     assert total == pytest.approx(upsilon * light * kpc ** 2, rel=1e-6)
+
+
+@pytest.mark.parametrize('type_', CURVES)
+def test_the_mass_of_a_curve_is_that_of_its_light(type_):
+    # upsilon times the light of the curve in all, and along the plane
+    # of the sky, of a sphere
+    params, amplitude, curve = CURVES[type_]
+    bulge = BULGE | dict(profile=dict(type=type_))
+    del bulge['shape']
+    properties = {
+        name: value for name, value in BULGE_PROPERTIES.items()
+        if not name.startswith('bulge_')} | {
+        f'bulge_{name}': value for name, value in params.items()}
+    mass, stars = bulge_mass(bulge, properties)
+    kpc = mass.context.kpc_per_arcsec
+    upsilon = properties['mass_stars_upsilon']
+    total = stars.enclosed_mass(
+        np.array([1e4]), dict(upsilon=upsilon), mass.context)[0]
+    assert total == pytest.approx(
+        upsilon * params[amplitude] * curve.flux() * kpc ** 2, rel=1e-6)
+    _, profile, values = mass.context.density('bulge').terms()[0]
+    R = np.array([0.1, 1, 4, 8])
+    np.testing.assert_allclose(
+        profile.at(values).surface_density(R * kpc),
+        params[amplitude] * np.exp(curve.log_value(R)), rtol=1e-9)
 
 
 def test_the_mass_of_an_mge_is_that_of_its_gaussians():

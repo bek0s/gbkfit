@@ -110,8 +110,9 @@ OFF_DISK_MOTION = dict(
     dpt=(
         traits.DPTraitUniform, traits.DPTraitExponential,
         traits.DPTraitGauss, traits.DPTraitGGauss, traits.DPTraitLorentz,
-        traits.DPTraitMoffat, traits.DPTraitSech2, traits.DPTraitNWUniform,
-        traits.DPTraitNWHarmonic))
+        traits.DPTraitMoffat, traits.DPTraitSech2,
+        traits.DPTraitBrokenExponential, traits.DPTraitCoreSersic,
+        traits.DPTraitNWUniform, traits.DPTraitNWHarmonic))
 
 
 # The kinds of the height traits, each with the kind of the polar traits

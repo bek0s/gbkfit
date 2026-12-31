@@ -1105,6 +1105,7 @@ class SpheroidPlan(BufferedPlan):
         self._native_spheroid = driver.native_class('Spheroid', dtype)(
             **{name: buffer.device(name) for name in density},
             rmax=spheroid.rmax(),
+            projected_table=profile.tabulates_projection(),
             **(motion.native(driver, dtype, buffer)
                if motion is not None else {}),
             **(native_traits(driver, dtype, opacity, buffer, opacity_rows)
@@ -1177,8 +1178,9 @@ class SpheroidPlan(BufferedPlan):
             if projected else profile.terms(params, q)
         buffer.host('terms')[:] = terms.ravel()
         buffer.host('function')[:] = profile.function(params)
-        if profile.ntable():
-            table, table_range = profile.table(params)
+        if profile.ntable() \
+                and (not projected or profile.tabulates_projection()):
+            table, table_range = profile.table(params, projected)
             buffer.host('table')[:] = table
             buffer.host('table_range')[:] = table_range
         if profile.npieces():

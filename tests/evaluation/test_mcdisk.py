@@ -497,6 +497,23 @@ def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
     assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.03
 
 
+@pytest.mark.parametrize('type_, params', [
+    ('broken_exponential', dict(s1=8, s2=2, rb=9, w=0.5)),
+    ('core_sersic', dict(re=8, n=3, rb=3, g=0.5, b=4))])
+def test_mcdisk_curve_brightness_matches_smdisk(driver, type_, params):
+    # The clouds of each ring are drawn along the curve, of most of the
+    # light
+    component = dict(
+        rptraits=[dict(type='exponential'), dict(type=type_)],
+        rhtraits=dict(type='sech2', zmax=8))
+    properties = dict(rpt_a=0.1, rpt2_a=2) | {
+        f'rpt2_{name}': value for name, value in params.items()}
+    mcdisk = evaluate_disk(
+        'mcdisk', driver.type(), component | clouds(7_900_000), properties)
+    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
+    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
+
+
 def test_mcdisk_distortion_brightness_matches_smdisk(driver):
     # A ring brighter around an azimuth: the clouds of each ring are
     # drawn around it, within the arc length s

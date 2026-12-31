@@ -14,6 +14,8 @@ check that neither changes.
 import numpy as np
 import pytest
 
+from gbkfit.math.curves import BrokenExponential, CoreSersic
+
 
 # Off the centre of a pixel (where the azimuth is undefined), inclined
 GEOMETRY = dict(xpos=0.25, ypos=-0.25, posa=30, incl=60, vsys=0)
@@ -120,6 +122,14 @@ DENSITY = {
     'moffat': (dict(a=2, s=5, b=2.5),
                lambda r: 2 * (1 + (r / 5) ** 2) ** -2.5),
     'sech2': (dict(a=2, s=5), lambda r: 2 / np.cosh(r / 5) ** 2),
+    'broken_exponential': (
+        dict(a=2, s1=30, s2=15, rb=9, w=2),
+        lambda r: 2 * np.exp(
+            BrokenExponential(30, 15, 9, 2).log_value(r))),
+    # (n of a series of b(n) in the kernels as good as this test)
+    'core_sersic': (
+        dict(a=2, re=40, n=10, rb=8, g=0, b=3),
+        lambda r: 2 * np.exp(CoreSersic(40, 10, 8, 0, 3).log_value(r))),
 }
 
 

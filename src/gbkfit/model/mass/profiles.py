@@ -14,6 +14,7 @@ import scipy.special
 
 from gbkfit.config import InputError, TypedSerializable, check_options
 from gbkfit.constants import G
+from gbkfit.math.curves import Curve, Sersic
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
@@ -126,7 +127,7 @@ class ProfileSersic(SpheroidProfile):
     within which half of the projected mass is) and its index n: the
     surface density S_e exp(-b ((R / re)^(1/n) - 1)), with b(n) exact.
     The density, enclosed mass and potential are computed numerically
-    (see spherical.sersic_tables), for n in [0.3, 12].
+    (see spherical.curve_tables), for n in [0.3, 12].
     """
 
     @staticmethod
@@ -150,43 +151,70 @@ class ProfileSersic(SpheroidProfile):
                 max=12, unit='', default=4))
 
     def at(self, params: ParamValues) -> SphericalDensity:
-        return _SersicDensity(
-            10 ** params['log_m'], params['re'], float(params['n']))
+        return _CurveDensity(
+            10 ** params['log_m'], params['re'], Sersic(float(params['n'])))
 
 
-class _SersicDensity(SphericalDensity):
+class ProfileCurve(SpheroidProfile):
     """
-    The density of a Sersic profile of the mass (Msun), the effective
-    radius re (kpc) and the index n (see ProfileSersic).
+    The spherical deprojection of a curve (see math.curves.Curve), of
+    the total mass 10^log_m (Msun) and the scale s (kpc), the unit of
+    the radius of the curve: what a mass that follows the light of a
+    spheroid is (see spheroids.TracedSpheroid). Not a profile of
+    configurations, nor public.
     """
 
-    def __init__(self, mass: float, re: float, n: float):
+    @staticmethod
+    def type() -> str:
+        return 'curve'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Curve'
+
+    def __init__(self, curve: Curve):
+        self._curve = curve
+
+    def pdescs(self) -> dict[str, ParamDesc]:
+        return dict(
+            log_m=ParamScalarDesc(
+                title='Log mass', desc="log10 of the mass",
+                unit='dex(solMass)', default=10),
+            s=ParamScalarDesc(
+                title='Scale', desc="the unit of the radius of the curve",
+                min=0, min_exclusive=True, unit='kpc', default=1))
+
+    def at(self, params: ParamValues) -> SphericalDensity:
+        return _CurveDensity(10 ** params['log_m'], params['s'], self._curve)
+
+
+class _CurveDensity(SphericalDensity):
+    """
+    The density of the spherical deprojection of a curve, of the mass
+    (Msun) and the scale (kpc), the unit of the radius of the curve.
+    """
+
+    def __init__(self, mass: float, scale: float, curve: Curve):
         self._mass = mass
-        self._re = re
-        self._n = n
-        self._tables = spherical.sersic_tables(n)
+        self._scale = scale
+        self._curve = curve
+        self._tables = spherical.curve_tables(curve)
 
     def density(self, r: npt.ArrayLike) -> np.ndarray:
-        return self._mass / self._re ** 3 * self._tables.density(
-            np.asarray(r, dtype=float) / self._re)
+        return self._mass / self._scale ** 3 * self._tables.density(
+            np.asarray(r, dtype=float) / self._scale)
 
     def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
         return self._mass * self._tables.mass(
-            np.asarray(r, dtype=float) / self._re)
+            np.asarray(r, dtype=float) / self._scale)
 
     def potential(self, r: npt.ArrayLike) -> np.ndarray:
-        return G * self._mass / self._re * self._tables.potential(
-            np.asarray(r, dtype=float) / self._re)
+        return G * self._mass / self._scale * self._tables.potential(
+            np.asarray(r, dtype=float) / self._scale)
 
     def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
-        # S_e exp(-b ((R / re)^(1/n) - 1)), of the total mass 2 pi n
-        # re^2 S_e e^b b^(-2n) Gamma(2n)
-        n, re = self._n, self._re
-        b = spherical.sersic_b(n)
-        surface_e = self._mass * b ** (2 * n) / (
-            2 * np.pi * n * re ** 2 * np.exp(b) * scipy.special.gamma(2 * n))
-        return surface_e * np.exp(
-            -b * ((np.asarray(R, dtype=float) / re) ** (1 / n) - 1))
+        return self._mass / (self._scale ** 2 * self._curve.flux()) * np.exp(
+            self._curve.log_value(np.asarray(R, dtype=float) / self._scale))
 
 
 class ProfileGauss(SpheroidProfile):
