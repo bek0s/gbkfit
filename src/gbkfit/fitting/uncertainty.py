@@ -15,8 +15,7 @@ from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Covariance, Posterior
 from gbkfit.objective import Objective
 from gbkfit.params import (
-    EvaluationError, ModelEvaluationError, ParamEvaluationError, ParamKind,
-    ParamValues)
+    EvaluationError, ModelEvaluationError, ParamEvaluationError, ParamValues)
 
 
 __all__ = [
@@ -283,9 +282,10 @@ def sample_values(
     given free values: those of every element
     (see ParamSpace.element_values), then those of the given elements of
     the derived values (see FitProblem.derived_elements), NaN where they
-    cannot be evaluated. The solved elements are NaN: the objective
-    solves them at each point, or integrates them out (see Objective),
-    and the samples do not keep them.
+    cannot be evaluated. The solved elements are NaN, and the derived
+    values that read them: the objective solves them at each point, or
+    integrates them out (see Objective), and the samples do not keep
+    them.
 
     Parameters
     ----------
@@ -307,11 +307,8 @@ def sample_values(
         If the parameters cannot be evaluated there.
     """
     params = problem.params()
-    values = params.evaluate(x)
-    elements = [
-        np.nan if kind is ParamKind.SOLVED else value
-        for value, kind in zip(
-            params.element_values(values).values(), params.kinds().values())]
+    values = params.without_solved(params.evaluate(x))
+    elements = list(params.element_values(values).values())
     if not derived:
         return np.array(elements)
     try:

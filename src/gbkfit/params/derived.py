@@ -122,15 +122,22 @@ class DerivedValues:
         Raises
         ------
         ParamEvaluationError
-            If one fails or is not finite.
+            If one fails or is not finite (e.g. of solved elements,
+            see ParamSpace.without_solved).
         """
         derived = self.evaluate(values, functions, names)
         if bad := [
                 f"'{name}' is {derived[name]}" for name in sorted(names)
                 if not np.all(np.isfinite(derived[name]))]:
+            solved = [
+                name for name, value in values.items()
+                if np.any(np.isnan(value))]
             raise ParamEvaluationError(
                 f"the derived values that an expression reads must be "
-                f"finite: {', '.join(bad)}")
+                f"finite: {', '.join(bad)}" + (
+                    f" ({solved} have solved elements, known only after "
+                    f"the objective solves them: make them free)"
+                    if solved else ''))
         return derived
 
     def _needed(self, names: Collection[str] | None) -> set[str]:

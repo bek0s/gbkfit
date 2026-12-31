@@ -9,13 +9,16 @@ import astropy.units as u
 import numpy as np
 import pytest
 
+from gbkfit.dataset import Data, DatasetPixelBrightness
 from gbkfit.driver import DriverHost
+from gbkfit.fitting import fitter_parser
 from gbkfit.grid import make_grid
 from gbkfit.model import (
     ContinuumParticles, ContinuumTracer, DepthAxis, Galaxy, LineCatalogue,
     galaxy_parser, lines_from)
+from gbkfit.objective import Likelihoods, Objective
 from gbkfit.observation import ObservationGroup, ObservationPixelBrightness
-from gbkfit.params import param_space_parser
+from gbkfit.params import EvaluationError, param_space_parser
 
 
 # An image of 48 arcsec: all the light of the components
@@ -162,6 +165,51 @@ def test_magnitudes_are_those_of_the_image(unit, band):
         10 ** (-0.4 * bound[f'abmag_{name}']())
         for name in ('bulge', 'disk', 'nucleus')]
     assert -2.5 * np.log10(sum(parts)) == pytest.approx(bound['abmag']())
+
+
+def fit_of_a_bulge(ie, **options):
+    """
+    The best fit of a mock image of a bulge, its brightness ie set by
+    the given property, with its magnitude as a derived value.
+    """
+    galaxy = galaxy_parser.load(dict(
+        components=[BULGE | dict(unit='Jy/sr')], redshift=0))
+
+    def group_of(image):
+        dataset = DatasetPixelBrightness(
+            Data(image, error=np.full((24, 24), 0.01), unit='Jy/sr'), step=0.5)
+        return ObservationGroup(
+            [galaxy], [ObservationPixelBrightness.from_data(dataset)]), dataset
+    group, _ = group_of(np.zeros((24, 24)))
+    truth = group.plan().model_h(BULGE_VALUES)[0]['brightness'].data
+    noise = np.random.default_rng(1).normal(0, 0.01, truth.shape)
+    group, dataset = group_of(truth + noise)
+    space = param_space_parser.load(
+        dict(properties=BULGE_VALUES | dict(
+            ie=ie, re=dict(value=1.3, min=0.5, max=5)),
+            derived=dict(mag='abmag()', q2='q ** 2')) | options,
+        pdescs=group.pdescs(), function_names=group.function_names())
+    objective = Objective(
+        group.plan(), Likelihoods(group, [dataset]), space.solves())
+    result = fitter_parser.load(dict(type='scipy.least_squares')).fit(
+        objective, space)
+    return result.best(), galaxy.plan_functions().bind(BULGE_VALUES)
+
+
+def test_the_magnitude_of_a_solved_brightness():
+    # Its value is that of the solved brightness, which the errors do
+    # not know: it has none, and no prior can read it
+    solve = dict(solve=dict(type='gauss', mean=0, std=100))
+    best, bound = fit_of_a_bulge(solve)
+    assert best.derived['mag'] == pytest.approx(bound['abmag'](), abs=1e-2)
+    errors = best.covariance.derived_std
+    assert np.isnan(errors['mag'])
+    assert errors['q2'] == 0
+    free, _ = fit_of_a_bulge(dict(value=1, min=0, max=10))
+    assert 0 < free.covariance.derived_std['mag'] < 0.1
+    with pytest.raises(EvaluationError, match="make them free"):
+        fit_of_a_bulge(solve, priors=[
+            dict(type='gauss', expr='mag', mean=20, std=1)])
 
 
 def names(components, **options):

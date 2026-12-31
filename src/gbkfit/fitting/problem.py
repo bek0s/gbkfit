@@ -742,7 +742,7 @@ class FitProblem:
         """
         if not self._joint:
             return np.empty(0)
-        values = self.evaluate(x)
+        values = self._params.without_solved(self.evaluate(x))
         return np.concatenate([residuals(values) for residuals in self._joint])
 
     def _given_priors(

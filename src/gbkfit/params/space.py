@@ -671,6 +671,24 @@ class ParamSpace(Serializable):
             free[name] = value
         return free
 
+    def without_solved(self, values: ParamValues) -> ParamValues:
+        """
+        Return values of the parameters with NaN for the solved
+        elements, whose values are known only after the objective solves
+        them: what reads them before (e.g. a function of the models in a
+        derived value) is then NaN too.
+        """
+        known = dict(values)
+        for (name, index), kind in self._settings.kinds.items():
+            if kind is not ParamKind.SOLVED:
+                continue
+            if index is None:
+                known[name] = np.nan
+            else:
+                known[name] = known[name].copy()
+                known[name][index] = np.nan
+        return known
+
     def derived_values(
             self,
             values: ParamValues,
