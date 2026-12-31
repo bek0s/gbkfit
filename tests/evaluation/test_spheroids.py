@@ -23,14 +23,14 @@ from gbkfit.constants import G
 from gbkfit.grid import Coords, SpectralAxis, make_grid
 from gbkfit.io import write_data
 from gbkfit.math.curves import (
-    BrokenExponential, CoreSersic, Sersic, sersic_b)
+    BrokenExponential, CoreSersic, Ferrers, Sersic, sersic_b)
 from gbkfit.model import (
     Additive, ContinuumSpheroid, ContinuumTracer, DepthAxis, MassSpheroid,
     ProfileNodewise, ProfileSersic, ShapeFlattened, View, component_parser,
     galaxy_parser)
 from gbkfit.model._component_plans import native_grid
 from gbkfit.model.components.plan import SceneTarget
-from gbkfit.model.mass.spherical import NodewiseSigma, curve_tables
+from gbkfit.model.mass.spherical import NodewiseSigma, curve_sphere
 from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
 from gbkfit.params import ModelEvaluationError
 
@@ -187,7 +187,8 @@ CURVES = dict(
         BrokenExponential(4, 1.5, 5, 0.8)),
     core_sersic=(
         dict(ib=2, re=3, n=1, rb=2, g=0.1, b=3), 'ib',
-        CoreSersic(3, 1, 2, 0.1, 3)))
+        CoreSersic(3, 1, 2, 0.1, 3)),
+    ferrers=(dict(i0=2, rout=12, b=2.5), 'i0', Ferrers(12, 2.5)))
 
 
 @pytest.mark.parametrize('type_', CURVES)
@@ -413,7 +414,7 @@ def test_the_cusp_of_a_sersic_sphere_keeps_its_light(
     model = data[0]['brightness'].data
     assert np.isfinite(model).all()
     flux = model.sum() * STEP ** 2
-    share = float(curve_tables(Sersic(4)).mass(12 / 2))
+    share = float(curve_sphere(Sersic(4)).mass(12 / 2))
     assert flux == pytest.approx(sersic_light(4, 1, 2) * share, rel=4e-3)
 
 

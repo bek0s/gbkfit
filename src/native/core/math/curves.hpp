@@ -116,4 +116,31 @@ private:
     }
 };
 
+// A Ferrers profile, which ends at the radius rout, as (1 - (r /
+// rout)^2)^b: a is its value at the centre
+template<typename T>
+struct Ferrers
+{
+    T rout;
+    T b;
+
+    constexpr explicit
+    Ferrers(const T* params)
+        : rout(params[0]), b(params[1]) {}
+
+    constexpr T
+    profile(T r, T a) const
+    {
+        const T x = r / rout;
+        return x >= 1 ? T{0} : a * std::pow(1 - x * x, b);
+    }
+
+    // (0 beyond its end, where it is 0)
+    constexpr T
+    log_slope(T r) const
+    {
+        return r >= rout ? T{0} : -2 * b * r / (rout * rout - r * r);
+    }
+};
+
 } // namespace gbkfit

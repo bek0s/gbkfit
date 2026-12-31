@@ -127,7 +127,7 @@ class ProfileSersic(SpheroidProfile):
     within which half of the projected mass is) and its index n: the
     surface density S_e exp(-b ((R / re)^(1/n) - 1)), with b(n) exact.
     The density, enclosed mass and potential are computed numerically
-    (see spherical.curve_tables), for n in [0.3, 12].
+    (see spherical.curve_sphere), for n in [0.3, 12].
     """
 
     @staticmethod
@@ -198,23 +198,27 @@ class _CurveDensity(SphericalDensity):
         self._mass = mass
         self._scale = scale
         self._curve = curve
-        self._tables = spherical.curve_tables(curve)
+        self._sphere = spherical.curve_sphere(curve)
 
     def density(self, r: npt.ArrayLike) -> np.ndarray:
-        return self._mass / self._scale ** 3 * self._tables.density(
+        return self._mass / self._scale ** 3 * self._sphere.density(
             np.asarray(r, dtype=float) / self._scale)
 
     def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
-        return self._mass * self._tables.mass(
+        return self._mass * self._sphere.mass(
             np.asarray(r, dtype=float) / self._scale)
 
     def potential(self, r: npt.ArrayLike) -> np.ndarray:
-        return G * self._mass / self._scale * self._tables.potential(
+        return G * self._mass / self._scale * self._sphere.potential(
             np.asarray(r, dtype=float) / self._scale)
 
     def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
         return self._mass / (self._scale ** 2 * self._curve.flux()) * np.exp(
             self._curve.log_value(np.asarray(R, dtype=float) / self._scale))
+
+    def knots(self) -> np.ndarray:
+        end = self._curve.end()
+        return super().knots() if end is None             else np.array([end * self._scale])
 
 
 class ProfileGauss(SpheroidProfile):

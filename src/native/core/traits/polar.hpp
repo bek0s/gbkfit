@@ -175,6 +175,9 @@ p_trait_shape(
     case PT_UID_GAUSS_RING:
         out = p_trait_gauss_ring(r, params);
         break;
+    case PT_UID_FERRERS:
+        out = p_trait_curve<Ferrers<T>>(r, params);
+        break;
     case PT_UID_MIXTURE_EXP:
         p_trait_mixture<Exponential<T>>(
                 out, r, theta, consts, params);
@@ -309,7 +312,7 @@ rp_trait_map(T& out, T x, T y, const T* consts, const T* params)
 constexpr bool
 rp_trait_falls_by_formula(int uid)
 {
-    return uid >= PT_UID_EXP && uid <= PT_UID_GAUSS_RING;
+    return uid >= PT_UID_EXP && uid <= PT_UID_FERRERS;
 }
 
 // Whether a density polar trait has a tail
@@ -359,6 +362,8 @@ rp_trait_log_slope(
         return p_trait_curve_log_slope<CoreSersic<T>>(rl, params);
     case PT_UID_GAUSS_RING:
         return -(rl - params[1]) / (params[2] * params[2]);
+    case PT_UID_FERRERS:
+        return p_trait_curve_log_slope<Ferrers<T>>(rl, params);
     case PT_UID_NW_UNIFORM:
     case PT_UID_NW_HARMONIC:
     case PT_UID_NW_DISTORTION:

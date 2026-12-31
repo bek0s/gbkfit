@@ -1,14 +1,14 @@
 """
 The curves of the radius (see math.curves) that the traits of disks and
-cones and the light profiles of spheroids share: their parameters but
-the amplitude, and the curve at the values of those.
+cones and the light profiles of spheroids and bars share: their
+parameters but the amplitude, and the curve at the values of those.
 """
 
 from collections.abc import Mapping
 
 import numpy.typing as npt
 
-from gbkfit.math.curves import BrokenExponential, CoreSersic
+from gbkfit.math.curves import BrokenExponential, CoreSersic, Ferrers
 from gbkfit.params import ModelEvaluationError, ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc
 
@@ -56,6 +56,19 @@ def core_sersic_pdescs() -> dict[str, ParamDesc]:
             min=0, min_exclusive=True, unit='', default=5))
 
 
+def ferrers_pdescs() -> dict[str, ParamDesc]:
+    """
+    Return the parameters of a Ferrers profile, but its amplitude at the
+    centre (see math.curves.Ferrers).
+    """
+    return dict(
+        rout=_length('End radius', "the radius where the profile ends", 5),
+        b=ParamScalarDesc(
+            title='Edge exponent',
+            desc="the power of the fall to the end radius: the smaller, the "
+                 "flatter and the sharper", min=0.5, unit='', default=2))
+
+
 def broken_exponential(
         params: Mapping[str, npt.ArrayLike], unit: float = 1.0
 ) -> BrokenExponential:
@@ -87,6 +100,26 @@ def core_sersic(
     """
     re, n, rb, b = _positive(params, 're', 'n', 'rb', 'b')
     return CoreSersic(re / unit, n, rb / unit, float(params['g']), b)
+
+
+def ferrers(
+        params: Mapping[str, npt.ArrayLike], unit: float = 1.0
+) -> Ferrers:
+    """
+    Return the Ferrers profile of the values of its parameters
+    (see ferrers_pdescs), of the radius in the given unit.
+
+    Raises
+    ------
+    ModelEvaluationError
+        If its end radius is not greater than zero, or its exponent less
+        than 1/2, of no body.
+    """
+    rout, b = _positive(params, 'rout', 'b')
+    if b < 0.5:
+        raise ModelEvaluationError(
+            f"the parameter b must be at least 0.5; it is {b:g}")
+    return Ferrers(rout / unit, b)
 
 
 def _length(title: str, desc: str, default: float) -> ParamScalarDesc:

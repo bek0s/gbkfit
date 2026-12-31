@@ -1,17 +1,20 @@
 """
 Curves of the radius that fall by a formula of several scales, as the
 light of galaxies does (see Curve): what the density of a disk and the
-face-on light of a spheroid share.
+face-on light of a spheroid or a bar share; and the sphere whose
+projection one is, where that has a formula (CurveSphere).
 
 References
 ----------
 Erwin P., Pohlen M., Beckman J. E., 2008, AJ 135, 20
+Ferrers N. M., 1877, Quart. J. Pure Appl. Math. 14, 1
 Graham A. W., Erwin P., Trujillo I., Asensio Ramos A., 2003, AJ 125,
 2951
 """
 
 import abc
 import dataclasses
+from typing import Protocol
 
 import numpy as np
 import scipy.special
@@ -21,6 +24,8 @@ __all__ = [
     'BrokenExponential',
     'CoreSersic',
     'Curve',
+    'CurveSphere',
+    'Ferrers',
     'Sersic',
     'gauss_ring_integral',
     'sersic_b'
@@ -74,10 +79,31 @@ def _softplus(x: np.ndarray) -> np.ndarray:
     return np.logaddexp(0, x)
 
 
+class CurveSphere(Protocol):
+    """
+    The sphere of unit total mass (and G = 1) whose projection is a
+    curve (see Curve): its density, its mass within, and its potential
+    at the radii r.
+    """
+
+    def density(self, r: np.ndarray) -> np.ndarray:
+        """Return its density at the radii r."""
+        ...
+
+    def mass(self, r: np.ndarray) -> np.ndarray:
+        """Return its mass within the radii r."""
+        ...
+
+    def potential(self, r: np.ndarray) -> np.ndarray:
+        """Return its potential at the radii r."""
+        ...
+
+
 class Curve(abc.ABC):
     """
     A curve of the radius r that falls outwards by a formula, relative
-    to its amplitude. Far out, it falls as exp(-c r^p) (see tail).
+    to its amplitude. Far out, it falls as exp(-c r^p) (see tail), or it
+    ends (see end).
     """
 
     @abc.abstractmethod
@@ -97,13 +123,17 @@ class Curve(abc.ABC):
 
     @abc.abstractmethod
     def tail(self) -> tuple[float, float]:
-        """Return c and p of its fall far out, exp(-c r^p)."""
+        """
+        Return c and p of its fall far out, exp(-c r^p); c = 0 of one
+        that ends.
+        """
 
     @abc.abstractmethod
     def extent(self) -> tuple[float, float]:
         """
         Return the radii that its tables span: from where it is a power
-        law (or flat) to where nothing of it is left (see _FALL).
+        law (or flat) to where nothing of it is left (see _FALL), or
+        where it ends.
         """
 
     @abc.abstractmethod
@@ -113,6 +143,17 @@ class Curve(abc.ABC):
         exp(change), for a small change: 0 if it is infinite at the
         centre.
         """
+
+    def end(self) -> float | None:
+        """Return the radius where it ends, if it does; None here."""
+        return None
+
+    def sphere(self) -> CurveSphere | None:
+        """
+        Return the sphere whose projection it is, if that has a formula;
+        None here (see mass.spherical.curve_sphere, which tabulates it).
+        """
+        return None
 
     def integral(self, start: np.ndarray, stop: np.ndarray) -> np.ndarray:
         """
@@ -271,3 +312,99 @@ class CoreSersic(Curve):
             return 0.0
         return float(self.rb * np.expm1(self.n * self.b * np.log1p(
             change / self._outer())) ** (1 / self.b))
+
+
+@dataclasses.dataclass(frozen=True)
+class Ferrers(Curve):
+    """
+    A Ferrers profile, flat at the centre, where it is 1, which ends at
+    the radius rout, as sharply as b is small (the modified Ferrer
+    profile of GALFIT, of alpha = b and beta = 0):
+
+        (1 - (r / rout)^2)^b within rout, and 0 beyond it.
+
+    For b >= 1/2, it is the projection of a sphere of a density in
+    closed form (see FerrersSphere).
+    """
+    rout: float
+    b: float
+
+    def log_value(self, r: np.ndarray) -> np.ndarray:
+        with np.errstate(divide='ignore'):
+            return self.b * np.log(np.maximum(1 - (r / self.rout) ** 2, 0))
+
+    def log_slope(self, r: np.ndarray) -> np.ndarray:
+        x2 = np.asarray(r / self.rout) ** 2
+        return np.divide(
+            -2 * self.b * x2, 1 - x2, out=np.zeros_like(x2), where=x2 < 1)
+
+    def bend(self) -> float:
+        return self.rout
+
+    def tail(self) -> tuple[float, float]:
+        return 0.0, 1.0
+
+    def extent(self) -> tuple[float, float]:
+        return 1e-5 * self.rout, self.rout
+
+    def end(self) -> float:
+        return self.rout
+
+    def sphere(self) -> FerrersSphere:
+        return FerrersSphere(self)
+
+    def core(self, change: float) -> float:
+        # (its end, of a flat one: b = 0)
+        with np.errstate(divide='ignore'):
+            return float(self.rout * np.sqrt(
+                -np.expm1(-change / np.float64(self.b))))
+
+    def integral(self, start: np.ndarray, stop: np.ndarray) -> np.ndarray:
+        power = self.b + 1
+        inner, outer = (
+            np.maximum(1 - (np.asarray(r, float) / self.rout) ** 2, 0)
+            ** power for r in (start, stop))
+        return np.pi * self.rout ** 2 / power * (inner - outer)
+
+    def flux(self) -> float:
+        return float(np.pi * self.rout ** 2 / (self.b + 1))
+
+
+@dataclasses.dataclass(frozen=True)
+class FerrersSphere:
+    """
+    The sphere whose projection is a Ferrers profile (see CurveSphere):
+    its density goes as (1 - (r / rout)^2)^(b - 1/2) (Ferrers 1877).
+    """
+    curve: Ferrers
+
+    def central_density(self) -> float:
+        """
+        Return its density at the centre over the surface density of its
+        projection there.
+        """
+        b = self.curve.b
+        return float(np.exp(
+            scipy.special.gammaln(b + 1) - scipy.special.gammaln(b + 0.5))
+            / (np.sqrt(np.pi) * self.curve.rout))
+
+    def density(self, r: np.ndarray) -> np.ndarray:
+        x2 = (np.asarray(r, dtype=float) / self.curve.rout) ** 2
+        return self.central_density() / self.curve.flux() * np.where(
+            x2 < 1, np.maximum(1 - x2, 0) ** (self.curve.b - 0.5), 0.0)
+
+    def mass(self, r: np.ndarray) -> np.ndarray:
+        x = np.clip(np.asarray(r, dtype=float) / self.curve.rout, 0, 1)
+        return scipy.special.betainc(1.5, self.curve.b + 0.5, x * x)
+
+    def potential(self, r: np.ndarray) -> np.ndarray:
+        rout, power = self.curve.rout, self.curve.b + 0.5
+        r = np.asarray(r, dtype=float)
+        central = self.central_density() / self.curve.flux()
+        # Of the mass within r, as its mean density at the centre, and
+        # of the shells beyond it
+        inner = np.divide(
+            self.mass(r), r, out=np.zeros_like(r), where=r > 0)
+        shells = 2 * np.pi * central * rout ** 2 / power * np.maximum(
+            1 - (r / rout) ** 2, 0) ** power
+        return -(inner + shells)

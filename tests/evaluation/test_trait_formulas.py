@@ -128,6 +128,8 @@ DENSITY = {
         dict(a=2, s1=30, s2=15, rb=9, w=2),
         lambda r: 2 * np.exp(
             BrokenExponential(30, 15, 9, 2).log_value(r))),
+    'ferrers': (dict(a=2, rout=20, b=1.5),
+                lambda r: 2 * np.maximum(1 - (r / 20) ** 2, 0) ** 1.5),
     # (n of a series of b(n) in the kernels as good as this test)
     'core_sersic': (
         dict(a=2, re=40, n=10, rb=8, g=0, b=3),

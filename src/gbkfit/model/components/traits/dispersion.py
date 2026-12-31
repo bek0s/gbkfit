@@ -12,7 +12,7 @@ from gbkfit.config import check_options
 from .base import DPTrait
 from .shapes import (
     BrokenExponentialShape, CoreSersicShape, ExponentialShape,
-    GaussRingShape, GaussShape, GGaussShape, LorentzShape,
+    FerrersShape, GaussRingShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
     NWUniformShape, Sech2Shape, UniformShape)
@@ -26,6 +26,7 @@ __all__ = [
     'DPTraitBrokenExponential',
     'DPTraitCoreSersic',
     'DPTraitExponential',
+    'DPTraitFerrers',
     'DPTraitGGauss',
     'DPTraitGauss',
     'DPTraitGaussRing',
@@ -303,6 +304,35 @@ class DPTraitCoreSersic(CoreSersicShape, DPTrait):
             name: str | None = None
     ):
         check_options(DPTraitCoreSersic.__init__, locals())
+        super().__init__(DispersionDirection(direction), name=name)
+
+
+class DPTraitFerrers(FerrersShape, DPTrait):
+    """
+    A velocity dispersion of a Ferrers profile, flat at the centre,
+    which ends at the radius rout: a (1 - (r / rout)^2)^b. Its
+    parameters: a, the dispersion (km/s) at the centre, rout, and b.
+
+    Parameters
+    ----------
+    direction : str, optional
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+
+    Raises
+    ------
+    ValueError
+        If an option is not valid.
+    """
+
+    def __init__(
+            self,
+            direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
+            name: str | None = None
+    ):
+        check_options(DPTraitFerrers.__init__, locals())
         super().__init__(DispersionDirection(direction), name=name)
 
 

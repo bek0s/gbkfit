@@ -1,12 +1,13 @@
 """
 The light profiles of spheroids and bars (see LightProfile and
 light_profile_parser): a curve of the radius (a Sersic profile, one with
-a core, or an exponential with a break), a sum of Gaussians (MGE), or a
-profile given at the nodes of its component, which lays it out in its
-shape (see ProfiledComponent).
+a core, an exponential with a break, or a Ferrers profile, which ends),
+a sum of Gaussians (MGE), or a profile given at the nodes of its
+component, which lays it out in its shape (see ProfiledComponent).
 """
 
 import abc
+import dataclasses
 import functools
 from typing import Any
 
@@ -16,25 +17,27 @@ import scipy.special
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, check_options)
-from gbkfit.math.curves import Curve, Sersic, sersic_b
+from gbkfit.math.curves import Curve, Ferrers, Sersic, sersic_b
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
     ParamVectorDesc)
 from ..mass.placement import projected_ratio
-from ..mass.spherical import NodewiseSigma, curve_tables, deprojected
+from ..mass.spherical import NodewiseSigma, curve_sphere, deprojected
 from ..mass.profiles import (
     ProfileCurve, ProfileGauss, ProfileNodewise, SpheroidProfile)
 from ..mass.shapes import ShapeFlattened, SpheroidShape
 from .curves import (
     broken_exponential, broken_exponential_pdescs, core_sersic,
-    core_sersic_pdescs)
+    core_sersic_pdescs, ferrers, ferrers_pdescs)
 from .peaks import PEAK_CHANGE
-from ._profile_light import NodewiseLight, SpheroidLight, TermsLight
+from ._profile_light import (
+    EndingLight, NodewiseLight, SpheroidLight, TermsLight)
 
 
 __all__ = [
     'LightBrokenExponential',
     'LightCoreSersic',
+    'LightFerrers',
     'LightMGE',
     'LightNodewise',
     'LightProfile',
@@ -54,7 +57,10 @@ class LightProfile(TypedSerializable, abc.ABC):
     (see function) and T its table (see table), or 0 without one. Seen
     on the sky, a term projects to a term of the axis ratio q'
     (see projected_terms) of the function exp(-c u^p), a Sersic profile,
-    or of that and a table of its own (see tabulates_projection).
+    or of that and a table of its own (see tabulates_projection). The
+    terms of a profile that ends (see ends), and those of its
+    projection, are of f(u) = (1 - u^2)^e within u = 1 instead, and 0
+    beyond it, each of an exponent e of its own (see edge).
 
     A profile given at the nodes of its spheroid (see takes_nodes, e.g.
     LightNodewise) has one term instead, of the scale 1, whose function
@@ -217,6 +223,26 @@ class LightProfile(TypedSerializable, abc.ABC):
         raise NotImplementedError(
             f"the light profile '{self.type()}' has no table")
 
+    def ends(self) -> bool:
+        """
+        Check whether its terms end, at their scale: whether their
+        function is (1 - u^2)^e (see edge); not by default.
+        """
+        return False
+
+    def edge(self, params: ParamValues, projected: bool) -> float:
+        """
+        Return the exponent e of the function of its terms, or of those
+        of its projection (projected), at the values of its parameters.
+
+        Raises
+        ------
+        NotImplementedError
+            If its terms do not end (see ends).
+        """
+        raise NotImplementedError(
+            f"the light profile '{self.type()}' does not end")
+
     def takes_nodes(self) -> bool:
         """
         Check whether it is given at the nodes of its spheroid
@@ -377,7 +403,7 @@ class LightCurve(LightProfile, abc.ABC):
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
         curve, scale = self._curve(params)
         with np.errstate(divide='ignore', invalid='ignore'):
-            return float(1 - curve_tables(curve).mass(
+            return float(1 - curve_sphere(curve).mass(
                 rmax / np.float64(max(1.0, q) * scale)))
 
     def mass_terms(
@@ -541,6 +567,71 @@ class LightCoreSersic(LightCurve):
     def _curve(self, params: ParamValues) -> tuple[Curve, float]:
         rb = float(params['rb'])
         return core_sersic(params, unit=rb), rb
+
+
+class LightFerrers(LightCurve):
+    """
+    A Ferrers profile, deprojected and laid out in a shape: seen
+    face-on, its surface brightness is i0 at the centre, flat there, and
+    ends at the radius rout (arcsec): i0 (1 - (R / rout)^2)^b, of the
+    exponent b >= 1/2, the smaller the sharper its edge (see
+    math.curves.Ferrers). The profile of bars: 2 is usual. Its density,
+    which goes as (1 - (m / rout)^2)^(b - 1/2) and ends there too, and
+    its projection are exact, without tables.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'ferrers'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Ferrers'
+
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
+        return dict(i0=ParamScalarDesc(
+            title=f'Central {quantity}',
+            desc=f"the {quantity} at the centre, face-on", default=1)
+        ) | ferrers_pdescs()
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('i0',)
+
+    def ntable(self) -> int:
+        return 0
+
+    def tabulates_projection(self) -> bool:
+        return False
+
+    def ends(self) -> bool:
+        return True
+
+    def edge(self, params: ParamValues, projected: bool) -> float:
+        return float(params['b']) - (0.0 if projected else 0.5)
+
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        terms = super().terms(params, q)
+        terms[:, 0] *= self._curve(params)[0].sphere().central_density()
+        return terms
+
+    def core(
+            self, params: ParamValues, q: float, incl: float | None
+    ) -> float:
+        # Its density is flat at the centre too, of another exponent
+        projected = incl is not None
+        ratio = projected_ratio(q, incl) if projected else q
+        curve, scale = self._curve(params)
+        curve = dataclasses.replace(curve, b=self.edge(params, projected))
+        return float(scale * curve.core(PEAK_CHANGE) * min(ratio, 1))
+
+    def light(self, params: ParamValues, q: float) -> SpheroidLight:
+        return EndingLight(self.terms(params, q), self.edge(params, False))
+
+    def _curve(self, params: ParamValues) -> tuple[Ferrers, float]:
+        rout = float(params['rout'])
+        return ferrers(params, unit=rout), rout
 
 
 class LightMGE(LightProfile):
@@ -914,5 +1005,6 @@ light_profile_parser = TypedParser(LightProfile, [
     LightSersic,
     LightCoreSersic,
     LightBrokenExponential,
+    LightFerrers,
     LightMGE,
     LightNodewise], family='light_profile', family_title='Light profile')

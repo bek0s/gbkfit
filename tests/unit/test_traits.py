@@ -231,6 +231,8 @@ def with_tail(profile):
      lambda r: 2 * np.exp(-(r - 2.5) ** 2 / 1.28)),
     (traits.RPTraitBrokenExponential(), dict(a=2.0, s1=3, s2=1, rb=2.2, w=0.3),
      lambda r: 2 * np.exp(BrokenExponential(3, 1, 2.2, 0.3).log_value(r))),
+    (traits.RPTraitFerrers(), dict(a=2.0, rout=8, b=1.5),
+     lambda r: 2 * np.maximum(1 - (r / 8) ** 2, 0) ** 1.5),
     (traits.RPTraitCoreSersic(), dict(a=2.0, re=3, n=2, rb=1.5, g=0, b=4),
      lambda r: 2 * np.exp(CoreSersic(3, 2, 1.5, 0, 4).log_value(r)))])
 def test_the_rings_of_clouds_have_the_flux_of_the_profile_over_them(
@@ -321,6 +323,7 @@ DIVISORS = [
     (traits.RPTraitGaussRing(), ('s',)),
     (traits.RPTraitBrokenExponential(), ('s1', 's2', 'rb', 'w')),
     (traits.RPTraitCoreSersic(), ('re', 'rb', 'b')),
+    (traits.RPTraitFerrers(), ('rout',)),
     (traits.RPTraitMixtureGGauss(2), ('b',)),
     (traits.RHTraitExponential(1), ('s',)),
     (traits.RHTraitGauss(1), ('s',)),

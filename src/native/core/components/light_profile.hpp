@@ -41,6 +41,11 @@ struct LightProfileArgs
     const T* table = nullptr;
     const T* table_range = nullptr;
 
+    // Or the exponent e of terms that end (optional, one value; with it,
+    // the function is not used): f(u) = (1 - u^2)^e within u = 1, and 0
+    // beyond it
+    const T* edge = nullptr;
+
     // Or its pieces (optional; with them, its one term is of the scale 1,
     // and its function is not used): the face-on surface density S(R) of
     // a sphere in npieces pieces, piece k from the radius pieces[6k] to
@@ -80,10 +85,13 @@ gmodel_profile_table(T lnu, const LightProfileArgs<T>& a)
 }
 
 // The function f of the terms of a light profile at u (see
-// LightProfileArgs::function), with its table or without one (T = 0)
+// LightProfileArgs::function and LightProfileArgs::edge), with its table or
+// without one (T = 0)
 template<typename T> constexpr T
 gmodel_profile_function(T u, bool table, const LightProfileArgs<T>& a)
 {
+    if (a.edge)
+        return u >= 1 ? T{0} : std::pow(1 - u * u, a.edge[0]);
     const T c = a.function[0];
     const T p = a.function[1];
     // (a Gaussian without logarithms; else ln u once, for T and u^p)

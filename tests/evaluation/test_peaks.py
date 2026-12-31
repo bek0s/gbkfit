@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 import scipy.special
 
-from gbkfit.math.curves import BrokenExponential, CoreSersic, sersic_b
+from gbkfit.math.curves import (
+    BrokenExponential, CoreSersic, Ferrers, sersic_b)
 
 
 SIZE = 24
@@ -77,17 +78,17 @@ def image(driver, evaluate_cases, components, properties, **options):
     return np.asarray(data['brightness'].data, float)
 
 
-def assert_same_pixels(actual, desired):
+def assert_same_pixels(actual, desired, tolerance=5e-3):
     """
-    Check the light of an image: to 0.5% in its brightest pixel and in
-    all. A pixel far from a peak has the light at its centre, so that it
-    differs by the curvature of a steep profile over the pixel.
+    Check the light of an image: to the tolerance in its brightest pixel
+    and in all. A pixel far from a peak has the light at its centre, so
+    that it differs by the curvature of a steep profile over the pixel.
     """
     peak = np.unravel_index(desired.argmax(), desired.shape)
-    assert actual[peak] == pytest.approx(desired[peak], rel=5e-3)
+    assert actual[peak] == pytest.approx(desired[peak], rel=tolerance)
     np.testing.assert_allclose(
-        actual, desired, rtol=0.03, atol=5e-3 * desired.max())
-    assert actual.sum() == pytest.approx(desired.sum(), rel=5e-3)
+        actual, desired, rtol=0.03, atol=tolerance * desired.max())
+    assert actual.sum() == pytest.approx(desired.sum(), rel=tolerance)
 
 
 @pytest.mark.parametrize('evaluation', ['plane', 'depth'])
@@ -119,28 +120,32 @@ def test_the_centre_of_a_small_disk_is_the_mean_of_its_pixels(
             actual, exact(lambda m: np.exp(-m / scale) / q, x, y, q, 30))
 
 
-@pytest.mark.parametrize('type_, params, curve', [
+@pytest.mark.parametrize('type_, params, curve, tolerance', [
     ('broken_exponential', dict(s1=1, s2=3, rb=2, w=0.5),
-     BrokenExponential(1, 3, 2, 0.5)),
+     BrokenExponential(1, 3, 2, 0.5), 5e-3),
     ('core_sersic', dict(re=4, n=4, rb=0.3, g=0.5, b=5),
-     CoreSersic(4, 4, 0.3, 0.5, 5))])
+     CoreSersic(4, 4, 0.3, 0.5, 5), 5e-3),
+    # One that ends within a pixel
+    ('ferrers', dict(rout=0.9, b=2), Ferrers(0.9, 2), 0.025)])
 def test_the_centre_of_a_curve_is_the_mean_of_its_pixels(
-        driver, evaluate_cases, type_, params, curve):
+        driver, evaluate_cases, type_, params, curve, tolerance):
     # In a disk and in a sphere alike
     q = np.cos(np.radians(60))
     disk = THIN | dict(rptraits=dict(type=type_))
     bulge = BULGE | dict(profile=dict(type=type_), shape=dict(type='sphere'))
-    amplitude = dict(broken_exponential='i0', core_sersic='ib')[type_]
+    amplitude = dict(
+        broken_exponential='i0', core_sersic='ib', ferrers='i0')[type_]
     for x, y in PLACES:
         actual = image(driver, evaluate_cases, [disk], dict(
             xpos=x, ypos=y, posa=30, incl=60, rpt_a=1)
             | {f'rpt_{name}': value for name, value in params.items()})
         assert_same_pixels(actual, exact(
-            lambda m: np.exp(curve.log_value(m)) / q, x, y, q, 30))
+            lambda m: np.exp(curve.log_value(m)) / q, x, y, q, 30),
+            tolerance)
         actual = image(driver, evaluate_cases, [bulge], params | {
             'xpos': x, 'ypos': y, amplitude: 1})
         assert_same_pixels(actual, exact(
-            lambda m: np.exp(curve.log_value(m)), x, y))
+            lambda m: np.exp(curve.log_value(m)), x, y), tolerance)
 
 
 @pytest.mark.parametrize('disk', [THIN, THICK], ids=['thin', 'thick'])

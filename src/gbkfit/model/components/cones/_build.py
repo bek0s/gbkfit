@@ -30,8 +30,8 @@ CONE_TRAITS = TraitTable('cone', dict(
         traits.RPTraitGauss, traits.RPTraitGGauss, traits.RPTraitLorentz,
         traits.RPTraitMoffat, traits.RPTraitSech2,
         traits.RPTraitBrokenExponential, traits.RPTraitCoreSersic,
-        traits.RPTraitGaussRing, traits.RPTraitNWUniform,
-        traits.RPTraitNWHarmonic),
+        traits.RPTraitFerrers, traits.RPTraitGaussRing,
+        traits.RPTraitNWUniform, traits.RPTraitNWHarmonic),
     rht=tuple(
         cls for cls in traits.rht_parser.registered_classes().values()
         if cls is not traits.RHTraitEquilibrium),

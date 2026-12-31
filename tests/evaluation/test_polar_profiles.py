@@ -6,7 +6,7 @@ face-on thin disk has them at the radii of its pixels.
 import numpy as np
 import pytest
 
-from gbkfit.math.curves import BrokenExponential, CoreSersic
+from gbkfit.math.curves import BrokenExponential, CoreSersic, Ferrers
 
 
 # The profiles at the radius r, of the parameters VALUES
@@ -22,11 +22,12 @@ PROFILES = dict(
     broken_exponential=lambda r: 2 * np.exp(
         BrokenExponential(6, 2, 4, 0.5).log_value(r)),
     core_sersic=lambda r: 2 * np.exp(
-        CoreSersic(9, 4, 4, 0, 1.5).log_value(r)))
+        CoreSersic(9, 4, 4, 0, 1.5).log_value(r)),
+    ferrers=lambda r: 2 * np.exp(Ferrers(7, 1.5).log_value(r)))
 
 VALUES = dict(
     a=2.0, r=5.0, s=3.0, b=1.5, s1=6.0, s2=2.0, rb=4.0, w=0.5, re=9.0,
-    n=4.0, g=0.0)
+    n=4.0, g=0.0, rout=7.0)
 
 
 def face_on_disk(driver, evaluate_cases, key, trait):
@@ -68,7 +69,8 @@ def test_polar_profiles(driver, evaluate_cases, key, trait):
     # Inside the last node, away from its edge
     inside = radius < 8.5
     np.testing.assert_allclose(
-        data[inside], PROFILES[trait](radius[inside]), rtol=1e-5)
+        data[inside], PROFILES[trait](radius[inside]), rtol=1e-5,
+        atol=1e-7)
 
 
 def map_component(ptraits):

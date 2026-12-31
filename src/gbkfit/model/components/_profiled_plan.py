@@ -226,6 +226,8 @@ class ProfiledPlan(BufferedPlan):
             table, table_range = profile.table(params, projected)
             buffer.host('table')[:] = table
             buffer.host('table_range')[:] = table_range
+        if profile.ends():
+            buffer.host('edge')[:] = profile.edge(params, projected)
         if profile.npieces():
             buffer.host('pieces')[:] = profile.pieces(params)
         self._write_lines(lines)
@@ -244,6 +246,8 @@ def _profile_sizes(profile: LightProfile) -> dict[str, int]:
     sizes = dict(terms=3 * profile.nterms(), function=2)
     if ntable := profile.ntable():
         sizes |= dict(table=ntable, table_range=3)
+    if profile.ends():
+        sizes |= dict(edge=1)
     if npieces := profile.npieces():
         sizes |= dict(pieces=6 * npieces)
     return sizes

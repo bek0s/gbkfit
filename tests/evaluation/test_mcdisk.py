@@ -500,7 +500,8 @@ def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
 @pytest.mark.parametrize('type_, params', [
     ('gauss_ring', dict(r=9, s=1.5)),
     ('broken_exponential', dict(s1=8, s2=2, rb=9, w=0.5)),
-    ('core_sersic', dict(re=8, n=3, rb=3, g=0.5, b=4))])
+    ('core_sersic', dict(re=8, n=3, rb=3, g=0.5, b=4)),
+    ('ferrers', dict(rout=11, b=2))])
 def test_mcdisk_curve_brightness_matches_smdisk(driver, type_, params):
     # The clouds of each ring are drawn along the curve, of most of the
     # light

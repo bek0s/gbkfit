@@ -21,7 +21,7 @@ VALUES = dict(
     a=1.0, s=3.0, b=2.0, r=4.0, t=40.0, q=0.6, p=30.0, g=0.5,
     rt=2.0, vt=150.0, vr=20.0, vv=10.0, va=12.0, vo=25.0, vl=15.0, v=40.0,
     z0=0.5, rmin=1.0, rmax=8.0, n=1.5, s1=6.0, s2=2.0, rb=4.0, w=0.5,
-    re=5.0)
+    re=5.0, rout=9.0)
 
 # Each kind of trait of a disk, named after the prefix of its
 # parameters: its option and its parser

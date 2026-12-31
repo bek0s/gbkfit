@@ -17,7 +17,7 @@ import scipy.integrate
 import scipy.interpolate
 
 from gbkfit.constants import G
-from gbkfit.math.curves import Curve
+from gbkfit.math.curves import Curve, CurveSphere
 from gbkfit.math.interpolation import INTERPOLATORS
 from gbkfit.params import ModelEvaluationError
 from . import _quadrature
@@ -27,7 +27,7 @@ __all__ = [
     'NodewiseSigma',
     'ProfileTables',
     'abel_projection',
-    'curve_tables',
+    'curve_sphere',
     'deprojected',
     'projected_mass',
     'spherical_cell_masses',
@@ -368,11 +368,14 @@ def deprojected(curve: Curve, r: np.ndarray, nnodes: int) -> np.ndarray:
 
 
 @functools.lru_cache(maxsize=64)
-def curve_tables(curve: Curve) -> ProfileTables:
+def curve_sphere(curve: Curve) -> CurveSphere:
     """
-    Return the tables of the spherical deprojection of a curve, of unit
-    total mass.
+    Return the sphere of unit total mass whose projection is a curve,
+    its spherical deprojection: in closed form if it has one
+    (see Curve.sphere), or of tables (see ProfileTables).
     """
+    if (sphere := curve.sphere()) is not None:
+        return sphere
     r = np.geomspace(*curve.extent(), _CURVE_NRADII)
     density = deprojected(curve, r, _CURVE_NNODES) / curve.flux()
     # Keep the radii where the density has not underflowed

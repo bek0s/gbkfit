@@ -28,7 +28,7 @@ from gbkfit.params import ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from ..curves import (
     broken_exponential, broken_exponential_pdescs, core_sersic,
-    core_sersic_pdescs)
+    core_sersic_pdescs, ferrers, ferrers_pdescs)
 from ..peaks import PEAK_CHANGE
 from .base import (
     Amplitude, Cores, params_nw_distortion, splits_nw_distortion)
@@ -44,6 +44,7 @@ __all__ = [
     'PT_UID_BROKEN_EXP',
     'PT_UID_CORE_SERSIC',
     'PT_UID_EXP',
+    'PT_UID_FERRERS',
     'PT_UID_GAUSS',
     'PT_UID_GAUSS_RING',
     'PT_UID_GGAUSS',
@@ -62,6 +63,7 @@ __all__ = [
     'CoreSersicShape',
     'ExponentialFactor',
     'ExponentialShape',
+    'FerrersShape',
     'GGaussShape',
     'GaussFactor',
     'GaussRingShape',
@@ -96,6 +98,7 @@ PT_UID_SECH2 = 7
 PT_UID_BROKEN_EXP = 8
 PT_UID_CORE_SERSIC = 9
 PT_UID_GAUSS_RING = 10
+PT_UID_FERRERS = 11
 PT_UID_MIXTURE_EXP = 51
 PT_UID_MIXTURE_GAUSS = 52
 PT_UID_MIXTURE_GGAUSS = 53
@@ -389,6 +392,31 @@ class CoreSersicShape(CurveShape):
 
     def curve(self, params: dict[str, np.ndarray]) -> Curve:
         return core_sersic(params)
+
+
+class FerrersShape(CurveShape):
+    """
+    A Ferrers profile: a at the centre, flat there, which ends at the
+    radius rout: a (1 - (r / rout)^2)^b (see math.curves.Ferrers).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'ferrers'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Ferrers'
+
+    @staticmethod
+    def uid() -> int:
+        return PT_UID_FERRERS
+
+    def params_sm(self) -> dict[str, ParamDesc]:
+        return dict(a=self.AMPLITUDE.central()) | ferrers_pdescs()
+
+    def curve(self, params: dict[str, np.ndarray]) -> Curve:
+        return ferrers(params)
 
 
 class GaussRingShape(_Shape):

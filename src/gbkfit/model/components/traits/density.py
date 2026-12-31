@@ -20,7 +20,7 @@ from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice)
 from .shapes import (
     BrokenExponentialShape, CoreSersicShape, CurveShape, ExponentialShape,
-    GaussRingShape, GaussShape, GGaussShape, LorentzShape,
+    FerrersShape, GaussRingShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
     NWUniformShape, Sech2Shape, UniformShape)
@@ -30,6 +30,7 @@ __all__ = [
     'RPTraitBrokenExponential',
     'RPTraitCoreSersic',
     'RPTraitExponential',
+    'RPTraitFerrers',
     'RPTraitGGauss',
     'RPTraitGauss',
     'RPTraitGaussRing',
@@ -597,6 +598,20 @@ class RPTraitCoreSersic(CoreSersicShape, _RPTraitCurve):
     effective radius re and the index n outside the break radius rb, and
     r^-g within it (flat for g = 0). Its parameters: a, the density at
     rb, re, n, rb, g, and b, how sharply one changes to the other.
+
+    Parameters
+    ----------
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+    """
+
+
+class RPTraitFerrers(FerrersShape, _RPTraitCurve):
+    """
+    A Ferrers surface density (e.g. of a lens, or a bar seen as a round
+    one): flat at the centre, which ends at the radius rout,
+    a (1 - (r / rout)^2)^b. Its parameters: a, the density at the
+    centre, rout, and b, the smaller the sharper its edge.
 
     Parameters
     ----------

@@ -1,8 +1,8 @@
 """
 The light of a spheroid as the motion of its stars takes it
 (SpheroidLight): its density and the derivatives of that along R and z,
-of the terms of its profile (TermsLight) or of its profile given at
-nodes (NodewiseLight).
+of the terms of its profile (TermsLight, or EndingLight of those that
+end) or of its profile given at nodes (NodewiseLight).
 """
 
 import abc
@@ -119,6 +119,50 @@ def _table(
         values[i] + (p - i) * step * slopes[i])
     t = np.where(p > last, -np.inf, t)
     return t, np.where(inner, slope, slopes[i])
+
+
+class EndingLight(SpheroidLight):
+    """
+    The light of a profile whose terms end (see LightProfile.ends): the
+    sum over its terms of a (1 - (m / s)^2)^e within m = s, m^2 = R^2 +
+    z^2 / q^2, and 0 beyond it.
+
+    Parameters
+    ----------
+    terms : np.ndarray
+        The amplitude, the scale and the axis ratio of each term, of
+        shape (nterms, 3).
+    exponent : float
+        The exponent e.
+    """
+
+    def __init__(self, terms: np.ndarray, exponent: float):
+        self._terms = terms
+        self._exponent = exponent
+
+    def extent(self) -> float:
+        # At the end of its terms on their midplanes, or q times it on
+        # the axis
+        return float(np.max(
+            self._terms[:, 1] * np.maximum(self._terms[:, 2], 1)))
+
+    def __call__(
+            self, R: np.ndarray, z: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        e = self._exponent
+        density = np.zeros(np.broadcast(R, z).shape)
+        d_R = np.zeros_like(density)
+        d_z = np.zeros_like(density)
+        for amplitude, scale, q in self._terms:
+            left = 1 - (R ** 2 + z ** 2 / q ** 2) / scale ** 2
+            within = left > 0
+            left = np.where(within, left, 1.0)
+            density += amplitude * np.where(within, left ** e, 0.0)
+            slope = amplitude * np.where(
+                within, -2 * e * left ** (e - 1) / scale ** 2, 0.0)
+            d_R += slope * R
+            d_z += slope * z / q ** 2
+        return density, d_R, d_z
 
 
 class NodewiseLight(SpheroidLight):

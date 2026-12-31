@@ -21,6 +21,7 @@ struct LightProfileArrays
     Values table;
     Values table_range;
     bool projected_table;
+    Values edge;
     Values pieces;
 
     LightProfileArgs<T>
@@ -46,6 +47,11 @@ struct LightProfileArrays
         require(!projected_table || table.is_valid(),
                 "projected_table needs a table");
         a.projected_table = projected_table;
+        require(!edge.is_valid()
+                || (edge.shape(0) == 1 && a.ntable == 0
+                    && !pieces.is_valid()),
+                "edge has one value, of terms without a table or pieces");
+        a.edge = data(edge);
         require(!pieces.is_valid()
                 || (pieces.shape(0) >= 6 && pieces.shape(0) % 6 == 0
                     && a.nterms == 1 && a.ntable == 0),
@@ -61,7 +67,7 @@ struct LightProfileArrays
     {
         nb::class_<LightProfileArrays>(m, ("LightProfile" + suffix).c_str())
                 .def(nb::init<T, Values, Values, Values, Values, bool,
-                              Values>(),
+                              Values, Values>(),
                         nb::arg("rmax"),
                         nb::arg("terms").noconvert(),
                         nb::arg("function").noconvert(),
@@ -69,6 +75,7 @@ struct LightProfileArrays
                         nb::arg("table_range").noconvert().none()
                                 = nb::none(),
                         nb::arg("projected_table") = false,
+                        nb::arg("edge").noconvert().none() = nb::none(),
                         nb::arg("pieces").noconvert().none() = nb::none());
     }
 };

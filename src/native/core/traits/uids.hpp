@@ -24,6 +24,7 @@ constexpr int PT_UID_SECH2 = 7;
 constexpr int PT_UID_BROKEN_EXP = 8;
 constexpr int PT_UID_CORE_SERSIC = 9;
 constexpr int PT_UID_GAUSS_RING = 10;
+constexpr int PT_UID_FERRERS = 11;
 constexpr int PT_UID_MIXTURE_EXP = 51;
 constexpr int PT_UID_MIXTURE_GAUSS = 52;
 constexpr int PT_UID_MIXTURE_GGAUSS = 53;
