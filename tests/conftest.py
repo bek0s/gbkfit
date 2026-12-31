@@ -5,7 +5,7 @@ The tests are in folders by what they need:
 
 - unit: one piece of the library, without a model of an observation
 - integration: models of observations, objectives and fits
-- end_to_end: tasks, from files to files, and the golden cases
+- e2e: end to end: tasks, from files to files, and the golden cases
 - native: the kernels of the drivers
 
 each with the folders of the packages of the library. The modules that
