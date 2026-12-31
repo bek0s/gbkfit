@@ -142,7 +142,7 @@ def test_measurement_sets_need_a_rest_frequency():
     with pytest.raises(ValueError, match="rest"):
         DatasetVisibilities.from_ms('test.ms')
     dataset = DatasetVisibilities.from_ms('test.ms', rest=HI)
-    assert dataset.coverage().rest().unit == 'Hz'
+    assert dataset.coverage().rest() == HI
 
 
 def test_errors_can_be_estimated_from_the_scatter_of_the_data():

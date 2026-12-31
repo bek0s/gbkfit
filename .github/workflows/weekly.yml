@@ -1,0 +1,31 @@
+name: weekly
+
+# The tests that cicd.yml leaves out, for their time or for the libraries
+# they need: the slow ones (--runslow), and those of the optional
+# libraries that the wheels are not tested with (casacore, the JWST
+# datamodels, the samplers built from source, and the clusters). GitHub
+# runs a schedule on the default branch only; run it by hand for another.
+
+on:
+  schedule:
+  - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+jobs:
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # setuptools-scm needs the history for the version
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - run: sudo apt-get update && sudo apt-get install -y openmpi-bin
+    - run: >-
+        pip install --group test
+        '.[casacore,cmaes,dask,dynesty,emcee,finufft,jwst,lmfit,mpi,nautilus,ray,ultranest,zeus]'
+    - run: pytest -m "not cuda" --runslow
+      env:
+        GBKFIT_REQUIRE_DRIVERS: host
