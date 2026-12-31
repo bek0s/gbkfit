@@ -31,7 +31,8 @@ Usage:
 by default) with the current code: for new cases, or after a change that
 changes models on purpose, which its commit says. They are those of the
 host, but for the cases that keep their own for each driver
-(see Case.per_driver). 'list' prints the cases.
+(see Case.per_driver). 'list' prints the cases. draw_members.py draws
+their models, to look at.
 """
 
 import argparse
@@ -469,7 +470,10 @@ PARAMS: dict[str, dict[str, Any]] = {
     'jeans_anisotropy.formula': {'mass_stars_upsilon': 1e10, 'stars_beta': 0.3},
     'mass_component.traced_disk': {'mass_mass_upsilon': 1e10},
     'mass_component.user': {'mass_mass_v0': 250},
-    'disk_surface.gauss_ring': {'mass_disk_log_m': 10.0},
+    # A ring within the gas, which rotates beyond it
+    'disk_surface.gauss_ring': {
+        'mass_disk_log_m': 10.0, 'mass_disk_r_peak': 1.0,
+        'mass_disk_fwhm': 0.5},
     'disk_surface.nodewise': {'mass_disk_log_sigma': [9.0, 8.0, 7.0]},
     'halo_contraction.blumenthal86': {'mass_disk_log_m': 10.7, 'mass_disk_rd': 1.0},
     'halo_contraction.cautun20': {'mass_disk_log_m': 10.7, 'mass_disk_rd': 1.0},
@@ -583,12 +587,11 @@ def cases() -> dict[str, Case]:
 # --- The reference values
 # --------------------------------------------------
 
-def values(case: Case, driver: str) -> dict[str, Any]:
+def models(case: Case, driver: str) -> list[dict[str, Any]]:
     """
-    Return the values of a case on a driver: a summary of each part of
-    each item of the model of each observation
-    (see make_golden.summary), at the typical values of the parameters
-    (see default_values) but those of the case.
+    Return the model of each observation of a case on a driver, by the
+    names of its items (e.g. 'spectra'; see ModelItem), at the typical
+    values of the parameters (see default_values) but those of the case.
 
     Raises
     ------
@@ -624,13 +627,20 @@ def values(case: Case, driver: str) -> dict[str, Any]:
             properties['distance'] = _MASS_DISTANCE
         config['params'] = dict(properties=properties | case.params)
         with gbkfit.load(config) as setup:
-            models = setup.group_plan().model_h(setup.params().evaluate())
-            return dict(model=[
-                {key: {make_golden._PARTS[part]: make_golden.summary(array)
-                       for part, array in item._asdict().items()
-                       if array is not None}
-                 for key, item in model.items()}
-                for model in models])
+            return setup.group_plan().model_h(setup.params().evaluate())
+
+
+def values(case: Case, driver: str) -> dict[str, Any]:
+    """
+    Return the values of a case on a driver: a summary of each part of
+    each item of its models (see make_golden.summary).
+    """
+    return dict(model=[
+        {key: {make_golden._PARTS[part]: make_golden.summary(array)
+               for part, array in item._asdict().items()
+               if array is not None}
+         for key, item in model.items()}
+        for model in models(case, driver)])
 
 
 def tolerance(case: Case, driver: str) -> float:
