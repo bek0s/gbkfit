@@ -19,9 +19,8 @@ from modelutils import config_group_plan
 
 CONFIG_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'mcdisk_vs_smdisk'
 
-# Two different random realisations of the mcdisk differ by about 5e-3.
-# The same realisation on two drivers differs only by float rounding
-# (on one driver, not at all: its clouds add up in fixed point).
+# The same realisation of the clouds on two drivers differs only by float
+# rounding (on one driver, not at all: its clouds add up in fixed point)
 SAME_REALISATION = 1e-5
 
 
@@ -43,13 +42,28 @@ def with_options(component, options):
 NO_TAIL = dict(rpt_s=1.2)
 
 
-def clouds(nclouds, seed=0, sampling='quasi'):
+# As many clouds as the tests need: with quasi-random numbers, the image
+# of more differs as much from that of the smooth disk (by the density
+# within its pixels, which the smooth disk takes at their centres)
+NCLOUDS = 300_000
+
+
+def clouds(nclouds=NCLOUDS, **options):
+    """The option clouds of a disk of a number of clouds."""
+    return dict(clouds=dict(type='fixed_count', nclouds=nclouds) | options)
+
+
+def both_disks(driver, component, properties, **options):
     """
-    The option clouds of a disk of clouds of the given number of clouds,
-    seed and sampling.
+    The cubes of the disk of clouds and of the smooth disk of the given
+    options of the component and parameter properties; the clouds, of
+    the given options.
     """
-    return dict(clouds=dict(
-        type='fixed_count', nclouds=nclouds, seed=seed, sampling=sampling))
+    return (
+        evaluate_disk(
+            'mcdisk', driver.type(), component | clouds(**options),
+            properties),
+        evaluate_disk('smdisk', driver.type(), component, properties))
 
 
 def evaluate_disk(
@@ -93,79 +107,172 @@ def relative_difference(actual, desired):
     return np.linalg.norm(actual - desired) / np.linalg.norm(desired)
 
 
-@pytest.mark.parametrize('posa', [30, 120, 250])
-def test_mcdisk_velocity_field_matches_smdisk(driver, posa):
-    # An off-centre thick disk, with more clouds to reduce the noise
-    properties = dict(posa=posa, xpos=5, ypos=-3, vsys=50)
-    smdisk = evaluate_disk('smdisk', driver.type(), properties=properties)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), clouds(7_900_000), properties)
-    smdisk_velocity, smdisk_intensity = velocity_field(smdisk)
-    mcdisk_velocity, mcdisk_intensity = velocity_field(mcdisk)
-    # Compare where the disk is bright enough for little Monte Carlo
-    # noise
-    bright = smdisk_intensity > 0.05 * smdisk_intensity.max()
-    difference = mcdisk_velocity[bright] - smdisk_velocity[bright]
-    # The velocities span about +-18 channels; the noise is ~0.015
-    assert np.sqrt(np.mean(difference ** 2)) < 0.1
-    assert relative_difference(mcdisk_intensity, smdisk_intensity) < 0.02
+SECH2 = dict(type='sech2', zmax=8)
 
 
-@pytest.mark.parametrize('zmax', [16, 4], ids=['wide', 'truncated'])
-@pytest.mark.parametrize('height, shape', [
-    ('exponential', {}), ('gauss', {}), ('sech2', {}),
-    ('ggauss', dict(rht_b=1.5)), ('ggauss', dict(rht_b=0.6)),
-    ('moffat', dict(rht_b=2.5)), ('moffat', dict(rht_b=0.8))],
-    ids=['exponential', 'gauss', 'sech2', 'ggauss', 'ggauss_heavy_tails',
-         'moffat', 'moffat_heavy_tails'])
-def test_mcdisk_vertical_profile_matches_smdisk(driver, height, shape, zmax):
-    # An almost edge-on thick disk, with more clouds to reduce the
-    # noise. Its image does not depend on the velocity field, so it is
-    # not affected by the position angle bug. Its profile is cut at
-    # zmax: far (8 scale heights), or at 2 scale heights. The heavy
-    # tails of a ggauss of shape 0.6 and of a Moffat of shape 0.8 reach
-    # far beyond 5 scale heights.
-    component = dict(rhtraits=dict(type=height, zmax=zmax))
-    properties = dict(incl=85, rht_s=2) | shape
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), component | clouds(7_900_000), properties)
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    # The Monte Carlo noise is about 0.5%; a wrong profile gives 10-15%
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
+def beside_the_exponential(trait):
+    """The density of an exponential disk plus that of another trait."""
+    return dict(
+        rptraits=[dict(type='exponential'), trait], rhtraits=[SECH2, SECH2])
 
 
 # A vertical distortion of the midplane at every node of the configs
 DISTORTION = dict(zptraits=dict(type='nw_uniform', zmax=4))
 DISTORTED = dict(zpt_a=[2.0] * 11)
 
+# Two blobs, the second negative, inside the disk (radius 20)
+BLOBS = dict(
+    rpt_r=[6.0, 11.0], rpt_t=[30.0, 200.0], rpt_a=[1.0, -0.4],
+    rpt_s=[2.0, 3.0], rpt_q=[0.6, 0.8], rpt_p=[20.0, 70.0])
 
-def test_mcdisk_vertical_distortion_matches_smdisk(driver):
-    # A distortion lifts the midplane of both disks the same way
-    properties = DISTORTED | dict(incl=80)
-    smdisk = evaluate_disk('smdisk', driver.type(), DISTORTION, properties)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), DISTORTION | clouds(7_900_000), properties)
-    flat = evaluate_disk(
-        'smdisk', driver.type(), DISTORTION, properties | dict(
-            zpt_a=[0.0] * 11))
-    assert relative_difference(smdisk.sum(0), flat.sum(0)) > 0.1
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
+# The disks whose clouds must make the image of the smooth disk: the
+# options of the component, its parameter properties, and how far apart
+# the two may be. Wrong clouds differ by 10% and more.
+IMAGES = {
+    # The profiles of the heights, almost edge-on, cut at zmax: far (8
+    # scale heights), or at 2 of them. The heavy tails (a ggauss of
+    # shape 0.6, a Moffat of 0.8) reach far beyond 5 scale heights
+    f'{height}{shape or ''}_to_{zmax}': (
+        dict(rhtraits=dict(type=height, zmax=zmax)),
+        dict(incl=85, rht_s=2) | (dict(rht_b=shape) if shape else {}), 0.02)
+    for height, shape in (
+        ('exponential', None), ('gauss', None), ('sech2', None),
+        ('ggauss', 1.5), ('ggauss', 0.6), ('moffat', 2.5), ('moffat', 0.8))
+    for zmax in (16, 4)
+} | {
+    # A harmonic beside the exponential (a ring for order 0): its clouds
+    # carry the sign of cos(k (t - p))
+    f'harmonic{order}_of_{amplitude}': (
+        beside_the_exponential(dict(type='nw_harmonic', order=order)),
+        dict(rpt2_a=[amplitude] * 11, rht2_s=1) | (
+            dict(rpt2_p=[40] * 11) if order else {}), 0.02)
+    for order in (0, 2) for amplitude in (0.3, -0.3)
+} | {
+    # Only the azimuths within s / 2 of p, for any p. The smooth disk
+    # selects whole pixels at the edges of the range
+    f'azimuths_about_{p}': (
+        dict(sptraits=dict(type='azrange')), dict(spt_p=p, spt_s=120), 0.05)
+    for p in (0, 90, -90, 180, 270)
+} | {
+    # The clouds of each ring, drawn along a curve of most of the light
+    curve: (
+        beside_the_exponential(dict(type=curve)),
+        dict(rpt_a=0.1, rpt2_a=2, rht2_s=1) | params, 0.02)
+    for curve, params in dict(
+        gauss_ring=dict(rpt2_r=9, rpt2_s=1.5),
+        broken_exponential=dict(rpt2_s1=8, rpt2_s2=2, rpt2_rb=9, rpt2_w=0.5),
+        core_sersic=dict(
+            rpt2_re=8, rpt2_n=3, rpt2_rb=3, rpt2_g=0.5, rpt2_b=4),
+        ferrers=dict(rpt2_rout=11, rpt2_b=2)).items()
+} | dict(
+    # A negative disk, and one whose outer rings alone are negative: the
+    # clouds of a negative ring carry negative flux
+    negative=(
+        beside_the_exponential(dict(type='nw_uniform')),
+        dict(rpt_a=-1, rpt2_a=[0] * 11, rht2_s=1), 0.02),
+    negative_outside=(
+        beside_the_exponential(dict(type='nw_uniform')),
+        dict(rpt2_a=[0] * 5 + [-0.3] * 6, rht2_s=1), 0.02),
+    # A ring brighter around an azimuth, within the arc length s
+    distortion=(
+        beside_the_exponential(dict(type='nw_distortion')),
+        dict(rpt2_a=[0.5] * 11, rpt2_p=[60] * 11, rpt2_s=[3] * 11, rht2_s=1),
+        0.03),
+    # A map of cells, one of them negative, with clouds uniform in each
+    map=(
+        beside_the_exponential(dict(type='map', size=[6, 4], step=3.0)),
+        dict(rpt2_a=np.random.default_rng(5).uniform(0.2, 1, 24)
+             * np.where(np.arange(24) == 7, -1, 1), rht2_s=1), 0.02),
+    # Rings 2 arcsec wide on an exponential of scale 1.5, whose density
+    # changes by e^(4/3) across a ring: the clouds follow it, not its
+    # value at the middle of each ring
+    steep=(
+        dict(rnodes=dict(max=20, sep=4), rstep=2), dict(rpt_s=1.5, incl=30),
+        0.02),
+    # Its midplane lifted by a distortion
+    lifted=(DISTORTION, DISTORTED | dict(incl=80), 0.02))
 
 
-def test_mcdisk_height_traits_of_a_distorted_disk_match_smdisk(driver):
-    # The velocity height traits depend on the height above the
-    # (distorted) midplane, in both disks
-    component = DISTORTION | dict(
-        vhtraits=dict(type='exponential'))
-    properties = DISTORTED | dict(vht_s=1)
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), component | clouds(7_900_000), properties)
-    smdisk_velocity, smdisk_intensity = velocity_field(smdisk)
-    mcdisk_velocity, _ = velocity_field(mcdisk)
-    bright = smdisk_intensity > 0.05 * smdisk_intensity.max()
-    difference = mcdisk_velocity[bright] - smdisk_velocity[bright]
+@pytest.mark.parametrize('name', IMAGES)
+def test_the_clouds_make_the_image_of_the_smooth_disk(driver, name):
+    component, properties, tolerance = IMAGES[name]
+    mcdisk, smdisk = both_disks(driver, component, properties)
+    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < tolerance
+
+
+@pytest.mark.parametrize('mixture, shape', [
+    ('mixture_exponential', None), ('mixture_gauss', None),
+    ('mixture_ggauss', 0.8), ('mixture_ggauss', 1.5),
+    ('mixture_ggauss', 3.0), ('mixture_moffat', 2.5)])
+def test_the_clouds_make_the_image_of_blobs(driver, mixture, shape):
+    # Each cloud is drawn from a blob chosen by its flux, and carries
+    # the sign of its amplitude (the shapes of ggauss cover both ways of
+    # drawing its gamma variates: shape 2 / b above and below 1). The
+    # nearest deposit, so that the blur of the linear one (a box of one
+    # pixel more) leaves the drawing alone: the flat-topped blobs of
+    # shape 3 are 1.5% off the smooth disk with it, 3.1% with the linear
+    # one, whatever the seed and number of clouds
+    component = dict(
+        rptraits=dict(type=mixture, nblobs=2), rhtraits=SECH2)
+    properties = BLOBS | (dict(rpt_b=[shape, shape]) if shape else {})
+    mcdisk, smdisk = both_disks(
+        driver, component, properties, deposit='nearest')
+    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.03
+
+
+def test_the_clouds_make_the_arms_of_a_spiral_wave(driver):
+    # An exponential disk plus the density of a spiral density wave of 3
+    # arms in its rotation, whose clouds in each ring are those of the
+    # harmonic of its phase there. The arms alone, without the plain
+    # disk, which are 7% of its light: a wrong phase gives about 100%
+    component = beside_the_exponential(dict(type='spiral', order=3))
+    properties = dict(rpt2_p=40, rpt2_c=100, rpt2_e=0.3, rpt2_o=0, rht2_s=1)
+    mcdisk, smdisk = both_disks(driver, component, properties)
+    plain = evaluate_disk('smdisk', driver.type())
+    assert relative_difference(
+        (mcdisk - plain).sum(0), (smdisk - plain).sum(0)) < 0.15
+
+
+def test_a_distortion_lifts_the_midplane(driver):
+    # Or the case 'lifted' of the images would show nothing
+    lifted, flat = (
+        evaluate_disk(
+            'smdisk', driver.type(), DISTORTION,
+            dict(incl=80, zpt_a=[height] * 11)).sum(0)
+        for height in (2.0, 0.0))
+    assert relative_difference(lifted, flat) > 0.1
+
+
+@pytest.mark.parametrize('component, properties', [
+    # Off the centre
+    ({}, dict(posa=30, xpos=5, ypos=-3, vsys=50)),
+    ({}, dict(posa=120, xpos=5, ypos=-3, vsys=50)),
+    ({}, dict(posa=250, xpos=5, ypos=-3, vsys=50)),
+    # A height trait depends on the height above the distorted midplane
+    (DISTORTION | dict(vhtraits=dict(type='exponential')),
+     DISTORTED | dict(vht_s=1))])
+def test_the_clouds_move_as_the_smooth_disk(driver, component, properties):
+    (velocity, _), (expected, intensity) = map(
+        velocity_field, both_disks(driver, component, properties))
+    # Where the disk is bright. The velocities span about +-18 channels
+    bright = intensity > 0.05 * intensity.max()
+    difference = velocity[bright] - expected[bright]
     assert np.sqrt(np.mean(difference ** 2)) < 0.1
+
+
+@pytest.mark.parametrize('dptraits, properties', [
+    # The traits are evaluated at the clouds, as at the voxels
+    ([dict(type='uniform'), dict(type='mixture_gauss', nblobs=2)],
+     {key.replace('rpt_', 'dpt2_'): value for key, value in BLOBS.items()}
+     | dict(dpt_a=10, dpt2_a=[60.0, 30.0])),
+    # The velocity ellipsoid on the line of sight of each
+    ([dict(type='uniform', direction=direction)
+      for direction in ('rad', 'tan', 'ver')],
+     dict(dpt_a=40, dpt2_a=20, dpt3_a=10))], ids=['blobs', 'ellipsoid'])
+def test_the_clouds_have_the_dispersion_of_the_smooth_disk(
+        driver, dptraits, properties):
+    mcdisk, smdisk = both_disks(driver, dict(dptraits=dptraits), properties)
+    assert relative_difference(mcdisk, smdisk) < 0.05
 
 
 @pytest.mark.parametrize('height', ['exponential', 'gauss', 'uniform'])
@@ -177,42 +284,6 @@ def test_mcdisk_flux_does_not_depend_on_height_profile(driver, height):
     reference = evaluate_disk('mcdisk', driver.type(), sech2, NO_TAIL)
     total = evaluate_disk('mcdisk', driver.type(), other, NO_TAIL)
     assert total.sum() == pytest.approx(reference.sum(), rel=1e-5)
-
-
-def test_mcdisk_map_matches_smdisk(driver):
-    # A map of cells of both signs on top of the exponential: its
-    # clouds, drawn by cell and uniform in each, make the image of the
-    # smooth disk (to about 1.3%: the smooth disk takes the density at
-    # the centres of its 1 arcsec pixels, which blurs the edges of the
-    # cells; 0.25% with pixels of 0.5)
-    rng = np.random.default_rng(5)
-    density = dict(
-        rptraits=[
-            dict(type='exponential'),
-            dict(type='map', size=[6, 4], step=3.0)],
-        rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
-    properties = dict(
-        rpt2_a=rng.uniform(0.2, 1, 24) * np.where(np.arange(24) == 7, -1, 1),
-        rht2_s=1)
-    smdisk = evaluate_disk(
-        'smdisk', driver.type(), dict(**density), properties)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), dict(**density) | clouds(7_000_000),
-        properties)
-    assert relative_difference(mcdisk.sum(axis=0), smdisk.sum(axis=0)) < 0.02
-
-
-def test_mcdisk_clouds_follow_a_steep_density_across_their_rings(driver):
-    # Rings 2 arcsec wide on an exponential of scale 1.5, whose density
-    # changes by e^(4/3) across a ring: the clouds follow it (as the
-    # smooth disk, which evaluates it at every voxel), not its value at
-    # the middle of each ring
-    component = dict(rnodes=dict(max=20, sep=4), rstep=2)
-    properties = dict(rpt_s=1.5, incl=30)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), component | clouds(1_400_000), properties)
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
 
 
 def test_mcdisk_same_on_all_drivers(driver):
@@ -315,90 +386,17 @@ def test_mcdisk_without_clouds(driver):
     ('quasi', 3e-5), ('random', 1e-3)])
 def test_mcdisk_seed(driver, sampling, apart):
     # The seed (0 by default) selects the realisation of the clouds:
-    # quasi-random ones differ less (two of 1.6 million by about 1e-4,
-    # random ones by 3e-3)
+    # quasi-random ones differ less
     default = evaluate_disk(
-        'mcdisk', driver.type(), clouds(1_600_000, sampling=sampling),
-        NO_TAIL)
+        'mcdisk', driver.type(), clouds(sampling=sampling), NO_TAIL)
     seed0 = evaluate_disk(
-        'mcdisk', driver.type(), clouds(1_600_000, 0, sampling), NO_TAIL)
+        'mcdisk', driver.type(), clouds(seed=0, sampling=sampling), NO_TAIL)
     seed1 = evaluate_disk(
-        'mcdisk', driver.type(), clouds(1_600_000, 1, sampling), NO_TAIL)
+        'mcdisk', driver.type(), clouds(seed=1, sampling=sampling), NO_TAIL)
     np.testing.assert_array_equal(seed0, default)
     assert relative_difference(seed1, default) > apart
     # Different realisations of the same disk
     assert seed1.sum() == pytest.approx(default.sum(), rel=1e-5)
-
-
-@pytest.mark.parametrize('amplitude', [0.3, -0.3])
-@pytest.mark.parametrize('order', [0, 2])
-def test_mcdisk_harmonic_brightness_matches_smdisk(driver, order, amplitude):
-    # An exponential disk plus a harmonic of the given order (a ring for
-    # order 0). The clouds of a harmonic carry the sign of cos(k(t -
-    # p)).
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=50_000_000),
-        rptraits=[
-            dict(type='exponential'), dict(type='nw_harmonic', order=order)],
-        rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
-    properties = dict(rpt2_a=[amplitude] * 11, rht2_s=1) | (
-        dict(rpt2_p=[40] * 11) if order else {})
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
-
-
-def test_mcdisk_spiral_wave_density_matches_smdisk(driver):
-    # An exponential disk plus the density of a spiral density wave of 3
-    # arms in its rotation, whose clouds in each ring are those of the
-    # harmonic of its phase there. The arms (the disk without the plain
-    # exponential) are 7% of its light: two realisations of them differ
-    # by about 7%, and a wrong phase by about 100%.
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=4_650_000),
-        rptraits=[dict(type='exponential'), dict(type='spiral', order=3)],
-        rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
-    properties = dict(rpt2_p=40, rpt2_c=100, rpt2_e=0.3, rpt2_o=0, rht2_s=1)
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    plain = evaluate_disk('smdisk', driver.type())
-    assert relative_difference(
-        (mcdisk - plain).sum(0), (smdisk - plain).sum(0)) < 0.15
-
-
-@pytest.mark.parametrize('p', [0, 90, -90, 180, 270])
-def test_mcdisk_azimuthal_selection_matches_smdisk(driver, p):
-    # Only the azimuths within s / 2 of p are kept, for any p. A third
-    # of the disk is kept, so more clouds keep the noise down.
-    component = dict(sptraits=dict(type='azrange'))
-    properties = dict(spt_p=p, spt_s=120)
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), component | clouds(16_000_000), properties)
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    # The smooth disk selects whole pixels at the edges of the range,
-    # which differs by about 2.5%; a wrong range gives 50-100%
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.05
-
-
-@pytest.mark.parametrize('outer, nclouds', [
-    (0, 3_950_000), (-0.3, 49_000_000)], ids=['negative', 'mixed'])
-def test_mcdisk_negative_brightness_matches_smdisk(driver, outer, nclouds):
-    # A negative exponential disk, or a positive one whose outer rings
-    # are made negative by a second trait: the clouds of a negative ring
-    # carry negative flux
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=nclouds),
-        rptraits=[dict(type='exponential'), dict(type='nw_uniform')],
-        rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
-    properties = dict(
-        rpt_a=-1 if not outer else 1,
-        rpt2_a=[0] * 5 + [outer] * 6, rht2_s=1)
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
 
 
 def test_mcdisk_flux_does_not_depend_on_the_number_of_clouds(driver):
@@ -466,101 +464,6 @@ def test_mcdisk_velocity_is_the_mean_of_the_clouds(driver):
     mean = (brightness * velocity).sum(0)[bright] / \
         brightness.sum(0)[bright]
     np.testing.assert_allclose(mean, moment1, atol=0.05)
-
-
-# Two blobs, the second negative, inside the disk (radius 20)
-BLOBS = dict(
-    rpt_r=[6.0, 11.0], rpt_t=[30.0, 200.0], rpt_a=[1.0, -0.4],
-    rpt_s=[2.0, 3.0], rpt_q=[0.6, 0.8], rpt_p=[20.0, 70.0])
-
-
-@pytest.mark.parametrize('mixture, shape', [
-    ('mixture_exponential', None), ('mixture_gauss', None),
-    ('mixture_ggauss', 0.8), ('mixture_ggauss', 1.5),
-    ('mixture_ggauss', 3.0), ('mixture_moffat', 2.5)])
-def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
-    # Each cloud is drawn from a blob chosen by its flux, and carries
-    # the sign of its amplitude (the shapes of ggauss cover both ways of
-    # drawing its gamma variates: shape 2 / b above and below 1). The
-    # nearest deposit, so that the blur of the linear one (a box of one
-    # pixel more) leaves the drawing alone: the flat-topped blobs of
-    # shape 3 are 1.5% off the smooth disk with it, 3.1% with the linear
-    # one, whatever the seed and number of clouds
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=5_500_000, deposit='nearest'),
-        rptraits=dict(type=mixture, nblobs=2),
-        rhtraits=dict(type='sech2', zmax=8))
-    properties = BLOBS | (dict(rpt_b=[shape, shape]) if shape else {})
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.03
-
-
-@pytest.mark.parametrize('type_, params', [
-    ('gauss_ring', dict(r=9, s=1.5)),
-    ('broken_exponential', dict(s1=8, s2=2, rb=9, w=0.5)),
-    ('core_sersic', dict(re=8, n=3, rb=3, g=0.5, b=4)),
-    ('ferrers', dict(rout=11, b=2))])
-def test_mcdisk_curve_brightness_matches_smdisk(driver, type_, params):
-    # The clouds of each ring are drawn along the curve, of most of the
-    # light
-    component = dict(
-        rptraits=[dict(type='exponential'), dict(type=type_)],
-        rhtraits=dict(type='sech2', zmax=8))
-    properties = dict(rpt_a=0.1, rpt2_a=2) | {
-        f'rpt2_{name}': value for name, value in params.items()}
-    mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), component | clouds(7_900_000), properties)
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
-
-
-def test_mcdisk_distortion_brightness_matches_smdisk(driver):
-    # A ring brighter around an azimuth: the clouds of each ring are
-    # drawn around it, within the arc length s
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=15_000_000),
-        rptraits=[dict(type='exponential'), dict(type='nw_distortion')],
-        rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
-    properties = dict(
-        rpt2_a=[0.5] * 11, rpt2_p=[60] * 11, rpt2_s=[3] * 11, rht2_s=1)
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.03
-
-
-def test_mcdisk_dispersion_mixture_matches_smdisk(driver):
-    # Dispersion traits are evaluated at the clouds, like at the voxels
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=16_000_000),
-        dptraits=[
-        dict(type='uniform'), dict(type='mixture_gauss', nblobs=2)])
-    properties = {
-        'dpt_a': 10, **{k.replace('rpt_', 'dpt2_'): v
-                        for k, v in BLOBS.items()}}
-    properties['dpt2_a'] = [60.0, 30.0]
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk, smdisk) < 0.05
-
-
-def test_mcdisk_dispersion_directions_match_smdisk(driver):
-    # The dispersion of a cloud is the velocity ellipsoid on its line of
-    # sight, as that of a voxel
-    component = dict(
-        clouds=dict(type='fixed_count', nclouds=16_000_000),
-        dptraits=[
-        dict(type='uniform', direction='rad'),
-        dict(type='uniform', direction='tan'),
-        dict(type='uniform', direction='ver')])
-    properties = dict(dpt_a=40, dpt2_a=20, dpt3_a=10)
-    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
-    del component['clouds']
-    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    assert relative_difference(mcdisk, smdisk) < 0.05
 
 
 def test_mcdisk_moffat_blobs_need_a_finite_flux(driver):
@@ -650,7 +553,7 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
             dtype='float64'),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk',
-            clouds=dict(type='fixed_count', nclouds=1_000_000, seed=3),
+            **clouds(seed=3),
             loose=False, tilted=False, rnodes=[0, 8], rstep=4,
             rptraits=dict(type='nw_uniform'),
             rhtraits=dict(type='gauss', zmax=1))]))
@@ -687,7 +590,7 @@ def test_the_tail_moves_continuously_with_its_scale(driver):
             dtype='float64'),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk',
-            clouds=dict(type='fixed_count', nclouds=3_000_000, seed=3),
+            **clouds(seed=3),
             loose=False, tilted=False, rnodes=[0, 8], rstep=4,
             rptraits=dict(type='nw_uniform'),
             rhtraits=dict(type='gauss', zmax=1))]))
@@ -811,13 +714,12 @@ def test_recounted_clouds_say_which_cflux_draws_the_disk():
 
 def test_quasi_random_clouds_have_less_noise(driver):
     # Two realisations (seeds) of the same number of clouds differ by
-    # their noise: about 26 times less quasi-random (2e-4 against 5e-3
-    # of 400000 clouds)
+    # their noise: about 26 times less quasi-random
     noise = {
         sampling: relative_difference(*[
             evaluate_disk(
                 'mcdisk', driver.type(),
-                clouds(400_000, seed, sampling), NO_TAIL)
+                clouds(seed=seed, sampling=sampling), NO_TAIL)
             for seed in (0, 1)])
         for sampling in ('quasi', 'random')}
     assert noise['quasi'] < 0.1 * noise['random']

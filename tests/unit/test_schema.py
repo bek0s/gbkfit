@@ -162,6 +162,10 @@ def validator():
     return jsonschema.Draft202012Validator(gbkfit.schema())
 
 
+def test_the_schema_is_a_valid_one(validator):
+    validator.check_schema(validator.schema)
+
+
 @pytest.mark.parametrize(
     'path', sorted(GOLDEN_DIR.glob('*/config.yaml')),
     ids=lambda path: path.parent.name)

@@ -30,6 +30,17 @@ def pytest_addoption(parser):
         help="also run the tests marked slow (e.g. full fits by samplers)")
 
 
+def pytest_configure(config):
+    """
+    Share the cores between the workers of pytest-xdist, which are
+    started later: by default, each would run the kernels on all.
+    """
+    if workers := len(config.getoption('tx', None) or []):
+        threads = str(max(1, os.cpu_count() // workers))
+        for name in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS'):
+            os.environ.setdefault(name, threads)
+
+
 def pytest_collection_modifyitems(config, items):
     if config.getoption('--runslow'):
         return

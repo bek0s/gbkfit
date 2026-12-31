@@ -98,18 +98,26 @@ OTHER_PARSERS = dict(
 
 
 @pytest.fixture(scope='module')
-def schema_defs():
-    return gbkfit.schema()['$defs']
+def validate():
+    """
+    Return a function that validates a configuration against the schema
+    of a family. The schema itself is large, and checked by test_schema:
+    not again for each configuration.
+    """
+    defs = gbkfit.schema()['$defs']
+
+    def validate_(info, family):
+        jsonschema.Draft202012Validator(
+            {'$ref': f'#/$defs/{family.name}', '$defs': defs}).validate(info)
+    return validate_
 
 
 @pytest.mark.parametrize(
     'parser, cls', registered_types(TRAIT_PARSERS | OTHER_PARSERS))
-def test_type_roundtrip(parser, cls, schema_defs):
+def test_type_roundtrip(parser, cls, validate):
     dumped = roundtrip(parser, sample_info(cls))
     # The dump is a configuration of its family, see gbkfit.schema
-    family = family_of(parser.cls())
-    jsonschema.validate(
-        dumped, {'$ref': f'#/$defs/{family.name}', '$defs': schema_defs})
+    validate(dumped, family_of(parser.cls()))
 
 
 def test_pdescs_roundtrip():

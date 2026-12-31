@@ -550,7 +550,7 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
     disk = unbalanced(DISK, dict(type='uniform')) | dict(
         rnodes=list(range(0, 31, 2)), rptraits=dict(type='nw_uniform'))
     if disk_type == 'clouds':
-        disk |= dict(clouds=dict(type='fixed_count', nclouds=14_000_000))
+        disk |= dict(clouds=dict(type='fixed_count', nclouds=300_000))
     balanced = galaxy(disk | dict(rhtraits=dict(
         type='equilibrium', gravity='galaxy', zmax=4)), **info)
     given = galaxy(disk | dict(rhtraits=dict(

@@ -23,11 +23,28 @@ CASES = sorted(
     if (path / 'config.yaml').exists())
 
 
+# Options and parameters of the cases that take seconds to evaluate, at
+# which they are quick: the stages are the same with fewer clouds and
+# orbits, and with blobs as large as the pixels, without a cusp
+QUICKER = dict(
+    clumpy_disk_highz=(
+        dict(rptraits=[
+            dict(type='gauss'), dict(type='mixture_gauss', nblobs=3)]),
+        dict(rpt2_s=[0.3] * 3, rht_s=0.2, rht2_s=0.2)),
+    mcdisk_cube=(
+        dict(clouds=dict(type='fixed_count', nclouds=10_000, seed=7)), {}),
+    stars_orbits=(dict(norbits=20, turns=5), {}))
+
+
 def _setup(case: str) -> Setup:
-    """Set up a golden case on the host."""
+    """Set up a golden case on the host, made quicker (see QUICKER)."""
     file = read_config(str(GOLDEN_DIR / case / 'config.yaml'))
-    return gbkfit.load(file._replace(
-        config=file.config | dict(driver=dict(type='host'))))
+    config = file.config | dict(driver=dict(type='host'))
+    if case in QUICKER:
+        options, values = QUICKER[case]
+        config['galaxies'][0]['components'][0] |= options
+        config['params']['properties'] |= values
+    return gbkfit.load(file._replace(config=config))
 
 
 def _stepped(value: float | np.ndarray) -> float | np.ndarray:

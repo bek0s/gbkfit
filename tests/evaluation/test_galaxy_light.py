@@ -116,7 +116,9 @@ def test_the_light_is_that_of_the_voxels_of_an_image(
     image, voxels, depth = image_of(driver, evaluate_cases, galaxy, values)
     light = light_of(driver, galaxy).evaluate(values, GRID, depth)
     assert light.any()
-    np.testing.assert_array_equal(light, voxels)
+    # To rounding: the plan of an observation keeps the BLAS libraries
+    # on one thread, the light by itself does not
+    np.testing.assert_allclose(light, voxels, rtol=1e-6)
     np.testing.assert_allclose(
         light.sum(axis=0), image, rtol=1e-5, atol=1e-6 * image.max())
 

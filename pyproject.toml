@@ -110,8 +110,10 @@ version_file_template = '__version__ = "{version}"'
 [tool.pytest]
 minversion = '9.0'
 testpaths = ['tests']
-# Tests run on one worker per core, at most 8; -n 0 runs them in one.
-addopts = ['-ra', '-n', 'auto', '--maxprocesses', '8']
+# Tests run on one worker per core, at most 8, which take over tests from
+# each other as they run out of them; -n 0 runs them in one process.
+addopts = [
+    '-ra', '-n', 'auto', '--maxprocesses', '8', '--dist', 'worksteal']
 # Unknown markers and options, xfails that pass and repeated test ids
 # are errors.
 strict = true

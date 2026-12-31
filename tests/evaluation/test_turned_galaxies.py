@@ -182,7 +182,7 @@ def test_a_warped_disk_with_arms_turns_as_a_rigid_body(driver, kind, seen):
         values |= dict(
             xpos=[0, 0, 0.2, 0.5, 0.8, 1], ypos=[0, 0, -0.1, -0.3, 0, 0.4])
     if kind == 'clouds':
-        component |= dict(clouds=dict(type='fixed_count', nclouds=4000000))
+        component |= dict(clouds=dict(type='fixed_count', nclouds=300_000))
     galaxy = loaded(**component)
     # A thin ring that is exactly edge-on has no width on the sky, so no
     # pixel sees it
@@ -244,7 +244,7 @@ PATTERNED = dict(
             rht_s=0.5, zpt_a=[0, 0.2, 0.4, 0.8, 1, 1], zpt_p=[40] * 6)),
     clouds=(
         dict(type='line_thick_disk', rnodes=RNODES, rptraits=ARMS,
-             clouds=dict(type='fixed_count', nclouds=2000000))
+             clouds=dict(type='fixed_count', nclouds=300_000))
         | HEIGHT | MOTION | SELECTION,
         ARMS_VALUES | MOTION_VALUES | SELECTION_VALUES | dict(rht_s=0.5)),
     cone=(
