@@ -10,7 +10,7 @@ import contextlib
 import contextvars
 import copy
 import threading
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
 from gbkfit.config import config_path
@@ -466,7 +466,7 @@ class GroupPlan:
         return self._stages[galaxy].state_cache(component)
 
     @contextlib.contextmanager
-    def borrow_plans(self) -> Iterator[tuple[ObservationPlan, ...]]:
+    def borrow_plans(self) -> Generator[tuple[ObservationPlan, ...]]:
         """
         Lend the plans of the observations (see Observation.plan), under
         its lock (see lock), to evaluate them apart from its evaluations

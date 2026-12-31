@@ -243,7 +243,7 @@ def _correlation_of_array(
             # The widest beam of the channels, as a fit counts its
             # pixels (see gbkfit.dataset.Dataset.beam_pixels)
             widest = np.argmax(beam.area())
-            beam = Beam(*(axis[widest] for axis in beam[:3]))
+            beam = Beam(*(np.asarray(axis)[widest] for axis in beam[:3]))
         coords = coords_from_header(path, wcs.celestial.to_header())
         return prep.sky_correlation(coords, beam)
     except ValueError:

@@ -6,7 +6,7 @@ see writing, for the headers of the world coordinates of the model).
 """
 
 import contextlib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from typing import Any
 
 import astropy.io.fits
@@ -26,7 +26,7 @@ __all__ = [
 
 
 @contextlib.contextmanager
-def open_fits(filename: str) -> Iterator[astropy.io.fits.HDUList]:
+def open_fits(filename: str) -> Generator[astropy.io.fits.HDUList]:
     """
     Open a FITS file, as astropy does, but with the failures of astropy
     to read it as OSErrors of short messages: a file that is not FITS,

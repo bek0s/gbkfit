@@ -5,7 +5,7 @@ coordinates of the file (its gwcs, linearised, see linear_header).
 """
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Generator
 from typing import Any
 
 import asdf
@@ -64,7 +64,7 @@ def read_channel_beams(
 @contextlib.contextmanager
 def _opened(
         filename: str, path: str | None
-) -> Iterator[tuple[Any, astropy.io.fits.Header]]:
+) -> Generator[tuple[Any, astropy.io.fits.Header]]:
     """
     Open an ASDF file, and yield the node of the array at a path of its
     tree (its values not read yet) and its FITS header (see read_image).

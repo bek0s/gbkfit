@@ -6,7 +6,7 @@ any format states of an array (see formats), in the keywords of FITS.
 import contextlib
 import re
 import warnings
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 
 import astropy.io.fits
 import astropy.wcs
@@ -396,7 +396,7 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
 
 
 @contextlib.contextmanager
-def ignoring_wcs_fixes() -> Iterator[None]:
+def ignoring_wcs_fixes() -> Generator[None]:
     """
     Leave out, within the block, the warnings of the fixes that astropy
     makes to headers as it reads their world coordinates
