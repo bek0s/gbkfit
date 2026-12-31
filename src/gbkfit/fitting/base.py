@@ -675,8 +675,7 @@ class Fitter(TypedSerializable, abc.ABC):
             derived = {}
             problems.append(('derived_errors', f"no derived values: {e}"))
         nevals = 1
-        log_prior = (
-            None if problem.priors() is None else problem.log_prior(x))
+        log_prior = problem.log_prior(x) if problem.has_priors() else None
         cov = laplace = None
         options = uncertainty
         if options.covariance():

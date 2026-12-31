@@ -284,8 +284,11 @@ def test_optimizers_with_a_gaussian_prior_find_the_maximum_a_posteriori(
     assert best.covariance.std['incl'] == pytest.approx(
         s / np.sqrt(2), rel=0.05)
     assert best.chi2 > alone.chi2
+    log_prior = -((best.free['incl'] - (x + 2 * s)) / s) ** 2 / 2
     if with_prior is prior_of_the_element:
-        assert best.log_prior is not None
+        # A prior on an expression is known up to a constant
+        log_prior -= np.log(s * np.sqrt(2 * np.pi))
+    assert best.log_prior == pytest.approx(log_prior)
 
 
 def test_points_where_a_prior_cannot_be_evaluated_are_rejected():

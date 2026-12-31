@@ -190,8 +190,7 @@ class FitProblem:
         # What the cost of optimizers is: the chi-square, or else a
         # cost of its own, see cost
         self._cost_merit = (
-            'chi2' if merit == 'chi2' and self._priors is None
-            and not self._joint else 'cost')
+            'chi2' if merit == 'chi2' and not self.has_priors() else 'cost')
         # What the chi-squares recorded are, see FitProgress.merit
         self._recorded = 'chi2'
         self._precision = max(
@@ -410,7 +409,7 @@ class FitProblem:
             residuals, merits = result
             if self._log is not None:
                 self._log.append(x, merits)
-            if self._priors is not None or self._joint:
+            if self.has_priors():
                 try:
                     residuals = np.concatenate(
                         [residuals, self.prior_residuals(x, strict=True)])
@@ -523,7 +522,7 @@ class FitProblem:
         RuntimeError
             If the problem has no priors.
         """
-        if self._priors is None:
+        if not self.has_priors():
             raise RuntimeError("the problem has no priors")
         log_prior = float(sum(
             prior.log_pdf(value) for prior, value in self._given_priors(x)))
@@ -627,6 +626,13 @@ class FitProblem:
         log_posterior[inside] = (
             log_prior[inside] + self.log_likelihood_batch(xs[inside]))
         return log_posterior
+
+    def has_priors(self) -> bool:
+        """
+        Return whether there are priors: of free elements (see priors),
+        or on several parameters (see has_joint_priors).
+        """
+        return self._priors is not None or self.has_joint_priors()
 
     def has_joint_priors(self) -> bool:
         """
