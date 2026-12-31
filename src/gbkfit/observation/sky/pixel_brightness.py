@@ -15,15 +15,18 @@ from gbkfit.grid import (
 from gbkfit.instrument import ImageInstrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    ContinuumTracer, DataUnit, LinesTracer)
+    Additive, ContinuumTracer, DataUnit, LinesTracer)
+from gbkfit.params import ParamDesc, ParamValues
 from ..noise import Noise
-from ..plan import ModelData, ModelItem
+from ..observation import SeenGalaxies
+from ..plan import Linearity, ModelData, ModelItem
 from . import _model_cube
+from ._background import BackgroundKind, SkyBackground, check_background
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
 from ._options import (
     MedianSize, Oversampling2, Subpixels, check_median_size)
-from .base import DType, ObservationSky
+from .base import DType, ObservationSky, SkyOptions
 from .depth import Depth
 from .weights import Weights
 
@@ -65,14 +68,25 @@ class ObservationPixelBrightness(ObservationSky):
         model as well: each pixel takes the median of the square of the
         size about it, with zero beyond the edges (see ModelCube); none
         by default.
+    background : str, optional
+        The sky background of the image: light that is of no galaxy,
+        under all of it (e.g. what is left of the sky after its
+        subtraction). 'constant' has the parameter '{name}_background',
+        its level in the unit of the data; 'plane' has also
+        '{name}_background_dx' and '{name}_background_dy', its slopes
+        along the axes of the image (per arcsec), and the level at the
+        centre of the image. They can be negative, fixed, free or solved
+        (see ParamSpace). Neither the instrument nor the flux scale
+        changes the background. Its name is then required. None by
+        default.
 
     Raises
     ------
     ValueError
-        If median_size is not an odd number of at least 3, the noise is
-        correlated along the spectral axis, which an image has not, or
-        an option of every observation on the sky is not valid
-        (see ObservationSky).
+        If median_size is not an odd number of at least 3, it has a
+        background but no name, the noise is correlated along the
+        spectral axis, which an image has not, or an option of every
+        observation on the sky is not valid (see ObservationSky).
     """
 
     dataset_class = DatasetPixelBrightness
@@ -100,10 +114,12 @@ class ObservationPixelBrightness(ObservationSky):
     def _dump_options(
             self, prefix: str, dump_path: bool, overwrite: bool
     ) -> dict[str, Any]:
-        return dict(median_size=self._median_size)
+        return dict(
+            median_size=self._median_size, background=self._background)
 
     def _kind_options(self) -> dict[str, Any]:
-        return grid_options(self.grid()) | dict(median_size=self._median_size)
+        return grid_options(self.grid()) | dict(
+            median_size=self._median_size, background=self._background)
 
     def __init__(
             self,
@@ -113,6 +129,7 @@ class ObservationPixelBrightness(ObservationSky):
             rval: Rval | None = None,
             rota: Rota | None = None,
             median_size: MedianSize | None = None,
+            background: BackgroundKind | None = None,
             source_grid: SourceGrid | None = None,
             instrument: ImageInstrument | None = None,
             tracer: ContinuumTracer | LinesTracer | None = None,
@@ -132,11 +149,13 @@ class ObservationPixelBrightness(ObservationSky):
         grid = self._options(dict(
             size=size, step=step, rpix=rpix, rval=rval, rota=rota))
         check_median_size(median_size)
+        check_background(background, name)
         if noise is not None and noise.correlations()[1] is not None:
             raise InputError(
                 f"no spectral axis in {self.type()} data · remove it",
                 ['noise', 'spectral_correlation'])
         self._median_size = median_size
+        self._background = background
         super().__init__(
             self._make_grid(**grid), source_grid, instrument, tracer,
             pixel_weights, flux_scale, offsets, noise, oversampling,
@@ -172,6 +191,33 @@ class ObservationPixelBrightness(ObservationSky):
         # through a median filter, which does not add
         return self._median_size is None
 
+    def pdescs(self) -> dict[str, ParamDesc]:
+        background = self._sky_background()
+        if background is None:
+            return super().pdescs()
+        unit, _ = self.model_unit('brightness')
+        return super().pdescs() | background.pdescs(unit)
+
+    def background_params(self) -> tuple[str, ...]:
+        background = self._sky_background()
+        return () if background is None else background.params()
+
+    def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
+        params = super().linear_params(seen)
+        background = self.background_params()
+        scale = self.flux_scale()
+        if background and scale is not None:
+            params[scale[0]] = (
+                "the model has a sky background, which the flux scale does "
+                "not multiply")
+        return params | dict.fromkeys(background, Additive())
+
+    def _sky_background(self) -> SkyBackground | None:
+        """Return the sky background of its image, if any."""
+        if self._background is None:
+            return None
+        return SkyBackground(self._background, self._name, self._grid)
+
     def model_can_have_missing_values(self) -> bool:
         return False
 
@@ -193,15 +239,28 @@ class ObservationPixelBrightness(ObservationSky):
             dtype=options.dtype,
             fft_dtype=options.fft_dtype,
             median_size=self._median_size)
-        return PixelBrightnessPlan(model_cube, driver, drawing, options)
+        return PixelBrightnessPlan(
+            model_cube, driver, drawing, options, self._sky_background())
 
 
 class PixelBrightnessPlan(CubePlan):
     """
     The evaluation of an observation of an image
     (see ObservationPixelBrightness): its cube of one channel
-    (see CubePlan), whose model is evaluated on the sky alone.
+    (see CubePlan), whose model is evaluated on the sky alone, over a
+    sky background, if any.
     """
+
+    def __init__(
+            self,
+            model_cube: _model_cube.ModelCube,
+            driver: Driver,
+            drawing: SkyDrawing,
+            options: SkyOptions,
+            background: SkyBackground | None
+    ):
+        super().__init__(model_cube, driver, drawing, options)
+        self._background = background
 
     def _model_grid(self) -> Grid:
         # Image models are evaluated on the x and y axes
@@ -219,6 +278,11 @@ class PixelBrightnessPlan(CubePlan):
             return None
         return dict(
             brightness=noise.sigma(self._model_cube.grid(), recorded)[0])
+
+    def _add_background(self, params: ParamValues) -> None:
+        if self._background is not None:
+            self._background.add(
+                self._driver, self._model_cube_plan.cube()[0], params)
 
     # Its model data are the images of the low-resolution cubes
     _extra_lo = None

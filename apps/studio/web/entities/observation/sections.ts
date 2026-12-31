@@ -9,6 +9,7 @@ export const MATCHING_KEYS = [
   'unit',
   'offsets',
   'flux_scale',
+  'background',
   'pixel_weights',
   'smooth_weights',
   'median_size',

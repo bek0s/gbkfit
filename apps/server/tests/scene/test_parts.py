@@ -12,7 +12,7 @@ from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
 from gbkfit_server.scene.light import light_of
-from gbkfit_server.scene.parts import part_model, parts_of
+from gbkfit_server.scene.parts import Part, part_model, parts_of
 
 
 LINES = ['halpha', 'nii6583']
@@ -169,6 +169,31 @@ def test_a_flux_has_the_unit_of_the_light(observation, expected, unit):
     [part] = result.parts
     assert part.flux == pytest.approx(result.total)
     assert part.unattenuated_flux is None
+
+
+def test_the_light_is_without_the_sky_background():
+    # The sky is in the model, but it is not light of a galaxy
+    def seen(**values):
+        plan, values = planned(
+            dict(components=[dict(
+                type='continuum_thin_disk',
+                rptraits=dict(type='exponential')) | RINGS]),
+            dict(
+                type='pixel_brightness', name='image', size=[24, 24],
+                background='plane'),
+            dict(FRAME, rpt_a=1, rpt_s=2, image_background_dy=0) | values)
+        part = Part('disk', 0, 0)
+        return (
+            plan.model_h(values)[0]['brightness'].data,
+            part_model(plan, 0, part, values)['brightness'].data,
+            light_of(plan, 0, values))
+    model, disk, light = seen(image_background=5, image_background_dx=0.1)
+    dark, dark_disk, dark_light = seen(
+        image_background=0, image_background_dx=0)
+    assert model.min() > 3
+    np.testing.assert_array_equal(disk, dark)
+    np.testing.assert_array_equal(dark_disk, dark)
+    assert light == dark_light
 
 
 def test_the_parts_before_and_behind_a_lens_sum_to_the_image():

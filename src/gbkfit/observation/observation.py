@@ -681,6 +681,14 @@ class Observation(TypedSerializable, abc.ABC):
         """
         return None
 
+    def background_params(self) -> tuple[str, ...]:
+        """
+        Return the parameters of the light of its model that is of no
+        galaxy (e.g. the sky background of an image), which has none at
+        their value 0; none here.
+        """
+        return ()
+
     @abc.abstractmethod
     def make_dataset(self, items: Mapping[str, Data]) -> Dataset:
         """

@@ -18,6 +18,7 @@ from gbkfit.model import Reference, SceneState
 from gbkfit.observation import (
     GroupPlan,
     HostModelData,
+    Observation,
     ObservationGroup,
     ObservationSky,
     SeenGalaxies,
@@ -33,7 +34,8 @@ __all__ = [
     'emitting_components',
     'part_model',
     'parts_of',
-    'sight_of'
+    'sight_of',
+    'without_background'
 ]
 
 
@@ -104,6 +106,15 @@ def part_model(
     sight = sight_of(plan, index, values)
     return SightPlan(
         plan, index, sight.of({part.galaxy_index: components}), values).model()
+
+
+def without_background(
+        observation: Observation, values: ParamValues) -> ParamValues:
+    """
+    Return the values of the parameters of a group without the light of
+    an observation that is of no galaxy, e.g. its sky background.
+    """
+    return {**values, **dict.fromkeys(observation.background_params(), 0.0)}
 
 
 def emitting_components(
@@ -243,8 +254,9 @@ class SightPlan:
         self._index = index
         self._driver = plan.observation_drivers()[index]
         self._state = sight.state
-        self._values = values
-        self._plan = self._group.observations()[index].plan(
+        observation = self._group.observations()[index]
+        self._values = without_background(observation, values)
+        self._plan = observation.plan(
             self._driver, sight.seen, _reference(plan))
 
     def model(self, **changes: Any) -> HostModelData:

@@ -138,6 +138,7 @@ class CubePlan(ObservationPlan):
         self._model_cube_plan.evaluate(
             out_extra, self._extra_lo, self._extra_high_res,
             self._flux_scale(params), self._light_unit)
+        self._add_background(params)
         if model_extra:
             for extra in model_extra:
                 out_extra.add(
@@ -157,6 +158,7 @@ class CubePlan(ObservationPlan):
         self._evaluate_model(params, state, None)
         model_cube_plan = self._model_cube_plan
         model_cube_plan.record(self._flux_scale(params))
+        self._add_background(params)
         recorded = self._driver.mem_copy_d2h(model_cube_plan.cube())
         # A model that failed raises here, not in the draws
         self._measure()
@@ -230,6 +232,13 @@ class CubePlan(ObservationPlan):
                 None if item.mask is None
                 else self._driver.mem_copy_d2h(item.mask))
             for key, item in data.items()}
+
+    def _add_background(self, params: ParamValues) -> None:
+        """
+        Add the light that is of no galaxy to the recorded
+        low-resolution cube: none here; an image can have a sky
+        background (see SkyBackground).
+        """
 
     def _flux_scale(self, params: ParamValues) -> float | None:
         """Return the flux scale of the observation, if one value."""

@@ -7718,7 +7718,7 @@
               }
             ],
             "title": "Total",
-            "description": "The flux of the whole model. null if the observation has no light in\npixels."
+            "description": "The flux of the galaxies of the model. null if the observation has\nno light in pixels."
           },
           "parts": {
             "items": {

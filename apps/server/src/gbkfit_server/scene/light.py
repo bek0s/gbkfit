@@ -24,7 +24,13 @@ from gbkfit.observation import (
 from gbkfit.params import ParamValues
 from gbkfit_server.model import Model, Unit
 
-from .parts import Sight, SightPlan, emitting_components, sight_of
+from .parts import (
+    Sight,
+    SightPlan,
+    emitting_components,
+    sight_of,
+    without_background,
+)
 from .sampling import channel_velocities
 
 
@@ -72,8 +78,8 @@ class Light(Model):
     """
     total: float | None
     """
-    The flux of the whole model. null if the observation has no light in
-    pixels.
+    The flux of the galaxies of the model. null if the observation has
+    no light in pixels.
     """
     parts: tuple[PartLight, ...]
     """The light of each line of each component."""
@@ -117,7 +123,8 @@ def light_of(plan: GroupPlan, index: int, values: ParamValues) -> Light:
                     if unattenuated else None)
                 for line in seen]
     return Light(
-        unit=measure.unit, total=measure(plan.model_h(values)[index]),
+        unit=measure.unit, total=measure(plan.model_h(
+            without_background(observation, values))[index]),
         parts=tuple(parts))
 
 

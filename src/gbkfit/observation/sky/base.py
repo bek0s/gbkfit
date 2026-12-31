@@ -324,6 +324,7 @@ class ObservationSky(Observation, abc.ABC):
         spectral='Spectral axis',
         smooth_weights='Smooth the model weights',
         median_size='Median filter',
+        background='Sky background',
         source_grid='Source-plane grid',
         instrument='Instrument',
         tracer='Tracer',
