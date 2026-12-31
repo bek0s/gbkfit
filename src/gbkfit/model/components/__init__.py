@@ -9,11 +9,12 @@ their nodes (see nodes); and the parser of their configurations
 
 from gbkfit.config import TypedParser
 from . import (
-    base, component_traits, extinction, lines, nodes, particles, plan,
-    points, roles, stage, tracers)
+    base, component_traits, extinction, light_profiles, lines, nodes,
+    particles, plan, points, roles, stage, tracers)
 from .base import *
 from .component_traits import *
 from .extinction import *
+from .light_profiles import *
 from .lines import *
 from .nodes import *
 from .particles import *
@@ -36,10 +37,9 @@ from .disks import (
     ThickDisk, ThinDisk)
 from .spheroids import (
     AnisotropyFormula, ContinuumJeansSpheroid, ContinuumOrbitSpheroid,
-    ContinuumSpheroid, DustSpheroid, JeansSpheroid, LightBrokenExponential,
-    LightCoreSersic, LightMGE, LightNodewise, LightSersic,
-    LineJeansSpheroid, LineSpheroid, OrbitLibraryState, OrbitSpheroid,
-    Spheroid, TraitSpheroid)
+    ContinuumSpheroid, DustSpheroid, JeansSpheroid, LineJeansSpheroid,
+    LineSpheroid, OrbitLibraryState, OrbitSpheroid, Spheroid,
+    TraitSpheroid)
 
 
 component_parser = TypedParser(Component, [
@@ -83,11 +83,6 @@ __all__ = [
     'DustSpheroid',
     'DustThickDisk',
     'JeansSpheroid',
-    'LightBrokenExponential',
-    'LightCoreSersic',
-    'LightMGE',
-    'LightNodewise',
-    'LightSersic',
     'LineCone',
     'LineJeansSpheroid',
     'LineOpacity',
@@ -107,6 +102,7 @@ __all__ = [
 __all__ += base.__all__
 __all__ += component_traits.__all__
 __all__ += extinction.__all__
+__all__ += light_profiles.__all__
 __all__ += lines.__all__
 __all__ += nodes.__all__
 __all__ += particles.__all__

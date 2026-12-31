@@ -19,9 +19,9 @@ import scipy.interpolate
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
 from ...gravity.gravities import GravityField
+from .._profile_light import SpheroidLight
 from ._jeans import JeansMotion, JeansTables, split_rotation
 from ._jeans_sph import linear_in_log
-from ._light import SpheroidLight
 
 
 # The tables (see cylindrical_tables): the number of radii and of

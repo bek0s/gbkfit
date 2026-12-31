@@ -6,20 +6,20 @@
 #include <nanobind/stl/array.h>
 
 #include "bindings/arrays.hpp"
+#include "bindings/light_profile.hpp"
 #include "bindings/trait_set.hpp"
 #include "core/components/spheroid_args.hpp"
 
 namespace gbkfit::bindings {
 
-// The arrays that describe a spheroid: its geometry, its extent, the
-// terms of its density, their function and its table or its pieces, if
-// any, and its kinematics, if any: the tables of its Jeans equations, of
-// the given shape, or its radial nodes and its traits (with the direction
-// of each velocity polar trait, and of each dispersion polar trait if any
-// is not isotropic); and the traits of its line opacity, if any, on its
-// radial nodes, with the row of the line of each (see
-// gbkfit::SpheroidArgs). They are created once, and their values are
-// updated in place before each evaluation.
+// The arrays that describe a spheroid: its geometry, its light profile,
+// and its kinematics, if any: the tables of its Jeans equations, of the
+// given shape, or its radial nodes and its traits (with the direction of
+// each velocity polar trait, and of each dispersion polar trait if any is
+// not isotropic); and the traits of its line opacity, if any, on its radial
+// nodes, with the row of the line of each (see gbkfit::SpheroidArgs). They
+// are created once, and their values are updated in place before each
+// evaluation.
 template<typename T, typename Device>
 struct SpheroidArrays
 {
@@ -35,13 +35,7 @@ struct SpheroidArrays
     Values incl;
     Values vsys;
     Values theta0;
-    T rmax;
-    Values terms;
-    Values function;
-    Values table;
-    Values table_range;
-    bool projected_table;
-    Values pieces;
+    LightProfileArrays<T, Device> profile;
     Values jeans;
     Values jeans_range;
     std::array<int, 2> jeans_shape;
@@ -69,7 +63,7 @@ struct SpheroidArrays
     int
     device_id() const
     {
-        return terms.device_id();
+        return xpos.device_id();
     }
 
     // Its arguments, evaluated as its projection on the sky or not
@@ -90,9 +84,7 @@ struct SpheroidArrays
         a.incl = incl.data();
         a.vsys = vsys.data();
         a.theta0 = data(theta0);
-        require(rmax > 0, "rmax must be greater than zero");
-        a.rmax = rmax;
-        density_args(a);
+        a.profile = profile.args();
         motion_args(a);
         line_opacity_args(a, *this);
         return a;
@@ -104,8 +96,8 @@ struct SpheroidArrays
         nb::class_<SpheroidArrays>(m, ("Spheroid" + suffix).c_str())
                 .def(nb::init<
                                 Values, Values, Values, Values, Values,
-                                Values, T, Values, Values, Values, Values,
-                                bool, Values, Values, Values,
+                                Values, LightProfileArrays<T, Device>,
+                                Values, Values,
                                 std::array<int, 2>, bool,
                                 Values, Traits, Traits, Traits, Traits,
                                 Traits, Ints, Ints, Ints>(),
@@ -115,14 +107,7 @@ struct SpheroidArrays
                         nb::arg("incl").noconvert(),
                         nb::arg("vsys").noconvert(),
                         nb::arg("theta0").noconvert().none() = nb::none(),
-                        nb::arg("rmax"),
-                        nb::arg("terms").noconvert(),
-                        nb::arg("function").noconvert(),
-                        nb::arg("table").noconvert().none() = nb::none(),
-                        nb::arg("table_range").noconvert().none()
-                                = nb::none(),
-                        nb::arg("projected_table") = false,
-                        nb::arg("pieces").noconvert().none() = nb::none(),
+                        nb::arg("profile"),
                         nb::arg("jeans").noconvert().none() = nb::none(),
                         nb::arg("jeans_range").noconvert().none()
                                 = nb::none(),
@@ -143,36 +128,6 @@ struct SpheroidArrays
     }
 
 private:
-    // The terms of its density, their function, and its table or pieces
-    void
-    density_args(SpheroidArgs<T>& a) const
-    {
-        require(terms.shape(0) % 3 == 0,
-                "terms needs three values for each term");
-        a.nterms = int(terms.shape(0) / 3);
-        a.terms = terms.data();
-        require(function.shape(0) == 2,
-                "function needs two values: c and p");
-        a.function = function.data();
-        require(table.is_valid() == table_range.is_valid()
-                && (!table.is_valid()
-                    || (table.shape(0) >= 2 && table_range.shape(0) == 3)),
-                "a table needs at least two values, and its range three");
-        a.ntable = table.is_valid() ? int(table.shape(0)) : 0;
-        a.table = data(table);
-        a.table_range = data(table_range);
-        require(!projected_table || table.is_valid(),
-                "projected_table needs a table");
-        a.projected_table = projected_table;
-        require(!pieces.is_valid()
-                || (pieces.shape(0) >= 6 && pieces.shape(0) % 6 == 0
-                    && a.nterms == 1 && a.ntable == 0),
-                "pieces need six values for each piece, and one term "
-                "without a table");
-        a.npieces = pieces.is_valid() ? int(pieces.shape(0) / 6) : 0;
-        a.pieces = data(pieces);
-    }
-
     // Its kinematics: the tables of its Jeans equations, or its velocity
     // and dispersion traits with their height traits; and the radial nodes
     // of its traits, from 0 to rmax at least, which those of its line

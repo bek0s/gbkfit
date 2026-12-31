@@ -425,6 +425,36 @@ gmodel_volume_fields_write(
     f.fields[2 * nspat + idx] = dvalue;
 }
 
+// Write the light of the voxel (x, y, z) of a smooth volume (rvalue), of
+// the given velocity (also as a vector of the grid, vvec) and dispersion:
+// dimmed by the opacity in front of it, to light, for its pixel of the
+// image or its spectrum of the spectral cube (see LightAdd), to its maps
+// and to its fields (see Output). Only this voxel writes to its maps and
+// fields.
+template<Output Out, typename T, typename LightT>
+constexpr void
+gmodel_volume_write(
+        int x, int y, int z, T rvalue, T vvalue, const T* vvec, T dvalue,
+        const GridArgs<T>& g, const FieldsArgs<T>& f, const LightT& light)
+{
+    // The opacity in front of the light, and the light that it lets
+    // through (that of the image)
+    constexpr bool dimmed = Out == Output::Dimmed;
+    VoxelOpacity<T> opacity;
+    if (dimmed)
+        opacity = gmodel_voxel_opacity(x, y, z, g);
+    const T orvalue = dimmed
+            ? rvalue * gmodel_attenuation(
+                    opacity, g.nopacity, g.opacity_ratios)
+            : rvalue;
+    light(x, y, rvalue, orvalue, vvalue, dvalue,
+          dimmed ? &opacity : nullptr, g);
+    const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
+    gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
+    if constexpr (Out == Output::Fields)
+        gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
+}
+
 // The coefficient of the line opacity of each line of a component a, a
 // disk, a cone or a spheroid (see DiskArgs::opt: its traits a.opt, the
 // row of the line of each in a.opt_rows, on its radial nodes a.rnodes),

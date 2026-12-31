@@ -20,148 +20,17 @@
 
 namespace gbkfit {
 
-// Below the first point of its table, the table of a spheroid follows its
-// slope down to SPHEROID_TABLE_DEPTH below it in ln u, and stays there (at
-// the centre, u = 0).
-template<typename T> constexpr T SPHEROID_TABLE_DEPTH = 14;
-
-// The table T of a spheroid at ln u (see SpheroidArgs::table):
-// -infinity beyond its last point
-template<typename T> constexpr T
-gmodel_spheroid_table(T lnu, const SpheroidArgs<T>& a)
-{
-    const T zero = a.table_range[0];
-    const T step = a.table_range[1];
-    const T slope = a.table_range[2];
-    // (the position in the table, in points; NaN for a u of NaN, which
-    // the density then is)
-    const T p = (lnu - zero) / step;
-    if (!(p >= 0))
-        return a.table[0] + slope * std::max(
-                p * step, -SPHEROID_TABLE_DEPTH<T>);
-    if (p >= a.ntable - 1)
-        return p == a.ntable - 1 ? a.table[a.ntable - 1] : -T(INFINITY);
-    const int i = int(p);
-    const T t = p - i;
-    return a.table[i] + t * (a.table[i + 1] - a.table[i]);
-}
-
-// The function f of the terms of a spheroid at u (see
-// SpheroidArgs::function), with its table or without one (T = 0)
-template<typename T> constexpr T
-gmodel_spheroid_function(T u, bool table, const SpheroidArgs<T>& a)
-{
-    const T c = a.function[0];
-    const T p = a.function[1];
-    // (a Gaussian without logarithms; else ln u once, for T and u^p)
-    if (!table && p == 2)
-        return std::exp(-c * u * u);
-    const T lnu = std::log(u);
-    const T t = table ? gmodel_spheroid_table(lnu, a) : T{0};
-    return std::exp(t - c * std::exp(p * lnu));
-}
-
-// The density of the sphere of the pieces of a spheroid (see
-// SpheroidArgs::pieces) at the radius r: the exact Abel deprojection of
-// their surface density S, -1/pi int_r^inf S'(R) / sqrt(R^2 - r^2) dR, the
-// sum over the pieces beyond r of alpha K0 + beta K1 + gamma K2 between
-// max(lo, r) and hi, S' = alpha + beta R + gamma R^2 on the piece, and K_n
-// the antiderivative of R^n / sqrt(R^2 - r^2) (K0 = acosh(R / r), K1 =
-// sqrt(R^2 - r^2), K2 = R K1 / 2 + r^2 K0 / 2; see
-// mass._nodewise.NodewiseSigma): infinite at r = 0 where S falls there
-template<typename T> constexpr T
-gmodel_spheroid_pieces_density(T r, const SpheroidArgs<T>& a)
-{
-    const T r2 = r * r;
-    T sum = 0;
-    for (int k = 0; k < a.npieces; ++k)
-    {
-        const T* piece = a.pieces + 6 * k;
-        const T lo = piece[0];
-        const T hi = piece[1];
-        if (hi <= r)
-            continue;
-        // (S' = c1 + 2 c2 t + 3 c3 t^2 of t = R - lo, a quadratic of R)
-        const T c3 = piece[2];
-        const T c2 = piece[3];
-        const T c1 = piece[4];
-        const T gamma = 3 * c3;
-        const T beta = 2 * c2 - 6 * c3 * lo;
-        const T alpha = c1 + lo * (3 * c3 * lo - 2 * c2);
-        const T l = std::max(lo, r);
-        const T sh = std::sqrt(std::max(hi * hi - r2, T{0}));
-        const T sl = std::sqrt(std::max(l * l - r2, T{0}));
-        const T k0 = std::log((hi + sh) / (l + sl));
-        const T k1 = sh - sl;
-        const T k2 = (hi * sh - l * sl) / 2 + r2 * k0 / 2;
-        sum += (alpha != 0 ? alpha * k0 : T{0}) + beta * k1 + gamma * k2;
-    }
-    return -sum / PI<T>;
-}
-
-// The surface density S of the pieces of a spheroid (see
-// SpheroidArgs::pieces) at the radius R (from 0)
-template<typename T> constexpr T
-gmodel_spheroid_pieces_surface_density(T R, const SpheroidArgs<T>& a)
-{
-    for (int k = 0; k < a.npieces; ++k)
-    {
-        const T* piece = a.pieces + 6 * k;
-        if (R < piece[1])
-        {
-            const T t = R - piece[0];
-            return ((piece[2] * t + piece[3]) * t + piece[4]) * t + piece[5];
-        }
-    }
-    return 0;
-}
-
 // The density of a spheroid at the point (x, y, z) of its frame (see
-// SpheroidArgs), of its pieces (a.npieces > 0) or its function
+// SpheroidArgs)
 template<typename T> constexpr T
 gmodel_spheroid_density(T x, T y, T z, const SpheroidArgs<T>& a)
 {
     // (every term is within the sphere of radius rmax)
     const T R2 = x * x + y * y;
-    if (R2 + z * z > a.rmax * a.rmax)
+    const T rmax = a.profile.rmax;
+    if (R2 + z * z > rmax * rmax)
         return 0;
-    T density = 0;
-    for (int k = 0; k < a.nterms; ++k)
-    {
-        const T* term = a.terms + 3 * k;
-        const T q = term[2];
-        const T m = std::sqrt(R2 + z * z / (q * q));
-        if (m > a.rmax / std::max(T{1}, q))
-            continue;
-        if (a.npieces)
-            density += term[0] * gmodel_spheroid_pieces_density(
-                    m / term[1], a);
-        else
-            density += term[0] * gmodel_spheroid_function(
-                    m / term[1], a.ntable > 0, a);
-    }
-    return density;
-}
-
-// The surface density of the projection of a spheroid at the point (x,
-// y) of the sky, x along its major axis and y along its minor axis (see
-// SpheroidArgs::projected), of its pieces (a.npieces > 0) or its function
-template<typename T> constexpr T
-gmodel_spheroid_surface_density(T x, T y, const SpheroidArgs<T>& a)
-{
-    T density = 0;
-    for (int k = 0; k < a.nterms; ++k)
-    {
-        const T* term = a.terms + 3 * k;
-        const T m = std::sqrt(x * x + y * y / (term[2] * term[2]));
-        if (a.npieces)
-            density += term[0] * gmodel_spheroid_pieces_surface_density(
-                    m / term[1], a);
-        else
-            density += term[0] * gmodel_spheroid_function(
-                    m / term[1], a.projected_table, a);
-    }
-    return density;
+    return gmodel_profile_density(R2, z, T{1}, a.profile);
 }
 
 // The point of the frame of a spheroid at the voxel (x, y, z) of the grid
@@ -362,25 +231,6 @@ gmodel_spheroid_kinematics(
                 x, y, z, R, theta, incl, a, velocity, dispersion, vector);
 }
 
-// Write the light of a point of a spheroid (rvalue; with opacity, orvalue
-// after it), of the given velocity (also as a vector of the grid, vvec)
-// and dispersion, at (x, y, z) of the grid g: to light, for its pixel of
-// the image or its spectrum of the spectral cube (see LightAdd), and to
-// its maps, and its fields (see Output).
-template<Output Out, typename T, typename LightT>
-constexpr void
-gmodel_spheroid_light_write(
-        int x, int y, int z, T rvalue, T orvalue, T vvalue, const T* vvec,
-        T dvalue, const VoxelOpacity<T>* opacity,
-        const GridArgs<T>& g, const FieldsArgs<T>& f, const LightT& light)
-{
-    light(x, y, rvalue, orvalue, vvalue, dvalue, opacity, g);
-    const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
-    gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
-    if constexpr (Out == Output::Fields)
-        gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
-}
-
 // Evaluate the voxel (x, y, z) of a smooth spheroid: its density at the
 // point of the voxel times the depth of the voxel is its light, with its
 // kinematics there, if any (see gmodel_spheroid_moves). light takes the
@@ -419,19 +269,8 @@ gmodel_smspheroid_evaluate_voxel(
         gmodel_vector_to_grid(vvec, posa, incl, g);
     rvalue *= gmodel_plane_length(z, g);
 
-    // The opacity in front of the light, and the light that it lets
-    // through (that of the image)
-    constexpr bool dimmed = Out == Output::Dimmed;
-    VoxelOpacity<T> opacity;
-    if (dimmed)
-        opacity = gmodel_voxel_opacity(x, y, z, g);
-    const T orvalue = dimmed
-            ? rvalue * gmodel_attenuation(
-                    opacity, g.nopacity, g.opacity_ratios)
-            : rvalue;
-    gmodel_spheroid_light_write<Out>(
-            x, y, z, rvalue, orvalue, vvalue, vvec, dvalue,
-            dimmed ? &opacity : nullptr, g, f, light);
+    gmodel_volume_write<Out>(
+            x, y, z, rvalue, vvalue, vvec, dvalue, g, f, light);
     if (Out == Output::Fields && a.opt.uids) {
         if constexpr (Turned)
             transform_theta0(xn, yn, a.theta0[0] * DEG_TO_RAD<T>);
@@ -447,9 +286,8 @@ gmodel_smspheroid_evaluate_voxel(
 
 // Evaluate the pixel (x, y) of the projection of a smooth spheroid, on a
 // grid without a depth axis: its surface density at the point of the pixel
-// is its light, of its pieces or its function (see
-// gmodel_spheroid_surface_density), given to light (see LightAdd). Only
-// this pixel writes to its outputs.
+// is its light (see gmodel_profile_surface_density), given to light (see
+// LightAdd). Only this pixel writes to its outputs.
 template<typename T, typename LightT>
 constexpr void
 gmodel_smspheroid_evaluate_pixel(
@@ -460,14 +298,13 @@ gmodel_smspheroid_evaluate_pixel(
     T xn, yn;
     gmodel_spheroid_sky_point<T>(x, y, posa, a, g, xn, yn);
 
-    const T rvalue = gmodel_spheroid_surface_density(xn, yn, a);
+    const T rvalue = gmodel_profile_surface_density(xn, yn, a.profile);
     if (!rvalue)
         return;
     // (a spheroid without kinematics, seen without depth: no velocity)
     const T vvec[3] = {0, 0, 0};
-    gmodel_spheroid_light_write<Output::Light, T>(
-            x, y, 0, rvalue, rvalue, T{0}, vvec, T{0}, nullptr, g,
-            FieldsArgs<T>{}, light);
+    gmodel_volume_write<Output::Light>(
+            x, y, 0, rvalue, T{0}, vvec, T{0}, g, FieldsArgs<T>{}, light);
 }
 
 } // namespace gbkfit

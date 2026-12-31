@@ -23,8 +23,8 @@ import numpy as np
 
 from gbkfit.params import ModelEvaluationError
 from ...gravity.gravities import GravityField
+from .._profile_light import SpheroidLight
 from ._jeans import SPHERICAL_TABLE_SHAPE
-from ._light import SpheroidLight
 
 
 # The collocation grid (see spectral_groundwork): Chebyshev points of

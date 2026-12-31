@@ -460,7 +460,7 @@ def test_a_scale_or_an_axis_ratio_of_zero_gives_no_model(
     # Out of the valid ranges of their parameters, and an error of the
     # light if a tie gives one (audit 2026-10-31 #8: its NaN light was
     # scored as a model without values)
-    from gbkfit.model.components.spheroids.light_profiles import (
+    from gbkfit.model.components.light_profiles import (
         _checked_terms)
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
@@ -1032,7 +1032,7 @@ def test_the_spectral_jeans_tables_of_a_flattened_light_span_its_axis():
     # midplane, within half of the grid
     from gbkfit.model.components.spheroids import (
         _jeans_cyl, _jeans_spectral, _jeans_sph)
-    from gbkfit.model.components.spheroids.light_profiles import LightMGE
+    from gbkfit.model.components.light_profiles import LightMGE
     light = LightMGE(1).light(dict(i0=[1.0], sigma=[1.0], q=[0.3]), 1.0)
     groundwork = _jeans_spectral.spectral_groundwork(
         light, 20.0, _Kepler(), 1.0)
@@ -1054,7 +1054,7 @@ def test_the_march_jeans_tables_have_motion_where_the_light_ends():
     # the unlit points beyond, and leave those points still); an
     # isotropic model has sigma_phi = sigma_r there, as everywhere
     from gbkfit.model.components.spheroids import _jeans_march, _jeans_sph
-    from gbkfit.model.components.spheroids.light_profiles import (
+    from gbkfit.model.components.light_profiles import (
         LightNodewise)
     profile = LightNodewise().on_nodes(np.array([0.0, 1, 2, 3, 4]), 'linear')
     light = profile.light(dict(i=[1.0, 0.6, 0.3, 0.1]), 0.7)

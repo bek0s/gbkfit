@@ -17,8 +17,8 @@ import numpy as np
 
 from gbkfit.driver import DriverHost
 from ...gravity.gravities import GravityField
+from .._profile_light import SpheroidLight
 from ._jeans import SPHERICAL_TABLE_SHAPE
-from ._light import SpheroidLight
 
 
 # The grid of the integral (see march_groundwork): the radii, geometric

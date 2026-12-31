@@ -1,9 +1,9 @@
 """
-The light profiles of spheroids (see LightProfile and
+The light profiles of spheroids and bars (see LightProfile and
 light_profile_parser): a curve of the radius (a Sersic profile, one with
 a core, or an exponential with a break), a sum of Gaussians (MGE), or a
-profile given at the nodes of its spheroid, which a spheroid lays out in
-its shape (see Spheroid).
+profile given at the nodes of its component, which lays it out in its
+shape (see ProfiledComponent).
 """
 
 import abc
@@ -20,16 +20,16 @@ from gbkfit.math.curves import Curve, Sersic, sersic_b
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
     ParamVectorDesc)
-from ...mass.placement import projected_ratio
-from ...mass.spherical import NodewiseSigma, curve_tables, deprojected
-from ...mass.profiles import (
+from ..mass.placement import projected_ratio
+from ..mass.spherical import NodewiseSigma, curve_tables, deprojected
+from ..mass.profiles import (
     ProfileCurve, ProfileGauss, ProfileNodewise, SpheroidProfile)
-from ...mass.shapes import ShapeFlattened, SpheroidShape
-from ..curves import (
+from ..mass.shapes import ShapeFlattened, SpheroidShape
+from .curves import (
     broken_exponential, broken_exponential_pdescs, core_sersic,
     core_sersic_pdescs)
-from ..peaks import PEAK_CHANGE
-from ._light import NodewiseLight, SpheroidLight, TermsLight
+from .peaks import PEAK_CHANGE
+from ._profile_light import NodewiseLight, SpheroidLight, TermsLight
 
 
 __all__ = [
@@ -204,7 +204,7 @@ class LightProfile(TypedSerializable, abc.ABC):
         """
         Return the table T of its function, or of that of its projection
         (projected; see tabulates_projection), at the values of its
-        parameters (see the native SpheroidArgs::table): T at
+        parameters (see the native LightProfileArgs::table): T at
         ln u = zero + i * step for the ntable points i, and the range
         (zero, step, slope), where slope is that of T in ln u below the
         first point.
@@ -242,7 +242,7 @@ class LightProfile(TypedSerializable, abc.ABC):
     def pieces(self, params: ParamValues) -> np.ndarray:
         """
         Return the pieces of its face-on surface density at the values
-        of its parameters (see the native SpheroidArgs::pieces): of
+        of its parameters (see the native LightProfileArgs::pieces): of
         each, its inner and outer radius (arcsec) and the coefficients
         of the powers 3, 2, 1 and 0 of the radius minus the inner one,
         one piece after the other.

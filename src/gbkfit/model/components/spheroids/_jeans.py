@@ -24,10 +24,10 @@ from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ..._capabilities import Capability, Need
 from ...gravity.gravities import GravityField
+from .._motion import ComponentMotion
 from .._native import ParamBuffer
+from .._profile_light import SpheroidLight
 from ..stage import ComponentState, GalaxyMass
-from ._light import SpheroidLight
-from ._motion import SpheroidMotion
 
 
 @dataclasses.dataclass(frozen=True)
@@ -143,7 +143,7 @@ def split_rotation(
     return vphi, sphi
 
 
-class JeansMotion(SpheroidMotion, abc.ABC):
+class JeansMotion(ComponentMotion, abc.ABC):
     """
     The stars of a spheroid in a steady state in the gravity of its
     galaxy, by the Jeans equations (see CylindricalJeans and
@@ -191,6 +191,10 @@ class JeansMotion(SpheroidMotion, abc.ABC):
         light of its spheroid in the gravity of its galaxy (field), in a
         galaxy of the given length of an arcsec (kpc).
         """
+
+    def options(self) -> dict[str, Any]:
+        return dict(
+            alignment='spherical' if self.spherical() else 'cylindrical')
 
     def needs(self, label: str) -> tuple[Need, ...]:
         return (

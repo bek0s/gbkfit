@@ -8,6 +8,7 @@
 #include "bindings/disk.hpp"
 #include "bindings/grid.hpp"
 #include "bindings/lensing.hpp"
+#include "bindings/light_profile.hpp"
 #include "bindings/moments.hpp"
 #include "bindings/objective.hpp"
 #include "bindings/orbits.hpp"
@@ -26,6 +27,7 @@ bind_driver(nb::module_& m, const std::string& suffix)
     TraitSetArrays<T, Device>::bind(m, suffix);
     DiskArrays<T, Device>::bind(m, suffix);
     ConeArrays<T, Device>::bind(m, suffix);
+    LightProfileArrays<T, Device>::bind(m, suffix);
     SpheroidArrays<T, Device>::bind(m, suffix);
     Grid<T, Device>::bind(m, suffix);
     Outputs<T, Device>::bind(m, suffix);

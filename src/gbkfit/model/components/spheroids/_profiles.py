@@ -13,12 +13,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from gbkfit.params import ParamValues
+from .._motion import TraitsMotion
 from .._profiles import (
     ANGLES, ComponentProfiles, MOTION_FAMILIES, TraitsPlan, isotropic,
     trait_dispersion, trait_speed)
 from ..stage import ComponentState
 from ._jeans import JeansTables
-from ._motion import TraitsMotion
 
 if TYPE_CHECKING:
     from .spheroid import Spheroid

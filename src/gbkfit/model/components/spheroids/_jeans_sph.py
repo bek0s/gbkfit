@@ -19,20 +19,21 @@ Cappellari M., 2026, MNRAS 549, stag420 (C26)
 import dataclasses
 import math
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
 from ...gravity.gravities import GravityField
-from ._anisotropy import JeansAnisotropy
+from .._profile_light import SpheroidLight
+from ._anisotropy import JeansAnisotropy, jeans_anisotropy_parser
 from ._jeans import (
     JeansMotion, JeansTables, SPHERICAL_TABLE_SHAPE, split_rotation)
 from ._jeans_march import (
     MarchGroundwork, march_groundwork, march_moments, march_range)
 from ._jeans_spectral import (
     SpectralGroundwork, spectral_groundwork, spectral_moments, spectral_range)
-from ._light import SpheroidLight
 
 
 # The step of the angle (radians) of the central difference of the
@@ -201,10 +202,6 @@ class SphericalJeans(JeansMotion):
     def spherical() -> bool:
         return True
 
-    def anisotropy(self) -> JeansAnisotropy | None:
-        """Return its anisotropy; none if isotropic."""
-        return self._anisotropy
-
     def pdescs(self) -> dict[str, ParamDesc]:
         own = dict(
             gamma=ParamScalarDesc(
@@ -220,6 +217,17 @@ class SphericalJeans(JeansMotion):
         anisotropy = {} if self._anisotropy is None \
             else self._anisotropy.pdescs()
         return anisotropy | own
+
+    def options(self) -> dict[str, Any]:
+        if self._anisotropy is None:
+            return super().options()
+        return super().options() | dict(
+            anisotropy=jeans_anisotropy_parser.dump(self._anisotropy))
+
+    def owners(self) -> dict[str, tuple[str | int, ...]]:
+        if self._anisotropy is None:
+            return {}
+        return dict.fromkeys(self._anisotropy.pdescs(), ('anisotropy',))
 
     def _groundwork(
             self,

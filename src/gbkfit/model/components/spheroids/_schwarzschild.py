@@ -22,12 +22,12 @@ import scipy.integrate
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues, ParamVectorDesc
 from ..._capabilities import Capability, Need
-from .._native import ParamBuffer
-from ..stage import ComponentState, GalaxyMass
-from ._light import SpheroidLight
-from ._motion import SpheroidMotion
 from ...orbits import (
     OrbitIntegrator, PotentialTable, SkyGrid, potential_table)
+from .._motion import ComponentMotion
+from .._native import ParamBuffer
+from .._profile_light import SpheroidLight
+from ..stage import ComponentState, GalaxyMass
 
 
 # The table of the potential (see potential_table): its radii, geometric
@@ -287,7 +287,7 @@ def _cell_light(
         'ijkl,ij,kl->ik', density * r ** 3, lnr_weights, sin_weights)
 
 
-class SchwarzschildMotion(SpheroidMotion):
+class SchwarzschildMotion(ComponentMotion):
     """
     The stars of a spheroid in a steady state in the gravity of its
     galaxy, as a superposition of orbits (Schwarzschild 1979). It is a
@@ -347,28 +347,17 @@ class SchwarzschildMotion(SpheroidMotion):
         self._tolerance = tolerance
         self._rmax = rmax
 
-    def norbits(self) -> int:
-        """Return the number of the orbits (each with its twin)."""
-        return self._norbits
-
-    def turns(self) -> float:
-        """Return how long each orbit is integrated (see the class)."""
-        return self._turns
-
-    def seed(self) -> int:
-        """Return the seed of the random numbers of the starts."""
-        return self._seed
-
-    def tolerance(self) -> float:
-        """Return the tolerance of the steps of the integration."""
-        return self._tolerance
-
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(weights=ParamVectorDesc(
             2 * self._norbits, title='Orbit weights',
             desc="the factor of the share of the light of each orbit "
                  "(orbit k at 2k, its twin at 2k + 1), solved",
             min=0, unit='', default=1))
+
+    def options(self) -> dict[str, Any]:
+        return dict(
+            norbits=self._norbits, turns=self._turns, seed=self._seed,
+            tolerance=self._tolerance)
 
     def needs(self, label: str) -> tuple[Need, ...]:
         return (
