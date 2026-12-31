@@ -22,7 +22,8 @@ Components
   of clouds (the Monte Carlo disk)
 - The cone
 - The spheroid
-- The bar
+- The thin bar (thin_bar): its light in its plane
+- The thick bar (thick_bar): its density has a height
 - The point
 - The particles
 

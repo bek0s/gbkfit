@@ -258,12 +258,15 @@ THIN_GAS_PROPERTIES = dict(
     gas_rpt_a=1, gas_rpt_s=4, gas_vpt_rt=2, gas_vpt_vt=150, gas_dpt_a=20)
 
 
-@pytest.mark.parametrize('observable, key', [
+FLAT_OBSERVABLES = [
     (dict(type='pixel_brightness', size=[32, 32]), 'brightness'),
     (dict(
         type='pixel_spectra', size=[32, 32], step=[1, 1],
         spectral=dict(size=41, step=10, convention='relativistic')),
-     'spectra')])
+     'spectra')]
+
+
+@pytest.mark.parametrize('observable, key', FLAT_OBSERVABLES)
 def test_a_depth_axis_sees_a_thin_disk_as_the_sky_does(
         driver, evaluate_cases, force_evaluation, observable, key):
     # Without dust, the depth of the plane of the disk changes nothing:
@@ -271,9 +274,41 @@ def test_a_depth_axis_sees_a_thin_disk_as_the_sky_does(
     # depth axis would
     component = THIN_GAS if key == 'spectra' else dict(
         CONTINUUM_THIN_DISK, name='gas')
+    assert_a_depth_axis_changes_nothing(
+        driver, evaluate_cases, force_evaluation, observable, key, component,
+        THIN_GAS_PROPERTIES)
+
+
+@pytest.mark.parametrize('observable, key', FLAT_OBSERVABLES)
+def test_a_depth_axis_sees_a_thin_bar_as_the_sky_does(
+        driver, evaluate_cases, force_evaluation, observable, key):
+    # Within its rmax, which holds all its light
+    component = dict(
+        type='continuum_thin_bar', name='gas', profile=dict(type='ferrers'),
+        rmax=12, shape=dict(type='boxy'))
+    if key == 'spectra':
+        component |= dict(
+            type='line_thin_bar',
+            vptraits=dict(type='arctan', direction='tan'),
+            dptraits=dict(type='uniform'))
+    assert_a_depth_axis_changes_nothing(
+        driver, evaluate_cases, force_evaluation, observable, key, component,
+        dict(gas_vsys=0, gas_xpos=0.5, gas_ypos=0, gas_posa=30, gas_incl=60,
+             gas_azim=40, gas_i0=1, gas_rout=9, gas_b=2, gas_p=0.5, gas_c0=1,
+             gas_omega=10, gas_vpt_rt=2, gas_vpt_vt=150, gas_dpt_a=20))
+
+
+def assert_a_depth_axis_changes_nothing(
+        driver, evaluate_cases, force_evaluation, observable, key, component,
+        values):
+    """
+    Check that a thin component without dust is the same on the plane of
+    the sky and on a depth axis, bit for bit. values has those of its
+    kinematics too, which an image has not.
+    """
     properties = {
-        name: value for name, value in THIN_GAS_PROPERTIES.items()
-        if key == 'spectra' or not name.startswith(('gas_v', 'gas_d'))}
+        name: value for name, value in values.items() if key == 'spectra'
+        or not name.startswith(('gas_v', 'gas_d', 'gas_omega'))}
     models = []
     for evaluation in ('plane', 'depth'):
         force_evaluation(evaluation)
@@ -302,13 +337,18 @@ FACE_ON_DUST = dict(
     dust_rpt_a=0.5, dust_rpt_s=4, dust_rht_s=1)
 
 
-def test_dust_dims_a_thin_disk_in_front_of_its_plane(driver, evaluate_cases):
-    # The light of a face-on thin disk in the middle of the dust crosses
-    # half of it
-    stars = dict(CONTINUUM_THIN_DISK, name='stars')
-    properties = dict(
-        stars_xpos=0, stars_ypos=0, stars_posa=0, stars_incl=0,
-        stars_rpt_a=1, stars_rpt_s=4)
+@pytest.mark.parametrize('stars, properties', [
+    (CONTINUUM_THIN_DISK, dict(stars_rpt_a=1, stars_rpt_s=4)),
+    (dict(type='continuum_thin_bar', profile=dict(type='ferrers'), rmax=12),
+     dict(stars_i0=1, stars_rout=10, stars_b=2, stars_p=0.5, stars_azim=30))],
+    ids=['disk', 'bar'])
+def test_dust_dims_a_thin_component_in_front_of_its_plane(
+        driver, evaluate_cases, stars, properties):
+    # The light of a face-on one in the middle of the dust crosses half
+    # of it
+    stars = dict(stars, name='stars')
+    properties = properties | dict(
+        stars_xpos=0, stars_ypos=0, stars_posa=0, stars_incl=0)
     clear, _ = evaluate_cases(
         [face_on_dust_case(driver, [stars])],
         properties | FACE_ON_DUST | dict(dust_rpt_a=0))

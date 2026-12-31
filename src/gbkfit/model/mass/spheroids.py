@@ -754,14 +754,14 @@ def _bracket(
 
 class TracedSpheroid(MassComponent):
     """
-    The mass that traces the light of a spheroid or a bar of the galaxy,
-    times a mass-to-light ratio. It follows it to any radius
+    The mass that traces the light of a spheroid or a thick bar of the
+    galaxy, times a mass-to-light ratio. It follows it to any radius
     (see components.Spheroid; rmax only bounds how far its light is
     drawn): upsilon times the light of each term of its profile, its
     density, circular velocity, forces and potential those of the term
     (see SpheroidDensity; exactly, or as the shapes give them,
     see shapes). That of a bar is its mean around the axis of its plane
-    (see components.Bar).
+    (see components.ThickBar).
 
     upsilon is the mass per unit of its light, as of the mass disks that
     follow disks (see surfaces.SurfaceComponent): without a unit of its
@@ -777,7 +777,8 @@ class TracedSpheroid(MassComponent):
     name : str
         Its name (see MassComponent).
     component : str
-        The name of the spheroid (or bar) of its galaxy that it follows.
+        The name of the spheroid (or thick bar) of its galaxy that it
+        follows.
 
     Raises
     ------

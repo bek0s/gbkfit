@@ -1,9 +1,12 @@
 """
-Tests for the bars (Bar): their light against the exact projection of
-an ellipsoid, the outline of GALFIT and a sum along the line of sight; a
-bar as wide as it is long against a spheroid; the motion of their stars,
-its pattern speed and its continuity; and the gravity of a mass that
-follows one, against that of an ellipsoid.
+Tests for the bars (Bar). Of the thick ones, their light against the
+exact projection of an ellipsoid, the outline of GALFIT and a sum along
+the line of sight; one as wide as it is long against a spheroid; the
+motion of their stars, its pattern speed and its continuity; and the
+gravity of a mass that follows one, against that of an ellipsoid. Of the
+thin ones, one as wide as it is long against a thin disk, one against a
+thick one of next to no height, their motion where their plane is, and
+the gravity of a mass that follows one.
 """
 
 import copy
@@ -20,7 +23,6 @@ from gbkfit.model import Additive, component_parser, galaxy_parser
 from gbkfit.model.components.curves import ferrers
 from gbkfit.model.components.light_profiles import light_profile_parser
 from gbkfit.model.mass.spherical import curve_sphere
-from gbkfit.params import ModelEvaluationError
 
 
 GEOMETRY = dict(xpos=1.5, ypos=-1, posa=30, incl=60)
@@ -32,7 +34,8 @@ STEP = 0.5
 AWAY = 5 * np.hypot(STEP, STEP)
 
 BAR = dict(
-    type='continuum_bar', profile=dict(type='ferrers'), rmax=14)
+    type='continuum_thick_bar', profile=dict(type='ferrers'), rmax=14)
+THIN = BAR | dict(type='continuum_thin_bar')
 OVAL = dict(i0=2, rout=9, b=2, p=0.4, q=0.3)
 BOXY = OVAL | dict(c0=1.5)
 MOTION = dict(
@@ -318,6 +321,97 @@ def test_the_stars_of_a_bar_stream_along_it_as_it_turns(
     np.testing.assert_allclose(ddata.data[on], dispersion, atol=1e-3)
 
 
+def without(values, *names):
+    """Return values without those of the given names."""
+    return {name: v for name, v in values.items() if name not in names}
+
+
+def test_a_round_thin_bar_is_a_thin_disk(driver, evaluate_cases):
+    # Of the same light and traits: its stream along its circles is a
+    # rotation, and so is its pattern speed, of a solid body
+    motion = dict(
+        vptraits=dict(type='tanh', direction='tan'),
+        dptraits=dict(type='uniform'))
+    solid = dict(vptraits=dict(type='lramp', direction='tan'))
+    disk = dict(
+        type='continuum_thin_disk', rnodes=list(range(15)),
+        rptraits=dict(type='ferrers'))
+    values = GEOMETRY | dict(rout=9, b=2)
+    disk_values = {f'rpt_{k}': values[k] for k in ('rout', 'b')} \
+        | GEOMETRY | dict(rpt_a=2)
+    bar_values = values | dict(i0=2, p=1, azim=AZIM)
+    moving = dict(vsys=20, vpt_rt=3, vpt_vt=90, dpt_a=60)
+    turning = dict(vsys=20, vpt_rt=100, dpt_a=60)
+    for case, more, disk_params, bar_params in (
+            (image, {}, {}, {}),
+            (cube, motion, moving, moving | dict(omega=0)),
+            (cube, motion | solid, turning | dict(vpt_vt=700),
+             turning | dict(vpt_vt=0, omega=7))):
+        (expected,), _ = evaluate_cases(
+            [case(driver, disk | more)], disk_values | disk_params)
+        (actual,), _ = evaluate_cases(
+            [case(driver, THIN | more)], bar_values | bar_params)
+        [expected], [actual] = expected.values(), actual.values()
+        assert expected.data.any()
+        np.testing.assert_allclose(
+            actual.data, expected.data, atol=1e-9 * expected.data.max())
+
+
+@pytest.mark.parametrize('shape', ['oval', 'boxy'])
+def test_a_thin_bar_is_a_thick_one_without_a_height(
+        driver, evaluate_cases, shape):
+    shape = dict(shape=dict(type=shape))
+    values = GEOMETRY | without(
+        OVAL if shape['shape']['type'] == 'oval' else BOXY, 'q') \
+        | dict(azim=AZIM)
+    (thin,), _ = evaluate_cases([image(driver, THIN | shape)], values)
+    (thick,), _ = evaluate_cases(
+        [image(driver, BAR | shape)], values | dict(q=1e-4))
+    thin, thick = thin['brightness'].data, thick['brightness'].data
+    np.testing.assert_allclose(thick, thin, atol=3e-3 * thin.max())
+
+
+@pytest.mark.parametrize('c0', [None, 1.5])
+def test_the_stars_of_a_thin_bar_move_in_its_plane(
+        driver, evaluate_cases, force_evaluation, c0):
+    # The light, the velocity and the dispersion of each pixel where its
+    # line of sight crosses the plane of the bar
+    force_evaluation('plane')
+    shape = dict(type='oval') if c0 is None else dict(type='boxy')
+    motion = without(MOTION, 'vhtraits')
+    values = without(GEOMETRY | OVAL | MOTION_VALUES, 'q', 'vht_s') \
+        | dict(azim=AZIM) | ({} if c0 is None else dict(c0=c0))
+    _, extra = evaluate_cases(
+        [cube(driver, THIN | motion | dict(name='bar', shape=shape))],
+        {f'bar_{name}': value for name, value in values.items()})
+    light, velocity, dispersion = (
+        extra.get(name, component='bar').data
+        for name in ('bdata', 'vdata', 'ddata'))
+    along, across, axis = bar_axes(GEOMETRY['posa'], GEOMETRY['incl'], AZIM)
+    sky_x, sky_y = sky(40)
+    points = np.stack([
+        sky_x, sky_y, -(axis[0] * sky_x + axis[1] * sky_y) / axis[2]])
+    x, y = np.tensordot(along, points, 1), np.tensordot(across, points, 1)
+    p, c, step = 0.4, 2 if c0 is None else c0 + 2, 1e-5
+    s = outline(x, y, p, c)
+    slope_x = (outline(x + step, y, p, c) - outline(x - step, y, p, c)) \
+        / (2 * step)
+    slope_y = (outline(x, y + step, p, c) - outline(x, y - step, p, c)) \
+        / (2 * step)
+    stream = p * 90 * np.tanh(s / 3)
+    away = np.hypot(sky_x, sky_y) > AWAY
+    on = away & (s < 8.9)
+    assert on.sum() > 50
+    np.testing.assert_allclose(
+        light[away], (2 * np.maximum(1 - (s / 9) ** 2, 0) ** 2
+                      / np.cos(np.radians(60)))[away], atol=1e-9)
+    np.testing.assert_allclose(velocity[on], (
+        20 + along[2] * (-7 * y - stream * slope_y)
+        + across[2] * (7 * x + stream * slope_x))[on], atol=1e-3)
+    np.testing.assert_allclose(dispersion[on], np.sqrt(
+        (30 * along[2]) ** 2 + (50 * across[2]) ** 2 + (70 * axis[2]) ** 2))
+
+
 @pytest.mark.parametrize('shape', ['oval', 'boxy'])
 def test_the_pattern_speed_of_a_bar_is_measured_in_its_cube(
         driver, evaluate_cases, shape):
@@ -427,11 +521,63 @@ def test_the_gravity_of_a_bar_is_the_mean_of_that_of_an_ellipsoid():
         assert actual == pytest.approx(np.mean(inward), rel=3e-3)
 
 
-def test_a_galaxy_whose_mass_follows_a_bar_is_no_lens():
+# The mass that follows a thin component, as a thin disk
+def layer_mass(component, values, rstep=None):
+    galaxy = galaxy_parser.load(dict(
+        components=[component | dict(name='bar')],
+        mass=[dict(
+            type='traced_disk', name='stars', component='bar',
+            vertical=dict(type='thin'))
+            | ({} if rstep is None else dict(rstep=rstep))],
+        distance=dict(type='parameter')))
+    mass = galaxy.plan_stage().mass(
+        {f'bar_{name}': value for name, value in values.items()}
+        | dict(distance=20, mass_stars_upsilon=1e7))
+    return mass, mass.model.components()[0]
+
+
+@pytest.mark.parametrize('rstep', [None, 0.1])
+def test_the_mass_of_a_thin_bar_is_its_mean_around_its_axis(rstep):
+    values = GEOMETRY | without(BOXY, 'q') | dict(azim=AZIM)
+    bar = THIN | dict(shape=dict(type='boxy'))
+    mass, stars = layer_mass(bar, values, rstep)
+    kpc, params = mass.context.kpc_per_arcsec, dict(upsilon=1e7)
+    turns = (np.arange(720) + 0.5) * np.pi / 720
+    R = np.array([0.5, 2.0, 4.0, 7.0])
+    s = outline(R[:, None] * np.cos(turns), R[:, None] * np.sin(turns), 0.4,
+                3.5)
+    np.testing.assert_allclose(
+        stars.surface_density(R * kpc, params, mass.context),
+        1e7 * np.mean(2 * np.maximum(1 - (s / 9) ** 2, 0) ** 2, axis=1),
+        rtol=3e-3)
+    assert stars.enclosed_mass(
+        np.array([1e3]), params, mass.context)[0] == pytest.approx(
+            1e7 * component_parser.load(bar).flux(values, None) * kpc ** 2,
+            rel=1e-3)
+
+
+def test_the_gravity_of_a_round_thin_bar_is_that_of_a_thin_disk():
+    disk = dict(
+        type='continuum_thin_disk', rptraits=dict(type='ferrers'),
+        rnodes=np.linspace(0, 14, 57).tolist())
+    mass, bar = layer_mass(THIN, GEOMETRY | dict(
+        i0=2, rout=9, b=2, p=1, azim=AZIM))
+    _, expected = layer_mass(
+        disk, GEOMETRY | dict(rpt_a=2, rpt_rout=9, rpt_b=2))
+    R = np.array([1.0, 3.0, 6.0, 12.0]) * mass.context.kpc_per_arcsec
+    np.testing.assert_allclose(*(
+        disk.vcirc2(R, dict(upsilon=1e7), mass.context)
+        for disk in (bar, expected)), rtol=2e-3)
+
+
+@pytest.mark.parametrize('bar, follower', [
+    (BAR, dict(type='traced_spheroid')),
+    (THIN, dict(type='traced_disk', vertical=dict(type='thin')))])
+def test_a_galaxy_whose_mass_follows_a_bar_is_no_lens(bar, follower):
     from gbkfit.model import Capability
     galaxy = galaxy_parser.load(dict(
-        components=[BAR | dict(name='bar')],
-        mass=[dict(type='traced_spheroid', name='stars', component='bar')],
+        components=[bar | dict(name='bar')],
+        mass=[follower | dict(name='stars', component='bar')],
         distance=dict(type='parameter')))
     assert "the bar 'bar'" in galaxy.gives()[Capability.LENSING]
 
@@ -467,9 +613,11 @@ def test_the_profiles_of_a_bar_are_means_around_its_axis():
 
 @pytest.mark.parametrize('bar', [
     BAR, BAR | dict(shape=dict(type='boxy'), name='bar') | MOTION,
-    dict(type='line_bar', profile=dict(type='nodewise'), rmax=10,
+    dict(type='line_thick_bar', profile=dict(type='nodewise'), rmax=10,
          rnodes=[0, 5, 10], lines=['halpha']),
-    dict(type='dust_bar', profile=dict(type='sersic'), rmax=10)])
+    dict(type='dust_thick_bar', profile=dict(type='sersic'), rmax=10),
+    THIN | dict(shape=dict(type='boxy')) | dict(
+        vptraits=MOTION['vptraits'], dptraits=MOTION['dptraits'])])
 def test_a_bar_round_trips(bar):
     made = component_parser.load(copy.deepcopy(bar))
     info = component_parser.dump(made)
@@ -498,11 +646,36 @@ def test_invalid_bars_are_refused(options, message):
         component_parser.load(copy.deepcopy(BAR | options))
 
 
-@pytest.mark.parametrize('values, message', [
-    (dict(p=0), 'must be above 0'), (dict(q=0), 'must be above 0'),
-    (dict(c0=-1.5), 'boxiness c0')])
-def test_a_shape_of_no_body_gives_no_model(values, message):
-    # A tie can give any value
-    with pytest.raises(ModelEvaluationError, match=message):
-        component_parser.load(BAR | dict(shape=dict(type='boxy'))).flux(
-            GEOMETRY | BOXY | dict(azim=AZIM) | values, None)
+@pytest.mark.parametrize('options, message', [
+    (dict(vhtraits=dict(type='one')),
+     "options of a thick bar .* a thin bar does not take: 'vhtraits'"),
+    (dict(self_absorption=dict(spin_temperature=100)),
+     "options of a thick bar .* a thin bar does not take")])
+def test_a_thin_bar_takes_no_options_of_a_thick_one(options, message):
+    with pytest.raises(ConfigError, match=message):
+        component_parser.load(THIN | options)
+
+
+def test_a_thin_bar_ends_at_its_rmax_on_a_depth_axis(
+        driver, evaluate_cases, force_evaluation):
+    # As the warning about it says, and to any radius without one
+    bar = THIN | dict(shape=dict(type='boxy'), rmax=7)
+    values = GEOMETRY | without(BOXY, 'q') | dict(azim=AZIM)
+    light = {}
+    for evaluation in ('plane', 'depth'):
+        force_evaluation(evaluation)
+        (data,), _ = evaluate_cases([image(driver, bar)], values)
+        light[evaluation] = data['brightness'].data.sum()
+    _, share = component_parser.load(bar).extent_cut(values)
+    assert share > 0.02
+    assert light['depth'] / light['plane'] == pytest.approx(
+        1 - share, abs=2e-3)
+
+
+def test_a_thin_bar_is_a_layer():
+    # In one voxel of each line of sight, and to its rmax there
+    bar = component_parser.load(THIN)
+    values = GEOMETRY | without(OVAL, 'q') | dict(azim=AZIM)
+    assert bar.is_thin() and not bar.needs_depth(spectral=True)
+    assert bar.light_depth(values) is None
+    assert bar.extent_cut(values) == ('rmax', pytest.approx(0, abs=1e-3))

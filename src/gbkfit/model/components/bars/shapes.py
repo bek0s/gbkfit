@@ -1,7 +1,7 @@
 """
 The shapes of bars (see BarShape and bar_shape_parser): how the light
-profile of a bar is laid out in space, in an oval or in a box with round
-edges.
+profile of a bar is laid out in its plane, in an oval or in a box with
+round corners.
 
 References
 ----------
@@ -15,8 +15,7 @@ import numpy as np
 import scipy.special
 
 from gbkfit.config import TypedParser, TypedSerializable, check_options
-from gbkfit.params import (
-    ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
+from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
 
 
 __all__ = [
@@ -29,15 +28,15 @@ __all__ = [
 
 class BarShape(TypedSerializable, abc.ABC):
     """
-    The shape of a bar: with x along it, y across it in the plane of its
-    galaxy and z the height above that, its profile is of the radius
+    The shape of a bar, its outline seen face-on: with x along it and y
+    across it in the plane of its galaxy, its light there is that of its
+    profile at the radius
 
-        m^2 = s^2 + (z / q)^2,  s = (|x|^c + |y / p|^c)^(1 / c),
+        s = (|x|^c + |y / p|^c)^(1 / c),
 
-    of the parameters p and q, its width and its height over its length,
-    and the exponent c of its outline (see corners). Seen face-on, its
-    light is that of its profile at the radius s, a generalised ellipse
-    (Athanassoula et al. 1990).
+    of the parameter p, its width over its length, and the exponent c
+    (see corners): a generalised ellipse (Athanassoula et al. 1990). A
+    thick bar has a height too (see ThickBar).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -45,44 +44,24 @@ class BarShape(TypedSerializable, abc.ABC):
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        return dict(
-            p=ParamScalarDesc(
-                title='Width over length',
-                desc="the width of the bar over its length",
-                min=0, min_exclusive=True, max=1, unit='', default=0.35),
-            q=ParamScalarDesc(
-                title='Height over length',
-                desc="the height of the bar over its length: its "
-                     "thickness over its long axis", min=0,
-                min_exclusive=True, max=1, unit='', default=0.25))
+        return dict(p=ParamScalarDesc(
+            title='Width over length',
+            desc="the width of the bar over its length",
+            min=0, min_exclusive=True, max=1, unit='', default=0.35))
 
-    def axis_ratios(self, params: ParamValues) -> tuple[float, float]:
+    def width(self, params: ParamValues) -> float:
         """
-        Return its width p and its height q, over its length, at the
-        values of its parameters.
-
-        Raises
-        ------
-        ModelEvaluationError
-            If one is not greater than zero.
+        Return its width p over its length, at the values of its
+        parameters.
         """
-        p, q = float(params['p']), float(params['q'])
-        if not (p > 0 and q > 0):
-            raise ModelEvaluationError(
-                f"the width p and the height q of a bar must be above 0; "
-                f"they are {p:g} and {q:g}")
-        return p, q
+        return float(params['p'])
 
     @abc.abstractmethod
     def corners(self, params: ParamValues) -> float:
         """
         Return the exponent c of its outline at the values of its
-        parameters: 2 for an oval, more for a box, less for a diamond.
-
-        Raises
-        ------
-        ModelEvaluationError
-            If it is less than 1, of an outline with a waist.
+        parameters: 2 for an oval, more for a box, less for a diamond
+        (1 at the least: below that, an outline has a waist).
         """
 
     def outline(self, params: ParamValues, azimuth: np.ndarray) -> np.ndarray:
@@ -92,7 +71,7 @@ class BarShape(TypedSerializable, abc.ABC):
         """
         c = self.corners(params)
         x = np.abs(np.cos(azimuth))
-        y = np.abs(np.sin(azimuth)) / self.axis_ratios(params)[0]
+        y = np.abs(np.sin(azimuth)) / self.width(params)
         return (x ** c + y ** c) ** (1 / c)
 
     def reach(self, params: ParamValues) -> float:
@@ -101,7 +80,7 @@ class BarShape(TypedSerializable, abc.ABC):
         centre over their radius s: 1, or more for the corners of a box.
         """
         c = self.corners(params)
-        p, _ = self.axis_ratios(params)
+        p = self.width(params)
         if c <= 2:
             return max(1.0, p)
         # By Hoelder's inequality, of the norms of (1, p)
@@ -114,16 +93,15 @@ class BarShape(TypedSerializable, abc.ABC):
         of the circle: p, or more for a box.
         """
         c = self.corners(params)
-        p, _ = self.axis_ratios(params)
         log_gamma = scipy.special.gammaln
-        return float(p * 4 / np.pi * np.exp(
+        return float(self.width(params) * 4 / np.pi * np.exp(
             2 * log_gamma(1 + 1 / c) - log_gamma(1 + 2 / c)))
 
 
 class BarOval(BarShape):
     """
-    An oval bar, an ellipsoid of three axes: of the length of its
-    profile, the width p and the height q (see BarShape).
+    An oval bar, an ellipse of the length of its profile and the width p
+    (see BarShape); a thick one is an ellipsoid of three axes.
     """
 
     @staticmethod
@@ -145,7 +123,8 @@ class BarBoxy(BarShape):
     """
     A bar whose outline, seen face-on, is a box with round corners (see
     BarShape), of the boxiness c0 = c - 2 of GALFIT: 0 is an oval, more
-    a box and less a diamond. Seen from its side, it is an oval.
+    a box and less a diamond. Seen from its side, a thick one is an
+    oval.
     """
 
     @staticmethod
@@ -166,12 +145,7 @@ class BarBoxy(BarShape):
                  "box, less a diamond", min=-1, unit='', default=1))
 
     def corners(self, params: ParamValues) -> float:
-        c = float(params['c0']) + 2
-        if not c >= 1:
-            raise ModelEvaluationError(
-                f"the boxiness c0 of a bar must be at least -1; it is "
-                f"{c - 2:g}")
-        return c
+        return float(params['c0']) + 2
 
 
 bar_shape_parser = TypedParser(

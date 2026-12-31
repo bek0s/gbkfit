@@ -274,9 +274,9 @@ gmodel_bar_vector_to_grid(T* v, const BarArgs<T>& a, const GridArgs<T>& g)
             v[0], v[1], v[0], v[1], -g.spat_rota * DEG_TO_RAD<T>);
 }
 
-// Evaluate the voxel (x, y, z) of a smooth bar: its density at the point of
-// the voxel times the depth of the voxel is its light, with its kinematics
-// there, if any (see gmodel_smspheroid_evaluate_voxel)
+// Evaluate the voxel (x, y, z) of a thick smooth bar: its density at the
+// point of the voxel times the depth of the voxel is its light, with its
+// kinematics there, if any (see gmodel_smspheroid_evaluate_voxel)
 template<Output Out, typename T, typename LightT>
 constexpr void
 gmodel_smbar_evaluate_voxel(
@@ -312,8 +312,8 @@ gmodel_smbar_evaluate_voxel(
     }
 }
 
-// Evaluate the pixel (x, y) of the projection of a smooth bar, on a grid
-// without a depth axis (see gmodel_smspheroid_evaluate_pixel)
+// Evaluate the pixel (x, y) of the projection of a thick smooth bar, on a
+// grid without a depth axis (see gmodel_smspheroid_evaluate_pixel)
 template<typename T, typename LightT>
 constexpr void
 gmodel_smbar_evaluate_pixel(
@@ -328,6 +328,50 @@ gmodel_smbar_evaluate_pixel(
     const T vvec[3] = {0, 0, 0};
     gmodel_volume_write<Output::Light>(
             x, y, 0, rvalue, T{0}, vvec, T{0}, g, FieldsArgs<T>{}, light);
+}
+
+// Evaluate the spaxel (x, y) of a thin smooth bar, on a grid with a depth
+// axis or without one. Its light is its surface density where the line of
+// sight crosses its plane, over the area of the sky that a unit of its area
+// covers, |cos incl| (as of a flat disk, see gmodel_smdisk_evaluate_ring).
+template<Output Out, typename T, typename LightT>
+constexpr void
+gmodel_smbar_evaluate_layer(
+        int x, int y, const BarArgs<T>& a, const GridArgs<T>& g,
+        const FieldsArgs<T>& f, const LightT& light)
+{
+    // The point at the depth of its centre, and from there along the line
+    // of sight to its plane
+    T xn, yn, zn = 0;
+    gmodel_pixel_to_sky(x, y, g, xn, yn);
+    gmodel_bar_point(xn, yn, zn, a);
+    const T cos_incl = a.frame[8];
+    const T depth = -zn / cos_incl;
+    xn += depth * a.frame[2];
+    yn += depth * a.frame[5];
+
+    // (on a grid with a depth axis, as far as the largest outline of its
+    // shape within rmax, see gmodel_profile_density)
+    const T s = gmodel_bar_radius(xn, yn, a);
+    if (!a.projected && s > a.profile.rmax / a.reach[0])
+        return;
+    const T rvalue = gmodel_profile_surface_density(s, T{0}, a.profile)
+            / std::abs(cos_incl);
+    if (!rvalue)
+        return;
+
+    T vvalue = 0, dvalue = 0;
+    T vvec[3] = {0, 0, 0};
+    if (a.vpt.uids) {
+        gmodel_bar_kinematics(xn, yn, T{0}, a, vvalue, dvalue, vvec);
+        if (g.vvec_cmp)
+            gmodel_bar_vector_to_grid(vvec, a, g);
+    }
+    const T pz = a.projected ? T{0} : gmodel_depth_to_plane(depth, g);
+    gmodel_layer_write<Out>(
+            x, y, pz, rvalue, vvalue, vvec, dvalue, g, light);
+    if constexpr (Out == Output::Fields)
+        gmodel_layer_fields_write(x, y, rvalue, vvalue, dvalue, pz, g, f);
 }
 
 } // namespace gbkfit

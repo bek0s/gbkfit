@@ -37,6 +37,12 @@ def disk(density, **options):
         **density, vptraits=SPEEDS, dptraits=UNIFORM) | options
 
 
+BAR = dict(
+    profile=dict(type='ferrers'), rmax=6, shape=dict(type='boxy'),
+    vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM)
+BAR_VALUES = dict(
+    i0=1, rout=5, b=2, p=0.5, c0=1, azim=40, omega=12, vpt_vt=100, dpt_a=10)
+
 # The components that move, and the values of their parameters
 COMPONENTS = dict(
     thin_disk=(
@@ -74,13 +80,10 @@ COMPONENTS = dict(
             vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM,
             rnodes=[0, 6]),
         dict(ie=1, re=2, n=1, vpt_vt=100, dpt_a=10)),
-    bar=(
-        dict(
-            type='continuum_bar', profile=dict(type='ferrers'), rmax=6,
-            vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM,
-            shape=dict(type='boxy')),
-        dict(i0=1, rout=5, b=2, p=0.5, q=0.4, c0=1, azim=40, omega=12,
-             vpt_vt=100, dpt_a=10)))
+    thin_bar=(
+        BAR | dict(type='continuum_thin_bar'), BAR_VALUES),
+    thick_bar=(
+        BAR | dict(type='continuum_thick_bar'), BAR_VALUES | dict(q=0.4)))
 
 
 def case(driver, component):

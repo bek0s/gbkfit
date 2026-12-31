@@ -116,8 +116,8 @@ struct Components
                 !projected, gmodel_fields_lines(a, g), g, outputs));
     }
 
-    // The bar, or its projection on the sky (projected; see
-    // gbkfit::BarArgs)
+    // The bar on a grid, without a depth axis (projected: a thick one is
+    // then its projection on the sky; see gbkfit::BarArgs) or with one
     static void
     bar_evaluate(
             const Bar& bar, const Grid& grid, const Outputs& outputs,
@@ -125,11 +125,14 @@ struct Components
     {
         const kernels::DeviceScope scope(bar.device_id());
         const auto a = bar.args(projected);
-        const auto g = projected_grid_args(projected, grid, outputs);
+        const auto g = bar.thick()
+                ? projected_grid_args(projected, grid, outputs)
+                : grid_args(false, grid, outputs);
         require(!g.scube || a.vpt.uids,
                 "a bar in a spectral cube needs its kinematics");
         kernels::bar_evaluate(a, g, fields_args(
-                !projected, gmodel_fields_lines(a, g), g, outputs));
+                bar.thick() && !projected, gmodel_fields_lines(a, g), g,
+                outputs));
     }
 
     // Evaluate each polar trait of one kind of a disk ('rpt', 'vpt',

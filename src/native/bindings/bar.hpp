@@ -13,9 +13,10 @@ namespace gbkfit::bindings {
 // The arrays that describe a bar: where it is, its shape, its light
 // profile, and its kinematics, if any: its pattern speed, and on its radial
 // nodes, its traits (with the direction of each dispersion polar trait if
-// any is not isotropic), and the traits of its line opacity, if any, with
-// the row of the line of each (see gbkfit::BarArgs). They are created once,
-// and their values are updated in place before each evaluation.
+// any is not isotropic); and of a thick one, its height and the traits of
+// its line opacity, if any, with the row of the line of each (see
+// gbkfit::BarArgs). They are created once, and their values are updated in
+// place before each evaluation.
 template<typename T, typename Device>
 struct BarArrays
 {
@@ -30,11 +31,11 @@ struct BarArrays
     Values vsys;
     Values frame;
     Values width;
-    Values height;
     Values corners;
     Values reach;
     LightProfileArrays<T, Device> profile;
     Values pattern;
+    Values height;
     Values rnodes;
     Traits vpt;
     Traits vht;
@@ -61,6 +62,13 @@ struct BarArrays
         return xpos.device_id();
     }
 
+    // Whether it has a height
+    bool
+    thick() const
+    {
+        return height.is_valid();
+    }
+
     // Its arguments, evaluated as its projection on the sky or not
     BarArgs<T>
     args(bool projected) const
@@ -69,8 +77,9 @@ struct BarArrays
         a.projected = projected;
         require(xpos.shape(0) == 1 && ypos.shape(0) == 1
                 && vsys.shape(0) == 1 && width.shape(0) == 1
-                && height.shape(0) == 1 && corners.shape(0) == 1
-                && reach.shape(0) == 1 && pattern.shape(0) == 1,
+                && (!thick() || height.shape(0) == 1)
+                && corners.shape(0) == 1 && reach.shape(0) == 1
+                && pattern.shape(0) == 1,
                 "the geometry and the shape of a bar need one value of "
                 "each parameter");
         require(frame.shape(0) == 9, "the frame of a bar has nine values");
@@ -79,7 +88,7 @@ struct BarArrays
         a.vsys = vsys.data();
         a.frame = frame.data();
         a.width = width.data();
-        a.height = height.data();
+        a.height = data(height);
         a.corners = corners.data();
         a.reach = reach.data();
         a.pattern = pattern.data();
@@ -105,6 +114,8 @@ struct BarArrays
         require(a.vht.n == a.vpt.n && a.dht.n == a.dpt.n,
                 "height traits must have as many traits as polar traits");
         line_opacity_args(a, *this);
+        require(thick() || !opt,
+                "a thin bar takes no traits of line opacity");
         return a;
     }
 
@@ -114,20 +125,20 @@ struct BarArrays
         nb::class_<BarArrays>(m, ("Bar" + suffix).c_str())
                 .def(nb::init<
                                 Values, Values, Values, Values, Values,
-                                Values, Values, Values,
+                                Values, Values,
                                 LightProfileArrays<T, Device>, Values,
-                                Values, Traits, Traits, Traits, Traits,
+                                Values, Values, Traits, Traits, Traits, Traits,
                                 Traits, Ints, Ints, Ints>(),
                         nb::arg("xpos").noconvert(),
                         nb::arg("ypos").noconvert(),
                         nb::arg("vsys").noconvert(),
                         nb::arg("frame").noconvert(),
                         nb::arg("width").noconvert(),
-                        nb::arg("height").noconvert(),
                         nb::arg("corners").noconvert(),
                         nb::arg("reach").noconvert(),
                         nb::arg("profile"),
                         nb::arg("pattern").noconvert(),
+                        nb::arg("height").noconvert().none() = nb::none(),
                         nb::arg("rnodes").noconvert().none() = nb::none(),
                         nb::arg("vpt").none() = nb::none(),
                         nb::arg("vht").none() = nb::none(),

@@ -47,7 +47,8 @@ dataset (data + errors + mask, on a grid or in regions)
 observation = observable + line of sight + instrument
    |                (PSF, LSF, primary beam)
    |   sees one or more
-galaxy = components (thin/thick disk, cone, spheroid, bar, point, particles)
+galaxy = components (thin/thick disk, cone, spheroid, thin/thick bar, point,
+                     particles)
          + mass model + gravity law + distance + redshift
    |   behind
 lens = pieces (SIE, EPL, NFW, shear, sheet, deflection maps) at a redshift
@@ -69,8 +70,9 @@ objective = observations x likelihood (noise model)  --> fitter
   - Cones (outflows).
   - Spheroids: a profile, kinematics by traits, isotropic or anisotropic
     Jeans, or Schwarzschild orbits.
-  - Bars, oval or boxy: a profile (Ferrers, Sersic, ...), a pattern speed,
-    and stars that stream along the bar.
+  - Thin bars, and thick bars (`thin_bar`, `thick_bar`), oval or boxy: a
+    profile (Ferrers, Sersic, ...), a pattern speed, and stars that
+    stream along the bar.
   - Points (nuclei), and particles (clouds given by the user).
 - **Traits of disks and cones,** stacked in any number:
   - Radial and polar light profiles: exponential, Gauss, Sersic-like,

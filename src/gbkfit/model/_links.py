@@ -257,7 +257,9 @@ def _with_params(
 
 
 # The kinds of the densities that the mass can follow, in words
-_KINDS = {DiskDensity: 'a disk', SpheroidDensity: 'a spheroid or a bar'}
+_KINDS = {
+    DiskDensity: 'a disk or a thin bar',
+    SpheroidDensity: 'a spheroid or a thick bar'}
 
 
 def _follow_error(

@@ -15,7 +15,7 @@ def test_each_type_of_component_is_given_with_its_parts(client):
     types = client.get('/api/v1/library').json()['component_types']
     assert list(types)[:3] == [
         'line_thin_disk', 'line_thick_disk', 'line_cone']
-    assert len(types) == 21 and 'dust_bar' in types
+    assert len(types) == 23 and 'dust_thick_bar' in types
     # Each type has a role and a shape, with their titles
     dust = types['dust_cone']
     assert (dust['role'], dust['role_title'], dust['shape'],
@@ -42,7 +42,7 @@ def test_each_type_of_component_says_its_height_and_its_depth(client):
     types = client.get('/api/v1/library').json()['component_types']
     assert {
         type_['shape'] for type_ in types.values() if not type_['has_height']
-    } == {'thin_disk', 'point'}
+    } == {'thin_disk', 'thin_bar', 'point'}
     particles = types['line_particles']
     assert particles['has_height'] and not particles['has_depth']
     # The library decides whether a component needs a depth axis in a
@@ -52,7 +52,7 @@ def test_each_type_of_component_says_its_height_and_its_depth(client):
         example for member in gbkfit.schema()['$defs']['component']['oneOf']
         for example in member.get('examples', ())
         if not example['type'].endswith('particles')]
-    assert len(examples) == 19
+    assert len(examples) == 21
     for example in examples:
         assert component_parser.load(example).needs_depth(spectral=True) \
             == types[example['type']]['has_depth'], example['type']

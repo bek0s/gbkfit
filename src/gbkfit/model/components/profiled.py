@@ -20,9 +20,8 @@ from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
 from .._capabilities import Need
 from ..geometries import Turn
 from ..linearity import Additive, Orbits
-from ..mass.base import FollowedDensity, SpheroidDensity
-from ..mass.profiles import SpheroidProfile
-from ..mass.shapes import SpheroidShape
+from ..mass.base import (
+    ComponentDensity, FollowedDensity, SpheroidDensity)
 from ._line_opacity import coefficient_amplitude, line_opacity_traits
 from ._motion import ComponentMotion, TraitsMotion
 from ._native import NativeComponentPlan, light_setup
@@ -73,7 +72,8 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
     when that cuts more than 1% of its light. The voxels (or pixels)
     near its centre hold the mean of its density over them (where it can
     be infinite, e.g. a Sersic profile of n > 1), the others the density
-    at their centre.
+    at their centre. (A thin bar is a layer in its plane, on any grid:
+    see ThinBar.)
     """
 
     # What messages call it (e.g. 'spheroid')
@@ -163,8 +163,7 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
                 'surface brightness' if light is not None
                 else 'optical depth (V)'),
             dict.fromkeys(profile.amplitudes(), density_unit(light)))
-        others = dict(geometry) | amplitudes \
-            | (shape.pdescs() if shape is not None else {})
+        others = dict(geometry) | amplitudes | self.shape_pdescs()
         motion_pdescs = motion.pdescs() if motion is not None else {}
         if clashes := sorted(set(motion_pdescs) & set(others)):
             raise ValueError(
@@ -193,6 +192,10 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
     def shape(self) -> S | None:
         """Return its shape; none for a profile with its axis ratios."""
         return self._shape
+
+    def shape_pdescs(self) -> dict[str, ParamDesc]:
+        """Return the parameters of its shape, by name, if any."""
+        return {} if self._shape is None else self._shape.pdescs()
 
     def motion(self) -> ComponentMotion | None:
         """Return how its stars move (its kinematics), if they do."""
@@ -230,18 +233,21 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         Return the names of its parameters that its density reads: those
         of its profile and its shape.
         """
-        shape = {} if self._shape is None else self._shape.pdescs()
-        return (*self._profile.pdescs(), *shape)
+        return (*self._profile.pdescs(), *self.shape_pdescs())
 
     @abc.abstractmethod
-    def followed_terms(
-            self, params: ParamValues, kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+    def mass_density(
+            self,
+            params: ParamValues,
+            kpc_per_arcsec: float,
+            mass_per_unit_: float | None
+    ) -> ComponentDensity:
         """
-        Return the terms of its density that the mass of its galaxy
-        follows (see SpheroidDensity and LightProfile.mass_terms), at
-        the values of its parameters, in a galaxy of the given length of
-        an arcsec (kpc).
+        Return its density that the mass of its galaxy follows, of the
+        kind of its followed_density, at the values of its parameters,
+        in a galaxy of the given length of an arcsec (kpc), of the given
+        mass surface density of one unit of its light, if that has a
+        unit.
         """
 
     def gives_flux(self) -> bool:
@@ -299,10 +305,9 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
         owners = super().param_owners()
-        parts = [(('profile',), self._profile.pdescs())]
-        if self._shape is not None:
-            parts.append((('shape',), self._shape.pdescs()))
-        for option, pdescs in parts:
+        for option, pdescs in (
+                (('profile',), self._profile.pdescs()),
+                (('shape',), self.shape_pdescs())):
             owners.update(dict.fromkeys(pdescs, option))
         for made in (self._motion, self._opacity_traits):
             if made is not None:
@@ -322,11 +327,11 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         return 'rmax', self._profile.cut(
             params, self.reach(params), self._rmax)
 
-    def light_depth(self, params: ParamValues) -> float:
+    def light_depth(self, params: ParamValues) -> float | None:
         """
         Return how deep its light is along the line of sight
         (see Bounded), at the radius of its profile that holds half of
-        it (infinite without light).
+        it (infinite without light); None of a layer.
         """
         if not self._profile.flux(params) > 0:
             return math.inf
@@ -339,16 +344,17 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         return self._depth_at(params, float(r))
 
     @abc.abstractmethod
-    def _depth_at(self, params: ParamValues, r: float) -> float:
+    def _depth_at(self, params: ParamValues, r: float) -> float | None:
         """
         Return its surface density on a line of sight over its largest
-        density there, at the point of its profile of the radius r.
+        density there, at the point of its profile of the radius r; None
+        of a layer, whose light is in one voxel of each line of sight.
         """
 
     def followed_density(self) -> FollowedDensity:
         """
         Return what the mass can follow of its density (see Followable):
-        that of spheroids, which have a height.
+        that of spheroids, which have a height, by default.
         """
         return FollowedDensity(SpheroidDensity, thick=True)
 

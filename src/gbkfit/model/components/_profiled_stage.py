@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gbkfit.params import ParamValues
 from ..extras import Extras
-from ..mass.base import SpheroidDensity
+from ..mass.base import ComponentDensity
 from ..mass.placement import SpheroidAxis
 from .stage import (
     ComponentStage, ComponentState, Frame, GalaxyMass, SkyPlacements)
@@ -21,7 +21,7 @@ class ProfiledStage(ComponentStage):
     The part of a component of a light profile in the stage of its
     galaxy (see ComponentStage): where it is (see Placed: its centre,
     and its axis, if it has one) and its density, which the mass of the
-    galaxy follows (see ProfiledComponent.followed_terms), of the given
+    galaxy follows (see ProfiledComponent.mass_density), of the given
     mass surface density of one unit of its light (Msun/kpc^2;
     see _units.mass_per_unit), if its light has a unit. Its light reads
     the parameters of its profile and its shape
@@ -76,10 +76,9 @@ class ProfiledStage(ComponentStage):
 
     def density(
             self, values: ParamValues, kpc_per_arcsec: float
-    ) -> SpheroidDensity:
-        return SpheroidDensity(
-            self._component.followed_terms(values, kpc_per_arcsec),
-            self._mass_per_unit)
+    ) -> ComponentDensity:
+        return self._component.mass_density(
+            values, kpc_per_arcsec, self._mass_per_unit)
 
     def state(
             self,

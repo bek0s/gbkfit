@@ -1,8 +1,8 @@
 """
-The bar components: the light of a bar of stars of a barred galaxy
-(Bar), a light profile (LightProfile) laid out in a shape
-(see shapes.BarShape), which turns as a whole, while its stars stream
-along it.
+The bar components: the light of a bar of stars of a barred galaxy, a
+light profile (LightProfile) laid out in a shape (see shapes.BarShape),
+which turns as a whole, while its stars stream along it: thin (ThinBar),
+in its plane, or thick (ThickBar).
 
 References
 ----------
@@ -11,7 +11,7 @@ Tremaine S., Weinberg M. D., 1984, ApJ 282, L5
 
 import abc
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Self
 
 import astropy.units
 import numpy as np
@@ -20,37 +20,44 @@ from gbkfit.config import InputError, check_options
 from gbkfit.driver import Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
-from gbkfit.params import ParamScalarDesc, ParamValues
-from ...geometries import Turn, geometry_pdesc, plane_frame
-from ...mass.profiles import SpheroidProfile
-from ...mass.shapes import ShapeFlattened, SpheroidShape
+from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
+from ...geometries import Turn, geometry_pdesc
+from ...mass.base import DiskDensity, FollowedDensity, SpheroidDensity
+from ...mass.shapes import ShapeFlattened
 from .. import traits
 from .._line_opacity import LineOpacity
 from .._motion import ComponentMotion, TraitsMotion, traits_motion
 from .._nodal import OFF_DISK_MOTION, TraitTable
-from .._profiled_plan import ProfiledPlan
-from ..base import ComponentPart
+from ..base import ComponentPart, leave_thick_options
 from ..extinction import ExtinctionLaw
 from ..light_profiles import LightProfile
 from ..lines import Band, Line
 from ..nodes import Nodes, RNodes, as_nodes
-from ..peaks import Peak
-from ..plan import NativeGrid
 from ..profiled import ProfiledComponent, RMax
 from ..roles import (
-    ContinuumRole, DustRole, Light, Opacity, SelfAbsorbingRole)
+    ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from ..stage import ComponentState
-from ._profiles import BarProfiles, bar_families, outline_means
+from ._density import ThinBarDensity
+from ._plan import BarPlan, bar_frame
+from ._profiles import (
+    BarProfiles, bar_families, outline_means, share_beyond)
 from .shapes import BarOval, BarShape, bar_shape_parser
 
 
 __all__ = [
     'Bar',
-    'ContinuumBar',
-    'DustBar',
-    'LineBar'
+    'ContinuumThickBar',
+    'ContinuumThinBar',
+    'DustThickBar',
+    'LineThickBar',
+    'LineThinBar',
+    'ThickBar',
+    'ThinBar'
 ]
 
+
+# The options of a thick bar that a thin one does not take
+_THICK_OPTIONS = ('vhtraits', 'self_absorption')
 
 # The geometric parameters of a bar: its centre, the orientation of its
 # plane, that of the disk it is in, and its azimuth there; and with
@@ -71,12 +78,12 @@ _MOTION_PDESCS = dict(
              "direction of a positive rotation", unit='km / (s arcsec)',
         default=20))
 
-# The traits that the stars of a bar take (see Bar): the traits of
+# The traits that the stars of a thick bar take (see Bar): the traits of
 # motion off a disk (see OFF_DISK_MOTION) that are the same all around,
 # as a stream that keeps the shape of the bar is, along its curves
 # ('tan'); and dispersion traits isotropic or along its axes, of the
 # factor one in height
-BAR_TRAITS = TraitTable('bar', dict(
+THICK_BAR_TRAITS = TraitTable('thick bar', dict(
     vpt=tuple(
         cls for cls in OFF_DISK_MOTION['vpt']
         if cls is not traits.VPTraitNWHarmonic),
@@ -85,6 +92,11 @@ BAR_TRAITS = TraitTable('bar', dict(
     dht=(traits.DHTraitOne,)),
     ('tan',), traits.DPT_BAR_DIRECTIONS)
 
+# Those of a thin bar: the same, but for the height traits
+THIN_BAR_TRAITS = TraitTable(
+    'thin bar', THICK_BAR_TRAITS.classes | dict(vht=(traits.VHTraitOne,)),
+    THICK_BAR_TRAITS.directions, THICK_BAR_TRAITS.dispersion_directions)
+
 
 class Bar(ProfiledComponent[BarShape], abc.ABC):
     """
@@ -92,95 +104,36 @@ class Bar(ProfiledComponent[BarShape], abc.ABC):
     out in a shape (see BarShape and ProfiledComponent) along its long
     axis, at the azimuth azim in the plane of the position angle posa
     and the inclination incl (that of its disk, whose parameters its own
-    can be tied to). Its profile is that of its light seen face-on,
-    along its long axis; as an image alone does not tell how thick a bar
-    is, tie its height q, or give it a prior.
+    can be tied to): the base of the thin bars (ThinBar), whose light is
+    in their plane, and the thick ones (ThickBar), which have a height.
+    Its profile is that of its light seen face-on, along its long axis.
 
     With kinematics, it turns as a whole around the axis of its plane,
     of the pattern speed omega, while its stars stream along the curves
     of a constant radius s of its shape: at the point (x, y), x along
-    the bar and y across it, at the height z, their mean velocity is
+    the bar and y across it, their mean velocity is
 
         omega (-y, x) + V p (-ds/dy, ds/dx),
 
-    of the speed V(s, |z|) where they cross the short axis, that of its
-    velocity traits (of s) times their height traits. The stream follows
-    the shape, so that it keeps the bar as it is while it turns (the
-    equation of continuity holds at every point, as the method of
-    Tremaine and Weinberg 1984 for the pattern speed needs). The
-    dispersion is that of a velocity ellipsoid along the axes of the
-    bar, of its dispersion traits of the radius sqrt(s^2 + z^2) and the
-    azimuth from its long axis. A bar as wide as it is long, without a
-    pattern speed, is a flattened spheroid of the same traits. Its stars
-    take neither the mass of their galaxy nor its gravity.
+    of the speed V(s) where they cross the short axis, that of its
+    velocity traits. The stream follows the shape, so that it keeps the
+    bar as it is while it turns (the equation of continuity holds at
+    every point, as the method of Tremaine and Weinberg 1984 for the
+    pattern speed needs). The dispersion is that of a velocity ellipsoid
+    along the axes of the bar, of its dispersion traits of the radius
+    and the azimuth from its long axis. Its stars take neither the mass
+    of their galaxy nor its gravity.
 
     The gravity of a mass that follows it is that of its mean around the
-    axis of its plane (as of a disk of spiral arms): exactly a mean of
-    flattened spheroids, one for each azimuth.
-
-    Parameters
-    ----------
-    profile : LightProfile
-        Its light profile (of the optical depth of a bar of dust), of
-        one that takes a shape.
-    rmax : float
-        How far it is drawn on a grid with a depth axis: the radius
-        (arcsec) of the sphere around its centre that holds its light
-        there, which sets the depth axis (see Bounded).
-    shape : BarShape, optional
-        Its shape: an oval (the default), or boxy.
-    vptraits : VPTrait or Sequence of VPTrait, optional
-        The velocity polar traits of its stream (parameters 'vpt_*'),
-        along it ('tan'). A bar with vptraits and dptraits moves.
-    dptraits : DPTrait or Sequence of DPTrait, optional
-        The velocity dispersion polar traits (parameters 'dpt_*'):
-        isotropic, or each along an axis of the bar ('along' it,
-        'across' it, or 'ver', the vertical).
-    vhtraits : optional
-        The velocity height traits, one for each velocity polar trait
-        (of the factor one where none are given).
-    rnodes : Nodes or Sequence of float, optional
-        The radii of its nodes along its long axis (arcsec), from 0 to
-        rmax at least; by default 0 and rmax. A profile given at nodes
-        (see LightNodewise) takes them, and its traits.
-    rstep : float, optional
-        The width of the rings its traits are evaluated on, at most half
-        the smallest separation of its radii; by default that, or 1 if
-        less.
-    interp : str, optional
-        How the values at its nodes are interpolated between them:
-        'linear', 'akima' or 'pchip'.
-    name : str, optional
-        Its name (see Component).
-
-    Raises
-    ------
-    ValueError
-        If rmax is not a finite number greater than zero, the profile
-        has axis ratios of its own, the nodes are not valid or not from
-        0 to rmax at least, the traits are not valid
-        (see component_traits.KinematicTraits) or a bar does not take
-        one of them (see BAR_TRAITS), or an option of nodes or traits is
-        given without them.
+    axis of its plane (as of a disk of spiral arms).
     """
 
     noun = 'bar'
-    shape_name = 'bar'
-    shape_title = 'Bar'
 
     config_start = dict(
         profile=dict(type='ferrers'),
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'))
-
-    shape_parts = (
-        ComponentPart('profile'), ComponentPart('shape'),
-        ComponentPart('vptraits', 'vhtraits'), ComponentPart('dptraits'),
-        ComponentPart('light'), ComponentPart('opacity'))
-
-    @classmethod
-    def trait_table(cls) -> TraitTable:
-        return BAR_TRAITS
 
     def _shape_options(self) -> dict[str, Any]:
         return dict(shape=bar_shape_parser.dump(self._bar_shape))
@@ -213,14 +166,19 @@ class Bar(ProfiledComponent[BarShape], abc.ABC):
         self._bar_shape = BarOval() if shape is None else shape
         nodes = None if rnodes is None else as_nodes(rnodes)
         self._traits_motion = traits_motion(
-            BAR_TRAITS, float(rmax), vptraits, dptraits, vhtraits, nodes,
-            rstep, interp)
+            self.trait_table(), float(rmax), vptraits, dptraits, vhtraits,
+            nodes, rstep, interp)
         geometry = _PLACE_PDESCS if self._traits_motion is None \
             else _PLACE_PDESCS | _MOTION_PDESCS
         super().__init__(
             profile=profile, rmax=rmax, shape=self._bar_shape,
             geometry=geometry, motion=self._traits_motion, light=light,
             opacity=opacity, rnodes=nodes, interp=interp, name=name)
+
+    @classmethod
+    @abc.abstractmethod
+    def trait_table(cls) -> TraitTable:
+        """Return the traits that it takes."""
 
     def bar_shape(self) -> BarShape:
         """Return its shape."""
@@ -230,45 +188,19 @@ class Bar(ProfiledComponent[BarShape], abc.ABC):
         """Return how its stars move, if they do."""
         return self._traits_motion
 
-    def reach(self, params: ParamValues) -> float:
-        return max(
-            self._bar_shape.reach(params),
-            self._bar_shape.axis_ratios(params)[1])
+    @abc.abstractmethod
+    def height(self, params: ParamValues) -> float:
+        """
+        Return its height over its length, at the values of its
+        parameters: 0 of a thin one.
+        """
 
-    def _depth_at(self, params: ParamValues, r: float) -> float:
-        # That of its profile seen face-on (as a sphere), times the
-        # length of its body of the radius 1 along the line of sight
-        # over that of the sphere (exactly, of an oval)
-        R, z = np.array([r]), np.zeros(1)
-        round_ = float(
-            self._profile.projected_density(params, 1.0, 0.0, R, z)[0]
-            / self._profile.light(params, 1.0)(R, z)[0][0])
-        x, y, z = bar_frame(params)[:, 2]
-        s = np.hypot(x, y) * self._bar_shape.outline(
-            params, np.arctan2(y, x))
-        return round_ / float(np.hypot(
-            s, z / self._bar_shape.axis_ratios(params)[1]))
+    def reach(self, params: ParamValues) -> float:
+        return max(self._bar_shape.reach(params), self.height(params))
 
     def flux(self, params: ParamValues, state: ComponentState | None) -> float:
         # That of its profile, within its outline
         return self._profile.flux(params) * self._bar_shape.area(params)
-
-    def followed_terms(
-            self, params: ParamValues, kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # Its mean around the axis: at each azimuth, where the radius of
-        # its outline is g R, m^2 = g^2 (R^2 + z^2 / (q g)^2), a
-        # flattened spheroid of the axis ratio q g and of its profile, g
-        # times smaller
-        shape, terms = ShapeFlattened(), []
-        _, q = self._bar_shape.axis_ratios(params)
-        for g, share in outline_means(self._bar_shape, params):
-            seen = dict(params) | dict(q=q * g) | {
-                name: np.asarray(params[name]) * share
-                for name in self._profile.amplitudes()}
-            terms += self._profile.mass_terms(
-                seen, shape, kpc_per_arcsec / g)
-        return terms
 
     def sky_gap(self) -> str | None:
         return (
@@ -301,23 +233,302 @@ class Bar(ProfiledComponent[BarShape], abc.ABC):
             self, driver, nlines, dtype, motion, opacity_rows, turn)
 
 
-class LineBar(SelfAbsorbingRole, Bar):
+class ThinBar(Bar, abc.ABC):
     """
-    A bar that emits lines, and can absorb them (e.g. of its gas; the
-    coefficients of its self-absorption are traits of the radius and the
-    azimuth of its dispersion traits). It moves as its traits give, as a
-    spectral axis and its self-absorption need; still, images see it.
+    A bar whose light is in its plane: the base of the thin bars of
+    lines (LineThinBar) and of a continuum (ContinuumThinBar), e.g. of
+    the gas of a thin disk. It is evaluated at every pixel of the grid,
+    where its plane crosses the line of sight (as a thin disk is, see
+    ThinDisk; edge-on, it is not seen).
 
-    See Bar and SelfAbsorbingRole.
+    The bars of stars are thick: a thin one that fits the image of a
+    thick one is too wide (e.g. by 40% at an inclination of 60 degrees,
+    of a width of 0.35 and a height of 0.2 of its length, along the
+    major axis). A bar that has a height, is of dust or absorbs its
+    lines is a thick bar (see ThickBar).
+
+    Parameters
+    ----------
+    profile : LightProfile
+        Its light profile, of one that takes a shape.
+    rmax : float
+        How far it is drawn on a grid with a depth axis: the radius
+        (arcsec) of the sphere around its centre that holds its light
+        there, which sets the depth axis (see Bounded). On a grid
+        without one, it is drawn to any radius.
+    shape : BarShape, optional
+        Its shape: an oval (the default), or boxy.
+    vptraits : VPTrait or Sequence of VPTrait, optional
+        The velocity polar traits of its stream (parameters 'vpt_*'),
+        along it ('tan'). A bar with vptraits and dptraits moves.
+    dptraits : DPTrait or Sequence of DPTrait, optional
+        The velocity dispersion polar traits (parameters 'dpt_*'):
+        isotropic, or each along an axis of the bar ('along' it,
+        'across' it, or 'ver', the vertical).
+    rnodes : Nodes or Sequence of float, optional
+        The radii of its nodes along its long axis (arcsec), from 0 to
+        rmax at least; by default 0 and rmax. A profile given at nodes
+        (see LightNodewise) takes them, and its traits.
+    rstep : float, optional
+        The width of the rings its traits are evaluated on, at most half
+        the smallest separation of its radii; by default that, or 1 if
+        less.
+    interp : str, optional
+        How the values at its nodes are interpolated between them:
+        'linear', 'akima' or 'pchip'.
+    name : str, optional
+        Its name (see Component).
+
+    Raises
+    ------
+    ValueError
+        If rmax is not a finite number greater than zero, the profile
+        has axis ratios of its own, the nodes are not valid or not from
+        0 to rmax at least, the traits are not valid
+        (see component_traits.KinematicTraits) or a thin bar does not
+        take one of them (see THIN_BAR_TRAITS), or an option of nodes or
+        traits is given without them.
+    """
+
+    shape_name = 'thin_bar'
+    shape_title = 'Thin bar'
+
+    shape_parts = (
+        ComponentPart('profile'), ComponentPart('shape'),
+        ComponentPart('vptraits'), ComponentPart('dptraits'),
+        ComponentPart('light'))
+
+    @classmethod
+    def load(cls, info: dict[str, Any]) -> Self:
+        return super().load(leave_thick_options(info, _THICK_OPTIONS, 'bar'))
+
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return THIN_BAR_TRAITS
+
+    @staticmethod
+    def has_height() -> bool:
+        return False
+
+    def is_thin(self) -> bool:
+        return True
+
+    def needs_depth(self, spectral: bool) -> bool:
+        return False
+
+    def height(self, params: ParamValues) -> float:
+        return 0.0
+
+    def extent_cut(self, params: ParamValues) -> tuple[str, float]:
+        # Of its light in its plane
+        return 'rmax', share_beyond(
+            self._profile, params, self._rmax / self.reach(params))
+
+    def _depth_at(self, params: ParamValues, r: float) -> None:
+        return None
+
+    def followed_density(self) -> FollowedDensity:
+        """
+        Return what the mass can follow of its density (see Followable):
+        a thin disk, its mean around the axis of its plane.
+        """
+        return FollowedDensity(DiskDensity, thick=False)
+
+    def mass_density(
+            self,
+            params: ParamValues,
+            kpc_per_arcsec: float,
+            mass_per_unit_: float | None
+    ) -> ThinBarDensity:
+        return ThinBarDensity(self, params, kpc_per_arcsec, mass_per_unit_)
+
+
+class ThickBar(Bar, abc.ABC):
+    """
+    A bar with a height: the base of the thick bars of lines
+    (LineThickBar), of a continuum (ContinuumThickBar) and of dust
+    (DustThickBar). At the height z above its plane, its profile is of
+    the radius m^2 = s^2 + (z / q)^2, s that of its shape
+    (see BarShape), of its height q over its length. As an image alone
+    does not tell how thick a bar is, tie q, or give it a prior.
+
+    The speed of its stream changes with |z| as its height traits give,
+    and its dispersion traits are of the radius sqrt(s^2 + z^2). A bar
+    as wide as it is long, without a pattern speed, is a flattened
+    spheroid of the same traits. The mean of its density around the axis
+    of its plane, which a mass that follows it has, is exactly a mean of
+    flattened spheroids, one for each azimuth.
+
+    Parameters
+    ----------
+    profile : LightProfile
+        Its light profile (of the optical depth of a bar of dust), of
+        one that takes a shape.
+    rmax : float
+        How far it is drawn on a grid with a depth axis: the radius
+        (arcsec) of the sphere around its centre that holds its light
+        there, which sets the depth axis (see Bounded).
+    shape, vptraits, dptraits : optional
+        As those of ThinBar.
+    vhtraits : VHTrait or Sequence of VHTrait, optional
+        The velocity height traits, one for each velocity polar trait
+        (of the factor one where none are given).
+    rnodes, rstep, interp, name : optional
+        As those of ThinBar.
+
+    Raises
+    ------
+    ValueError
+        As ThinBar (of the traits THICK_BAR_TRAITS).
+    """
+
+    shape_name = 'thick_bar'
+    shape_title = 'Thick bar'
+
+    shape_parts = (
+        ComponentPart('profile'), ComponentPart('shape'),
+        ComponentPart('vptraits', 'vhtraits'), ComponentPart('dptraits'),
+        ComponentPart('light'), ComponentPart('opacity'))
+
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return THICK_BAR_TRAITS
+
+    def shape_pdescs(self) -> dict[str, ParamDesc]:
+        return super().shape_pdescs() | dict(q=ParamScalarDesc(
+            title='Height over length',
+            desc="the height of the bar over its length: its thickness over "
+                 "its long axis",
+            min=0, min_exclusive=True, max=1, unit='', default=0.25))
+
+    def height(self, params: ParamValues) -> float:
+        return float(params['q'])
+
+    def _depth_at(self, params: ParamValues, r: float) -> float:
+        # That of its profile seen face-on (as a sphere), times the
+        # length of its body of the radius 1 along the line of sight
+        # over that of the sphere (exactly, of an oval)
+        R, z = np.array([r]), np.zeros(1)
+        round_ = float(
+            self._profile.projected_density(params, 1.0, 0.0, R, z)[0]
+            / self._profile.light(params, 1.0)(R, z)[0][0])
+        x, y, z = bar_frame(params)[:, 2]
+        s = np.hypot(x, y) * self._bar_shape.outline(
+            params, np.arctan2(y, x))
+        return round_ / float(np.hypot(s, z / self.height(params)))
+
+    def mass_density(
+            self,
+            params: ParamValues,
+            kpc_per_arcsec: float,
+            mass_per_unit_: float | None
+    ) -> SpheroidDensity:
+        # Its mean around the axis: at each azimuth, where the radius of
+        # its outline is g R, m^2 = g^2 (R^2 + z^2 / (q g)^2), a
+        # flattened spheroid of the axis ratio q g and of its profile, g
+        # times smaller
+        shape, terms, q = ShapeFlattened(), [], self.height(params)
+        for g, share in outline_means(self._bar_shape, params):
+            seen = dict(params) | dict(q=q * g) | {
+                name: np.asarray(params[name]) * share
+                for name in self._profile.amplitudes()}
+            terms += self._profile.mass_terms(
+                seen, shape, kpc_per_arcsec / g)
+        return SpheroidDensity(terms, mass_per_unit_)
+
+
+class LineThinBar(LineRole, ThinBar):
+    """
+    A flat bar that emits lines (e.g. of its gas). It moves as its
+    traits give, as a spectral axis needs; still, images see it.
+
+    See ThinBar and LineRole.
     """
 
     @staticmethod
     def type() -> str:
-        return 'line_bar'
+        return 'line_thin_bar'
 
     @staticmethod
     def type_title() -> str:
-        return 'Bar of lines'
+        return 'Thin bar of lines'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: BarShape | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: Length | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(LineThinBar.__init__, locals())
+        super().__init__(
+            profile=profile, rmax=rmax, light=self.make_light(lines, unit),
+            shape=shape, vptraits=vptraits, dptraits=dptraits,
+            rnodes=rnodes, rstep=rstep, interp=interp, name=name)
+
+
+class ContinuumThinBar(ContinuumRole, ThinBar):
+    """
+    A flat bar that emits a continuum (its stars, seen in a band).
+    Still, or moving as its traits give.
+
+    See ThinBar and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_thin_bar'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thin bar of continuum'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: BarShape | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: Length | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(ContinuumThinBar.__init__, locals())
+        super().__init__(
+            profile=profile, rmax=rmax, light=self.make_light(bands, unit),
+            shape=shape, vptraits=vptraits, dptraits=dptraits,
+            rnodes=rnodes, rstep=rstep, interp=interp, name=name)
+
+
+class LineThickBar(SelfAbsorbingRole, ThickBar):
+    """
+    A thick bar that emits lines, and can absorb them (e.g. of its gas;
+    the coefficients of its self-absorption are traits of the radius and
+    the azimuth of its dispersion traits). It moves as its traits give,
+    as a spectral axis and its self-absorption need; still, images see
+    it.
+
+    See ThickBar and SelfAbsorbingRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'line_thick_bar'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thick bar of lines'
 
     def __init__(
             self,
@@ -336,7 +547,7 @@ class LineBar(SelfAbsorbingRole, Bar):
             interp: Interp = 'linear',
             name: str | None = None
     ):
-        check_options(LineBar.__init__, locals())
+        check_options(LineThickBar.__init__, locals())
         self.check_absorption(
             self_absorption is not None, vptraits is not None)
         super().__init__(
@@ -346,21 +557,21 @@ class LineBar(SelfAbsorbingRole, Bar):
             opacity=self_absorption, name=name)
 
 
-class ContinuumBar(ContinuumRole, Bar):
+class ContinuumThickBar(ContinuumRole, ThickBar):
     """
-    A bar that emits a continuum (its stars, seen in a band). Still, or
-    moving as its traits give.
+    A thick bar that emits a continuum (its stars, seen in a band).
+    Still, or moving as its traits give.
 
-    See Bar and ContinuumRole.
+    See ThickBar and ContinuumRole.
     """
 
     @staticmethod
     def type() -> str:
-        return 'continuum_bar'
+        return 'continuum_thick_bar'
 
     @staticmethod
     def type_title() -> str:
-        return 'Bar of continuum'
+        return 'Thick bar of continuum'
 
     def __init__(
             self,
@@ -378,7 +589,7 @@ class ContinuumBar(ContinuumRole, Bar):
             interp: Interp = 'linear',
             name: str | None = None
     ):
-        check_options(ContinuumBar.__init__, locals())
+        check_options(ContinuumThickBar.__init__, locals())
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(bands, unit),
             shape=shape, vptraits=vptraits, dptraits=dptraits,
@@ -386,21 +597,21 @@ class ContinuumBar(ContinuumRole, Bar):
             name=name)
 
 
-class DustBar(DustRole, Bar):
+class DustThickBar(DustRole, ThickBar):
     """
-    A bar of dust: its profile is that of the optical depth at V, which
-    dims the light behind it and within it.
+    A thick bar of dust: its profile is that of the optical depth at V,
+    which dims the light behind it and within it.
 
-    See Bar and DustRole.
+    See ThickBar and DustRole.
     """
 
     @staticmethod
     def type() -> str:
-        return 'dust_bar'
+        return 'dust_thick_bar'
 
     @staticmethod
     def type_title() -> str:
-        return 'Bar of dust'
+        return 'Thick bar of dust'
 
     def __init__(
             self,
@@ -412,106 +623,7 @@ class DustBar(DustRole, Bar):
             interp: Interp = 'linear',
             name: str | None = None
     ):
-        check_options(DustBar.__init__, locals())
+        check_options(DustThickBar.__init__, locals())
         super().__init__(
             profile=profile, rmax=rmax, shape=shape, rnodes=rnodes,
             interp=interp, opacity=self.make_opacity(law), name=name)
-
-
-# The parameters of a bar that are groups of its buffer as they are, by
-# the names that the native BarArgs has for them
-_NATIVE_PARAMS = dict(
-    xpos='xpos', ypos='ypos', vsys='vsys', width='p', height='q',
-    pattern='omega')
-
-
-class BarPlan(ProfiledPlan):
-    """
-    The evaluation of a Bar on a driver and dtype (see ProfiledPlan).
-    turn is the turn of its galaxy, if that is seen from another side.
-    """
-
-    NATIVE = 'Bar'
-
-    def __init__(
-            self, bar: Bar, driver: Driver, nlines: int, dtype: np.dtype,
-            motion: ComponentMotion | None = None,
-            opacity_rows: Sequence[int] | None = None,
-            turn: Turn | None = None
-    ):
-        placement = dict.fromkeys(_NATIVE_PARAMS, 1) \
-            | dict(frame=9, corners=1, reach=1)
-        super().__init__(
-            bar, driver, dtype, placement, nlines, motion, opacity_rows)
-        self._bar = bar
-        self._turn = turn
-
-    def peaks(self, params: ParamValues, grid: NativeGrid) -> Sequence[Peak]:
-        # Its centre: of its density, or of its projection, whose short
-        # axis is that of an oval of its width and height
-        profile = self._bar.profile()
-        if grid['spat_step'][2]:
-            width = profile.core(params, min(params['p'], params['q']), None)
-        else:
-            width = profile.core(params, short_axis(
-                bar_frame(self._seen(params)), params), 90.0)
-        return [Peak(
-            params['xpos'], params['ypos'], 0.0, width, compact=True)]
-
-    def _seen(self, params: ParamValues) -> ParamValues:
-        """
-        Return the values of its parameters with those of its plane as
-        its galaxy is seen (see Turn).
-        """
-        return params if self._turn is None else self._turn.axis(params)
-
-    def _write_placement(self, params: ParamValues) -> ParamValues:
-        host = self._buffer.host
-        shape = self._bar.bar_shape()
-        for group, name in _NATIVE_PARAMS.items():
-            host(group)[:] = params.get(name, 0.0)
-        host('frame')[:] = bar_frame(self._seen(params)).ravel()
-        host('corners')[:] = shape.corners(params)
-        host('reach')[:] = shape.reach(params)
-        return params
-
-    def _takes_projection(
-            self, params: ParamValues, projected: bool) -> bool:
-        # The light of a box is added up along the line of sight
-        return projected and self._bar.bar_shape().corners(params) == 2
-
-    def _terms(self, params: ParamValues, projection: bool) -> np.ndarray:
-        # The kernels project the profile seen face-on, as its sphere is
-        profile = self._bar.profile()
-        if projection:
-            return profile.projected_terms(params, 1.0, 0.0)
-        return profile.terms(params, params['q'])
-
-
-def bar_frame(params: ParamValues) -> np.ndarray:
-    """
-    Return the turn of the sky to the frame of a bar at the values of
-    its parameters, whose rows are its axes on the sky
-    (see plane_frame): x along it, y across it, and z the axis of its
-    plane.
-    """
-    # A turned galaxy has the azimuth of its new line of nodes
-    # (see Turn.axis)
-    a = np.radians(params['azim'] - params.get('theta0', 0.0))
-    along = np.array([
-        [np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0],
-        [0, 0, 1]])
-    return along @ plane_frame(params['posa'], params['incl'])
-
-
-def short_axis(frame: np.ndarray, params: ParamValues) -> float:
-    """
-    Return the short semi-axis on the sky of an ellipsoid of the
-    semi-axes 1, p and q, in the frame whose rows are its axes on the
-    sky.
-    """
-    axes = np.array([1.0, params['p'], params['q']])
-    # The outline of its projection is that of the points (a_i f_i . u),
-    # f_i the parts of its axes on the plane of the sky
-    projected = frame[:, :2] * axes[:, None]
-    return float(np.linalg.svd(projected, compute_uv=False)[-1])

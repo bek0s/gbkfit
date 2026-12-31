@@ -11,7 +11,7 @@ import astropy.units
 import numpy as np
 
 from gbkfit.config import (
-    ConfigProblem, InputError, check_name, check_options, report_unknown)
+    ConfigProblem, InputError, check_name, check_options)
 from gbkfit.driver import Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
@@ -25,7 +25,7 @@ from .._line_opacity import LineOpacity
 from .._native import light_setup
 from .._nodal import TraitTable
 from .._profiles import ComponentProfiles
-from ..base import ComponentLinks, ComponentPart
+from ..base import ComponentLinks, ComponentPart, leave_thick_options
 from ..component_traits import (
     KinematicTraits, NodalShape, density_traits, kinematic_traits)
 from ..extinction import ExtinctionLaw
@@ -546,14 +546,7 @@ class ThinDisk(Disk, abc.ABC):
 
     @classmethod
     def load(cls, info: dict[str, Any]) -> Self:
-        # The options of a thick disk are reported as such, not as
-        # unknown ones (left out in lenient mode, as unknown ones are)
-        if given := [name for name in _THICK_OPTIONS if name in info]:
-            report_unknown(
-                "options of a thick disk (e.g. type: line_thick_disk), "
-                "which a thin disk does not take", given, ())
-            info = {k: v for k, v in info.items() if k not in given}
-        return super().load(info)
+        return super().load(leave_thick_options(info, _THICK_OPTIONS, 'disk'))
 
     @staticmethod
     def has_height() -> bool:

@@ -29,7 +29,7 @@ from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ParamValues
 from ...geometries import Turn, geometry_pdesc
-from ...mass.profiles import SpheroidProfile
+from ...mass.base import SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
 from .. import traits
 from .._line_opacity import LineOpacity
@@ -261,10 +261,14 @@ class Spheroid(ProfiledComponent[SpheroidShape], abc.ABC):
         # Of its profile to any radius, as its images have it
         return self._profile.flux(params)
 
-    def followed_terms(
-            self, params: ParamValues, kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        return self._profile.mass_terms(params, self._shape, kpc_per_arcsec)
+    def mass_density(
+            self,
+            params: ParamValues,
+            kpc_per_arcsec: float,
+            mass_per_unit_: float | None
+    ) -> SpheroidDensity:
+        return SpheroidDensity(self._profile.mass_terms(
+            params, self._shape, kpc_per_arcsec), mass_per_unit_)
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
         return spheroid_families(self, False)

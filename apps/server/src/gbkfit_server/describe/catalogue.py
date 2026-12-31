@@ -25,7 +25,7 @@ from gbkfit.grid import (
     VelocityConvention,
     air_refractive_index,
 )
-from gbkfit.model import Disk, Particles, Point
+from gbkfit.model import Particles
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, OneOf, Options, Quantity
 from gbkfit_server.scene.axes import readable_rest, value_in
@@ -249,10 +249,10 @@ def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
     return ComponentType(
         role=cls.role_name, role_title=cls.role_title,
         shape=cls.shape_name, shape_title=cls.shape_title,
-        has_height=_has_height(cls),
+        has_height=cls.has_height(),
         # Particles have heights too, but are drawn one by one, not as
         # voxels
-        has_depth=_has_height(cls) and not issubclass(cls, Particles),
+        has_depth=cls.has_height() and not issubclass(cls, Particles),
         parts=tuple(
             ComponentPart(option=part.option, heights=part.heights)
             for part in cls.parts()),
@@ -262,16 +262,6 @@ def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
         directions=() if table is None else tuple(table.directions),
         dispersion_directions=() if table is None
         else tuple(table.dispersion_directions))
-
-
-def _has_height(cls: type[gbkfit.model.Component]) -> bool:
-    """
-    Check whether the components of a class extend out of a plane. A
-    class of disks tells this itself. Points do not, and all others do.
-    """
-    if issubclass(cls, Disk):
-        return cls.has_height()
-    return not issubclass(cls, Point)
 
 
 def _fitter_kind(type_: str, cls: type[Fitter]) -> FitterKind:

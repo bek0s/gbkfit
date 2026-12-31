@@ -7,13 +7,15 @@ can do with it (Followable, Bounded).
 
 import abc
 import dataclasses
+from collections.abc import Sequence
 from typing import (
     TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol, runtime_checkable)
 
 import numpy as np
 
 from gbkfit.config import (
-    ConfigProblem, TypedSerializable, check_name, option_names)
+    ConfigProblem, TypedSerializable, check_name, option_names,
+    report_unknown)
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues
 from ..geometries import Turn
@@ -240,10 +242,18 @@ class Component(TypedSerializable, abc.ABC):
             Whether the light is seen on a spectral axis.
         """
 
+    @staticmethod
+    def has_height() -> bool:
+        """
+        Check whether the components of its type extend out of a plane;
+        they do here (not a thin disk or bar, nor a point).
+        """
+        return True
+
     def is_thin(self) -> bool:
         """
-        Check whether it is a surface without a thickness (a thin disk);
-        not here.
+        Check whether it is a surface without a thickness (a thin disk
+        or bar); not here.
         """
         return False
 
@@ -488,6 +498,24 @@ def dump_name(component: Component) -> dict[str, Any]:
     """Return the name option of a component: none if it has no name."""
     name = component.name()
     return dict(name=name) if name is not None else {}
+
+
+def leave_thick_options(
+        info: dict[str, Any], options: Sequence[str], shape: str
+) -> dict[str, Any]:
+    """
+    Return the configuration of a thin component without the options
+    that only a thick one of its shape (e.g. 'disk') takes, which are
+    reported as such, not as unknown ones: an error, or in lenient mode,
+    as those are, a warning.
+    """
+    given = [name for name in options if name in info]
+    if not given:
+        return info
+    report_unknown(
+        f"options of a thick {shape} (e.g. type: line_thick_{shape}), which "
+        f"a thin {shape} does not take", given, ())
+    return {name: value for name, value in info.items() if name not in given}
 
 
 @runtime_checkable

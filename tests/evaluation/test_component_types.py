@@ -35,7 +35,8 @@ SHAPES = dict(
     orbit_spheroid={
         'profile', 'rmax', 'shape', 'norbits', 'turns', 'seed', 'tolerance',
         'rnodes', 'interp', 'name'},
-    bar={'profile', 'rmax', 'shape', 'rnodes', 'interp', 'name'},
+    thin_bar={'profile', 'rmax', 'shape', 'rnodes', 'interp', 'name'},
+    thick_bar={'profile', 'rmax', 'shape', 'rnodes', 'interp', 'name'},
     point={'depth', 'name'},
     particles={'file', 'name'})
 KINEMATICS = dict(
@@ -45,23 +46,24 @@ KINEMATICS = dict(
         'pressure_support', 'fluid'},
     cone={'vptraits', 'dptraits', 'vhtraits', 'dhtraits'},
     spheroid={'vptraits', 'dptraits', 'vhtraits', 'rstep'},
-    bar={'vptraits', 'dptraits', 'vhtraits', 'rstep'},
+    thin_bar={'vptraits', 'dptraits', 'rstep'},
+    thick_bar={'vptraits', 'dptraits', 'vhtraits', 'rstep'},
     point={'kinematics'})
 DUST_KINEMATICS = dict(thick_disk={'vptraits', 'dptraits', 'fluid'})
 ROLES = dict(
     line={'lines', 'unit'}, continuum={'bands', 'unit'}, dust={'law'})
 SELF_ABSORBING = (
-    'line_thick_disk', 'line_cone', 'line_spheroid', 'line_bar')
+    'line_thick_disk', 'line_cone', 'line_spheroid', 'line_thick_bar')
 
 # Every type, by its role and shape
 TYPES = {
     'line': (
         'thin_disk', 'thick_disk', 'cone', 'spheroid', 'jeans_spheroid',
-        'bar', 'point', 'particles'),
+        'thin_bar', 'thick_bar', 'point', 'particles'),
     'continuum': (
         'thin_disk', 'thick_disk', 'cone', 'spheroid', 'jeans_spheroid',
-        'orbit_spheroid', 'bar', 'point', 'particles'),
-    'dust': ('thick_disk', 'cone', 'spheroid', 'bar')}
+        'orbit_spheroid', 'thin_bar', 'thick_bar', 'point', 'particles'),
+    'dust': ('thick_disk', 'cone', 'spheroid', 'thick_bar')}
 ALL = [f'{role}_{shape}' for role, shapes in TYPES.items()
        for shape in shapes]
 

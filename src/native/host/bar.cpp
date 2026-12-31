@@ -8,6 +8,16 @@ template<typename T> void
 bar_evaluate(
         const BarArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
+    if (!a.height)
+    {
+        with_gmodel_output(g, f, [&]<Output Out>() {
+            host::for_each_spaxel(g, [&](int x, int y) {
+                gmodel_smbar_evaluate_layer<Out>(
+                        x, y, a, g, f, LightAdd<host::add<T>>{});
+            });
+        });
+        return;
+    }
     if (a.projected)
     {
         host::for_each_spaxel(g, [&](int x, int y) {

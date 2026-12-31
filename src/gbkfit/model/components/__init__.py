@@ -31,7 +31,8 @@ from ._profiles import DISPERSION_DIRECTIONS, ComponentProfiles
 from ._units import (
     DataUnit, check_data_unit, check_line_units_agree, mass_ratio_unit)
 from .bars import (
-    Bar, BarBoxy, BarOval, BarShape, ContinuumBar, DustBar, LineBar)
+    Bar, BarBoxy, BarOval, BarShape, ContinuumThickBar, ContinuumThinBar,
+    DustThickBar, LineThickBar, LineThinBar, ThickBar, ThinBar)
 from .cones import Cone, ContinuumCone, DustCone, LineCone
 from .disks import (
     Clouds, CloudsFixedCount, CloudsFixedFlux, ContinuumThickDisk,
@@ -50,7 +51,8 @@ component_parser = TypedParser(Component, [
     LineCone,
     LineSpheroid,
     LineJeansSpheroid,
-    LineBar,
+    LineThinBar,
+    LineThickBar,
     LinePoint,
     LineParticles,
     ContinuumThinDisk,
@@ -59,13 +61,14 @@ component_parser = TypedParser(Component, [
     ContinuumSpheroid,
     ContinuumJeansSpheroid,
     ContinuumOrbitSpheroid,
-    ContinuumBar,
+    ContinuumThinBar,
+    ContinuumThickBar,
     ContinuumPoint,
     ContinuumParticles,
     DustThickDisk,
     DustCone,
     DustSpheroid,
-    DustBar], family='component', family_title='Component')
+    DustThickBar], family='component', family_title='Component')
 
 
 # Not in it: check_line_units_agree and mass_ratio_unit, the units of
@@ -80,31 +83,35 @@ __all__ = [
     'CloudsFixedCount',
     'CloudsFixedFlux',
     'Cone',
-    'ContinuumBar',
     'ContinuumCone',
     'ContinuumJeansSpheroid',
     'ContinuumOrbitSpheroid',
     'ContinuumSpheroid',
+    'ContinuumThickBar',
     'ContinuumThickDisk',
+    'ContinuumThinBar',
     'ContinuumThinDisk',
     'DataUnit',
     'Disk',
-    'DustBar',
     'DustCone',
     'DustSpheroid',
+    'DustThickBar',
     'DustThickDisk',
     'JeansSpheroid',
-    'LineBar',
     'LineCone',
     'LineJeansSpheroid',
     'LineOpacity',
     'LineSpheroid',
+    'LineThickBar',
     'LineThickDisk',
+    'LineThinBar',
     'LineThinDisk',
     'OrbitLibraryState',
     'OrbitSpheroid',
     'Spheroid',
+    'ThickBar',
     'ThickDisk',
+    'ThinBar',
     'ThinDisk',
     'TraitSpheroid',
     'TraitTable',

@@ -5,11 +5,11 @@
 
 namespace gbkfit {
 
-// A bar, as the smooth bar kernel takes it (with the grid it is evaluated
-// on and the outputs: see GridArgs). Its frame has the centre at its
-// origin, x along the bar, y across it in the plane of its galaxy, and z
-// the height above the plane. Plain data, so that it can be passed by
-// value to a cuda kernel.
+// A bar, thin or thick, as the smooth bar kernel takes it (with the grid
+// it is evaluated on and the outputs: see GridArgs). Its frame has the
+// centre at its origin, x along the bar, y across it in the plane of its
+// galaxy, and z the height above the plane. Plain data, so that it can be
+// passed by value to a cuda kernel.
 template<typename T>
 struct BarArgs
 {
@@ -24,18 +24,20 @@ struct BarArgs
     const T* frame = nullptr;
 
     // Its shape: the radius of the point (x, y) of its plane is s =
-    // (|x|^c + |y / p|^c)^(1 / c), of the width p and the height q of the
-    // bar over its length, and c = 2 for an oval; how far its outline
-    // reaches from the centre over its radius s (the corners of a boxy
-    // one: more than 1). One value each.
+    // (|x|^c + |y / p|^c)^(1 / c), of the width p of the bar over its
+    // length, and c = 2 for an oval; the height q of a thick bar over its
+    // length (none for a thin one, whose light is in its plane); how far
+    // its outline reaches from the centre over its radius s (the corners of
+    // a boxy one: more than 1). One value each.
     const T* width = nullptr;
     const T* height = nullptr;
     const T* corners = nullptr;
     const T* reach = nullptr;
 
     // Its light profile, of the radius s and the height z: of one term, of
-    // its density (of the axis ratio q), or, for the projection of an oval
-    // (see projected), of the surface density of the profile seen face-on
+    // its density (of the axis ratio q), or, of a thin bar and for the
+    // projection of an oval (see projected), of the surface density of the
+    // profile seen face-on
     LightProfileArgs<T> profile;
 
     // Its kinematics (optional): the pattern speed, that of its turn as a
@@ -62,8 +64,10 @@ struct BarArgs
     TraitSet<T> opt;
     const int* opt_rows = nullptr;
 
-    // Whether it is evaluated as its projection on the sky, on a grid
-    // without a depth axis; or else on the voxels of a grid with one
+    // Whether it is evaluated on a grid without a depth axis: a thick bar as
+    // its projection on the sky, or else on the voxels of the grid. On a
+    // grid with a depth axis, its light is within the sphere of radius rmax
+    // around its centre (see LightProfileArgs::rmax).
     bool projected = false;
 };
 

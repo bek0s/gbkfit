@@ -382,6 +382,10 @@ class Point(Component, abc.ABC):
         """
         return self._depth
 
+    @staticmethod
+    def has_height() -> bool:
+        return False
+
     def needs_depth(self, spectral: bool) -> bool:
         return False
 

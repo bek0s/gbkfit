@@ -40,7 +40,7 @@ COMPONENTS = dict(
                    profile=dict(type='sersic'),
                    shape=dict(type='flattened'), **KINEMATICS),
               dict(ie=1, re=4, n=1.5, q=0.6, vpt_vt=150, dpt_a=20)),
-    bar=(dict(type='line_bar', rmax=16, profile=dict(type='sersic'),
+    bar=(dict(type='line_thick_bar', rmax=16, profile=dict(type='sersic'),
               shape=dict(type='boxy'), **KINEMATICS),
          dict(ie=1, re=4, n=1.5, p=0.5, q=0.3, c0=1, azim=40, omega=10,
               vpt_vt=150, dpt_a=20)),

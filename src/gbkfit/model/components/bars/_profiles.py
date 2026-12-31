@@ -3,8 +3,10 @@ The radial profiles of a bar (see ComponentProfiles), along the distance
 from its centre in its plane: the means around its axis of its surface
 density seen face-on, and of its motion, if it moves, of the speeds and
 the dispersions of its stars at the midplane, within its rmax only,
-where it has stars. And the means of its outline that the gravity of a
-mass that follows it takes (outline_means).
+where it has stars. And the means that the gravity of a mass that
+follows it takes: of its density (mean_density), and of its outline
+(outline_means). And the light of a profile beyond a radius
+(share_beyond).
 """
 
 import math
@@ -17,6 +19,7 @@ from gbkfit.params import ParamValues
 from .._profiles import (
     ComponentProfiles, MOTION_FAMILIES, at_midplane, directional_dispersions,
     isotropic)
+from ..light_profiles import LightProfile
 from ..stage import ComponentState
 from ..traits import DPT_DIRECTION_DEFAULT
 from .shapes import BarShape
@@ -31,6 +34,10 @@ if TYPE_CHECKING:
 # profiles
 _NOUTLINE = 24
 _NPROFILE = 48
+
+# The edges of the rings that the light of a profile is added up in,
+# over the radius to which it is (see share_beyond)
+_RING_EDGES = np.concatenate(([0.0], np.geomspace(1e-4, 1, 33)))
 
 
 def quarter_azimuths(number: int) -> tuple[np.ndarray, np.ndarray]:
@@ -54,6 +61,38 @@ def outline_means(
     azimuths, weights = quarter_azimuths(_NOUTLINE)
     outline = shape.outline(params, azimuths)
     return list(zip(outline.tolist(), weights.tolist()))
+
+
+def mean_density(bar: Bar, params: ParamValues, R: np.ndarray) -> np.ndarray:
+    """
+    Return the mean around the axis of its plane of the surface density
+    of a bar seen face-on, at the distances R from its centre (arcsec).
+    """
+    azimuths, weights = quarter_azimuths(_NPROFILE)
+    radii = np.asarray(R, dtype=float)[:, None] \
+        * bar.bar_shape().outline(params, azimuths)
+    return bar.profile().projected_density(
+        params, 1.0, 0.0, radii, np.zeros(1)) @ weights
+
+
+def share_beyond(
+        profile: LightProfile, params: ParamValues, radius: float
+) -> float:
+    """
+    Return the share of the light of a profile, seen face-on, beyond a
+    radius (arcsec), at the values of its parameters: its flux less the
+    integral of its surface density to there, by Gauss-Legendre
+    quadrature in rings that grow from its centre (see _RING_EDGES).
+    """
+    flux = profile.flux(params)
+    if not flux > 0:
+        return 0.0
+    x, w = np.polynomial.legendre.leggauss(8)
+    half = np.diff(_RING_EDGES)[:, None] * radius / 2
+    r = _RING_EDGES[:-1, None] * radius + half * (x + 1)
+    within = np.sum(2 * np.pi * r * half * w * profile.projected_density(
+        params, 1.0, 0.0, r, np.zeros(1)))
+    return float(1 - within / flux)
 
 
 def bar_families(bar: Bar) -> dict[str, tuple[float, float]]:
@@ -81,8 +120,7 @@ class BarProfiles(ComponentProfiles):
         self._plan = None if self._motion is None \
             else bar.traits_plan(driver)
         azimuths, weights = quarter_azimuths(_NPROFILE)
-        # Its density is the same in every quarter; its dispersion
-        # traits need not be
+        # Its dispersion traits need not be the same in every quarter
         turns = np.pi / 2 * np.arange(4)
         self._azimuths = (turns[:, None] + azimuths).ravel()
         self._weights = np.tile(weights / 4, 4)
@@ -91,9 +129,7 @@ class BarProfiles(ComponentProfiles):
         return self._motion is None or isotropic(self._motion)
 
     def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
-        radii = self._shape_radii(params, R)
-        return self._bar.profile().projected_density(
-            params, 1.0, 0.0, radii, np.zeros(1)) @ self._weights
+        return mean_density(self._bar, params, R)
 
     def _speed(
             self, params: ParamValues, state: ComponentState | None,

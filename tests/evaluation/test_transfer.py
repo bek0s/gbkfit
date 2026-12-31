@@ -165,6 +165,9 @@ GAS = dict(
     rnodes=dict(max=10, sep=1), **THICK, **KINEMATICS)
 THIN_GAS = {key: value for key, value in GAS.items() if key != 'rhtraits'} \
     | dict(type='line_thin_disk', **THIN)
+THIN_GAS_BAR = dict(
+    type='line_thin_bar', name='gas', profile=dict(type='ferrers'), rmax=10,
+    shape=dict(type='boxy'), **KINEMATICS)
 DUST = dict(
     type='dust_thick_disk', name='dust', loose=False, tilted=False,
     rnodes=dict(max=10, sep=1), **THICK)
@@ -185,7 +188,7 @@ GAS_SPHEROID = dict(
     profile=dict(type='sersic'), shape=dict(type='flattened'),
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
-GAS_BAR = GAS_SPHEROID | dict(type='line_bar', shape=dict(type='boxy'))
+GAS_BAR = GAS_SPHEROID | dict(type='line_thick_bar', shape=dict(type='boxy'))
 CONE_PARAMS = dict(
     vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, wall=30, rpt_a=1,
     rht_s=0.4, vpt_vo=200, dpt_a=40)
@@ -251,12 +254,15 @@ def assert_same_model(actual, desired):
     [GAS],
     [GAS, DUST],
     [THIN_GAS, DUST],
+    [THIN_GAS_BAR, DUST],
     [NUCLEUS, DUST],
     [GAS, NUCLEUS, DUST, THIN_GAS | dict(name='gas2')]],
-    ids=['thick', 'dust', 'thin', 'point', 'all'])
+    ids=['thick', 'dust', 'thin', 'thin_bar', 'point', 'all'])
 def test_transfer_gives_what_a_depth_axis_gives(
         driver, evaluate_cases, force_evaluation, components):
-    properties = PROPERTIES | {
+    properties = PROPERTIES | dict(
+        gas_azim=40, gas_i0=1, gas_rout=8, gas_b=2, gas_p=0.5, gas_c0=1,
+        gas_omega=10) | {
         key.replace('gas_', 'gas2_'): value
         for key, value in PROPERTIES.items() if key.startswith('gas_')}
     grid, transfer = cubes_of(

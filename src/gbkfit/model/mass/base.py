@@ -148,8 +148,8 @@ class ComponentDensity(Protocol):
     """
     The density of a component of a galaxy, which mass components follow
     (see MassComponent.followed_kind), in the units of the component: of
-    one kind, that of a disk (DiskDensity) or of a spheroid
-    (SpheroidDensity).
+    one kind, that of a disk or a thin bar (DiskDensity), or of a
+    spheroid or a thick bar (SpheroidDensity).
     """
 
     def mass_per_unit(self) -> float | None:
@@ -163,11 +163,12 @@ class ComponentDensity(Protocol):
 
 class DiskDensity(ComponentDensity, Protocol):
     """
-    The density of a disk of a galaxy, which mass disks follow
-    (see surfaces.SurfaceComponent and vertical.VerticalComponent): its
-    azimuthal mean, a sum of terms (e.g. one for each density polar
-    trait), each a surface density times the pdf of the height, from the
-    centre of the component, with its tail (see knots); in kpc.
+    The density of a disk of a galaxy, or of a thin bar, which mass
+    disks follow (see surfaces.SurfaceComponent and
+    vertical.VerticalComponent): its azimuthal mean, a sum of terms
+    (e.g. one for each density polar trait), each a surface density
+    times the pdf of the height, from the centre of the component, with
+    its tail (see knots); in kpc.
     """
 
     def knots(self, rstep: float | None) -> np.ndarray:
@@ -231,8 +232,8 @@ class DiskDensity(ComponentDensity, Protocol):
 
 class SpheroidDensity:
     """
-    The density of a spheroid of a galaxy (or the mean of a bar around
-    its axis), which mass spheroids follow (see
+    The density of a spheroid of a galaxy (or the mean of a thick bar
+    around its axis), which mass spheroids follow (see
     spheroids.TracedSpheroid): a sum of terms, each a spherical profile
     laid out in a shape, in kpc, of the total mass of its light
     (in the units of the component times kpc^2: its density times kpc^2
