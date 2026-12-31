@@ -16,8 +16,9 @@ import numpy.typing as npt
 import scipy.spatial
 
 import gbkfit.units
-from gbkfit.io import Beam
+from gbkfit.io import Beam, coords_from_header
 from .arrays import FitsArrays
+from .sums import errors_of_sums, sky_correlation
 
 
 __all__ = [
@@ -297,7 +298,8 @@ def bin_spectra(
     """
     Return the spectrum of each bin of a cube: the sum of the valid
     spectra of its pixels (a flux, as the region datasets compare; in
-    float64), and its errors (added in quadrature). A channel of a bin
+    float64), and its errors (see errors_of_sums: the pixels of a beam
+    of the cube, if it has one, share their noise). A channel of a bin
     without valid pixels is NaN.
 
     Parameters
@@ -318,7 +320,9 @@ def bin_spectra(
     """
     nchannels = cube.data.shape[0]
     spectra = np.full((nchannels, nbins), np.nan)
-    errors = None if cube.error is None else spectra.copy()
+    errors = correlation = None
+    if cube.error is not None:
+        errors, correlation = spectra.copy(), _correlation(cube)
     valid = cube.mask != 0
     for i in range(nbins):
         pixels = index == i
@@ -326,10 +330,21 @@ def bin_spectra(
         sums = np.nansum(cube.data[:, pixels], axis=1, dtype=np.float64)
         spectra[:, i] = np.where(counts > 0, sums, np.nan)
         if errors is not None:
-            variances = np.nansum(
-                cube.error[:, pixels].astype(np.float64) ** 2, axis=1)
-            errors[:, i] = np.where(counts > 0, np.sqrt(variances), np.nan)
+            errors[:, i] = errors_of_sums(cube.error, correlation, pixels)
     return spectra, errors
+
+
+def _correlation(cube: FitsArrays) -> np.ndarray | None:
+    """
+    Return the correlation of the noise of the pixels of a cube
+    (see sky_correlation); None without a beam, or without the size of
+    its pixels on the sky.
+    """
+    wcs = astropy.wcs.WCS(cube.header)
+    if cube.beam is None or not wcs.has_celestial:
+        return None
+    return sky_correlation(
+        coords_from_header('the cube', wcs.celestial.to_header()), cube.beam)
 
 
 def _voronoi_accretion(

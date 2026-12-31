@@ -827,13 +827,14 @@ def prep_region_spectra(
     (see FitsArrays.read). Write the bins, numbered from 0 in the order
     of their numbers in the map (prep_<bins>.fits), the sum of the valid
     spectra of the pixels of each bin (prep_<cube>.fits: the bins along
-    x, the channels along y),
-    with its errors added in quadrature (prep_<cube>_error.fits), and
-    which pixels are valid in each channel (prep_<cube>_valid.fits: 1 or
-    0, on the pixels of the cube), with which the model sums the same
-    pixels (the option valid of the bins, see dataset.RegionsBins). With
-    a unit (BUNIT), the sums are fluxes, in their unit: the values of
-    pixels per solid angle or per beam become the fluxes of the pixels
+    x, the channels along y), with its errors (prep_<cube>_error.fits),
+    which count that the pixels of a beam of the cube, if it has one,
+    share their noise (see prep.errors_of_sums), and which pixels are
+    valid in each channel (prep_<cube>_valid.fits: 1 or 0, on the pixels
+    of the cube), with which the model sums the same pixels (the option
+    valid of the bins, see dataset.RegionsBins). With a unit (BUNIT),
+    the sums are fluxes, in their unit: the values of pixels per solid
+    angle or per beam become the fluxes of the pixels
     (see prep.pixel_fluxes).
 
     Parameters
